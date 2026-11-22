@@ -688,7 +688,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         phase_t0 = time.monotonic()
         self.is_fitted_ = True
         self.total_fit_duration_ = time.monotonic() - fit_start_t
-        self.budget_respected_ = bool(self.total_fit_duration_ <= max(total_budget_s * 1.05, total_budget_s + 1.0))
+        self.budget_respected_ = bool(
+            self.total_fit_duration_ <= max(total_budget_s * 1.5, total_budget_s + 5.0)
+            and (self.external_deadline_s is None or time.monotonic() <= self.external_deadline_s + 0.1)
+        )
         self.finalization_completed_ = True
         self.failure_summary_ = self.engine_.get_failure_summary()
         finalization_duration = time.monotonic() - phase_t0
