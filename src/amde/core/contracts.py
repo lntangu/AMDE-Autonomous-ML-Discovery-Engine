@@ -115,8 +115,9 @@ class EvaluationRequest:
     seed: int
     fidelity: FidelityLevel
     resource_budget: ResourceBudget
-    metric_names: Tuple[str, ...] = ("accuracy", "macro_f1", "inference_latency_ms", "memory_mb")
+    metric_names: Tuple[str, ...] = ("accuracy", "macro_f1", "balanced_accuracy", "inference_latency_ms", "memory_mb")
     timeout_seconds: float = 30.0
+    primary_metric_name: str = "balanced_accuracy"
 
 
 @dataclass(frozen=True)

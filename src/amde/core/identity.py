@@ -95,7 +95,7 @@ def make_evaluation_cache_key(
     split_hash: str,
     seed: int,
     fidelity_rung: int,
-    metric_id: str = "accuracy",
+    metric_id: str = "balanced_accuracy",
     evaluator_version: str = "4.0.1",
 ) -> EvaluationCacheKey:
     """Constructs a typed, collision-resistant EvaluationCacheKey."""

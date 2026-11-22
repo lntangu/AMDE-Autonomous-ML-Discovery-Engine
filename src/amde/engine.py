@@ -67,9 +67,11 @@ class AMDE4Engine:
         use_multi_fidelity: bool = False,
         enable_controller: bool = True,
         stacking_k: int = 5,
+        metric: str = "balanced_accuracy",
     ):
         self.seed = seed
         self.stacking_k = stacking_k
+        self.metric = metric
         self.rng = random.Random(seed)
         self.np_rng = np.random.RandomState(seed)
         self.is_classification = is_classification
@@ -88,7 +90,7 @@ class AMDE4Engine:
         self.eval_cache = EvaluationCache()
         self.elite_archive = EliteArchive(capacity=16)
         self.pareto_archive = ParetoArchive(capacity=64)
-        self.eval_pipeline = StandardEvaluationPipeline()
+        self.eval_pipeline = StandardEvaluationPipeline(metric=metric)
 
         if use_multi_fidelity:
             self.fidelity_policy: FidelityPolicy = DelayedPruningPolicy()
@@ -113,6 +115,7 @@ class AMDE4Engine:
         dataset_name: str = "custom_dataset",
         budget: int = 50,
         timeout_seconds: float = 300.0,
+        deadline_timestamp: Optional[float] = None,
     ) -> dict[str, Any]:
         """Executes an evidence-guided discovery campaign up to evaluation budget."""
         start_time_iso = utc_now_iso()
@@ -141,6 +144,8 @@ class AMDE4Engine:
         while evaluations_completed < budget:
             if time.monotonic() - start_t >= timeout_seconds:
                 break
+            if deadline_timestamp is not None and time.monotonic() >= deadline_timestamp:
+                break
 
             generation += 1
             budget_fraction = evaluations_completed / max(1, budget)
@@ -165,6 +170,8 @@ class AMDE4Engine:
                     break
                 # Remaining time check before starting candidate
                 remaining_s = timeout_seconds - (time.monotonic() - start_t)
+                if deadline_timestamp is not None:
+                    remaining_s = min(remaining_s, deadline_timestamp - time.monotonic())
                 if remaining_s <= 0.05:
                     break
 
@@ -212,6 +219,7 @@ class AMDE4Engine:
                     split_hash=split_hash,
                     seed=self.seed,
                     fidelity_rung=initial_fidelity.rung_id,
+                    metric_id=self.metric,
                 )
                 cached_res = self.eval_cache.get(cache_key)
 
@@ -226,6 +234,7 @@ class AMDE4Engine:
                         seed=self.seed,
                         fidelity=initial_fidelity,
                         resource_budget=spec.search_budget,
+                        primary_metric_name=self.metric,
                     )
                     res = self.eval_pipeline.execute(req, X_train, y_train, X_val, y_val)
                     self.eval_cache.put(cache_key, res)
@@ -242,6 +251,7 @@ class AMDE4Engine:
                             split_hash=split_hash,
                             seed=self.seed,
                             fidelity_rung=full_fidelity.rung_id,
+                            metric_id=self.metric,
                         )
                         cached_full = self.eval_cache.get(full_cache_key)
                         if cached_full is not None:
@@ -255,6 +265,7 @@ class AMDE4Engine:
                                 seed=self.seed,
                                 fidelity=full_fidelity,
                                 resource_budget=spec.search_budget,
+                                primary_metric_name=self.metric,
                             )
                             full_res = self.eval_pipeline.execute(req_full, X_train, y_train, X_val, y_val)
                             self.eval_cache.put(full_cache_key, full_res)
@@ -333,13 +344,14 @@ class AMDE4Engine:
                 })
 
         end_time_iso = utc_now_iso()
+        best_score_val = round(self.incumbent_score, 5) if np.isfinite(self.incumbent_score) else 0.0
         self.ledger.append_event(
             event_id=f"end_{spec.experiment_id}",
             experiment_id=spec.experiment_id,
             event_type="experiment_completed",
             payload={
                 "evaluations": evaluations_completed,
-                "best_score": self.incumbent_score,
+                "best_score": best_score_val,
                 "best_hash": self.incumbent_candidate.canonical_hash if self.incumbent_candidate else None,
             },
         )
@@ -358,6 +370,7 @@ class AMDE4Engine:
             "hypervolume_3d": self.pareto_archive.calculate_3d_hypervolume(),
             "ledger_sha256": self.ledger.compute_ledger_sha256(),
             "total_duration_seconds": round(time.perf_counter() - start_t, 2),
+            "primary_metric_name": self.metric,
         }
 
     def evaluate_sealed_holdout(

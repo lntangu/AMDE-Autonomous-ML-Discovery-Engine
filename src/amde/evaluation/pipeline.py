@@ -98,6 +98,9 @@ class StandardEvaluationPipeline:
     # Note: amde.__version__ tracks the top-level Python distribution package (4.0.2).
     VERSION: str = "4.0.1"
 
+    def __init__(self, metric: str = "balanced_accuracy"):
+        self.metric = metric
+
     @staticmethod
     def _measure_rss_mb() -> float:
         """Measures actual process resident set size (RSS) in megabytes."""
@@ -329,11 +332,21 @@ class StandardEvaluationPipeline:
             if gpu_memory_mb is not None:
                 metrics["gpu_memory_mb"] = gpu_memory_mb
 
+            primary_metric_name = getattr(request, "primary_metric_name", self.metric)
+            if primary_metric_name == "balanced_accuracy":
+                primary_val = round(bal_acc, 5)
+            elif primary_metric_name == "accuracy":
+                primary_val = round(acc, 5)
+            elif primary_metric_name in ("macro_f1", "f1_macro", "f1"):
+                primary_val = round(f1, 5)
+            else:
+                primary_val = round(bal_acc, 5)
+
             return EvaluationResult(
                 request_id=request.request_id,
                 candidate_hash=c_hash,
                 status="completed",
-                primary_metric=round(acc, 5),
+                primary_metric=primary_val,
                 metrics=metrics,
                 fidelity=request.fidelity,
                 train_duration_seconds=round(train_duration, 4),
