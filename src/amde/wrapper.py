@@ -164,6 +164,27 @@ class DynamicStackingEnsemble:
         return (proba / sums).astype(np.float32)
 
 
+def _safe_train_test_split(
+    X: Any, y: Any, test_size: float | int, random_state: int = 42
+) -> tuple[Any, Any, Any, Any]:
+    """Safely splits data using stratification when possible and mathematically valid."""
+    unique, counts = np.unique(y, return_counts=True)
+    n_classes = len(unique)
+    n_samples = len(y)
+
+    can_stratify = True
+    if n_classes < 2 or np.min(counts) < 2:
+        can_stratify = False
+    else:
+        n_test = int(np.ceil(n_samples * test_size)) if isinstance(test_size, float) else int(test_size)
+        n_train = n_samples - n_test
+        if n_test < n_classes or n_train < n_classes:
+            can_stratify = False
+
+    strat = y if can_stratify else None
+    return train_test_split(X, y, test_size=test_size, random_state=random_state, stratify=strat)
+
+
 def select_top_diverse_candidates(
     pareto_frontier: Sequence[Candidate],
     trial_history: Sequence[dict[str, Any]],
@@ -493,15 +514,9 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         # Phase 2: Data Preparation (Duplicate-Aware Zero-Crossover Partitioning)
         phase_t0 = time.monotonic()
         if 0.0 < self.holdout_size < 0.5:
-            if isinstance(X, pd.DataFrame):
-                X_dev_raw, X_test_raw, y_dev, y_test = train_test_split(
-                    X, y_arr, test_size=self.holdout_size, random_state=effective_seed, stratify=y_arr
-                )
-            else:
-                X_raw_arr = np.asarray(X)
-                X_dev_raw, X_test_raw, y_dev, y_test = train_test_split(
-                    X_raw_arr, y_arr, test_size=self.holdout_size, random_state=effective_seed, stratify=y_arr
-                )
+            X_dev_raw, X_test_raw, y_dev, y_test = _safe_train_test_split(
+                X, y_arr, test_size=self.holdout_size, random_state=effective_seed
+            )
             self._holdout_data_ = (X_test_raw, y_test)
         else:
             X_dev_raw, y_dev = X, y_arr
@@ -523,10 +538,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         y_val = y_dev[val_idx]
         data_prep_duration = time.monotonic() - phase_t0
 
-        # Phase 3: Preprocessing (Fitted STRICTLY on X_train_raw)
+        # Phase 3: Preprocessing (Fitted STRICTLY on X_train_raw with y_train for OOF target encoding)
         phase_t0 = time.monotonic()
         self.preprocessor_ = TabularPreprocessor()
-        self.preprocessor_.fit(X_train_raw)
+        self.preprocessor_.fit(X_train_raw, y=y_train)
         self.categorical_columns_ = self.preprocessor_.categorical_columns_
         self.numeric_columns_ = self.preprocessor_.numeric_columns_
         self.encoder_ = self.preprocessor_.encoder_
@@ -556,12 +571,22 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         if self.verbose > 0:
             print(f"[AMDEClassifier] Starting AutoML search (time_budget={effective_budget}s, search_budget={search_timeout:.1f}s, max_evals={budget}, metric={self.metric})...")
 
+        # Progressive Stratified Subsampling for candidate search on large datasets (> 25,000 samples)
+        if len(X_train) > 25000:
+            sub_ratio = min(1.0, 15000.0 / len(X_train))
+            val_sub_ratio = min(1.0, 5000.0 / len(X_val))
+            X_tr_search, _, y_tr_search, _ = _safe_train_test_split(X_train, y_train, test_size=1.0 - sub_ratio, random_state=effective_seed)
+            X_va_search, _, y_va_search, _ = _safe_train_test_split(X_val, y_val, test_size=1.0 - val_sub_ratio, random_state=effective_seed)
+        else:
+            X_tr_search, y_tr_search = X_train, y_train
+            X_va_search, y_va_search = X_val, y_val
+
         t0 = time.perf_counter()
         search_res = self.engine_.search(
-            X_train=np.ascontiguousarray(X_train),
-            y_train=np.ascontiguousarray(y_train),
-            X_val=np.ascontiguousarray(X_val),
-            y_val=np.ascontiguousarray(y_val),
+            X_train=np.ascontiguousarray(X_tr_search),
+            y_train=np.ascontiguousarray(y_tr_search),
+            X_val=np.ascontiguousarray(X_va_search),
+            y_val=np.ascontiguousarray(y_va_search),
             dataset_name="amde_fit_dataset",
             budget=budget,
             timeout_seconds=search_timeout,
@@ -600,7 +625,12 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         # Phase 5: Ensemble Stacking (Universal Deadline Guard)
         phase_t0 = time.monotonic()
         remaining_for_stacking = hard_deadline - time.monotonic()
-        should_attempt_stacking = self.use_stacking and self.stacking_k > 1 and remaining_for_stacking >= 2.0
+        should_attempt_stacking = (
+            self.use_stacking
+            and self.stacking_k > 1
+            and remaining_for_stacking >= 3.0
+            and (len(fit_X) <= 30000 or remaining_for_stacking > 15.0)
+        )
         if should_attempt_stacking:
             diverse_cands = select_top_diverse_candidates(
                 self.pareto_frontier_,
