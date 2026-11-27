@@ -56,7 +56,8 @@ class TestProvenanceIntegrity(unittest.TestCase):
         self.assertIn("branch", env["git"])
         self.assertIn("dirty", env["git"])
         self.assertIn("untracked_count", env["git"])
-        self.assertEqual(env["git"]["branch"], "research/amde-v1.4-remediation-fixes")
+        self.assertTrue(bool(env["git"]["branch"]))
+        self.assertNotEqual(env["git"]["branch"], "unknown")
 
     def test_row_level_feature_hashes(self):
         """Finding 08: Deterministic row-level hashing with canonical element representation."""

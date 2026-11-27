@@ -1,68 +1,75 @@
 {
   "workstream": "Numerical Integrity Audit",
-  "total_findings": 60,
+  "total_findings": 62,
   "findings": [
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/wrapper.py",
-      "line": 51,
+      "line": 53,
+      "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values (e.g. 1e308 -> inf)."
+    },
+    {
+      "type": "float32_conversion_hazard",
+      "severity": "High",
+      "file": "src/amde/wrapper.py",
+      "line": 81,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/wrapper.py",
-      "line": 58,
+      "line": 88,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
     },
     {
       "type": "clipping_hazard",
       "severity": "Low",
       "file": "src/amde/wrapper.py",
-      "line": 78,
+      "line": 108,
       "detail": "Use of clip() detected; verify whether clipping distorts distribution or masks root cause."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/wrapper.py",
-      "line": 127,
+      "line": 157,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values (e.g. 1e308 -> inf)."
     },
     {
       "type": "blind_numerical_fix",
       "severity": "Medium",
       "file": "src/amde/wrapper.py",
-      "line": 159,
+      "line": 189,
       "detail": "Use of np.nan_to_num() detected; check if this blindly masks non-finite values."
     },
     {
       "type": "clipping_hazard",
       "severity": "Low",
       "file": "src/amde/wrapper.py",
-      "line": 160,
+      "line": 190,
       "detail": "Use of clip() detected; verify whether clipping distorts distribution or masks root cause."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/wrapper.py",
-      "line": 163,
+      "line": 193,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values (e.g. 1e308 -> inf)."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/wrapper.py",
-      "line": 421,
+      "line": 517,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/wrapper.py",
-      "line": 426,
+      "line": 522,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
     },
     {
@@ -76,14 +83,14 @@
       "type": "log_hazard",
       "severity": "Medium",
       "file": "src/amde/discovery/dsl.py",
-      "line": 258,
+      "line": 259,
       "detail": "Mathematical logarithm call (log1p) detected; verify domain protection against <= 0."
     },
     {
       "type": "log_hazard",
       "severity": "Medium",
       "file": "src/amde/discovery/dsl.py",
-      "line": 270,
+      "line": 271,
       "detail": "Mathematical logarithm call (log1p) detected; verify domain protection against <= 0."
     },
     {
@@ -202,14 +209,14 @@
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/evaluation/pipeline.py",
-      "line": 379,
+      "line": 439,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/evaluation/pipeline.py",
-      "line": 380,
+      "line": 440,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
     },
     {
@@ -244,78 +251,85 @@
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/preprocessing/tabular.py",
-      "line": 98,
+      "line": 269,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
-    },
-    {
-      "type": "blind_numerical_fix",
-      "severity": "Medium",
-      "file": "src/amde/preprocessing/tabular.py",
-      "line": 132,
-      "detail": "Use of np.nan_to_num() detected; check if this blindly masks non-finite values."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/preprocessing/tabular.py",
-      "line": 174,
+      "line": 287,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
-    },
-    {
-      "type": "blind_numerical_fix",
-      "severity": "Medium",
-      "file": "src/amde/preprocessing/tabular.py",
-      "line": 179,
-      "detail": "Use of np.nan_to_num() detected; check if this blindly masks non-finite values."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/preprocessing/tabular.py",
-      "line": 185,
+      "line": 290,
+      "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
+    },
+    {
+      "type": "float32_conversion_hazard",
+      "severity": "High",
+      "file": "src/amde/preprocessing/tabular.py",
+      "line": 457,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values (e.g. 1e308 -> inf)."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/preprocessing/tabular.py",
-      "line": 191,
-      "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
-    },
-    {
-      "type": "blind_numerical_fix",
-      "severity": "Medium",
-      "file": "src/amde/preprocessing/tabular.py",
-      "line": 192,
-      "detail": "Use of np.nan_to_num() detected; check if this blindly masks non-finite values."
+      "line": 465,
+      "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values (e.g. 1e308 -> inf)."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/preprocessing/tabular.py",
-      "line": 194,
+      "line": 490,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
-    },
-    {
-      "type": "blind_numerical_fix",
-      "severity": "Medium",
-      "file": "src/amde/preprocessing/tabular.py",
-      "line": 205,
-      "detail": "Use of np.nan_to_num() detected; check if this blindly masks non-finite values."
-    },
-    {
-      "type": "blind_numerical_fix",
-      "severity": "Medium",
-      "file": "src/amde/preprocessing/tabular.py",
-      "line": 208,
-      "detail": "Use of np.nan_to_num() detected; check if this blindly masks non-finite values."
     },
     {
       "type": "float32_conversion_hazard",
       "severity": "High",
       "file": "src/amde/preprocessing/tabular.py",
-      "line": 209,
+      "line": 492,
       "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
+    },
+    {
+      "type": "float32_conversion_hazard",
+      "severity": "High",
+      "file": "src/amde/preprocessing/tabular.py",
+      "line": 494,
+      "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
+    },
+    {
+      "type": "float32_conversion_hazard",
+      "severity": "High",
+      "file": "src/amde/preprocessing/tabular.py",
+      "line": 503,
+      "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
+    },
+    {
+      "type": "float32_conversion_hazard",
+      "severity": "High",
+      "file": "src/amde/preprocessing/tabular.py",
+      "line": 505,
+      "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values."
+    },
+    {
+      "type": "float32_conversion_hazard",
+      "severity": "High",
+      "file": "src/amde/preprocessing/tabular.py",
+      "line": 541,
+      "detail": "Direct conversion to float32 (arr.astype(np.float32)) without explicit boundary check can overflow float64 extreme values (e.g. 1e308 -> inf)."
+    },
+    {
+      "type": "float32_conversion_hazard",
+      "severity": "High",
+      "file": "src/amde/preprocessing/tabular.py",
+      "line": 541,
+      "detail": "Direct conversion to float32 (np.float32) without explicit boundary check can overflow float64 extreme values (e.g. 1e308 -> inf)."
     },
     {
       "type": "log_hazard",

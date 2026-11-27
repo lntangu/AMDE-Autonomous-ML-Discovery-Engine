@@ -1,5 +1,14 @@
 [
   {
+    "id": "REL-SILENT-EXCEPT-123",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/engine.py",
+    "line": 123,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except OSError: pass."
+  },
+  {
     "id": "REL-SILENT-EXCEPT-314",
     "category": "reliability",
     "severity": "Medium",
@@ -70,42 +79,6 @@
     "line": 179,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except OSError: pass."
-  },
-  {
-    "id": "REL-SILENT-EXCEPT-71",
-    "category": "reliability",
-    "severity": "Medium",
-    "file": "src/amde/wrapper.py",
-    "line": 71,
-    "type": "silent_exception_suppression",
-    "message": "Silent exception suppression detected: except Exception: pass."
-  },
-  {
-    "id": "REL-SILENT-EXCEPT-84",
-    "category": "reliability",
-    "severity": "Medium",
-    "file": "src/amde/wrapper.py",
-    "line": 84,
-    "type": "silent_exception_suppression",
-    "message": "Silent exception suppression detected: except Exception: pass."
-  },
-  {
-    "id": "REL-SILENT-EXCEPT-145",
-    "category": "reliability",
-    "severity": "Medium",
-    "file": "src/amde/wrapper.py",
-    "line": 145,
-    "type": "silent_exception_suppression",
-    "message": "Silent exception suppression detected: except Exception: pass."
-  },
-  {
-    "id": "REL-SILENT-EXCEPT-183",
-    "category": "reliability",
-    "severity": "Medium",
-    "file": "src/amde/discovery/dsl.py",
-    "line": 183,
-    "type": "silent_exception_suppression",
-    "message": "Silent exception suppression detected: except Exception: pass."
   },
   {
     "id": "REL-SILENT-EXCEPT-124",
@@ -225,49 +198,31 @@
     "message": "Silent exception suppression detected: except Exception: pass."
   },
   {
-    "id": "REL-SILENT-EXCEPT-50",
+    "id": "REL-SILENT-EXCEPT-54",
     "category": "reliability",
     "severity": "Medium",
     "file": "src/amde/evaluation/pipeline.py",
-    "line": 50,
+    "line": 54,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except Exception: pass."
   },
   {
-    "id": "REL-SILENT-EXCEPT-69",
+    "id": "REL-SILENT-EXCEPT-73",
     "category": "reliability",
     "severity": "Medium",
     "file": "src/amde/evaluation/pipeline.py",
-    "line": 69,
+    "line": 73,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except Exception: pass."
   },
   {
-    "id": "REL-SILENT-EXCEPT-121",
+    "id": "REL-SILENT-EXCEPT-128",
     "category": "reliability",
     "severity": "Medium",
     "file": "src/amde/evaluation/pipeline.py",
-    "line": 121,
+    "line": 128,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except Exception: pass."
-  },
-  {
-    "id": "REL-SILENT-EXCEPT-172",
-    "category": "reliability",
-    "severity": "Medium",
-    "file": "src/amde/evaluation/pipeline.py",
-    "line": 172,
-    "type": "silent_exception_suppression",
-    "message": "Silent exception suppression detected: except bare_except: pass."
-  },
-  {
-    "id": "REL-SILENT-EXCEPT-180",
-    "category": "reliability",
-    "severity": "Medium",
-    "file": "src/amde/evaluation/pipeline.py",
-    "line": 180,
-    "type": "silent_exception_suppression",
-    "message": "Silent exception suppression detected: except bare_except: pass."
   },
   {
     "id": "REL-SILENT-EXCEPT-192",
@@ -276,14 +231,32 @@
     "file": "src/amde/evaluation/pipeline.py",
     "line": 192,
     "type": "silent_exception_suppression",
-    "message": "Silent exception suppression detected: except Exception: pass."
+    "message": "Silent exception suppression detected: except bare_except: pass."
   },
   {
-    "id": "REL-SILENT-EXCEPT-198",
+    "id": "REL-SILENT-EXCEPT-200",
     "category": "reliability",
     "severity": "Medium",
     "file": "src/amde/evaluation/pipeline.py",
-    "line": 198,
+    "line": 200,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except bare_except: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-212",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/evaluation/pipeline.py",
+    "line": 212,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except Exception: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-218",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/evaluation/pipeline.py",
+    "line": 218,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except Exception: pass."
   },
@@ -340,6 +313,15 @@
     "line": 151,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except Exception: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-29",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/preprocessing/tabular.py",
+    "line": 29,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except ImportError: pass."
   },
   {
     "id": "SEC-SECRET-442",
@@ -594,6 +576,15 @@
     "message": "Silent exception suppression detected: except Exception: pass."
   },
   {
+    "id": "REL-SILENT-EXCEPT-146",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/runtime/provenance.py",
+    "line": 146,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except Exception: pass."
+  },
+  {
     "id": "REL-SILENT-EXCEPT-107",
     "category": "reliability",
     "severity": "Medium",
@@ -608,6 +599,69 @@
     "severity": "Medium",
     "file": "src/amde/runtime/resources.py",
     "line": 171,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except Exception: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-135",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/runtime/supervisor.py",
+    "line": 135,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except Exception: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-148",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/runtime/supervisor.py",
+    "line": 148,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except bare_except: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-152",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/runtime/supervisor.py",
+    "line": 152,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except bare_except: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-162",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/runtime/supervisor.py",
+    "line": 162,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except bare_except: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-202",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/runtime/supervisor.py",
+    "line": 202,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except bare_except: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-242",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/runtime/supervisor.py",
+    "line": 242,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except Exception: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-324",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/runtime/supervisor.py",
+    "line": 324,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except Exception: pass."
   },
@@ -637,6 +691,15 @@
     "line": 322,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except OperationalError: pass."
+  },
+  {
+    "id": "REL-SILENT-EXCEPT-65",
+    "category": "reliability",
+    "severity": "Medium",
+    "file": "src/amde/validation/split.py",
+    "line": 65,
+    "type": "silent_exception_suppression",
+    "message": "Silent exception suppression detected: except ImportError: pass."
   },
   {
     "id": "REL-SILENT-EXCEPT-47",
@@ -747,11 +810,11 @@
     "message": "Silent exception suppression detected: except DatabaseError: pass."
   },
   {
-    "id": "REL-SILENT-EXCEPT-431",
+    "id": "REL-SILENT-EXCEPT-433",
     "category": "reliability",
     "severity": "Medium",
     "file": "scripts/research_campaign.py",
-    "line": 431,
+    "line": 433,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except ConfigError: pass."
   },
@@ -873,11 +936,11 @@
     "message": "Silent exception suppression detected: except Exception: pass."
   },
   {
-    "id": "REL-SILENT-EXCEPT-74",
+    "id": "REL-SILENT-EXCEPT-36",
     "category": "reliability",
     "severity": "Medium",
-    "file": "scripts/audit/stress_test_runner.py",
-    "line": 74,
+    "file": "scripts/audit/run_recovery_benchmarks.py",
+    "line": 36,
     "type": "silent_exception_suppression",
     "message": "Silent exception suppression detected: except Exception: pass."
   },
@@ -1049,6 +1112,15 @@
     "severity": "Medium",
     "file": "tests/unit/test_categorical_preprocessing.py",
     "line": 226,
+    "type": "unsafe_deserialization",
+    "message": "Use of pickle.load/loads. Requires strict trust boundary."
+  },
+  {
+    "id": "SEC-DESER-PICKLE-75",
+    "category": "security",
+    "severity": "Medium",
+    "file": "tests/unit/test_v5_1_1_recovery.py",
+    "line": 75,
     "type": "unsafe_deserialization",
     "message": "Use of pickle.load/loads. Requires strict trust boundary."
   }

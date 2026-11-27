@@ -35,7 +35,7 @@ def canonical_json(data: Any) -> str:
         items = []
         for orig_k in sorted(data.keys(), key=lambda x: unicodedata.normalize("NFC", str(x))):
             norm_k = unicodedata.normalize("NFC", str(orig_k))
-            items.append(f'"{norm_k}":{canonical_json(data[orig_k])}')
+            items.append(f"{json.dumps(norm_k)}:{canonical_json(data[orig_k])}")
         return "{" + ",".join(items) + "}"
     elif isinstance(data, (list, tuple)):
         return "[" + ",".join(canonical_json(x) for x in data) + "]"
@@ -81,11 +81,13 @@ def compute_data_split_hash(X_tr: np.ndarray, y_tr: np.ndarray, X_v: np.ndarray,
     h.update(str(y_tr.dtype).encode("utf-8"))
     h.update(str(y_v.shape).encode("utf-8"))
     h.update(str(y_v.dtype).encode("utf-8"))
-    # Hash complete contiguous byte buffers
-    h.update(np.ascontiguousarray(X_tr).tobytes())
-    h.update(np.ascontiguousarray(y_tr).tobytes())
-    h.update(np.ascontiguousarray(X_v).tobytes())
-    h.update(np.ascontiguousarray(y_v).tobytes())
+    # Hash complete contiguous byte buffers using memoryview when possible to avoid large copies
+    for arr in (X_tr, y_tr, X_v, y_v):
+        contig = np.ascontiguousarray(arr)
+        if contig.dtype.hasobject:
+            h.update(repr(contig.tolist()).encode("utf-8"))
+        else:
+            h.update(memoryview(contig))
     return h.hexdigest()
 
 

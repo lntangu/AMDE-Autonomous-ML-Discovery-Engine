@@ -1,0 +1,14 @@
+{
+  "secret_scan_file": "reports/v5_1_recovery/security/secret_scan_summary.json",
+  "sbom_file": "reports/v5_1_recovery/security/sbom.json",
+  "pip_check": "No broken requirements found",
+  "optional_tools_unavailable": [
+    "ruff",
+    "bandit",
+    "pip-audit",
+    "hypothesis",
+    "autogluon"
+  ],
+  "ast_security_findings_ref": "reports/full_audit/static_analysis/ast_scan_findings.json",
+  "exception_audit_ref": "reports/v5_1_0/audit/exception_audit.json"
+}

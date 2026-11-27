@@ -8,11 +8,14 @@ Provides:
 from __future__ import annotations
 
 import hashlib
+import logging
 from typing import Any, Mapping, Optional, Sequence, Union
 import unicodedata
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
+
+logger = logging.getLogger(__name__)
 
 
 def _canonicalize_element(v: Any) -> bytes:
@@ -45,6 +48,24 @@ def _canonicalize_element(v: Any) -> bytes:
         return f"o:{normalized}".encode("utf-8")
 
 
+def _reject_sparse_matrix(X: Any) -> None:
+    """Rejects SciPy sparse matrices explicitly with a clear TypeError."""
+    if hasattr(X, "tocsr") or (hasattr(X, "__class__") and "sparse" in getattr(X.__class__, "__module__", "")):
+        raise TypeError(
+            "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
+            "SciPy sparse matrices are not supported."
+        )
+    try:
+        import scipy.sparse as sp
+        if sp.issparse(X):
+            raise TypeError(
+                "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
+                "SciPy sparse matrices are not supported."
+            )
+    except ImportError:
+        pass
+
+
 def compute_duplicate_groups(X: Any) -> np.ndarray:
     """Computes deterministic integer group IDs based strictly on feature values.
 
@@ -61,79 +82,62 @@ def compute_duplicate_groups(X: Any) -> np.ndarray:
     groups : np.ndarray of shape (n_samples,), dtype=np.int64
         Integer group identifiers from 0 to n_groups - 1.
     """
-    # Explicit rejection of SciPy sparse matrices
-    if hasattr(X, "tocsr") or (hasattr(X, "__class__") and "sparse" in getattr(X.__class__, "__module__", "")):
-        raise TypeError(
-            "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
-            "SciPy sparse matrices are not supported."
-        )
-    try:
-        import scipy.sparse as sp
-        if sp.issparse(X):
-            raise TypeError(
-                "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
-                "SciPy sparse matrices are not supported."
-            )
-    except ImportError:
-        pass
-
-    # Explicit rejection of SciPy sparse matrices
-    if hasattr(X, "tocsr") or (hasattr(X, "__class__") and "sparse" in getattr(X.__class__, "__module__", "")):
-        raise TypeError(
-            "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
-            "SciPy sparse matrices are not supported."
-        )
-    try:
-        import scipy.sparse as sp
-        if sp.issparse(X):
-            raise TypeError(
-                "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
-                "SciPy sparse matrices are not supported."
-            )
-    except ImportError:
-        pass
+    _reject_sparse_matrix(X)
 
     n_samples = len(X)
     if n_samples == 0:
         return np.empty(0, dtype=np.int64)
 
-    # 1. High-speed path for contiguous numerical numpy arrays
-    if isinstance(X, np.ndarray) and np.issubdtype(X.dtype, np.number):
-        X_mat = np.asarray(X, dtype=np.float64)
-        # Normalize signed zeros (-0.0 -> +0.0)
+    def _hash_numeric_matrix(X_mat: np.ndarray) -> list[bytes]:
+        if X_mat.ndim == 1:
+            X_mat = X_mat.reshape(n_samples, 1)
         X_clean = np.where(X_mat == 0.0, 0.0, X_mat)
         nan_mask = np.isnan(X_clean)
         if nan_mask.any():
-            # Replace all NaNs with a deterministic bitwise float sentinel
             X_clean = np.where(nan_mask, 1.23456789012345e300, X_clean)
-        row_hashes = [hashlib.sha256(np.ascontiguousarray(r).tobytes()).digest() for r in X_clean]
+        contig = np.ascontiguousarray(X_clean, dtype=np.float64)
+        row_bytes = contig.shape[1] * contig.itemsize
+        flat_mv = memoryview(contig.view(np.uint8).ravel())
+        return [hashlib.sha256(flat_mv[i * row_bytes : (i + 1) * row_bytes]).digest() for i in range(n_samples)]
 
-    # 2. Path for pandas DataFrames
+    # 1. High-speed path for contiguous numerical numpy arrays
+    if isinstance(X, np.ndarray) and np.issubdtype(X.dtype, np.number):
+        row_hashes = _hash_numeric_matrix(np.asarray(X, dtype=np.float64))
+
+    # 2. Path for pandas DataFrames (vectorized per column for both numeric and mixed/categorical DataFrames)
     elif isinstance(X, pd.DataFrame):
-        is_all_numeric = all(pd.api.types.is_numeric_dtype(dtype) for dtype in X.dtypes)
+        is_all_numeric = all(pd.api.types.is_numeric_dtype(dtype) and not pd.api.types.is_bool_dtype(dtype) for dtype in X.dtypes)
         if is_all_numeric:
-            X_mat = X.to_numpy(dtype=np.float64)
-            X_clean = np.where(X_mat == 0.0, 0.0, X_mat)
-            nan_mask = np.isnan(X_clean)
-            if nan_mask.any():
-                X_clean = np.where(nan_mask, 1.23456789012345e300, X_clean)
-            row_hashes = [hashlib.sha256(np.ascontiguousarray(r).tobytes()).digest() for r in X_clean]
+            row_hashes = _hash_numeric_matrix(X.to_numpy(dtype=np.float64, na_value=np.nan))
         else:
-            row_hashes = []
-            for row in X.itertuples(index=False, name=None):
-                parts = [_canonicalize_element(v) for v in row]
-                row_hashes.append(hashlib.sha256(b"\x00".join(parts)).digest())
+            # Vectorized column-wise canonical digest matrix: O(sum(unique_per_col) + N * D)
+            n_cols = X.shape[1]
+            col_matrix = np.empty((n_samples, n_cols), dtype=np.uint64)
+            for j, col_name in enumerate(X.columns):
+                ser = X[col_name]
+                if pd.api.types.is_numeric_dtype(ser.dtype) and not pd.api.types.is_bool_dtype(ser.dtype):
+                    arr = ser.to_numpy(dtype=np.float64, na_value=np.nan)
+                    arr = np.where(arr == 0.0, 0.0, arr)
+                    arr = np.where(np.isnan(arr), 1.23456789012345e300, arr)
+                    col_matrix[:, j] = arr.view(np.uint64)
+                else:
+                    codes, uniques = pd.factorize(ser, sort=False, use_na_sentinel=False)
+                    # Canonicalize each unique element only once instead of N times
+                    u_hashes = np.empty(len(uniques), dtype=np.uint64)
+                    for u_idx, val in enumerate(uniques):
+                        d_bytes = hashlib.blake2b(_canonicalize_element(val), digest_size=8).digest()
+                        u_hashes[u_idx] = int.from_bytes(d_bytes, "little")
+                    col_matrix[:, j] = u_hashes[codes]
+            contig_u64 = np.ascontiguousarray(col_matrix, dtype=np.uint64)
+            row_bytes = contig_u64.shape[1] * contig_u64.itemsize
+            flat_mv = memoryview(contig_u64.view(np.uint8).ravel())
+            row_hashes = [hashlib.blake2b(flat_mv[i * row_bytes : (i + 1) * row_bytes], digest_size=16).digest() for i in range(n_samples)]
 
     # 3. Fallback path for general sequence / object arrays
     else:
         X_arr = np.asarray(X)
         if np.issubdtype(X_arr.dtype, np.number):
-            X_mat = np.asarray(X_arr, dtype=np.float64)
-            X_clean = np.where(X_mat == 0.0, 0.0, X_mat)
-            nan_mask = np.isnan(X_clean)
-            if nan_mask.any():
-                X_clean = np.where(nan_mask, 1.23456789012345e300, X_clean)
-            row_hashes = [hashlib.sha256(np.ascontiguousarray(r).tobytes()).digest() for r in X_clean]
+            row_hashes = _hash_numeric_matrix(np.asarray(X_arr, dtype=np.float64))
         else:
             row_hashes = []
             for row in X_arr:
@@ -143,9 +147,11 @@ def compute_duplicate_groups(X: Any) -> np.ndarray:
     key_to_group: dict[bytes, int] = {}
     groups = np.empty(n_samples, dtype=np.int64)
     for i, h in enumerate(row_hashes):
-        if h not in key_to_group:
-            key_to_group[h] = len(key_to_group)
-        groups[i] = key_to_group[h]
+        gid = key_to_group.get(h)
+        if gid is None:
+            gid = len(key_to_group)
+            key_to_group[h] = gid
+        groups[i] = gid
 
     return groups
 
@@ -185,21 +191,7 @@ def duplicate_aware_train_val_split(
     split_info : dict[str, Any]
         Comprehensive audit metadata regarding duplicate groups and split isolation.
     """
-    # Explicit rejection of SciPy sparse matrices
-    if hasattr(X, "tocsr") or (hasattr(X, "__class__") and "sparse" in getattr(X.__class__, "__module__", "")):
-        raise TypeError(
-            "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
-            "SciPy sparse matrices are not supported."
-        )
-    try:
-        import scipy.sparse as sp
-        if sp.issparse(X):
-            raise TypeError(
-                "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
-                "SciPy sparse matrices are not supported."
-            )
-    except ImportError:
-        pass
+    _reject_sparse_matrix(X)
 
     n_samples = len(X)
     if n_samples < 2:
@@ -211,8 +203,9 @@ def duplicate_aware_train_val_split(
 
     # 1. Compute duplicate groups from features ONLY
     groups = compute_duplicate_groups(X)
-    unique_groups = np.unique(groups)
-    n_groups = len(unique_groups)
+    counts = np.bincount(groups)
+    n_groups = int(np.count_nonzero(counts))
+    unique_groups = np.flatnonzero(counts > 0)
 
     if n_groups < 2:
         raise ValueError(
@@ -220,21 +213,26 @@ def duplicate_aware_train_val_split(
             f"identical feature group. Internal validation requires at least 2 distinct feature groups."
         )
 
-    # 2. Detect conflicting-label groups
+    # 2. Detect conflicting-label groups in O(N log N)
+    dup_gids = np.flatnonzero(counts > 1)
     group_sizes: dict[int, int] = {}
     conflicting_groups: list[dict[str, Any]] = []
-    for g in unique_groups:
-        mask = (groups == g)
-        sz = int(np.sum(mask))
-        if sz > 1:
-            group_sizes[int(g)] = sz
-            labels_in_group = np.unique(y_arr[mask])
+    if len(dup_gids) > 0:
+        order = np.argsort(groups, kind="mergesort")
+        sorted_groups = groups[order]
+        sorted_y = y_arr[order]
+        starts = np.searchsorted(sorted_groups, dup_gids, side="left")
+        ends = np.searchsorted(sorted_groups, dup_gids, side="right")
+        for g, s, e in zip(dup_gids.tolist(), starts.tolist(), ends.tolist()):
+            sz = e - s
+            group_sizes[g] = sz
+            labels_in_group = np.unique(sorted_y[s:e])
             if len(labels_in_group) > 1:
                 conflicting_groups.append({
-                    "group_id": int(g),
+                    "group_id": g,
                     "size": sz,
                     "distinct_labels": labels_in_group.tolist(),
-                    "sample_indices": np.where(mask)[0].tolist(),
+                    "sample_indices": sorted(order[s:e].tolist()),
                 })
 
     effective_seed = int(random_state) if random_state is not None else 42
@@ -245,19 +243,34 @@ def duplicate_aware_train_val_split(
     selected_val: Optional[np.ndarray] = None
     strategy_used: str = "none"
 
-    # Strategy 1: StratifiedGroupKFold
-    try:
-        sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
-        for tr_idx, va_idx in sgkf.split(X, y_arr, groups):
-            if len(tr_idx) > 0 and len(va_idx) > 0:
-                tr_classes = set(np.unique(y_arr[tr_idx]))
-                if tr_classes == all_classes:
+    # Fast exact path for large singleton-group datasets (> 20k samples with zero duplicates)
+    if len(dup_gids) == 0 and n_samples > 20000:
+        from sklearn.model_selection import StratifiedShuffleSplit
+        try:
+            sss = StratifiedShuffleSplit(n_splits=1, test_size=val_size, random_state=effective_seed)
+            for tr_idx, va_idx in sss.split(np.zeros(n_samples), y_arr):
+                if len(tr_idx) > 0 and len(va_idx) > 0 and set(np.unique(y_arr[tr_idx])) == all_classes:
                     selected_train = tr_idx
                     selected_val = va_idx
-                    strategy_used = "StratifiedGroupKFold"
+                    strategy_used = "StratifiedSingletonFastPath"
                     break
-    except Exception:
-        pass
+        except Exception as exc:
+            logger.debug("StratifiedSingletonFastPath fallback: %s", exc)
+
+    # Strategy 1: StratifiedGroupKFold
+    if selected_train is None:
+        try:
+            sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
+            for tr_idx, va_idx in sgkf.split(X, y_arr, groups):
+                if len(tr_idx) > 0 and len(va_idx) > 0:
+                    tr_classes = set(np.unique(y_arr[tr_idx]))
+                    if tr_classes == all_classes:
+                        selected_train = tr_idx
+                        selected_val = va_idx
+                        strategy_used = "StratifiedGroupKFold"
+                        break
+        except Exception as exc:
+            logger.debug("StratifiedGroupKFold fallback: %s", exc)
 
     # Strategy 2: GroupShuffleSplit fallback if SGKF failed or could not satisfy class coverage
     if selected_train is None:
@@ -271,39 +284,36 @@ def duplicate_aware_train_val_split(
                         selected_val = va_idx
                         strategy_used = "GroupShuffleSplit"
                         break
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("GroupShuffleSplit fallback: %s", exc)
 
-    # Strategy 3: Greedy class-balanced group allocation fallback
+    # Strategy 3: O(N log N) Greedy class-balanced group allocation fallback
     if selected_train is None:
         rng = np.random.default_rng(effective_seed)
         shuffled_groups = rng.permutation(unique_groups)
-        
         target_val_samples = int(round(n_samples * val_size))
-        val_group_set = set()
+        sorted_groups = shuffled_groups[np.argsort(-counts[shuffled_groups], kind="stable")]
+
+        val_group_set: set[int] = set()
         val_count = 0
-        
-        # Sort groups by size descending for smoother bin-packing
-        group_to_indices = {g: np.where(groups == g)[0] for g in shuffled_groups}
-        sorted_groups = sorted(shuffled_groups, key=lambda g: len(group_to_indices[g]), reverse=True)
-        
-        for g in sorted_groups:
-            g_indices = group_to_indices[g]
-            if val_count + len(g_indices) <= target_val_samples or val_count == 0:
+        for g in sorted_groups.tolist():
+            g_sz = int(counts[g])
+            if val_count + g_sz <= target_val_samples or val_count == 0:
                 val_group_set.add(g)
-                val_count += len(g_indices)
+                val_count += g_sz
                 if val_count >= target_val_samples and len(val_group_set) < n_groups:
                     break
-                    
-        train_indices_list = [i for i in range(n_samples) if groups[i] not in val_group_set]
-        val_indices_list = [i for i in range(n_samples) if groups[i] in val_group_set]
-        
-        if len(train_indices_list) > 0 and len(val_indices_list) > 0:
-            tr_classes = set(np.unique(y_arr[train_indices_list]))
-            if tr_classes == all_classes:
-                selected_train = np.array(train_indices_list, dtype=np.int64)
-                selected_val = np.array(val_indices_list, dtype=np.int64)
-                strategy_used = "GreedyGroupBalance"
+
+        if val_group_set:
+            val_mask = np.isin(groups, list(val_group_set))
+            tr_cand = np.flatnonzero(~val_mask)
+            va_cand = np.flatnonzero(val_mask)
+            if len(tr_cand) > 0 and len(va_cand) > 0:
+                tr_classes = set(np.unique(y_arr[tr_cand]))
+                if tr_classes == all_classes:
+                    selected_train = tr_cand
+                    selected_val = va_cand
+                    strategy_used = "GreedyGroupBalance"
 
     if selected_train is None or selected_val is None:
         raise ValueError(

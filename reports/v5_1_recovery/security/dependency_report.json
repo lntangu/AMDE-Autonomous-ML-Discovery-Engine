@@ -1,0 +1,8 @@
+{
+  "pip_check_ok": true,
+  "missing_optional_audit_tools": [
+    "ruff",
+    "bandit",
+    "pip-audit"
+  ]
+}

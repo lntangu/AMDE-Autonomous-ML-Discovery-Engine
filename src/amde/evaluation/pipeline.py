@@ -16,15 +16,17 @@ Implements a 10-phase isolated evaluation pipeline:
 from __future__ import annotations
 
 import copy
+import logging
 import math
 import multiprocessing
+import os
 from pathlib import Path
 import time
 from typing import Any, Mapping, Optional, Tuple
 import warnings
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import GradientBoostingClassifier, HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -32,6 +34,8 @@ from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import MinMaxScaler, RobustScaler, StandardScaler
 from sklearn.svm import SVC
+
+logger = logging.getLogger(__name__)
 
 from amde.core.contracts import EvaluationRequest, EvaluationResult, FidelityLevel
 from amde.core.errors import EvaluationError, EvaluationTimeoutError, SearchSpaceError
@@ -136,10 +140,23 @@ class StandardEvaluationPipeline:
     ) -> EvaluationResult:
         """Executes candidate evaluation across the 10 standardized phases.
 
-        When isolated=True, spawns an out-of-process worker and enforces the hard
-        timeout deadline at the operating-system process level.
+        When isolated=True, or when a blocking model family runs under a tight deadline on
+        non-trivial sample sizes, dispatches to an out-of-process worker for hard OS kill enforcement.
         """
-        if isolated:
+        fam = request.candidate.genome.get("model", {}).get("family", "")
+        ens_t = request.candidate.genome.get("model", {}).get("ensemble_type", "")
+        blocking_family = fam in ("kernel_svc", "kernel_ridge", "mlp") or (
+            fam == "tree_ensemble" and ens_t == "gradient_boosting"
+        )
+        should_isolate = bool(
+            isolated
+            or (
+                blocking_family
+                and len(X_train) >= 1000
+                and float(request.timeout_seconds) <= 15.0
+            )
+        )
+        if should_isolate:
             return self.execute_isolated(request, X_train, y_train, X_val, y_val)
         return self._execute_internal(request, X_train, y_train, X_val, y_val)
 
@@ -294,17 +311,47 @@ class StandardEvaluationPipeline:
             # 3 & 4. Preprocessing fitted STRICTLY on X_tr (Isolated Preprocess)
             X_tr_proc, X_val_proc = self._preprocess(genome.get("preprocessing", {}), X_tr, y_tr, X_val)
 
-            # 5. Model Construction
-            model = self._build_model(genome.get("model", {}), request.fidelity, request.seed)
+            # 5. Model Construction with budget-aware caps & multi-core parallelism
+            model_spec = genome.get("model", {})
+            eff_n_jobs = min(6, max(1, os.cpu_count() or 1))
+            model = self._build_model(
+                model_spec,
+                request.fidelity,
+                request.seed,
+                timeout_seconds=float(request.timeout_seconds),
+                n_samples=len(X_tr_proc),
+                n_jobs_override=eff_n_jobs,
+            )
 
-            # 6. Training with actual process memory monitoring and wall-clock check
+            # 6. Training with actual process memory monitoring and deadline watchdog
             rss_before = self._measure_rss_mb()
             train_t0 = time.perf_counter()
-            model.fit(X_tr_proc, y_tr)
+            fit_deadline = time.monotonic() + max(0.25, float(request.timeout_seconds))
+            fam = model_spec.get("family", "")
+
+            if fam == "lgbm":
+                def _lgbm_deadline_cb(env: Any) -> None:
+                    if time.monotonic() >= fit_deadline:
+                        import lightgbm as lgb
+                        raise lgb.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+                try:
+                    model.fit(
+                        X_tr_proc,
+                        y_tr,
+                        callbacks=[_lgbm_deadline_cb],
+                    )
+                except Exception as exc:
+                    if "EarlyStopException" not in type(exc).__name__:
+                        raise
+                    if not hasattr(model, "booster_"):
+                        raise EvaluationTimeoutError(f"LGBM terminated before completing 1st tree (timeout={request.timeout_seconds:.2f}s)")
+            else:
+                model.fit(X_tr_proc, y_tr)
+
             train_duration = time.perf_counter() - train_t0
             rss_after = self._measure_rss_mb()
 
-            if train_duration > request.timeout_seconds:
+            if train_duration > max(float(request.timeout_seconds) + 0.15, float(request.timeout_seconds) * 1.05):
                 raise EvaluationTimeoutError(f"Training duration ({train_duration:.2f}s) exceeded timeout ({request.timeout_seconds}s)")
 
             # 7. Validation Inference & Latency Measurement
@@ -423,10 +470,31 @@ class StandardEvaluationPipeline:
 
         return X_t, X_v
 
-    def _build_model(self, model_spec: Mapping[str, Any], fidelity: FidelityLevel, seed: int) -> BaseEstimator:
-        """Constructs a scikit-learn estimator conforming to the genome and fidelity limits."""
+    def _build_model(
+        self,
+        model_spec: Mapping[str, Any],
+        fidelity: FidelityLevel,
+        seed: int,
+        *,
+        timeout_seconds: Optional[float] = None,
+        n_samples: Optional[int] = None,
+        n_jobs_override: Optional[int] = None,
+    ) -> BaseEstimator:
+        """Constructs a budget- and scale-aware estimator conforming to the candidate genome."""
         family = model_spec.get("family", "linear")
         max_iter = fidelity.max_iterations
+        if n_samples is not None and n_samples < 3000:
+            eff_n_jobs = 1
+        else:
+            eff_n_jobs = int(n_jobs_override) if n_jobs_override is not None else min(4, max(1, os.cpu_count() or 1))
+        tight_budget = timeout_seconds is not None and timeout_seconds < 10.0
+        large_data = n_samples is not None and n_samples > 10000
+        very_large_budget_tight = (
+            timeout_seconds is not None
+            and n_samples is not None
+            and n_samples > 200000
+            and timeout_seconds < 60.0
+        )
 
         if family == "mlp":
             hidden_widths = tuple(model_spec.get("hidden_widths", (32,)))
@@ -447,6 +515,11 @@ class StandardEvaluationPipeline:
             else:
                 solver = "adam"
 
+            mlp_iters = min(max_iter, 15) if (tight_budget or large_data) else max_iter
+            if tight_budget:
+                hidden_widths = tuple(min(64, int(w)) for w in hidden_widths[:2])
+                if solver == "lbfgs":
+                    solver = "adam"
             lr = float(model_spec.get("learning_rate", 0.01))
             wd = float(model_spec.get("weight_decay", 1e-4))
             return MLPClassifier(
@@ -455,7 +528,7 @@ class StandardEvaluationPipeline:
                 solver=solver,
                 learning_rate_init=lr,
                 alpha=wd,
-                max_iter=max_iter,
+                max_iter=mlp_iters,
                 random_state=seed,
                 early_stopping=False,
                 **extra_mlp_kwargs,
@@ -466,12 +539,20 @@ class StandardEvaluationPipeline:
             n_est = int(model_spec.get("n_estimators", 50))
             if fidelity.rung_id == 0:
                 n_est = max(10, n_est // 3)
+            elif tight_budget and large_data:
+                n_est = min(n_est, max(15, int((timeout_seconds or 5.0) * 10)))
             max_d = int(model_spec.get("max_depth", 5))
             min_split = int(model_spec.get("min_samples_split", 2))
 
-            if ensemble_type == "gradient_boosting":
+            if ensemble_type == "hist_gradient_boosting" or (ensemble_type == "gradient_boosting" and (large_data or (n_samples or 0) > 3000 or tight_budget)):
+                return HistGradientBoostingClassifier(
+                    max_iter=n_est,
+                    max_depth=max_d,
+                    random_state=seed,
+                )
+            elif ensemble_type == "gradient_boosting":
                 return GradientBoostingClassifier(
-                    n_estimators=n_est,
+                    n_estimators=min(n_est, 100),
                     max_depth=max_d,
                     min_samples_split=min_split,
                     random_state=seed,
@@ -482,7 +563,7 @@ class StandardEvaluationPipeline:
                     max_depth=max_d,
                     min_samples_split=min_split,
                     random_state=seed,
-                    n_jobs=1,
+                    n_jobs=eff_n_jobs,
                 )
 
         elif family == "linear":
@@ -490,7 +571,7 @@ class StandardEvaluationPipeline:
             penalty = model_spec.get("penalty", "l2")
             return LogisticRegression(
                 C=1e6 if penalty == "none" else c_val,
-                max_iter=max_iter,
+                max_iter=min(max_iter, 100) if (tight_budget and large_data) else max_iter,
                 random_state=seed,
                 solver="lbfgs",
             )
@@ -500,6 +581,8 @@ class StandardEvaluationPipeline:
             n_est = int(model_spec.get("n_estimators", 50))
             if fidelity.rung_id == 0:
                 n_est = max(10, n_est // 3)
+            elif tight_budget and large_data:
+                n_est = min(n_est, max(20, int((timeout_seconds or 5.0) * 15)))
             max_d = int(model_spec.get("max_depth", 5))
             lr = float(model_spec.get("learning_rate", 0.1))
             num_leaves = int(model_spec.get("num_leaves", 31))
@@ -513,7 +596,7 @@ class StandardEvaluationPipeline:
                 subsample=subsample,
                 subsample_freq=subsample_freq,
                 random_state=seed,
-                n_jobs=1,
+                n_jobs=eff_n_jobs,
                 verbose=-1,
             )
 
@@ -522,6 +605,10 @@ class StandardEvaluationPipeline:
             n_est = int(model_spec.get("n_estimators", 50))
             if fidelity.rung_id == 0:
                 n_est = max(10, n_est // 3)
+            elif very_large_budget_tight:
+                n_est = min(n_est, max(60, int((timeout_seconds or 30.0) * 2.1)))
+            elif tight_budget and large_data:
+                n_est = min(n_est, max(20, int((timeout_seconds or 5.0) * 15)))
             max_d = int(model_spec.get("max_depth", 5))
             lr = float(model_spec.get("learning_rate", 0.1))
             subsample = float(model_spec.get("subsample", 1.0))
@@ -534,7 +621,7 @@ class StandardEvaluationPipeline:
                 colsample_bytree=colsample_bytree,
                 tree_method="hist",
                 random_state=seed,
-                n_jobs=1,
+                n_jobs=eff_n_jobs,
                 eval_metric="logloss",
                 verbosity=0,
             )
@@ -544,6 +631,8 @@ class StandardEvaluationPipeline:
             iters = int(model_spec.get("iterations", model_spec.get("n_estimators", 50)))
             if fidelity.rung_id == 0:
                 iters = max(10, iters // 3)
+            elif tight_budget and large_data:
+                iters = min(iters, max(20, int((timeout_seconds or 5.0) * 15)))
             depth = int(model_spec.get("depth", model_spec.get("max_depth", 5)))
             lr = float(model_spec.get("learning_rate", 0.1))
             l2_reg = float(model_spec.get("l2_leaf_reg", 3.0))
@@ -553,7 +642,8 @@ class StandardEvaluationPipeline:
                 learning_rate=lr,
                 l2_leaf_reg=l2_reg,
                 random_seed=seed,
-                thread_count=1,
+                thread_count=eff_n_jobs,
+                allow_writing_files=False,
                 verbose=False,
             )
 
@@ -568,11 +658,12 @@ class StandardEvaluationPipeline:
             c_val = 1.0 / max(1e-4, float(model_spec.get("alpha", 1.0)))
             kernel = model_spec.get("kernel", "rbf")
             gamma = float(model_spec.get("gamma", 1.0))
+            svc_max_iter = min(max_iter * 20, 400 if (tight_budget or large_data) else 1000)
             return SVC(
                 C=c_val,
                 kernel=kernel,
                 gamma=gamma,
-                max_iter=max_iter * 20,
+                max_iter=svc_max_iter,
                 random_state=seed,
             )
 

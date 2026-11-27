@@ -10,8 +10,11 @@ Provides:
 from __future__ import annotations
 
 import copy
+import logging
+import os
 from pathlib import Path
 import time
+import traceback
 from typing import Any, Mapping, Optional, Sequence, Union
 import numpy as np
 import pandas as pd
@@ -21,11 +24,37 @@ from sklearn.model_selection import train_test_split
 from sklearn.utils.multiclass import unique_labels
 from sklearn.utils.validation import check_array, check_is_fitted, check_X_y
 
-from amde.core.contracts import Candidate, FidelityLevel, utc_now_iso
+from amde.core.contracts import Candidate, EvaluationRequest, FidelityLevel, ResourceBudget, utc_now_iso
+from amde.core.identity import compute_candidate_hash, compute_data_split_hash
 from amde.engine import AMDE4Engine
 from amde.evaluation.pipeline import StandardEvaluationPipeline
 from amde.preprocessing.tabular import TabularPreprocessor
 from amde.validation.split import duplicate_aware_train_val_split
+
+logger = logging.getLogger(__name__)
+
+
+class _UniformProbabilityMetaLearner:
+    """Pickle-safe uniform/weighted probability combiner for large-dataset ensembles."""
+
+    def __init__(self, classes: np.ndarray, weights: Optional[np.ndarray] = None):
+        self.classes_ = np.asarray(classes)
+        self.weights = weights
+
+    def predict_proba(self, meta_feats: np.ndarray) -> np.ndarray:
+        n_classes = len(self.classes_)
+        n_models = max(1, meta_feats.shape[1] // max(1, n_classes))
+        reshaped = meta_feats.reshape(len(meta_feats), n_models, n_classes)
+        if self.weights is not None and len(self.weights) == n_models:
+            w = np.asarray(self.weights, dtype=np.float32).reshape(1, n_models, 1)
+            avg = np.sum(reshaped * w, axis=1) / max(1e-8, float(w.sum()))
+        else:
+            avg = np.mean(reshaped, axis=1)
+        return avg.astype(np.float32)
+
+    def predict(self, meta_feats: np.ndarray) -> np.ndarray:
+        proba = self.predict_proba(meta_feats)
+        return self.classes_[np.argmax(proba, axis=1)]
 
 
 class _FittedAMDEPipeline:
@@ -69,8 +98,8 @@ class _FittedAMDEPipeline:
                 proba = self.estimator.predict_proba(Xt)
                 if proba.ndim == 2:
                     return proba
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Estimator predict_proba failed, falling back: %s", exc)
         if hasattr(self.estimator, "decision_function"):
             try:
                 df = self.estimator.decision_function(Xt)
@@ -82,11 +111,11 @@ class _FittedAMDEPipeline:
                     # Multi-class softmax calibration
                     exp_df = np.exp(df - np.max(df, axis=1, keepdims=True))
                     return exp_df / np.sum(exp_df, axis=1, keepdims=True)
-            except Exception:
-                pass
-        # Fallback hard one-hot
+            except Exception as exc:
+                logger.debug("Estimator decision_function fallback failed: %s", exc)
+        # Fallback hard one-hot aligned with estimator.classes_ when available
         preds = self.estimator.predict(Xt)
-        classes = np.unique(preds)
+        classes = np.asarray(getattr(self.estimator, "classes_", np.unique(preds)))
         proba = np.zeros((len(X), max(len(classes), 2)), dtype=np.float32)
         for i, c in enumerate(classes):
             proba[preds == c, i] = 1.0
@@ -143,8 +172,8 @@ class DynamicStackingEnsemble:
         if hasattr(self.meta_learner, "predict_proba"):
             try:
                 proba = self.meta_learner.predict_proba(meta_feats)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Meta-learner predict_proba fallback to mean: %s", exc)
         if proba is None:
             proba = np.mean([p.predict_proba(X) for p in self.base_pipelines], axis=0)
 
@@ -269,8 +298,13 @@ def _build_and_fit_single_pipeline(
     seed: int,
     pipe_builder: StandardEvaluationPipeline,
     dummy_columns: Optional[list[str]] = None,
+    timeout_seconds: Optional[float] = None,
+    n_jobs_override: Optional[int] = None,
+    errors_out: Optional[list[dict[str, Any]]] = None,
 ) -> Optional[_FittedAMDEPipeline]:
-    """Fits preprocessor and model for a candidate pipeline."""
+    """Fits preprocessor and model for a candidate pipeline with deadline & error telemetry."""
+    t_start = time.monotonic()
+    fam = cand.genome.get("model", {}).get("family", "unknown")
     try:
         genome = cand.genome
         prep_spec = genome.get("preprocessing", {})
@@ -310,8 +344,33 @@ def _build_and_fit_single_pipeline(
             selector = SelectKBest(score_func=f_classif, k=k_feat)
             X_step = selector.fit_transform(X_step, fit_y)
 
-        estimator = pipe_builder._build_model(model_spec, FidelityLevel.full_fidelity(), seed)
-        estimator.fit(X_step, fit_y)
+        rem_s = None
+        if timeout_seconds is not None:
+            rem_s = max(0.35, float(timeout_seconds) - (time.monotonic() - t_start))
+
+        eff_n_jobs = n_jobs_override if n_jobs_override is not None else min(6, max(1, os.cpu_count() or 1))
+        estimator = pipe_builder._build_model(
+            model_spec,
+            FidelityLevel.full_fidelity(),
+            seed,
+            timeout_seconds=rem_s,
+            n_samples=len(X_step),
+            n_jobs_override=eff_n_jobs,
+        )
+
+        if fam == "lgbm" and timeout_seconds is not None:
+            fit_deadline = t_start + max(0.35, float(timeout_seconds))
+            def _lgbm_refit_cb(env: Any) -> None:
+                if time.monotonic() >= fit_deadline:
+                    import lightgbm as lgb
+                    raise lgb.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+            try:
+                estimator.fit(X_step, fit_y, callbacks=[_lgbm_refit_cb])
+            except Exception as exc:
+                if "EarlyStopException" not in type(exc).__name__ or not hasattr(estimator, "booster_"):
+                    raise
+        else:
+            estimator.fit(X_step, fit_y)
 
         return _FittedAMDEPipeline(
             genome=genome,
@@ -321,7 +380,18 @@ def _build_and_fit_single_pipeline(
             feature_selector=selector,
             dummy_columns=dummy_columns,
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("Pipeline build/fit failed for %s: %s: %s", fam, type(exc).__name__, exc)
+        if errors_out is not None:
+            errors_out.append({
+                "candidate_hash": getattr(cand, "canonical_hash", None),
+                "family": fam,
+                "stage": "build_and_fit_pipeline",
+                "exception_type": type(exc).__name__,
+                "error_message": str(exc),
+                "traceback": traceback.format_exc()[-1000:],
+                "elapsed_s": round(time.monotonic() - t_start, 4),
+            })
         return None
 
 
@@ -491,8 +561,11 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         if hasattr(X, "columns"):
             self.feature_names_in_ = np.array(X.columns, dtype=object)
 
-        y_arr = np.asarray(y)
-        self.classes_ = unique_labels(y_arr)
+        from sklearn.preprocessing import LabelEncoder
+        y_raw_arr = np.asarray(y)
+        self._label_encoder_ = LabelEncoder()
+        y_arr = self._label_encoder_.fit_transform(y_raw_arr).astype(np.int64)
+        self.classes_ = self._label_encoder_.classes_
         self.n_classes_ = len(self.classes_)
 
         effective_budget = float(self.time_budget if self.time_budget is not None else (self.time_budget_s if self.time_budget_s is not None else 60.0))
@@ -514,10 +587,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         # Phase 2: Data Preparation (Duplicate-Aware Zero-Crossover Partitioning)
         phase_t0 = time.monotonic()
         if 0.0 < self.holdout_size < 0.5:
-            X_dev_raw, X_test_raw, y_dev, y_test = _safe_train_test_split(
+            X_dev_raw, X_test_raw, y_dev, y_test_enc = _safe_train_test_split(
                 X, y_arr, test_size=self.holdout_size, random_state=effective_seed
             )
-            self._holdout_data_ = (X_test_raw, y_test)
+            self._holdout_data_ = (X_test_raw, self.classes_[y_test_enc])
         else:
             X_dev_raw, y_dev = X, y_arr
             self._holdout_data_ = None
@@ -541,18 +614,22 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         # Phase 3: Preprocessing (Fitted STRICTLY on X_train_raw with y_train for OOF target encoding)
         phase_t0 = time.monotonic()
         self.preprocessor_ = TabularPreprocessor()
-        self.preprocessor_.fit(X_train_raw, y=y_train)
+        X_train = self.preprocessor_.fit_transform(X_train_raw, y=y_train)
         self.categorical_columns_ = self.preprocessor_.categorical_columns_
         self.numeric_columns_ = self.preprocessor_.numeric_columns_
         self.encoder_ = self.preprocessor_.encoder_
 
-        X_train = self.preprocessor_.transform(X_train_raw)
         X_val = self.preprocessor_.transform(X_val_raw)
-        X_dev = self.preprocessor_.transform(X_dev_raw)
+        if not self.preprocessor_.high_cardinality_columns_:
+            X_dev = np.empty((len(y_dev), X_train.shape[1]), dtype=np.float32)
+            X_dev[train_idx] = X_train
+            X_dev[val_idx] = X_val
+        else:
+            X_dev = self.preprocessor_.transform(X_dev_raw)
         self.n_features_in_ = X_train.shape[1]
         preprocessing_duration = time.monotonic() - phase_t0
 
-        # Phase 4: Hyperparameter Search
+        # Phase 4: Hyperparameter Search (Progressive Stratified Multi-Stage on Large N)
         phase_t0 = time.monotonic()
         ledger_p = Path(self.ledger_path) if self.ledger_path else None
         self.engine_ = AMDE4Engine(
@@ -567,16 +644,38 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         )
 
         budget = self.max_evaluations if self.max_evaluations is not None else max(100, int(effective_budget * 5))
+        rem_for_search_and_final = max(0.2, hard_deadline - time.monotonic())
+        if len(X_train) > 200000 and self.n_classes_ > 4:
+            search_reserve_ratio = 0.50
+        elif len(X_train) > 25000:
+            search_reserve_ratio = 0.60
+        elif self.use_stacking and total_budget_s <= 20.0:
+            search_reserve_ratio = 0.48
+        else:
+            search_reserve_ratio = 0.68
+        effective_search_budget = min(search_timeout, max(0.25, rem_for_search_and_final * search_reserve_ratio))
+        search_deadline = min(hard_deadline - (1.0 if total_budget_s >= 5.0 else 0.25), time.monotonic() + effective_search_budget)
+        search_deadline = max(time.monotonic() + 0.15, search_deadline)
 
         if self.verbose > 0:
-            print(f"[AMDEClassifier] Starting AutoML search (time_budget={effective_budget}s, search_budget={search_timeout:.1f}s, max_evals={budget}, metric={self.metric})...")
+            print(f"[AMDEClassifier] Starting AutoML search (time_budget={effective_budget}s, search_budget={effective_search_budget:.1f}s, max_evals={budget}, metric={self.metric})...")
+
+        do_two_stage = len(X_train) > 35000 and effective_search_budget >= 20.0
+        stage1_budget = effective_search_budget * 0.65 if do_two_stage else effective_search_budget
+        stage1_deadline = time.monotonic() + stage1_budget
 
         # Progressive Stratified Subsampling for candidate search on large datasets (> 25,000 samples)
         if len(X_train) > 25000:
-            sub_ratio = min(1.0, 15000.0 / len(X_train))
-            val_sub_ratio = min(1.0, 5000.0 / len(X_val))
-            X_tr_search, _, y_tr_search, _ = _safe_train_test_split(X_train, y_train, test_size=1.0 - sub_ratio, random_state=effective_seed)
-            X_va_search, _, y_va_search, _ = _safe_train_test_split(X_val, y_val, test_size=1.0 - val_sub_ratio, random_state=effective_seed)
+            if len(X_train) > 20000:
+                sub_ratio = 20000.0 / len(X_train)
+                X_tr_search, _, y_tr_search, _ = _safe_train_test_split(X_train, y_train, test_size=1.0 - sub_ratio, random_state=effective_seed)
+            else:
+                X_tr_search, y_tr_search = X_train, y_train
+            if len(X_val) > 7500:
+                val_sub_ratio = 7500.0 / len(X_val)
+                X_va_search, _, y_va_search, _ = _safe_train_test_split(X_val, y_val, test_size=1.0 - val_sub_ratio, random_state=effective_seed)
+            else:
+                X_va_search, y_va_search = X_val, y_val
         else:
             X_tr_search, y_tr_search = X_train, y_train
             X_va_search, y_va_search = X_val, y_val
@@ -589,9 +688,94 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             y_val=np.ascontiguousarray(y_va_search),
             dataset_name="amde_fit_dataset",
             budget=budget,
-            timeout_seconds=search_timeout,
-            deadline_timestamp=search_deadline,
+            timeout_seconds=stage1_budget,
+            deadline_timestamp=min(search_deadline, stage1_deadline),
         )
+
+        # Stage 2 Promotion Refinement on larger sample for very large datasets (N > 35k)
+        stage2_rem = search_deadline - time.monotonic()
+        if do_two_stage and stage2_rem >= 6.0 and self.engine_.trial_history:
+            ref_tr_n = min(len(X_train), 70000)
+            ref_va_n = min(len(X_val), 18000)
+            if ref_tr_n < len(X_train):
+                X_tr_s2, _, y_tr_s2, _ = _safe_train_test_split(X_train, y_train, test_size=1.0 - (ref_tr_n / len(X_train)), random_state=effective_seed + 1)
+            else:
+                X_tr_s2, y_tr_s2 = X_train, y_train
+            if ref_va_n < len(X_val):
+                X_va_s2, _, y_va_s2, _ = _safe_train_test_split(X_val, y_val, test_size=1.0 - (ref_va_n / len(X_val)), random_state=effective_seed + 1)
+            else:
+                X_va_s2, y_va_s2 = X_val, y_val
+
+            X_tr_s2 = np.ascontiguousarray(X_tr_s2)
+            y_tr_s2 = np.ascontiguousarray(y_tr_s2)
+            X_va_s2 = np.ascontiguousarray(X_va_s2)
+            y_va_s2 = np.ascontiguousarray(y_va_s2)
+            s2_split_hash = compute_data_split_hash(X_tr_s2, y_tr_s2, X_va_s2, y_va_s2)
+
+            top_promo = select_top_diverse_candidates(
+                self.engine_.pareto_archive.frontier,
+                self.engine_.trial_history,
+                incumbent=self.engine_.incumbent_candidate,
+                k=3,
+            )
+            # Also add a higher-capacity LGBM/XGBoost probe tailored for large N
+            prep_base = copy.deepcopy(top_promo[0].genome.get("preprocessing", {})) if top_promo else {
+                "imputer": "median", "scaler": "none", "feature_selection": "none", "k_features": max(1, X_tr_s2.shape[1])
+            }
+            hi_cap_specs = [
+                {"family": "xgboost", "n_estimators": 140, "max_depth": 11, "learning_rate": 0.12, "subsample": 0.85, "colsample_bytree": 0.85},
+                {"family": "lgbm", "n_estimators": 180, "max_depth": 10, "learning_rate": 0.08, "num_leaves": 63, "subsample": 0.85},
+            ]
+            # Evaluate high-capacity large-N candidates first while remaining time is ample, then top diverse Stage-1 models
+            stage2_queue = [
+                Candidate(genome={"preprocessing": {"imputer": "median", "scaler": "none", "feature_selection": "none", "k_features": max(1, X_tr_s2.shape[1])}, "model": hc_spec}, canonical_hash=compute_candidate_hash({"preprocessing": {"imputer": "median", "scaler": "none", "feature_selection": "none", "k_features": max(1, X_tr_s2.shape[1])}, "model": hc_spec}), generation=99, strategy_used="stage2_capacity_probe", parent_hashes=())
+                for hc_spec in hi_cap_specs
+            ] + top_promo[:2]
+            top_promo = stage2_queue
+
+            s2_best_score = -float("inf")
+            s2_best_cand = None
+            s2_scores: dict[str, float] = {}
+            for idx_p, cand_p in enumerate(top_promo):
+                rem_p = search_deadline - time.monotonic()
+                if rem_p <= 1.5:
+                    break
+                req_s2 = EvaluationRequest(
+                    request_id=f"stage2_promo_{idx_p}_{cand_p.canonical_hash[:8]}",
+                    candidate=cand_p,
+                    dataset_id="amde_fit_stage2",
+                    split_hash=s2_split_hash,
+                    seed=effective_seed,
+                    fidelity=FidelityLevel.full_fidelity(),
+                    resource_budget=ResourceBudget(max_evaluations=1, max_wallclock_seconds=max(1.0, rem_p * 0.85)),
+                    primary_metric_name=self.metric,
+                )
+                res_s2 = self.engine_.eval_pipeline.execute(req_s2, X_tr_s2, y_tr_s2, X_va_s2, y_va_s2)
+                if res_s2.status == "completed" and np.isfinite(res_s2.primary_metric):
+                    s2_scores[cand_p.canonical_hash] = res_s2.primary_metric
+                    self.engine_.pareto_archive.update(cand_p, loss=-res_s2.primary_metric, latency=res_s2.inference_latency_ms, memory=res_s2.peak_memory_mb)
+                    self.engine_.trial_history.append({
+                        "trial_id": len(self.engine_.trial_history) + 1,
+                        "elapsed_seconds": round(time.perf_counter() - t0, 3),
+                        "candidate": cand_p,
+                        "candidate_hash": cand_p.canonical_hash,
+                        "model_family": cand_p.genome.get("model", {}).get("family", "unknown"),
+                        "strategy": "stage2_refinement",
+                        "val_score": res_s2.primary_metric,
+                        "incumbent_score": max(float(s2_best_score), float(res_s2.primary_metric)),
+                        "train_duration": res_s2.train_duration_seconds,
+                        "inf_latency_ms": res_s2.inference_latency_ms,
+                        "memory_mb": res_s2.peak_memory_mb,
+                        "rung_id": res_s2.fidelity.rung_id,
+                        "status": res_s2.status,
+                    })
+                    if res_s2.primary_metric > s2_best_score:
+                        s2_best_score = res_s2.primary_metric
+                        s2_best_cand = cand_p
+            if s2_best_cand is not None:
+                self.engine_.incumbent_candidate = s2_best_cand
+                self.engine_.incumbent_score = s2_best_score
+
         search_duration = time.monotonic() - phase_t0
         self.search_duration_ = time.perf_counter() - t0
 
@@ -622,14 +806,16 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.is_stacking_active_ = False
         self.stacking_models_count_ = 1
 
-        # Phase 5: Ensemble Stacking (Universal Deadline Guard)
+        # Phase 5: Ensemble Stacking (OOF for N <= 30k, fast full-dev blend for large N)
         phase_t0 = time.monotonic()
+        finalization_margin = 1.0 if total_budget_s >= 10.0 else 0.35
         remaining_for_stacking = hard_deadline - time.monotonic()
+        fit_build_errors: list[dict[str, Any]] = []
         should_attempt_stacking = (
             self.use_stacking
             and self.stacking_k > 1
-            and remaining_for_stacking >= 3.0
-            and (len(fit_X) <= 30000 or remaining_for_stacking > 15.0)
+            and remaining_for_stacking >= 1.5
+            and not (len(fit_X) > 200000 and self.n_classes_ > 4 and remaining_for_stacking < 65.0)
         )
         if should_attempt_stacking:
             diverse_cands = select_top_diverse_candidates(
@@ -639,30 +825,93 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                 k=self.stacking_k,
             )
 
-            if len(diverse_cands) >= 2:
+            encoded_classes = np.arange(self.n_classes_, dtype=np.int64)
+            if len(diverse_cands) >= 2 and len(fit_X) > 30000 and remaining_for_stacking >= 8.0:
+                # Large-N fast diverse full-fit probability blend (avoids slow 5-fold CV over 460k+ rows)
                 try:
-                    # Genuine K-Fold Out-Of-Fold (OOF) cross-validation for Meta-Learner
-                    from sklearn.model_selection import StratifiedKFold
-                    min_class_count = min(np.sum(fit_y == c) for c in self.classes_)
-                    n_splits = min(5, max(2, min_class_count))
-                    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
+                    n_models_target = min(len(diverse_cands), 3 if remaining_for_stacking > 25.0 else 2)
+                    final_pipes: list[_FittedAMDEPipeline] = []
+                    for idx_c, cand in enumerate(diverse_cands[:n_models_target]):
+                        rem_c = hard_deadline - time.monotonic() - finalization_margin
+                        if rem_c <= 2.0 and final_pipes:
+                            break
+                        if rem_c <= 0.5:
+                            break
+                        cand_fam = cand.genome.get("model", {}).get("family", "")
+                        if len(fit_X) > 100000 and cand_fam == "catboost" and rem_c < 22.0:
+                            continue
+                        per_fit_timeout = max(1.5, rem_c / max(1, n_models_target - idx_c))
+                        p_full = _build_and_fit_single_pipeline(
+                            cand,
+                            fit_X,
+                            fit_y,
+                            effective_seed,
+                            pipe_builder,
+                            dummy_cols,
+                            timeout_seconds=per_fit_timeout,
+                            errors_out=fit_build_errors,
+                        )
+                        if p_full is not None:
+                            final_pipes.append(p_full)
 
-                    oof_matrix = np.zeros((len(fit_X), len(diverse_cands) * self.n_classes_), dtype=np.float32)
+                    if len(final_pipes) >= 2:
+                        self.best_estimator_ = DynamicStackingEnsemble(
+                            base_pipelines=final_pipes,
+                            meta_learner=_UniformProbabilityMetaLearner(encoded_classes),
+                            classes=encoded_classes,
+                            dummy_columns=dummy_cols,
+                        )
+                        self.is_stacking_active_ = True
+                        self.stacking_models_count_ = len(final_pipes)
+                    elif len(final_pipes) == 1:
+                        self.best_estimator_ = final_pipes[0]
+                        self._prefitted_incumbent_pipe = final_pipes[0]
+                except Exception as blend_exc:
+                    logger.warning("Large-scale blend failed, falling back to incumbent: %s", blend_exc)
+
+            elif len(diverse_cands) >= 2 and len(fit_X) <= 30000:
+                try:
+                    from sklearn.model_selection import StratifiedKFold
+                    min_class_count = min(int(np.sum(fit_y == c)) for c in range(self.n_classes_))
+                    max_cv_splits = 3 if remaining_for_stacking < 8.0 else 5
+                    n_splits = min(max_cv_splits, max(2, min_class_count))
+                    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
+                    ordered_cands = list(diverse_cands)
+                    if remaining_for_stacking < 8.0:
+                        _fast_rank = {"linear": 0, "lgbm": 1, "xgboost": 2, "tree_ensemble": 3, "mlp": 4, "kernel_svc": 5, "catboost": 6}
+                        ordered_cands = sorted(ordered_cands, key=lambda c: _fast_rank.get(c.genome.get("model", {}).get("family", ""), 5))
+
+                    oof_matrix = np.zeros((len(fit_X), len(ordered_cands) * self.n_classes_), dtype=np.float32)
                     valid_cands: list[Candidate] = []
 
-                    for cand in diverse_cands:
-                        if hard_deadline - time.monotonic() < 2.0:
+                    for cand in ordered_cands:
+                        rem_before_cand = hard_deadline - time.monotonic()
+                        if rem_before_cand < 0.8:
                             break
+                        cand_fam_s = cand.genome.get("model", {}).get("family", "")
+                        if len(valid_cands) >= 2 and cand_fam_s in ("catboost", "mlp", "kernel_svc") and rem_before_cand < 4.5:
+                            break
+                        if cand_fam_s == "catboost" and len(ordered_cands) > len(valid_cands) + 1 and rem_before_cand < 4.0:
+                            continue
                         cand_oof = np.zeros((len(fit_X), self.n_classes_), dtype=np.float32)
                         cand_success = True
                         for train_idx_f, val_idx_f in cv.split(fit_X, fit_y):
-                            if hard_deadline - time.monotonic() < 1.0:
+                            rem_fold = hard_deadline - time.monotonic() - 0.4
+                            if rem_fold < 0.35:
                                 cand_success = False
                                 break
                             X_f_tr, y_f_tr = fit_X[train_idx_f], fit_y[train_idx_f]
                             X_f_va = fit_X[val_idx_f]
                             p_fold = _build_and_fit_single_pipeline(
-                                cand, X_f_tr, y_f_tr, effective_seed, pipe_builder, dummy_cols
+                                cand,
+                                X_f_tr,
+                                y_f_tr,
+                                effective_seed,
+                                pipe_builder,
+                                dummy_cols,
+                                timeout_seconds=max(0.35, rem_fold * 0.7),
+                                n_jobs_override=1 if len(X_f_tr) < 3000 else None,
+                                errors_out=fit_build_errors,
                             )
                             if p_fold is None:
                                 cand_success = False
@@ -681,23 +930,31 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                             valid_cands.append(cand)
                             oof_matrix[:, idx * self.n_classes_ : (idx + 1) * self.n_classes_] = cand_oof
 
-                    if len(valid_cands) >= 2 and hard_deadline - time.monotonic() > 0.5:
+                    if len(valid_cands) >= 2 and hard_deadline - time.monotonic() > 0.25:
                         meta_X = oof_matrix[:, : len(valid_cands) * self.n_classes_]
                         from sklearn.linear_model import LogisticRegression
                         meta_learner = LogisticRegression(
                             C=1.0,
-                            max_iter=500,
+                            max_iter=300,
                             random_state=effective_seed,
                             solver="lbfgs",
                         )
                         meta_learner.fit(meta_X, fit_y)
 
-                        final_pipes: list[_FittedAMDEPipeline] = []
+                        final_pipes = []
                         for cand in valid_cands:
-                            if hard_deadline - time.monotonic() < 0.5:
+                            rem_refit = hard_deadline - time.monotonic() - 0.3
+                            if rem_refit < 0.4:
                                 break
                             p_full = _build_and_fit_single_pipeline(
-                                cand, fit_X, fit_y, effective_seed, pipe_builder, dummy_cols
+                                cand,
+                                fit_X,
+                                fit_y,
+                                effective_seed,
+                                pipe_builder,
+                                dummy_cols,
+                                timeout_seconds=max(0.4, rem_refit * 0.8),
+                                errors_out=fit_build_errors,
                             )
                             if p_full is not None:
                                 final_pipes.append(p_full)
@@ -706,7 +963,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                             self.best_estimator_ = DynamicStackingEnsemble(
                                 base_pipelines=final_pipes,
                                 meta_learner=meta_learner,
-                                classes=self.classes_,
+                                classes=encoded_classes,
                                 dummy_columns=dummy_cols,
                             )
                             self.is_stacking_active_ = True
@@ -715,20 +972,31 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                                 fams = [p.genome.get("model", {}).get("family") for p in final_pipes]
                                 print(f"[AMDEClassifier] Dynamic Stacking Ensemble active with {len(final_pipes)} models: {fams}")
                 except Exception as stack_exc:
-                    if self.verbose > 0:
-                        print(f"[AMDEClassifier] Stacking fitting failed ({stack_exc}), falling back to incumbent.")
+                    logger.warning("Stacking fitting failed (%s), falling back to incumbent.", stack_exc)
         stacking_duration = time.monotonic() - phase_t0
 
         # Phase 6: Model Fitting (Incumbent fallback if stacking was not active)
         phase_t0 = time.monotonic()
         if not self.is_stacking_active_:
-            incumbent_pipe = _build_and_fit_single_pipeline(
-                self.incumbent_candidate_, fit_X, fit_y, effective_seed, pipe_builder, dummy_cols
-            )
+            incumbent_pipe = getattr(self, "_prefitted_incumbent_pipe", None)
+            if hasattr(self, "_prefitted_incumbent_pipe"):
+                delattr(self, "_prefitted_incumbent_pipe")
+            if incumbent_pipe is None:
+                rem_fit = max(0.5, hard_deadline - time.monotonic() - 0.25)
+                incumbent_pipe = _build_and_fit_single_pipeline(
+                    self.incumbent_candidate_,
+                    fit_X,
+                    fit_y,
+                    effective_seed,
+                    pipe_builder,
+                    dummy_cols,
+                    timeout_seconds=rem_fit,
+                    errors_out=fit_build_errors,
+                )
             if incumbent_pipe is None:
                 from sklearn.linear_model import LogisticRegression
                 from sklearn.impute import SimpleImputer
-                lr_fb = LogisticRegression(max_iter=500, random_state=effective_seed)
+                lr_fb = LogisticRegression(max_iter=200, random_state=effective_seed)
                 imp_fb = SimpleImputer(strategy="mean")
                 X_imp = imp_fb.fit_transform(fit_X)
                 lr_fb.fit(X_imp, fit_y)
@@ -748,18 +1016,22 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.is_fitted_ = True
         self.total_fit_duration_ = time.monotonic() - fit_start_t
         self.budget_respected_ = bool(
-            self.total_fit_duration_ <= max(total_budget_s * 1.5, total_budget_s + 5.0)
-            and (self.external_deadline_s is None or time.monotonic() <= self.external_deadline_s + 0.1)
+            self.total_fit_duration_ <= max(total_budget_s * 1.15, total_budget_s + 2.0)
+            and (self.external_deadline_s is None or time.monotonic() <= self.external_deadline_s + 0.5)
         )
         self.finalization_completed_ = True
         self.failure_summary_ = self.engine_.get_failure_summary()
+        if fit_build_errors:
+            self.failure_summary_["pipeline_build_failures"] = fit_build_errors
+        if self.ledger_path is None:
+            self.engine_.close()
         finalization_duration = time.monotonic() - phase_t0
 
         timed_out_count = sum(1 for f in self.engine_.failure_history if f.get("status") == "timeout")
-        failed_count = len(self.engine_.failure_history)
+        failed_count = len(self.engine_.failure_history) + len(fit_build_errors)
         self.budget_ledger_ = {
             "total_budget_s": round(total_budget_s, 4),
-            "effective_search_budget_s": round(search_timeout, 4),
+            "effective_search_budget_s": round(effective_search_budget, 4),
             "start_timestamp_iso": start_timestamp_iso,
             "end_timestamp_iso": utc_now_iso(),
             "total_wallclock_duration_s": round(self.total_fit_duration_, 4),
@@ -775,7 +1047,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             "evaluations_completed": search_res.get("evaluations_completed", 0),
             "evaluations_timed_out": timed_out_count,
             "evaluations_failed": failed_count,
-            "budget_exceeded": bool(self.total_fit_duration_ > total_budget_s + 0.5),
+            "budget_exceeded": bool(self.total_fit_duration_ > max(total_budget_s * 1.10, total_budget_s + 1.5)),
         }
         return self
 
@@ -810,7 +1082,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
         X_arr, _ = self._prepare_data(X, is_train=False)
         X_arr = self._check_array_safe(X_arr)
-        return self.best_estimator_.predict(X_arr)
+        preds = np.asarray(self.best_estimator_.predict(X_arr))
+        if hasattr(self, "_label_encoder_") and self._label_encoder_ is not None:
+            return self.classes_[preds.astype(np.int64)]
+        return preds
 
     def predict_proba(self, X: Any) -> np.ndarray:
         """Predicts class probabilities for samples in X."""

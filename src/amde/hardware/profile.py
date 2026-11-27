@@ -43,18 +43,26 @@ class HardwareProfile:
         compute_cap = None
         tensor_cores = False
 
+        import shutil
+        import sys
         try:
-            import torch
-            if hasattr(torch, "cuda") and torch.cuda.is_available():
-                cuda_avail = True
-                gpu_name = torch.cuda.get_device_name(0)
-                gpu_mem_mb = round(torch.cuda.get_device_properties(0).total_memory / (1024.0 * 1024.0), 1)
-                major, minor = torch.cuda.get_device_capability(0)
-                compute_cap = f"{major}.{minor}"
-                # Pascal (6.x) and earlier do NOT have Tensor Cores (Volta 7.0+ introduced Tensor Cores)
-                tensor_cores = (major >= 7)
-        except (ImportError, AttributeError, Exception):
-            pass
+            nvidia_present = (
+                "torch" in sys.modules
+                or os.path.exists("/dev/nvidia0")
+                or shutil.which("nvidia-smi") is not None
+            )
+            if nvidia_present:
+                import torch
+                if hasattr(torch, "cuda") and torch.cuda.is_available():
+                    cuda_avail = True
+                    gpu_name = torch.cuda.get_device_name(0)
+                    gpu_mem_mb = round(torch.cuda.get_device_properties(0).total_memory / (1024.0 * 1024.0), 1)
+                    major, minor = torch.cuda.get_device_capability(0)
+                    compute_cap = f"{major}.{minor}"
+                    # Pascal (6.x) and earlier do NOT have Tensor Cores (Volta 7.0+ introduced Tensor Cores)
+                    tensor_cores = (major >= 7)
+        except (ImportError, AttributeError, OSError):
+            cuda_avail = False
 
         # Concurrency: default to min(4, physical cores) to prevent hyperthreading thrash on 6-core chip
         safe_workers = min(4, phys_cores)

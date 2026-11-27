@@ -1,12 +1,12 @@
 {
   "workstream": "Time-Budget & Runtime Governance Audit",
-  "total_findings": 16,
+  "total_findings": 17,
   "findings": [
     {
       "type": "non_monotonic_clock",
       "severity": "Medium",
       "file": "src/amde/engine.py",
-      "line": 123,
+      "line": 172,
       "detail": "Use of time.time() for duration or timeout calculation; should use time.monotonic() to avoid NTP drift/clock adjustments."
     },
     {
@@ -105,6 +105,13 @@
       "severity": "Medium",
       "file": "src/amde/runtime/resources.py",
       "line": 304,
+      "detail": "Use of time.time() for duration or timeout calculation; should use time.monotonic() to avoid NTP drift/clock adjustments."
+    },
+    {
+      "type": "non_monotonic_clock",
+      "severity": "Medium",
+      "file": "src/amde/runtime/supervisor.py",
+      "line": 174,
       "detail": "Use of time.time() for duration or timeout calculation; should use time.monotonic() to avoid NTP drift/clock adjustments."
     },
     {

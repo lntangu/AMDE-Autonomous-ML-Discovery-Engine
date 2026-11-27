@@ -180,8 +180,9 @@ def canonicalize_expr(expr: dict[str, Any]) -> dict[str, Any]:
             value = evaluate({"op": op, "args": args}, {})
             if abs(value) <= MAX_ABS_CONSTANT:
                 return _const_node(value)
-        except Exception:
-            pass
+        except (ValueError, ArithmeticError, OverflowError, KeyError, TypeError):
+            # Intentionally retained as symbolic subtree for normal evaluation failure reporting
+            value = None
 
     if op in COMMUTATIVE_OPS:
         args = sorted(args, key=lambda item: canonical_json(item))

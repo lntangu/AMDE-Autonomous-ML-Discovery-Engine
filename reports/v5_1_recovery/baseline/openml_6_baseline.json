@@ -1,0 +1,49 @@
+[
+  {
+    "id": 31,
+    "name": "credit-g",
+    "status": "PASS",
+    "f1": 0.73301,
+    "acc": 0.735,
+    "time_s": 4.89
+  },
+  {
+    "id": 37,
+    "name": "diabetes",
+    "status": "PASS",
+    "f1": 0.71429,
+    "acc": 0.71429,
+    "time_s": 1.61
+  },
+  {
+    "id": 38,
+    "name": "sick",
+    "status": "PASS",
+    "f1": 0.99068,
+    "acc": 0.99073,
+    "time_s": 3.7
+  },
+  {
+    "id": 54,
+    "name": "vehicle",
+    "status": "PASS",
+    "f1": 0.77925,
+    "acc": 0.78235,
+    "time_s": 1.66
+  },
+  {
+    "id": 1464,
+    "name": "blood-transfusion",
+    "status": "FAIL",
+    "error": "TypeError: expected string or bytes-like object, got 'int'",
+    "time_s": 4.31
+  },
+  {
+    "id": 40975,
+    "name": "car",
+    "status": "PASS",
+    "f1": 0.99427,
+    "acc": 0.99422,
+    "time_s": 11.85
+  }
+]

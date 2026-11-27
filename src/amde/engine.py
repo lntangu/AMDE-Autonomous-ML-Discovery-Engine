@@ -98,13 +98,31 @@ class AMDE4Engine:
             self.fidelity_policy = FullFidelityPolicy()
 
         import os
-        db_path = ledger_path or Path(f".amde4_ledger_{seed}_{os.getpid()}_{time.time_ns()}.db")
+        import tempfile
+        import weakref
+
+        if ledger_path is not None:
+            self._temp_ledger_dir = None
+            db_path = Path(ledger_path)
+        else:
+            self._temp_ledger_dir = tempfile.TemporaryDirectory(prefix="amde4_ledger_")
+            weakref.finalize(self, self._temp_ledger_dir.cleanup)
+            db_path = Path(self._temp_ledger_dir.name) / f"amde4_ledger_{seed}_{os.getpid()}_{time.time_ns()}.db"
         self.ledger = EventLedger(db_path)
 
         self.incumbent_candidate: Optional[Candidate] = None
         self.incumbent_score: float = -float("inf")
         self.trial_history: list[dict[str, Any]] = []
         self.failure_history: list[dict[str, Any]] = []
+
+    def close(self) -> None:
+        """Closes any owned temporary ledger directory."""
+        if getattr(self, "_temp_ledger_dir", None) is not None:
+            try:
+                self._temp_ledger_dir.cleanup()
+            except OSError:
+                pass
+            self._temp_ledger_dir = None
 
     def search(
         self,
@@ -120,7 +138,35 @@ class AMDE4Engine:
         """Executes an evidence-guided discovery campaign up to evaluation budget."""
         start_time_iso = utc_now_iso()
         start_t = time.monotonic()
+        self.search_space.n_samples_hint = len(X_train)
         split_hash = compute_data_split_hash(X_train, y_train, X_val, y_val)
+
+        # Warmup priority queue for larger datasets so high-throughput GBDTs always evaluate early
+        warmup_candidates: list[Candidate] = []
+        if len(X_train) > 5000 and budget >= 3:
+            default_prep = {
+                "imputer": "median",
+                "scaler": "none",
+                "feature_selection": "none",
+                "k_features": max(1, X_train.shape[1]),
+            }
+            starter_specs = [
+                {"family": "lgbm", "n_estimators": 200, "max_depth": 10, "learning_rate": 0.08, "num_leaves": 63, "subsample": 0.85},
+                {"family": "xgboost", "n_estimators": 200, "max_depth": 8, "learning_rate": 0.08, "subsample": 0.85, "colsample_bytree": 0.85},
+                {"family": "catboost", "iterations": 200, "depth": 7, "learning_rate": 0.1, "l2_leaf_reg": 3.0},
+            ]
+            from amde.core.identity import compute_candidate_hash
+            for mspec in starter_specs:
+                g = {"preprocessing": dict(default_prep), "model": dict(mspec)}
+                warmup_candidates.append(
+                    Candidate(
+                        genome=g,
+                        canonical_hash=compute_candidate_hash(g),
+                        generation=0,
+                        strategy_used="warmup_gbdt",
+                        parent_hashes=(),
+                    )
+                )
 
         spec = ExperimentSpec(
             experiment_id=f"exp_{dataset_name}_{self.seed}_{int(time.time())}",
@@ -156,14 +202,19 @@ class AMDE4Engine:
             if strategy is None:
                 continue
 
-            # 2. Strategy proposes candidate
-            proposals = strategy.propose(
-                n=1,
-                rng=self.rng,
-                archives={"elite_archive": self.elite_archive, "deduplicator": self.deduplicator},
-                budget_fraction=budget_fraction,
-                generation=generation,
-            )
+            # 2. Strategy proposes candidate (dequeue scaled warmup starters first if any)
+            if warmup_candidates:
+                proposals = [warmup_candidates.pop(0)]
+                if chosen_strat_name not in self.portfolio.strategy_names:
+                    chosen_strat_name = self.portfolio.strategy_names[0]
+            else:
+                proposals = strategy.propose(
+                    n=1,
+                    rng=self.rng,
+                    archives={"elite_archive": self.elite_archive, "deduplicator": self.deduplicator},
+                    budget_fraction=budget_fraction,
+                    generation=generation,
+                )
 
             for cand in proposals:
                 if evaluations_completed >= budget:
@@ -172,7 +223,12 @@ class AMDE4Engine:
                 remaining_s = timeout_seconds - (time.monotonic() - start_t)
                 if deadline_timestamp is not None:
                     remaining_s = min(remaining_s, deadline_timestamp - time.monotonic())
-                if remaining_s <= 0.05:
+                cand_fam = cand.genome.get("model", {}).get("family", "")
+                if remaining_s <= 0.20:
+                    break
+                if cand_fam in ("mlp", "kernel_svc", "kernel_ridge") and remaining_s < 1.2:
+                    break
+                if cand_fam == "catboost" and remaining_s < 2.2:
                     break
 
                 # Novelty Enforcement: adaptively mutate or resample if already seen
@@ -223,6 +279,9 @@ class AMDE4Engine:
                 )
                 cached_res = self.eval_cache.get(cache_key)
 
+                cand_budget_s = max(0.35, min(float(timeout_seconds), remaining_s * 0.85))
+                cand_budget = ResourceBudget(max_evaluations=budget, max_wallclock_seconds=cand_budget_s)
+
                 if cached_res is not None:
                     res = cached_res
                 else:
@@ -233,14 +292,19 @@ class AMDE4Engine:
                         split_hash=split_hash,
                         seed=self.seed,
                         fidelity=initial_fidelity,
-                        resource_budget=spec.search_budget,
+                        resource_budget=cand_budget,
                         primary_metric_name=self.metric,
                     )
                     res = self.eval_pipeline.execute(req, X_train, y_train, X_val, y_val)
                     self.eval_cache.put(cache_key, res)
 
                 # 6. Multi-fidelity promotion logic
-                if initial_fidelity.rung_id == 0:
+                promo_rem_s = timeout_seconds - (time.monotonic() - start_t)
+                if deadline_timestamp is not None:
+                    promo_rem_s = min(promo_rem_s, deadline_timestamp - time.monotonic())
+                fam = cand.genome.get("model", {}).get("family", "")
+                min_promo_req = 1.6 if fam == "catboost" else 0.65
+                if initial_fidelity.rung_id == 0 and promo_rem_s > min_promo_req:
                     elite_scores = [e["score"] for e in self.elite_archive.entries]
                     if self.fidelity_policy.should_promote(res.primary_metric, evaluations_completed, elite_scores):
                         # Promote to Full Fidelity (Rung 2)
@@ -257,6 +321,7 @@ class AMDE4Engine:
                         if cached_full is not None:
                             full_res = cached_full
                         else:
+                            promo_budget_s = max(0.35, min(float(timeout_seconds), promo_rem_s * 0.85))
                             req_full = EvaluationRequest(
                                 request_id=f"eval_{evaluations_completed}_{c_hash[:8]}_full",
                                 candidate=cand,
@@ -264,7 +329,7 @@ class AMDE4Engine:
                                 split_hash=split_hash,
                                 seed=self.seed,
                                 fidelity=full_fidelity,
-                                resource_budget=spec.search_budget,
+                                resource_budget=ResourceBudget(max_evaluations=budget, max_wallclock_seconds=promo_budget_s),
                                 primary_metric_name=self.metric,
                             )
                             full_res = self.eval_pipeline.execute(req_full, X_train, y_train, X_val, y_val)

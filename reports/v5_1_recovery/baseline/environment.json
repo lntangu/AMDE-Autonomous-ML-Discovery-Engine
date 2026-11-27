@@ -1,0 +1,25 @@
+{
+  "python_version": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "machine": "x86_64",
+  "cpu_count": 6,
+  "packages": {
+    "numpy": "2.5.4",
+    "pandas": "3.1.0",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "lightgbm": "4.7.0",
+    "xgboost": "2.1.4",
+    "catboost": "1.2.10",
+    "flaml": "2.8.0",
+    "torch": "2.14.1+cpu",
+    "psutil": "7.2.2",
+    "openml": "0.15.1",
+    "pytest": "9.1.1",
+    "build": "1.6.1",
+    "twine": "7.0.0",
+    "amde-automl": "5.0.0"
+  },
+  "lightgbm_libgomp_issue_without_ld_path": true,
+  "ld_library_path_fix": "/home/lnta/.local/lib/python3.14/site-packages/torch/lib"
+}

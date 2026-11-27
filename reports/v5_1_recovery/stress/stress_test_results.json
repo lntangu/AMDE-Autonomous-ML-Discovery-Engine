@@ -1,0 +1,122 @@
+[
+  {
+    "case_id": "G01",
+    "description": "Standard Heterogeneous (Num + Cat + Missing)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 9.07,
+    "peak_rss_mb": 560.47,
+    "delta_rss_mb": 358.51,
+    "error_message": ""
+  },
+  {
+    "case_id": "G02",
+    "description": "High Cardinality 10K (20k rows, 10k categories)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 10.77,
+    "peak_rss_mb": 585.5,
+    "delta_rss_mb": 25.03,
+    "error_message": ""
+  },
+  {
+    "case_id": "G03",
+    "description": "Extreme Class Imbalance (99.5% vs 0.5%)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 8.39,
+    "peak_rss_mb": 585.5,
+    "delta_rss_mb": 0.0,
+    "error_message": ""
+  },
+  {
+    "case_id": "G04",
+    "description": "Inf and Float64 Max (+/-inf, 1e308, -1e308)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 4.97,
+    "peak_rss_mb": 585.5,
+    "delta_rss_mb": 0.0,
+    "error_message": ""
+  },
+  {
+    "case_id": "G05",
+    "description": "All Missing Columns (100% NaN/None)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 6.27,
+    "peak_rss_mb": 585.5,
+    "delta_rss_mb": 0.0,
+    "error_message": ""
+  },
+  {
+    "case_id": "G06",
+    "description": "Tiny Dataset Small N (N=15, 3 classes)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 6.92,
+    "peak_rss_mb": 585.5,
+    "delta_rss_mb": 0.0,
+    "error_message": ""
+  },
+  {
+    "case_id": "G07",
+    "description": "High Dimensionality Wide (N=100, D=300)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 8.47,
+    "peak_rss_mb": 594.27,
+    "delta_rss_mb": 8.77,
+    "error_message": ""
+  },
+  {
+    "case_id": "G08",
+    "description": "Disjoint Unseen Categories at Inference",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 6.3,
+    "peak_rss_mb": 594.27,
+    "delta_rss_mb": 0.0,
+    "error_message": ""
+  },
+  {
+    "case_id": "G09",
+    "description": "Sentinel Collision ('__missing__', 'nan', 'null')",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 11.99,
+    "peak_rss_mb": 594.27,
+    "delta_rss_mb": 0.0,
+    "error_message": ""
+  },
+  {
+    "case_id": "G10",
+    "description": "Zero-Variance Constant Features",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 7.14,
+    "peak_rss_mb": 599.34,
+    "delta_rss_mb": 5.07,
+    "error_message": ""
+  },
+  {
+    "case_id": "G11",
+    "description": "High Class Count (20 distinct classes)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 13.3,
+    "peak_rss_mb": 640.95,
+    "delta_rss_mb": 41.61,
+    "error_message": ""
+  },
+  {
+    "case_id": "G12",
+    "description": "Mixed Nullable Extension Dtypes (Int64, Float64, boolean)",
+    "status": "PASS",
+    "time_budget_s": 12,
+    "elapsed_seconds": 11.92,
+    "peak_rss_mb": 640.95,
+    "delta_rss_mb": 0.0,
+    "error_message": ""
+  }
+]

@@ -36,9 +36,10 @@ class SearchSpace:
     OPTIMIZERS = ("adam", "sgd_momentum", "lbfgs")
     KERNELS = ("rbf", "linear", "poly")
 
-    def __init__(self, n_features: int = 10, is_classification: bool = True):
+    def __init__(self, n_features: int = 10, is_classification: bool = True, n_samples_hint: Optional[int] = None):
         self.n_features = max(1, n_features)
         self.is_classification = is_classification
+        self.n_samples_hint = n_samples_hint
 
         # Define parameter schemas for each family
         self.preprocessing_params: dict[str, Parameter] = {
@@ -62,9 +63,9 @@ class SearchSpace:
         }
 
         self.tree_params: dict[str, Parameter] = {
-            "ensemble_type": CategoricalParameter("ensemble_type", ("random_forest", "gradient_boosting")),
-            "n_estimators": IntegerParameter("n_estimators", lower=10, upper=100),
-            "max_depth": IntegerParameter("max_depth", lower=2, upper=8),
+            "ensemble_type": CategoricalParameter("ensemble_type", ("random_forest", "gradient_boosting", "hist_gradient_boosting")),
+            "n_estimators": IntegerParameter("n_estimators", lower=10, upper=250),
+            "max_depth": IntegerParameter("max_depth", lower=2, upper=14),
             "min_samples_split": IntegerParameter("min_samples_split", lower=2, upper=10),
         }
 
@@ -80,31 +81,36 @@ class SearchSpace:
         }
 
         self.lgbm_params: dict[str, Parameter] = {
-            "n_estimators": IntegerParameter("n_estimators", lower=10, upper=100),
-            "max_depth": IntegerParameter("max_depth", lower=2, upper=8),
-            "learning_rate": ContinuousParameter("learning_rate", lower=1e-3, upper=0.3, log_scale=True),
-            "num_leaves": IntegerParameter("num_leaves", lower=7, upper=63),
+            "n_estimators": IntegerParameter("n_estimators", lower=10, upper=250),
+            "max_depth": IntegerParameter("max_depth", lower=2, upper=10),
+            "learning_rate": ContinuousParameter("learning_rate", lower=1e-3, upper=0.2, log_scale=True),
+            "num_leaves": IntegerParameter("num_leaves", lower=7, upper=127),
             "subsample": ContinuousParameter("subsample", lower=0.5, upper=1.0),
         }
 
         self.xgboost_params: dict[str, Parameter] = {
-            "n_estimators": IntegerParameter("n_estimators", lower=10, upper=150),
-            "max_depth": IntegerParameter("max_depth", lower=2, upper=8),
+            "n_estimators": IntegerParameter("n_estimators", lower=10, upper=300),
+            "max_depth": IntegerParameter("max_depth", lower=2, upper=10),
             "learning_rate": ContinuousParameter("learning_rate", lower=1e-3, upper=0.3, log_scale=True),
             "subsample": ContinuousParameter("subsample", lower=0.5, upper=1.0),
             "colsample_bytree": ContinuousParameter("colsample_bytree", lower=0.5, upper=1.0),
         }
 
         self.catboost_params: dict[str, Parameter] = {
-            "iterations": IntegerParameter("iterations", lower=10, upper=150),
-            "depth": IntegerParameter("depth", lower=2, upper=8),
+            "iterations": IntegerParameter("iterations", lower=10, upper=300),
+            "depth": IntegerParameter("depth", lower=2, upper=10),
             "learning_rate": ContinuousParameter("learning_rate", lower=1e-3, upper=0.3, log_scale=True),
             "l2_leaf_reg": ContinuousParameter("l2_leaf_reg", lower=1.0, upper=10.0, log_scale=True),
         }
 
     def sample_random(self, rng: random.Random) -> Candidate:
-        """Samples an unbiased, valid candidate pipeline genome."""
-        family = rng.choice(self.MODEL_FAMILIES)
+        """Samples a valid candidate pipeline genome weighted cleanly by dataset regime."""
+        if self.n_samples_hint is not None and self.n_samples_hint > 5000:
+            families = ("lgbm", "xgboost", "catboost", "tree_ensemble", "linear")
+            weights = (0.34, 0.28, 0.20, 0.12, 0.06)
+            family = rng.choices(families, weights=weights, k=1)[0]
+        else:
+            family = rng.choice(self.MODEL_FAMILIES)
         preprocessing = {
             "imputer": self.preprocessing_params["imputer"].sample(rng),
             "scaler": self.preprocessing_params["scaler"].sample(rng),

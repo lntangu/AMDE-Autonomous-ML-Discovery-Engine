@@ -1,5 +1,5 @@
 {
-  "total_silent_exceptions": 42,
+  "total_silent_exceptions": 49,
   "occurrences": [
     {
       "file": "scripts/audit/custom_ast_security_scan.py",
@@ -40,6 +40,15 @@
     {
       "file": "scripts/audit/repository_inventory.py",
       "line": 63,
+      "exception_type": "Exception",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "scripts/audit/run_recovery_benchmarks.py",
+      "line": 36,
       "exception_type": "Exception",
       "body": [
         "Pass"
@@ -101,15 +110,6 @@
       "classification": "silent_suppression"
     },
     {
-      "file": "src/amde/discovery/dsl.py",
-      "line": 183,
-      "exception_type": "Exception",
-      "body": [
-        "Pass"
-      ],
-      "classification": "silent_suppression"
-    },
-    {
       "file": "src/amde/discovery/factory.py",
       "line": 124,
       "exception_type": "Exception",
@@ -122,6 +122,15 @@
       "file": "src/amde/discovery/operators.py",
       "line": 125,
       "exception_type": "Exception",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "src/amde/engine.py",
+      "line": 123,
+      "exception_type": "OSError",
       "body": [
         "Pass"
       ],
@@ -263,6 +272,15 @@
       "classification": "silent_suppression"
     },
     {
+      "file": "src/amde/preprocessing/tabular.py",
+      "line": 29,
+      "exception_type": "ImportError",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
       "file": "src/amde/runtime/heartbeat.py",
       "line": 79,
       "exception_type": "Exception",
@@ -326,6 +344,78 @@
       "classification": "silent_suppression"
     },
     {
+      "file": "src/amde/runtime/provenance.py",
+      "line": 146,
+      "exception_type": "Exception",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "src/amde/runtime/supervisor.py",
+      "line": 135,
+      "exception_type": "Exception",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "src/amde/runtime/supervisor.py",
+      "line": 148,
+      "exception_type": "(psutil.NoSuchProcess, psutil.AccessDenied)",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "src/amde/runtime/supervisor.py",
+      "line": 152,
+      "exception_type": "(psutil.NoSuchProcess, psutil.AccessDenied)",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "src/amde/runtime/supervisor.py",
+      "line": 162,
+      "exception_type": "(psutil.NoSuchProcess, psutil.AccessDenied)",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "src/amde/runtime/supervisor.py",
+      "line": 202,
+      "exception_type": "(OSError, ValueError)",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "src/amde/runtime/supervisor.py",
+      "line": 242,
+      "exception_type": "Exception",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
+      "file": "src/amde/runtime/supervisor.py",
+      "line": 324,
+      "exception_type": "Exception",
+      "body": [
+        "Pass"
+      ],
+      "classification": "silent_suppression"
+    },
+    {
       "file": "src/amde/storage/ledger.py",
       "line": 257,
       "exception_type": "OSError",
@@ -347,33 +437,6 @@
       "file": "src/amde/util.py",
       "line": 179,
       "exception_type": "OSError",
-      "body": [
-        "Pass"
-      ],
-      "classification": "silent_suppression"
-    },
-    {
-      "file": "src/amde/wrapper.py",
-      "line": 71,
-      "exception_type": "Exception",
-      "body": [
-        "Pass"
-      ],
-      "classification": "silent_suppression"
-    },
-    {
-      "file": "src/amde/wrapper.py",
-      "line": 84,
-      "exception_type": "Exception",
-      "body": [
-        "Pass"
-      ],
-      "classification": "silent_suppression"
-    },
-    {
-      "file": "src/amde/wrapper.py",
-      "line": 145,
-      "exception_type": "Exception",
       "body": [
         "Pass"
       ],

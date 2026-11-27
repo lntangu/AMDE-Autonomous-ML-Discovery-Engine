@@ -63,9 +63,15 @@ class AMDE4P0CorrectnessTests(unittest.TestCase):
         self.assertEqual(tpe.observation_history[0][0].canonical_hash, c0.canonical_hash)
         self.assertEqual(tpe.observation_history[0][1], 0.92)
 
-        # 3. Add observations with strong bias: tree_ensemble has score=0.95, others have 0.15
-        for _ in range(12):
-            c = space.sample_random(rng)
+        # 3. Add observations with strong bias: ensure tree_ensemble is represented with 0.95 vs others 0.15
+        sampled = [space.sample_random(rng) for _ in range(12)]
+        if not any(c.genome["model"]["family"] == "tree_ensemble" for c in sampled):
+            for _ in range(30):
+                cand = space.sample_random(rng)
+                if cand.genome["model"]["family"] == "tree_ensemble":
+                    sampled[0] = cand
+                    break
+        for c in sampled:
             fam = c.genome["model"]["family"]
             score = 0.95 if fam == "tree_ensemble" else 0.15
             tpe.record_observation(c, score)

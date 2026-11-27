@@ -122,9 +122,13 @@ def main() -> int:
     # Test clean room extraction and verification
     print("Verifying clean extraction...")
     with tempfile.TemporaryDirectory() as temp_dir:
-        temp_root = Path(temp_dir)
+        temp_root = Path(temp_dir).resolve()
         with zipfile.ZipFile(zip_path, "r") as zf:
-            zf.extractall(temp_root)
+            for member in zf.infolist():
+                target_path = (temp_root / member.filename).resolve()
+                if not str(target_path).startswith(str(temp_root) + os.sep) and target_path != temp_root:
+                    raise ValueError(f"Unsafe zip member path blocked: {member.filename}")
+                zf.extract(member, temp_root)
 
         verify_clean = subprocess.run(
             [sys.executable, str(temp_root / "scripts" / "verify_manifest.py")],

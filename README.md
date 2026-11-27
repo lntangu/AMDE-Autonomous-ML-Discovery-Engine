@@ -1,7 +1,7 @@
-# AMDE — Autonomous Machine Learning Discovery Engine (v5.1.0 Super Learner)
+# AMDE — Autonomous Machine Learning Discovery Engine (v5.1.1 Super Learner)
 
-[![CI Matrix](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml/badge.svg?branch=release-amde-final)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v5.1.0-brightgreen.svg)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v5.1.0)
+[![CI Matrix](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml/badge.svg?branch=release-amde-automl)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/release-v5.1.1-brightgreen.svg)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v5.1.1)
 [![PyPI](https://img.shields.io/badge/pypi-amde--automl-blue.svg)](https://pypi.org/project/amde-automl/)
 [![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](pyproject.toml)
 [![Platforms](https://img.shields.io/badge/platforms-Ubuntu%20%7C%20Windows-lightgrey.svg)](.github/workflows/ci.yml)
@@ -91,9 +91,11 @@ AMDE operates an iterative, state-tracked discovery loop:
 
 AMDE decouples the pipeline discovery lifecycle into modular components:
 
-1. **`amde.space.search_space.SearchSpace`:** Defines typed hierarchical genomes spanning 5 distinct model families:
+1. **`amde.space.search_space.SearchSpace`:** Defines typed hierarchical genomes spanning 7 distinct model families:
    - **LightGBM (`lgbm`):** `lightgbm.LGBMClassifier` with `n_estimators`, `max_depth`, `learning_rate`, `num_leaves`, and `subsample`.
-   - **Tree Ensembles (`tree_ensemble`):** `RandomForestClassifier` and `GradientBoostingClassifier`.
+   - **XGBoost (`xgboost`):** `xgboost.XGBClassifier` (`hist` tree method) with `n_estimators`, `max_depth`, `learning_rate`, `subsample`, and `colsample_bytree`.
+   - **CatBoost (`catboost`):** `catboost.CatBoostClassifier` with `iterations`, `depth`, `learning_rate`, and `l2_leaf_reg`.
+   - **Tree Ensembles (`tree_ensemble`):** `RandomForestClassifier`, `GradientBoostingClassifier`, and `HistGradientBoostingClassifier`.
    - **Multi-Layer Perceptrons (`mlp`):** `MLPClassifier` with hidden dimensions, activations, regularization, and optimizers.
    - **Linear Models (`linear`):** `LogisticRegression` with L2 or unregularized/none penalty mapped via `solver="lbfgs"`.
    - **Kernel Support Vector Classifiers (`kernel_svc`):** mapped to `sklearn.svm.SVC(C=1/alpha)`; `kernel_ridge` is retained as a deprecated alias.

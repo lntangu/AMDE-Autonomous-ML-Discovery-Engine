@@ -1,7 +1,7 @@
 # AMDE Software Supply-Chain & Dependency Audit Report
 
 - **Distribution Name**: `amde-automl`
-- **Version**: `5.0.1`
+- **Version**: `5.1.1`
 - **Requires Python**: `>=3.10`
 - **Core Dependencies**: 9
 

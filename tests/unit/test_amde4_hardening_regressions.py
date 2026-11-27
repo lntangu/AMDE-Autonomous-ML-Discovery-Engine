@@ -204,8 +204,12 @@ class TestAMDE4HardeningRegressions(unittest.TestCase):
                 self.assertEqual(len(sqlite_warnings), 0, f"Encountered unclosed SQLite warnings: {sqlite_warnings}")
 
     def test_def16_version_alignment(self):
-        """DEF-16: Release version must be 5.0.1 in amde.__version__."""
-        self.assertEqual(amde.__version__, "5.0.1")
+        """DEF-16: Release version must match pyproject.toml [project].version (5.1.1)."""
+        import tomllib
+        from pathlib import Path
+        pyproject = tomllib.loads((Path(__file__).resolve().parents[2] / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertEqual(amde.__version__, pyproject["project"]["version"])
+        self.assertEqual(amde.__version__, "5.1.1")
 
 
 if __name__ == "__main__":

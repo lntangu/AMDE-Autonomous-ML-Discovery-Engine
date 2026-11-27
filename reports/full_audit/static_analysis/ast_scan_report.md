@@ -1,9 +1,10 @@
 # AMDE AST Security & Reliability Scan Report
 
-- **Total Scanned Findings**: 117
+- **Total Scanned Findings**: 125
 
 | ID | Category | Severity | File | Line | Type | Message |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `REL-SILENT-EXCEPT-123` | reliability | **Medium** | `src/amde/engine.py` | 123 | `silent_exception_suppression` | Silent exception suppression detected: except OSError: pass. |
 | `REL-SILENT-EXCEPT-314` | reliability | **Medium** | `src/amde/orchestrator.py` | 314 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-372` | reliability | **Medium** | `src/amde/orchestrator.py` | 372 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-1203` | reliability | **Medium** | `src/amde/orchestrator.py` | 1203 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
@@ -12,10 +13,6 @@
 | `REL-SILENT-EXCEPT-1956` | reliability | **Medium** | `src/amde/orchestrator.py` | 1956 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-1960` | reliability | **Medium** | `src/amde/orchestrator.py` | 1960 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-179` | reliability | **Medium** | `src/amde/util.py` | 179 | `silent_exception_suppression` | Silent exception suppression detected: except OSError: pass. |
-| `REL-SILENT-EXCEPT-71` | reliability | **Medium** | `src/amde/wrapper.py` | 71 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-84` | reliability | **Medium** | `src/amde/wrapper.py` | 84 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-145` | reliability | **Medium** | `src/amde/wrapper.py` | 145 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-183` | reliability | **Medium** | `src/amde/discovery/dsl.py` | 183 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-124` | reliability | **Medium** | `src/amde/discovery/factory.py` | 124 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-125` | reliability | **Medium** | `src/amde/discovery/operators.py` | 125 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-50` | reliability | **Medium** | `src/amde/evaluation/isolation.py` | 50 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
@@ -29,19 +26,20 @@
 | `REL-SILENT-EXCEPT-157` | reliability | **Medium** | `src/amde/evaluation/isolation.py` | 157 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-265` | reliability | **Medium** | `src/amde/evaluation/isolation.py` | 265 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-339` | reliability | **Medium** | `src/amde/evaluation/isolation.py` | 339 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-50` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 50 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-69` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 69 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-121` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 121 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-172` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 172 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
-| `REL-SILENT-EXCEPT-180` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 180 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
-| `REL-SILENT-EXCEPT-192` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 192 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-198` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 198 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-54` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 54 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-73` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 73 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-128` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 128 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-192` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 192 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
+| `REL-SILENT-EXCEPT-200` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 200 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
+| `REL-SILENT-EXCEPT-212` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 212 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-218` | reliability | **Medium** | `src/amde/evaluation/pipeline.py` | 218 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-249` | reliability | **Medium** | `src/amde/evaluation/worker.py` | 249 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-311` | reliability | **Medium** | `src/amde/evaluation/worker.py` | 311 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-56` | reliability | **Medium** | `src/amde/hardware/profile.py` | 56 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
 | `REL-SILENT-EXCEPT-91` | reliability | **Medium** | `src/amde/hardware/profile.py` | 91 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-58` | reliability | **Medium** | `src/amde/ledger/event_ledger.py` | 58 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-151` | reliability | **Medium** | `src/amde/ledger/event_ledger.py` | 151 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-29` | reliability | **Medium** | `src/amde/preprocessing/tabular.py` | 29 | `silent_exception_suppression` | Silent exception suppression detected: except ImportError: pass. |
 | `SEC-SECRET-442` | security | **High** | `src/amde/runtime/amde2.py` | 442 | `potential_hardcoded_credential` | Potential credential found: potential_hardcoded_credential (redacted). |
 | `SEC-SECRET-1169` | security | **High** | `src/amde/runtime/amde2.py` | 1169 | `potential_hardcoded_credential` | Potential credential found: potential_hardcoded_credential (redacted). |
 | `REL-SILENT-EXCEPT-496` | reliability | **Medium** | `src/amde/runtime/amde2.py` | 496 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
@@ -70,11 +68,20 @@
 | `REL-SILENT-EXCEPT-36` | reliability | **Medium** | `src/amde/runtime/lock.py` | 36 | `silent_exception_suppression` | Silent exception suppression detected: except ImportError: pass. |
 | `REL-SILENT-EXCEPT-183` | reliability | **Medium** | `src/amde/runtime/lock.py` | 183 | `silent_exception_suppression` | Silent exception suppression detected: except FileNotFoundError: pass. |
 | `REL-SILENT-EXCEPT-208` | reliability | **Medium** | `src/amde/runtime/lock.py` | 208 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-146` | reliability | **Medium** | `src/amde/runtime/provenance.py` | 146 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-107` | reliability | **Medium** | `src/amde/runtime/resources.py` | 107 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-171` | reliability | **Medium** | `src/amde/runtime/resources.py` | 171 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-135` | reliability | **Medium** | `src/amde/runtime/supervisor.py` | 135 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-148` | reliability | **Medium** | `src/amde/runtime/supervisor.py` | 148 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
+| `REL-SILENT-EXCEPT-152` | reliability | **Medium** | `src/amde/runtime/supervisor.py` | 152 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
+| `REL-SILENT-EXCEPT-162` | reliability | **Medium** | `src/amde/runtime/supervisor.py` | 162 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
+| `REL-SILENT-EXCEPT-202` | reliability | **Medium** | `src/amde/runtime/supervisor.py` | 202 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
+| `REL-SILENT-EXCEPT-242` | reliability | **Medium** | `src/amde/runtime/supervisor.py` | 242 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-324` | reliability | **Medium** | `src/amde/runtime/supervisor.py` | 324 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-52` | reliability | **Medium** | `src/amde/storage/checkpoint.py` | 52 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-257` | reliability | **Medium** | `src/amde/storage/ledger.py` | 257 | `silent_exception_suppression` | Silent exception suppression detected: except OSError: pass. |
 | `REL-SILENT-EXCEPT-322` | reliability | **Medium** | `src/amde/storage/ledger.py` | 322 | `silent_exception_suppression` | Silent exception suppression detected: except OperationalError: pass. |
+| `REL-SILENT-EXCEPT-65` | reliability | **Medium** | `src/amde/validation/split.py` | 65 | `silent_exception_suppression` | Silent exception suppression detected: except ImportError: pass. |
 | `REL-SILENT-EXCEPT-47` | reliability | **Medium** | `scripts/benchmark_hardware_profiles.py` | 47 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-121` | reliability | **Medium** | `scripts/hybrid_research_campaign.py` | 121 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-231` | reliability | **Medium** | `scripts/hybrid_research_campaign.py` | 231 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
@@ -87,7 +94,7 @@
 | `REL-SILENT-EXCEPT-577` | reliability | **Medium** | `scripts/quantum_research_campaign.py` | 577 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-774` | reliability | **Medium** | `scripts/quantum_research_campaign.py` | 774 | `silent_exception_suppression` | Silent exception suppression detected: except DatabaseError: pass. |
 | `REL-SILENT-EXCEPT-804` | reliability | **Medium** | `scripts/quantum_research_campaign.py` | 804 | `silent_exception_suppression` | Silent exception suppression detected: except DatabaseError: pass. |
-| `REL-SILENT-EXCEPT-431` | reliability | **Medium** | `scripts/research_campaign.py` | 431 | `silent_exception_suppression` | Silent exception suppression detected: except ConfigError: pass. |
+| `REL-SILENT-EXCEPT-433` | reliability | **Medium** | `scripts/research_campaign.py` | 433 | `silent_exception_suppression` | Silent exception suppression detected: except ConfigError: pass. |
 | `REL-SILENT-EXCEPT-26` | reliability | **Medium** | `scripts/run_full_test_suite.py` | 26 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-31` | reliability | **Medium** | `scripts/run_full_test_suite.py` | 31 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-86` | reliability | **Medium** | `scripts/run_integration_tests.py` | 86 | `silent_exception_suppression` | Silent exception suppression detected: except ProcessLookupError: pass. |
@@ -101,7 +108,7 @@
 | `REL-SILENT-EXCEPT-72` | reliability | **Medium** | `scripts/audit/high_cardinality_auditor.py` | 72 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-101` | reliability | **Medium** | `scripts/audit/numerical_integrity_auditor.py` | 101 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-63` | reliability | **Medium** | `scripts/audit/repository_inventory.py` | 63 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
-| `REL-SILENT-EXCEPT-74` | reliability | **Medium** | `scripts/audit/stress_test_runner.py` | 74 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
+| `REL-SILENT-EXCEPT-36` | reliability | **Medium** | `scripts/audit/run_recovery_benchmarks.py` | 36 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-55` | reliability | **Medium** | `scripts/audit/time_budget_auditor.py` | 55 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `REL-SILENT-EXCEPT-92` | reliability | **Medium** | `tests/integration/test_amde2_runtime.py` | 92 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
 | `REL-SILENT-EXCEPT-117` | reliability | **Medium** | `tests/integration/test_amde2_runtime.py` | 117 | `silent_exception_suppression` | Silent exception suppression detected: except bare_except: pass. |
@@ -121,3 +128,4 @@
 | `REL-SILENT-EXCEPT-44` | reliability | **Medium** | `tests/unit/test_amde2_forced_termination.py` | 44 | `silent_exception_suppression` | Silent exception suppression detected: except Exception: pass. |
 | `SEC-SECRET-155` | security | **High** | `tests/unit/test_amde4_p0_correctness.py` | 155 | `potential_hardcoded_credential` | Potential credential found: potential_hardcoded_credential (redacted). |
 | `SEC-DESER-PICKLE-226` | security | **Medium** | `tests/unit/test_categorical_preprocessing.py` | 226 | `unsafe_deserialization` | Use of pickle.load/loads. Requires strict trust boundary. |
+| `SEC-DESER-PICKLE-75` | security | **Medium** | `tests/unit/test_v5_1_1_recovery.py` | 75 | `unsafe_deserialization` | Use of pickle.load/loads. Requires strict trust boundary. |

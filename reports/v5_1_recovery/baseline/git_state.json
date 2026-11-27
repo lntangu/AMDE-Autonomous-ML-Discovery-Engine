@@ -1,0 +1,43 @@
+{
+  "current_branch": "research/amde-v1.4-remediation-fixes",
+  "head_sha": "f6ea6cb7044ae73640c35d95d823810e2f8ef6c6",
+  "canonical_default_branch": "release-amde-automl",
+  "remote_heads": {
+    "refs/heads/fix/amde-v5.0.0-preprocessing-and-reliability": "0bce1e53c5a053b6b632164e8c8039303b294458",
+    "refs/heads/release-amde-automl": "69ccbac71c986b7e54fa87deecd54fa988c23c6b",
+    "refs/heads/release-amde-one": "bf0448766d93dff30dcaec9aa09cf0a35aca21b5"
+  },
+  "tags": [
+    "v5.1.0",
+    "v5.0.1",
+    "v5.0.0",
+    "v4.1.0",
+    "v4.0.2",
+    "v4.0.1",
+    "v2.0.3"
+  ],
+  "dirty_modified": [
+    "src/amde/runtime/provenance.py",
+    "src/amde/runtime/supervisor.py",
+    "src/amde/validation/split.py",
+    "src/amde/wrapper.py",
+    "tests/unit/test_budget_accounting.py",
+    "tests/unit/test_duplicate_aware_split.py",
+    "tests/unit/test_metric_alignment.py",
+    "tests/unit/test_process_supervisor.py",
+    "tests/unit/test_provenance_integrity.py"
+  ],
+  "recent_commits": [
+    "f6ea6cb fix(remediation): restore budget_respected_ tolerance and update SHA256 manifest",
+    "011cd01 feat(remediation): implement AMDE v1.4 core engineering remediations",
+    "69ccbac Merge pull request #15 from lntangu/release-amde-final",
+    "cae5aa0 Merge branch 'fix/amde-v5.0.0-preprocessing-and-reliability' into release-amde-final",
+    "0bce1e5 fix(preprocessing): remediate categorical missing value crash, harden tabular pipelines, and update release to v5.0.1",
+    "987cfb6 Merge pull request #14 from lntangu/release-amde-final",
+    "d007170 feat(remediation): resolve P0/P1 defects, harden Super Learner, tabular preprocessor, event ledger, and PyPI OIDC workflow",
+    "18b8902 chore(metadata): update author email to dutubelnta@gmail.com and attribute LNTA as Architect & Lead Maintainer",
+    "5b04e28 fix(manifest): resync SHA256SUMS after Colab notebook execution",
+    "393cc80 \u0110\u01b0\u1ee3c t\u1ea1o b\u1eb1ng Colab"
+  ],
+  "v5_1_0_tag_sha": "bce02461311a32e5d7c9e0c7cd4b0e9031863d0f"
+}
