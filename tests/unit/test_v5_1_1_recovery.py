@@ -122,6 +122,9 @@ class TestAMDEv511Recovery(unittest.TestCase):
         self.assertEqual(after - before, set())
         self.assertLess(elapsed, 8.0)
         self.assertTrue(clf.is_fitted_)
+        restored = pickle.loads(pickle.dumps(clf))
+        np.testing.assert_array_equal(clf.predict(X[:10]), restored.predict(X[:10]))
+        np.testing.assert_allclose(clf.predict_proba(X[:10]), restored.predict_proba(X[:10]))
 
     def test_medium_large_val_subsampling_boundary(self) -> None:
         """26k < len(X_train) < 37.5k makes len(X_val) <= 7500; must not trigger test_size=0.0."""

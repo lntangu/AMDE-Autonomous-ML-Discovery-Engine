@@ -1055,6 +1055,15 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         """Returns structured failure summary from the underlying AutoML discovery engine."""
         return getattr(self, "failure_summary_", {})
 
+    def __getstate__(self) -> dict[str, Any]:
+        """Drops unpicklable live engine/ledger locks while keeping full inference & audit state."""
+        state = self.__dict__.copy()
+        state["engine_"] = None
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+
     def evaluate_holdout(self, token: Optional[str] = None) -> float:
         """Controlled, auditable single-use evaluation of the sealed holdout test set."""
         check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
