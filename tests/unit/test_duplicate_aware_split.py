@@ -219,6 +219,49 @@ class TestDuplicateAwareValidation(unittest.TestCase):
             duplicate_aware_train_val_split(X, y, val_size=0.33)
         self.assertIn("all 3 samples belong to a single identical feature group", str(ctx.exception))
 
+    def test_11_unicode_nfc_nfd_normalization(self):
+        """Finding 01: Canonicalizes Unicode text so NFC and NFD representations produce identical group IDs."""
+        nfc_str = "\u00e9"         # 'é' as single code point (composed NFC)
+        nfd_str = "e\u0301"        # 'e' + combining acute accent (decomposed NFD)
+        self.assertNotEqual(nfc_str.encode("utf-8"), nfd_str.encode("utf-8"))
+
+        df = pd.DataFrame({
+            "text": [nfc_str, nfd_str, "other"],
+            "val": [1, 1, 2],
+        })
+        groups = compute_duplicate_groups(df)
+        self.assertEqual(groups[0], groups[1], "NFC and NFD strings failed to group identically")
+        self.assertNotEqual(groups[0], groups[2])
+
+    def test_12_exact_float_precision_representation(self):
+        """Finding 02: Lossless IEEE-754 float representation distinguishes high-precision floats."""
+        df = pd.DataFrame({
+            "a": ["cat", "cat"],
+            "b": [1.00000000001, 1.00000000002],
+        })
+        groups = compute_duplicate_groups(df)
+        self.assertNotEqual(groups[0], groups[1], "Distinct high-precision floats collided in mixed DataFrame")
+
+        # Test -0.0 and +0.0 normalization
+        df_zeros = pd.DataFrame({"z": [-0.0, 0.0]})
+        g_zeros = compute_duplicate_groups(df_zeros)
+        self.assertEqual(g_zeros[0], g_zeros[1], "-0.0 and +0.0 failed to normalize to the same identity")
+
+    def test_13_sparse_matrix_explicit_rejection(self):
+        """Finding 03: Explicitly rejects SciPy sparse matrices with an informative TypeError."""
+        import scipy.sparse as sp
+
+        sparse_X = sp.csr_matrix(np.array([[1.0, 0.0], [0.0, 1.0]]))
+        y = np.array([0, 1])
+
+        with self.assertRaises(TypeError) as ctx1:
+            compute_duplicate_groups(sparse_X)
+        self.assertIn("SciPy sparse matrices are not supported", str(ctx1.exception))
+
+        with self.assertRaises(TypeError) as ctx2:
+            duplicate_aware_train_val_split(sparse_X, y)
+        self.assertIn("SciPy sparse matrices are not supported", str(ctx2.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

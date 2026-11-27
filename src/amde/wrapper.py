@@ -435,6 +435,36 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         fit_start_t = time.monotonic()
         start_timestamp_iso = utc_now_iso()
 
+        # Finding 06: Reject immediately if external deadline is already expired upon fit entry
+        if self.external_deadline_s is not None and fit_start_t >= self.external_deadline_s:
+            self.budget_ledger_ = {
+                "total_budget_s": 0.0,
+                "effective_search_budget_s": 0.0,
+                "start_timestamp_iso": start_timestamp_iso,
+                "end_timestamp_iso": utc_now_iso(),
+                "total_wallclock_duration_s": 0.0,
+                "phases": {
+                    "initialization": 0.0,
+                    "data_preparation": 0.0,
+                    "preprocessing": 0.0,
+                    "hyperparameter_search": 0.0,
+                    "ensemble_stacking": 0.0,
+                    "model_fitting": 0.0,
+                    "finalization": 0.0,
+                },
+                "evaluations_completed": 0,
+                "evaluations_timed_out": 0,
+                "evaluations_failed": 0,
+                "budget_exceeded": True,
+                "abort_reason": "external_deadline_already_expired",
+            }
+            self.budget_respected_ = False
+            self.is_fitted_ = False
+            raise TimeoutError(
+                f"Allocated external deadline has already expired before AMDE fit initialization "
+                f"(deadline: {self.external_deadline_s:.4f}, current: {fit_start_t:.4f})."
+            )
+
         # Phase 1: Initialization
         phase_t0 = time.monotonic()
         if hasattr(X, "columns"):
@@ -447,15 +477,16 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         effective_budget = float(self.time_budget if self.time_budget is not None else (self.time_budget_s if self.time_budget_s is not None else 60.0))
         effective_seed = int(self.seed if self.seed is not None else (self.random_state if self.random_state is not None else 42))
 
+        # Finding 05: Establish hard deadline universally for all executions
         if self.external_deadline_s is not None:
             hard_deadline = self.external_deadline_s
             total_budget_s = max(0.1, hard_deadline - fit_start_t)
             search_timeout = max(0.5, total_budget_s * 0.70)
             search_deadline = fit_start_t + search_timeout
         else:
-            hard_deadline = fit_start_t + max(effective_budget * 1.5, effective_budget + 5.0)
             total_budget_s = effective_budget
-            search_timeout = max(0.5, effective_budget * 0.85)
+            hard_deadline = fit_start_t + total_budget_s
+            search_timeout = max(0.5, effective_budget * 0.70)
             search_deadline = fit_start_t + search_timeout
         init_duration = time.monotonic() - phase_t0
 
@@ -566,12 +597,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.is_stacking_active_ = False
         self.stacking_models_count_ = 1
 
-        # Phase 5: Ensemble Stacking
+        # Phase 5: Ensemble Stacking (Universal Deadline Guard)
         phase_t0 = time.monotonic()
         remaining_for_stacking = hard_deadline - time.monotonic()
-        should_attempt_stacking = self.use_stacking and self.stacking_k > 1 and (
-            self.external_deadline_s is None or remaining_for_stacking >= 1.0
-        )
+        should_attempt_stacking = self.use_stacking and self.stacking_k > 1 and remaining_for_stacking >= 2.0
         if should_attempt_stacking:
             diverse_cands = select_top_diverse_candidates(
                 self.pareto_frontier_,
@@ -592,12 +621,12 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                     valid_cands: list[Candidate] = []
 
                     for cand in diverse_cands:
-                        if self.external_deadline_s is not None and hard_deadline - time.monotonic() < 0.2:
+                        if hard_deadline - time.monotonic() < 2.0:
                             break
                         cand_oof = np.zeros((len(fit_X), self.n_classes_), dtype=np.float32)
                         cand_success = True
                         for train_idx_f, val_idx_f in cv.split(fit_X, fit_y):
-                            if self.external_deadline_s is not None and hard_deadline - time.monotonic() < 0.1:
+                            if hard_deadline - time.monotonic() < 1.0:
                                 cand_success = False
                                 break
                             X_f_tr, y_f_tr = fit_X[train_idx_f], fit_y[train_idx_f]
@@ -622,7 +651,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                             valid_cands.append(cand)
                             oof_matrix[:, idx * self.n_classes_ : (idx + 1) * self.n_classes_] = cand_oof
 
-                    if len(valid_cands) >= 2 and (self.external_deadline_s is None or hard_deadline - time.monotonic() > 0.05):
+                    if len(valid_cands) >= 2 and hard_deadline - time.monotonic() > 0.5:
                         meta_X = oof_matrix[:, : len(valid_cands) * self.n_classes_]
                         from sklearn.linear_model import LogisticRegression
                         meta_learner = LogisticRegression(
@@ -635,7 +664,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
 
                         final_pipes: list[_FittedAMDEPipeline] = []
                         for cand in valid_cands:
-                            if self.external_deadline_s is not None and hard_deadline - time.monotonic() < 0.05:
+                            if hard_deadline - time.monotonic() < 0.5:
                                 break
                             p_full = _build_and_fit_single_pipeline(
                                 cand, fit_X, fit_y, effective_seed, pipe_builder, dummy_cols
@@ -736,7 +765,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self._holdout_opened_ = True
         self._holdout_eval_count_ = getattr(self, "_holdout_eval_count_", 0) + 1
         X_h, y_h = self._holdout_data_
-        score = float(self.score(X_h, y_h))
+        score = float(self.score_metric(X_h, y_h))
         self.holdout_score_ = score
         return score
 
@@ -761,17 +790,77 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         return self.best_estimator_.predict_proba(X_arr)
 
     def score(self, X: Any, y: Any, sample_weight: Optional[np.ndarray] = None) -> float:
-        """Returns the score according to the configured metric (default: balanced_accuracy)."""
+        """Returns the mean accuracy on the given test data and labels.
+
+        Adheres strictly to the Scikit-Learn ClassifierMixin API contract.
+        To evaluate according to the configured AMDE optimization metric
+        (e.g., balanced_accuracy, macro_f1), use score_metric().
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Test samples.
+        y : array-like of shape (n_samples,)
+            True labels for X.
+        sample_weight : array-like of shape (n_samples,), default=None
+            Sample weights.
+
+        Returns
+        -------
+        score : float
+            Mean accuracy of self.predict(X) wrt. y.
+        """
+        check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
+        from sklearn.metrics import accuracy_score
         y_pred = self.predict(X)
-        if self.metric == "balanced_accuracy":
+        return float(accuracy_score(y, y_pred, sample_weight=sample_weight))
+
+    def score_metric(
+        self,
+        X: Any,
+        y: Any,
+        metric: Optional[str] = None,
+        sample_weight: Optional[np.ndarray] = None,
+    ) -> float:
+        """Evaluates model performance according to a specified or configured evaluation metric.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Test samples.
+        y : array-like of shape (n_samples,)
+            True labels for X.
+        metric : str, optional
+            Evaluation metric name. If None, defaults to self.metric.
+            Supported metrics: 'accuracy', 'balanced_accuracy', 'macro_f1', 'f1_macro', 'f1'.
+        sample_weight : array-like of shape (n_samples,), default=None
+            Sample weights.
+
+        Returns
+        -------
+        score : float
+            Computed evaluation metric score.
+
+        Raises
+        ------
+        ValueError
+            If the requested metric is not recognized.
+        """
+        check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
+        target_metric = metric if metric is not None else self.metric
+        y_pred = self.predict(X)
+
+        if target_metric == "balanced_accuracy":
             from sklearn.metrics import balanced_accuracy_score
             return float(balanced_accuracy_score(y, y_pred, sample_weight=sample_weight))
-        elif self.metric == "accuracy":
+        elif target_metric == "accuracy":
             from sklearn.metrics import accuracy_score
             return float(accuracy_score(y, y_pred, sample_weight=sample_weight))
-        elif self.metric in ("macro_f1", "f1_macro", "f1"):
+        elif target_metric in ("macro_f1", "f1_macro", "f1"):
             from sklearn.metrics import f1_score
             return float(f1_score(y, y_pred, average="macro", sample_weight=sample_weight))
         else:
-            from sklearn.metrics import balanced_accuracy_score
-            return float(balanced_accuracy_score(y, y_pred, sample_weight=sample_weight))
+            supported = ["accuracy", "balanced_accuracy", "macro_f1", "f1_macro", "f1"]
+            raise ValueError(
+                f"Unsupported metric: '{target_metric}'. Supported metrics are: {supported}."
+            )

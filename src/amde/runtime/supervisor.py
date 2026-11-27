@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
@@ -113,10 +114,31 @@ class ProcessSupervisor:
     @staticmethod
     def terminate_process_tree(pid: int, timeout_grace_s: float = 0.5) -> None:
         """Terminates a process and all its child/worker processes across platforms."""
+        if pid is None or pid <= 0:
+            return
+
+        # On Windows, utilize amde.runtime.job or taskkill for complete tree containment
+        if os.name == "nt" or sys.platform == "win32":
+            try:
+                from amde.runtime.job import terminate_process_tree as win_term
+                win_term(pid, timeout=timeout_grace_s)
+                return
+            except Exception:
+                try:
+                    subprocess.run(
+                        ["taskkill", "/PID", str(pid), "/T", "/F"],
+                        capture_output=True,
+                        check=False,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                    return
+                except Exception:
+                    pass
+
         try:
             parent = psutil.Process(pid)
             children = parent.children(recursive=True)
-        except psutil.NoSuchProcess:
+        except (psutil.NoSuchProcess, Exception):
             return
 
         # 1. Graceful termination signal
@@ -167,8 +189,18 @@ class ProcessSupervisor:
                 ef.write(ev.to_json() + "\n")
 
         log_file = open(raw_log_path, "wb")
+        log_lock = threading.Lock()
         stdout_chunks: list[bytes] = []
         stderr_chunks: list[bytes] = []
+
+        def flush_and_fsync() -> None:
+            """Synchronously flushes user-space buffers and commits kernel page cache to disk."""
+            with log_lock:
+                try:
+                    log_file.flush()
+                    os.fsync(log_file.fileno())
+                except (OSError, ValueError):
+                    pass
 
         start_t = time.monotonic()
         proc = subprocess.Popen(
@@ -183,7 +215,20 @@ class ProcessSupervisor:
         pid = proc.pid
         log_event("PROCESS_START", {"pid": pid, "cmd": cmd, "timeout_seconds": timeout_seconds})
 
-        # Background reader threads for real-time unbuffered pipe draining
+        # Windows Job Object containment if running under Windows NT
+        win_job = None
+        if os.name == "nt":
+            try:
+                from amde.runtime.job import WindowsJobObject
+                win_job = WindowsJobObject()
+                if win_job.create(kill_on_close=True):
+                    win_job.assign_process(pid)
+                else:
+                    win_job = None
+            except Exception:
+                win_job = None
+
+        # Background reader threads for real-time unbuffered pipe draining with thread-safe disk locking
         def stream_reader(pipe, chunk_list, label):
             try:
                 while True:
@@ -191,8 +236,9 @@ class ProcessSupervisor:
                     if not chunk:
                         break
                     chunk_list.append(chunk)
-                    log_file.write(chunk)
-                    log_file.flush()
+                    with log_lock:
+                        log_file.write(chunk)
+                        log_file.flush()
             except Exception:
                 pass
             finally:
@@ -223,6 +269,7 @@ class ProcessSupervisor:
                 status = ProcessStatus.TIMEOUT
                 error_msg = f"Process timed out after {timeout_seconds:.2f}s"
                 log_event("TIMEOUT_TRIGGERED", {"elapsed_seconds": round(now - start_t, 3), "limit": timeout_seconds})
+                flush_and_fsync()
                 self.terminate_process_tree(pid)
                 break
 
@@ -238,12 +285,14 @@ class ProcessSupervisor:
                         status = ProcessStatus.RESOURCE_LIMIT_EXCEEDED
                         error_msg = f"Memory limit exceeded ({rss_mb:.1f}MB > {self.memory_limit_mb}MB)"
                         log_event("RESOURCE_LIMIT_EXCEEDED", {"rss_mb": round(rss_mb, 2), "limit_mb": self.memory_limit_mb})
+                        flush_and_fsync()
                         self.terminate_process_tree(pid)
                         break
 
                     # Heartbeat logging every 2 seconds
                     if now - last_heartbeat_t >= 2.0:
                         log_event("HEARTBEAT", {"rss_mb": round(rss_mb, 2), "elapsed_seconds": round(now - start_t, 2)})
+                        flush_and_fsync()
                         last_heartbeat_t = now
                 except psutil.NoSuchProcess:
                     ps_proc = None
@@ -266,7 +315,14 @@ class ProcessSupervisor:
         duration = time.monotonic() - start_t
         t_out.join(timeout=1.0)
         t_err.join(timeout=1.0)
+        flush_and_fsync()
         log_file.close()
+
+        if win_job is not None:
+            try:
+                win_job.close()
+            except Exception:
+                pass
 
         log_event(
             "PROCESS_EXIT",

@@ -88,6 +88,42 @@ class TestBudgetAccounting(unittest.TestCase):
         self.assertTrue(clf.is_fitted_)
         self.assertIn("hyperparameter_search", clf.budget_ledger_["phases"])
 
+    def test_expired_deadline_at_entry(self):
+        """Finding 06: Expired deadline at fit entry raises TimeoutError and records ledger without searching."""
+        expired_deadline = time.monotonic() - 2.0
+        clf = AMDEClassifier(
+            time_budget=30,
+            external_deadline_s=expired_deadline,
+            seed=42,
+        )
+        with self.assertRaises(TimeoutError) as ctx:
+            clf.fit(self.X, self.y)
+
+        self.assertIn("already expired before AMDE fit initialization", str(ctx.exception))
+        self.assertFalse(clf.is_fitted_)
+        self.assertFalse(clf.budget_respected_)
+        self.assertTrue(hasattr(clf, "budget_ledger_"))
+        ledger = clf.budget_ledger_
+        self.assertEqual(ledger["abort_reason"], "external_deadline_already_expired")
+        self.assertEqual(ledger["evaluations_completed"], 0)
+        self.assertTrue(ledger["budget_exceeded"])
+
+    def test_pure_time_budget_stacking_deadline_guard(self):
+        """Finding 05: Universal hard deadline ensures stacking cannot overrun even without external_deadline_s."""
+        t0 = time.monotonic()
+        clf = AMDEClassifier(
+            time_budget=3,
+            seed=42,
+            use_stacking=True,
+            stacking_k=5,
+        )
+        clf.fit(self.X, self.y)
+        elapsed = time.monotonic() - t0
+
+        self.assertTrue(clf.is_fitted_)
+        self.assertTrue(clf.budget_respected_)
+        self.assertLess(elapsed, 6.0, f"Execution overran budget: {elapsed}s > 6.0s")
+
 
 if __name__ == "__main__":
     unittest.main()

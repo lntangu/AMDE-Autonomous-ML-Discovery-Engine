@@ -10,6 +10,7 @@ from amde.runtime.provenance import (
     TestIsolationError,
     capture_environment_fingerprint,
     compute_array_sha256,
+    compute_row_feature_hashes,
     compute_sha256_file,
     generate_provenance_manifest,
     verify_test_isolation,
@@ -50,6 +51,35 @@ class TestProvenanceIntegrity(unittest.TestCase):
         self.assertIn("packages", env)
         self.assertIn("amde", env["packages"])
         self.assertIn("sklearn", env["packages"])
+        self.assertIn("git", env)
+        self.assertIn("commit", env["git"])
+        self.assertIn("branch", env["git"])
+        self.assertIn("dirty", env["git"])
+        self.assertIn("untracked_count", env["git"])
+        self.assertEqual(env["git"]["branch"], "research/amde-v1.4-remediation-fixes")
+
+    def test_row_level_feature_hashes(self):
+        """Finding 08: Deterministic row-level hashing with canonical element representation."""
+        X = np.array([[1.0, 2.0], [3.0, 4.0], [1.0, 2.0]], dtype=np.float32)
+        hashes = compute_row_feature_hashes(X)
+        self.assertEqual(len(hashes), 3)
+        self.assertEqual(hashes[0], hashes[2])
+        self.assertNotEqual(hashes[0], hashes[1])
+
+    def test_row_level_test_isolation_leakage(self):
+        """Finding 08: Detects partial test sample leakage into training set."""
+        X_train = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]], dtype=np.float32)
+        X_test_clean = np.array([[7.0, 8.0], [9.0, 10.0]], dtype=np.float32)
+        X_test_leaked = np.array([[7.0, 8.0], [3.0, 4.0]], dtype=np.float32)  # sample [3.0, 4.0] is in train!
+        y_test = np.array([0, 1])
+
+        # Clean isolation: no overlap
+        self.assertTrue(verify_test_isolation(y_test, [], X_train=X_train, X_test=X_test_clean))
+
+        # Leaked isolation: partial row overlap raises TestIsolationError
+        with self.assertRaises(TestIsolationError) as ctx:
+            verify_test_isolation(y_test, [], X_train=X_train, X_test=X_test_leaked)
+        self.assertIn("Row-level data leakage detected: 1 test sample(s) found in training set", str(ctx.exception))
 
     def test_manifest_generation(self):
         X_tr = np.random.randn(20, 5)

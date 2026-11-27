@@ -58,9 +58,35 @@ def compute_array_sha256(arr: Any) -> str:
     return h.hexdigest()
 
 
-def capture_environment_fingerprint() -> dict[str, Any]:
-    """Captures exact system, OS, Python, and ML framework versions."""
+def compute_row_feature_hashes(X: Any) -> list[str]:
+    """Computes deterministic SHA-256 hashes for each sample/row in X.
+
+    Uses canonical element normalization (Unicode NFC, float.hex, type tagging)
+    from AMDE validation partitioning to ensure identical row identity.
+    """
+    if hasattr(X, "to_numpy"):
+        rows = X.to_numpy()
+    else:
+        rows = np.asarray(X)
+
+    from amde.validation.split import _canonicalize_element
+
+    row_hashes = []
+    for row in rows:
+        if isinstance(row, np.ndarray) or isinstance(row, (list, tuple)):
+            tokens = [_canonicalize_element(val) for val in row]
+        else:
+            tokens = [_canonicalize_element(row)]
+        row_repr = b"\x1f".join(tokens)
+        row_hashes.append(hashlib.sha256(row_repr).hexdigest())
+    return row_hashes
+
+
+def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None) -> dict[str, Any]:
+    """Captures exact system, OS, Python, git repository state, and ML framework versions."""
     import importlib.metadata
+    import subprocess
+
     packages = {}
     for pkg_name in ("scikit-learn", "sklearn", "lightgbm", "xgboost", "catboost", "amde", "numpy", "scipy", "psutil"):
         try:
@@ -72,11 +98,64 @@ def capture_environment_fingerprint() -> dict[str, Any]:
             except Exception:
                 packages[pkg_name] = "not_available"
 
+    # Git repository provenance
+    git_info: dict[str, Any] = {
+        "commit": "unknown",
+        "branch": "unknown",
+        "dirty": False,
+        "untracked_count": 0,
+    }
+    cwd = str(repo_root) if repo_root else None
+    try:
+        # Commit SHA
+        c_res = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if c_res.returncode == 0:
+            git_info["commit"] = c_res.stdout.strip()
+
+        # Branch name
+        b_res = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if b_res.returncode == 0:
+            git_info["branch"] = b_res.stdout.strip()
+
+        # Dirty status & untracked files
+        s_res = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if s_res.returncode == 0:
+            lines = [line for line in s_res.stdout.strip().splitlines() if line.strip()]
+            untracked = sum(1 for line in lines if line.startswith("??"))
+            modified = any(not line.startswith("??") for line in lines)
+            git_info["dirty"] = modified
+            git_info["untracked_count"] = untracked
+    except Exception:
+        pass
+
     return {
         "python_version": sys.version,
         "platform": platform.platform(),
         "processor": platform.processor(),
         "packages": packages,
+        "git": git_info,
+        "git_commit": git_info["commit"],
+        "git_branch": git_info["branch"],
+        "git_dirty": git_info["dirty"],
+        "git_untracked_count": git_info["untracked_count"],
     }
 
 
@@ -139,21 +218,39 @@ def verify_test_isolation(
     y_test: Any,
     trial_history: Sequence[dict[str, Any]],
     training_data_hashes: Optional[Sequence[str]] = None,
+    X_train: Optional[Any] = None,
+    X_test: Optional[Any] = None,
 ) -> bool:
-    """Verifies that test set labels or signatures never crossed into internal validation or search."""
+    """Verifies that test set labels, signatures, or individual rows never crossed into training or search.
+
+    Checks:
+    1. Whole-partition label array hash matches.
+    2. Trial history evaluation against test split hashes.
+    3. Row-level feature hash intersection between X_train and X_test (zero-crossover).
+    """
     y_test_arr = np.asarray(y_test)
     test_hash = compute_array_sha256(y_test_arr)
 
-    # Check against training partition hashes
+    # 1. Check against training partition hashes
     if training_data_hashes:
         for th in training_data_hashes:
             if th == test_hash:
                 raise TestIsolationError("Sealed test partition exactly matches training partition hash!")
 
-    # Check trial history to ensure no trial evaluated on test partition
+    # 2. Check trial history to ensure no trial evaluated on test partition
     for trial in trial_history:
         trial_split_hash = trial.get("split_hash")
         if trial_split_hash and trial_split_hash == test_hash:
             raise TestIsolationError("Search trial evaluated directly against sealed test partition!")
+
+    # 3. Row-level feature isolation check
+    if X_train is not None and X_test is not None:
+        train_hashes = set(compute_row_feature_hashes(X_train))
+        test_hashes = set(compute_row_feature_hashes(X_test))
+        overlap = train_hashes.intersection(test_hashes)
+        if overlap:
+            raise TestIsolationError(
+                f"Row-level data leakage detected: {len(overlap)} test sample(s) found in training set!"
+            )
 
     return True

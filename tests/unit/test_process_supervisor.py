@@ -1,5 +1,6 @@
 """Unit tests for Remediation D: Process Supervision and Timeout Handling in AMDE."""
 
+import os
 import sys
 import tempfile
 import unittest
@@ -74,6 +75,18 @@ class TestProcessSupervisor(unittest.TestCase):
         self.assertEqual(res.status, ProcessStatus.FAILED)
         self.assertEqual(res.exit_code, 42)
         self.assertIn("FAILING_ON_PURPOSE", res.stdout)
+
+    def test_durable_logging_fsync_invocation(self):
+        """Finding 07: Verifies durable logging calls os.fsync to flush kernel buffers to disk."""
+        from unittest.mock import patch
+
+        with patch("os.fsync", wraps=os.fsync) as mock_fsync:
+            cmd = [sys.executable, "-c", "print('AMDE_FSYNC_DURABILITY_CHECK')"]
+            res = self.supervisor.run(cmd, timeout_seconds=5.0)
+
+            self.assertEqual(res.status, ProcessStatus.COMPLETED)
+            self.assertTrue(mock_fsync.called, "os.fsync was not invoked during supervised execution")
+            self.assertGreaterEqual(mock_fsync.call_count, 1)
 
 
 if __name__ == "__main__":

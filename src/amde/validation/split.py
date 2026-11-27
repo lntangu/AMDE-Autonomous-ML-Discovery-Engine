@@ -9,26 +9,40 @@ from __future__ import annotations
 
 import hashlib
 from typing import Any, Mapping, Optional, Sequence, Union
+import unicodedata
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
 
 
 def _canonicalize_element(v: Any) -> bytes:
-    """Deterministically canonicalizes an individual feature element to bytes."""
+    """Deterministically canonicalizes an individual feature element to bytes.
+
+    Guarantees:
+    - Canonical Unicode NFC normalization for all string values.
+    - Lossless IEEE-754 exact representation for floating-point values via float.hex().
+    - Signed zero normalization (-0.0 -> +0.0).
+    - Deterministic NaN and infinity canonicalization.
+    - Explicit type-prefixing (s:, i:, b:, f:, o:) to preserve type distinctions.
+    """
     if v is None or pd.isna(v) or (isinstance(v, (float, np.floating)) and np.isnan(v)):
         return b"__AMDE_NAN__"
-    elif isinstance(v, (float, np.floating)):
-        # Normalize signed zero (-0.0 -> +0.0) and format float to 10 decimal digits
-        if v == 0.0:
-            v = 0.0
-        return f"{v:.10e}".encode("utf-8")
-    elif isinstance(v, (int, np.integer)):
-        return str(int(v)).encode("utf-8")
     elif isinstance(v, (bool, np.bool_)):
-        return b"1" if v else b"0"
+        return b"b:1" if v else b"b:0"
+    elif isinstance(v, (int, np.integer)):
+        return f"i:{int(v)}".encode("utf-8")
+    elif isinstance(v, (float, np.floating)):
+        vf = float(v)
+        # Normalize signed zero (-0.0 -> +0.0)
+        if vf == 0.0:
+            vf = 0.0
+        return f"f:{float.hex(vf)}".encode("utf-8")
+    elif isinstance(v, str):
+        normalized = unicodedata.normalize("NFC", v)
+        return f"s:{normalized}".encode("utf-8")
     else:
-        return str(v).encode("utf-8")
+        normalized = unicodedata.normalize("NFC", str(v))
+        return f"o:{normalized}".encode("utf-8")
 
 
 def compute_duplicate_groups(X: Any) -> np.ndarray:
@@ -47,6 +61,38 @@ def compute_duplicate_groups(X: Any) -> np.ndarray:
     groups : np.ndarray of shape (n_samples,), dtype=np.int64
         Integer group identifiers from 0 to n_groups - 1.
     """
+    # Explicit rejection of SciPy sparse matrices
+    if hasattr(X, "tocsr") or (hasattr(X, "__class__") and "sparse" in getattr(X.__class__, "__module__", "")):
+        raise TypeError(
+            "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
+            "SciPy sparse matrices are not supported."
+        )
+    try:
+        import scipy.sparse as sp
+        if sp.issparse(X):
+            raise TypeError(
+                "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
+                "SciPy sparse matrices are not supported."
+            )
+    except ImportError:
+        pass
+
+    # Explicit rejection of SciPy sparse matrices
+    if hasattr(X, "tocsr") or (hasattr(X, "__class__") and "sparse" in getattr(X.__class__, "__module__", "")):
+        raise TypeError(
+            "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
+            "SciPy sparse matrices are not supported."
+        )
+    try:
+        import scipy.sparse as sp
+        if sp.issparse(X):
+            raise TypeError(
+                "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
+                "SciPy sparse matrices are not supported."
+            )
+    except ImportError:
+        pass
+
     n_samples = len(X)
     if n_samples == 0:
         return np.empty(0, dtype=np.int64)
@@ -139,6 +185,22 @@ def duplicate_aware_train_val_split(
     split_info : dict[str, Any]
         Comprehensive audit metadata regarding duplicate groups and split isolation.
     """
+    # Explicit rejection of SciPy sparse matrices
+    if hasattr(X, "tocsr") or (hasattr(X, "__class__") and "sparse" in getattr(X.__class__, "__module__", "")):
+        raise TypeError(
+            "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
+            "SciPy sparse matrices are not supported."
+        )
+    try:
+        import scipy.sparse as sp
+        if sp.issparse(X):
+            raise TypeError(
+                "AMDE duplicate-aware validation requires dense numpy arrays or pandas DataFrames; "
+                "SciPy sparse matrices are not supported."
+            )
+    except ImportError:
+        pass
+
     n_samples = len(X)
     if n_samples < 2:
         raise ValueError(f"Cannot perform validation split on dataset with only {n_samples} samples.")

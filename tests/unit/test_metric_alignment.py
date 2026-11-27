@@ -125,15 +125,30 @@ class TestMetricAlignment(unittest.TestCase):
         clf_bal.fit(self.X_tr, self.y_tr)
         preds = clf_bal.predict(self.X_va)
 
+        expected_acc = float(accuracy_score(self.y_va, preds))
         expected_bal_acc = float(balanced_accuracy_score(self.y_va, preds))
-        self.assertAlmostEqual(clf_bal.score(self.X_va, self.y_va), expected_bal_acc, places=5)
 
-        # Test accuracy metric
+        # Scikit-learn ClassifierMixin contract: score() returns mean accuracy
+        self.assertAlmostEqual(clf_bal.score(self.X_va, self.y_va), expected_acc, places=5)
+
+        # AMDE score_metric() evaluates configured optimization metric (balanced_accuracy)
+        self.assertAlmostEqual(clf_bal.score_metric(self.X_va, self.y_va), expected_bal_acc, places=5)
+
+        # Explicit metric override in score_metric()
+        self.assertAlmostEqual(clf_bal.score_metric(self.X_va, self.y_va, metric="accuracy"), expected_acc, places=5)
+        self.assertAlmostEqual(clf_bal.score_metric(self.X_va, self.y_va, metric="balanced_accuracy"), expected_bal_acc, places=5)
+
+        # Unsupported metric raises ValueError
+        with self.assertRaises(ValueError):
+            clf_bal.score_metric(self.X_va, self.y_va, metric="non_existent_metric")
+
+        # Test accuracy-configured classifier
         clf_acc = AMDEClassifier(time_budget=5, max_evaluations=2, seed=42, metric="accuracy")
         clf_acc.fit(self.X_tr, self.y_tr)
         preds_acc = clf_acc.predict(self.X_va)
-        expected_acc = float(accuracy_score(self.y_va, preds_acc))
-        self.assertAlmostEqual(clf_acc.score(self.X_va, self.y_va), expected_acc, places=5)
+        expected_acc_2 = float(accuracy_score(self.y_va, preds_acc))
+        self.assertAlmostEqual(clf_acc.score(self.X_va, self.y_va), expected_acc_2, places=5)
+        self.assertAlmostEqual(clf_acc.score_metric(self.X_va, self.y_va), expected_acc_2, places=5)
 
 
 if __name__ == "__main__":
