@@ -5,10 +5,10 @@
 - **Target Branch**: `release-amde-automl`
 - **Repair Branch**: `maintenance/amde-v5.1.1-ci-repair`
 - **Baseline Commit SHA**: `bd92f4b27dc267e32e27004bf6691f267beddc8a`
-- **Repair Commit SHA**: *(pending commit)*
-- **Pull Request**: pending
-- **Final GitHub Actions CI Run**: pending
-- **Final Status**: pending GitHub Actions
+- **Code & Test Repair Commit SHA**: `bb35fca904e22f5291ce4f283342ce4799ddf4a2`
+- **Pull Request**: Pending manual PR creation via compare URL (no `gh` CLI or GitHub API token on host): `https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/compare/release-amde-automl...maintenance/amde-v5.1.1-ci-repair?expand=1` (body staged in `reports/v5_1_1_ci_repair/PR_DESCRIPTION.md`)
+- **Verified GitHub Actions CI Run (`bb35fca`)**: `https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138` (`completed` / `success`, `8/8` jobs)
+- **Final Status**: `CI_RECOVERY_COMPLETE`
 
 ---
 
@@ -107,21 +107,22 @@
 
 ## 6. Cross-Platform CI Matrix & Delivery Status
 
-| Job | Platform / Python | Status |
-| :--- | :--- | :--- |
-| `test (ubuntu-22.04, 3.10)` | Ubuntu 22.04 / Python 3.10 | pending GitHub Actions |
-| `test (ubuntu-22.04, 3.11)` | Ubuntu 22.04 / Python 3.11 | pending GitHub Actions |
-| `test (ubuntu-22.04, 3.12)` | Ubuntu 22.04 / Python 3.12 | pending GitHub Actions |
-| `test (windows-2022, 3.10)` | Windows 2022 / Python 3.10 | pending GitHub Actions |
-| `test (windows-2022, 3.11)` | Windows 2022 / Python 3.11 | pending GitHub Actions |
-| `test (windows-2022, 3.12)` | Windows 2022 / Python 3.12 | pending GitHub Actions |
-| `Clean Wheel Build and Installation Smoke Test` | Ubuntu 22.04 / Python 3.10 | pending GitHub Actions |
-| `Notebook Headless Execution Smoke Test` | Ubuntu 22.04 / Python 3.11 | pending GitHub Actions |
+| Job | Platform / Python | Job ID / Run `47653596138` (`bb35fca`) | Status |
+| :--- | :--- | :--- | :--- |
+| `test (ubuntu-22.04, 3.10)` | Ubuntu 22.04 / Python 3.10 | [`146094877618`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138/job/146094877618) | **success** |
+| `test (ubuntu-22.04, 3.11)` | Ubuntu 22.04 / Python 3.11 | [`146094877534`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138/job/146094877534) | **success** |
+| `test (ubuntu-22.04, 3.12)` | Ubuntu 22.04 / Python 3.12 | [`146094877626`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138/job/146094877626) | **success** |
+| `test (windows-2022, 3.10)` | Windows 2022 / Python 3.10 | [`146094877589`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138/job/146094877589) | **success** |
+| `test (windows-2022, 3.11)` | Windows 2022 / Python 3.11 | [`146094877498`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138/job/146094877498) | **success** |
+| `test (windows-2022, 3.12)` | Windows 2022 / Python 3.12 | [`146094877576`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138/job/146094877576) | **success** |
+| `Clean Wheel Build and Installation Smoke Test` | Ubuntu 22.04 / Python 3.10 | [`146094877522`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138/job/146094877522) | **success** |
+| `Notebook Headless Execution Smoke Test` | Ubuntu 22.04 / Python 3.11 | [`146094877349`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47653596138/job/146094877349) | **success** |
 
 ---
 
 ## 7. Remaining Limitations & Release Guardrails
 
-- Local qualification ran on Ubuntu WSL2 Python 3.14.4; Python 3.10 and Windows runtime verification await GitHub Actions execution on `maintenance/amde-v5.1.1-ci-repair`.
-- Fresh `python -m venv` creation failed locally because `python3.14-venv` (`ensurepip`) is absent on the host; wheel verification used isolated wheel extraction to `/tmp/amde_whl_smoke`.
+- Python 3.10 and Windows 2022 runtime verification were completed remotely via GitHub Actions CI run `47653596138` (`8/8` jobs passed); locally only Ubuntu WSL2 Python 3.14.4 was executed.
+- Fresh `python -m venv` creation failed locally because `python3.14-venv` (`ensurepip`) is absent on the host; wheel verification used isolated wheel extraction to `/tmp/amde_whl_smoke`, and `Clean Wheel Build and Installation Smoke Test` passed cleanly on Ubuntu Python 3.10 in CI.
+- Pull request opening requires GitHub Web UI or authenticated `gh` / API token (absent locally); ready at the compare URL above with `reports/v5_1_1_ci_repair/PR_DESCRIPTION.md`.
 - No `v5.1.1` Git tag was created, no PR was merged, and no PyPI publication was triggered.
