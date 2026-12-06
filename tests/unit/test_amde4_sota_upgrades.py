@@ -191,7 +191,8 @@ class AMDE4SOTAUpgradesTests(unittest.TestCase):
         from sklearn.datasets import load_breast_cancer
 
         X, y = load_breast_cancer(return_X_y=True)
-        clf = AMDEClassifier(time_budget=10, seed=42, use_stacking=True, stacking_k=3)
+        # 10s wall-clock budget was timing-dependent on slower Windows CI runners; deterministic stacking tests live in test_v5_1_1_ci_repair.py.
+        clf = AMDEClassifier(time_budget=30, max_evaluations=12, seed=42, use_stacking=True, stacking_k=3)
         clf.fit(X, y)
         self.assertTrue(clf.is_fitted_)
         self.assertTrue(clf.is_stacking_active_)

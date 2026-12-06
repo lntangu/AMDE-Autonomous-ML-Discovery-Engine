@@ -205,8 +205,12 @@ class TestAMDE4HardeningRegressions(unittest.TestCase):
 
     def test_def16_version_alignment(self):
         """DEF-16: Release version must match pyproject.toml [project].version (5.1.1)."""
-        import tomllib
+        import sys
         from pathlib import Path
+        if sys.version_info >= (3, 11):
+            import tomllib
+        else:
+            import tomli as tomllib
         pyproject = tomllib.loads((Path(__file__).resolve().parents[2] / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(amde.__version__, pyproject["project"]["version"])
         self.assertEqual(amde.__version__, "5.1.1")

@@ -13,11 +13,18 @@ Master coordinator orchestrating:
 from __future__ import annotations
 
 import copy
+import logging
+import os
 import random
+import tempfile
 import time
+import warnings
+import weakref
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 from amde.archive.cache import EvaluationCache
 from amde.archive.dedup import CandidateDeduplicator
@@ -49,6 +56,54 @@ from amde.hardware.profile import HardwareProfile
 from amde.ledger.event_ledger import EventLedger
 from amde.space.search_space import SearchSpace
 from amde.strategy.portfolio import StrategyPortfolio
+
+
+def _cleanup_engine_resources(
+    ledger: Optional[EventLedger],
+    temp_dir: Optional[tempfile.TemporaryDirectory],
+    raise_on_failure: bool = True,
+) -> None:
+    """Flushes and stops EventLedger before deleting any engine-owned temporary directory."""
+    close_error: Optional[Exception] = None
+    if ledger is not None:
+        try:
+            ledger.close()
+        except Exception as exc:
+            close_error = exc
+
+    worker_alive = bool(ledger is not None and getattr(ledger, "is_worker_alive", False))
+    if close_error is not None or worker_alive:
+        msg = (
+            f"Refusing to remove temporary ledger directory while EventLedger cleanup failed or worker is active "
+            f"(worker_alive={worker_alive}, error={close_error!r})."
+        )
+        logger.error(msg)
+        # Disarm stdlib TemporaryDirectory's internal finalizer so it does not delete an open SQLite dir later.
+        temp_finalizer = getattr(temp_dir, "_finalizer", None)
+        if temp_finalizer is not None:
+            try:
+                temp_finalizer.detach()
+            except Exception:
+                pass
+        if raise_on_failure:
+            if close_error is not None:
+                raise RuntimeError(msg) from close_error
+            raise RuntimeError(msg)
+        warnings.warn(msg, ResourceWarning, stacklevel=2)
+        return
+
+    if temp_dir is not None:
+        try:
+            temp_dir.cleanup()
+        except OSError as exc:
+            logger.error("Failed to remove temporary ledger directory %s: %s", getattr(temp_dir, "name", "?"), exc)
+            if raise_on_failure:
+                raise
+            warnings.warn(
+                f"Failed to clean temporary ledger directory {getattr(temp_dir, 'name', '?')}: {exc}",
+                ResourceWarning,
+                stacklevel=2,
+            )
 
 
 class AMDE4Engine:
@@ -97,32 +152,47 @@ class AMDE4Engine:
         else:
             self.fidelity_policy = FullFidelityPolicy()
 
-        import os
-        import tempfile
-        import weakref
-
         if ledger_path is not None:
-            self._temp_ledger_dir = None
+            self._temp_ledger_dir: Optional[tempfile.TemporaryDirectory] = None
             db_path = Path(ledger_path)
+            self.ledger = EventLedger(db_path)
         else:
-            self._temp_ledger_dir = tempfile.TemporaryDirectory(prefix="amde4_ledger_")
-            weakref.finalize(self, self._temp_ledger_dir.cleanup)
-            db_path = Path(self._temp_ledger_dir.name) / f"amde4_ledger_{seed}_{os.getpid()}_{time.time_ns()}.db"
-        self.ledger = EventLedger(db_path)
+            temp_dir = tempfile.TemporaryDirectory(prefix="amde4_ledger_")
+            self._temp_ledger_dir = temp_dir
+            db_path = Path(temp_dir.name) / f"amde4_ledger_{seed}_{os.getpid()}_{time.time_ns()}.db"
+            try:
+                self.ledger = EventLedger(db_path)
+            except Exception:
+                temp_dir.cleanup()
+                self._temp_ledger_dir = None
+                raise
+
+        self._finalizer: Optional[weakref.finalize] = weakref.finalize(
+            self, _cleanup_engine_resources, self.ledger, self._temp_ledger_dir, False
+        )
 
         self.incumbent_candidate: Optional[Candidate] = None
         self.incumbent_score: float = -float("inf")
         self.trial_history: list[dict[str, Any]] = []
         self.failure_history: list[dict[str, Any]] = []
 
+    def __enter__(self) -> AMDE4Engine:
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
+
     def close(self) -> None:
-        """Closes any owned temporary ledger directory."""
-        if getattr(self, "_temp_ledger_dir", None) is not None:
-            try:
-                self._temp_ledger_dir.cleanup()
-            except OSError:
-                pass
-            self._temp_ledger_dir = None
+        """Flushes and closes owned EventLedger resources before cleaning any temp directory."""
+        ledger = getattr(self, "ledger", None)
+        temp_dir = getattr(self, "_temp_ledger_dir", None)
+        finalizer = getattr(self, "_finalizer", None)
+        if finalizer is not None:
+            finalizer.detach()
+            self._finalizer = None
+
+        _cleanup_engine_resources(ledger, temp_dir, raise_on_failure=True)
+        self._temp_ledger_dir = None
 
     def search(
         self,
