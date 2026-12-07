@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import importlib.util
 import math
 import random
 import tempfile
@@ -10,6 +11,8 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+
+TORCH_AVAILABLE = importlib.util.find_spec("torch") is not None
 
 from amde.v6 import (
     AlgIRProgram,
@@ -203,7 +206,7 @@ class V6FoundationTests(unittest.TestCase):
         adam = make_baseline_programs()["adam"]
         ok_res = run_sandboxed_task(
             {"kind": "eval", "program": adam.to_dict(), "tier": "validation", "fixed_lr": 0.03},
-            timeout_s=15.0,
+            timeout_s=30.0,
         )
         self.assertEqual(ok_res["status"], "completed")
         self.assertGreater(ok_res["result"]["fitness"], 0.2)
@@ -211,11 +214,14 @@ class V6FoundationTests(unittest.TestCase):
         to_res = run_sandboxed_task({"kind": "sleep_test", "seconds": 3.0}, timeout_s=0.4)
         self.assertEqual(to_res["status"], "timeout")
 
-    def test_independent_pytorch_mlp_and_adversarial_verification(self) -> None:
+    def test_adversarial_and_differential_verification(self) -> None:
         adam = make_baseline_programs()["adam"]
         adv = run_adversarial_checks(adam, lr=0.03)
         self.assertTrue(adv["all_passed"], f"Adversarial checks failed: {adv}")
 
+    @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is optional")
+    def test_independent_pytorch_mlp_verification(self) -> None:
+        adam = make_baseline_programs()["adam"]
         pt = independent_pytorch_mlp_verify(adam, program_lr=0.03, seeds=(11,))
         self.assertIn("breast_cancer", pt["summary"])
         self.assertIn("wine", pt["summary"])

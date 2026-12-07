@@ -3,7 +3,7 @@
 ## 1. Execution Threat Model (`AlgIR` vs Public Web)
 
 - **No Arbitrary `eval`/`exec`:** Candidate optimizers are strictly typed AST trees (`AlgIRNode`) restricted to 22 bounded NumPy primitives, max depth `6`, max nodes `24` per expression, overflow cap `1e6`, and safe positive division.
-- **Process Sandbox (`amde.v6.sandbox`):** Subprocess worker enforces wall-clock timeout and POSIX `RLIMIT_AS` memory limits on candidate verification.
+- **Process Sandbox (`amde.v6.sandbox`):** Spawn-isolated subprocess worker enforces strict wall-clock timeouts with forced terminate/kill on candidate verification.
 - **Zero Remote Code Execution in `web/`:** The Cloudflare Pages Free PWA (`web/`) serves purely static HTML/CSS/JS/JSON assets and precomputed artifacts. Visitors cannot upload scripts, trigger server-side Python jobs, or reach any local PC/WSL host.
 - **Strict HTTP Security Headers (`web/_headers`):**
   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; ... frame-ancestors 'none'; form-action 'none'`
