@@ -872,10 +872,18 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             elif len(diverse_cands) >= 2 and len(fit_X) <= 30000:
                 try:
                     from sklearn.model_selection import StratifiedKFold
-                    min_class_count = min(int(np.sum(fit_y == c)) for c in range(self.n_classes_))
+                    min_class_count = min(
+                        (int(np.sum(fit_y == c)) for c in range(self.n_classes_) if np.any(fit_y == c)),
+                        default=0,
+                    )
                     max_cv_splits = 3 if remaining_for_stacking < 8.0 else 5
-                    n_splits = min(max_cv_splits, max(2, min_class_count))
-                    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
+                    if min_class_count >= 2:
+                        n_splits = min(max_cv_splits, min_class_count)
+                        cv: Any = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
+                    else:
+                        from sklearn.model_selection import KFold
+                        n_splits = min(max_cv_splits, max(2, len(fit_X)))
+                        cv = KFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
                     ordered_cands = list(diverse_cands)
                     if remaining_for_stacking < 8.0:
                         _fast_rank = {"linear": 0, "lgbm": 1, "xgboost": 2, "tree_ensemble": 3, "mlp": 4, "kernel_svc": 5, "catboost": 6}
@@ -942,7 +950,8 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                         meta_learner.fit(meta_X, fit_y)
 
                         final_pipes = []
-                        for cand in valid_cands:
+                        refitted_indices: list[int] = []
+                        for cand_idx, cand in enumerate(valid_cands):
                             rem_refit = hard_deadline - time.monotonic() - 0.3
                             if rem_refit < 0.4:
                                 break
@@ -958,8 +967,21 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                             )
                             if p_full is not None:
                                 final_pipes.append(p_full)
+                                refitted_indices.append(cand_idx)
 
                         if len(final_pipes) >= 2:
+                            if len(refitted_indices) < len(valid_cands):
+                                meta_X_sub = np.hstack([
+                                    oof_matrix[:, idx * self.n_classes_ : (idx + 1) * self.n_classes_]
+                                    for idx in refitted_indices
+                                ])
+                                meta_learner = LogisticRegression(
+                                    C=1.0,
+                                    max_iter=300,
+                                    random_state=effective_seed,
+                                    solver="lbfgs",
+                                )
+                                meta_learner.fit(meta_X_sub, fit_y)
                             self.best_estimator_ = DynamicStackingEnsemble(
                                 base_pipelines=final_pipes,
                                 meta_learner=meta_learner,
@@ -1023,8 +1045,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.failure_summary_ = self.engine_.get_failure_summary()
         if fit_build_errors:
             self.failure_summary_["pipeline_build_failures"] = fit_build_errors
-        if self.ledger_path is None:
-            self.engine_.close()
+        self.engine_.close()
         finalization_duration = time.monotonic() - phase_t0
 
         timed_out_count = sum(1 for f in self.engine_.failure_history if f.get("status") == "timeout")

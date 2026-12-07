@@ -23,7 +23,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Sequence
 
 from .lock import SingleInstanceLock, default_pid_alive
 from .job import WindowsJobObject, terminate_process_tree, validate_process_identity
@@ -357,6 +357,7 @@ class Worker:
     last_exit_code: int | None = None
     last_error: str | None = None
     stale_stop_requested_at: float | None = None
+    stale_recovery_requested: bool = False
     stale_warning_written: bool = False
 
     def __post_init__(self) -> None:
@@ -741,6 +742,7 @@ class AMDE2Manager:
                 startup_limit = min(float(stale_limit), 180.0)
                 if now - worker.started_at_monotonic > startup_limit:
                     worker.stale_stop_requested_at = now
+                    worker.stale_recovery_requested = True
                     worker.status = "startup_timeout_stopping"
                     _atomic_json(worker.stop_path, {
                         "requested_at": utc_now(),
@@ -757,10 +759,20 @@ class AMDE2Manager:
                 continue
             if age > stale_limit:
                 worker.stale_stop_requested_at = now
+                worker.stale_recovery_requested = True
                 worker.status = "stale_heartbeat_stopping"
                 _atomic_json(worker.stop_path, {"requested_at": utc_now(), "reason": f"heartbeat stale for {age:.0f}s", "campaign_id": self.campaign_id})
                 self._log("worker heartbeat is stale; requested cooperative stop before checkpoint recovery",
                           level="WARNING", worker=worker.name, heartbeat_age_seconds=round(age, 1), pid=worker.process.pid)
+
+    def _worker_child_alive(self, worker: Worker) -> int | None:
+        """Return verified live PID for a worker's campaign-scoped child process, if any."""
+        lock_data = _read_json(worker.lock_path, {})
+        pid = lock_data.get("pid") if isinstance(lock_data, dict) else None
+        script_token = "research_campaign.py" if worker.name == "classical" else "quantum_research_campaign.py"
+        if _pid_matches(pid, self.root, worker.campaign_id, script_token):
+            return int(pid)
+        return None
 
     def _handle_worker_exit(self, worker: Worker) -> None:
         process = worker.process
@@ -773,18 +785,46 @@ class AMDE2Manager:
         duration = max(0.0, time.monotonic() - worker.started_at_monotonic)
         state = self._worker_state(worker)
         campaign_status = str(state.get("status", "unknown"))
+        if int(code) == 0 and (
+            self.target_status is not None or worker.stop_path.exists() or self.paths["stop"].exists()
+        ) and campaign_status not in WORKER_STOP_STATES:
+            # Allow a brief settle window for atomic state replacement visibility on Windows.
+            settle_deadline = time.monotonic() + 0.5
+            while time.monotonic() < settle_deadline:
+                state = self._worker_state(worker)
+                campaign_status = str(state.get("status", "unknown"))
+                if campaign_status in WORKER_STOP_STATES:
+                    break
+                time.sleep(0.05)
         worker.process = None
         self._close_worker_log(worker)
         self._log("worker process exited", worker=worker.name, exit_code=code, campaign_status=campaign_status, uptime_seconds=round(duration, 1))
         if duration >= int(self.plan["stable_after_seconds"]):
             worker.consecutive_failures = 0
             worker.failure_times = []
-        stale_recovery = worker.stale_stop_requested_at is not None
+        stale_recovery = worker.stale_recovery_requested and self.target_status is None
+        worker.stale_stop_requested_at = None
+        worker.stale_recovery_requested = False
         if stale_recovery:
-            worker.stale_stop_requested_at = None
             worker.stop_path.unlink(missing_ok=True)
         if self.target_status is not None or (worker.stop_path.exists() and not stale_recovery) or self.paths["stop"].exists():
-            worker.status = "stopped" if campaign_status in WORKER_STOP_STATES or code == 0 else "stopped_after_stop_request"
+            if campaign_status in WORKER_STOP_STATES or (int(code) == 0 and campaign_status in {"unknown", "not_created"}):
+                worker.status = "stopped"
+            else:
+                worker.status = "stopped_after_stop_request"
+                detail = (
+                    f"{worker.name} worker exited without terminal stopped state during shutdown "
+                    f"(exit_code={code}, campaign_status={campaign_status})"
+                )
+                if not worker.last_error:
+                    worker.last_error = detail
+                self._log(
+                    "worker exited without terminal stopped state during shutdown",
+                    level="WARNING",
+                    worker=worker.name,
+                    exit_code=code,
+                    campaign_status=campaign_status,
+                )
             return
         if stale_recovery:
             self._schedule_restart(worker, int(code), f"stale_heartbeat_recovery:{campaign_status}")
@@ -952,7 +992,31 @@ class AMDE2Manager:
                             worker.last_error = f"{type(exc).__name__}: {exc}"
                             worker.status = "blocked"
                             self._schedule_restart(worker, 20, "worker_lock_or_launch_error")
-                all_exited = all(worker.process is None for worker in self.workers)
+                if self.target_status is not None:
+                    grace_limit = float(self.plan.get("shutdown_grace_seconds", 900))
+                    if self.shutdown_started is not None and time.monotonic() - self.shutdown_started >= grace_limit:
+                        for worker in self.workers:
+                            if worker.process is None:
+                                child_pid = self._worker_child_alive(worker)
+                                if child_pid is not None:
+                                    script_token = "research_campaign.py" if worker.name == "classical" else "quantum_research_campaign.py"
+                                    self._log(
+                                        "worker grandchild exceeded shutdown grace after relay exit; terminating child process",
+                                        level="WARNING",
+                                        worker=worker.name,
+                                        pid=child_pid,
+                                    )
+                                    terminate_process_tree(
+                                        child_pid,
+                                        exit_code=137,
+                                        job=self.job,
+                                        expected_tokens=["python", worker.campaign_id, script_token],
+                                        timeout=5.0,
+                                    )
+                all_exited = all(
+                    worker.process is None and self._worker_child_alive(worker) is None
+                    for worker in self.workers
+                )
                 if self.target_status is not None and all_exited:
                     final = self.target_status
                     self.state["ended_at"] = utc_now()
@@ -1425,11 +1489,23 @@ class Guardian:
             self.lock.release()
 
 
+def _guardian_is_running_for_campaign(
+    root: Path, campaign_id: str, paths: dict[str, Path]
+) -> int | None:
+    """Return verified live guardian PID matching this checkout and campaign, if any."""
+    for meta_path in (paths["guardian"], paths["guardian_lock"]):
+        data = _read_json(meta_path, {})
+        pid = data.get("pid") if isinstance(data, dict) else None
+        if pid is not None and _pid_matches(pid, root, campaign_id, "amde2.py"):
+            return int(pid)
+    return None
+
+
 def launch_guardian(root: Path, campaign_id: str) -> int:
     paths = _paths(root, campaign_id)
-    guardian_data = _read_json(paths["guardian"], {})
-    if isinstance(guardian_data, dict) and _pid_matches(guardian_data.get("pid"), root, campaign_id, "amde2.py"):
-        print(f"Guardian is already alive: PID {guardian_data['pid']}")
+    existing_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+    if existing_pid is not None:
+        print(f"Guardian is already alive: PID {existing_pid}")
         return 1
     script = root / "scripts" / "amde2.py"
     if not script.is_file():
@@ -1499,32 +1575,133 @@ def start_campaign(args: argparse.Namespace) -> int:
     return launch_guardian(root, campaign_id)
 
 
-def _start_registered_scheduled_task(campaign_id: str, paths: dict[str, Path]) -> bool:
-    """Start the campaign's Windows Task Scheduler guardian when installed."""
-    if os.name != "nt":
-        return False
-    task_name = f"AMDE2-{campaign_id}"
-    command = (
-        "$task = Get-ScheduledTask -TaskName '" + task_name + "' -ErrorAction SilentlyContinue; "
-        "if ($null -eq $task) { exit 3 }; Start-ScheduledTask -InputObject $task; exit 0"
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _run_scheduler_command(
+    cmd: Sequence[str], *, timeout: float
+) -> subprocess.CompletedProcess[str]:
+    """Execute a Windows Task Scheduler CLI command with an explicit timeout."""
+    return subprocess.run(
+        list(cmd),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
+
+
+def _best_effort_end_scheduled_task(task_name: str) -> None:
+    """Best-effort cleanup if a timed-out Task Scheduler launch stayed queued."""
     try:
-        result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
-                                capture_output=True, text=True, timeout=20, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise RuntimeError(f"could not query/start registered Task Scheduler entry {task_name}: {exc}") from exc
-    if result.returncode == 3:
+        _run_scheduler_command(["schtasks.exe", "/End", "/TN", task_name], timeout=5.0)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def _start_registered_scheduled_task(
+    root: Path, campaign_id: str, paths: dict[str, Path]
+) -> bool:
+    """Start the campaign's Windows Task Scheduler guardian when installed."""
+    if not _is_windows():
         return False
-    if result.returncode != 0:
-        raise RuntimeError(f"Task Scheduler failed to start {task_name}: {result.stderr.strip() or result.stdout.strip()}")
+    if os.environ.get("AMDE2_DISABLE_TASK_SCHEDULER", "").strip().lower() in {"1", "true", "yes"}:
+        return False
+
+    task_name = f"AMDE2-{campaign_id}"
+    # Step A: Read-only existence query via lightweight native schtasks.exe (no slow PowerShell CIM boot).
+    try:
+        query_res = _run_scheduler_command(
+            ["schtasks.exe", "/Query", "/TN", task_name, "/FO", "LIST"],
+            timeout=10.0,
+        )
+    except (FileNotFoundError, OSError) as exc:
+        _append_event(
+            paths["events"],
+            "task_scheduler_unavailable_fallback",
+            task_name=task_name,
+            reason=f"{type(exc).__name__}: {exc}",
+        )
+        return False
+    except subprocess.TimeoutExpired as exc:
+        live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+        if live_pid is not None:
+            print(f"Guardian already active for {campaign_id}: PID={live_pid}")
+            return True
+        _append_event(
+            paths["events"],
+            "task_scheduler_query_timeout_fallback",
+            task_name=task_name,
+            reason=f"TimeoutExpired: {exc}",
+        )
+        return False
+
+    if query_res.returncode != 0:
+        return False
+
+    existing_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+    if existing_pid is not None:
+        print(f"Guardian already active for {campaign_id}: PID={existing_pid}")
+        return True
+
+    # Step B: Start the registered task; never fall back to detached launch on /Run timeout
+    # because the task may still be starting or queued under Task Scheduler.
+    try:
+        run_res = _run_scheduler_command(
+            ["schtasks.exe", "/Run", "/TN", task_name],
+            timeout=15.0,
+        )
+    except subprocess.TimeoutExpired as exc:
+        _append_event(
+            paths["events"],
+            "task_scheduler_start_timeout",
+            task_name=task_name,
+            reason=f"TimeoutExpired: {exc}",
+        )
+        adopt_deadline = time.monotonic() + 5.0
+        while time.monotonic() < adopt_deadline:
+            live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+            if live_pid is not None:
+                _append_event(
+                    paths["events"],
+                    "task_scheduler_guardian_adopted",
+                    task_name=task_name,
+                    guardian_pid=live_pid,
+                )
+                print(f"Adopted Windows Task Scheduler guardian after /Run timeout: {task_name} (guardian PID={live_pid})")
+                return True
+            time.sleep(0.25)
+        _best_effort_end_scheduled_task(task_name)
+        live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+        if live_pid is not None:
+            return True
+        raise RuntimeError(
+            f"Task Scheduler /Run timed out for {task_name} and no campaign guardian became active; aborting to prevent duplicate guardians"
+        ) from exc
+    except OSError as exc:
+        raise RuntimeError(f"could not invoke schtasks.exe to start {task_name}: {exc}") from exc
+
+    if run_res.returncode != 0:
+        raise RuntimeError(
+            f"Task Scheduler failed to start {task_name}: {run_res.stderr.strip() or run_res.stdout.strip()}"
+        )
+
+    # Step C: Wait for a verified campaign-scoped guardian PID.
     deadline = time.monotonic() + 10.0
     while time.monotonic() < deadline:
-        guardian = _read_json(paths["guardian"], {})
-        if isinstance(guardian, dict) and _pid_alive(guardian.get("pid")):
-            print(f"Resumed via Windows Task Scheduler: {task_name} (guardian PID={guardian['pid']})")
+        live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+        if live_pid is not None:
+            print(f"Resumed via Windows Task Scheduler: {task_name} (guardian PID={live_pid})")
             return True
-        time.sleep(0.5)
-    raise RuntimeError(f"Task Scheduler accepted {task_name}, but no live guardian heartbeat appeared within 10 seconds; inspect Task Scheduler History and guardian.log")
+        time.sleep(0.25)
+    _best_effort_end_scheduled_task(task_name)
+    live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+    if live_pid is not None:
+        return True
+    raise RuntimeError(
+        f"Task Scheduler accepted {task_name}, but no verified campaign guardian appeared within 10 seconds"
+    )
 
 
 def resume_campaign(args: argparse.Namespace) -> int:
@@ -1563,7 +1740,7 @@ def resume_campaign(args: argparse.Namespace) -> int:
     _append_event(paths["events"], "campaign_resume_requested", force_recover=bool(args.force_recover))
     # When the optional Windows auto-start task exists, keep the guardian under
     # Task Scheduler so its configured restart-on-failure policy remains active.
-    if _start_registered_scheduled_task(campaign_id, paths):
+    if _start_registered_scheduled_task(root, campaign_id, paths):
         return 0
     return launch_guardian(root, campaign_id)
 
@@ -1589,7 +1766,16 @@ def stop_campaign(args: argparse.Namespace) -> int:
             _pid_alive((v or {}).get(key))
             for v in workers.values() for key in ("pid", "relay_pid")
         )
-        if not guardian_alive and not manager_alive and not worker_pids_alive:
+        child_locks_alive = any(
+            _pid_matches(
+                (_read_json(_worker_paths(root, campaign_id, name)["lock"], {}) or {}).get("pid"),
+                root,
+                f"{campaign_id}_{name}",
+                "research_campaign.py" if name == "classical" else "quantum_research_campaign.py",
+            )
+            for name in ("classical", "quantum")
+        )
+        if not guardian_alive and not manager_alive and not worker_pids_alive and not child_locks_alive:
             final = state.get("status") if isinstance(state, dict) else "unknown"
             if final == "stopped":
                 print("Shutdown complete: all supervised processes have exited.")

@@ -18,6 +18,7 @@ from pathlib import Path
 import queue
 import sqlite3
 import threading
+import weakref
 from typing import Any, Iterator, List, Mapping, Optional, Tuple
 
 from amde.core.contracts import ExperimentEvent, utc_now_iso
@@ -36,6 +37,8 @@ class EventLedger:
         self._current_seq = 0
         self._last_hash = "GENESIS"
         self._closed = False
+        self._closing = False
+        self._worker_stopped = threading.Event()
 
         self._init_db()
 
@@ -44,7 +47,19 @@ class EventLedger:
             target=self._writer_loop, name=f"amde-ledger-writer-{self.db_path.name}", daemon=True
         )
         self._worker_thread.start()
-        atexit.register(self.close)
+
+        ledger_ref = weakref.ref(self)
+
+        def _atexit_close(ref: Any = ledger_ref) -> None:
+            inst = ref()
+            if inst is not None:
+                try:
+                    inst.close()
+                except Exception:
+                    pass
+
+        self._atexit_handler = _atexit_close
+        atexit.register(self._atexit_handler)
 
     def __enter__(self) -> EventLedger:
         return self
@@ -100,17 +115,30 @@ class EventLedger:
                 self._current_seq = 0
                 self._last_hash = "GENESIS"
 
+    @property
+    def is_closed(self) -> bool:
+        """Returns True if the ledger has been closed cleanly."""
+        return bool(getattr(self, "_closed", False))
+
+    @property
+    def is_worker_alive(self) -> bool:
+        """Returns True if the background SQLite writer thread is currently alive."""
+        t = getattr(self, "_worker_thread", None)
+        return bool(t is not None and t.is_alive())
+
     def _writer_loop(self) -> None:
         """Dedicated background thread worker executing batched commits to SQLite."""
+        conn: Optional[sqlite3.Connection] = None
         try:
-            conn = sqlite3.connect(self.db_path, timeout=10.0)
-            conn.execute("PRAGMA journal_mode=WAL;")
-            conn.execute("PRAGMA synchronous=NORMAL;")
-            conn.execute("PRAGMA busy_timeout = 5000;")
-        except Exception:
-            return
+            try:
+                conn = sqlite3.connect(self.db_path, timeout=10.0)
+                conn.execute("PRAGMA journal_mode=WAL;")
+                conn.execute("PRAGMA synchronous=NORMAL;")
+                conn.execute("PRAGMA busy_timeout = 5000;")
+            except Exception as exc:
+                self._writer_exception = exc
+                return
 
-        try:
             while True:
                 item = self._write_queue.get()
                 if item is None:
@@ -146,15 +174,37 @@ class EventLedger:
                     for _ in batch:
                         self._write_queue.task_done()
         finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception as exc:
+                    if getattr(self, "_writer_exception", None) is None:
+                        self._writer_exception = exc
+            if hasattr(self, "_worker_stopped"):
+                self._worker_stopped.set()
 
     def flush(self) -> None:
         """Flushes all queued events to persistent SQLite storage."""
-        if hasattr(self, "_write_queue"):
-            self._write_queue.join()
+        if hasattr(self, "_write_queue") and hasattr(self, "_worker_thread"):
+            q = self._write_queue
+            with q.all_tasks_done:
+                while q.unfinished_tasks:
+                    if not self._worker_thread.is_alive():
+                        break
+                    q.all_tasks_done.wait(timeout=0.1)
+                pending = q.unfinished_tasks
+            if pending and not self._worker_thread.is_alive():
+                while True:
+                    try:
+                        q.get_nowait()
+                        q.task_done()
+                    except queue.Empty:
+                        break
+                exc = getattr(self, "_writer_exception", None)
+                self._writer_exception = None
+                raise RuntimeError(
+                    f"EventLedger writer thread terminated with {pending} pending event(s) unflushed: {exc}"
+                )
         if getattr(self, "_writer_exception", None) is not None:
             exc = self._writer_exception
             self._writer_exception = None
@@ -163,15 +213,42 @@ class EventLedger:
     def close(self) -> None:
         """Flushes pending events and terminates the background writer worker cleanly."""
         with self._lock:
-            if getattr(self, "_closed", False):
+            if getattr(self, "_closed", False) and not self.is_worker_alive:
                 return
-            self._closed = True
+            self._closing = True
 
+        atexit_cb = getattr(self, "_atexit_handler", None)
+        if atexit_cb is not None:
+            try:
+                atexit.unregister(atexit_cb)
+            except Exception:
+                pass
+            self._atexit_handler = None
+
+        flush_error: Optional[Exception] = None
         if hasattr(self, "_write_queue") and hasattr(self, "_worker_thread"):
-            self.flush()
+            try:
+                self.flush()
+            except Exception as exc:
+                flush_error = exc
+
             if self._worker_thread.is_alive():
                 self._write_queue.put(None)
-                self._worker_thread.join(timeout=2.0)
+                self._worker_thread.join(timeout=5.0)
+
+            if self._worker_thread.is_alive():
+                raise RuntimeError(
+                    f"EventLedger writer thread for '{self.db_path}' failed to terminate cleanly within timeout."
+                )
+
+        if hasattr(self, "_worker_stopped"):
+            self._worker_stopped.wait(timeout=1.0)
+
+        with self._lock:
+            self._closed = True
+
+        if flush_error is not None:
+            raise flush_error
 
     def append_event(
         self,
@@ -182,6 +259,8 @@ class EventLedger:
     ) -> ExperimentEvent:
         """Appends an idempotent event with in-memory SHA-256 state chaining and non-blocking I/O."""
         with self._lock:
+            if getattr(self, "_closed", False) or getattr(self, "_closing", False):
+                raise RuntimeError("Cannot append event to a closed EventLedger.")
             # Idempotency check
             if event_id in self._seen_event_ids:
                 if event_id in self._seen_event_map:

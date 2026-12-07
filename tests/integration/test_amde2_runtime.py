@@ -21,6 +21,7 @@ FAKE_WORKER = r'''from __future__ import annotations
 import argparse, json, os, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
+from amde.util import atomic_write_json, read_json_safe
 p = argparse.ArgumentParser(add_help=False)
 p.add_argument('--root', required=True); p.add_argument('--campaign-id', required=True)
 p.add_argument('--campaign-stop-file', required=True)
@@ -34,15 +35,15 @@ else:
 base.mkdir(parents=True, exist_ok=True)
 lock = base / 'campaign.lock'; state = base / 'state.json'
 def now(): return datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
-old = {}
-try: old = json.loads(state.read_text(encoding='utf-8'))
-except Exception: pass
+old = read_json_safe(state, default={})
+if not isinstance(old, dict):
+    old = {}
 starts = int(old.get('starts', 0)) + 1
 
 def write(status):
     data = {'campaign_id': cid, 'status': status, 'starts': starts, 'heartbeat_at': now(), 'updated_at': now(), 'next_round': 0, 'rounds': []}
-    tmp = state.with_suffix('.tmp'); tmp.write_text(json.dumps(data), encoding='utf-8'); os.replace(tmp, state)
-lock.write_text(json.dumps({'pid': os.getpid(), 'run_id': cid, 'heartbeat_at': now()}), encoding='utf-8')
+    atomic_write_json(state, data)
+atomic_write_json(lock, {'pid': os.getpid(), 'run_id': cid, 'heartbeat_at': now()})
 write('running')
 while not stop.exists():
     time.sleep(0.2); write('running')
@@ -102,23 +103,33 @@ class AMDE2LifecycleIntegrationTests(unittest.TestCase):
 
                 stop1 = self._call(root, "stop", *common, "--wait-seconds", "30")
                 self.assertEqual(stop1.returncode, 0, stop1.stdout + stop1.stderr)
-                state = json.loads(state_path.read_text(encoding="utf-8"))
+                state = read_json_safe(state_path, default={})
                 self.assertEqual(state.get("status"), "stopped")
                 self.assertFalse((root / "runs" / "STOP").exists())
                 classical_state = {}
                 quantum_state = {}
+                c_state_path = root / "reports" / "campaigns" / f"{cid}_classical" / "state.json"
+                q_state_path = root / "reports" / "quantum_campaigns" / f"{cid}_quantum" / "state.json"
                 deadline = time.monotonic() + 10
                 while time.monotonic() < deadline:
-                    try:
-                        classical_state = json.loads((root / "reports" / "campaigns" / f"{cid}_classical" / "state.json").read_text(encoding="utf-8"))
-                        quantum_state = json.loads((root / "reports" / "quantum_campaigns" / f"{cid}_quantum" / "state.json").read_text(encoding="utf-8"))
-                        if classical_state.get("status") == "stopped" and quantum_state.get("status") == "stopped":
-                            break
-                    except (OSError, ValueError):
-                        pass
+                    classical_state = read_json_safe(c_state_path, default={})
+                    quantum_state = read_json_safe(q_state_path, default={})
+                    if (
+                        isinstance(classical_state, dict)
+                        and isinstance(quantum_state, dict)
+                        and classical_state.get("status") == "stopped"
+                        and quantum_state.get("status") == "stopped"
+                    ):
+                        break
                     time.sleep(0.1)
-                self.assertEqual(classical_state.get("status"), "stopped")
-                self.assertEqual(quantum_state.get("status"), "stopped")
+                diag = []
+                if classical_state.get("status") != "stopped" or quantum_state.get("status") != "stopped":
+                    base = root / "reports" / "amde2" / cid
+                    for candidate in (state_path, c_state_path, q_state_path, base / "logs" / "manager.log", base / "logs" / "classical.log", base / "logs" / "quantum.log"):
+                        if candidate.exists():
+                            diag.append(f"\n--- {candidate} ---\n{candidate.read_text(encoding='utf-8', errors='replace')[-4000:]}")
+                self.assertEqual(classical_state.get("status"), "stopped", "".join(diag))
+                self.assertEqual(quantum_state.get("status"), "stopped", "".join(diag))
 
                 resumed = self._call(root, "resume", *common)
                 self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
@@ -136,8 +147,8 @@ class AMDE2LifecycleIntegrationTests(unittest.TestCase):
 
                 stop2 = self._call(root, "stop", *common, "--wait-seconds", "30")
                 self.assertEqual(stop2.returncode, 0, stop2.stdout + stop2.stderr)
-                c2 = json.loads((root / "reports" / "campaigns" / f"{cid}_classical" / "state.json").read_text(encoding="utf-8"))
-                q2 = json.loads((root / "reports" / "quantum_campaigns" / f"{cid}_quantum" / "state.json").read_text(encoding="utf-8"))
+                c2 = read_json_safe(c_state_path, default={})
+                q2 = read_json_safe(q_state_path, default={})
                 self.assertGreaterEqual(c2.get("starts", 0), 2)
                 self.assertGreaterEqual(q2.get("starts", 0), 2)
             finally:

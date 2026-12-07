@@ -563,6 +563,93 @@ class AMDE2RuntimeTests(unittest.TestCase):
                 stop_event.set()
                 t.join(timeout=5)
 
+    def test_request_worker_stops_does_not_conflate_stale_recovery(self) -> None:
+        from unittest.mock import MagicMock
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            args = self._plan_args(root, "stop_sep_test")
+            plan = amde2._make_plan(args, root)
+            manager = amde2.AMDE2Manager(root, args.campaign_id, plan)
+            worker = amde2.Worker(
+                "classical", "stop_sep_test_classical", root / "c_state.json",
+                root / "c_lock.json", root / "CLASSICAL_STOP", root / "classical.log", [],
+            )
+            mock_proc = MagicMock()
+            mock_proc.pid = 999999
+            mock_proc.poll.return_value = None
+            worker.process = mock_proc
+            manager.workers = [worker]
+
+            manager._begin_shutdown("stopped", "cooperative stop")
+            self.assertIsNotNone(worker.stale_stop_requested_at)
+            self.assertFalse(worker.stale_recovery_requested)
+            self.assertTrue(worker.stop_path.exists())
+
+            amde2._atomic_json(worker.state_path, {"status": "stopped"})
+            mock_proc.poll.return_value = 0
+            manager._handle_worker_exit(worker)
+            self.assertEqual(worker.status, "stopped")
+            self.assertTrue(worker.stop_path.exists())
+            self.assertIsNone(worker.stale_stop_requested_at)
+            self.assertFalse(worker.stale_recovery_requested)
+
+    def test_worker_unclean_exit_during_shutdown_records_error(self) -> None:
+        from unittest.mock import MagicMock
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            args = self._plan_args(root, "unclean_stop_test")
+            plan = amde2._make_plan(args, root)
+            manager = amde2.AMDE2Manager(root, args.campaign_id, plan)
+            worker = amde2.Worker(
+                "classical", "unclean_stop_test_classical", root / "c_state.json",
+                root / "c_lock.json", root / "CLASSICAL_STOP", root / "classical.log", [],
+            )
+            amde2._atomic_json(worker.state_path, {"status": "running"})
+            manager.target_status = "stopped"
+            mock_proc = MagicMock()
+            mock_proc.poll.return_value = 1
+            worker.process = mock_proc
+
+            manager._handle_worker_exit(worker)
+            self.assertEqual(worker.status, "stopped_after_stop_request")
+            self.assertIsNotNone(worker.last_error)
+            self.assertIn("campaign_status=running", worker.last_error or "")
+
+    def test_stop_campaign_waits_for_live_child_lock_pid(self) -> None:
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cid = "stop_child_wait"
+            args = self._plan_args(root, cid)
+            plan = amde2._make_plan(args, root)
+            paths = amde2._paths(root, cid)
+            paths["base"].mkdir(parents=True)
+            paths["control"].mkdir(parents=True)
+            amde2._atomic_json(paths["plan"], plan)
+            amde2._atomic_json(paths["state"], {
+                "campaign_id": cid, "plan_hash": plan["plan_hash"], "status": "stopped", "workers": {},
+            })
+            c_lock = amde2._worker_paths(root, cid, "classical")["lock"]
+            amde2._atomic_json(c_lock, {"pid": 424242, "run_id": f"{cid}_classical"})
+
+            match_calls = 0
+
+            def fake_pid_matches(pid: object, r: Path, token: str, script: str) -> bool:
+                nonlocal match_calls
+                if pid == 424242 and token == f"{cid}_classical" and script == "research_campaign.py":
+                    match_calls += 1
+                    return match_calls == 1
+                return False
+
+            stop_args = argparse.Namespace(root=str(root), campaign_id=cid, wait_seconds=5)
+            with patch.object(amde2, "_pid_alive", return_value=False), \
+                 patch.object(amde2, "_pid_matches", side_effect=fake_pid_matches), \
+                 patch("amde.runtime.amde2.time.sleep", return_value=None):
+                rc = amde2.stop_campaign(stop_args)
+
+            self.assertEqual(rc, 0)
+            self.assertGreaterEqual(match_calls, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
