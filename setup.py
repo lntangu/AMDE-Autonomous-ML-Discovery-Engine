@@ -21,6 +21,11 @@ from pathlib import Path
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
 
+try:
+    from setuptools.command.bdist_wheel import bdist_wheel as _base_bdist_wheel
+except ImportError:  # pragma: no cover - fallback for older wheel packages
+    from wheel.bdist_wheel import bdist_wheel as _base_bdist_wheel
+
 
 def _core_lib_name() -> str:
     if sys.platform.startswith("win"):
@@ -95,6 +100,52 @@ class OptionalBuildExt(build_ext):
             print(f"[AMDE build notice] Skipping {ext.name} ({type(exc).__name__}: {exc}); fallback remains active.")
 
 
+class AdaptiveBdistWheel(_base_bdist_wheel):
+    """Set wheel tags and Root-Is-Purelib accurately from actually built artifacts."""
+
+    def run(self) -> None:
+        if not self.skip_build:
+            self.run_command("build")
+            self.skip_build = True
+
+        build_cmd = self.get_finalized_command("build")
+        build_lib = Path(build_cmd.build_lib)
+        binaries = (
+            [
+                p
+                for p in build_lib.rglob("*")
+                if p.is_file() and p.suffix.lower() in {".so", ".pyd", ".dll", ".dylib"}
+            ]
+            if build_lib.is_dir()
+            else []
+        )
+        self._amde_has_cpython_ext = any(p.name.startswith("_algir_native") for p in binaries)
+        self._amde_has_any_binary = bool(binaries)
+
+        if not self._amde_has_any_binary:
+            purelib = Path(build_cmd.build_purelib)
+            if build_lib.is_dir() and purelib.resolve() != build_lib.resolve():
+                shutil.copytree(build_lib, purelib, dirs_exist_ok=True)
+                build_cmd.build_lib = str(purelib)
+            self.distribution.ext_modules = []
+            self.root_is_pure = True
+            self.plat_name_supplied = False
+            self.plat_name = None
+        else:
+            self.root_is_pure = False
+
+        super().run()
+
+    def get_tag(self) -> tuple[str, str, str]:
+        impl, abi, plat = super().get_tag()
+        if getattr(self, "_amde_has_any_binary", False) and not getattr(
+            self, "_amde_has_cpython_ext", False
+        ):
+            # Standalone ctypes shared library (_algir_core.so/.dll/.dylib) has no Python C-API ABI lock.
+            return ("py3", "none", plat)
+        return (impl, abi, plat)
+
+
 def _native_extensions() -> list[Extension]:
     if os.environ.get("AMDE_DISABLE_NATIVE_BUILD", "").strip().lower() in {"1", "true", "yes"}:
         return []
@@ -113,5 +164,8 @@ def _native_extensions() -> list[Extension]:
 if __name__ == "__main__":
     setup(
         ext_modules=_native_extensions(),
-        cmdclass={"build_ext": OptionalBuildExt},
+        cmdclass={
+            "build_ext": OptionalBuildExt,
+            "bdist_wheel": AdaptiveBdistWheel,
+        },
     )

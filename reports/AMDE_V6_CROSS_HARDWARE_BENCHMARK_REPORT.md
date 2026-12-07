@@ -132,3 +132,18 @@ These rows verify `classify_hardware_tier`, `build_resource_plan`, and `Adaptive
 - **Theoretical Expectations (Explicitly Unverified Locally):**
   - On CUDA/MPS devices for `dim >= 65,536` with long horizons (`>= 1M` step-elements), `torch_gpu` is expected to amortize kernel launch + host-device copy latency relative to CPU NumPy; for `dim <= 1024`, CPU execution remains strictly lower-latency and avoids unnecessary GPU allocation.
   - On ARM64/NEON or AVX-512 systems, the exact `LARGE_VEC_NUMPY_CROSSOVER_DIM = 4096` boundary between portable `-O3` C99 and BLAS-linked NumPy may shift slightly depending on compiler auto-vectorization flags vs NumPy's runtime SIMD dispatch.
+
+---
+
+## 7. Evidence Audit Addendum (v2 Matched Interleaved & GIL Validation)
+
+To resolve `trials=1` baseline weakness and cross-affinity baseline comparison in Section 3 above (whose original `v1` values remain preserved intact), [`host_matched_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/host_matched_audit_v2.json) adds **1 cold + 5 interleaved warm runs** under **identical same-affinity baselines**:
+
+- **WSL2 Topology Clarification:** Physical silicon is Intel Core i7-8850H (6C/12T), while Microsoft Hyper-V / WSL2 exposes **3 cores / 6 logical CPUs** (`lscpu`). Affinity `2`/`4` runs are strictly `affinity_emulated_host`.
+- **Same-Affinity Matched E2E (`build_discovery_tasks()`, `max_dim=12`, `budget=40`, `seed=11`):**
+  - `6 CPUs`: `reference_ast` `14.5586s` vs `adaptive_auto` (`pure_python`) `7.4981s` (**`1.942x`**, P90 `7.5744s`, IQR `0.1354s`) vs `native_c` `7.8923s` (`1.845x`) vs `compiled_numpy` `8.6418s` (`1.685x`).
+  - `4 CPUs` (`affinity_emulated`): `reference_ast` `14.6563s` vs `adaptive_auto` (`pure_python`) `7.4091s` (**`1.978x`**, P90 `7.5203s`, IQR `0.1502s`).
+  - `2 CPUs` (`affinity_emulated`): `reference_ast` `14.8043s` vs `adaptive_auto` (`pure_python`) `7.4017s` (**`2.000x`**, P90 `7.4595s`, IQR `0.0680s`).
+- **Matched `dim=128` E2E (`budget=16`, `seed=11`):** `reference_ast` `3.2321s` -> `adaptive_auto` (`native_c`) **`1.7481s` (`1.849x`)**, while forcing `pure_python` regresses to `5.2690s` (`0.613x`).
+- **GIL-Release Empirical Proof:** `native_c` achieves `1.622x` 2-thread speedup (`0.0825s -> 0.0508s` at `dim=8192`), while `pure_python` stays GIL-bound (`0.932x` on threads) and uses `ProcessPoolExecutor` (`3.40x` across 6 workers).
+- **Full Audit Report:** See [`AMDE_V6_FINAL_PERFORMANCE_QUALIFICATION_AUDIT.md`](./AMDE_V6_FINAL_PERFORMANCE_QUALIFICATION_AUDIT.md).

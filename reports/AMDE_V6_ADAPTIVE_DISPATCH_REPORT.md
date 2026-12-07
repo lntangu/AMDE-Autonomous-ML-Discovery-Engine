@@ -67,3 +67,12 @@ All failure modes preserve exact mathematical behavior (`CandidateDivergenceErro
 1. **Static Host-Calibrated Thresholds:** `SMALL_VEC_PY_CROSSOVER_DIM = 16` and `LARGE_VEC_NUMPY_CROSSOVER_DIM = 4096` are calibrated from i7-8850H `ctypes_cdll` measurements. Hosts with `_algir_native` CPython buffer extension or slower/faster BLAS backends could benefit from an optional short startup micro-calibration persisted per host fingerprint.
 2. **Per-Program Sequential GPU Kernel Execution:** `step_torch_gpu` runs one candidate's bytecode step-by-step on GPU tensors; it does not yet batch distinct heterogeneous AlgIR candidate populations into unified GPU kernel graphs.
 3. **Unverified Accelerator & ARM64 Hardware:** Real `torch_gpu` speedup on CUDA/MPS devices and `aarch64` / macOS builds rely on unit-tested dispatch logic and CI until executed on physical GPU/ARM64 targets.
+
+---
+
+## 6. Evidence Audit Addendum (v2 End-to-End Dispatch Verification)
+
+Matched 5-trial interleaved verification in [`host_matched_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/host_matched_audit_v2.json) directly validates every dispatch threshold end-to-end:
+- On `max_dim=12` (`build_discovery_tasks()`), `adaptive_auto` selects `pure_python` (`7.4981s`, **`1.942x`**) and outperforms forced `native_c` (`7.8923s`) and `compiled_numpy` (`8.6418s`).
+- On `dim=128`, `adaptive_auto` switches to `native_c` (`1.7481s`, **`1.849x`**), avoiding the **`0.613x` regression** (`5.2690s`) observed if `pure_python` is forced onto `dim=128`.
+- See [`AMDE_V6_FINAL_PERFORMANCE_QUALIFICATION_AUDIT.md`](./AMDE_V6_FINAL_PERFORMANCE_QUALIFICATION_AUDIT.md) for the complete 4-axis verdict.

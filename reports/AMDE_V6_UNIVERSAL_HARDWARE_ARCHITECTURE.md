@@ -125,3 +125,11 @@ Because `step_program` accounted for 82.8% of total runtime (inside `evaluate_pr
 
 - `amde-v6 hardware [--profile ...] [--dim N] [--batch B] [--json]` inspects live detected capabilities, active resource plan, native ABI status, and adaptive dispatch decision.
 - `amde-v6 demo [--budget N] [--seed S] [--profile ...]` applies the chosen resource profile and reports active execution metadata cleanly.
+
+---
+
+## 4. Evidence Audit Addendum (v2 Packaging, WSL2 Topology & Real-Path Checks)
+
+- **`setup.py` `AdaptiveBdistWheel` Tag Hardening:** After `build`, inspects built binaries in `build_lib` so **no-compiler builds without `AMDE_DISABLE_NATIVE_BUILD=1`** still produce genuine `*-py3-none-any.whl` (`Root-Is-Purelib: true`, zero compiled binaries), while `_algir_core.so`-only builds emit `*-py3-none-linux_x86_64.whl` and `Python.h` C-API extension builds emit `cpXY-cpXY-<plat>`. Verified inside isolated virtual environments in [`dual_wheel_forensic_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/dual_wheel_forensic_audit_v2.json).
+- **WSL2 Virtualized CPU Disclosure:** Physical Intel i7-8850H silicon is 6C/12T; Linux/WSL2 under Hyper-V exposes `3` physical / `6` logical CPUs (`lscpu`).
+- **Real-Path GIL & Routing Proof:** Verified empirically in [`host_matched_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/host_matched_audit_v2.json) and [`AMDE_V6_FINAL_PERFORMANCE_QUALIFICATION_AUDIT.md`](./AMDE_V6_FINAL_PERFORMANCE_QUALIFICATION_AUDIT.md).

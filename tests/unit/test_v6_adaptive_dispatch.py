@@ -36,7 +36,9 @@ from amde.v6 import (  # noqa: E402
     native_backend_info,
     step_program,
 )
+from amde.v6.benchmarks import _make_ill_conditioned_quad, _make_rosenbrock  # noqa: E402
 from amde.v6.operators import random_program  # noqa: E402
+from amde.v6.verifier import run_adversarial_checks  # noqa: E402
 
 
 class V6AdaptiveDispatchTests(unittest.TestCase):
@@ -189,6 +191,69 @@ class V6AdaptiveDispatchTests(unittest.TestCase):
         d2 = json.loads(buf2.getvalue())
         self.assertEqual(d2["evals_consumed"], 6)
         self.assertEqual(d2["profile"], "balanced")
+
+    def test_medium_dim_e2e_selects_native_c_when_available_with_exact_parity(self) -> None:
+        tasks = [
+            _make_ill_conditioned_quad("T_Q128", "discovery", dim=128, cond=40.0, steps=30, seed=101),
+            _make_rosenbrock("T_R128", "discovery", dim=128, steps=30, seed=202),
+        ]
+        res_auto = SE_QDM_Engine(execution_profile="auto").run(tasks, budget=6, seed=11)
+        res_ref = SE_QDM_Engine(
+            execution_profile="auto",
+            resource_overrides=ResourceOverrides(backend="reference_ast"),
+        ).run(tasks, budget=6, seed=11)
+
+        expected_backend = "native_c" if native_backend_info()["available"] else "compiled_numpy"
+        self.assertEqual(res_auto["execution_decision"]["backend"], expected_backend)
+        self.assertAlmostEqual(res_auto["best_fitness"], res_ref["best_fitness"], places=6)
+        self.assertEqual(res_auto["best_program"].structural_hash(), res_ref["best_program"].structural_hash())
+
+    def test_no_cuda_no_torch_no_native_full_engine_fallback(self) -> None:
+        fallback_caps = make_simulated_capabilities(
+            label="cpu_only_no_torch_no_native",
+            physical_cores=2,
+            logical_cores=2,
+            total_ram_mb=4096.0,
+            gpu_available=False,
+            gpu_backend="none",
+            native_c_available=False,
+            torch_installed=False,
+        )
+        tasks = build_discovery_tasks()[:2]
+        with patch("amde.v6.planner.detect_hardware_capabilities", return_value=fallback_caps), patch(
+            "amde.v6.backends.step_native_c", side_effect=OSError("native binary unavailable")
+        ), patch("amde.v6.backends.step_torch_gpu", side_effect=ImportError("torch unavailable")):
+            res_fb = SE_QDM_Engine(execution_profile="auto").run(tasks, budget=6, seed=11)
+            res_ref = SE_QDM_Engine(
+                execution_profile="auto",
+                resource_overrides=ResourceOverrides(backend="reference_ast"),
+            ).run(tasks, budget=6, seed=11)
+
+        self.assertEqual(res_fb["execution_decision"]["backend"], "pure_python")
+        self.assertEqual(res_fb["execution_decision"]["parallel_mode"], "sequential")
+        self.assertEqual(res_fb["execution_decision"]["workers"], 1)
+        self.assertAlmostEqual(res_fb["best_fitness"], res_ref["best_fitness"], places=6)
+        self.assertEqual(res_fb["best_program"].structural_hash(), res_ref["best_program"].structural_hash())
+
+    def test_adversarial_checks_parity_on_native_c(self) -> None:
+        if not native_backend_info()["available"]:
+            self.skipTest("Native C99 library not built in this pure-Python environment")
+        progs = make_baseline_programs()
+        import amde.v6.ir as ir_mod
+
+        orig_step = ir_mod.step_program
+
+        def _force_native(program, state, g, x, lr, *, backend=None, compiled=None):
+            if backend is None or backend == "reference_ast":
+                return execute_step(program, state, g, x, lr, backend="native_c", compiled=compiled)
+            return orig_step(program, state, g, x, lr, backend=backend, compiled=compiled)
+
+        with patch("amde.v6.ir.step_program", side_effect=_force_native), patch(
+            "amde.v6.verifier.step_program", side_effect=_force_native
+        ):
+            for opt_name in ("adam", "lion", "rmsprop"):
+                out = run_adversarial_checks(progs[opt_name], lr=0.02)
+                self.assertTrue(out["all_passed"], msg=f"Adversarial check failed on native_c for {opt_name}: {out}")
 
 
 if __name__ == "__main__":
