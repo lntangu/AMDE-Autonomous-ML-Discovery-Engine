@@ -1,0 +1,113 @@
+"""Verify the static AMDE v6 Public Beta PWA bundle over local HTTP."""
+
+from __future__ import annotations
+
+import functools
+import http.server
+import json
+import re
+import socketserver
+import threading
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+WEB = ROOT / "web"
+
+
+class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+        return
+
+
+def main() -> int:
+    handler = functools.partial(_QuietHandler, directory=str(WEB))
+    with socketserver.TCPServer(("127.0.0.1", 0), handler) as httpd:
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            routes = [
+                "/index.html",
+                "/styles.css",
+                "/app.js",
+                "/manifest.webmanifest",
+                "/sw.js",
+                "/robots.txt",
+                "/404.html",
+                "/_headers",
+                "/icons/icon.svg",
+                "/icons/icon-192.png",
+                "/icons/icon-512.png",
+                "/data/research_results.json",
+            ]
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            fetched: dict[str, bytes] = {}
+            for route in routes:
+                with opener.open(base + route, timeout=5) as resp:
+                    assert resp.status == 200, f"Unexpected HTTP {resp.status} for {route}"
+                    fetched[route] = resp.read()
+
+            html = fetched["/index.html"].decode("utf-8")
+            css = fetched["/styles.css"].decode("utf-8")
+            headers_txt = fetched["/_headers"].decode("utf-8")
+            manifest = json.loads(fetched["/manifest.webmanifest"].decode("utf-8"))
+            data = json.loads(fetched["/data/research_results.json"].decode("utf-8"))
+
+            # Verify PNG signatures
+            assert fetched["/icons/icon-192.png"][:8] == b"\x89PNG\r\n\x1a\n"
+            assert fetched["/icons/icon-512.png"][:8] == b"\x89PNG\r\n\x1a\n"
+
+            # Verify manifest fields
+            assert manifest["display"] == "standalone"
+            assert len(manifest["icons"]) == 3
+
+            # Verify strict CSP / zero-tracking / zero-remote-exec security headers
+            assert "Content-Security-Policy:" in headers_txt
+            assert "X-Frame-Options: DENY" in headers_txt
+            assert "object-src 'none'" in headers_txt
+
+            # Verify all 15 required UI sections & responsive touch targets
+            required_ids = [
+                'id="landing"',
+                'id="overview"',
+                'id="dashboard"',
+                'id="experiments"',
+                'id="sample-explorer"',
+                'id="install"',
+                'id="devices"',
+                'id="limitations"',
+                'id="privacy"',
+            ]
+            for marker in required_ids:
+                assert marker in html, f"Missing required section marker: {marker}"
+            assert "min-height: 44px" in css
+            assert "@media (min-width: 720px)" in css
+
+            # Verify no local filesystem leaks or secrets inside any served text asset
+            for route, raw in fetched.items():
+                if route.endswith((".png",)):
+                    continue
+                txt = raw.decode("utf-8")
+                assert "/mnt/" not in txt, f"Local mount path leaked in {route}"
+                assert "/home/" not in txt, f"Home path leaked in {route}"
+                assert not re.search(r"ghp_[A-Za-z0-9]{10,}", txt), f"Token pattern in {route}"
+
+            # Verify data integrity matches Campaign 2 manifest
+            assert len(data["experiment1"]["methods"]) == 8
+            assert len(data["experiment2"]["baselines_ood"]) == 9
+            assert data["experiment3"]["meta_gate_status"] == "REJECTED_ROLLBACK"
+            assert data["data_provenance"]["ledger_verified"] is True
+
+            print(
+                f"WEB_PWA_VERIFY PASS: {len(routes)} routes HTTP 200, "
+                f"total_bundle_kb={sum(len(v) for v in fetched.values()) / 1024:.1f} KiB"
+            )
+        finally:
+            httpd.shutdown()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

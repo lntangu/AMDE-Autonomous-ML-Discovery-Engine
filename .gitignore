@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 runs/
 artifacts/
+!research/v6/artifacts/
 reports/generated/
 data/arc/**/*.json
 !data/arc/README.md

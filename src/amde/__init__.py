@@ -1,4 +1,4 @@
-"""AMDE 5.1.1: Autonomous Machine Learning Discovery Engine (Super Learner).
+"""AMDE 6.0.0b1: Autonomous Machine Learning & Method Discovery Engine (Public Beta).
 
 Author: LNTA <dutubelnta@gmail.com>
 Role: Architect & Lead Maintainer
@@ -60,7 +60,7 @@ from amde.strategy.random_search import RandomSearchStrategy
 from amde.strategy.tpe import TPEStrategy
 from amde.wrapper import AMDEClassifier, DynamicStackingEnsemble
 
-__version__ = "5.1.1"
+__version__ = "6.0.0b1"
 __author__ = "LNTA"
 __email__ = "dutubelnta@gmail.com"
 __role__ = "Architect & Lead Maintainer"

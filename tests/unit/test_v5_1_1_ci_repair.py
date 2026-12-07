@@ -83,7 +83,7 @@ class V511CIRepairTests(unittest.TestCase):
             f"Missing conditional tomli dev dependency in {dev_deps}",
         )
         self.assertEqual(amde.__version__, parsed["project"]["version"])
-        self.assertEqual(amde.__version__, "5.1.1")
+        self.assertEqual(amde.__version__, "6.0.0b1")
 
         # Exercise the Python < 3.11 branch deterministically even when running on 3.11+.
         hardening_path = Path(__file__).with_name("test_amde4_hardening_regressions.py")

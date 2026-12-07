@@ -412,6 +412,39 @@ class V6FoundationTests(unittest.TestCase):
         c_deep = canonicalize_ir_node(deep)
         self.assertLessEqual(c_deep.depth(), 6)
 
+    def test_v6_cli_info_baselines_verify_and_demo(self) -> None:
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from amde.v6 import cli
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc_info = cli.main(["info", "--json"])
+        self.assertEqual(rc_info, 0)
+        info_data = json.loads(buf.getvalue())
+        self.assertEqual(info_data["version"], "6.0.0b1")
+
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            rc_base = cli.main(["baselines", "--json"])
+        self.assertEqual(rc_base, 0)
+        self.assertEqual(len(json.loads(buf2.getvalue())), 9)
+
+        buf3 = io.StringIO()
+        with redirect_stdout(buf3):
+            rc_ver = cli.main(["verify", "--baseline", "adam", "--json"])
+        self.assertEqual(rc_ver, 0)
+        self.assertTrue(json.loads(buf3.getvalue())["all_passed"])
+
+        buf4 = io.StringIO()
+        with redirect_stdout(buf4):
+            rc_demo = cli.main(["demo", "--budget", "8", "--seed", "11", "--json"])
+        self.assertEqual(rc_demo, 0)
+        demo_data = json.loads(buf4.getvalue())
+        self.assertLessEqual(demo_data["evals_consumed"], 8)
+        self.assertIn("delta_t", demo_data["program_pretty"])
+
 
 if __name__ == "__main__":
     unittest.main()

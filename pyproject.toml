@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amde-automl"
-version = "5.1.1"
-description = "AMDE: Autonomous Machine Learning Discovery Engine - SOTA Evidence-Guided Multi-Objective AutoML"
+version = "6.0.0b1"
+description = "AMDE: Autonomous Method & Machine Learning Discovery Engine (v5 AutoML + v6 Experimental Discovery Beta)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -29,7 +29,7 @@ keywords = [
     "openml",
 ]
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
@@ -53,6 +53,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+v6 = ["numpy>=1.24", "scipy>=1.10", "psutil>=5.9"]
+v6-torch = ["torch>=2.1", "numpy>=1.24", "scipy>=1.10", "psutil>=5.9"]
 monitoring = ["psutil>=5.9"]
 quantum = ["torch>=2.1", "numpy>=1.26"]
 tabular = ["scikit-learn>=1.5", "lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.2.0"]
@@ -70,6 +72,7 @@ Issues = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues"
 [project.scripts]
 amde = "amde.cli:main"
 amde2 = "amde.runtime.amde2:main"
+amde-v6 = "amde.v6.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

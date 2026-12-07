@@ -1,0 +1,41 @@
+name: Validate and Mirror Free Web Beta
+
+on:
+  push:
+    branches:
+      - release-amde-automl
+      - research/amde-v6-public-beta
+    paths:
+      - 'web/**'
+      - 'scripts/v6/export_web_data.py'
+      - 'scripts/v6/verify_web_pwa.py'
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'scripts/v6/export_web_data.py'
+      - 'scripts/v6/verify_web_pwa.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  verify-static-web:
+    name: Verify Static PWA Assets, CSP, and Data Integrity
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify exported data matches Campaign 2 artifacts and serve PWA locally
+        run: |
+          python scripts/v6/verify_web_pwa.py
+      - name: Upload verified static bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: amde-v6-web-beta-bundle
+          path: web/
+          retention-days: 7

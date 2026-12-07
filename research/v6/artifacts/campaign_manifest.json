@@ -1,0 +1,19 @@
+{
+  "total_wall_time_s": 931.5,
+  "seeds": [
+    11,
+    23,
+    37,
+    53,
+    71
+  ],
+  "budget": 120,
+  "ledger_verified": true,
+  "ledger_message": "VALID_6_EVENTS",
+  "artifact_sha256": {
+    "exp1_ablation_raw.csv": "da11e36146d93622a6af40f32e1b36ad8079b206b8753073466d5cc7f19b6ecb",
+    "exp1_ablation_summary.json": "00f231e8a6593fc671ea6358fc468951fd3e78f9683f5e644e2305641bd11731",
+    "exp2_sealed_ood_results.json": "1c5b68ab1ebb72bd5944fbec7c8133db0e621b7d151b860b1170134966fe9c5e",
+    "exp3_meta_discovery_results.json": "8dffe0d21f7d8a6c8064c11cf191f29f9b1ab931092653e73c888a24109d6873"
+  }
+}

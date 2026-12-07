@@ -1,7 +1,7 @@
-# AMDE — Autonomous Machine Learning Discovery Engine (v5.1.1 Super Learner)
+# AMDE — Autonomous ML & Method Discovery Engine (`v5.x` Stable · `v6.0.0b1` Public Beta)
 
 [![CI Matrix](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml/badge.svg?branch=release-amde-automl)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v5.1.1-brightgreen.svg)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v5.1.1)
+[![Release](https://img.shields.io/badge/v6--beta-6.0.0b1-orange.svg)](docs/AMDE_V6_RELEASE_NOTES.md)
 [![PyPI](https://img.shields.io/badge/pypi-amde--automl-blue.svg)](https://pypi.org/project/amde-automl/)
 [![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](pyproject.toml)
 [![Platforms](https://img.shields.io/badge/platforms-Ubuntu%20%7C%20Windows-lightgrey.svg)](.github/workflows/ci.yml)
@@ -9,13 +9,26 @@
 [![Author: LNTA](https://img.shields.io/badge/Author-LNTA-purple.svg)](https://github.com/lntangu)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-final/notebooks/AMDE_Real_World_Demo.ipynb)
 
-**AMDE (Autonomous Machine Learning Discovery Engine)** is an enterprise-grade research and production AutoML platform authored by **LNTA** (<dutubelnta@gmail.com>, Architect & Lead Maintainer) for reproducible, multi-objective exploration, dynamic stacking ensemble learning, and forensic evaluation of tabular machine learning pipelines.
+**AMDE (Autonomous Machine Learning & Method Discovery Engine)** authored by **LNTA** (<dutubelnta@gmail.com>, Architect & Lead Maintainer) consists of two cleanly separated product tracks sharing one repository:
 
-AMDE v5.0 introduces the **Dynamic Stacking Ensemble ("Super Learner")**, unifying the Holy Trinity of gradient boosted trees (**LightGBM + XGBoost + CatBoost**) alongside Deep MLPs, Tree Ensembles (Random Forests/ExtraTrees), and Regularized Linear Classifiers under a calibrated meta-learner.
+- **AMDE v5.x (Stable Maintenance Line — AutoML & AMDE 2.0 Supervision):** Production tabular **Dynamic Stacking Ensemble ("Super Learner")** (`LightGBM + XGBoost + CatBoost`, MLPs, Tree Ensembles, Linear/SVC), leakage-safe preprocessing, SHA-256 WAL `EventLedger`, and hardened Windows Task Scheduler recovery in `amde.runtime.amde2`.
+- **AMDE v6.0.0b1 (Experimental Public Beta — Autonomous Method Discovery):** Symbolic optimizer rule discovery via **SE-QDM** (Saturation-Guided E-Graph + Behavioral MAP-Elites + Wake-Sleep Motifs + Gated Polishing + Reversible Meta-Discovery) over typed stateful `AlgIR`, plus a bounded local `amde-v6` CLI and a $0-cost static Cloudflare Pages Free PWA ([`web/`](web/README.md)).
 
 ---
 
-## 1. What AMDE Does
+## Quick Overview: v6.0.0b1 Experimental Public Beta
+
+| Track / Metric | Verified Campaign 2 Result (`budget=120`, `seeds=[11, 23, 37, 53, 71]`) | Documentation |
+| :--- | :--- | :--- |
+| **Exp 1: 8-Method Ablation (`40 / 40` runs)** | `AMDE_V6_Full` Discovery median **`0.6434`** beats `Random` (`0.5972`, 4/5 seeds), `RegEvo_LionStyle` (`0.6249`), and `StandardGP` (`0.6336` med); `StandardGP` achieved higher mean Validation (`0.6234` vs `0.5696`). | [`research/v6/EXPERIMENT_RESULTS.md`](research/v6/EXPERIMENT_RESULTS.md) |
+| **Exp 2: Sealed OOD (8 Families) & PyTorch MLP** | Pre-OOD selected composite champion (`seed=37`) scored `0.4461` OOD (diverged on `OOD1_highdim_quad`) vs `RMSProp` (`0.8146`), `Adam` (`0.7999`), `Lion` (`0.7612`). Seed `23` reached `0.8383` post-hoc. All 6 adversarial checks passed (`max_abs_diff=0.0`); 0 PyTorch MLP divergences (`96.49%` breast_cancer, `92.22%` wine). **No universal superiority claimed.** | [`research/v6/AMDE_V6_RESEARCH_REPORT.md`](research/v6/AMDE_V6_RESEARCH_REPORT.md) |
+| **Exp 3: Meta-Discovery Rollback Gate** | `MetaGate: REJECTED_ROLLBACK` (`0.6470 -> 0.6470`); held-out confirmation confirmed zero state contamination (`0.5648 +/- 0.0731`). | [`docs/AMDE_V6_KNOWN_LIMITATIONS.md`](docs/AMDE_V6_KNOWN_LIMITATIONS.md) |
+| **Public Beta Install & CLI (PEP 440 Opt-In)** | `pip install --pre "amde-automl==6.0.0b1"` · `amde-v6 info --json` · `amde-v6 demo --budget 12` | [`docs/AMDE_V6_PUBLIC_BETA_GUIDE.md`](docs/AMDE_V6_PUBLIC_BETA_GUIDE.md) |
+| **Free Responsive Web PWA (`web/`)** | Static PWA (`67.2 KiB`, 12/12 local routes verified HTTP 200, strict CSP, zero remote Python execution) ready for Cloudflare Pages Free ($0/mo). | [`web/README.md`](web/README.md) · [`docs/AMDE_V6_SECURITY_AND_PRIVACY.md`](docs/AMDE_V6_SECURITY_AND_PRIVACY.md) |
+
+---
+
+## 1. What AMDE v5.x Does (Tabular AutoML Track)
 
 AMDE automates the search, evaluation, and selection of machine learning pipelines for tabular datasets:
 - **Dynamic Stacking Ensemble (Super Learner):** In AMDE 5.0, rather than returning a single model, AMDE extracts Top-$K$ ($K=5$) diverse Pareto candidates across distinct model families, computes zero-leakage probability distributions, and trains an L2-penalized meta-learner before full refit.
@@ -295,6 +308,14 @@ The interactive demonstration is available to open directly in Google Colab:
 | **[`docs/CLAIMS_LEDGER.md`](docs/CLAIMS_LEDGER.md)** | Machine-audited ledger mapping every claim to empirical verification status. |
 | **[`docs/VIDEO_DEMONSTRATION_PLAN.md`](docs/VIDEO_DEMONSTRATION_PLAN.md)** | Walkthrough video script and visual assets demonstration plan. |
 | **[`docs/PROJECT_CLOSURE.md`](docs/PROJECT_CLOSURE.md)** | Formal project status, development closure, and release references. |
+| **[`docs/AMDE_V6_RESEARCH_VISION.md`](docs/AMDE_V6_RESEARCH_VISION.md)** | Research motivation for SE-QDM symbolic discovery without LLM lock-in. |
+| **[`docs/AMDE_V6_ARCHITECTURE.md`](docs/AMDE_V6_ARCHITECTURE.md)** | Architecture specification for `src/amde/v6/` modules & AlgIR. |
+| **[`docs/AMDE_V6_PUBLIC_BETA_GUIDE.md`](docs/AMDE_V6_PUBLIC_BETA_GUIDE.md)** | 3-stage beta rollout, installation, feedback, and v5.x rollback steps. |
+| **[`docs/AMDE_V6_API_REFERENCE.md`](docs/AMDE_V6_API_REFERENCE.md)** | Python SDK (`amde.v6`) & `amde-v6` CLI documentation. |
+| **[`docs/AMDE_V6_SECURITY_AND_PRIVACY.md`](docs/AMDE_V6_SECURITY_AND_PRIVACY.md)** | Threat model, AlgIR safety bounds, CSP headers, and zero-data policy. |
+| **[`docs/AMDE_V6_KNOWN_LIMITATIONS.md`](docs/AMDE_V6_KNOWN_LIMITATIONS.md)** | Honest Campaign 2 limitations & cross-platform verification boundaries. |
+| **[`docs/AMDE_V6_RELEASE_NOTES.md`](docs/AMDE_V6_RELEASE_NOTES.md)** | Release notes for `amde-automl==6.0.0b1`. |
+| **[`docs/AMDE_V6_CONTRIBUTING.md`](docs/AMDE_V6_CONTRIBUTING.md)** | Contributor setup and mandatory release verification commands. |
 | **[`docs/releases/AMDE_5.0.1_RELEASE_NOTES.md`](docs/releases/AMDE_5.0.1_RELEASE_NOTES.md)** | Complete release notes for version 5.0.1 (Categorical Preprocessing Remediation & Reliability). |
 | **[`docs/releases/AMDE_5.0.0_RELEASE_NOTES.md`](docs/releases/AMDE_5.0.0_RELEASE_NOTES.md)** | Complete release notes for version 5.0.0 (Super Learner Stacking & Domination). |
 | **[`docs/architecture/AMDE_5.0_Super_Learner_Architecture.md`](docs/architecture/AMDE_5.0_Super_Learner_Architecture.md)** | Technical specification for Dynamic Stacking Ensemble & Holy Trinity. |
@@ -308,7 +329,7 @@ If you use AMDE in your experimental research, please cite this work as follows:
 ```bibtex
 @software{amde2026_lnta,
   author = {LNTA and AMDE Contributors},
-  title = {AMDE: Autonomous Machine Learning Discovery Engine (Version 5.1.0 Super Learner)},
+  title = {AMDE: Autonomous Machine Learning and Method Discovery Engine (v5.1.1 Stable / v6.0.0b1 Public Beta)},
   year = {2026},
   publisher = {GitHub},
   howpublished = {\url{https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine}}
@@ -325,6 +346,6 @@ This project is licensed under the terms of the [MIT License](LICENSE).
 
 ## 13. Project Status
 
-**Final research demonstration release — active feature development concluded; maintenance and corrections may continue if required.**
-
-AMDE has completed its planned research lifecycle. All core architectural components, statistical evaluations, and reproducibility artifacts are frozen and published. Community issue reports and bug fixes are welcome via GitHub Issues.
+**Dual-Track Repository:**
+- **v5.x Tabular AutoML (`release-amde-automl` + `v5.1.1` PR #16 repair):** Stable maintenance line preserved cleanly without regression.
+- **v6.0.0b1 (`research/amde-v6-public-beta`):** Active experimental public beta for SE-QDM Autonomous Method Discovery. Community feedback and bug reports are welcome via GitHub Issues.

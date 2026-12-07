@@ -1,0 +1,1580 @@
+{
+  "champion": {
+    "seed": 37,
+    "program_hash": "6c16bee9c41c7ed52904a8b845a7a644882513b18b576da386a06c55a8fdf125",
+    "program_dict": {
+      "name": "init_41",
+      "m_expr": {
+        "op": "lerp",
+        "type": "vec",
+        "args": [
+          {
+            "op": "clip_sym",
+            "type": "vec",
+            "args": [
+              {
+                "op": "clip_sym",
+                "type": "vec",
+                "args": [
+                  {
+                    "op": "var",
+                    "type": "vec",
+                    "name": "m"
+                  },
+                  {
+                    "op": "var",
+                    "type": "vec",
+                    "name": "x"
+                  }
+                ]
+              },
+              {
+                "op": "softsign",
+                "type": "vec",
+                "args": [
+                  {
+                    "op": "var",
+                    "type": "vec",
+                    "name": "m"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "var",
+            "type": "vec",
+            "name": "g"
+          },
+          {
+            "op": "const",
+            "type": "scalar",
+            "value": 0.05
+          }
+        ]
+      },
+      "v_expr": {
+        "op": "const",
+        "type": "scalar",
+        "value": 0.0
+      },
+      "delta_expr": {
+        "op": "lerp",
+        "type": "vec",
+        "args": [
+          {
+            "op": "div_pos",
+            "type": "vec",
+            "args": [
+              {
+                "op": "sign",
+                "type": "vec",
+                "args": [
+                  {
+                    "op": "var",
+                    "type": "vec",
+                    "name": "m"
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "type": "scalar",
+                "value": -0.47124146531
+              }
+            ]
+          },
+          {
+            "op": "sub",
+            "type": "vec",
+            "args": [
+              {
+                "op": "min",
+                "type": "vec",
+                "args": [
+                  {
+                    "op": "const",
+                    "type": "scalar",
+                    "value": 0.1
+                  },
+                  {
+                    "op": "lerp",
+                    "type": "vec",
+                    "args": [
+                      {
+                        "op": "var",
+                        "type": "vec",
+                        "name": "x"
+                      },
+                      {
+                        "op": "var",
+                        "type": "vec",
+                        "name": "prev_x"
+                      },
+                      {
+                        "op": "mean_dot",
+                        "type": "scalar",
+                        "args": [
+                          {
+                            "op": "sqrt_abs",
+                            "type": "vec",
+                            "args": [
+                              {
+                                "op": "var",
+                                "type": "vec",
+                                "name": "m"
+                              }
+                            ]
+                          },
+                          {
+                            "op": "clip_unit",
+                            "type": "vec",
+                            "args": [
+                              {
+                                "op": "var",
+                                "type": "vec",
+                                "name": "prev_g"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "op": "lerp",
+                "type": "vec",
+                "args": [
+                  {
+                    "op": "var",
+                    "type": "vec",
+                    "name": "prev_g"
+                  },
+                  {
+                    "op": "var",
+                    "type": "vec",
+                    "name": "x"
+                  },
+                  {
+                    "op": "const",
+                    "type": "scalar",
+                    "value": 0.9
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "const",
+            "type": "scalar",
+            "value": 0.01
+          }
+        ]
+      },
+      "metadata": {}
+    },
+    "program_pretty": "m_t     = lerp(clip_sym(clip_sym(m, x), softsign(m)), g, 0.05)\nv_t     = 0\ndelta_t = lerp(div_pos(sign(m), -0.471241), sub(min(0.1, lerp(x, prev_x, mean_dot(sqrt_abs(m), clip_unit(prev_g)))), lerp(prev_g, x, 0.9)), 0.01)",
+    "frozen_lr": 0.1,
+    "discovery_fitness": 0.690072,
+    "validation_fitness": 0.645595,
+    "composite_score": 0.667833,
+    "ood_mean_fitness": 0.44609,
+    "ood_per_task": {
+      "OOD1_highdim_quad": {
+        "score": 0.0,
+        "final_loss": Infinity,
+        "init_loss": 46056.91436518229,
+        "diverged": true,
+        "test_metric": null
+      },
+      "OOD2_breast_cancer_mlp": {
+        "score": 0.753328,
+        "final_loss": 0.305785,
+        "init_loss": 0.770537,
+        "diverged": false,
+        "test_metric": 0.973684
+      },
+      "OOD3_wine_mlp": {
+        "score": 0.941685,
+        "final_loss": 0.041586,
+        "init_loss": 0.948683,
+        "diverged": false,
+        "test_metric": 0.944444
+      },
+      "OOD4_digits_mlp": {
+        "score": 0.297414,
+        "final_loss": 1.293786,
+        "init_loss": 2.389152,
+        "diverged": false,
+        "test_metric": 0.275
+      },
+      "OOD5_diabetes_mlp": {
+        "score": 0.0,
+        "final_loss": 1.034264,
+        "init_loss": 0.40064,
+        "diverged": false,
+        "test_metric": 0.0
+      },
+      "OOD6_drifting_optimum": {
+        "score": 0.616782,
+        "final_loss": 13.126358,
+        "init_loss": 1001.27023,
+        "diverged": false,
+        "test_metric": null
+      },
+      "OOD7_matrix_factorization": {
+        "score": 0.696982,
+        "final_loss": 0.203377,
+        "init_loss": 0.842205,
+        "diverged": false,
+        "test_metric": null
+      },
+      "OOD8_shifted_griewank": {
+        "score": 0.8923,
+        "final_loss": 0.082848,
+        "init_loss": 1.093952,
+        "diverged": false,
+        "test_metric": null
+      }
+    }
+  },
+  "per_seed_ood": [
+    {
+      "seed": 11,
+      "rank_in_top3": 1,
+      "hash": "53a0ae4b50a306f796b2276751c04f5b0b00fc99d88bdc27ec40f307a8b7024c",
+      "frozen_lr": 0.1,
+      "discovery_fitness": 0.591616,
+      "validation_fitness": 0.590921,
+      "composite_score": 0.591268,
+      "ood_mean_fitness": 0.740901
+    },
+    {
+      "seed": 23,
+      "rank_in_top3": 1,
+      "hash": "5522170478d94b4d4c1ad1b4b666166f9c5fe0a2d278e5492082d68cfb7faacf",
+      "frozen_lr": 0.03,
+      "discovery_fitness": 0.632561,
+      "validation_fitness": 0.669669,
+      "composite_score": 0.651115,
+      "ood_mean_fitness": 0.838316
+    },
+    {
+      "seed": 37,
+      "rank_in_top3": 0,
+      "hash": "6c16bee9c41c7ed52904a8b845a7a644882513b18b576da386a06c55a8fdf125",
+      "frozen_lr": 0.1,
+      "discovery_fitness": 0.690072,
+      "validation_fitness": 0.645595,
+      "composite_score": 0.667833,
+      "ood_mean_fitness": 0.44609
+    },
+    {
+      "seed": 53,
+      "rank_in_top3": 0,
+      "hash": "78ac7760740282c067304fddf1a376ed41ab2fa844933d0b84aec43291fad36d",
+      "frozen_lr": 0.1,
+      "discovery_fitness": 0.648536,
+      "validation_fitness": 0.545872,
+      "composite_score": 0.597204,
+      "ood_mean_fitness": 0.658638
+    },
+    {
+      "seed": 71,
+      "rank_in_top3": 0,
+      "hash": "4fd757ee81c6adbc2656e86572ceb24a34d73e4c89542bc33a0532948fabdc4a",
+      "frozen_lr": 0.1,
+      "discovery_fitness": 0.573169,
+      "validation_fitness": 0.514158,
+      "composite_score": 0.543664,
+      "ood_mean_fitness": 0.584853
+    }
+  ],
+  "baselines_ood": {
+    "sgd": {
+      "frozen_val_lr": 0.1,
+      "validation_fitness": 0.30205,
+      "ood_mean_fitness": 0.330317,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.0,
+          "final_loss": Infinity,
+          "init_loss": 46056.91436518229,
+          "diverged": true,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.911327,
+          "final_loss": 0.101092,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.991228
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.943049,
+          "final_loss": 0.078951,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 1.0
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.819308,
+          "final_loss": 0.413633,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.922222
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.486473,
+          "final_loss": 0.233892,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.596738
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.0,
+          "final_loss": Infinity,
+          "init_loss": 1001.2702297495509,
+          "diverged": true,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.346762,
+          "final_loss": 0.490488,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.268135,
+          "final_loss": 0.71753,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "momentum": {
+      "frozen_val_lr": 0.01,
+      "validation_fitness": 0.59282,
+      "ood_mean_fitness": 0.496156,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.0,
+          "final_loss": Infinity,
+          "init_loss": 46056.91436518229,
+          "diverged": true,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.911291,
+          "final_loss": 0.101138,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.991228
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.945659,
+          "final_loss": 0.0752,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 1.0
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.803975,
+          "final_loss": 0.44288,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.908333
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.485451,
+          "final_loss": 0.235203,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.597845
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.991421,
+          "final_loss": 0.061073,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.316146,
+          "final_loss": 0.518631,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.215763,
+          "final_loss": 0.785311,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "nesterov": {
+      "frozen_val_lr": 0.003,
+      "validation_fitness": 0.53316,
+      "ood_mean_fitness": 0.403948,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.0,
+          "final_loss": Infinity,
+          "init_loss": 46056.91436518229,
+          "diverged": true,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.831626,
+          "final_loss": 0.188073,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.964912
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.848497,
+          "final_loss": 0.201557,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 0.972222
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.614976,
+          "final_loss": 0.991738,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.794444
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.424238,
+          "final_loss": 0.265441,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.547201
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.928657,
+          "final_loss": 0.637192,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.109345,
+          "final_loss": 0.723156,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.044527,
+          "final_loss": 1.026166,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "sign_sgd": {
+      "frozen_val_lr": 0.1,
+      "validation_fitness": 0.590921,
+      "ood_mean_fitness": 0.740901,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.345346,
+          "final_loss": 1128.405075,
+          "init_loss": 46056.914365,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.927711,
+          "final_loss": 0.069895,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.973684
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.964542,
+          "final_loss": 0.010299,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 0.944444
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.903596,
+          "final_loss": 0.186393,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.947222
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.126037,
+          "final_loss": 0.412312,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.252074
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.693573,
+          "final_loss": 7.30963,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.973866,
+          "final_loss": 0.016094,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.992539,
+          "final_loss": 0.005528,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "adagrad": {
+      "frozen_val_lr": 0.1,
+      "validation_fitness": 0.288207,
+      "ood_mean_fitness": 0.743869,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.249415,
+          "final_loss": 3162.771476,
+          "init_loss": 46056.914365,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.957874,
+          "final_loss": 0.038844,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.982456
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.983714,
+          "final_loss": 0.003202,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 0.972222
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.970114,
+          "final_loss": 0.046897,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.977778
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.518312,
+          "final_loss": 0.176784,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.519769
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.338897,
+          "final_loss": 95.373725,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.999422,
+          "final_loss": 0.000352,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.933203,
+          "final_loss": 0.050605,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "rmsprop": {
+      "frozen_val_lr": 0.1,
+      "validation_fitness": 0.700966,
+      "ood_mean_fitness": 0.814574,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.448304,
+          "final_loss": 372.876697,
+          "init_loss": 46056.914365,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.963956,
+          "final_loss": 0.03165,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.982456
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.971823,
+          "final_loss": 0.000532,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 0.944444
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.931508,
+          "final_loss": 0.078591,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.925
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.412132,
+          "final_loss": 0.188519,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.336858
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.802565,
+          "final_loss": 2.912895,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.990888,
+          "final_loss": 0.005582,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.995419,
+          "final_loss": 0.00339,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "adam": {
+      "frozen_val_lr": 0.1,
+      "validation_fitness": 0.58919,
+      "ood_mean_fitness": 0.799898,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.484818,
+          "final_loss": 251.609801,
+          "init_loss": 46056.914365,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.960928,
+          "final_loss": 0.03005,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.973684
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.985963,
+          "final_loss": 0.000197,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 0.972222
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.962083,
+          "final_loss": 0.039056,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.955556
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.443954,
+          "final_loss": 0.147164,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.295391
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.561726,
+          "final_loss": 19.665813,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.999751,
+          "final_loss": 0.000151,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.999959,
+          "final_loss": 3e-05,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "adamw": {
+      "frozen_val_lr": 0.1,
+      "validation_fitness": 0.590552,
+      "ood_mean_fitness": 0.798207,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.493391,
+          "final_loss": 229.394208,
+          "init_loss": 46056.914365,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.960728,
+          "final_loss": 0.030286,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.973684
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.985954,
+          "final_loss": 0.000208,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 0.972222
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.940853,
+          "final_loss": 0.083251,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.947222
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.436126,
+          "final_loss": 0.149227,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.28507
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.568888,
+          "final_loss": 18.667973,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.999756,
+          "final_loss": 0.000148,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.999963,
+          "final_loss": 2.7e-05,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "lion": {
+      "frozen_val_lr": 0.1,
+      "validation_fitness": 0.400291,
+      "ood_mean_fitness": 0.761163,
+      "per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.431668,
+          "final_loss": 445.99838,
+          "init_loss": 46056.914365,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.924877,
+          "final_loss": 0.084177,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.991228
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.959129,
+          "final_loss": 0.017623,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 0.944444
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.573563,
+          "final_loss": 0.761789,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.611111
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.421448,
+          "final_loss": 0.236501,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.472957
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.819434,
+          "final_loss": 2.482384,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.967754,
+          "final_loss": 0.019896,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.991435,
+          "final_loss": 0.006349,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    }
+  },
+  "statistical_audit": {
+    "adagrad": {
+      "mean_diff": -0.219058,
+      "ci95": [
+        -0.403602,
+        -0.027652
+      ],
+      "raw_p": 0.0703125,
+      "wins": 1,
+      "ties": 0,
+      "losses": 7,
+      "per_family_diff": {
+        "OOD1_highdim_quad": -0.249415,
+        "OOD2_breast_cancer_mlp": -0.204546,
+        "OOD3_wine_mlp": -0.042029,
+        "OOD4_digits_mlp": -0.6727,
+        "OOD5_diabetes_mlp": -0.518312,
+        "OOD6_drifting_optimum": 0.277885,
+        "OOD7_matrix_factorization": -0.30244,
+        "OOD8_shifted_griewank": -0.040903
+      },
+      "holm_adjusted_p": 0.28125,
+      "holm_significant": false
+    },
+    "adam": {
+      "mean_diff": -0.275086,
+      "ci95": [
+        -0.430705,
+        -0.120848
+      ],
+      "raw_p": 0.0234375,
+      "wins": 1,
+      "ties": 0,
+      "losses": 7,
+      "per_family_diff": {
+        "OOD1_highdim_quad": -0.484818,
+        "OOD2_breast_cancer_mlp": -0.2076,
+        "OOD3_wine_mlp": -0.044278,
+        "OOD4_digits_mlp": -0.664669,
+        "OOD5_diabetes_mlp": -0.443954,
+        "OOD6_drifting_optimum": 0.055056,
+        "OOD7_matrix_factorization": -0.302769,
+        "OOD8_shifted_griewank": -0.107659
+      },
+      "holm_adjusted_p": 0.140625,
+      "holm_significant": false
+    },
+    "adamw": {
+      "mean_diff": -0.273396,
+      "ci95": [
+        -0.426624,
+        -0.122473
+      ],
+      "raw_p": 0.0234375,
+      "wins": 1,
+      "ties": 0,
+      "losses": 7,
+      "per_family_diff": {
+        "OOD1_highdim_quad": -0.493391,
+        "OOD2_breast_cancer_mlp": -0.2074,
+        "OOD3_wine_mlp": -0.044269,
+        "OOD4_digits_mlp": -0.643439,
+        "OOD5_diabetes_mlp": -0.436126,
+        "OOD6_drifting_optimum": 0.047894,
+        "OOD7_matrix_factorization": -0.302774,
+        "OOD8_shifted_griewank": -0.107663
+      },
+      "holm_adjusted_p": 0.140625,
+      "holm_significant": false
+    },
+    "lion": {
+      "mean_diff": -0.236352,
+      "ci95": [
+        -0.329697,
+        -0.143718
+      ],
+      "raw_p": 0.0078125,
+      "wins": 0,
+      "ties": 0,
+      "losses": 8,
+      "per_family_diff": {
+        "OOD1_highdim_quad": -0.431668,
+        "OOD2_breast_cancer_mlp": -0.171549,
+        "OOD3_wine_mlp": -0.017444,
+        "OOD4_digits_mlp": -0.276149,
+        "OOD5_diabetes_mlp": -0.421448,
+        "OOD6_drifting_optimum": -0.202652,
+        "OOD7_matrix_factorization": -0.270772,
+        "OOD8_shifted_griewank": -0.099135
+      },
+      "holm_adjusted_p": 0.0703125,
+      "holm_significant": false
+    },
+    "momentum": {
+      "mean_diff": -0.058902,
+      "ci95": [
+        -0.314578,
+        0.234234
+      ],
+      "raw_p": 0.765625,
+      "wins": 2,
+      "ties": 1,
+      "losses": 5,
+      "per_family_diff": {
+        "OOD1_highdim_quad": 0.0,
+        "OOD2_breast_cancer_mlp": -0.157963,
+        "OOD3_wine_mlp": -0.003974,
+        "OOD4_digits_mlp": -0.506561,
+        "OOD5_diabetes_mlp": -0.485451,
+        "OOD6_drifting_optimum": -0.374639,
+        "OOD7_matrix_factorization": 0.380836,
+        "OOD8_shifted_griewank": 0.676537
+      },
+      "holm_adjusted_p": 1.0,
+      "holm_significant": false
+    },
+    "nesterov": {
+      "mean_diff": 0.049578,
+      "ci95": [
+        -0.221863,
+        0.365638
+      ],
+      "raw_p": 0.765625,
+      "wins": 3,
+      "ties": 1,
+      "losses": 4,
+      "per_family_diff": {
+        "OOD1_highdim_quad": 0.0,
+        "OOD2_breast_cancer_mlp": -0.078298,
+        "OOD3_wine_mlp": 0.093188,
+        "OOD4_digits_mlp": -0.317562,
+        "OOD5_diabetes_mlp": -0.424238,
+        "OOD6_drifting_optimum": -0.311875,
+        "OOD7_matrix_factorization": 0.587637,
+        "OOD8_shifted_griewank": 0.847773
+      },
+      "holm_adjusted_p": 1.0,
+      "holm_significant": false
+    },
+    "rmsprop": {
+      "mean_diff": -0.289763,
+      "ci95": [
+        -0.42122,
+        -0.167019
+      ],
+      "raw_p": 0.0078125,
+      "wins": 0,
+      "ties": 0,
+      "losses": 8,
+      "per_family_diff": {
+        "OOD1_highdim_quad": -0.448304,
+        "OOD2_breast_cancer_mlp": -0.210628,
+        "OOD3_wine_mlp": -0.030138,
+        "OOD4_digits_mlp": -0.634094,
+        "OOD5_diabetes_mlp": -0.412132,
+        "OOD6_drifting_optimum": -0.185783,
+        "OOD7_matrix_factorization": -0.293906,
+        "OOD8_shifted_griewank": -0.103119
+      },
+      "holm_adjusted_p": 0.0703125,
+      "holm_significant": false
+    },
+    "sgd": {
+      "mean_diff": 0.05293,
+      "ci95": [
+        -0.230957,
+        0.337905
+      ],
+      "raw_p": 0.8125,
+      "wins": 3,
+      "ties": 1,
+      "losses": 4,
+      "per_family_diff": {
+        "OOD1_highdim_quad": 0.0,
+        "OOD2_breast_cancer_mlp": -0.157999,
+        "OOD3_wine_mlp": -0.001364,
+        "OOD4_digits_mlp": -0.521894,
+        "OOD5_diabetes_mlp": -0.486473,
+        "OOD6_drifting_optimum": 0.616782,
+        "OOD7_matrix_factorization": 0.35022,
+        "OOD8_shifted_griewank": 0.624165
+      },
+      "holm_adjusted_p": 1.0,
+      "holm_significant": false
+    },
+    "sign_sgd": {
+      "mean_diff": -0.21609,
+      "ci95": [
+        -0.345911,
+        -0.10638
+      ],
+      "raw_p": 0.0078125,
+      "wins": 0,
+      "ties": 0,
+      "losses": 8,
+      "per_family_diff": {
+        "OOD1_highdim_quad": -0.345346,
+        "OOD2_breast_cancer_mlp": -0.174383,
+        "OOD3_wine_mlp": -0.022857,
+        "OOD4_digits_mlp": -0.606182,
+        "OOD5_diabetes_mlp": -0.126037,
+        "OOD6_drifting_optimum": -0.076791,
+        "OOD7_matrix_factorization": -0.276884,
+        "OOD8_shifted_griewank": -0.100239
+      },
+      "holm_adjusted_p": 0.0703125,
+      "holm_significant": false
+    }
+  },
+  "adversarial_checks": {
+    "all_passed": true,
+    "checks": {
+      "differential_agreement": {
+        "passed": true,
+        "max_abs_diff": 0.0,
+        "tol": 1e-05
+      },
+      "zero_grad_finite": {
+        "passed": true,
+        "max_delta_norm": 0.0034999999999999996
+      },
+      "extreme_gradient_stability": {
+        "passed": true,
+        "error": null
+      },
+      "convex_quadratic_descent": {
+        "passed": true,
+        "init_loss": 0.755556,
+        "final_loss": 0.04274
+      },
+      "linear_dimension_scaling": {
+        "passed": true,
+        "timings_ms_10_steps": {
+          "10": 2.493,
+          "100": 2.554,
+          "1000": 3.939,
+          "5000": 5.905
+        }
+      },
+      "sandbox_execution": {
+        "passed": true,
+        "status": "completed",
+        "elapsed_s": 6.4952
+      }
+    }
+  },
+  "pytorch_verification": {
+    "summary": {
+      "breast_cancer": {
+        "discovered": {
+          "mean_test_acc": 0.964912,
+          "mean_test_loss": 0.896778,
+          "diverged_count": 0
+        },
+        "torch_adam": {
+          "mean_test_acc": 0.973684,
+          "mean_test_loss": 0.08615,
+          "diverged_count": 0
+        },
+        "torch_sgd_momentum": {
+          "mean_test_acc": 0.975438,
+          "mean_test_loss": 0.082333,
+          "diverged_count": 0
+        },
+        "lion_algir": {
+          "mean_test_acc": 0.970175,
+          "mean_test_loss": 0.167231,
+          "diverged_count": 0
+        }
+      },
+      "wine": {
+        "discovered": {
+          "mean_test_acc": 0.922222,
+          "mean_test_loss": 2.364969,
+          "diverged_count": 0
+        },
+        "torch_adam": {
+          "mean_test_acc": 0.983333,
+          "mean_test_loss": 0.048326,
+          "diverged_count": 0
+        },
+        "torch_sgd_momentum": {
+          "mean_test_acc": 0.988889,
+          "mean_test_loss": 0.042022,
+          "diverged_count": 0
+        },
+        "lion_algir": {
+          "mean_test_acc": 0.95,
+          "mean_test_loss": 0.383496,
+          "diverged_count": 0
+        }
+      }
+    },
+    "runs": {
+      "breast_cancer": {
+        "discovered": [
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.95614,
+            "test_loss": 2.185769,
+            "final_train_loss": 0.000257,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.973684,
+            "test_loss": 0.413673,
+            "final_train_loss": 0.4585,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.95614,
+            "test_loss": 0.758353,
+            "final_train_loss": 1.016355,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.973684,
+            "test_loss": 0.140322,
+            "final_train_loss": 0.42944,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.964912,
+            "test_loss": 0.985773,
+            "final_train_loss": 0.000251,
+            "param_count": 794
+          }
+        ],
+        "torch_adam": [
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.947368,
+            "test_loss": 0.171072,
+            "final_train_loss": 0.008337,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.982456,
+            "test_loss": 0.071532,
+            "final_train_loss": 0.0186,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.991228,
+            "test_loss": 0.02707,
+            "final_train_loss": 0.060248,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.973684,
+            "test_loss": 0.040082,
+            "final_train_loss": 0.084421,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.973684,
+            "test_loss": 0.120992,
+            "final_train_loss": 0.017965,
+            "param_count": 794
+          }
+        ],
+        "torch_sgd_momentum": [
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 0.947368,
+            "test_loss": 0.179517,
+            "final_train_loss": 0.017443,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 0.982456,
+            "test_loss": 0.070464,
+            "final_train_loss": 0.023051,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 0.991228,
+            "test_loss": 0.02307,
+            "final_train_loss": 0.085113,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 0.982456,
+            "test_loss": 0.037037,
+            "final_train_loss": 0.081761,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 0.973684,
+            "test_loss": 0.101578,
+            "final_train_loss": 0.027904,
+            "param_count": 794
+          }
+        ],
+        "lion_algir": [
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.938596,
+            "test_loss": 0.330165,
+            "final_train_loss": 0.002266,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.973684,
+            "test_loss": 0.182128,
+            "final_train_loss": 0.001596,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.991228,
+            "test_loss": 0.022186,
+            "final_train_loss": 0.00185,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.973684,
+            "test_loss": 0.096235,
+            "final_train_loss": 0.024282,
+            "param_count": 794
+          },
+          {
+            "dataset": "breast_cancer",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.973684,
+            "test_loss": 0.20544,
+            "final_train_loss": 0.005221,
+            "param_count": 794
+          }
+        ]
+      },
+      "wine": {
+        "discovered": [
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.916667,
+            "test_loss": 6.245621,
+            "final_train_loss": 0.082423,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.972222,
+            "test_loss": 1.008326,
+            "final_train_loss": 0.0,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.944444,
+            "test_loss": 0.198371,
+            "final_train_loss": 0.0,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.888889,
+            "test_loss": 3.279699,
+            "final_train_loss": 0.003869,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.1,
+            "diverged": false,
+            "test_acc": 0.888889,
+            "test_loss": 1.092827,
+            "final_train_loss": 0.307875,
+            "param_count": 411
+          }
+        ],
+        "torch_adam": [
+          {
+            "dataset": "wine",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.972222,
+            "test_loss": 0.047872,
+            "final_train_loss": 0.003552,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 1.0,
+            "test_loss": 0.019477,
+            "final_train_loss": 0.005671,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 1.0,
+            "test_loss": 0.01789,
+            "final_train_loss": 0.005925,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.944444,
+            "test_loss": 0.101683,
+            "final_train_loss": 0.004947,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "torch_adam",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 1.0,
+            "test_loss": 0.054709,
+            "final_train_loss": 0.006433,
+            "param_count": 411
+          }
+        ],
+        "torch_sgd_momentum": [
+          {
+            "dataset": "wine",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 0.972222,
+            "test_loss": 0.04543,
+            "final_train_loss": 0.006479,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 1.0,
+            "test_loss": 0.022727,
+            "final_train_loss": 0.013741,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 1.0,
+            "test_loss": 0.029139,
+            "final_train_loss": 0.015968,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 0.972222,
+            "test_loss": 0.054861,
+            "final_train_loss": 0.010079,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "torch_sgd_momentum",
+            "lr": 0.03,
+            "diverged": false,
+            "test_acc": 1.0,
+            "test_loss": 0.057953,
+            "final_train_loss": 0.0171,
+            "param_count": 411
+          }
+        ],
+        "lion_algir": [
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.944444,
+            "test_loss": 0.571342,
+            "final_train_loss": 1.5e-05,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.972222,
+            "test_loss": 0.184128,
+            "final_train_loss": 3.3e-05,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 1.0,
+            "test_loss": 0.007783,
+            "final_train_loss": 2.6e-05,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.916667,
+            "test_loss": 0.706728,
+            "final_train_loss": 8.4e-05,
+            "param_count": 411
+          },
+          {
+            "dataset": "wine",
+            "rule": "algir",
+            "lr": 0.01,
+            "diverged": false,
+            "test_acc": 0.916667,
+            "test_loss": 0.447498,
+            "final_train_loss": 3.8e-05,
+            "param_count": 411
+          }
+        ]
+      }
+    }
+  }
+}

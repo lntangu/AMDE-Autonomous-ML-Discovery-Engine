@@ -1,0 +1,100 @@
+name: Publish Prerelease to TestPyPI
+
+on:
+  push:
+    tags:
+      - 'testpypi-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  test-and-build:
+    name: Build and Verify TestPyPI Distribution
+    runs-on: ubuntu-22.04
+    env:
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+    steps:
+      - name: Configure Git line endings
+        run: git config --global core.autocrlf false
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install build and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,tabular,benchmark]" "xgboost>=2.0.0" "catboost>=1.2.0"
+          python -m pip install build twine
+
+      - name: Run unit test suite
+        run: python scripts/run_unit_tests.py
+
+      - name: Verify SHA256 release manifest
+        run: python scripts/verify_manifest.py
+
+      - name: Build wheel and sdist and verify metadata
+        run: |
+          python -m build
+          python -m twine check --strict dist/*
+          python -c "import pathlib, hashlib; [print(p.name, hashlib.sha256(p.read_bytes()).hexdigest()) for p in sorted(pathlib.Path('dist').iterdir())]"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: testpypi-artifacts
+          path: dist/
+          retention-days: 5
+
+  publish-testpypi:
+    name: Publish Prerelease to TestPyPI (OIDC)
+    needs: test-and-build
+    runs-on: ubuntu-22.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/amde-automl/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: testpypi-artifacts
+          path: dist/
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+          verbose: true
+
+  verify-clean-testpypi-install:
+    name: Verify Clean Venv Install from TestPyPI
+    needs: publish-testpypi
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install from TestPyPI in clean venv and smoke-test
+        run: |
+          python -m venv testpypi_env
+          testpypi_env/bin/python -m pip install --upgrade pip
+          testpypi_env/bin/python -m pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "amde-automl==6.0.0b1"
+          testpypi_env/bin/python -c "import amde; assert amde.__version__ == '6.0.0b1'; from amde.v6 import SE_QDM_Engine; print('TestPyPI import OK:', amde.__version__)"
+          testpypi_env/bin/amde-v6 info --json
+          testpypi_env/bin/amde-v6 demo --budget 8 --seed 11 --json
