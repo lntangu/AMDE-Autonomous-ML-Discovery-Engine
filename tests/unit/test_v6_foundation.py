@@ -451,6 +451,30 @@ class V6FoundationTests(unittest.TestCase):
         self.assertLessEqual(demo_data["evals_consumed"], 8)
         self.assertIn("delta_t", demo_data["program_pretty"])
 
+    def test_v6_works_without_optional_torch_or_posix_resource(self) -> None:
+        import os
+        import subprocess
+        import sys
+
+        code = (
+            "import sys, importlib.abc, psutil\n"
+            "class _Block(importlib.abc.MetaPathFinder):\n"
+            "    def find_spec(self, name, path=None, target=None):\n"
+            "        if name in ('torch', 'resource') or name.startswith('torch.'):\n"
+            "            raise ModuleNotFoundError(f'blocked {name}')\n"
+            "        return None\n"
+            "sys.meta_path.insert(0, _Block())\n"
+            "import amde.v6\n"
+            "from amde.v6 import cli\n"
+            "assert cli.main(['info', '--json']) == 0\n"
+            "assert cli.main(['verify', '--baseline', 'adam', '--json']) == 0\n"
+        )
+        env = os.environ.copy()
+        repo_src = str(Path(__file__).resolve().parents[2] / "src")
+        env["PYTHONPATH"] = repo_src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        res = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import random
-import resource
 import time
 from typing import Any, Optional, Sequence
+
+try:
+    import resource  # type: ignore
+except ImportError:
+    resource = None  # POSIX-only stdlib module; Windows uses psutil fallback
 
 from .benchmarks import OptimizationTask, evaluate_program_on_tasks
 from .egraph import BehavioralProbe, canonicalize_program
@@ -25,7 +29,14 @@ from .qd_archive import ArchiveEntry, BehavioralMAPElites, MotifLibrary, ScalarE
 
 
 def _rss_mb() -> float:
-    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0, 2)
+    if resource is not None:
+        return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0, 2)
+    try:
+        import psutil  # type: ignore
+
+        return round(psutil.Process().memory_info().rss / (1024.0 * 1024.0), 2)
+    except Exception:
+        return 0.0
 
 
 def _baseline_result_dict(

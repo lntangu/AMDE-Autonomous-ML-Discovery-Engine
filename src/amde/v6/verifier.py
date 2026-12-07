@@ -7,8 +7,6 @@ import time
 from typing import Any, Mapping, Sequence
 
 import numpy as np
-import torch
-import torch.nn as nn
 from sklearn.datasets import load_breast_cancer, load_wine
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
@@ -294,6 +292,14 @@ def _train_torch_mlp_with_rule(
     seed: int = 42,
 ) -> dict[str, Any]:
     """Independent PyTorch autograd MLP verification against PyTorch optimizers."""
+    try:
+        import torch
+        import torch.nn as nn
+    except ImportError as exc:
+        raise ImportError(
+            "PyTorch is required for independent PyTorch MLP verification; install amde-automl[v6-torch]"
+        ) from exc
+
     if dataset_name == "breast_cancer":
         data = load_breast_cancer()
     elif dataset_name == "wine":
