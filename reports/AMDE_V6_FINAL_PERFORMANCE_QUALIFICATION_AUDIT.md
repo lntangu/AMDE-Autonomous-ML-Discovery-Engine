@@ -1,6 +1,6 @@
 # AMDE v6 Final Performance Evidence Audit & Qualification Report
 
-**Audited History:** `01fb40e7f3da39ec1cbc963f9bee6db804817f52` (8/8 CI) -> `6b8012c69a72bf2021b8dd485fd9b64848d930fe` (**7/8 CI** — failed Ubuntu 22.04 / Python 3.12 fallback parity) -> current repair commit (`research/amde-v6-public-beta`, PR #17 -> `release-amde-automl`)  
+**Audited History:** `01fb40e7f3da39ec1cbc963f9bee6db804817f52` (8/8 CI) -> `6b8012c69a72bf2021b8dd485fd9b64848d930fe` (`7/8` — failed Ubuntu 22.04 / Python 3.12 fallback parity) -> `476646ce8748d755a488723b4d760ea392862ed8` (**8/8 CI PASS on BOTH `pull_request` & `push` + Web Beta `1/1` PASS**, `research/amde-v6-public-beta`, PR #17 -> `release-amde-automl`)  
 **Evidence Artifacts:** [`host_benchmark_results.json`](../benchmarks/v6_hardware_matrix/results/host_benchmark_results.json) (v1), [`host_matched_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/host_matched_audit_v2.json) (v2), [`dual_wheel_forensic_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/dual_wheel_forensic_audit_v2.json) (v2), [`adversarial_and_py312_parity_audit_v3.json`](../benchmarks/v6_hardware_matrix/results/adversarial_and_py312_parity_audit_v3.json) (v3)  
 **Audit Harness Scripts:** [`run_matched_audit.py`](../benchmarks/v6_hardware_matrix/run_matched_audit.py), [`verify_dual_wheels.py`](../benchmarks/v6_hardware_matrix/verify_dual_wheels.py), [`run_py312_and_adversarial_audit_v3.py`](../benchmarks/v6_hardware_matrix/run_py312_and_adversarial_audit_v3.py)
 
@@ -11,7 +11,7 @@
 | Qualification Axis | Status | Precise Scope & Boundaries |
 |---|---|---|
 | **Performance-qualified on tested host** | **YES (Bounded Scope)** | Pre-repair matched 5-trial interleaved (`v2`): `1.942x` (`6C`), `1.978x` (`4C`), `2.000x` (`2C`) on `build_discovery_tasks()`, `1.849x` on `dim=128` via `native_c`, `1.622x` 2-thread GIL-release speedup (`dim=8192`), `3.40x` process-pool scaling (`6` workers). Post-repair 3-trial check (`v3`): **`1.894x`** (`14.4798s -> 7.6452s`) with identical `best_fitness` and structural hash. **Not** universal across all dims or unverified hardware. |
-| **Correctness-qualified across tested CI environments** | **PENDING POST-REPAIR 8/8 CI RUN** *(Local Python 3.12 & 3.14 Repair Verified)* | Prior commit `6b8012c` failed **7/8** on `ubuntu-22.04 / Python 3.12` (`0.655125 != 0.655121`). Root cause repaired in `src/amde/v6/backends.py`; local Python `3.12.15` (`numpy 2.5.5`, `scipy 1.18.1`, `scikit-learn 1.9.1`) reproduces `0.000e+00` bitwise error across `pure_python` & `compiled_numpy`. Full `all_passed` verified locally; CI correctness is finalized only once BOTH push & PR workflows pass `8/8` on this repair commit. |
+| **Correctness-qualified across tested CI environments** | **YES (Verified on `476646ce`)** | Local qualification `463/463` unit + `14/14` integration + `863/863` SHA-256 PASS; Python `3.12.15` (`numpy 2.5.5`, `scipy 1.18.1`, `scikit-learn 1.9.1`) reproduces `0.000e+00` bitwise error across `pure_python` & `compiled_numpy`; GitHub Actions passed **8/8** on BOTH `AMDE CI` `pull_request` (`47850970379`) and `AMDE CI` `push` (`47850958038`), plus `Validate and Mirror Free Web Beta` (`47850970378`). |
 | **Packaging-qualified for pure-Python & native builds** | **YES** | `AdaptiveBdistWheel` in `setup.py`: BOTH `AMDE_DISABLE_NATIVE_BUILD=1` AND no-compiler builds (without env var) emit genuine `*-py3-none-any.whl` (`Root-Is-Purelib: true`, 0 binaries). Native build emits platform-specific `*-py3-none-linux_x86_64.whl` containing `_algir_core.so`, verified in isolated venvs outside repo checkout + `twine check --strict`. |
 | **Hardware-adaptive** | **Verified locally + Simulated elsewhere** | Verified on Linux/WSL2 host (`6/4/2` CPU affinity, `dim=12` -> `pure_python`, `dim=128` -> `native_c`, CPU-only `+cpu` PyTorch / blocked-torch fallback). Untested tiers (Tier 3–4 GPU, CUDA/MPS execution, Linux ARM64, macOS) remain **simulated dispatch only** (`is_simulated=True`) plus CI cross-OS validation. |
 
@@ -165,3 +165,33 @@ Step-by-step trajectory tracing in a reproduced Python `3.12.15` environment (`n
 ### 7.5 Unresolved Numerical Limitations (Honest Disclosure)
 
 - `native_c` uses ISO C99 sequential left-to-right accumulation in reductions for strict portability without `-ffast-math` or Python/NumPy C-API dependency. While single-step parity is within `<= 8.88e-16`, unstable/chaotic candidate rules at `lr * lambda_max >> 2` (such as `D1_ill_cond_quad` at `lr=0.1` yielding `0.655110` vs `0.655111`) can exhibit `~1e-6` multi-step divergence while preserving candidate structural hashes and baseline stability.
+
+---
+
+## 8. Final CI Gate Evidence, PR #17 Forensic Review & Public Beta Closure
+
+### 8.1 Verified GitHub Actions CI Matrix (`476646ce8748d755a488723b4d760ea392862ed8`)
+
+| Workflow | Event | Run ID | Overall | Verified Job Conclusions |
+|---|---|---|---|---|
+| **AMDE CI** | `pull_request` (PR #17) | [`47850970379`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47850970379) | **8/8 `success`** | `ubuntu-22.04` `3.10` (`146739238246`), `3.11` (`146739238042`), `3.12` (`146739238513`); `windows-2022` `3.10` (`146739238483`), `3.11` (`146739238339`), `3.12` (`146739238383`); Clean Wheel Smoke (`146739237470`); Notebook Smoke (`146739238107`) |
+| **AMDE CI** | `push` (`research/amde-v6-public-beta`) | [`47850958038`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47850958038) | **8/8 `success`** | `ubuntu-22.04` `3.10` (`146739194651`), `3.11` (`146739194637`), `3.12` (`146739195303`); `windows-2022` `3.10` (`146739194106`), `3.11` (`146739194461`), `3.12` (`146739194509`); Clean Wheel Smoke (`146739194460`); Notebook Smoke (`146739193851`) |
+| **Validate and Mirror Free Web Beta** | `pull_request` (PR #17) | [`47850970378`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/47850970378) | **1/1 `success`** | `Verify Static PWA Assets, CSP, and Data Integrity` (`146739237543`) |
+
+### 8.2 PR #17 Forensic Review & Merge-Readiness Assessment
+
+- **PR Scope & Cleanliness:** [`PR #17`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/pull/17) (`research/amde-v6-public-beta` -> `release-amde-automl`, `state=open`, `merged=false`, `mergeable=true`) matches the tested commit cleanly. Zero compiled `.so/.dll/.pyd` binaries or scratch test logs are tracked in Git.
+- **Stable V5 & Campaign 2 Preservation:** `git diff` confirms zero modifications to stable v5 AutoML modules (`src/amde/` outside `src/amde/v6/` since `eeb0c641`), zero changes to `research/v6/artifacts/*`, and intact PWA assets in `web/`.
+- **Evidence Consistency:** All tables across [`AMDE_V6_UNIVERSAL_HARDWARE_ARCHITECTURE.md`](./AMDE_V6_UNIVERSAL_HARDWARE_ARCHITECTURE.md), [`AMDE_V6_CROSS_HARDWARE_BENCHMARK_REPORT.md`](./AMDE_V6_CROSS_HARDWARE_BENCHMARK_REPORT.md), [`AMDE_V6_ADAPTIVE_DISPATCH_REPORT.md`](./AMDE_V6_ADAPTIVE_DISPATCH_REPORT.md), and this report match the four versioned JSON artifacts (`v1`, `v2` matched, `v2` dual-wheel, `v3` adversarial/Python 3.12).
+- **Merge Readiness:** **READY FOR MAINTAINER MERGE REVIEW** (PR #17 kept open and unmerged; no stable release published pending explicit user authorization).
+
+### 8.3 Remaining Risks & Explicit Limitations
+
+1. **Physical Cross-Hardware Coverage:** Physical ARM64 servers (`aarch64`), Apple Silicon (`darwin/arm64` + MPS), physical NVIDIA CUDA GPUs with CUDA-enabled PyTorch, and physical 16–32 core workstations remain untested locally and are covered only by simulation (`is_simulated=True`) plus CI Ubuntu/Windows x86-64 checks.
+2. **Host Static Crossover Constants:** `SMALL_VEC_PY_CROSSOVER_DIM = 16` and `LARGE_VEC_NUMPY_CROSSOVER_DIM = 4096` are calibrated from Intel i7-8850H (`WSL2` 3C/6T) `ctypes_cdll` runs; optimal crossover points may vary on AVX-512, ARM64 Neoverse, or native CPython `_algir_native` builds.
+3. **`native_c` Chaotic Amplification:** C99 sequential reduction guarantees `<= 8.88e-16` single-step agreement, not bit-for-bit NumPy `np.add.reduce` ordering on ill-conditioned `lr * lambda_max >> 2` chaotic candidate trajectories.
+
+### 8.4 Public Beta Closure & Next Independent Research Milestone
+
+- **Public Beta Status:** Performance, cross-OS CI correctness, and pure-Python/native packaging gates for **AMDE v6.0.0b1 Public Beta** are complete with zero unsupported claims of universal hardware qualification or algorithmic superiority.
+- **Next Independent Research Milestone:** **Empirical Cross-Hardware Validation on Additional Physical Devices** — execute [`run_hardware_benchmark.py`](../benchmarks/v6_hardware_matrix/run_hardware_benchmark.py) and [`run_matched_audit.py`](../benchmarks/v6_hardware_matrix/run_matched_audit.py) directly on bare-metal ARM64 (`aarch64`), Apple Silicon MPS, discrete CUDA GPU workstations, and constrained Tier 0 hardware to calibrate per-architecture crossover thresholds and empirically benchmark `torch_gpu` vs CPU NumPy/C99.
