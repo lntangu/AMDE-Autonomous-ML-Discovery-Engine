@@ -435,20 +435,43 @@ def run_adversarial_and_fallback_checks() -> dict[str, Any]:
     adv_results: dict[str, Any] = {}
     orig_step = ir_mod.step_program
 
-    for backend in ("reference_ast", "pure_python", "compiled_numpy", "native_c"):
-        def _forced(program, state, g_in, x_in, lr, *, backend_kw=backend, compiled=None, **kwargs):
-            return orig_step(program, state, g_in, x_in, lr, backend=backend_kw, compiled=compiled)
+    for backend in ("reference_ast", "pure_python", "compiled_numpy", "native_c", "adaptive_auto"):
+        def _run_for_opt(opt_name: str, forced_backend: str) -> dict[str, Any]:
+            if forced_backend == "adaptive_auto":
+                res = run_adversarial_checks(progs[opt_name], lr=0.02)
+            elif forced_backend == "reference_ast":
+                def _step_ref(p, s, g, x, lr, backend=None, compiled=None):
+                    return orig_step(p, s, g, x, lr, backend="reference_ast", compiled=compiled)
 
-        if backend == "reference_ast":
-            per_opt = {k: bool(run_adversarial_checks(progs[k], lr=0.02)["all_passed"]) for k in ("adam", "lion", "rmsprop")}
-        else:
-            with patch("amde.v6.ir.step_program", side_effect=lambda p, s, g, x, lr, backend=None, compiled=None, _b=backend: (
-                b_mod.execute_step(p, s, g, x, lr, backend=_b, compiled=compiled)
-            )), patch("amde.v6.verifier.step_program", side_effect=lambda p, s, g, x, lr, backend=None, compiled=None, _b=backend: (
-                b_mod.execute_step(p, s, g, x, lr, backend=_b, compiled=compiled)
-            )):
-                per_opt = {k: bool(run_adversarial_checks(progs[k], lr=0.02)["all_passed"]) for k in ("adam", "lion", "rmsprop")}
-        adv_results[backend] = per_opt
+                with patch("amde.v6.ir.step_program", side_effect=_step_ref), patch(
+                    "amde.v6.verifier.step_program", side_effect=_step_ref
+                ):
+                    res = run_adversarial_checks(progs[opt_name], lr=0.02)
+            else:
+                def _step_forced(p, s, g, x, lr, backend=None, compiled=None, _b=forced_backend):
+                    return b_mod.execute_step(p, s, g, x, lr, backend=_b, compiled=compiled)
+
+                with patch("amde.v6.ir.step_program", side_effect=_step_forced), patch(
+                    "amde.v6.verifier.step_program", side_effect=_step_forced
+                ):
+                    res = run_adversarial_checks(progs[opt_name], lr=0.02)
+
+            checks = res["checks"]
+            math_keys = (
+                "differential_agreement",
+                "zero_grad_finite",
+                "extreme_gradient_stability",
+                "convex_quadratic_descent",
+                "sandbox_execution",
+            )
+            return {
+                "all_passed": bool(res["all_passed"]),
+                "mathematical_and_sandbox_passed": all(bool(checks[k]["passed"]) for k in math_keys),
+                "performance_scaling_passed": bool(checks["linear_dimension_scaling"]["passed"]),
+                "checks": checks,
+            }
+
+        adv_results[backend] = {k: _run_for_opt(k, backend) for k in ("adam", "lion", "rmsprop")}
 
     # Fallback check when native_c fails at runtime AND Divergence propagation check
     adam = progs["adam"]
@@ -471,7 +494,7 @@ def run_adversarial_and_fallback_checks() -> dict[str, Any]:
         div_ok = True
 
     return {
-        "adversarial_checks_passed": adv_results,
+        "adversarial_checks_detailed": adv_results,
         "native_failure_fallback_stats": stats,
         "fallback_output_finite": bool(np.all(np.isfinite(nx))),
         "divergence_error_not_masked_by_fallback": div_ok,

@@ -37,6 +37,7 @@ from amde.v6 import (  # noqa: E402
     step_program,
 )
 from amde.v6.benchmarks import _make_ill_conditioned_quad, _make_rosenbrock  # noqa: E402
+from amde.v6.ir import AlgIRProgram, const_node, make_op_node, var_node  # noqa: E402
 from amde.v6.operators import random_program  # noqa: E402
 from amde.v6.verifier import run_adversarial_checks  # noqa: E402
 
@@ -254,6 +255,43 @@ class V6AdaptiveDispatchTests(unittest.TestCase):
             for opt_name in ("adam", "lion", "rmsprop"):
                 out = run_adversarial_checks(progs[opt_name], lr=0.02)
                 self.assertTrue(out["all_passed"], msg=f"Adversarial check failed on native_c for {opt_name}: {out}")
+
+    def test_chaotic_ill_conditioned_reduction_parity_pure_python_and_numpy(self) -> None:
+        """Reduction-order drift in mean_dot on chaotic cond=1000 quadratics must stay <= 1e-12 across Python/NumPy."""
+        prog = AlgIRProgram(
+            m_expr=var_node("g"),
+            v_expr=const_node(0.0),
+            delta_expr=make_op_node(
+                "clip_sym",
+                (
+                    make_op_node("div_pos", (var_node("g"), make_op_node("max", (var_node("g"), const_node(2.0))))),
+                    make_op_node("log1p_abs", (make_op_node("mean_dot", (var_node("prev_g"), var_node("x"))),)),
+                ),
+            ),
+            name="chaotic_mean_dot_probe",
+        )
+        task = _make_ill_conditioned_quad("CHAOTIC_D1", "discovery", dim=10, cond=1000.0, steps=60, seed=101)
+        comp = compile_program(prog)
+
+        for backend in ("pure_python", "compiled_numpy"):
+            x_ref = task.init_x.copy()
+            x_b = task.init_x.copy()
+            st_ref = OptimizerState.zeros_like(x_ref)
+            st_b = OptimizerState.zeros_like(x_b)
+            srng_r = np.random.RandomState(task.seed)
+            srng_b = np.random.RandomState(task.seed)
+            max_err = 0.0
+            for step_idx in range(task.steps):
+                _, g_r = task.loss_and_grad(x_ref, step_idx, srng_r)
+                _, g_b = task.loss_and_grad(x_b, step_idx, srng_b)
+                x_ref, st_ref, d_ref = step_program(prog, st_ref, g_r, x_ref, lr=0.1, backend="reference_ast")
+                x_b, st_b, d_b = execute_step(prog, st_b, g_b, x_b, lr=0.1, backend=backend, compiled=comp)
+                max_err = max(
+                    max_err,
+                    float(np.max(np.abs(x_ref - x_b))),
+                    float(np.max(np.abs(d_ref - d_b))),
+                )
+            self.assertLessEqual(max_err, 1e-12, msg=f"Chaotic reduction drift {max_err} on {backend}")
 
 
 if __name__ == "__main__":

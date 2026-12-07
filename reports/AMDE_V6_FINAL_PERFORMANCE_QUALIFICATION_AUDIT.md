@@ -1,8 +1,8 @@
 # AMDE v6 Final Performance Evidence Audit & Qualification Report
 
-**Audited Baseline Commit:** `01fb40e7f3da39ec1cbc963f9bee6db804817f52` (branch `research/amde-v6-public-beta`, PR #17 -> `release-amde-automl`)  
-**Previous Artifacts Preserved:** [`host_benchmark_results.json`](../benchmarks/v6_hardware_matrix/results/host_benchmark_results.json) (v1), [`host_matched_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/host_matched_audit_v2.json) (v2), [`dual_wheel_forensic_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/dual_wheel_forensic_audit_v2.json) (v2)  
-**Audit Harness Scripts:** [`run_matched_audit.py`](../benchmarks/v6_hardware_matrix/run_matched_audit.py), [`verify_dual_wheels.py`](../benchmarks/v6_hardware_matrix/verify_dual_wheels.py)
+**Audited History:** `01fb40e7f3da39ec1cbc963f9bee6db804817f52` (8/8 CI) -> `6b8012c69a72bf2021b8dd485fd9b64848d930fe` (**7/8 CI** — failed Ubuntu 22.04 / Python 3.12 fallback parity) -> current repair commit (`research/amde-v6-public-beta`, PR #17 -> `release-amde-automl`)  
+**Evidence Artifacts:** [`host_benchmark_results.json`](../benchmarks/v6_hardware_matrix/results/host_benchmark_results.json) (v1), [`host_matched_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/host_matched_audit_v2.json) (v2), [`dual_wheel_forensic_audit_v2.json`](../benchmarks/v6_hardware_matrix/results/dual_wheel_forensic_audit_v2.json) (v2), [`adversarial_and_py312_parity_audit_v3.json`](../benchmarks/v6_hardware_matrix/results/adversarial_and_py312_parity_audit_v3.json) (v3)  
+**Audit Harness Scripts:** [`run_matched_audit.py`](../benchmarks/v6_hardware_matrix/run_matched_audit.py), [`verify_dual_wheels.py`](../benchmarks/v6_hardware_matrix/verify_dual_wheels.py), [`run_py312_and_adversarial_audit_v3.py`](../benchmarks/v6_hardware_matrix/run_py312_and_adversarial_audit_v3.py)
 
 ---
 
@@ -10,9 +10,9 @@
 
 | Qualification Axis | Status | Precise Scope & Boundaries |
 |---|---|---|
-| **Performance-qualified on tested host** | **YES (Bounded Scope)** | `1.942x` (`6C`), `1.978x` (`4C`), `2.000x` (`2C`) median E2E speedup on `build_discovery_tasks()` (`max_dim=12`, 5 interleaved trials vs same-affinity `reference_ast`); `1.849x` median E2E speedup on `dim=128` via `native_c`; `1.622x` 2-thread GIL-release speedup on `native_c` (`dim=8192`); `3.40x` process-pool scaling (`6` workers, pickleable batch). **Not** universal across all dims or unverified hardware. |
-| **Correctness-qualified across tested CI environments** | **YES** | Identical `best_fitness` & `structural_hash()` across all backends; differential max error `<= 5.55e-17` on baseline ops / `<= 4.44e-16` across kernel sweep; `native_c` passes all adversarial checks (`adam`, `lion`, `rmsprop`); **8/8** GitHub `AMDE CI` jobs PASS on Ubuntu 3.10–3.12 & Windows 3.10–3.12 (`01fb40e`) + re-verified after audit fixes. |
-| **Packaging-qualified for pure-Python & native builds** | **YES** | Fixed `AdaptiveBdistWheel` in `setup.py`: BOTH `AMDE_DISABLE_NATIVE_BUILD=1` AND no-compiler builds (without the env var) emit genuine `*-py3-none-any.whl` (`Root-Is-Purelib: true`, 0 binaries). Native build emits platform-specific `*-py3-none-linux_x86_64.whl` containing `_algir_core.so`, verified in isolated venvs outside repo checkout + `twine check --strict`. |
+| **Performance-qualified on tested host** | **YES (Bounded Scope)** | Pre-repair matched 5-trial interleaved (`v2`): `1.942x` (`6C`), `1.978x` (`4C`), `2.000x` (`2C`) on `build_discovery_tasks()`, `1.849x` on `dim=128` via `native_c`, `1.622x` 2-thread GIL-release speedup (`dim=8192`), `3.40x` process-pool scaling (`6` workers). Post-repair 3-trial check (`v3`): **`1.894x`** (`14.4798s -> 7.6452s`) with identical `best_fitness` and structural hash. **Not** universal across all dims or unverified hardware. |
+| **Correctness-qualified across tested CI environments** | **PENDING POST-REPAIR 8/8 CI RUN** *(Local Python 3.12 & 3.14 Repair Verified)* | Prior commit `6b8012c` failed **7/8** on `ubuntu-22.04 / Python 3.12` (`0.655125 != 0.655121`). Root cause repaired in `src/amde/v6/backends.py`; local Python `3.12.15` (`numpy 2.5.5`, `scipy 1.18.1`, `scikit-learn 1.9.1`) reproduces `0.000e+00` bitwise error across `pure_python` & `compiled_numpy`. Full `all_passed` verified locally; CI correctness is finalized only once BOTH push & PR workflows pass `8/8` on this repair commit. |
+| **Packaging-qualified for pure-Python & native builds** | **YES** | `AdaptiveBdistWheel` in `setup.py`: BOTH `AMDE_DISABLE_NATIVE_BUILD=1` AND no-compiler builds (without env var) emit genuine `*-py3-none-any.whl` (`Root-Is-Purelib: true`, 0 binaries). Native build emits platform-specific `*-py3-none-linux_x86_64.whl` containing `_algir_core.so`, verified in isolated venvs outside repo checkout + `twine check --strict`. |
 | **Hardware-adaptive** | **Verified locally + Simulated elsewhere** | Verified on Linux/WSL2 host (`6/4/2` CPU affinity, `dim=12` -> `pure_python`, `dim=128` -> `native_c`, CPU-only `+cpu` PyTorch / blocked-torch fallback). Untested tiers (Tier 3–4 GPU, CUDA/MPS execution, Linux ARM64, macOS) remain **simulated dispatch only** (`is_simulated=True`) plus CI cross-OS validation. |
 
 *Non-Overclaim Statement:* Nothing in this performance qualification demonstrates or claims algorithmic superiority over AlphaEvolve, The AI Scientist, or other discovery systems, nor universal speedup or universal hardware qualification beyond the tested environment.
@@ -113,3 +113,55 @@ Note: `py3-none-linux_x86_64` in Case C is strictly accurate because `_algir_cor
 - **Why `research/amde-v6-hotpath-optimization` did not exist:** PR #17 (`https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/pull/17`) was already open from `research/amde-v6-public-beta` into `release-amde-automl`. Universal hardware optimization was added incrementally on `research/amde-v6-public-beta` (`eeb0c641 -> 01fb40e7 -> audit commit`) rather than splitting onto an orphaned branch, avoiding duplicate PR churn and preserving CI continuity on PR #17.
 - **Reviewability:** The optimization + audit diff is self-contained inside `setup.py`, `pyproject.toml`, `.gitignore`, `src/amde/v6/{hardware,scheduler,planner,backends,_native/*}`, `benchmarks/v6_hardware_matrix/`, `tests/unit/test_v6_{hardware_detection,adaptive_dispatch}.py`, and `reports/AMDE_V6_*`. Raw Campaign 2 artifacts (`research/v6/artifacts/*`) remain bitwise identical.
 - **Release Gate:** PR #17 remains open and **unmerged**; no release has been published.
+
+---
+
+## 7. Python 3.12 CI Fallback Parity Forensic Repair & Full Adversarial Breakdown (`v3`)
+
+### 7.1 Blocked Failure on Commit `6b8012c`
+
+On commit `6b8012c69a72bf2021b8dd485fd9b64848d930fe`, both GitHub `AMDE CI` workflows (`pull_request` run `47802369225` and `push` run `47802359500`) finished **`7/8`** because `test (ubuntu-22.04, 3.12)` failed deterministically at:
+
+```text
+tests.unit.test_v6_adaptive_dispatch.V6AdaptiveDispatchTests.test_no_cuda_no_torch_no_native_full_engine_fallback
+AssertionError: 0.655125 != 0.655121 (within 6 places, diff=4e-6)
+```
+
+### 7.2 Exact Root Cause
+
+Step-by-step trajectory tracing in a reproduced Python `3.12.15` environment (`numpy 2.5.5`, `scipy 1.18.1`, `scikit-learn 1.9.1`) proved this was **not** candidate-ranking divergence or RNG leakage, but **floating-point reduction-order amplification**:
+
+1. At `seed=11, budget=6`, both `pure_python` and `reference_ast` selected the exact same winner (candidate #20, `1723de5902b3b95f6a65931c4789471ecd721718f5710c687041938fa5ecc87b`: `delta_t = clip_sym(div_pos(g, max(g, 2)), log1p_abs(mean_dot(prev_g, x)))`) and identical trajectory `[0.647191, ..., 0.655111]`.
+2. On task `D1_ill_cond_quad` (`cond=1000, dim=10, 60 steps`) at `lr=0.1`, `lr * lambda_max = 100 >> 2` makes optimization steps chaotically sensitive along stiff eigenvectors.
+3. In `src/amde/v6/ir.py` (`reference_ast`), `mean_dot`, `rms_norm`, `mean_abs`, `gn`, and `xn` reduce via NumPy `np.mean(...)` (SIMD/pairwise tree). In `src/amde/v6/backends.py`, `pure_python` previously used CPython `sum(...) / dim` (which uses Neumaier compensated summation starting in Python 3.12) and left-to-right `g_sq`/`x_sq`, plus `math.tanh` vs NumPy 2.5.5 SIMD `np.tanh` (`2.22e-16` diff on 25% of vector inputs). Meanwhile `compiled_numpy` used OpenBLAS `np.dot(...) / size` instead of `np.mean`.
+4. A single `4.44e-16` (`1 ULP`) difference in `mean_dot` at step `11`/`18` grew to `4.15e-6` (`pure_python`) and `3.14e-5` (`compiled_numpy`) in final `x` by step `59`, producing a `4e-6` score delta when GitHub's `ubuntu-22.04` Xeon/EPYC OpenBLAS `np.linalg.qr` rounded near a step boundary.
+
+### 7.3 Code Repair & Python 3.12 Reproduction (`adversarial_and_py312_parity_audit_v3.json`)
+
+- **Code Fix (`src/amde/v6/backends.py`):**
+  - Added `uses_gn` and `uses_xn` flags to `CompiledAlgIR` (`_compile_triad`).
+  - Aligned `mean_dot`, `rms_norm`, `mean_abs`, `gn`, `xn` in `pure_python` and `compiled_numpy` to `np.add.reduce(...) / dim` (bitwise identical to `np.mean` across `1,600` test trials and `3.14x` faster than Python `np.mean` wrapper) and aligned `pure_python` vector `tanh` to `np.tanh(...)` while keeping pure-Python `max_abs`.
+- **Regression Test (`tests/unit/test_v6_adaptive_dispatch.py`):** Added `test_chaotic_ill_conditioned_reduction_parity_pure_python_and_numpy` enforcing `max_err <= 1e-12` over 60 steps on `D1_ill_cond_quad` (`cond=1000, lr=0.1`). Kept `places=6` and `seed=11` strictly intact in `test_no_cuda_no_torch_no_native_full_engine_fallback`.
+- **Python `3.12.15` (`numpy 2.5.5`, `scipy 1.18.1`, `scikit-learn 1.9.1`) Results:**
+  - `16/16` hardware & dispatch tests PASS (`16.217s`).
+  - `5/5` repeated fallback engine runs match **bit-for-bit**: `best_fitness = 0.655111` (`abs_diff = 0.0`), `D1_ill_cond_quad final_loss = 97.996476 == 97.996476`, identical `hash = 1723de5902b3b95f...`.
+  - Direct 60-step `D1_ill_cond_quad` & 80-step `D2_rosenbrock` parity: **`max_x_err = 0.0`, `max_d_err = 0.0`** for both `pure_python` and `compiled_numpy`.
+- **Post-Fix E2E Non-Regression (`build_discovery_tasks()`, `budget=40, seed=11`):**
+  - `reference_ast`: `14.4798s` | `adaptive_auto` (`pure_python`): **`7.6452s` (`1.894x`)** | `pure_python`: `7.7522s` (`1.868x`), exact fitness `0.591616` & hash `53a0ae4b50a306f7...`.
+
+### 7.4 Full Per-Backend, Per-Optimizer Adversarial Diagnostics (`v3`)
+
+[`run_matched_audit.py`](../benchmarks/v6_hardware_matrix/run_matched_audit.py) was upgraded to force `backend="reference_ast"` explicitly on `reference_ast` runs, include `adaptive_auto`, and record all 6 sub-checks of `run_adversarial_checks` ([`adversarial_and_py312_parity_audit_v3.json`](../benchmarks/v6_hardware_matrix/results/adversarial_and_py312_parity_audit_v3.json)):
+
+| Backend (`Forced` / `Auto`) | Optimizer | Diff Agree (`tol=1e-5`) | Zero-Grad | Extreme Grad | Convex Quad | Sandbox | `dim=5000` Scaling (`<100ms`) | Verdict Summary |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `reference_ast` | `adam`, `lion`, `rmsprop` | `0.0` (PASS) | PASS | PASS | PASS | PASS | `5.63 / 6.51 / 5.42 ms` (PASS) | `all_passed: true` |
+| `pure_python` | `adam` | `0.0` (PASS) | PASS | PASS | PASS | PASS | **`128.073 ms` (FAIL)** | `math_sandbox: true`, `scaling_100ms: false` (never selected at `dim=5000`) |
+| `pure_python` | `lion`, `rmsprop` | `0.0` (PASS) | PASS | PASS | PASS | PASS | `65.96 / 83.54 ms` (PASS) | `all_passed: true` |
+| `compiled_numpy` | `adam`, `lion`, `rmsprop` | `0.0` (PASS) | PASS | PASS | PASS | PASS | `3.52 / 2.71 / 3.55 ms` (PASS) | `all_passed: true` |
+| `native_c` | `adam`, `lion`, `rmsprop` | `2.2e-16 / 0 / 8.9e-16` (PASS) | PASS | PASS | PASS | PASS | `4.34 / 2.89 / 3.00 ms` (PASS) | `all_passed: true` |
+| `adaptive_auto` | `adam`, `lion`, `rmsprop` | `0.0` (PASS) | PASS | PASS | PASS | PASS | `3.50 / 1.40 / 1.68 ms` (PASS) | `all_passed: true` |
+
+### 7.5 Unresolved Numerical Limitations (Honest Disclosure)
+
+- `native_c` uses ISO C99 sequential left-to-right accumulation in reductions for strict portability without `-ffast-math` or Python/NumPy C-API dependency. While single-step parity is within `<= 8.88e-16`, unstable/chaotic candidate rules at `lr * lambda_max >> 2` (such as `D1_ill_cond_quad` at `lr=0.1` yielding `0.655110` vs `0.655111`) can exhibit `~1e-6` multi-step divergence while preserving candidate structural hashes and baseline stability.

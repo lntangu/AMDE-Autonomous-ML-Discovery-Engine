@@ -128,6 +128,8 @@ class CompiledAlgIR:
     v_is_vec: bool
     d_is_vec: bool
     n_regs: int
+    uses_gn: bool = True
+    uses_xn: bool = True
 
 
 def _compile_expr(node: IRNode, next_reg: list[int], out: list[BytecodeInstr]) -> tuple[int, bool]:
@@ -220,6 +222,10 @@ def _compile_triad(m_expr: IRNode, v_expr: IRNode, delta_expr: IRNode) -> Compil
         )
         offset += _INSTR_STRUCT.size
 
+    used_regs = {m_reg, v_reg, d_reg}
+    for ins in instrs:
+        used_regs.update((ins.a_reg, ins.b_reg, ins.c_reg))
+
     return CompiledAlgIR(
         program=prog_view,
         structural_hash=prog_view.structural_hash(),
@@ -235,6 +241,8 @@ def _compile_triad(m_expr: IRNode, v_expr: IRNode, delta_expr: IRNode) -> Compil
         v_is_vec=v_is_vec,
         d_is_vec=d_is_vec,
         n_regs=next_reg[0],
+        uses_gn=REG_GN in used_regs,
+        uses_xn=REG_XN in used_regs,
     )
 
 
@@ -413,6 +421,9 @@ def _py_exec_slice(instrs: Sequence[BytecodeInstr], dim: int, regs: list[Any]) -
     tanh = math.tanh
     log1p = math.log1p
     exp = math.exp
+    np_add_reduce = np.add.reduce
+    np_asarray = np.asarray
+    np_abs = np.abs
 
     for ins in instrs:
         op = ins.op_name
@@ -421,20 +432,21 @@ def _py_exec_slice(instrs: Sequence[BytecodeInstr], dim: int, regs: list[Any]) -
             continue
 
         if op in REDUCTION_UNARY_OPS:
-            u = regs[ins.a_reg]
-            if op == "rms_norm":
-                val = sqrt((sum(v * v for v in u) / dim) + eps)
-            elif op == "mean_abs":
-                val = sum(fabs(v) for v in u) / dim
-            else:  # max_abs
-                val = max((fabs(v) for v in u), default=0.0)
+            if op == "max_abs":
+                val = max((fabs(v) for v in regs[ins.a_reg]), default=0.0)
+            else:
+                u_arr = np_asarray(regs[ins.a_reg], dtype=np.float64)
+                if op == "rms_norm":
+                    val = sqrt(float(np_add_reduce(u_arr * u_arr) / dim) + eps)
+                else:  # mean_abs
+                    val = float(np_add_reduce(np_abs(u_arr)) / dim)
             regs[ins.out_reg] = _check_scalar(val, op)
             continue
 
         if op == "mean_dot":
-            a = regs[ins.a_reg]
-            b = regs[ins.b_reg]
-            val = sum(av * bv for av, bv in zip(a, b)) / dim
+            a_arr = np_asarray(regs[ins.a_reg], dtype=np.float64)
+            b_arr = np_asarray(regs[ins.b_reg], dtype=np.float64)
+            val = float(np_add_reduce(a_arr * b_arr) / dim)
             regs[ins.out_reg] = _check_scalar(val, op)
             continue
 
@@ -466,6 +478,11 @@ def _py_exec_slice(instrs: Sequence[BytecodeInstr], dim: int, regs: list[Any]) -
                 else:  # exp_neg
                     r = exp(-min(fabs(uv), 80.0))
                 regs[ins.out_reg] = _check_scalar(r, op)
+            elif op == "tanh":
+                # Match reference AST `np.tanh` SIMD rounding bit-for-bit on vectors.
+                res_arr = np.tanh(np.asarray(u, dtype=np.float64))
+                _check_array_fast(res_arr, op)
+                regs[ins.out_reg] = res_arr.tolist()
             else:
                 out = [0.0] * dim
                 for i, uv in enumerate(u):
@@ -601,15 +618,11 @@ def step_pure_python(
     g_list = g_arr.ravel().tolist()
     x_list = x_arr.ravel().tolist()
     dim = len(x_list)
-    g_sq = 0.0
-    x_sq = 0.0
     for gv, xv in zip(g_list, x_list):
         if not math.isfinite(gv) or abs(gv) > MAX_ABS_VALUE:
             raise CandidateDivergenceError("Non-finite/overflow grad_input")
         if not math.isfinite(xv) or abs(xv) > MAX_ABS_VALUE:
             raise CandidateDivergenceError("Non-finite/overflow param_input")
-        g_sq += gv * gv
-        x_sq += xv * xv
 
     regs: list[Any] = [None] * compiled.n_regs
     regs[REG_G] = g_list
@@ -620,8 +633,8 @@ def step_pure_python(
     regs[REG_PREV_X] = state.prev_x.ravel().tolist()
     regs[REG_T] = float(state.t)
     regs[REG_LR] = float(lr)
-    regs[REG_GN] = math.sqrt((g_sq / dim) + EPS)
-    regs[REG_XN] = math.sqrt((x_sq / dim) + EPS)
+    regs[REG_GN] = math.sqrt(float(np.add.reduce(g_arr * g_arr) / dim) + EPS) if (compiled.uses_gn and g_arr.ndim == 1) else (float(np.sqrt(np.mean(g_arr * g_arr) + EPS)) if compiled.uses_gn else 0.0)
+    regs[REG_XN] = math.sqrt(float(np.add.reduce(x_arr * x_arr) / dim) + EPS) if (compiled.uses_xn and x_arr.ndim == 1) else (float(np.sqrt(np.mean(x_arr * x_arr) + EPS)) if compiled.uses_xn else 0.0)
 
     n_m = compiled.n_m
     n_v = compiled.n_v
@@ -673,10 +686,10 @@ def _np_exec_slice(instrs: Sequence[BytecodeInstr], regs: list[Any]) -> None:
         if op in REDUCTION_UNARY_OPS:
             u = a if isinstance(a, np.ndarray) else np.asarray(a, dtype=np.float64)
             if op == "rms_norm":
-                sq = float(np.dot(u, u)) if u.ndim == 1 else float(np.sum(u * u))
-                val = math.sqrt((sq / u.size) + EPS)
+                sq = float(np.add.reduce(u * u) / u.size) if u.ndim == 1 else float(np.mean(u * u))
+                val = math.sqrt(sq + EPS)
             elif op == "mean_abs":
-                val = float(np.mean(np.abs(u)))
+                val = float(np.add.reduce(np.abs(u)) / u.size) if u.ndim == 1 else float(np.mean(np.abs(u)))
             else:  # max_abs
                 val = float(np.max(np.abs(u))) if u.size else 0.0
             regs[ins.out_reg] = _check_scalar(val, op)
@@ -686,7 +699,7 @@ def _np_exec_slice(instrs: Sequence[BytecodeInstr], regs: list[Any]) -> None:
             b = regs[ins.b_reg]
             aa = a if isinstance(a, np.ndarray) else np.asarray(a, dtype=np.float64)
             bb = b if isinstance(b, np.ndarray) else np.asarray(b, dtype=np.float64)
-            val = float(np.dot(aa, bb) / aa.size) if (aa.ndim == 1 and bb.ndim == 1) else float(np.mean(aa * bb))
+            val = float(np.add.reduce(aa * bb) / aa.size) if (aa.ndim == 1 and bb.ndim == 1) else float(np.mean(aa * bb))
             regs[ins.out_reg] = _check_scalar(val, op)
             continue
 
@@ -771,8 +784,6 @@ def step_compiled_numpy(
     _check_array_fast(g_arr, "grad_input")
     _check_array_fast(x_arr, "param_input")
 
-    g_sq = float(np.dot(g_arr, g_arr)) if g_arr.ndim == 1 else float(np.sum(g_arr * g_arr))
-    x_sq = float(np.dot(x_arr, x_arr)) if x_arr.ndim == 1 else float(np.sum(x_arr * x_arr))
     regs: list[Any] = [None] * compiled.n_regs
     regs[REG_G] = g_arr
     regs[REG_X] = x_arr
@@ -782,8 +793,8 @@ def step_compiled_numpy(
     regs[REG_PREV_X] = state.prev_x
     regs[REG_T] = float(state.t)
     regs[REG_LR] = float(lr)
-    regs[REG_GN] = math.sqrt((g_sq / x_arr.size) + EPS)
-    regs[REG_XN] = math.sqrt((x_sq / x_arr.size) + EPS)
+    regs[REG_GN] = math.sqrt(float(np.add.reduce(g_arr * g_arr) / g_arr.size) + EPS) if (compiled.uses_gn and g_arr.ndim == 1) else (float(np.sqrt(np.mean(g_arr * g_arr) + EPS)) if compiled.uses_gn else 0.0)
+    regs[REG_XN] = math.sqrt(float(np.add.reduce(x_arr * x_arr) / x_arr.size) + EPS) if (compiled.uses_xn and x_arr.ndim == 1) else (float(np.sqrt(np.mean(x_arr * x_arr) + EPS)) if compiled.uses_xn else 0.0)
 
     n_m = compiled.n_m
     n_v = compiled.n_v
