@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 import tempfile
@@ -43,11 +44,15 @@ class ResearchMemory:
         self._init_tables()
         self._finalizer = weakref.finalize(self, _cleanup_memory_resources, self.ledger, self._temp_dir)
 
-    def _conn(self) -> sqlite3.Connection:
+    @contextlib.contextmanager
+    def _conn(self) -> Any:
         c = sqlite3.connect(self.store_path, timeout=10.0)
-        c.execute("PRAGMA journal_mode=WAL;")
-        c.execute("PRAGMA busy_timeout=5000;")
-        return c
+        try:
+            c.execute("PRAGMA journal_mode=WAL;")
+            c.execute("PRAGMA busy_timeout=5000;")
+            yield c
+        finally:
+            c.close()
 
     def _init_tables(self) -> None:
         with self._conn() as c:
