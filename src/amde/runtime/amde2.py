@@ -23,7 +23,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Sequence
 
 from .lock import SingleInstanceLock, default_pid_alive
 from .job import WindowsJobObject, terminate_process_tree, validate_process_identity
@@ -1425,11 +1425,23 @@ class Guardian:
             self.lock.release()
 
 
+def _guardian_is_running_for_campaign(
+    root: Path, campaign_id: str, paths: dict[str, Path]
+) -> int | None:
+    """Return verified live guardian PID matching this checkout and campaign, if any."""
+    for meta_path in (paths["guardian"], paths["guardian_lock"]):
+        data = _read_json(meta_path, {})
+        pid = data.get("pid") if isinstance(data, dict) else None
+        if pid is not None and _pid_matches(pid, root, campaign_id, "amde2.py"):
+            return int(pid)
+    return None
+
+
 def launch_guardian(root: Path, campaign_id: str) -> int:
     paths = _paths(root, campaign_id)
-    guardian_data = _read_json(paths["guardian"], {})
-    if isinstance(guardian_data, dict) and _pid_matches(guardian_data.get("pid"), root, campaign_id, "amde2.py"):
-        print(f"Guardian is already alive: PID {guardian_data['pid']}")
+    existing_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+    if existing_pid is not None:
+        print(f"Guardian is already alive: PID {existing_pid}")
         return 1
     script = root / "scripts" / "amde2.py"
     if not script.is_file():
@@ -1499,32 +1511,133 @@ def start_campaign(args: argparse.Namespace) -> int:
     return launch_guardian(root, campaign_id)
 
 
-def _start_registered_scheduled_task(campaign_id: str, paths: dict[str, Path]) -> bool:
-    """Start the campaign's Windows Task Scheduler guardian when installed."""
-    if os.name != "nt":
-        return False
-    task_name = f"AMDE2-{campaign_id}"
-    command = (
-        "$task = Get-ScheduledTask -TaskName '" + task_name + "' -ErrorAction SilentlyContinue; "
-        "if ($null -eq $task) { exit 3 }; Start-ScheduledTask -InputObject $task; exit 0"
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _run_scheduler_command(
+    cmd: Sequence[str], *, timeout: float
+) -> subprocess.CompletedProcess[str]:
+    """Execute a Windows Task Scheduler CLI command with an explicit timeout."""
+    return subprocess.run(
+        list(cmd),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
+
+
+def _best_effort_end_scheduled_task(task_name: str) -> None:
+    """Best-effort cleanup if a timed-out Task Scheduler launch stayed queued."""
     try:
-        result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
-                                capture_output=True, text=True, timeout=20, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise RuntimeError(f"could not query/start registered Task Scheduler entry {task_name}: {exc}") from exc
-    if result.returncode == 3:
+        _run_scheduler_command(["schtasks.exe", "/End", "/TN", task_name], timeout=5.0)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def _start_registered_scheduled_task(
+    root: Path, campaign_id: str, paths: dict[str, Path]
+) -> bool:
+    """Start the campaign's Windows Task Scheduler guardian when installed."""
+    if not _is_windows():
         return False
-    if result.returncode != 0:
-        raise RuntimeError(f"Task Scheduler failed to start {task_name}: {result.stderr.strip() or result.stdout.strip()}")
+    if os.environ.get("AMDE2_DISABLE_TASK_SCHEDULER", "").strip().lower() in {"1", "true", "yes"}:
+        return False
+
+    task_name = f"AMDE2-{campaign_id}"
+    # Step A: Read-only existence query via lightweight native schtasks.exe (no slow PowerShell CIM boot).
+    try:
+        query_res = _run_scheduler_command(
+            ["schtasks.exe", "/Query", "/TN", task_name, "/FO", "LIST"],
+            timeout=10.0,
+        )
+    except (FileNotFoundError, OSError) as exc:
+        _append_event(
+            paths["events"],
+            "task_scheduler_unavailable_fallback",
+            task_name=task_name,
+            reason=f"{type(exc).__name__}: {exc}",
+        )
+        return False
+    except subprocess.TimeoutExpired as exc:
+        live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+        if live_pid is not None:
+            print(f"Guardian already active for {campaign_id}: PID={live_pid}")
+            return True
+        _append_event(
+            paths["events"],
+            "task_scheduler_query_timeout_fallback",
+            task_name=task_name,
+            reason=f"TimeoutExpired: {exc}",
+        )
+        return False
+
+    if query_res.returncode != 0:
+        return False
+
+    existing_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+    if existing_pid is not None:
+        print(f"Guardian already active for {campaign_id}: PID={existing_pid}")
+        return True
+
+    # Step B: Start the registered task; never fall back to detached launch on /Run timeout
+    # because the task may still be starting or queued under Task Scheduler.
+    try:
+        run_res = _run_scheduler_command(
+            ["schtasks.exe", "/Run", "/TN", task_name],
+            timeout=15.0,
+        )
+    except subprocess.TimeoutExpired as exc:
+        _append_event(
+            paths["events"],
+            "task_scheduler_start_timeout",
+            task_name=task_name,
+            reason=f"TimeoutExpired: {exc}",
+        )
+        adopt_deadline = time.monotonic() + 5.0
+        while time.monotonic() < adopt_deadline:
+            live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+            if live_pid is not None:
+                _append_event(
+                    paths["events"],
+                    "task_scheduler_guardian_adopted",
+                    task_name=task_name,
+                    guardian_pid=live_pid,
+                )
+                print(f"Adopted Windows Task Scheduler guardian after /Run timeout: {task_name} (guardian PID={live_pid})")
+                return True
+            time.sleep(0.25)
+        _best_effort_end_scheduled_task(task_name)
+        live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+        if live_pid is not None:
+            return True
+        raise RuntimeError(
+            f"Task Scheduler /Run timed out for {task_name} and no campaign guardian became active; aborting to prevent duplicate guardians"
+        ) from exc
+    except OSError as exc:
+        raise RuntimeError(f"could not invoke schtasks.exe to start {task_name}: {exc}") from exc
+
+    if run_res.returncode != 0:
+        raise RuntimeError(
+            f"Task Scheduler failed to start {task_name}: {run_res.stderr.strip() or run_res.stdout.strip()}"
+        )
+
+    # Step C: Wait for a verified campaign-scoped guardian PID.
     deadline = time.monotonic() + 10.0
     while time.monotonic() < deadline:
-        guardian = _read_json(paths["guardian"], {})
-        if isinstance(guardian, dict) and _pid_alive(guardian.get("pid")):
-            print(f"Resumed via Windows Task Scheduler: {task_name} (guardian PID={guardian['pid']})")
+        live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+        if live_pid is not None:
+            print(f"Resumed via Windows Task Scheduler: {task_name} (guardian PID={live_pid})")
             return True
-        time.sleep(0.5)
-    raise RuntimeError(f"Task Scheduler accepted {task_name}, but no live guardian heartbeat appeared within 10 seconds; inspect Task Scheduler History and guardian.log")
+        time.sleep(0.25)
+    _best_effort_end_scheduled_task(task_name)
+    live_pid = _guardian_is_running_for_campaign(root, campaign_id, paths)
+    if live_pid is not None:
+        return True
+    raise RuntimeError(
+        f"Task Scheduler accepted {task_name}, but no verified campaign guardian appeared within 10 seconds"
+    )
 
 
 def resume_campaign(args: argparse.Namespace) -> int:
@@ -1563,7 +1676,7 @@ def resume_campaign(args: argparse.Namespace) -> int:
     _append_event(paths["events"], "campaign_resume_requested", force_recover=bool(args.force_recover))
     # When the optional Windows auto-start task exists, keep the guardian under
     # Task Scheduler so its configured restart-on-failure policy remains active.
-    if _start_registered_scheduled_task(campaign_id, paths):
+    if _start_registered_scheduled_task(root, campaign_id, paths):
         return 0
     return launch_guardian(root, campaign_id)
 
