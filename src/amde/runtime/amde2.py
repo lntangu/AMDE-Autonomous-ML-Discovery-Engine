@@ -357,6 +357,7 @@ class Worker:
     last_exit_code: int | None = None
     last_error: str | None = None
     stale_stop_requested_at: float | None = None
+    stale_recovery_requested: bool = False
     stale_warning_written: bool = False
 
     def __post_init__(self) -> None:
@@ -741,6 +742,7 @@ class AMDE2Manager:
                 startup_limit = min(float(stale_limit), 180.0)
                 if now - worker.started_at_monotonic > startup_limit:
                     worker.stale_stop_requested_at = now
+                    worker.stale_recovery_requested = True
                     worker.status = "startup_timeout_stopping"
                     _atomic_json(worker.stop_path, {
                         "requested_at": utc_now(),
@@ -757,10 +759,20 @@ class AMDE2Manager:
                 continue
             if age > stale_limit:
                 worker.stale_stop_requested_at = now
+                worker.stale_recovery_requested = True
                 worker.status = "stale_heartbeat_stopping"
                 _atomic_json(worker.stop_path, {"requested_at": utc_now(), "reason": f"heartbeat stale for {age:.0f}s", "campaign_id": self.campaign_id})
                 self._log("worker heartbeat is stale; requested cooperative stop before checkpoint recovery",
                           level="WARNING", worker=worker.name, heartbeat_age_seconds=round(age, 1), pid=worker.process.pid)
+
+    def _worker_child_alive(self, worker: Worker) -> int | None:
+        """Return verified live PID for a worker's campaign-scoped child process, if any."""
+        lock_data = _read_json(worker.lock_path, {})
+        pid = lock_data.get("pid") if isinstance(lock_data, dict) else None
+        script_token = "research_campaign.py" if worker.name == "classical" else "quantum_research_campaign.py"
+        if _pid_matches(pid, self.root, worker.campaign_id, script_token):
+            return int(pid)
+        return None
 
     def _handle_worker_exit(self, worker: Worker) -> None:
         process = worker.process
@@ -773,18 +785,46 @@ class AMDE2Manager:
         duration = max(0.0, time.monotonic() - worker.started_at_monotonic)
         state = self._worker_state(worker)
         campaign_status = str(state.get("status", "unknown"))
+        if int(code) == 0 and (
+            self.target_status is not None or worker.stop_path.exists() or self.paths["stop"].exists()
+        ) and campaign_status not in WORKER_STOP_STATES:
+            # Allow a brief settle window for atomic state replacement visibility on Windows.
+            settle_deadline = time.monotonic() + 0.5
+            while time.monotonic() < settle_deadline:
+                state = self._worker_state(worker)
+                campaign_status = str(state.get("status", "unknown"))
+                if campaign_status in WORKER_STOP_STATES:
+                    break
+                time.sleep(0.05)
         worker.process = None
         self._close_worker_log(worker)
         self._log("worker process exited", worker=worker.name, exit_code=code, campaign_status=campaign_status, uptime_seconds=round(duration, 1))
         if duration >= int(self.plan["stable_after_seconds"]):
             worker.consecutive_failures = 0
             worker.failure_times = []
-        stale_recovery = worker.stale_stop_requested_at is not None
+        stale_recovery = worker.stale_recovery_requested and self.target_status is None
+        worker.stale_stop_requested_at = None
+        worker.stale_recovery_requested = False
         if stale_recovery:
-            worker.stale_stop_requested_at = None
             worker.stop_path.unlink(missing_ok=True)
         if self.target_status is not None or (worker.stop_path.exists() and not stale_recovery) or self.paths["stop"].exists():
-            worker.status = "stopped" if campaign_status in WORKER_STOP_STATES or code == 0 else "stopped_after_stop_request"
+            if campaign_status in WORKER_STOP_STATES or (int(code) == 0 and campaign_status in {"unknown", "not_created"}):
+                worker.status = "stopped"
+            else:
+                worker.status = "stopped_after_stop_request"
+                detail = (
+                    f"{worker.name} worker exited without terminal stopped state during shutdown "
+                    f"(exit_code={code}, campaign_status={campaign_status})"
+                )
+                if not worker.last_error:
+                    worker.last_error = detail
+                self._log(
+                    "worker exited without terminal stopped state during shutdown",
+                    level="WARNING",
+                    worker=worker.name,
+                    exit_code=code,
+                    campaign_status=campaign_status,
+                )
             return
         if stale_recovery:
             self._schedule_restart(worker, int(code), f"stale_heartbeat_recovery:{campaign_status}")
@@ -952,7 +992,31 @@ class AMDE2Manager:
                             worker.last_error = f"{type(exc).__name__}: {exc}"
                             worker.status = "blocked"
                             self._schedule_restart(worker, 20, "worker_lock_or_launch_error")
-                all_exited = all(worker.process is None for worker in self.workers)
+                if self.target_status is not None:
+                    grace_limit = float(self.plan.get("shutdown_grace_seconds", 900))
+                    if self.shutdown_started is not None and time.monotonic() - self.shutdown_started >= grace_limit:
+                        for worker in self.workers:
+                            if worker.process is None:
+                                child_pid = self._worker_child_alive(worker)
+                                if child_pid is not None:
+                                    script_token = "research_campaign.py" if worker.name == "classical" else "quantum_research_campaign.py"
+                                    self._log(
+                                        "worker grandchild exceeded shutdown grace after relay exit; terminating child process",
+                                        level="WARNING",
+                                        worker=worker.name,
+                                        pid=child_pid,
+                                    )
+                                    terminate_process_tree(
+                                        child_pid,
+                                        exit_code=137,
+                                        job=self.job,
+                                        expected_tokens=["python", worker.campaign_id, script_token],
+                                        timeout=5.0,
+                                    )
+                all_exited = all(
+                    worker.process is None and self._worker_child_alive(worker) is None
+                    for worker in self.workers
+                )
                 if self.target_status is not None and all_exited:
                     final = self.target_status
                     self.state["ended_at"] = utc_now()
@@ -1702,7 +1766,16 @@ def stop_campaign(args: argparse.Namespace) -> int:
             _pid_alive((v or {}).get(key))
             for v in workers.values() for key in ("pid", "relay_pid")
         )
-        if not guardian_alive and not manager_alive and not worker_pids_alive:
+        child_locks_alive = any(
+            _pid_matches(
+                (_read_json(_worker_paths(root, campaign_id, name)["lock"], {}) or {}).get("pid"),
+                root,
+                f"{campaign_id}_{name}",
+                "research_campaign.py" if name == "classical" else "quantum_research_campaign.py",
+            )
+            for name in ("classical", "quantum")
+        )
+        if not guardian_alive and not manager_alive and not worker_pids_alive and not child_locks_alive:
             final = state.get("status") if isinstance(state, dict) else "unknown"
             if final == "stopped":
                 print("Shutdown complete: all supervised processes have exited.")

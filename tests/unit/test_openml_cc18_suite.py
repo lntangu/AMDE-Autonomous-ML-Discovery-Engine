@@ -9,15 +9,20 @@ Verifies:
 
 from __future__ import annotations
 
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 import numpy as np
 import pandas as pd
+from sklearn.datasets import make_classification
 
 from scripts.run_openml_cc18_suite import (
     OPENML_CC18_DATASET_IDS,
     get_openml_cc18_dataset_ids,
+    load_cached_openml_dataset,
     append_master_result,
     read_completed_runs,
     run_benchmark_suite,
@@ -28,6 +33,31 @@ from scripts.generate_paper_artifacts import (
     generate_synthetic_demo_records,
     plot_convergence_curve,
 )
+
+
+def _write_synthetic_openml_cache(cache_dir: Path, data_id: int = 31) -> Path:
+    """Create a deterministic offline cache fixture for OpenML-CC18 unit tests."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    X, y = make_classification(
+        n_samples=200,
+        n_features=12,
+        n_informative=8,
+        n_redundant=2,
+        random_state=data_id,
+    )
+    cols = [f"f_{i}" for i in range(X.shape[1])]
+    df = pd.DataFrame(X, columns=cols)
+    df["class"] = y.astype(int)
+    df.to_csv(cache_dir / f"dataset_{data_id}.csv", index=False)
+    try:
+        df.to_parquet(cache_dir / f"dataset_{data_id}.parquet", index=False)
+    except ImportError:
+        pass
+    (cache_dir / f"dataset_{data_id}_meta.json").write_text(
+        json.dumps({"target_name": "class", "dataset_name": "credit-g-synthetic-fixture"}, indent=2),
+        encoding="utf-8",
+    )
+    return cache_dir
 
 
 class OpenMLCC18SuiteTests(unittest.TestCase):
@@ -119,21 +149,26 @@ class OpenMLCC18SuiteTests(unittest.TestCase):
             self.assertGreater(p_png.stat().st_size, 1000)
 
     def test_parallel_suite_execution(self) -> None:
-        """Verifies parallel multiprocessing pool execution across workers."""
+        """Verifies parallel multiprocessing pool execution across workers using deterministic offline cache."""
         with tempfile.TemporaryDirectory() as tmp_dir:
-            csv_path = Path(tmp_dir) / "test_parallel_master.csv"
-            conv_path = Path(tmp_dir) / "test_convergence.csv"
-            run_benchmark_suite(
-                dataset_ids=[31],
-                methods=["amde"],
-                seeds=[42],
-                time_budget=3,
-                timeout_per_dataset=30,
-                n_workers=2,
-                output_csv=csv_path,
-                convergence_csv=conv_path,
-                resume=False,
-            )
+            tmp_path = Path(tmp_dir)
+            cache_dir = _write_synthetic_openml_cache(tmp_path / "openml_cache", data_id=31)
+            csv_path = tmp_path / "test_parallel_master.csv"
+            conv_path = tmp_path / "test_convergence.csv"
+            with patch.dict(os.environ, {"AMDE_OPENML_DISABLE_NETWORK": "1"}), \
+                 patch("sklearn.datasets.fetch_openml", side_effect=AssertionError("fetch_openml must not be called offline")):
+                run_benchmark_suite(
+                    dataset_ids=[31],
+                    methods=["amde"],
+                    seeds=[42],
+                    time_budget=3,
+                    timeout_per_dataset=30,
+                    n_workers=2,
+                    cache_dir=cache_dir,
+                    output_csv=csv_path,
+                    convergence_csv=conv_path,
+                    resume=False,
+                )
             self.assertTrue(csv_path.exists())
             df = pd.read_csv(csv_path)
             self.assertEqual(len(df), 1)
@@ -142,6 +177,42 @@ class OpenMLCC18SuiteTests(unittest.TestCase):
             self.assertEqual(row["method"], "amde")
             self.assertEqual(row["status"], "completed")
             self.assertGreater(row["test_accuracy"], 0.50)
+
+    def test_local_cache_loads_without_network(self) -> None:
+        """Verifies load_cached_openml_dataset reads local fixtures without calling fetch_openml."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cache_dir = _write_synthetic_openml_cache(Path(tmp_dir) / "openml_cache", data_id=31)
+            with patch.dict(os.environ, {"AMDE_OPENML_DISABLE_NETWORK": "1"}), \
+                 patch("sklearn.datasets.fetch_openml", side_effect=AssertionError("fetch_openml must not be called")):
+                X, y, name = load_cached_openml_dataset(31, cache_dir=cache_dir)
+            self.assertEqual(name, "credit-g-synthetic-fixture")
+            self.assertEqual(X.shape, (200, 12))
+            self.assertEqual(len(np.unique(y)), 2)
+
+    def test_missing_dataset_records_dataset_fetch_error(self) -> None:
+        """Verifies production dataset_fetch_error reporting remains intact when cache and network fail."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            empty_cache = tmp_path / "empty_cache"
+            empty_cache.mkdir()
+            csv_path = tmp_path / "test_err_master.csv"
+            conv_path = tmp_path / "test_err_conv.csv"
+            with patch("sklearn.datasets.fetch_openml", side_effect=ConnectionError("simulated offline")):
+                run_benchmark_suite(
+                    dataset_ids=[31],
+                    methods=["amde"],
+                    seeds=[42],
+                    time_budget=3,
+                    timeout_per_dataset=30,
+                    n_workers=1,
+                    cache_dir=empty_cache,
+                    output_csv=csv_path,
+                    convergence_csv=conv_path,
+                    resume=False,
+                )
+            df = pd.read_csv(csv_path)
+            self.assertEqual(len(df), 1)
+            self.assertEqual(df.iloc[0]["status"], "dataset_fetch_error")
 
 
 if __name__ == "__main__":
