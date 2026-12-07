@@ -15,6 +15,8 @@ from typing import Sequence
 from .. import __version__
 from .benchmarks import build_discovery_tasks
 from .engine import SE_QDM_Engine
+from .hardware import detect_hardware_capabilities
+from .planner import AdaptiveExecutionPlanner, WorkloadSpec
 from .ir import (
     BINARY_ELEMENTWISE_OPS,
     REDUCTION_UNARY_OPS,
@@ -55,7 +57,24 @@ def _build_parser() -> argparse.ArgumentParser:
     demo_p = sub.add_parser("demo", help="Run a bounded local SE-QDM discovery demo (budget 4..60).")
     demo_p.add_argument("--budget", type=int, default=12, help="Evaluation budget in [4, 60] (default: 12).")
     demo_p.add_argument("--seed", type=int, default=11, help="Deterministic RNG seed (default: 11).")
+    demo_p.add_argument(
+        "--profile",
+        choices=("auto", "low_resource", "balanced", "high_performance"),
+        default="auto",
+        help="Hardware execution profile (default: auto).",
+    )
     demo_p.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    hw_p = sub.add_parser("hardware", help="Inspect detected hardware tier, resource plan, and adaptive dispatch.")
+    hw_p.add_argument(
+        "--profile",
+        choices=("auto", "low_resource", "balanced", "high_performance"),
+        default="auto",
+        help="Execution profile to preview (default: auto).",
+    )
+    hw_p.add_argument("--dim", type=int, default=64, help="Sample vector dimension for dispatch preview.")
+    hw_p.add_argument("--batch", type=int, default=1, help="Sample candidate batch size for concurrency preview.")
+    hw_p.add_argument("--json", action="store_true", help="Emit JSON output.")
     return parser
 
 
@@ -125,24 +144,47 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not (4 <= int(args.budget) <= 60):
             parser.error("--budget must be between 4 and 60 for safe CLI demo execution")
         tasks = build_discovery_tasks()[:2]
-        res = SE_QDM_Engine(method_label="cli_demo").run(tasks, budget=int(args.budget), seed=int(args.seed))
+        res = SE_QDM_Engine(
+            method_label="cli_demo",
+            execution_profile=str(args.profile),
+        ).run(tasks, budget=int(args.budget), seed=int(args.seed))
         best = res["best_program"]
         payload = {
             "seed": int(args.seed),
             "budget": int(args.budget),
+            "profile": str(args.profile),
             "evals_consumed": int(res["evals_consumed"]),
             "best_fitness": round(float(res["best_fitness"]), 6),
             "best_lr": float(res["best_lr"]),
             "program_hash": best.structural_hash(),
             "program_pretty": best.describe(),
             "wall_time_s": res["wall_time_s"],
+            "execution_decision": res.get("execution_decision"),
+            "resource_plan": res.get("resource_plan"),
         }
         if args.json:
             print(json.dumps(payload, indent=2))
         else:
-            print(f"AMDE v6 Bounded Demo (seed={args.seed}, evals={payload['evals_consumed']}/{args.budget})")
+            print(f"AMDE v6 Bounded Demo (seed={args.seed}, evals={payload['evals_consumed']}/{args.budget}, profile={args.profile})")
             print(f"Fitness={payload['best_fitness']:.4f} lr={payload['best_lr']}")
             print(payload["program_pretty"])
+        return 0
+
+    if args.command == "hardware":
+        caps = detect_hardware_capabilities()
+        planner = AdaptiveExecutionPlanner(caps=caps, profile=str(args.profile))
+        decision = planner.plan(WorkloadSpec(dim=int(args.dim), steps=100, batch_size=int(args.batch)))
+        payload = {
+            "capabilities": caps.to_dict(),
+            "resource_plan": planner.resource_plan.to_dict(),
+            "execution_decision": decision.to_dict(),
+        }
+        if args.json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print(f"Hardware: {caps.cpu_model} ({caps.os_name}/{caps.arch}) | tier={caps.tier.value}")
+            print(f"Cores: effective={caps.effective_cpu_cores} (phys={caps.physical_cores}, log={caps.logical_cores}) | RAM={caps.effective_available_ram_mb:.0f}/{caps.effective_ram_mb:.0f} MiB")
+            print(f"Profile={planner.resource_plan.effective_profile.value} | workers={decision.workers} ({decision.parallel_mode}) | backend={decision.backend}")
         return 0
 
     return 2

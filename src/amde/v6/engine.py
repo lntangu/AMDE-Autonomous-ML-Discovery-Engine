@@ -25,7 +25,9 @@ from .operators import (
     polish_constants,
     random_program,
 )
+from .planner import AdaptiveExecutionPlanner, WorkloadSpec
 from .qd_archive import ArchiveEntry, BehavioralMAPElites, MotifLibrary, ScalarEliteArchive
+from .scheduler import ResourceOverrides, scoped_thread_limits
 
 
 def _rss_mb() -> float:
@@ -91,6 +93,8 @@ class SE_QDM_Engine:
         use_online_bandit: bool = True,
         policy: Optional[SearchPolicyGenome] = None,
         method_label: str = "AMDE_V6_Full",
+        execution_profile: str = "auto",
+        resource_overrides: Optional[ResourceOverrides] = None,
     ) -> None:
         self.use_egraph = use_egraph
         self.use_behavioral_dedup = use_behavioral_dedup
@@ -100,6 +104,8 @@ class SE_QDM_Engine:
         self.use_online_bandit = use_online_bandit
         self.policy = policy or SearchPolicyGenome.default()
         self.method_label = method_label
+        self.execution_profile = execution_profile
+        self.resource_overrides = resource_overrides
 
     def run(
         self,
@@ -108,6 +114,42 @@ class SE_QDM_Engine:
         budget: int = 200,
         seed: int = 42,
         memory: Optional[ResearchMemory] = None,
+    ) -> dict[str, Any]:
+        planner = AdaptiveExecutionPlanner(
+            profile=self.execution_profile,
+            overrides=self.resource_overrides,
+        )
+        max_dim = max((t.dim for t in tasks), default=10)
+        max_steps = max((t.steps for t in tasks), default=80)
+        decision = planner.plan(
+            WorkloadSpec(dim=max_dim, steps=max_steps, num_tasks=max(1, len(tasks)), num_lrs=4, batch_size=1)
+        )
+        eval_backend = (
+            self.resource_overrides.backend
+            if (self.resource_overrides is not None and self.resource_overrides.backend is not None)
+            else decision.backend
+        )
+        with scoped_thread_limits(planner.resource_plan.blas_threads):
+            result = self._run_impl(
+                tasks,
+                budget=budget,
+                seed=seed,
+                memory=memory,
+                eval_backend=eval_backend,
+            )
+        result["hardware_capabilities"] = planner.capabilities.to_dict()
+        result["resource_plan"] = planner.resource_plan.to_dict()
+        result["execution_decision"] = decision.to_dict()
+        return result
+
+    def _run_impl(
+        self,
+        tasks: Sequence[OptimizationTask],
+        *,
+        budget: int = 200,
+        seed: int = 42,
+        memory: Optional[ResearchMemory] = None,
+        eval_backend: Optional[str] = None,
     ) -> dict[str, Any]:
         t0 = time.monotonic()
         rng = random.Random(seed)
@@ -174,7 +216,7 @@ class SE_QDM_Engine:
             if e_hash in seen_egraph_hashes:
                 algebraic_dups += 1
                 continue
-            pr = probe.probe(cand)
+            pr = probe.probe(cand, backend=eval_backend)
             if not pr.valid:
                 probe_failures += 1
                 seen_egraph_hashes.add(e_hash)
@@ -190,7 +232,7 @@ class SE_QDM_Engine:
             if self.use_behavioral_dedup:
                 seen_behavioral_hashes.add(pr.behavioral_hash)
 
-            res = evaluate_program_on_tasks(cand, tasks)
+            res = evaluate_program_on_tasks(cand, tasks, backend=eval_backend)
             evals_consumed += 1
             _record_eval(cand, e_hash, pr.behavioral_hash, pr.descriptor, res, "init_random", ())
 
@@ -198,9 +240,9 @@ class SE_QDM_Engine:
         if best_program is None or best_eval is None:
             fallback_p = random_program(rng, name="fallback")
             best_program = fallback_p
-            best_eval = evaluate_program_on_tasks(fallback_p, tasks)
+            best_eval = evaluate_program_on_tasks(fallback_p, tasks, backend=eval_backend)
             evals_consumed += 1
-            pr = probe.probe(fallback_p)
+            pr = probe.probe(fallback_p, backend=eval_backend)
             _record_eval(
                 fallback_p,
                 fallback_p.structural_hash(),
@@ -272,7 +314,7 @@ class SE_QDM_Engine:
                     archive.update_curiosity(parent_entry.egraph_hash, -0.05)
                 continue
 
-            pr = probe.probe(cand)
+            pr = probe.probe(cand, backend=eval_backend)
             if not pr.valid:
                 probe_failures += 1
                 seen_egraph_hashes.add(e_hash)
@@ -293,7 +335,7 @@ class SE_QDM_Engine:
             if self.use_behavioral_dedup:
                 seen_behavioral_hashes.add(pr.behavioral_hash)
 
-            res = evaluate_program_on_tasks(cand, tasks)
+            res = evaluate_program_on_tasks(cand, tasks, backend=eval_backend)
             evals_consumed += 1
             inserted, improved_global = _record_eval(
                 cand, e_hash, pr.behavioral_hash, pr.descriptor, res, op_name, p_hashes
@@ -322,7 +364,7 @@ class SE_QDM_Engine:
                 p_budget = min(self.policy.polish_max_evals, budget - evals_consumed)
                 polished_prog, polished_res, polish_used = polish_constants(
                     cand,
-                    lambda p_: evaluate_program_on_tasks(p_, tasks),
+                    lambda p_: evaluate_program_on_tasks(p_, tasks, backend=eval_backend),
                     rng,
                     current_eval=res,
                     max_evals=p_budget,
@@ -333,7 +375,7 @@ class SE_QDM_Engine:
                         polished_prog, p_eh = canonicalize_program(polished_prog)
                     else:
                         p_eh = polished_prog.structural_hash()
-                    p_pr = probe.probe(polished_prog)
+                    p_pr = probe.probe(polished_prog, backend=eval_backend)
                     if p_pr.valid:
                         seen_egraph_hashes.add(p_eh)
                         if self.use_behavioral_dedup:

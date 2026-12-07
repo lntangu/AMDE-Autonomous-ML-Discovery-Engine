@@ -464,8 +464,16 @@ def run_program_on_single_task(
     program: AlgIRProgram,
     task: OptimizationTask,
     lr: float,
+    *,
+    backend: Optional[str] = None,
+    compiled: Any = None,
 ) -> dict[str, Any]:
     """Runs program on one OptimizationTask and computes bounded progress metrics."""
+    if backend != "reference_ast" and compiled is None:
+        from .backends import compile_program
+
+        compiled = compile_program(program)
+
     x = task.init_x.copy()
     state = OptimizerState.zeros_like(x)
     srng = np.random.RandomState(task.seed + 17)
@@ -477,7 +485,7 @@ def run_program_on_single_task(
     losses: list[float] = [float(init_loss)]
     diverged = False
     try:
-        x, state, _ = step_program(program, state, init_grad, x, lr=lr)
+        x, state, _ = step_program(program, state, init_grad, x, lr=lr, backend=backend, compiled=compiled)
         for step_idx in range(1, task.steps):
             loss_val, grad_val = task.loss_and_grad(x, step_idx, srng)
             if not math.isfinite(loss_val) or not np.all(np.isfinite(grad_val)):
@@ -488,7 +496,7 @@ def run_program_on_single_task(
             if loss_val > max(100.0, init_loss * 50.0 + 25.0):
                 diverged = True
                 break
-            x, state, _ = step_program(program, state, grad_val, x, lr=lr)
+            x, state, _ = step_program(program, state, grad_val, x, lr=lr, backend=backend, compiled=compiled)
 
         if not diverged:
             final_loss, _ = task.loss_and_grad(x, task.steps, srng)
@@ -539,9 +547,27 @@ def evaluate_program_on_tasks(
     *,
     lr_grid: Sequence[float] = (0.003, 0.01, 0.03, 0.1),
     fixed_lr: Optional[float] = None,
+    backend: Optional[str] = None,
+    planner: Any = None,
 ) -> dict[str, Any]:
     """Evaluates program across tasks, selecting best lr unless fixed_lr is frozen."""
     lrs = [float(fixed_lr)] if fixed_lr is not None else [float(v) for v in lr_grid]
+    compiled = None
+    if backend != "reference_ast":
+        from .backends import compile_program
+
+        compiled = compile_program(program)
+
+    chosen_backend = backend
+    if chosen_backend is None and planner is not None and tasks:
+        from .planner import WorkloadSpec
+
+        max_dim = max(t.dim for t in tasks)
+        max_steps = max(t.steps for t in tasks)
+        chosen_backend = planner.plan(
+            WorkloadSpec(dim=max_dim, steps=max_steps, num_tasks=len(tasks), num_lrs=len(lrs))
+        ).backend
+
     best_fitness = -1.0
     best_lr = lrs[0]
     best_details: dict[str, dict[str, Any]] = {}
@@ -552,7 +578,13 @@ def evaluate_program_on_tasks(
         scores: list[float] = []
         div_count = 0
         for task in tasks:
-            res = run_program_on_single_task(program, task, lr=lr)
+            res = run_program_on_single_task(
+                program,
+                task,
+                lr=lr,
+                backend=chosen_backend,
+                compiled=compiled,
+            )
             per_task[task.task_id] = res
             scores.append(float(res["score"]))
             if res["diverged"]:
@@ -574,3 +606,85 @@ def evaluate_program_on_tasks(
         "diverged_all": not any_non_divergent,
         "per_task": best_details,
     }
+
+
+_WORKER_SUITE_CACHE: dict[str, list[OptimizationTask]] = {}
+
+
+def _eval_program_on_named_suite(args: tuple[AlgIRProgram, str, tuple[float, ...], Optional[float], str]) -> dict[str, Any]:
+    """Top-level pickleable worker evaluating one candidate on a named task suite."""
+    import os
+
+    prog, suite_name, lr_grid, fixed_lr, backend = args
+    for env_var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+        os.environ.setdefault(env_var, "1")
+    tasks = _WORKER_SUITE_CACHE.get(suite_name)
+    if tasks is None:
+        if suite_name == "discovery":
+            tasks = build_discovery_tasks()
+        elif suite_name == "validation":
+            tasks = build_validation_tasks()
+        else:
+            raise ValueError(f"Unsupported pickleable suite_name: {suite_name!r}")
+        _WORKER_SUITE_CACHE[suite_name] = tasks
+    return evaluate_program_on_tasks(
+        prog,
+        tasks,
+        lr_grid=lr_grid,
+        fixed_lr=fixed_lr,
+        backend=backend,
+    )
+
+
+def evaluate_programs_batch(
+    programs: Sequence[AlgIRProgram],
+    tasks: Sequence[OptimizationTask],
+    *,
+    planner: Any = None,
+    lr_grid: Sequence[float] = (0.003, 0.01, 0.03, 0.1),
+    fixed_lr: Optional[float] = None,
+    backend_override: Optional[str] = None,
+    task_suite_name: Optional[str] = None,
+) -> dict[str, Any]:
+    """Evaluate a batch of candidate programs using hardware-adaptive sequential or multiprocess dispatch."""
+    if not programs:
+        return {"results": [], "decision": None}
+
+    from concurrent.futures import ProcessPoolExecutor
+    from .planner import AdaptiveExecutionPlanner, WorkloadSpec
+    from .scheduler import scoped_thread_limits
+
+    active_planner = planner if planner is not None else AdaptiveExecutionPlanner()
+    max_dim = max((t.dim for t in tasks), default=10)
+    max_steps = max((t.steps for t in tasks), default=60)
+    lrs = (float(fixed_lr),) if fixed_lr is not None else tuple(float(v) for v in lr_grid)
+    pickleable = task_suite_name in ("discovery", "validation")
+    decision = active_planner.plan(
+        WorkloadSpec(
+            dim=max_dim,
+            steps=max_steps,
+            num_tasks=max(1, len(tasks)),
+            num_lrs=len(lrs),
+            batch_size=len(programs),
+            tasks_pickleable=pickleable,
+        )
+    )
+    chosen_backend = backend_override if backend_override is not None else decision.backend
+
+    with scoped_thread_limits(decision.blas_threads):
+        if decision.parallel_mode == "processes" and decision.workers > 1 and pickleable and task_suite_name is not None:
+            payloads = [(prog, task_suite_name, lrs, fixed_lr, chosen_backend) for prog in programs]
+            with ProcessPoolExecutor(max_workers=decision.workers) as pool:
+                results = list(pool.map(_eval_program_on_named_suite, payloads))
+        else:
+            results = [
+                evaluate_program_on_tasks(
+                    prog,
+                    tasks,
+                    lr_grid=lrs,
+                    fixed_lr=fixed_lr,
+                    backend=chosen_backend,
+                )
+                for prog in programs
+            ]
+    return {"results": results, "decision": decision.to_dict()}

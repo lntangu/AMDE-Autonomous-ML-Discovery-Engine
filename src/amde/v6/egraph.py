@@ -432,7 +432,12 @@ class BehavioralProbe:
             else np.array([1.0], dtype=np.float64)
         )
 
-    def probe(self, program: AlgIRProgram) -> ProbeResult:
+    def probe(self, program: AlgIRProgram, *, backend: Optional[str] = None) -> ProbeResult:
+        compiled = None
+        if backend != "reference_ast":
+            from .backends import compile_program
+
+            compiled = compile_program(program)
         signatures: list[str] = []
         deltas_small: list[np.ndarray] = []
         deltas_large: list[np.ndarray] = []
@@ -449,7 +454,7 @@ class BehavioralProbe:
                 x = self.init_x.copy()
                 state = OptimizerState.zeros_like(x)
                 for step_i, g in enumerate(grads):
-                    x, state, delta = step_program(program, state, g, x, lr=0.03)
+                    x, state, delta = step_program(program, state, g, x, lr=0.03, backend=backend, compiled=compiled)
                     # Quantize log-magnitude signed delta for coarse numerical behavior hashing
                     mag = np.round(np.sign(delta) * np.log1p(np.abs(delta)), 3)
                     signatures.append(f"{label}:{step_i}:{mag.tolist()}")
@@ -479,7 +484,7 @@ class BehavioralProbe:
             # 1. Zero-gradient stationarity check at origin state: delta(0, 0, 0, 0) must be ~0
             x_zero = np.zeros(self.dim, dtype=np.float64)
             st_zero = OptimizerState.zeros_like(x_zero)
-            _, _, d_zero = step_program(program, st_zero, x_zero, x_zero, lr=0.03)
+            _, _, d_zero = step_program(program, st_zero, x_zero, x_zero, lr=0.03, backend=backend, compiled=compiled)
             if float(np.max(np.abs(d_zero))) > 1e-3:
                 return ProbeResult(
                     valid=False,
@@ -490,13 +495,13 @@ class BehavioralProbe:
 
             # 2. Two-step symmetric gradient descent alignment check (+g vs -g)
             xp, stp = x_zero.copy(), OptimizerState.zeros_like(x_zero)
-            xp, stp, dp1 = step_program(program, stp, self.sym_grad, xp, lr=0.03)
-            _, _, dp2 = step_program(program, stp, self.sym_grad, xp, lr=0.03)
+            xp, stp, dp1 = step_program(program, stp, self.sym_grad, xp, lr=0.03, backend=backend, compiled=compiled)
+            _, _, dp2 = step_program(program, stp, self.sym_grad, xp, lr=0.03, backend=backend, compiled=compiled)
             dp_sum = dp1 + dp2
 
             xn, stn = x_zero.copy(), OptimizerState.zeros_like(x_zero)
-            xn, stn, dn1 = step_program(program, stn, -self.sym_grad, xn, lr=0.03)
-            _, _, dn2 = step_program(program, stn, -self.sym_grad, xn, lr=0.03)
+            xn, stn, dn1 = step_program(program, stn, -self.sym_grad, xn, lr=0.03, backend=backend, compiled=compiled)
+            _, _, dn2 = step_program(program, stn, -self.sym_grad, xn, lr=0.03, backend=backend, compiled=compiled)
             dn_sum = dn1 + dn2
 
             norm_g = float(np.linalg.norm(self.sym_grad))

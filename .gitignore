@@ -22,6 +22,11 @@ build/
 dist/
 .ruff_cache/
 *.egg-info/
+src/amde/v6/_algir_native*.so
+src/amde/v6/_algir_native*.pyd
+src/amde/v6/_native/_algir_core*.so
+src/amde/v6/_native/_algir_core*.dll
+src/amde/v6/_native/_algir_core*.dylib
 amde_colab_demo_summary.csv
 amde_colab_evidence.json
 amde_colab_evidence.sha256

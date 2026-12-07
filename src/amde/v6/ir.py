@@ -415,14 +415,51 @@ class OptimizerState:
         )
 
 
+_DEFAULT_PLANNER: Any = None
+
+
+def _default_adaptive_backend(dim: int) -> tuple[str, tuple[str, ...]]:
+    global _DEFAULT_PLANNER
+    if _DEFAULT_PLANNER is None:
+        from .planner import AdaptiveExecutionPlanner
+
+        _DEFAULT_PLANNER = AdaptiveExecutionPlanner()
+    from .planner import WorkloadSpec
+
+    decision = _DEFAULT_PLANNER.plan(WorkloadSpec(dim=max(1, dim), steps=1))
+    return decision.backend, decision.fallback_chain
+
+
 def step_program(
     program: AlgIRProgram,
     state: OptimizerState,
     g: np.ndarray,
     x: np.ndarray,
     lr: float,
+    *,
+    backend: Optional[str] = None,
+    compiled: Any = None,
 ) -> tuple[np.ndarray, OptimizerState, np.ndarray]:
     """Executes one stateful step of an AlgIRProgram on vector parameters x and gradients g."""
+    if backend != "reference_ast":
+        from .backends import execute_step
+
+        if backend is None or backend == "auto":
+            chosen, fb = _default_adaptive_backend(int(np.asarray(x).size))
+        else:
+            chosen = backend
+            fb = ("native_c", "compiled_numpy", "pure_python")
+        return execute_step(
+            program,
+            state,
+            g,
+            x,
+            lr,
+            backend=chosen,
+            compiled=compiled,
+            fallback_chain=fb,
+        )
+
     g_arr = np.asarray(g, dtype=np.float64)
     x_arr = np.asarray(x, dtype=np.float64)
     _ensure_finite_array(g_arr, "grad_input")
