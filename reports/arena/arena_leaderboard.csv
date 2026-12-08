@@ -1,0 +1,23 @@
+championship,completion_rate,elo_secondary,entrant_id,failures,mean_rank,median_rank,n_units,pairwise_win_rate,pairwise_wlt,run_id,tier,total_runs
+automl,1.0,1580.7,mlp_sklearn_model,0,2.7,2.5,5,0.7571,"[26, 8, 1]",smoke_automl_v1,SMOKE_NON_OFFICIAL,10
+automl,1.0,1586.9,lightgbm_model,0,3.0,3.0,5,0.7143,"[25, 10, 0]",smoke_automl_v1,SMOKE_NON_OFFICIAL,10
+automl,1.0,1571.8,hist_gbdt_model,0,3.4,4.0,5,0.6571,"[23, 12, 0]",smoke_automl_v1,SMOKE_NON_OFFICIAL,10
+automl,1.0,1569.7,catboost_model,0,3.6,3.0,5,0.6286,"[22, 13, 0]",smoke_automl_v1,SMOKE_NON_OFFICIAL,10
+automl,1.0,1487.1,xgboost_model,0,4.6,4.0,5,0.4857,"[17, 18, 0]",smoke_automl_v1,SMOKE_NON_OFFICIAL,10
+automl,1.0,1494.5,random_forest_model,0,4.7,5.0,5,0.4714,"[16, 18, 1]",smoke_automl_v1,SMOKE_NON_OFFICIAL,10
+automl,0.8,1372.9,amde_v5_classifier,2,6.4,7.0,5,0.2286,"[8, 27, 0]",smoke_automl_v1,SMOKE_NON_OFFICIAL,10
+automl,1.0,1336.4,flaml_automl,0,7.6,8.0,5,0.0571,"[2, 33, 0]",smoke_automl_v1,SMOKE_NON_OFFICIAL,10
+discovery,1.0,1514.0,amde_v6_full,0,3.0,3.0,2,0.6,"[2, 0, 8]",smoke_discovery_v1,SMOKE_NON_OFFICIAL,2
+discovery,1.0,1513.7,amde_v6_no_motifs,0,3.0,3.0,2,0.6,"[2, 0, 8]",smoke_discovery_v1,SMOKE_NON_OFFICIAL,2
+discovery,1.0,1514.9,random_search_discovery,0,3.0,3.0,2,0.6,"[2, 0, 8]",smoke_discovery_v1,SMOKE_NON_OFFICIAL,2
+discovery,1.0,1514.6,regularized_evolution_discovery,0,3.0,3.0,2,0.6,"[2, 0, 8]",smoke_discovery_v1,SMOKE_NON_OFFICIAL,2
+discovery,1.0,1514.3,standard_gp_discovery,0,3.0,3.0,2,0.6,"[2, 0, 8]",smoke_discovery_v1,SMOKE_NON_OFFICIAL,2
+discovery,1.0,1428.6,optuna_tpe_discovery,0,6.0,6.0,2,0.0,"[0, 10, 0]",smoke_discovery_v1,SMOKE_NON_OFFICIAL,2
+novelty,1.0,1583.9,baseline_adam,0,2.75,2.5,4,0.75,"[19, 5, 4]",smoke_novelty_v1,SMOKE_NON_OFFICIAL,4
+novelty,1.0,1585.7,cand_rediscovered_adam_v1,0,2.75,2.5,4,0.75,"[19, 5, 4]",smoke_novelty_v1,SMOKE_NON_OFFICIAL,4
+novelty,1.0,1592.4,cand_softsign_tanh_v1,0,2.75,2.5,4,0.75,"[21, 7, 0]",smoke_novelty_v1,SMOKE_NON_OFFICIAL,4
+novelty,1.0,1525.7,baseline_adamw,0,3.75,4.0,4,0.6071,"[17, 11, 0]",smoke_novelty_v1,SMOKE_NON_OFFICIAL,4
+novelty,1.0,1475.5,baseline_lion,0,4.75,4.5,4,0.4643,"[13, 15, 0]",smoke_novelty_v1,SMOKE_NON_OFFICIAL,4
+novelty,1.0,1491.8,baseline_momentum,0,4.75,5.0,4,0.4643,"[12, 14, 2]",smoke_novelty_v1,SMOKE_NON_OFFICIAL,4
+novelty,1.0,1400.0,cand_sign_momentum_param_v1,0,6.75,7.0,4,0.1786,"[4, 22, 2]",smoke_novelty_v1,SMOKE_NON_OFFICIAL,4
+novelty,1.0,1345.0,baseline_sgd,0,7.75,8.0,4,0.0357,"[0, 26, 2]",smoke_novelty_v1,SMOKE_NON_OFFICIAL,4

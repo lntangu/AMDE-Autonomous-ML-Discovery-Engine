@@ -1,0 +1,20 @@
+schema_version: "1.0.0"
+entrant_id: my_discovery_engine
+entrant_name: My Discovery Engine
+championship: discovery
+category: discovery_system
+discovery_category: model_free_non_llm
+source_repository: https://github.com/example/my-discovery-repo
+version: "0.1.0"
+commit_sha: "0000000000000000000000000000000000000000"
+license: MIT
+compute_requirements:
+  cpu_cores: 2
+  ram_mb: 2048
+  gpu_required: false
+dependencies:
+  - "numpy>=1.26"
+external_api_disclosure:
+  uses_external_api: false
+reproduction_instructions: "amde-arena run discovery --suite smoke --seeds 11 23"
+known_limitations: "Document search-budget constraints, LLM rate limits if any, and supported IR targets."

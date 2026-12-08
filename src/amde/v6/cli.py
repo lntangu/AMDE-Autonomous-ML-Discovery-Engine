@@ -19,6 +19,7 @@ from .hardware import detect_hardware_capabilities
 from .planner import AdaptiveExecutionPlanner, WorkloadSpec
 from .ir import (
     BINARY_ELEMENTWISE_OPS,
+    REDUCTION_BINARY_OPS,
     REDUCTION_UNARY_OPS,
     TERNARY_OPS,
     UNARY_ELEMENTWISE_OPS,
@@ -88,10 +89,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             "status": "public_beta_experimental",
             "discovery_engine": "SE-QDM (Saturation-Guided E-Graph + Behavioral MAP-Elites + Motifs)",
             "algir_ops": {
-                "unary_elementwise": list(UNARY_ELEMENTWISE_OPS),
-                "reduction_unary": list(REDUCTION_UNARY_OPS),
-                "binary_elementwise": list(BINARY_ELEMENTWISE_OPS),
-                "ternary": list(TERNARY_OPS),
+                "unary_elementwise": sorted(UNARY_ELEMENTWISE_OPS),
+                "reduction_unary": sorted(REDUCTION_UNARY_OPS),
+                "reduction_binary": sorted(REDUCTION_BINARY_OPS),
+                "binary_elementwise": sorted(BINARY_ELEMENTWISE_OPS),
+                "ternary": sorted(TERNARY_OPS),
             },
             "security_model": "Local typed AST interpreter + bounded resource subprocess sandbox; zero remote code execution.",
         }

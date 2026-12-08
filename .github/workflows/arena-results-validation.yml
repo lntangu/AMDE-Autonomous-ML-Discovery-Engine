@@ -1,0 +1,49 @@
+name: AMDE Arena Results Verification
+
+on:
+  pull_request:
+    paths:
+      - "results/arena/**"
+      - "src/amde/arena/artifacts/**"
+      - ".github/workflows/arena-results-validation.yml"
+  push:
+    branches:
+      - "research/amde-championship-arena"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-arena-bundles:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install AMDE without external dependencies
+        run: |
+          python -m pip install --no-deps -e .
+          python -m pip install numpy scipy scikit-learn pyyaml
+      - name: Verify all tracked run bundles under results/arena
+        run: |
+          python -c "
+          import json, pathlib, sys
+          from amde.arena.artifacts.verifier import verify_run_bundle
+          root = pathlib.Path('results/arena')
+          checked = 0
+          for bucket in ('official', 'community', 'reference'):
+              bdir = root / bucket
+              if not bdir.is_dir():
+                  continue
+              for run_dir in sorted(bdir.iterdir()):
+                  if not run_dir.is_dir() or not (run_dir / 'manifest.json').is_file():
+                      continue
+                  rep = verify_run_bundle(run_dir)
+                  checked += 1
+                  print(bucket, run_dir.name, rep.passed, rep.officiality, rep.errors)
+                  if not rep.passed:
+                      sys.exit(1)
+          print('Verified bundles:', checked)
+          "

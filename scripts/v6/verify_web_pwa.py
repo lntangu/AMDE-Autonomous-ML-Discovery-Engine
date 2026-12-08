@@ -45,6 +45,7 @@ def main() -> int:
                 "/icons/icon-192.png",
                 "/icons/icon-512.png",
                 "/data/research_results.json",
+                "/data/arena_leaderboard.json",
             ]
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             fetched: dict[str, bytes] = {}
@@ -63,6 +64,10 @@ def main() -> int:
             )
             data = json.loads(
                 fetched["/data/research_results.json"].decode("utf-8"),
+                parse_constant=_reject_nonfinite_json,
+            )
+            arena_data = json.loads(
+                fetched["/data/arena_leaderboard.json"].decode("utf-8"),
                 parse_constant=_reject_nonfinite_json,
             )
 
@@ -89,6 +94,7 @@ def main() -> int:
                 'id="overview"',
                 'id="dashboard"',
                 'id="experiments"',
+                'id="arena"',
                 'id="sample-explorer"',
                 'id="install"',
                 'id="devices"',
@@ -117,6 +123,10 @@ def main() -> int:
             assert len(data["experiment2"]["baselines_ood"]) == 9
             assert data["experiment3"]["meta_gate_status"] == "REJECTED_ROLLBACK"
             assert data["data_provenance"]["ledger_verified"] is True
+            for champ in ("automl", "discovery", "novelty"):
+                sec = arena_data["official_championships"][champ]
+                if sec["official_run_count"] == 0:
+                    assert sec["status"] == "NO OFFICIAL CHAMPIONSHIP RESULTS YET", (champ, sec["status"])
 
             print(
                 f"WEB_PWA_VERIFY PASS: {len(routes)} routes HTTP 200, "

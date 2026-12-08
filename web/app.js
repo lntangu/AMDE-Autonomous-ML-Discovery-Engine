@@ -249,6 +249,99 @@
     }
   }
 
+  function renderArenaLeaderboard(lb) {
+    const statusEl = document.getElementById("arena-status");
+    const gridEl = document.getElementById("arena-official-grid");
+    const smokeBody = document.getElementById("arena-smoke-tbody");
+    const entEl = document.getElementById("arena-entrants-summary");
+
+    if (statusEl) {
+      const audit = lb.verification_audit || {};
+      statusEl.textContent =
+        "Protocol " + (lb.protocol_version || "1.0.0") +
+        " · Verified bundles: " + (audit.verified_count || 0) +
+        " · Rejected bundles: " + (audit.rejected_count || 0) +
+        " · " + (lb.official_notice || "");
+    }
+
+    if (gridEl && lb.official_championships) {
+      const titles = {
+        automl: "01. AutoML Championship",
+        discovery: "02. Discovery Championship",
+        novelty: "03. Novelty & Generalization"
+      };
+      gridEl.replaceChildren();
+      ["automl", "discovery", "novelty"].forEach(function (key) {
+        const sec = lb.official_championships[key] || {};
+        const card = document.createElement("article");
+        card.className = "card";
+        const h3 = document.createElement("h3");
+        h3.textContent = titles[key] || key;
+        const badges = document.createElement("div");
+        badges.className = "badges";
+        const badge = document.createElement("span");
+        const count = Number(sec.official_run_count || 0);
+        badge.className = count > 0 ? "badge badge-ok" : "badge badge-warn";
+        badge.textContent = sec.status || "NO OFFICIAL CHAMPIONSHIP RESULTS YET";
+        badges.appendChild(badge);
+        const note = document.createElement("p");
+        note.className = "muted";
+        note.textContent = sec.note || ("Official verified runs: " + count);
+        card.append(h3, badges, note);
+        gridEl.appendChild(card);
+      });
+    }
+
+    if (smokeBody && lb.unofficial_community_runs) {
+      smokeBody.replaceChildren();
+      let rowCount = 0;
+      ["automl", "discovery", "novelty"].forEach(function (champ) {
+        const runs = lb.unofficial_community_runs[champ] || [];
+        runs.forEach(function (run) {
+          const standings = run.standings_overall || [];
+          const top = standings.length ? standings[0] : null;
+          const topText = top
+            ? top.entrant_id + " (mean_rank=" + top.mean_rank + ")"
+            : "—";
+          smokeBody.appendChild(
+            makeRow([
+              champ,
+              run.run_id || "",
+              run.officiality || "SMOKE_NON_OFFICIAL",
+              (run.suite || "smoke") + (run.track_scope ? " / " + run.track_scope : ""),
+              JSON.stringify(run.seeds || []),
+              topText
+            ])
+          );
+          rowCount += 1;
+        });
+      });
+      if (rowCount === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.className = "muted";
+        td.textContent = "No non-official smoke bundles indexed yet.";
+        tr.appendChild(td);
+        smokeBody.appendChild(tr);
+      }
+    }
+
+    if (entEl && Array.isArray(lb.entrants_inventory)) {
+      const counts = {};
+      lb.entrants_inventory.forEach(function (e) {
+        const st = e.status || "UNKNOWN";
+        counts[st] = (counts[st] || 0) + 1;
+      });
+      const summaryParts = Object.keys(counts).sort().map(function (k) {
+        return k + ": " + counts[k];
+      });
+      entEl.textContent =
+        "Total registered entrants: " + lb.entrants_inventory.length +
+        " (" + summaryParts.join(" · ") + "). Run `amde-arena entrants list --json` for host-specific details.";
+    }
+  }
+
   fetch("./data/research_results.json")
     .then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -259,6 +352,19 @@
       const statusEl = document.getElementById("data-status");
       if (statusEl) {
         statusEl.textContent = "Failed to load static research artifact JSON (" + err.message + ").";
+      }
+    });
+
+  fetch("./data/arena_leaderboard.json")
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(renderArenaLeaderboard)
+    .catch(function (err) {
+      const arenaEl = document.getElementById("arena-status");
+      if (arenaEl) {
+        arenaEl.textContent = "Failed to load Championship Arena JSON (" + err.message + ").";
       }
     });
 })();

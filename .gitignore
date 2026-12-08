@@ -34,6 +34,9 @@ data/openml_cc18_cache/
 results/*
 !results/domination_benchmark_results.csv
 !results/domination_convergence_history.csv
+!results/arena/
+!results/arena/**
+!results/arena/**/evaluation.log
 *.zip
 !archive/amde_v4_legacy_archive.zip
 github-recovery-codes.txt

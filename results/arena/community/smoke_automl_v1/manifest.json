@@ -1,0 +1,48 @@
+{
+  "artifact_checksums": {
+    "evaluation.log": "c41766bc45c4fdec7bc89d89b088bf0513ddb0dff26d3cfe17b7592daffe5bab",
+    "hardware.json": "9aa65d38daea37106285cea127ea8b8ffc09113f8a5fbbe251a8b345b95ebac8",
+    "results.csv": "0848709f9920ce4ea70929f36b15145b4f44f45661f05de25b933a9bc2a41e54",
+    "results.json": "7b191aa99fe8b1365bd7afc212feffa1a70b521ce4e6692bd29d5157d5c34045"
+  },
+  "budget_protocol": "evaluation_budget",
+  "championship": "automl",
+  "dependency_versions": {
+    "amde-automl": "6.0.0b1",
+    "catboost": "1.2.10",
+    "flaml": "2.8.0",
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.4",
+    "openml": "0.15.1",
+    "optuna": "5.0.0",
+    "pandas": "3.1.0",
+    "psutil": "7.2.2",
+    "python": "3.14.4",
+    "pyyaml": "6.0.3",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "torch": "2.14.1+cpu",
+    "xgboost": "2.1.4"
+  },
+  "entrants": [
+    "amde_v5_classifier",
+    "flaml_automl",
+    "lightgbm_model",
+    "xgboost_model",
+    "catboost_model",
+    "random_forest_model",
+    "hist_gbdt_model",
+    "mlp_sklearn_model"
+  ],
+  "hardware_track": "cpu_only",
+  "officiality": "SMOKE_NON_OFFICIAL",
+  "protocol_version": "1.0.0",
+  "result_hash": "20e2369e0e7415fc57a6ebcc39e6bd7c1d336d3836067897b10863fe97cf88b5",
+  "run_id": "smoke_automl_v1",
+  "seeds": [
+    11,
+    23
+  ],
+  "suite": "smoke",
+  "track_scope": "all"
+}

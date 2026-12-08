@@ -1,4 +1,4 @@
-const CACHE_NAME = "amde-v6-beta-v2";
+const CACHE_NAME = "amde-v6-beta-v3";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -9,7 +9,8 @@ const SHELL_ASSETS = [
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./data/research_results.json"
+  "./data/research_results.json",
+  "./data/arena_leaderboard.json"
 ];
 
 self.addEventListener("install", (event) => {

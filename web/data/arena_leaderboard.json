@@ -1,0 +1,3428 @@
+{
+  "championship_filter": "all",
+  "entrants_inventory": [
+    {
+      "audit_date": "2026-12-08",
+      "category": "complete_automl_system",
+      "championship": "automl",
+      "detail": "Built into local AMDE repository.",
+      "discovery_category": null,
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "installed_version": "6.0.0b1",
+      "license": "MIT",
+      "notes": "Production AMDE4Engine + DynamicStackingEnsemble baseline.",
+      "source_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "complete_automl_system",
+      "championship": "automl",
+      "detail": "Package `flaml==2.8.0` installed but failed import: OSError: libgomp.so.1: cannot open shared object file: No such file or directory",
+      "discovery_category": null,
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "installed_version": "2.8.0",
+      "license": "MIT",
+      "notes": "Microsoft FLAML cost-frugal hyperparameter & estimator AutoML.",
+      "source_url": "https://github.com/microsoft/FLAML",
+      "status": "INCOMPATIBLE",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "complete_automl_system",
+      "championship": "automl",
+      "detail": "Optional package `autogluon.tabular` is not installed in this environment.",
+      "discovery_category": null,
+      "display_name": "AutoGluon Tabular",
+      "entrant_id": "autogluon_tabular",
+      "installed_version": null,
+      "license": "Apache-2.0",
+      "notes": "Multi-layer stacking + bagging AutoML (1.4.0-1.6.x series; install separately in compatible venv).",
+      "source_url": "https://github.com/autogluon/autogluon",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": true
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "complete_automl_system",
+      "championship": "automl",
+      "detail": "Optional package `autosklearn` is not installed in this environment.",
+      "discovery_category": null,
+      "display_name": "auto-sklearn",
+      "entrant_id": "auto_sklearn",
+      "installed_version": null,
+      "license": "BSD-3-Clause",
+      "notes": "Linux-only legacy Bayesian meta-learning AutoML; typically requires Python <= 3.10/3.11 + SWIG.",
+      "source_url": "https://github.com/automl/auto-sklearn",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "complete_automl_system",
+      "championship": "automl",
+      "detail": "Optional package `h2o` not installed.",
+      "discovery_category": null,
+      "display_name": "H2O AutoML",
+      "entrant_id": "h2o_automl",
+      "installed_version": null,
+      "license": "Apache-2.0",
+      "notes": "JVM-backed distributed AutoML.",
+      "source_url": "https://github.com/h2oai/h2o-3",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "complete_automl_system",
+      "championship": "automl",
+      "detail": "Optional package `tpot` is not installed in this environment.",
+      "discovery_category": null,
+      "display_name": "TPOT",
+      "entrant_id": "tpot_automl",
+      "installed_version": null,
+      "license": "LGPL-3.0",
+      "notes": "Genetic programming scikit-learn pipeline optimizer.",
+      "source_url": "https://github.com/EpistasisLab/tpot",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Package `lightgbm==4.7.0` installed but failed import: OSError: libgomp.so.1: cannot open shared object file: No such file or directory",
+      "discovery_category": null,
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "installed_version": "4.7.0",
+      "license": "MIT",
+      "notes": "Single tuned/default GBDT model track (never mixed with full AutoML systems).",
+      "source_url": "https://github.com/microsoft/LightGBM",
+      "status": "INCOMPATIBLE",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Import verified locally (`xgboost==2.1.4`).",
+      "discovery_category": null,
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "installed_version": "2.1.4",
+      "license": "Apache-2.0",
+      "notes": "Single tuned/default XGBoost hist model track.",
+      "source_url": "https://github.com/dmlc/xgboost",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": true
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Import verified locally (`catboost==1.2.10`).",
+      "discovery_category": null,
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "installed_version": "1.2.10",
+      "license": "Apache-2.0",
+      "notes": "Single tuned/default oblivious-tree CatBoost track.",
+      "source_url": "https://github.com/catboost/catboost",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": true
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Package `scikit-learn==1.9.1` installed but failed import: ModuleNotFoundError: No module named 'scikit_learn'",
+      "discovery_category": null,
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "installed_version": "1.9.1",
+      "license": "BSD-3-Clause",
+      "notes": "",
+      "source_url": "https://github.com/scikit-learn/scikit-learn",
+      "status": "INCOMPATIBLE",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Package `scikit-learn==1.9.1` installed but failed import: ModuleNotFoundError: No module named 'scikit_learn'",
+      "discovery_category": null,
+      "display_name": "Extra Trees (scikit-learn)",
+      "entrant_id": "extra_trees_model",
+      "installed_version": "1.9.1",
+      "license": "BSD-3-Clause",
+      "notes": "",
+      "source_url": "https://github.com/scikit-learn/scikit-learn",
+      "status": "INCOMPATIBLE",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Package `scikit-learn==1.9.1` installed but failed import: ModuleNotFoundError: No module named 'scikit_learn'",
+      "discovery_category": null,
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "installed_version": "1.9.1",
+      "license": "BSD-3-Clause",
+      "notes": "",
+      "source_url": "https://github.com/scikit-learn/scikit-learn",
+      "status": "INCOMPATIBLE",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Package `scikit-learn==1.9.1` installed but failed import: ModuleNotFoundError: No module named 'scikit_learn'",
+      "discovery_category": null,
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "installed_version": "1.9.1",
+      "license": "BSD-3-Clause",
+      "notes": "",
+      "source_url": "https://github.com/scikit-learn/scikit-learn",
+      "status": "INCOMPATIBLE",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Optional package `tabm` is not installed in this environment.",
+      "discovery_category": null,
+      "display_name": "TabM",
+      "entrant_id": "tabm_model",
+      "installed_version": null,
+      "license": "Apache-2.0",
+      "notes": "Parameter-efficient MLP ensemble.",
+      "source_url": "https://github.com/yandex-research/tabm",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": true
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "model_only",
+      "championship": "automl",
+      "detail": "Optional package `pytabkit` is not installed in this environment.",
+      "discovery_category": null,
+      "display_name": "RealMLP (PyTabKit)",
+      "entrant_id": "realmlp_pytabkit",
+      "installed_version": null,
+      "license": "Apache-2.0",
+      "notes": "Pre-tuned tabular MLP baseline.",
+      "source_url": "https://github.com/dholzmueller/pytabkit",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": true
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "tabular_foundation_model",
+      "championship": "automl",
+      "detail": "Optional package `tabpfn` is not installed in this environment.",
+      "discovery_category": null,
+      "display_name": "TabPFN",
+      "entrant_id": "tabpfn_fm",
+      "installed_version": null,
+      "license": "Apache-2.0 (code; Prior Labs weight license terms apply)",
+      "notes": "Pretrained prior-data fitted network; check model-weight license before redistribution.",
+      "source_url": "https://github.com/PriorLabs/TabPFN",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": true
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "tabular_foundation_model",
+      "championship": "automl",
+      "detail": "Optional package `tabicl` is not installed in this environment.",
+      "discovery_category": null,
+      "display_name": "TabICL",
+      "entrant_id": "tabicl_fm",
+      "installed_version": null,
+      "license": "BSD-3-Clause (verify repo checkpoint license)",
+      "notes": "In-context learning tabular foundation model.",
+      "source_url": "https://github.com/soda-inria/tabicl",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": true
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Built into local AMDE repository.",
+      "discovery_category": "model_free_non_llm",
+      "display_name": "AMDE v6 Full SE-QDM",
+      "entrant_id": "amde_v6_full",
+      "installed_version": "6.0.0b1",
+      "license": "MIT",
+      "notes": "",
+      "source_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Built into local AMDE repository.",
+      "discovery_category": "model_free_non_llm",
+      "display_name": "AMDE v6 Ablation (No Motifs)",
+      "entrant_id": "amde_v6_no_motifs",
+      "installed_version": "6.0.0b1",
+      "license": "MIT",
+      "notes": "",
+      "source_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Built into local AMDE repository.",
+      "discovery_category": "model_free_non_llm",
+      "display_name": "AMDE v6 Ablation (No E-Graph)",
+      "entrant_id": "amde_v6_no_egraph",
+      "installed_version": "6.0.0b1",
+      "license": "MIT",
+      "notes": "",
+      "source_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Built into local AMDE repository.",
+      "discovery_category": "model_free_non_llm",
+      "display_name": "AMDE v6 Ablation (No Behavioral Dedup)",
+      "entrant_id": "amde_v6_no_behavioral_dedup",
+      "installed_version": "6.0.0b1",
+      "license": "MIT",
+      "notes": "",
+      "source_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Built into local AMDE repository.",
+      "discovery_category": "model_free_non_llm",
+      "display_name": "Random Search (Equal Budget)",
+      "entrant_id": "random_search_discovery",
+      "installed_version": "6.0.0b1",
+      "license": "MIT",
+      "notes": "",
+      "source_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Built into local AMDE repository.",
+      "discovery_category": "model_free_non_llm",
+      "display_name": "Standard Genetic Programming",
+      "entrant_id": "standard_gp_discovery",
+      "installed_version": "6.0.0b1",
+      "license": "MIT",
+      "notes": "",
+      "source_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Built into local AMDE repository.",
+      "discovery_category": "model_free_non_llm",
+      "display_name": "Regularized Evolution (Lion-Style)",
+      "entrant_id": "regularized_evolution_discovery",
+      "installed_version": "6.0.0b1",
+      "license": "MIT",
+      "notes": "",
+      "source_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Import verified locally (`optuna==5.0.0`).",
+      "discovery_category": "model_free_non_llm",
+      "display_name": "Optuna TPE AlgIR Search",
+      "entrant_id": "optuna_tpe_discovery",
+      "installed_version": "5.0.0",
+      "license": "MIT",
+      "notes": "Uses Optuna TPESampler over bounded AlgIR rule structural tokens.",
+      "source_url": "https://github.com/optuna/optuna",
+      "status": "VERIFIED_LOCAL",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Optional package `openevolve` is not installed in this environment.",
+      "discovery_category": "llm_assisted_byom",
+      "display_name": "OpenEvolve",
+      "entrant_id": "openevolve",
+      "installed_version": null,
+      "license": "Apache-2.0",
+      "notes": "Open-source AlphaEvolve-style LLM evolutionary coding engine (requires LLM API access).",
+      "source_url": "https://github.com/algorithmicsuperintelligence/openevolve",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Optional package `shinkaevolve` is not installed in this environment.",
+      "discovery_category": "llm_assisted_byom",
+      "display_name": "ShinkaEvolve",
+      "entrant_id": "shinkaevolve",
+      "installed_version": null,
+      "license": "Apache-2.0",
+      "notes": "Sakana AI sample-efficient open-ended LLM program evolution.",
+      "source_url": "https://github.com/SakanaAI/ShinkaEvolve",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Optional package `codeevolve` is not installed in this environment.",
+      "discovery_category": "llm_assisted_byom",
+      "display_name": "CodeEvolve",
+      "entrant_id": "codeevolve",
+      "installed_version": null,
+      "license": "Apache-2.0",
+      "notes": "LLM evolutionary code discovery with islands/prompt strategies.",
+      "source_url": "https://github.com/inter-co/science-codeevolve",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "Optional package `eoh` is not installed in this environment.",
+      "discovery_category": "llm_assisted_byom",
+      "display_name": "Evolution of Heuristics (EoH)",
+      "entrant_id": "eoh",
+      "installed_version": null,
+      "license": "MIT",
+      "notes": "LLM + evolutionary heuristic search framework.",
+      "source_url": "https://github.com/FeiLiu36/EoH",
+      "status": "NOT_INSTALLED",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "No reproducible public standalone execution package available.",
+      "discovery_category": "llm_assisted_byom",
+      "display_name": "FunSearch",
+      "entrant_id": "funsearch",
+      "installed_version": null,
+      "license": "Apache-2.0",
+      "notes": "DeepMind reference implementation; requires external LLM inference endpoint wiring.",
+      "source_url": "https://github.com/google-deepmind/funsearch",
+      "status": "PAPER_REFERENCE_ONLY",
+      "supports_gpu": false
+    },
+    {
+      "audit_date": "2026-12-08",
+      "category": "discovery_system",
+      "championship": "discovery",
+      "detail": "No reproducible public standalone execution package available.",
+      "discovery_category": "llm_assisted_byom",
+      "display_name": "AlphaEvolve (Reference Only)",
+      "entrant_id": "alphaevolve_ref",
+      "installed_version": null,
+      "license": "Proprietary / Reference Materials",
+      "notes": "Closed system without reproducible public CLI execution; reference comparisons only.",
+      "source_url": "https://deepmind.google/discover/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/",
+      "status": "PAPER_REFERENCE_ONLY",
+      "supports_gpu": false
+    }
+  ],
+  "generated_utc": "2026-12-08T06:36:23.733763+00:00",
+  "official_championships": {
+    "automl": {
+      "championship": "automl",
+      "note": "Official standings require verified sandboxed runs executed with OFFICIAL_SANDBOXED status and valid SHA-256 bundles.",
+      "official_run_count": 0,
+      "official_runs": [],
+      "standings": [],
+      "status": "NO OFFICIAL CHAMPIONSHIP RESULTS YET"
+    },
+    "discovery": {
+      "championship": "discovery",
+      "note": "Official standings require verified sandboxed runs executed with OFFICIAL_SANDBOXED status and valid SHA-256 bundles.",
+      "official_run_count": 0,
+      "official_runs": [],
+      "standings": [],
+      "status": "NO OFFICIAL CHAMPIONSHIP RESULTS YET"
+    },
+    "novelty": {
+      "championship": "novelty",
+      "note": "Official standings require verified sandboxed runs executed with OFFICIAL_SANDBOXED status and valid SHA-256 bundles.",
+      "official_run_count": 0,
+      "official_runs": [],
+      "standings": [],
+      "status": "NO OFFICIAL CHAMPIONSHIP RESULTS YET"
+    }
+  },
+  "official_notice": "Official standings only include cryptographically verified OFFICIAL_SANDBOXED runs stored under results/arena/official/. Local smoke and community runs are displayed separately.",
+  "protocol_version": "1.0.0",
+  "unofficial_community_runs": {
+    "automl": [
+      {
+        "bucket": "community",
+        "budget_protocol": "evaluation_budget",
+        "by_track_scope": {
+          "beyond_iid": {
+            "by_category": {
+              "complete_automl_system": {
+                "pairwise_matrix": {
+                  "amde_v5_classifier": {
+                    "flaml_automl": [
+                      2,
+                      0,
+                      0
+                    ]
+                  },
+                  "flaml_automl": {
+                    "amde_v5_classifier": [
+                      0,
+                      2,
+                      0
+                    ]
+                  }
+                },
+                "ranking": [
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1515.6,
+                    "entrant_id": "amde_v5_classifier",
+                    "failures": 0,
+                    "mean_rank": 1.0,
+                    "median_rank": 1.0,
+                    "n_units": 2,
+                    "pairwise_win_rate": 1.0,
+                    "pairwise_wlt": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "total_runs": 4
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1484.4,
+                    "entrant_id": "flaml_automl",
+                    "failures": 0,
+                    "mean_rank": 2.0,
+                    "median_rank": 2.0,
+                    "n_units": 2,
+                    "pairwise_win_rate": 0.0,
+                    "pairwise_wlt": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "total_runs": 4
+                  }
+                ],
+                "unit_scores": {
+                  "amde_v5_classifier": {
+                    "smoke_beyond_grouped_binary": 0.885808,
+                    "smoke_beyond_temporal_binary": 0.5
+                  },
+                  "flaml_automl": {
+                    "smoke_beyond_grouped_binary": 0.280416,
+                    "smoke_beyond_temporal_binary": 0.43877
+                  }
+                }
+              },
+              "model_only": {
+                "pairwise_matrix": {
+                  "catboost_model": {
+                    "hist_gbdt_model": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "random_forest_model": [
+                      1,
+                      1,
+                      0
+                    ],
+                    "xgboost_model": [
+                      0,
+                      2,
+                      0
+                    ]
+                  },
+                  "hist_gbdt_model": {
+                    "catboost_model": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      1,
+                      1,
+                      0
+                    ],
+                    "random_forest_model": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "xgboost_model": [
+                      1,
+                      1,
+                      0
+                    ]
+                  },
+                  "lightgbm_model": {
+                    "catboost_model": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "hist_gbdt_model": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      1,
+                      1,
+                      0
+                    ],
+                    "random_forest_model": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "xgboost_model": [
+                      1,
+                      1,
+                      0
+                    ]
+                  },
+                  "mlp_sklearn_model": {
+                    "catboost_model": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "hist_gbdt_model": [
+                      1,
+                      1,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      1,
+                      1,
+                      0
+                    ],
+                    "random_forest_model": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "xgboost_model": [
+                      2,
+                      0,
+                      0
+                    ]
+                  },
+                  "random_forest_model": {
+                    "catboost_model": [
+                      1,
+                      1,
+                      0
+                    ],
+                    "hist_gbdt_model": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "xgboost_model": [
+                      0,
+                      2,
+                      0
+                    ]
+                  },
+                  "xgboost_model": {
+                    "catboost_model": [
+                      2,
+                      0,
+                      0
+                    ],
+                    "hist_gbdt_model": [
+                      1,
+                      1,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      1,
+                      1,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      0,
+                      2,
+                      0
+                    ],
+                    "random_forest_model": [
+                      2,
+                      0,
+                      0
+                    ]
+                  }
+                },
+                "ranking": [
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1544.4,
+                    "entrant_id": "lightgbm_model",
+                    "failures": 0,
+                    "mean_rank": 2.0,
+                    "median_rank": 2.0,
+                    "n_units": 2,
+                    "pairwise_win_rate": 0.8,
+                    "pairwise_wlt": [
+                      8,
+                      2,
+                      0
+                    ],
+                    "total_runs": 4
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1540.9,
+                    "entrant_id": "mlp_sklearn_model",
+                    "failures": 0,
+                    "mean_rank": 2.0,
+                    "median_rank": 2.0,
+                    "n_units": 2,
+                    "pairwise_win_rate": 0.8,
+                    "pairwise_wlt": [
+                      8,
+                      2,
+                      0
+                    ],
+                    "total_runs": 4
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1517.2,
+                    "entrant_id": "hist_gbdt_model",
+                    "failures": 0,
+                    "mean_rank": 3.0,
+                    "median_rank": 3.0,
+                    "n_units": 2,
+                    "pairwise_win_rate": 0.6,
+                    "pairwise_wlt": [
+                      6,
+                      4,
+                      0
+                    ],
+                    "total_runs": 4
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1512.0,
+                    "entrant_id": "xgboost_model",
+                    "failures": 0,
+                    "mean_rank": 3.0,
+                    "median_rank": 3.0,
+                    "n_units": 2,
+                    "pairwise_win_rate": 0.6,
+                    "pairwise_wlt": [
+                      6,
+                      4,
+                      0
+                    ],
+                    "total_runs": 4
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1444.2,
+                    "entrant_id": "catboost_model",
+                    "failures": 0,
+                    "mean_rank": 5.5,
+                    "median_rank": 5.5,
+                    "n_units": 2,
+                    "pairwise_win_rate": 0.1,
+                    "pairwise_wlt": [
+                      1,
+                      9,
+                      0
+                    ],
+                    "total_runs": 4
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1441.3,
+                    "entrant_id": "random_forest_model",
+                    "failures": 0,
+                    "mean_rank": 5.5,
+                    "median_rank": 5.5,
+                    "n_units": 2,
+                    "pairwise_win_rate": 0.1,
+                    "pairwise_wlt": [
+                      1,
+                      9,
+                      0
+                    ],
+                    "total_runs": 4
+                  }
+                ],
+                "unit_scores": {
+                  "catboost_model": {
+                    "smoke_beyond_grouped_binary": 0.52807,
+                    "smoke_beyond_temporal_binary": 0.642853
+                  },
+                  "hist_gbdt_model": {
+                    "smoke_beyond_grouped_binary": 0.558201,
+                    "smoke_beyond_temporal_binary": 0.693871
+                  },
+                  "lightgbm_model": {
+                    "smoke_beyond_grouped_binary": 0.582809,
+                    "smoke_beyond_temporal_binary": 0.755101
+                  },
+                  "mlp_sklearn_model": {
+                    "smoke_beyond_grouped_binary": 0.993186,
+                    "smoke_beyond_temporal_binary": 0.683669
+                  },
+                  "random_forest_model": {
+                    "smoke_beyond_grouped_binary": 0.534233,
+                    "smoke_beyond_temporal_binary": 0.551018
+                  },
+                  "xgboost_model": {
+                    "smoke_beyond_grouped_binary": 0.606132,
+                    "smoke_beyond_temporal_binary": 0.673468
+                  }
+                }
+              }
+            },
+            "overall_normalized": {
+              "pairwise_matrix": {
+                "amde_v5_classifier": {
+                  "catboost_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "flaml_automl": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "random_forest_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "xgboost_model": [
+                    1,
+                    1,
+                    0
+                  ]
+                },
+                "catboost_model": {
+                  "amde_v5_classifier": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "flaml_automl": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "random_forest_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "xgboost_model": [
+                    0,
+                    2,
+                    0
+                  ]
+                },
+                "flaml_automl": {
+                  "amde_v5_classifier": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "catboost_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "random_forest_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "xgboost_model": [
+                    0,
+                    2,
+                    0
+                  ]
+                },
+                "hist_gbdt_model": {
+                  "amde_v5_classifier": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "catboost_model": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "flaml_automl": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "random_forest_model": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "xgboost_model": [
+                    1,
+                    1,
+                    0
+                  ]
+                },
+                "lightgbm_model": {
+                  "amde_v5_classifier": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "catboost_model": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "flaml_automl": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "random_forest_model": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "xgboost_model": [
+                    1,
+                    1,
+                    0
+                  ]
+                },
+                "mlp_sklearn_model": {
+                  "amde_v5_classifier": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "catboost_model": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "flaml_automl": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "random_forest_model": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "xgboost_model": [
+                    2,
+                    0,
+                    0
+                  ]
+                },
+                "random_forest_model": {
+                  "amde_v5_classifier": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "catboost_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "flaml_automl": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "xgboost_model": [
+                    0,
+                    2,
+                    0
+                  ]
+                },
+                "xgboost_model": {
+                  "amde_v5_classifier": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "catboost_model": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "flaml_automl": [
+                    2,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    1,
+                    1,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    0,
+                    2,
+                    0
+                  ],
+                  "random_forest_model": [
+                    2,
+                    0,
+                    0
+                  ]
+                }
+              },
+              "ranking": [
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1565.9,
+                  "entrant_id": "mlp_sklearn_model",
+                  "failures": 0,
+                  "mean_rank": 2.0,
+                  "median_rank": 2.0,
+                  "n_units": 2,
+                  "pairwise_win_rate": 0.8571,
+                  "pairwise_wlt": [
+                    12,
+                    2,
+                    0
+                  ],
+                  "total_runs": 4
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1559.5,
+                  "entrant_id": "lightgbm_model",
+                  "failures": 0,
+                  "mean_rank": 2.5,
+                  "median_rank": 2.5,
+                  "n_units": 2,
+                  "pairwise_win_rate": 0.7857,
+                  "pairwise_wlt": [
+                    11,
+                    3,
+                    0
+                  ],
+                  "total_runs": 4
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1533.2,
+                  "entrant_id": "hist_gbdt_model",
+                  "failures": 0,
+                  "mean_rank": 3.5,
+                  "median_rank": 3.5,
+                  "n_units": 2,
+                  "pairwise_win_rate": 0.6429,
+                  "pairwise_wlt": [
+                    9,
+                    5,
+                    0
+                  ],
+                  "total_runs": 4
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1525.6,
+                  "entrant_id": "xgboost_model",
+                  "failures": 0,
+                  "mean_rank": 3.5,
+                  "median_rank": 3.5,
+                  "n_units": 2,
+                  "pairwise_win_rate": 0.6429,
+                  "pairwise_wlt": [
+                    9,
+                    5,
+                    0
+                  ],
+                  "total_runs": 4
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1492.8,
+                  "entrant_id": "amde_v5_classifier",
+                  "failures": 0,
+                  "mean_rank": 4.5,
+                  "median_rank": 4.5,
+                  "n_units": 2,
+                  "pairwise_win_rate": 0.5,
+                  "pairwise_wlt": [
+                    7,
+                    7,
+                    0
+                  ],
+                  "total_runs": 4
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1460.2,
+                  "entrant_id": "catboost_model",
+                  "failures": 0,
+                  "mean_rank": 6.0,
+                  "median_rank": 6.0,
+                  "n_units": 2,
+                  "pairwise_win_rate": 0.2857,
+                  "pairwise_wlt": [
+                    4,
+                    10,
+                    0
+                  ],
+                  "total_runs": 4
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1457.2,
+                  "entrant_id": "random_forest_model",
+                  "failures": 0,
+                  "mean_rank": 6.0,
+                  "median_rank": 6.0,
+                  "n_units": 2,
+                  "pairwise_win_rate": 0.2857,
+                  "pairwise_wlt": [
+                    4,
+                    10,
+                    0
+                  ],
+                  "total_runs": 4
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1405.6,
+                  "entrant_id": "flaml_automl",
+                  "failures": 0,
+                  "mean_rank": 8.0,
+                  "median_rank": 8.0,
+                  "n_units": 2,
+                  "pairwise_win_rate": 0.0,
+                  "pairwise_wlt": [
+                    0,
+                    14,
+                    0
+                  ],
+                  "total_runs": 4
+                }
+              ],
+              "unit_scores": {
+                "amde_v5_classifier": {
+                  "smoke_beyond_grouped_binary": 0.885808,
+                  "smoke_beyond_temporal_binary": 0.5
+                },
+                "catboost_model": {
+                  "smoke_beyond_grouped_binary": 0.52807,
+                  "smoke_beyond_temporal_binary": 0.642853
+                },
+                "flaml_automl": {
+                  "smoke_beyond_grouped_binary": 0.280416,
+                  "smoke_beyond_temporal_binary": 0.43877
+                },
+                "hist_gbdt_model": {
+                  "smoke_beyond_grouped_binary": 0.558201,
+                  "smoke_beyond_temporal_binary": 0.693871
+                },
+                "lightgbm_model": {
+                  "smoke_beyond_grouped_binary": 0.582809,
+                  "smoke_beyond_temporal_binary": 0.755101
+                },
+                "mlp_sklearn_model": {
+                  "smoke_beyond_grouped_binary": 0.993186,
+                  "smoke_beyond_temporal_binary": 0.683669
+                },
+                "random_forest_model": {
+                  "smoke_beyond_grouped_binary": 0.534233,
+                  "smoke_beyond_temporal_binary": 0.551018
+                },
+                "xgboost_model": {
+                  "smoke_beyond_grouped_binary": 0.606132,
+                  "smoke_beyond_temporal_binary": 0.673468
+                }
+              }
+            }
+          },
+          "iid": {
+            "by_category": {
+              "complete_automl_system": {
+                "pairwise_matrix": {
+                  "amde_v5_classifier": {
+                    "flaml_automl": [
+                      1,
+                      2,
+                      0
+                    ]
+                  },
+                  "flaml_automl": {
+                    "amde_v5_classifier": [
+                      2,
+                      1,
+                      0
+                    ]
+                  }
+                },
+                "ranking": [
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1508.4,
+                    "entrant_id": "flaml_automl",
+                    "failures": 0,
+                    "mean_rank": 1.3333,
+                    "median_rank": 1.0,
+                    "n_units": 3,
+                    "pairwise_win_rate": 0.6667,
+                    "pairwise_wlt": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "total_runs": 6
+                  },
+                  {
+                    "completion_rate": 0.6667,
+                    "elo_secondary": 1491.6,
+                    "entrant_id": "amde_v5_classifier",
+                    "failures": 2,
+                    "mean_rank": 1.6667,
+                    "median_rank": 2.0,
+                    "n_units": 3,
+                    "pairwise_win_rate": 0.3333,
+                    "pairwise_wlt": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "total_runs": 6
+                  }
+                ],
+                "unit_scores": {
+                  "amde_v5_classifier": {
+                    "smoke_iid_binary": 0.662249,
+                    "smoke_iid_multiclass": 0.475784
+                  },
+                  "flaml_automl": {
+                    "smoke_iid_binary": 0.284767,
+                    "smoke_iid_multiclass": 0.642455,
+                    "smoke_iid_regression": 0.143409
+                  }
+                }
+              },
+              "model_only": {
+                "pairwise_matrix": {
+                  "catboost_model": {
+                    "hist_gbdt_model": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "random_forest_model": [
+                      3,
+                      0,
+                      0
+                    ],
+                    "xgboost_model": [
+                      3,
+                      0,
+                      0
+                    ]
+                  },
+                  "hist_gbdt_model": {
+                    "catboost_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "random_forest_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "xgboost_model": [
+                      3,
+                      0,
+                      0
+                    ]
+                  },
+                  "lightgbm_model": {
+                    "catboost_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "hist_gbdt_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "random_forest_model": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "xgboost_model": [
+                      3,
+                      0,
+                      0
+                    ]
+                  },
+                  "mlp_sklearn_model": {
+                    "catboost_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "hist_gbdt_model": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "random_forest_model": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "xgboost_model": [
+                      2,
+                      1,
+                      0
+                    ]
+                  },
+                  "random_forest_model": {
+                    "catboost_model": [
+                      0,
+                      3,
+                      0
+                    ],
+                    "hist_gbdt_model": [
+                      2,
+                      1,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "xgboost_model": [
+                      2,
+                      1,
+                      0
+                    ]
+                  },
+                  "xgboost_model": {
+                    "catboost_model": [
+                      0,
+                      3,
+                      0
+                    ],
+                    "hist_gbdt_model": [
+                      0,
+                      3,
+                      0
+                    ],
+                    "lightgbm_model": [
+                      0,
+                      3,
+                      0
+                    ],
+                    "mlp_sklearn_model": [
+                      1,
+                      2,
+                      0
+                    ],
+                    "random_forest_model": [
+                      1,
+                      2,
+                      0
+                    ]
+                  }
+                },
+                "ranking": [
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1557.6,
+                    "entrant_id": "catboost_model",
+                    "failures": 0,
+                    "mean_rank": 2.0,
+                    "median_rank": 2.0,
+                    "n_units": 3,
+                    "pairwise_win_rate": 0.8,
+                    "pairwise_wlt": [
+                      12,
+                      3,
+                      0
+                    ],
+                    "total_runs": 6
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1505.1,
+                    "entrant_id": "mlp_sklearn_model",
+                    "failures": 0,
+                    "mean_rank": 3.1667,
+                    "median_rank": 2.5,
+                    "n_units": 3,
+                    "pairwise_win_rate": 0.5667,
+                    "pairwise_wlt": [
+                      8,
+                      6,
+                      1
+                    ],
+                    "total_runs": 6
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1512.3,
+                    "entrant_id": "hist_gbdt_model",
+                    "failures": 0,
+                    "mean_rank": 3.3333,
+                    "median_rank": 4.0,
+                    "n_units": 3,
+                    "pairwise_win_rate": 0.5333,
+                    "pairwise_wlt": [
+                      8,
+                      7,
+                      0
+                    ],
+                    "total_runs": 6
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1512.4,
+                    "entrant_id": "lightgbm_model",
+                    "failures": 0,
+                    "mean_rank": 3.3333,
+                    "median_rank": 3.0,
+                    "n_units": 3,
+                    "pairwise_win_rate": 0.5333,
+                    "pairwise_wlt": [
+                      8,
+                      7,
+                      0
+                    ],
+                    "total_runs": 6
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1481.7,
+                    "entrant_id": "random_forest_model",
+                    "failures": 0,
+                    "mean_rank": 3.8333,
+                    "median_rank": 4.0,
+                    "n_units": 3,
+                    "pairwise_win_rate": 0.4333,
+                    "pairwise_wlt": [
+                      6,
+                      8,
+                      1
+                    ],
+                    "total_runs": 6
+                  },
+                  {
+                    "completion_rate": 1.0,
+                    "elo_secondary": 1431.0,
+                    "entrant_id": "xgboost_model",
+                    "failures": 0,
+                    "mean_rank": 5.3333,
+                    "median_rank": 6.0,
+                    "n_units": 3,
+                    "pairwise_win_rate": 0.1333,
+                    "pairwise_wlt": [
+                      2,
+                      13,
+                      0
+                    ],
+                    "total_runs": 6
+                  }
+                ],
+                "unit_scores": {
+                  "catboost_model": {
+                    "smoke_iid_binary": 0.910594,
+                    "smoke_iid_multiclass": 0.945875,
+                    "smoke_iid_regression": 0.840234
+                  },
+                  "hist_gbdt_model": {
+                    "smoke_iid_binary": 0.771519,
+                    "smoke_iid_multiclass": 0.829065,
+                    "smoke_iid_regression": 0.913179
+                  },
+                  "lightgbm_model": {
+                    "smoke_iid_binary": 0.764897,
+                    "smoke_iid_multiclass": 0.868947,
+                    "smoke_iid_regression": 0.898177
+                  },
+                  "mlp_sklearn_model": {
+                    "smoke_iid_binary": 0.781458,
+                    "smoke_iid_multiclass": 0.988608,
+                    "smoke_iid_regression": 0.310204
+                  },
+                  "random_forest_model": {
+                    "smoke_iid_binary": 0.781457,
+                    "smoke_iid_multiclass": 0.863251,
+                    "smoke_iid_regression": 0.629506
+                  },
+                  "xgboost_model": {
+                    "smoke_iid_binary": 0.761588,
+                    "smoke_iid_multiclass": 0.823365,
+                    "smoke_iid_regression": 0.77224
+                  }
+                }
+              }
+            },
+            "overall_normalized": {
+              "pairwise_matrix": {
+                "amde_v5_classifier": {
+                  "catboost_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "flaml_automl": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "random_forest_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "xgboost_model": [
+                    0,
+                    3,
+                    0
+                  ]
+                },
+                "catboost_model": {
+                  "amde_v5_classifier": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "flaml_automl": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "random_forest_model": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "xgboost_model": [
+                    3,
+                    0,
+                    0
+                  ]
+                },
+                "flaml_automl": {
+                  "amde_v5_classifier": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "catboost_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "random_forest_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "xgboost_model": [
+                    0,
+                    3,
+                    0
+                  ]
+                },
+                "hist_gbdt_model": {
+                  "amde_v5_classifier": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "catboost_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "flaml_automl": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "random_forest_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "xgboost_model": [
+                    3,
+                    0,
+                    0
+                  ]
+                },
+                "lightgbm_model": {
+                  "amde_v5_classifier": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "catboost_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "flaml_automl": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "random_forest_model": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "xgboost_model": [
+                    3,
+                    0,
+                    0
+                  ]
+                },
+                "mlp_sklearn_model": {
+                  "amde_v5_classifier": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "catboost_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "flaml_automl": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "random_forest_model": [
+                    1,
+                    1,
+                    1
+                  ],
+                  "xgboost_model": [
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                "random_forest_model": {
+                  "amde_v5_classifier": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "catboost_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "flaml_automl": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    2,
+                    1,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    1,
+                    1,
+                    1
+                  ],
+                  "xgboost_model": [
+                    2,
+                    1,
+                    0
+                  ]
+                },
+                "xgboost_model": {
+                  "amde_v5_classifier": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "catboost_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "flaml_automl": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "hist_gbdt_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "lightgbm_model": [
+                    0,
+                    3,
+                    0
+                  ],
+                  "mlp_sklearn_model": [
+                    1,
+                    2,
+                    0
+                  ],
+                  "random_forest_model": [
+                    1,
+                    2,
+                    0
+                  ]
+                }
+              },
+              "ranking": [
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1592.3,
+                  "entrant_id": "catboost_model",
+                  "failures": 0,
+                  "mean_rank": 2.0,
+                  "median_rank": 2.0,
+                  "n_units": 3,
+                  "pairwise_win_rate": 0.8571,
+                  "pairwise_wlt": [
+                    18,
+                    3,
+                    0
+                  ],
+                  "total_runs": 6
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1540.9,
+                  "entrant_id": "mlp_sklearn_model",
+                  "failures": 0,
+                  "mean_rank": 3.1667,
+                  "median_rank": 2.5,
+                  "n_units": 3,
+                  "pairwise_win_rate": 0.6905,
+                  "pairwise_wlt": [
+                    14,
+                    6,
+                    1
+                  ],
+                  "total_runs": 6
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1552.8,
+                  "entrant_id": "hist_gbdt_model",
+                  "failures": 0,
+                  "mean_rank": 3.3333,
+                  "median_rank": 4.0,
+                  "n_units": 3,
+                  "pairwise_win_rate": 0.6667,
+                  "pairwise_wlt": [
+                    14,
+                    7,
+                    0
+                  ],
+                  "total_runs": 6
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1552.1,
+                  "entrant_id": "lightgbm_model",
+                  "failures": 0,
+                  "mean_rank": 3.3333,
+                  "median_rank": 3.0,
+                  "n_units": 3,
+                  "pairwise_win_rate": 0.6667,
+                  "pairwise_wlt": [
+                    14,
+                    7,
+                    0
+                  ],
+                  "total_runs": 6
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1518.7,
+                  "entrant_id": "random_forest_model",
+                  "failures": 0,
+                  "mean_rank": 3.8333,
+                  "median_rank": 4.0,
+                  "n_units": 3,
+                  "pairwise_win_rate": 0.5952,
+                  "pairwise_wlt": [
+                    12,
+                    8,
+                    1
+                  ],
+                  "total_runs": 6
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1472.0,
+                  "entrant_id": "xgboost_model",
+                  "failures": 0,
+                  "mean_rank": 5.3333,
+                  "median_rank": 6.0,
+                  "n_units": 3,
+                  "pairwise_win_rate": 0.381,
+                  "pairwise_wlt": [
+                    8,
+                    13,
+                    0
+                  ],
+                  "total_runs": 6
+                },
+                {
+                  "completion_rate": 1.0,
+                  "elo_secondary": 1394.0,
+                  "entrant_id": "flaml_automl",
+                  "failures": 0,
+                  "mean_rank": 7.3333,
+                  "median_rank": 7.0,
+                  "n_units": 3,
+                  "pairwise_win_rate": 0.0952,
+                  "pairwise_wlt": [
+                    2,
+                    19,
+                    0
+                  ],
+                  "total_runs": 6
+                },
+                {
+                  "completion_rate": 0.6667,
+                  "elo_secondary": 1377.2,
+                  "entrant_id": "amde_v5_classifier",
+                  "failures": 2,
+                  "mean_rank": 7.6667,
+                  "median_rank": 8.0,
+                  "n_units": 3,
+                  "pairwise_win_rate": 0.0476,
+                  "pairwise_wlt": [
+                    1,
+                    20,
+                    0
+                  ],
+                  "total_runs": 6
+                }
+              ],
+              "unit_scores": {
+                "amde_v5_classifier": {
+                  "smoke_iid_binary": 0.662249,
+                  "smoke_iid_multiclass": 0.475784
+                },
+                "catboost_model": {
+                  "smoke_iid_binary": 0.910594,
+                  "smoke_iid_multiclass": 0.945875,
+                  "smoke_iid_regression": 0.840234
+                },
+                "flaml_automl": {
+                  "smoke_iid_binary": 0.284767,
+                  "smoke_iid_multiclass": 0.642455,
+                  "smoke_iid_regression": 0.143409
+                },
+                "hist_gbdt_model": {
+                  "smoke_iid_binary": 0.771519,
+                  "smoke_iid_multiclass": 0.829065,
+                  "smoke_iid_regression": 0.913179
+                },
+                "lightgbm_model": {
+                  "smoke_iid_binary": 0.764897,
+                  "smoke_iid_multiclass": 0.868947,
+                  "smoke_iid_regression": 0.898177
+                },
+                "mlp_sklearn_model": {
+                  "smoke_iid_binary": 0.781458,
+                  "smoke_iid_multiclass": 0.988608,
+                  "smoke_iid_regression": 0.310204
+                },
+                "random_forest_model": {
+                  "smoke_iid_binary": 0.781457,
+                  "smoke_iid_multiclass": 0.863251,
+                  "smoke_iid_regression": 0.629506
+                },
+                "xgboost_model": {
+                  "smoke_iid_binary": 0.761588,
+                  "smoke_iid_multiclass": 0.823365,
+                  "smoke_iid_regression": 0.77224
+                }
+              }
+            }
+          }
+        },
+        "championship": "automl",
+        "finished_utc": "2026-12-08T06:35:02.991101+00:00",
+        "hardware_track": "cpu_only",
+        "officiality": "SMOKE_NON_OFFICIAL",
+        "run_id": "smoke_automl_v1",
+        "seeds": [
+          11,
+          23
+        ],
+        "standings_overall": [
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1580.7,
+            "entrant_id": "mlp_sklearn_model",
+            "failures": 0,
+            "mean_rank": 2.7,
+            "median_rank": 2.5,
+            "n_units": 5,
+            "pairwise_win_rate": 0.7571,
+            "pairwise_wlt": [
+              26,
+              8,
+              1
+            ],
+            "total_runs": 10
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1586.9,
+            "entrant_id": "lightgbm_model",
+            "failures": 0,
+            "mean_rank": 3.0,
+            "median_rank": 3.0,
+            "n_units": 5,
+            "pairwise_win_rate": 0.7143,
+            "pairwise_wlt": [
+              25,
+              10,
+              0
+            ],
+            "total_runs": 10
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1571.8,
+            "entrant_id": "hist_gbdt_model",
+            "failures": 0,
+            "mean_rank": 3.4,
+            "median_rank": 4.0,
+            "n_units": 5,
+            "pairwise_win_rate": 0.6571,
+            "pairwise_wlt": [
+              23,
+              12,
+              0
+            ],
+            "total_runs": 10
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1569.7,
+            "entrant_id": "catboost_model",
+            "failures": 0,
+            "mean_rank": 3.6,
+            "median_rank": 3.0,
+            "n_units": 5,
+            "pairwise_win_rate": 0.6286,
+            "pairwise_wlt": [
+              22,
+              13,
+              0
+            ],
+            "total_runs": 10
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1487.1,
+            "entrant_id": "xgboost_model",
+            "failures": 0,
+            "mean_rank": 4.6,
+            "median_rank": 4.0,
+            "n_units": 5,
+            "pairwise_win_rate": 0.4857,
+            "pairwise_wlt": [
+              17,
+              18,
+              0
+            ],
+            "total_runs": 10
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1494.5,
+            "entrant_id": "random_forest_model",
+            "failures": 0,
+            "mean_rank": 4.7,
+            "median_rank": 5.0,
+            "n_units": 5,
+            "pairwise_win_rate": 0.4714,
+            "pairwise_wlt": [
+              16,
+              18,
+              1
+            ],
+            "total_runs": 10
+          },
+          {
+            "completion_rate": 0.8,
+            "elo_secondary": 1372.9,
+            "entrant_id": "amde_v5_classifier",
+            "failures": 2,
+            "mean_rank": 6.4,
+            "median_rank": 7.0,
+            "n_units": 5,
+            "pairwise_win_rate": 0.2286,
+            "pairwise_wlt": [
+              8,
+              27,
+              0
+            ],
+            "total_runs": 10
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1336.4,
+            "entrant_id": "flaml_automl",
+            "failures": 0,
+            "mean_rank": 7.6,
+            "median_rank": 8.0,
+            "n_units": 5,
+            "pairwise_win_rate": 0.0571,
+            "pairwise_wlt": [
+              2,
+              33,
+              0
+            ],
+            "total_runs": 10
+          }
+        ],
+        "suite": "smoke",
+        "track_scope": "all"
+      }
+    ],
+    "discovery": [
+      {
+        "bucket": "community",
+        "budget_protocol": "sample_efficiency",
+        "by_discovery_category": {
+          "model_free_non_llm": {
+            "pairwise_matrix": {
+              "amde_v6_full": {
+                "amde_v6_no_motifs": [
+                  0,
+                  0,
+                  2
+                ],
+                "optuna_tpe_discovery": [
+                  2,
+                  0,
+                  0
+                ],
+                "random_search_discovery": [
+                  0,
+                  0,
+                  2
+                ],
+                "regularized_evolution_discovery": [
+                  0,
+                  0,
+                  2
+                ],
+                "standard_gp_discovery": [
+                  0,
+                  0,
+                  2
+                ]
+              },
+              "amde_v6_no_motifs": {
+                "amde_v6_full": [
+                  0,
+                  0,
+                  2
+                ],
+                "optuna_tpe_discovery": [
+                  2,
+                  0,
+                  0
+                ],
+                "random_search_discovery": [
+                  0,
+                  0,
+                  2
+                ],
+                "regularized_evolution_discovery": [
+                  0,
+                  0,
+                  2
+                ],
+                "standard_gp_discovery": [
+                  0,
+                  0,
+                  2
+                ]
+              },
+              "optuna_tpe_discovery": {
+                "amde_v6_full": [
+                  0,
+                  2,
+                  0
+                ],
+                "amde_v6_no_motifs": [
+                  0,
+                  2,
+                  0
+                ],
+                "random_search_discovery": [
+                  0,
+                  2,
+                  0
+                ],
+                "regularized_evolution_discovery": [
+                  0,
+                  2,
+                  0
+                ],
+                "standard_gp_discovery": [
+                  0,
+                  2,
+                  0
+                ]
+              },
+              "random_search_discovery": {
+                "amde_v6_full": [
+                  0,
+                  0,
+                  2
+                ],
+                "amde_v6_no_motifs": [
+                  0,
+                  0,
+                  2
+                ],
+                "optuna_tpe_discovery": [
+                  2,
+                  0,
+                  0
+                ],
+                "regularized_evolution_discovery": [
+                  0,
+                  0,
+                  2
+                ],
+                "standard_gp_discovery": [
+                  0,
+                  0,
+                  2
+                ]
+              },
+              "regularized_evolution_discovery": {
+                "amde_v6_full": [
+                  0,
+                  0,
+                  2
+                ],
+                "amde_v6_no_motifs": [
+                  0,
+                  0,
+                  2
+                ],
+                "optuna_tpe_discovery": [
+                  2,
+                  0,
+                  0
+                ],
+                "random_search_discovery": [
+                  0,
+                  0,
+                  2
+                ],
+                "standard_gp_discovery": [
+                  0,
+                  0,
+                  2
+                ]
+              },
+              "standard_gp_discovery": {
+                "amde_v6_full": [
+                  0,
+                  0,
+                  2
+                ],
+                "amde_v6_no_motifs": [
+                  0,
+                  0,
+                  2
+                ],
+                "optuna_tpe_discovery": [
+                  2,
+                  0,
+                  0
+                ],
+                "random_search_discovery": [
+                  0,
+                  0,
+                  2
+                ],
+                "regularized_evolution_discovery": [
+                  0,
+                  0,
+                  2
+                ]
+              }
+            },
+            "ranking": [
+              {
+                "completion_rate": 1.0,
+                "elo_secondary": 1514.0,
+                "entrant_id": "amde_v6_full",
+                "failures": 0,
+                "mean_rank": 3.0,
+                "median_rank": 3.0,
+                "n_units": 2,
+                "pairwise_win_rate": 0.6,
+                "pairwise_wlt": [
+                  2,
+                  0,
+                  8
+                ],
+                "total_runs": 2
+              },
+              {
+                "completion_rate": 1.0,
+                "elo_secondary": 1513.7,
+                "entrant_id": "amde_v6_no_motifs",
+                "failures": 0,
+                "mean_rank": 3.0,
+                "median_rank": 3.0,
+                "n_units": 2,
+                "pairwise_win_rate": 0.6,
+                "pairwise_wlt": [
+                  2,
+                  0,
+                  8
+                ],
+                "total_runs": 2
+              },
+              {
+                "completion_rate": 1.0,
+                "elo_secondary": 1514.9,
+                "entrant_id": "random_search_discovery",
+                "failures": 0,
+                "mean_rank": 3.0,
+                "median_rank": 3.0,
+                "n_units": 2,
+                "pairwise_win_rate": 0.6,
+                "pairwise_wlt": [
+                  2,
+                  0,
+                  8
+                ],
+                "total_runs": 2
+              },
+              {
+                "completion_rate": 1.0,
+                "elo_secondary": 1514.6,
+                "entrant_id": "regularized_evolution_discovery",
+                "failures": 0,
+                "mean_rank": 3.0,
+                "median_rank": 3.0,
+                "n_units": 2,
+                "pairwise_win_rate": 0.6,
+                "pairwise_wlt": [
+                  2,
+                  0,
+                  8
+                ],
+                "total_runs": 2
+              },
+              {
+                "completion_rate": 1.0,
+                "elo_secondary": 1514.3,
+                "entrant_id": "standard_gp_discovery",
+                "failures": 0,
+                "mean_rank": 3.0,
+                "median_rank": 3.0,
+                "n_units": 2,
+                "pairwise_win_rate": 0.6,
+                "pairwise_wlt": [
+                  2,
+                  0,
+                  8
+                ],
+                "total_runs": 2
+              },
+              {
+                "completion_rate": 1.0,
+                "elo_secondary": 1428.6,
+                "entrant_id": "optuna_tpe_discovery",
+                "failures": 0,
+                "mean_rank": 6.0,
+                "median_rank": 6.0,
+                "n_units": 2,
+                "pairwise_win_rate": 0.0,
+                "pairwise_wlt": [
+                  0,
+                  10,
+                  0
+                ],
+                "total_runs": 2
+              }
+            ],
+            "unit_scores": {
+              "amde_v6_full": {
+                "smoke_seed11": 0.832715,
+                "smoke_seed23": 0.829512
+              },
+              "amde_v6_no_motifs": {
+                "smoke_seed11": 0.832715,
+                "smoke_seed23": 0.829512
+              },
+              "optuna_tpe_discovery": {
+                "smoke_seed11": 0.747259,
+                "smoke_seed23": 0.53328
+              },
+              "random_search_discovery": {
+                "smoke_seed11": 0.832715,
+                "smoke_seed23": 0.829512
+              },
+              "regularized_evolution_discovery": {
+                "smoke_seed11": 0.832715,
+                "smoke_seed23": 0.829512
+              },
+              "standard_gp_discovery": {
+                "smoke_seed11": 0.832715,
+                "smoke_seed23": 0.829512
+              }
+            }
+          }
+        },
+        "championship": "discovery",
+        "emitted_artifact_ids": [
+          "amde_v6_full_seed11_53a0ae4b50",
+          "amde_v6_full_seed23_9d670a38db",
+          "amde_v6_no_motifs_seed11_53a0ae4b50",
+          "amde_v6_no_motifs_seed23_9d670a38db",
+          "optuna_tpe_discovery_seed11_948f7a413e",
+          "optuna_tpe_discovery_seed23_d340498c71",
+          "random_search_discovery_seed11_bff45bc582",
+          "random_search_discovery_seed23_b7612b0ea6",
+          "regularized_evolution_discovery_seed11_bff45bc582",
+          "regularized_evolution_discovery_seed23_b7612b0ea6",
+          "standard_gp_discovery_seed11_bff45bc582",
+          "standard_gp_discovery_seed23_b7612b0ea6"
+        ],
+        "finished_utc": "2026-12-08T06:35:32.052282+00:00",
+        "hardware_track": "cpu_only",
+        "officiality": "SMOKE_NON_OFFICIAL",
+        "run_id": "smoke_discovery_v1",
+        "seeds": [
+          11,
+          23
+        ],
+        "standings_overall": [
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1514.0,
+            "entrant_id": "amde_v6_full",
+            "failures": 0,
+            "mean_rank": 3.0,
+            "median_rank": 3.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.6,
+            "pairwise_wlt": [
+              2,
+              0,
+              8
+            ],
+            "total_runs": 2
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1513.7,
+            "entrant_id": "amde_v6_no_motifs",
+            "failures": 0,
+            "mean_rank": 3.0,
+            "median_rank": 3.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.6,
+            "pairwise_wlt": [
+              2,
+              0,
+              8
+            ],
+            "total_runs": 2
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1514.9,
+            "entrant_id": "random_search_discovery",
+            "failures": 0,
+            "mean_rank": 3.0,
+            "median_rank": 3.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.6,
+            "pairwise_wlt": [
+              2,
+              0,
+              8
+            ],
+            "total_runs": 2
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1514.6,
+            "entrant_id": "regularized_evolution_discovery",
+            "failures": 0,
+            "mean_rank": 3.0,
+            "median_rank": 3.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.6,
+            "pairwise_wlt": [
+              2,
+              0,
+              8
+            ],
+            "total_runs": 2
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1514.3,
+            "entrant_id": "standard_gp_discovery",
+            "failures": 0,
+            "mean_rank": 3.0,
+            "median_rank": 3.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.6,
+            "pairwise_wlt": [
+              2,
+              0,
+              8
+            ],
+            "total_runs": 2
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1428.6,
+            "entrant_id": "optuna_tpe_discovery",
+            "failures": 0,
+            "mean_rank": 6.0,
+            "median_rank": 6.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.0,
+            "pairwise_wlt": [
+              0,
+              10,
+              0
+            ],
+            "total_runs": 2
+          }
+        ],
+        "suite": "smoke",
+        "track_scope": ""
+      }
+    ],
+    "novelty": [
+      {
+        "bucket": "community",
+        "budget_protocol": "evaluation_budget",
+        "championship": "novelty",
+        "finished_utc": "2026-12-08T06:35:45.332346+00:00",
+        "hardware_track": "cpu_only",
+        "novelty_assessments": {
+          "cand_rediscovered_adam_v1": {
+            "adversarial_checks": null,
+            "algorithm_id": "cand_rediscovered_adam_v1",
+            "behavioral_failure_reason": null,
+            "behavioral_hash": "adab4069fd08079ff65f51e48157f12ded303e9ac9b5bb0a5493a48d02d71040",
+            "behavioral_valid": true,
+            "best_lr": 0.1,
+            "canonical_pretty": "m_t     = lerp(g, m, 0.9)\nv_t     = lerp(square(g), v, 0.999)\ndelta_t = mul(div_pos(m, sub(1, exp_neg(mul(t, 0.105361)))), rsqrt_safe(div_pos(v, sub(1, exp_neg(mul(t, 0.0010005))))))",
+            "canonical_structural_hash": "2e8616f06d1d098dec40df30f3bd6fc9c4e7571f5873905437e0ed7d43e9040a",
+            "deterministic_replication": true,
+            "human_review_checklist": {
+              "algorithm_id": "cand_rediscovered_adam_v1",
+              "canonical_structural_hash": "2e8616f06d1d098dec40df30f3bd6fc9c4e7571f5873905437e0ed7d43e9040a",
+              "checklist_sha256": "8ae0cecaa99a53aea7c1024aa9f635e22462e099f4a21b513591dd84559c1de0",
+              "checks_required": [
+                "Confirm candidate update rule cannot be algebraically simplified to a known optimizer in prior-art checklist.",
+                "Confirm semantic difference is non-trivial across small, anisotropic, oscillatory, and real neural net trajectories.",
+                "Confirm OOD gain holds across multiple seeds and at least one independent training framework (PyTorch/NumPy isolation).",
+                "Attach signed reviewer identity and 64-char SHA-256 of independent replication report."
+              ],
+              "combined_similarity": 1.0,
+              "human_review_record": null,
+              "human_signoff_present": false,
+              "nearest_prior_art": "adam",
+              "ood_gain_summary": {
+                "adversarial_all_passed": null,
+                "best_lr": 0.1,
+                "mean_ood_score": 0.848448,
+                "stat_vs_adam": {
+                  "ci95": [
+                    0.0,
+                    0.0
+                  ],
+                  "holm_adjusted_p": 1.0,
+                  "holm_significant": false,
+                  "losses": 0,
+                  "mean_diff": 0.0,
+                  "per_family_diff": {
+                    "OOD1_highdim_quad": 0.0,
+                    "OOD2_breast_cancer_mlp": 0.0,
+                    "OOD3_wine_mlp": 0.0,
+                    "OOD4_digits_mlp": 0.0
+                  },
+                  "raw_p": 1.0,
+                  "ties": 4,
+                  "wins": 0
+                },
+                "stat_vs_lion": {
+                  "ci95": [
+                    -0.000451,
+                    0.15381
+                  ],
+                  "holm_adjusted_p": 1.0,
+                  "holm_significant": false,
+                  "losses": 1,
+                  "mean_diff": 0.070604,
+                  "per_family_diff": {
+                    "OOD1_highdim_quad": 0.20472,
+                    "OOD2_breast_cancer_mlp": -0.001982,
+                    "OOD3_wine_mlp": 0.00108,
+                    "OOD4_digits_mlp": 0.078598
+                  },
+                  "raw_p": 0.375,
+                  "ties": 0,
+                  "wins": 3
+                }
+              }
+            },
+            "independent_replication_verified": true,
+            "mean_ood_score": 0.848448,
+            "nearest_match": {
+              "ast_exact_similarity": 1.0,
+              "ast_skeleton_similarity": 1.0,
+              "behavioral_similarity": 1.0,
+              "combined_similarity": 1.0,
+              "exact_behavioral_hash_match": true,
+              "exact_canonical_hash_match": true,
+              "family_name": "adam",
+              "reference_id": "adam"
+            },
+            "novelty_class": "REDISCOVERY",
+            "parent_discovery_system": "random_search_discovery",
+            "parent_run_id": "smoke_seed11",
+            "rationale": "Matches prior art 'adam' via canonical AST or behavioral identity (combined_similarity=1.000).",
+            "raw_structural_hash": "adff4694b363e2a7548ca829cfdb4f6e33597dfe1b0acc13d15a63a4bf6d3266",
+            "statistical_ood_audit": {
+              "adam": {
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "holm_adjusted_p": 1.0,
+                "holm_significant": false,
+                "losses": 0,
+                "mean_diff": 0.0,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": 0.0,
+                  "OOD2_breast_cancer_mlp": 0.0,
+                  "OOD3_wine_mlp": 0.0,
+                  "OOD4_digits_mlp": 0.0
+                },
+                "raw_p": 1.0,
+                "ties": 4,
+                "wins": 0
+              },
+              "adamw": {
+                "ci95": [
+                  -0.00638,
+                  0.015925
+                ],
+                "holm_adjusted_p": 1.0,
+                "holm_significant": false,
+                "losses": 1,
+                "mean_diff": 0.003216,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": -0.008573,
+                  "OOD2_breast_cancer_mlp": 0.0002,
+                  "OOD3_wine_mlp": 9e-06,
+                  "OOD4_digits_mlp": 0.02123
+                },
+                "raw_p": 0.625,
+                "ties": 0,
+                "wins": 3
+              },
+              "lion": {
+                "ci95": [
+                  -0.000451,
+                  0.15381
+                ],
+                "holm_adjusted_p": 1.0,
+                "holm_significant": false,
+                "losses": 1,
+                "mean_diff": 0.070604,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": 0.20472,
+                  "OOD2_breast_cancer_mlp": -0.001982,
+                  "OOD3_wine_mlp": 0.00108,
+                  "OOD4_digits_mlp": 0.078598
+                },
+                "raw_p": 0.375,
+                "ties": 0,
+                "wins": 3
+              },
+              "momentum": {
+                "ci95": [
+                  -0.003403,
+                  0.364178
+                ],
+                "holm_adjusted_p": 1.0,
+                "holm_significant": false,
+                "losses": 1,
+                "mean_diff": 0.121499,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": 0.484818,
+                  "OOD2_breast_cancer_mlp": -0.006266,
+                  "OOD3_wine_mlp": 0.002256,
+                  "OOD4_digits_mlp": 0.005186
+                },
+                "raw_p": 0.5,
+                "ties": 0,
+                "wins": 3
+              },
+              "sgd": {
+                "ci95": [
+                  0.046258,
+                  0.376014
+                ],
+                "holm_adjusted_p": 0.625,
+                "holm_significant": false,
+                "losses": 0,
+                "mean_diff": 0.180027,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": 0.484818,
+                  "OOD2_breast_cancer_mlp": 0.049601,
+                  "OOD3_wine_mlp": 0.042914,
+                  "OOD4_digits_mlp": 0.142775
+                },
+                "raw_p": 0.125,
+                "ties": 0,
+                "wins": 4
+              }
+            }
+          },
+          "cand_sign_momentum_param_v1": {
+            "adversarial_checks": null,
+            "algorithm_id": "cand_sign_momentum_param_v1",
+            "behavioral_failure_reason": null,
+            "behavioral_hash": "96e59c69aa510aba13f8bb8e3cd4f042f007c04d2ec548143fa2cd1f9b5c5b9a",
+            "behavioral_valid": true,
+            "best_lr": 0.1,
+            "canonical_pretty": "m_t     = add(g, mul(m, 0.5))\nv_t     = 0\ndelta_t = m",
+            "canonical_structural_hash": "d94047002119df3a6be5c874e97aa6fabc91f5765e97cc86f354bafcd4200c9f",
+            "deterministic_replication": true,
+            "human_review_checklist": {
+              "algorithm_id": "cand_sign_momentum_param_v1",
+              "canonical_structural_hash": "d94047002119df3a6be5c874e97aa6fabc91f5765e97cc86f354bafcd4200c9f",
+              "checklist_sha256": "fe8217ccb2bf6086d361152e5cdb2cf1d440a6df9e5dd5a13b9533e09319b3fd",
+              "checks_required": [
+                "Confirm candidate update rule cannot be algebraically simplified to a known optimizer in prior-art checklist.",
+                "Confirm semantic difference is non-trivial across small, anisotropic, oscillatory, and real neural net trajectories.",
+                "Confirm OOD gain holds across multiple seeds and at least one independent training framework (PyTorch/NumPy isolation).",
+                "Attach signed reviewer identity and 64-char SHA-256 of independent replication report."
+              ],
+              "combined_similarity": 0.81889,
+              "human_review_record": null,
+              "human_signoff_present": false,
+              "nearest_prior_art": "momentum",
+              "ood_gain_summary": {
+                "adversarial_all_passed": null,
+                "best_lr": 0.1,
+                "mean_ood_score": 0.593694,
+                "stat_vs_adam": {
+                  "ci95": [
+                    -0.370158,
+                    -0.020209
+                  ],
+                  "holm_adjusted_p": 0.625,
+                  "holm_significant": false,
+                  "losses": 4,
+                  "mean_diff": -0.149984,
+                  "per_family_diff": {
+                    "OOD1_highdim_quad": -0.484818,
+                    "OOD2_breast_cancer_mlp": -0.026179,
+                    "OOD3_wine_mlp": -0.014238,
+                    "OOD4_digits_mlp": -0.074701
+                  },
+                  "raw_p": 0.125,
+                  "ties": 0,
+                  "wins": 0
+                },
+                "stat_vs_lion": {
+                  "ci95": [
+                    -0.213363,
+                    -0.004117
+                  ],
+                  "holm_adjusted_p": 0.75,
+                  "holm_significant": false,
+                  "losses": 3,
+                  "mean_diff": -0.07938,
+                  "per_family_diff": {
+                    "OOD1_highdim_quad": -0.280098,
+                    "OOD2_breast_cancer_mlp": -0.028161,
+                    "OOD3_wine_mlp": -0.013158,
+                    "OOD4_digits_mlp": 0.003897
+                  },
+                  "raw_p": 0.25,
+                  "ties": 0,
+                  "wins": 1
+                }
+              }
+            },
+            "independent_replication_verified": true,
+            "mean_ood_score": 0.593694,
+            "nearest_match": {
+              "ast_exact_similarity": 0.75,
+              "ast_skeleton_similarity": 1.0,
+              "behavioral_similarity": 0.597534,
+              "combined_similarity": 0.81889,
+              "exact_behavioral_hash_match": false,
+              "exact_canonical_hash_match": false,
+              "family_name": "momentum",
+              "reference_id": "momentum"
+            },
+            "novelty_class": "PARAMETER_VARIANT",
+            "parent_discovery_system": "regularized_evolution_discovery",
+            "parent_run_id": "smoke_seed11",
+            "rationale": "Shares operator skeleton with 'momentum' (skeleton_sim=1.000, behavioral_sim=0.598).",
+            "raw_structural_hash": "d468d2ded59ae097e0de803ff90f7f0bf5e700ad10702434c024c6aaeafc1c80",
+            "statistical_ood_audit": {
+              "adam": {
+                "ci95": [
+                  -0.370158,
+                  -0.020209
+                ],
+                "holm_adjusted_p": 0.625,
+                "holm_significant": false,
+                "losses": 4,
+                "mean_diff": -0.149984,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": -0.484818,
+                  "OOD2_breast_cancer_mlp": -0.026179,
+                  "OOD3_wine_mlp": -0.014238,
+                  "OOD4_digits_mlp": -0.074701
+                },
+                "raw_p": 0.125,
+                "ties": 0,
+                "wins": 0
+              },
+              "adamw": {
+                "ci95": [
+                  -0.376538,
+                  -0.020104
+                ],
+                "holm_adjusted_p": 0.625,
+                "holm_significant": false,
+                "losses": 4,
+                "mean_diff": -0.146768,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": -0.493391,
+                  "OOD2_breast_cancer_mlp": -0.025979,
+                  "OOD3_wine_mlp": -0.014229,
+                  "OOD4_digits_mlp": -0.053471
+                },
+                "raw_p": 0.125,
+                "ties": 0,
+                "wins": 0
+              },
+              "lion": {
+                "ci95": [
+                  -0.213363,
+                  -0.004117
+                ],
+                "holm_adjusted_p": 0.75,
+                "holm_significant": false,
+                "losses": 3,
+                "mean_diff": -0.07938,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": -0.280098,
+                  "OOD2_breast_cancer_mlp": -0.028161,
+                  "OOD3_wine_mlp": -0.013158,
+                  "OOD4_digits_mlp": 0.003897
+                },
+                "raw_p": 0.25,
+                "ties": 0,
+                "wins": 1
+              },
+              "momentum": {
+                "ci95": [
+                  -0.055132,
+                  -0.005991
+                ],
+                "holm_adjusted_p": 0.75,
+                "holm_significant": false,
+                "losses": 3,
+                "mean_diff": -0.028485,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": 0.0,
+                  "OOD2_breast_cancer_mlp": -0.032445,
+                  "OOD3_wine_mlp": -0.011982,
+                  "OOD4_digits_mlp": -0.069515
+                },
+                "raw_p": 0.25,
+                "ties": 1,
+                "wins": 0
+              },
+              "sgd": {
+                "ci95": [
+                  0.007169,
+                  0.056911
+                ],
+                "holm_adjusted_p": 0.75,
+                "holm_significant": false,
+                "losses": 0,
+                "mean_diff": 0.030043,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": 0.0,
+                  "OOD2_breast_cancer_mlp": 0.023422,
+                  "OOD3_wine_mlp": 0.028676,
+                  "OOD4_digits_mlp": 0.068074
+                },
+                "raw_p": 0.25,
+                "ties": 1,
+                "wins": 3
+              }
+            }
+          },
+          "cand_softsign_tanh_v1": {
+            "adversarial_checks": null,
+            "algorithm_id": "cand_softsign_tanh_v1",
+            "behavioral_failure_reason": null,
+            "behavioral_hash": "4d64087e82ae7593318313a02666e02823401fb7298f4f8a71470aa25d995513",
+            "behavioral_valid": true,
+            "best_lr": 0.1,
+            "canonical_pretty": "m_t     = lerp(m, softsign(g), 0.15)\nv_t     = lerp(v, square(g), 0.02)\ndelta_t = tanh(div_pos(m, add(0.01, sqrt_abs(v))))",
+            "canonical_structural_hash": "89081bd17e72b8f69c1f85c2c3f94b90a7a4869281c544ddc93672a975efc305",
+            "deterministic_replication": true,
+            "human_review_checklist": {
+              "algorithm_id": "cand_softsign_tanh_v1",
+              "canonical_structural_hash": "89081bd17e72b8f69c1f85c2c3f94b90a7a4869281c544ddc93672a975efc305",
+              "checklist_sha256": "452278516f500200fc4c4a663513b959750c3950b26bd3fee068614820b33520",
+              "checks_required": [
+                "Confirm candidate update rule cannot be algebraically simplified to a known optimizer in prior-art checklist.",
+                "Confirm semantic difference is non-trivial across small, anisotropic, oscillatory, and real neural net trajectories.",
+                "Confirm OOD gain holds across multiple seeds and at least one independent training framework (PyTorch/NumPy isolation).",
+                "Attach signed reviewer identity and 64-char SHA-256 of independent replication report."
+              ],
+              "combined_similarity": 0.73258,
+              "human_review_record": null,
+              "human_signoff_present": false,
+              "nearest_prior_art": "sophia_diagonal_clip_ref",
+              "ood_gain_summary": {
+                "adversarial_all_passed": null,
+                "best_lr": 0.1,
+                "mean_ood_score": 0.733925,
+                "stat_vs_adam": {
+                  "ci95": [
+                    -0.361207,
+                    0.015106
+                  ],
+                  "holm_adjusted_p": 1.0,
+                  "holm_significant": false,
+                  "losses": 2,
+                  "mean_diff": -0.114523,
+                  "per_family_diff": {
+                    "OOD1_highdim_quad": -0.483338,
+                    "OOD2_breast_cancer_mlp": 0.020184,
+                    "OOD3_wine_mlp": -0.000127,
+                    "OOD4_digits_mlp": 0.005188
+                  },
+                  "raw_p": 0.875,
+                  "ties": 0,
+                  "wins": 2
+                },
+                "stat_vs_lion": {
+                  "ci95": [
+                    -0.204413,
+                    0.063078
+                  ],
+                  "holm_adjusted_p": 1.0,
+                  "holm_significant": false,
+                  "losses": 1,
+                  "mean_diff": -0.043919,
+                  "per_family_diff": {
+                    "OOD1_highdim_quad": -0.278618,
+                    "OOD2_breast_cancer_mlp": 0.018202,
+                    "OOD3_wine_mlp": 0.000953,
+                    "OOD4_digits_mlp": 0.083786
+                  },
+                  "raw_p": 1.0,
+                  "ties": 0,
+                  "wins": 3
+                }
+              }
+            },
+            "independent_replication_verified": true,
+            "mean_ood_score": 0.733925,
+            "nearest_match": {
+              "ast_exact_similarity": 0.65,
+              "ast_skeleton_similarity": 0.833333,
+              "behavioral_similarity": 0.609436,
+              "combined_similarity": 0.73258,
+              "exact_behavioral_hash_match": false,
+              "exact_canonical_hash_match": false,
+              "family_name": "sophia_diagonal_clip_ref",
+              "reference_id": "sophia_diagonal_clip_ref"
+            },
+            "novelty_class": "FUNCTIONAL_VARIANT",
+            "parent_discovery_system": "amde_v6_full",
+            "parent_run_id": "smoke_seed11",
+            "rationale": "Substantially overlaps known prior-art motifs in 'sophia_diagonal_clip_ref' (combined_similarity=0.733).",
+            "raw_structural_hash": "8e0c2728809e77b414deff9f5beca93562b5b237f80be00d5f406a56f23de309",
+            "statistical_ood_audit": {
+              "adam": {
+                "ci95": [
+                  -0.361207,
+                  0.015106
+                ],
+                "holm_adjusted_p": 1.0,
+                "holm_significant": false,
+                "losses": 2,
+                "mean_diff": -0.114523,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": -0.483338,
+                  "OOD2_breast_cancer_mlp": 0.020184,
+                  "OOD3_wine_mlp": -0.000127,
+                  "OOD4_digits_mlp": 0.005188
+                },
+                "raw_p": 0.875,
+                "ties": 0,
+                "wins": 2
+              },
+              "adamw": {
+                "ci95": [
+                  -0.363837,
+                  0.023401
+                ],
+                "holm_adjusted_p": 1.0,
+                "holm_significant": false,
+                "losses": 2,
+                "mean_diff": -0.111307,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": -0.491911,
+                  "OOD2_breast_cancer_mlp": 0.020384,
+                  "OOD3_wine_mlp": -0.000118,
+                  "OOD4_digits_mlp": 0.026418
+                },
+                "raw_p": 0.875,
+                "ties": 0,
+                "wins": 2
+              },
+              "lion": {
+                "ci95": [
+                  -0.204413,
+                  0.063078
+                ],
+                "holm_adjusted_p": 1.0,
+                "holm_significant": false,
+                "losses": 1,
+                "mean_diff": -0.043919,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": -0.278618,
+                  "OOD2_breast_cancer_mlp": 0.018202,
+                  "OOD3_wine_mlp": 0.000953,
+                  "OOD4_digits_mlp": 0.083786
+                },
+                "raw_p": 1.0,
+                "ties": 0,
+                "wins": 3
+              },
+              "momentum": {
+                "ci95": [
+                  0.001805,
+                  0.012146
+                ],
+                "holm_adjusted_p": 0.625,
+                "holm_significant": false,
+                "losses": 0,
+                "mean_diff": 0.006975,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": 0.00148,
+                  "OOD2_breast_cancer_mlp": 0.013918,
+                  "OOD3_wine_mlp": 0.002129,
+                  "OOD4_digits_mlp": 0.010374
+                },
+                "raw_p": 0.125,
+                "ties": 0,
+                "wins": 4
+              },
+              "sgd": {
+                "ci95": [
+                  0.018556,
+                  0.121669
+                ],
+                "holm_adjusted_p": 0.625,
+                "holm_significant": false,
+                "losses": 0,
+                "mean_diff": 0.065504,
+                "per_family_diff": {
+                  "OOD1_highdim_quad": 0.00148,
+                  "OOD2_breast_cancer_mlp": 0.069785,
+                  "OOD3_wine_mlp": 0.042787,
+                  "OOD4_digits_mlp": 0.147963
+                },
+                "raw_p": 0.125,
+                "ties": 0,
+                "wins": 4
+              }
+            }
+          }
+        },
+        "officiality": "SMOKE_NON_OFFICIAL",
+        "run_id": "smoke_novelty_v1",
+        "seeds": [
+          11
+        ],
+        "standings_overall": [
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1583.9,
+            "entrant_id": "baseline_adam",
+            "failures": 0,
+            "mean_rank": 2.75,
+            "median_rank": 2.5,
+            "n_units": 4,
+            "pairwise_win_rate": 0.75,
+            "pairwise_wlt": [
+              19,
+              5,
+              4
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1585.7,
+            "entrant_id": "cand_rediscovered_adam_v1",
+            "failures": 0,
+            "mean_rank": 2.75,
+            "median_rank": 2.5,
+            "n_units": 4,
+            "pairwise_win_rate": 0.75,
+            "pairwise_wlt": [
+              19,
+              5,
+              4
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1592.4,
+            "entrant_id": "cand_softsign_tanh_v1",
+            "failures": 0,
+            "mean_rank": 2.75,
+            "median_rank": 2.5,
+            "n_units": 4,
+            "pairwise_win_rate": 0.75,
+            "pairwise_wlt": [
+              21,
+              7,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1525.7,
+            "entrant_id": "baseline_adamw",
+            "failures": 0,
+            "mean_rank": 3.75,
+            "median_rank": 4.0,
+            "n_units": 4,
+            "pairwise_win_rate": 0.6071,
+            "pairwise_wlt": [
+              17,
+              11,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1475.5,
+            "entrant_id": "baseline_lion",
+            "failures": 0,
+            "mean_rank": 4.75,
+            "median_rank": 4.5,
+            "n_units": 4,
+            "pairwise_win_rate": 0.4643,
+            "pairwise_wlt": [
+              13,
+              15,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1491.8,
+            "entrant_id": "baseline_momentum",
+            "failures": 0,
+            "mean_rank": 4.75,
+            "median_rank": 5.0,
+            "n_units": 4,
+            "pairwise_win_rate": 0.4643,
+            "pairwise_wlt": [
+              12,
+              14,
+              2
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1400.0,
+            "entrant_id": "cand_sign_momentum_param_v1",
+            "failures": 0,
+            "mean_rank": 6.75,
+            "median_rank": 7.0,
+            "n_units": 4,
+            "pairwise_win_rate": 0.1786,
+            "pairwise_wlt": [
+              4,
+              22,
+              2
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1345.0,
+            "entrant_id": "baseline_sgd",
+            "failures": 0,
+            "mean_rank": 7.75,
+            "median_rank": 8.0,
+            "n_units": 4,
+            "pairwise_win_rate": 0.0357,
+            "pairwise_wlt": [
+              0,
+              26,
+              2
+            ],
+            "total_runs": 4
+          }
+        ],
+        "suite": "smoke",
+        "track_scope": ""
+      }
+    ]
+  },
+  "verification_audit": {
+    "rejected_count": 0,
+    "rejected_runs": [],
+    "total_discovered": 3,
+    "verified_count": 3
+  }
+}

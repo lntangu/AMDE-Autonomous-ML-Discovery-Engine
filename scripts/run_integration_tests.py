@@ -30,6 +30,7 @@ TESTS: tuple[str, ...] = (
     "tests.integration.test_quantum_research.QuantumCampaignIntegrationTests.test_detached_hybrid_control_start_status_and_cooperative_stop",
     "tests.integration.test_external_benchmarks.ExternalBenchmarkIntegrationTests.test_external_csv_cli_writes_hashes_and_fails_closed_on_demo_scope",
     "tests.integration.test_research_lab.ResearchLabIntegrationTests.test_research_lab_register_evaluate_ablation_and_archive_commands",
+    "tests.integration.test_arena_championships.ArenaChampionshipIntegrationTests.test_end_to_end_automl_discovery_novelty_and_leaderboard",
 )
 
 # Print bounded progress so slow native Windows cases do not look silently hung.

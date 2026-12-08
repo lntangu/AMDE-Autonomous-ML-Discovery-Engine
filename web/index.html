@@ -24,6 +24,7 @@
         <a href="#overview">Overview</a>
         <a href="#dashboard">Results</a>
         <a href="#experiments">Experiments</a>
+        <a href="#arena">Arena</a>
         <a href="#sample-explorer">Safe Explorer</a>
         <a href="#install">Install &amp; CLI</a>
         <a href="#devices">Devices</a>
@@ -292,6 +293,54 @@ amde-v6 demo --budget 12 --seed 11</code></pre>
     </section>
 
     <!-- 11, 12, 13, 14, 15. Bug Reporting, Feedback, Privacy, Release Info, Links -->
+    <section id="arena" class="section" aria-labelledby="arena-title">
+      <h2 id="arena-title">AMDE Championship Arena (Protocol 1.0.0)</h2>
+      <div id="arena-status" class="status-banner" role="status" aria-live="polite">
+        Loading verified Championship Arena leaderboard (<code>./data/arena_leaderboard.json</code>)...
+      </div>
+      <div class="grid grid-3 mt-1" id="arena-official-grid">
+        <article class="card">
+          <h3>01. AutoML Championship</h3>
+          <div class="badges"><span class="badge badge-warn">NO OFFICIAL CHAMPIONSHIP RESULTS YET</span></div>
+          <p class="muted">Separates model-only, complete AutoML systems, tabular foundation models, CPU/GPU, and IID vs Beyond-IID.</p>
+        </article>
+        <article class="card">
+          <h3>02. Discovery Championship</h3>
+          <div class="badges"><span class="badge badge-warn">NO OFFICIAL CHAMPIONSHIP RESULTS YET</span></div>
+          <p class="muted">Evaluates search engines separately from emitted algorithm artifacts over disjoint Discovery, Validation &amp; Sealed OOD tiers.</p>
+        </article>
+        <article class="card">
+          <h3>03. Novelty &amp; Generalization</h3>
+          <div class="badges"><span class="badge badge-warn">NO OFFICIAL CHAMPIONSHIP RESULTS YET</span></div>
+          <p class="muted">Four-layer structural, behavioral, prior-art, and mandatory Layer 4 human-review novelty verification.</p>
+        </article>
+      </div>
+
+      <h3 class="mt-lg">Non-Official Community &amp; Smoke Runs (Strictly Separated from Official Standings)</h3>
+      <div class="table-wrap" tabindex="0">
+        <table aria-label="Non-Official Community and Smoke Arena Runs">
+          <thead>
+            <tr>
+              <th>Championship</th>
+              <th>Run ID</th>
+              <th>Officiality Disclosure</th>
+              <th>Suite / Scope</th>
+              <th>Seeds</th>
+              <th>Top Ranked Entrant (Smoke Mean Rank)</th>
+            </tr>
+          </thead>
+          <tbody id="arena-smoke-tbody">
+            <tr><td colspan="6" class="muted">Loading non-official smoke run bundles...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <article class="card mt-1">
+        <h3>Registered Entrants Live Probe Summary</h3>
+        <p class="muted" id="arena-entrants-summary">Loading entrant compatibility inventory...</p>
+      </article>
+    </section>
+
     <section id="privacy" class="section" aria-labelledby="privacy-title">
       <h2 id="privacy-title">Security, Privacy, Bug Reporting &amp; Beta Release Metadata</h2>
       <div class="grid grid-2">

@@ -320,6 +320,28 @@ The interactive demonstration is available to open directly in Google Colab:
 | **[`docs/releases/AMDE_5.0.0_RELEASE_NOTES.md`](docs/releases/AMDE_5.0.0_RELEASE_NOTES.md)** | Complete release notes for version 5.0.0 (Super Learner Stacking & Domination). |
 | **[`docs/architecture/AMDE_5.0_Super_Learner_Architecture.md`](docs/architecture/AMDE_5.0_Super_Learner_Architecture.md)** | Technical specification for Dynamic Stacking Ensemble & Holy Trinity. |
 
+| **[`docs/championship/CHARTER.md`](docs/championship/CHARTER.md)** | AMDE Championship Arena governance & three separated championships (`amde-arena` CLI). |
+| **[`docs/championship/RULES.md`](docs/championship/RULES.md)** | Fair budget, track separation, and anti-leakage rules (`1.0.0`). |
+| **[`docs/championship/SUBMISSION_GUIDE.md`](docs/championship/SUBMISSION_GUIDE.md)** | Submission schemas (`submissions/`) and safe non-executing PR validation rules. |
+| **[`docs/championship/COMPETITOR_AUDIT_2026.md`](docs/championship/COMPETITOR_AUDIT_2026.md)** | Live `2026-12-08` competitor ecosystem, license, and local runtime availability audit. |
+
+---
+
+## 10.1 AMDE Championship Arena (`amde-arena`)
+
+AMDE includes the **AMDE Championship Arena** (`src/amde/arena/`), organizing three scientifically separated championships:
+1. **AutoML Championship (`automl`)** — compares model-only baselines, complete AutoML systems, and tabular foundation models on zero-leakage IID and Beyond-IID (grouped/temporal/shift) splits.
+2. **Discovery Championship (`discovery`)** — evaluates autonomous algorithm-discovery engines (`SE-QDM`, GP, Regularized Evolution, Optuna TPE, and external adapters) across disjoint Discovery, Validation, and single-use Sealed OOD suites.
+3. **Novelty & Generalization Championship (`novelty`)** — screens individual candidate algorithms via four layers (canonical E-Graph/AST, multi-regime behavioral probes, prior-art comparison, and mandatory Layer 4 human review).
+
+```bash
+amde-arena doctor --json
+amde-arena run automl --suite smoke --seeds 11 23
+amde-arena run discovery --suite smoke --seeds 11 23
+amde-arena verify --run-dir results/arena/community/<run_id> --json
+amde-arena leaderboard build --championship all --json
+```
+
 ---
 
 ## 11. Citation

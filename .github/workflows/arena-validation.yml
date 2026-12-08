@@ -1,0 +1,60 @@
+name: AMDE Arena Validation
+
+on:
+  pull_request:
+    paths:
+      - "src/amde/arena/**"
+      - "benchmarks/arena/**"
+      - "submissions/**"
+      - "tests/unit/test_arena_*.py"
+      - "tests/integration/test_arena_championships.py"
+      - ".github/workflows/arena-validation.yml"
+  push:
+    branches:
+      - "research/amde-championship-arena"
+
+permissions:
+  contents: read
+
+jobs:
+  arena-static-and-unit-checks:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and arena dependencies (without running third-party submissions)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-deps -e .
+          python -m pip install numpy scipy scikit-learn pandas pyyaml
+      - name: Run amde-arena doctor and protocol inspections
+        run: |
+          amde-arena doctor --json > /dev/null
+          amde-arena championships list --json > /dev/null
+          amde-arena entrants list --json > /dev/null
+          amde-v6 info --json > /dev/null
+      - name: Validate repository submission examples and dataset suites
+        run: |
+          amde-arena dataset validate --suite smoke --json > /dev/null
+          amde-arena dataset validate --suite external_catalog --json > /dev/null
+          amde-arena dataset validate --config benchmarks/arena/configurations/automl_smoke.yaml --json > /dev/null
+          amde-arena dataset validate --config benchmarks/arena/configurations/discovery_smoke.yaml --json > /dev/null
+          amde-arena dataset validate --config benchmarks/arena/configurations/novelty_smoke.yaml --json > /dev/null
+          amde-arena submission validate --file submissions/examples/amde_v5_example.yaml --json > /dev/null
+          amde-arena submission validate --file submissions/examples/amde_v6_discovery_example.yaml --json > /dev/null
+          amde-arena submission validate --file submissions/examples/novelty_candidate_example.json --json > /dev/null
+      - name: Run AMDE Arena unit tests
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          python -m unittest \
+            tests/unit/test_arena_core.py \
+            tests/unit/test_arena_statistics_scoring.py \
+            tests/unit/test_arena_novelty.py \
+            tests/unit/test_arena_cli_and_artifacts.py \
+            tests/unit/test_arena_adversarial.py -v
