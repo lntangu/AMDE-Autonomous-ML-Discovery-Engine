@@ -1,0 +1,340 @@
+name: AMDE Arena Official Qualification
+
+on:
+  push:
+    branches:
+      - "research/amde-championship-arena"
+    paths:
+      - "benchmarks/arena/qualification_trigger.json"
+      - "docker/arena/**"
+      - ".github/workflows/arena-official-qualification.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage-and-build-image:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build official pinned CPU-only Docker image
+        run: |
+          docker build -f docker/arena/Dockerfile.official -t amde-arena-official:1.0.0 .
+          docker image inspect amde-arena-official:1.0.0 --format '{{.Id}}' > docker_image_id.txt
+          cat docker_image_id.txt
+
+      - name: Run container security self-test under hardened offline sandbox
+        run: |
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            --cpus=2.0 \
+            --memory=1g \
+            --memory-swap=1g \
+            --pids-limit=64 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=256m,mode=1777 \
+            amde-arena-official:1.0.0 \
+            amde-arena security-self-test --json | tee container_security_audit.json
+
+      - name: Pre-stage 8 pinned OpenML datasets online into SHA-256 NPZ archives
+        run: |
+          mkdir -p staged
+          chmod 0777 staged
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --cpus=2.0 \
+            --memory=2g \
+            --memory-swap=2g \
+            --pids-limit=64 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=512m,mode=1777 \
+            -v "$PWD/staged:/staged:rw" \
+            amde-arena-official:1.0.0 \
+            amde-arena dataset stage --output-dir /staged --json | tee staging_summary.json
+          ls -la staged/
+
+      - name: Save official Docker image tarball
+        run: |
+          docker save amde-arena-official:1.0.0 | gzip > arena-official-image.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-official-image
+          path: |
+            arena-official-image.tar.gz
+            docker_image_id.txt
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staged-openml-datasets
+          path: staged/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: container-security-audit
+          path: |
+            container_security_audit.json
+            staging_summary.json
+          if-no-files-found: error
+
+  automl-qual-shard:
+    needs: stage-and-build-image
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [11, 23, 37, 53, 71]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: arena-official-image
+          path: image_art
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: staged-openml-datasets
+          path: staged
+
+      - name: Load image and execute offline sandboxed AutoML seed shard
+        run: |
+          gzip -dc image_art/arena-official-image.tar.gz | docker load
+          mkdir -p out_shard
+          chmod 0777 out_shard
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            --cpus=2.0 \
+            --memory=4g \
+            --memory-swap=4g \
+            --pids-limit=256 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=1024m,mode=1777 \
+            -v "$PWD:/workspace:ro" \
+            -v "$PWD/staged:/staged:ro" \
+            -v "$PWD/out_shard:/output:rw" \
+            amde-arena-official:1.0.0 \
+            amde-arena run automl \
+              --suite staged \
+              --staged-dir /staged \
+              --track all \
+              --budget-protocol compute_budget \
+              --hardware-track cpu_only \
+              --officiality OFFICIAL_SANDBOXED \
+              --seed-shard ${{ matrix.seed }} \
+              --time-budget 15 \
+              --max-evals 12 \
+              --max-workers 1 \
+              --blas-threads 1 \
+              --entrants amde_v5_classifier flaml_automl autogluon_tabular lightgbm_model xgboost_model catboost_model random_forest_model extra_trees_model hist_gbdt_model mlp_sklearn_model \
+              --output-root /output \
+              --run-id shard_seed_${{ matrix.seed }} \
+              --json > shard_stdout.json
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            -v "$PWD/out_shard:/output:ro" \
+            amde-arena-official:1.0.0 \
+            amde-arena verify --run-dir /output/shard_seed_${{ matrix.seed }} --json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: automl-shard-${{ matrix.seed }}
+          path: out_shard/shard_seed_${{ matrix.seed }}/
+          if-no-files-found: error
+
+  automl-qual-aggregate:
+    needs: [stage-and-build-image, automl-qual-shard]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: arena-official-image
+          path: image_art
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: automl-shard-*
+          path: shards
+          merge-multiple: false
+
+      - name: Merge 5 seed shards and verify official AutoML bundle
+        run: |
+          gzip -dc image_art/arena-official-image.tar.gz | docker load
+          mkdir -p merged_out staged_shards
+          for s in 11 23 37 53 71; do
+            cp -r "shards/automl-shard-$s" "staged_shards/shard_seed_$s"
+          done
+          chmod 0777 merged_out
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            --cpus=2.0 \
+            --memory=2g \
+            --memory-swap=2g \
+            --pids-limit=128 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=256m,mode=1777 \
+            -v "$PWD/staged_shards:/shards:ro" \
+            -v "$PWD/merged_out:/output:rw" \
+            amde-arena-official:1.0.0 \
+            amde-arena merge-shards \
+              --shard-dirs /shards/shard_seed_11 /shards/shard_seed_23 /shards/shard_seed_37 /shards/shard_seed_53 /shards/shard_seed_71 \
+              --output-root /output \
+              --run-id official_automl_qual_v1 \
+              --officiality OFFICIAL_SANDBOXED \
+              --json > merge_summary.json
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            -v "$PWD/merged_out:/output:ro" \
+            amde-arena-official:1.0.0 \
+            amde-arena verify --run-dir /output/official_automl_qual_v1 --json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-automl-qual-v1
+          path: merged_out/official_automl_qual_v1/
+          if-no-files-found: error
+
+  discovery-and-novelty-qual:
+    needs: stage-and-build-image
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: arena-official-image
+          path: image_art
+
+      - name: Run official Discovery (sample + compute) and Novelty inside offline container
+        run: |
+          gzip -dc image_art/arena-official-image.tar.gz | docker load
+          mkdir -p disc_out
+          chmod 0777 disc_out
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            --cpus=2.0 \
+            --memory=4g \
+            --memory-swap=4g \
+            --pids-limit=256 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=1024m,mode=1777 \
+            -v "$PWD:/workspace:ro" \
+            -v "$PWD/disc_out:/output:rw" \
+            amde-arena-official:1.0.0 \
+            amde-arena run discovery \
+              --suite full_v6 \
+              --budget-protocol sample_efficiency \
+              --officiality OFFICIAL_SANDBOXED \
+              --seeds 11 23 37 53 71 \
+              --search-budget 16 \
+              --time-budget 120 \
+              --blas-threads 1 \
+              --entrants amde_v6_full amde_v6_no_motifs amde_v6_no_egraph amde_v6_no_behavioral_dedup regularized_evolution_discovery standard_gp_discovery random_search_discovery optuna_tpe_discovery \
+              --output-root /output \
+              --run-id official_discovery_sample_qual_v1 \
+              --json > disc_sample_out.json
+
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            --cpus=2.0 \
+            --memory=4g \
+            --memory-swap=4g \
+            --pids-limit=256 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=1024m,mode=1777 \
+            -v "$PWD:/workspace:ro" \
+            -v "$PWD/disc_out:/output:rw" \
+            amde-arena-official:1.0.0 \
+            amde-arena run discovery \
+              --suite full_v6 \
+              --budget-protocol compute_efficiency \
+              --officiality OFFICIAL_SANDBOXED \
+              --seeds 11 23 37 53 71 \
+              --search-budget 6 \
+              --time-budget 8 \
+              --blas-threads 1 \
+              --entrants amde_v6_full amde_v6_no_motifs regularized_evolution_discovery standard_gp_discovery random_search_discovery optuna_tpe_discovery \
+              --output-root /output \
+              --run-id official_discovery_compute_qual_v1 \
+              --json > disc_compute_out.json
+
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            --cpus=2.0 \
+            --memory=4g \
+            --memory-swap=4g \
+            --pids-limit=256 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=1024m,mode=1777 \
+            -v "$PWD:/workspace:ro" \
+            -v "$PWD/disc_out:/output:rw" \
+            amde-arena-official:1.0.0 \
+            amde-arena run novelty \
+              --suite full_v6 \
+              --from-discovery-bundle /output/official_discovery_sample_qual_v1 \
+              --officiality OFFICIAL_SANDBOXED \
+              --seeds 11 23 37 53 71 \
+              --blas-threads 1 \
+              --run-adversarial \
+              --output-root /output \
+              --run-id official_novelty_qual_v1 \
+              --json > nov_out.json
+
+          for rid in official_discovery_sample_qual_v1 official_discovery_compute_qual_v1 official_novelty_qual_v1; do
+            docker run --rm --init \
+              --read-only \
+              --cap-drop=ALL \
+              --security-opt=no-new-privileges \
+              --user 10001:10001 \
+              --network=none \
+              -v "$PWD/disc_out:/output:ro" \
+              amde-arena-official:1.0.0 \
+              amde-arena verify --run-dir "/output/$rid" --json
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-discovery-and-novelty-qual-v1
+          path: |
+            disc_out/official_discovery_sample_qual_v1/
+            disc_out/official_discovery_compute_qual_v1/
+            disc_out/official_novelty_qual_v1/
+          if-no-files-found: error

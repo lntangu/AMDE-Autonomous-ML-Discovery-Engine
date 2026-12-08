@@ -10,7 +10,7 @@ from typing import Any, Optional, Sequence
 from .artifacts.hashing import safe_json_dumps, safe_json_loads, write_rfc8259_json
 from .artifacts.schema import validate_submission_file
 from .artifacts.verifier import verify_run_bundle
-from .championships.automl import AutoMLChampionshipConfig, run_automl_championship
+from .championships.automl import AutoMLChampionshipConfig, merge_automl_shards, run_automl_championship
 from .championships.discovery import DiscoveryChampionshipConfig, run_discovery_championship
 from .championships.novelty import (
     NoveltyChampionshipConfig,
@@ -19,6 +19,7 @@ from .championships.novelty import (
 )
 from .config import ArenaRunConfig, load_structured_file
 from .datasets.registry import build_pinned_external_suite_specs, build_smoke_automl_suite
+from .datasets.staging import stage_qualification_datasets
 from .leaderboard.builder import build_arena_leaderboard
 from .leaderboard.exporters import export_leaderboard_bundle
 from .leaderboard.history import append_leaderboard_history
@@ -37,6 +38,7 @@ from .reporting.html import render_run_html_report
 from .reporting.markdown import render_run_markdown_report
 from .reporting.tables import write_standings_csv
 from .runners.calibration import WINDOWS_P2000_LOCAL_REFERENCE, calibrate_planner_thresholds
+from .runners.container_runner import run_container_security_self_test
 
 
 def _emit(payload: Any, *, as_json: bool) -> None:
@@ -95,6 +97,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ds_val.add_argument("--suite", choices=("smoke", "external_catalog"), default="smoke")
     p_ds_val.add_argument("--json", action="store_true")
 
+    p_ds_stage = p_ds_sub.add_parser("stage", help="Download and freeze pinned OpenML qualification tasks to SHA-256 NPZ.")
+    p_ds_stage.add_argument("--output-dir", required=True)
+    p_ds_stage.add_argument("--json", action="store_true")
+
+    # security-self-test
+    p_sec = sub.add_parser("security-self-test", help="Probe container/runtime isolation invariants.")
+    p_sec.add_argument("--json", action="store_true")
+
     # submission validate
     p_subm = sub.add_parser("submission", help="Validate competitor submission metadata & schema.")
     p_subm_sub = p_subm.add_subparsers(dest="subcommand", required=True)
@@ -107,7 +117,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_run_sub = p_run.add_subparsers(dest="championship", required=True)
 
     p_run_auto = p_run_sub.add_parser("automl", help="Run Championship 01 (AutoML Championship).")
-    p_run_auto.add_argument("--suite", default="smoke", choices=("smoke", "openml_curated", "tabarena_subset", "amlb_subset"))
+    p_run_auto.add_argument("--suite", default="smoke", choices=("smoke", "openml_curated", "tabarena_subset", "amlb_subset", "staged"))
+    p_run_auto.add_argument("--staged-dir", default=None, help="Offline pre-staged dataset directory containing dataset_manifest.json.")
     p_run_auto.add_argument("--track", default="all", choices=("iid", "beyond_iid", "all"))
     p_run_auto.add_argument(
         "--budget-protocol",
@@ -125,15 +136,30 @@ def build_parser() -> argparse.ArgumentParser:
         choices=tuple(o.value for o in RunOfficiality),
     )
     p_run_auto.add_argument("--seeds", nargs="+", type=int, default=None)
+    p_run_auto.add_argument("--seed-shard", type=int, default=None, help="Run a single seed shard for parallel CI jobs.")
     p_run_auto.add_argument("--max-evals", type=int, default=8)
     p_run_auto.add_argument("--time-budget", type=float, default=10.0)
     p_run_auto.add_argument("--max-workers", type=int, default=1)
     p_run_auto.add_argument("--blas-threads", type=int, default=1)
     p_run_auto.add_argument("--entrants", nargs="+", default=None)
+    p_run_auto.add_argument("--reference-entrant", default="lightgbm_model")
     p_run_auto.add_argument("--max-datasets", type=int, default=None)
     p_run_auto.add_argument("--output-root", default="results/arena/community")
     p_run_auto.add_argument("--run-id", default=None)
     p_run_auto.add_argument("--json", action="store_true")
+
+    # merge-shards
+    p_merge = sub.add_parser("merge-shards", help="Merge parallel sharded AutoML bundles into one immutable bundle.")
+    p_merge.add_argument("--shard-dirs", nargs="+", required=True)
+    p_merge.add_argument("--output-root", required=True)
+    p_merge.add_argument("--run-id", required=True)
+    p_merge.add_argument(
+        "--officiality",
+        default=None,
+        choices=tuple(o.value for o in RunOfficiality),
+    )
+    p_merge.add_argument("--reference-entrant", default="lightgbm_model")
+    p_merge.add_argument("--json", action="store_true")
 
     p_run_disc = p_run_sub.add_parser("discovery", help="Run Championship 02 (Discovery Championship).")
     p_run_disc.add_argument("--suite", default="smoke", choices=("smoke", "full_v6"))
@@ -158,6 +184,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_run_nov = p_run_sub.add_parser("novelty", help="Run Championship 03 (Novelty & Generalization Championship).")
     p_run_nov.add_argument("--suite", default="smoke", choices=("smoke", "full_v6"))
+    p_run_nov.add_argument("--from-discovery-bundle", default=None, help="Directory or results.json from Championship 02.")
     p_run_nov.add_argument(
         "--officiality",
         default=RunOfficiality.SMOKE_NON_OFFICIAL.value,
@@ -245,6 +272,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 0
 
+    if args.command == "dataset" and args.subcommand == "stage":
+        manifest_path = stage_qualification_datasets(Path(args.output_dir))
+        _emit({"staged": True, "manifest_path": str(manifest_path)}, as_json=as_json)
+        return 0
+
+    if args.command == "security-self-test":
+        sec = run_container_security_self_test()
+        _emit(sec, as_json=as_json)
+        return 0 if sec.get("all_passed") else 2
+
     if args.command == "dataset" and args.subcommand == "validate":
         if args.config:
             loaded = load_structured_file(args.config)
@@ -306,20 +343,34 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 0 if res.valid else 2
 
+    if args.command == "merge-shards":
+        res = merge_automl_shards(
+            [Path(p) for p in args.shard_dirs],
+            output_root=Path(args.output_root),
+            run_id=str(args.run_id),
+            officiality=RunOfficiality(args.officiality) if args.officiality else None,
+            reference_entrant=str(args.reference_entrant),
+        )
+        _emit(res, as_json=as_json)
+        return 0
+
     if args.command == "run":
         if args.championship == "automl":
             cfg = AutoMLChampionshipConfig(
                 suite=args.suite,
+                staged_dir=Path(args.staged_dir) if args.staged_dir else None,
                 track_scope=None if args.track == "all" else TrackScope(args.track),
                 budget_protocol=BudgetProtocol(args.budget_protocol),
                 hardware_track=HardwareTrack(args.hardware_track),
                 officiality=RunOfficiality(args.officiality),
                 seeds=_parse_seeds(args.seeds),
+                seed_shard=args.seed_shard,
                 time_budget_s=float(args.time_budget),
                 max_evals=int(args.max_evals),
                 max_workers=int(args.max_workers),
                 blas_threads=int(args.blas_threads),
                 entrants=tuple(args.entrants) if args.entrants else None,
+                reference_entrant=str(args.reference_entrant),
                 output_root=Path(args.output_root),
                 run_id=args.run_id,
                 max_datasets=args.max_datasets,
@@ -348,6 +399,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.championship == "novelty":
             cfg = NoveltyChampionshipConfig(
                 suite=args.suite,
+                from_discovery_bundle=Path(args.from_discovery_bundle) if args.from_discovery_bundle else None,
                 officiality=RunOfficiality(args.officiality),
                 seeds=_parse_seeds(args.seeds),
                 blas_threads=int(args.blas_threads),

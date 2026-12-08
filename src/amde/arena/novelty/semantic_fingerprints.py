@@ -50,9 +50,12 @@ def compute_behavioral_fingerprint(program: AlgIRProgram, *, dim: int = 8) -> Be
             st = OptimizerState.zeros_like(x)
             for g in grads:
                 x, st, delta = step_program(program, st, g, x, lr=0.03)
-                # Normalize scale robustly via signed log1p while preserving direction & magnitude ratios
+                # Normalize scale robustly via signed log1p while preserving delta & state (m_t, v_t) transitions
                 normed = np.sign(delta) * np.log1p(np.abs(delta))
+                m_sig = float(np.mean(np.log1p(np.abs(st.m))))
+                v_sig = float(np.mean(np.log1p(np.abs(st.v))))
                 vec.extend(round(float(v), 6) for v in normed)
+                vec.extend([round(m_sig, 6), round(v_sig, 6)])
     except (CandidateDivergenceError, Exception) as exc:
         return BehavioralFingerprint(
             valid=False,

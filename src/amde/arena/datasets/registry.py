@@ -212,41 +212,64 @@ def build_pinned_external_suite_specs() -> dict[str, dict[str, Any]]:
     }
 
 
-def load_openml_task_dataset(task_id: int, *, track_scope: TrackScope = TrackScope.IID) -> ArenaDataset:
+def load_openml_task_dataset(
+    task_id: int,
+    *,
+    track_scope: TrackScope = TrackScope.IID,
+    split_kind: Optional[str] = None,
+    max_rows: Optional[int] = None,
+) -> ArenaDataset:
     """Explicit opt-in loader for pinned OpenML tasks (never invoked in offline CI)."""
     import openml  # type: ignore
 
     task = openml.tasks.get_task(int(task_id), download_data=True)
     X_df, y_ser = task.get_X_and_y(dataset_format="dataframe")
+    if max_rows is not None and len(X_df) > int(max_rows):
+        # Preserve contiguous prefix order (essential for Beyond-IID temporal streams).
+        n_keep = max(16, int(max_rows))
+        X_df = X_df.iloc[:n_keep].copy()
+        y_ser = y_ser.iloc[:n_keep].copy()
+
     X_enc = X_df.copy()
     for col in X_enc.columns:
-        if str(X_enc[col].dtype) in ("object", "category", "string"):
+        if str(X_enc[col].dtype) in ("object", "category", "string", "bool"):
             X_enc[col] = X_enc[col].astype("category").cat.codes
     X_arr = X_enc.to_numpy(dtype=np.float64, na_value=np.nan)
-    # Deterministic integer class encoding for classification tasks
-    if str(y_ser.dtype) in ("object", "category", "bool", "string") or len(np.unique(y_ser)) <= 20:
-        codes, _ = np.unique(y_ser.astype(str), return_inverse=True)
+
+    openml_task_type = str(getattr(task, "task_type", "")).lower()
+    is_reg = "regression" in openml_task_type
+    is_cls = "classification" in openml_task_type
+    if not is_reg and (
+        is_cls or str(y_ser.dtype) in ("object", "category", "bool", "string") or len(np.unique(y_ser)) <= 20
+    ):
+        codes, inv = np.unique(y_ser.astype(str), return_inverse=True)
         n_cls = len(codes)
-        y_arr = _
+        y_arr = inv.astype(np.int64)
         task_type = "binary" if n_cls == 2 else "multiclass"
     else:
         y_arr = y_ser.to_numpy(dtype=np.float64)
         task_type = "regression"
 
+    eff_split_kind = split_kind or ("iid" if track_scope == TrackScope.IID else "temporal")
+    timestamps = np.arange(len(X_arr), dtype=np.float64) if eff_split_kind == "temporal" else None
+
+    ds_meta = getattr(task, "get_dataset", lambda: None)()
+    license_str = str(getattr(ds_meta, "licence", "") or "Public / OpenML Upstream Dataset License")
     ds_id = f"openml_task_{int(task_id)}"
     return ArenaDataset(
         dataset_id=ds_id,
         task_type=task_type,
         track_scope=track_scope,
-        split_kind="iid" if track_scope == TrackScope.IID else "grouped",
+        split_kind=eff_split_kind,
         X=X_arr,
         y=y_arr,
+        timestamps=timestamps,
         provenance=build_dataset_provenance(
             dataset_id=ds_id,
             source=f"https://www.openml.org/t/{int(task_id)}",
             task_type=task_type,
             track_scope=track_scope.value,
-            license_spdx="Public / OpenML Upstream Dataset License",
+            license_spdx=license_str,
             X=X_arr,
             y=y_arr,
         ),

@@ -53,7 +53,8 @@ _KNOWN_CITATIONS: dict[str, str] = {
     "adamw": "Loshchilov & Hutter (2019), Decoupled Weight Decay Regularization (AdamW)",
     "lion": "Chen et al. (2023), Symbolic Discovery of Optimization Algorithms (Lion)",
     "sophia_diagonal_clip_ref": "Liu et al. (2023), Sophia/Clipped Preconditioned Update (first-order proxy)",
-    "yogi_additive_ref": "Zaheer et al. (2018), Adaptive Methods for Nonconvex Optimization (Yogi-like proxy)",
+    "decoupled_sign_wd_ref": "Loshchilov & Hutter / Sign-WD Hybrid Proxy",
+    "adafactor_rms_ref": "Shazeer & Stern (2018), Adafactor RMS-Scaled Moment Update (first-order proxy)",
 }
 
 
@@ -88,9 +89,25 @@ def _make_extra_prior_art_programs() -> dict[str, AlgIRProgram]:
         ),
         name="decoupled_sign_wd_ref",
     )
+    adafactor_rms = AlgIRProgram(
+        m_expr=make_op_node("lerp", [var_node("m"), var_node("g"), const_node(0.1)]),
+        v_expr=make_op_node("lerp", [var_node("v"), make_op_node("square", [var_node("g")]), const_node(0.2)]),
+        delta_expr=make_op_node(
+            "div_pos",
+            [
+                var_node("m"),
+                make_op_node(
+                    "max",
+                    [make_op_node("rms_norm", [var_node("v")]), const_node(1e-3)],
+                ),
+            ],
+        ),
+        name="adafactor_rms_ref",
+    )
     return {
         "sophia_diagonal_clip_ref": sophia_like,
         "decoupled_sign_wd_ref": decoupled_sign_wd,
+        "adafactor_rms_ref": adafactor_rms,
     }
 
 

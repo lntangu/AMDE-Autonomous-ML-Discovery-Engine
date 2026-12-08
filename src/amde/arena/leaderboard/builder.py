@@ -8,7 +8,7 @@ from typing import Any, Optional
 
 from ..artifacts.hashing import safe_json_loads
 from ..artifacts.verifier import verify_run_bundle
-from ..protocol import ARENA_PROTOCOL_VERSION, ChampionshipType, RunOfficiality
+from ..protocol import ARENA_PROTOCOL_VERSION, ChampionshipType, ChampionshipVerdict, RunOfficiality
 from ..registry import EntrantRegistry
 
 NO_OFFICIAL_RESULTS_LABEL = "NO OFFICIAL CHAMPIONSHIP RESULTS YET"
@@ -68,6 +68,7 @@ def _empty_official_championship_section(champ: ChampionshipType) -> dict[str, A
     return {
         "championship": champ.value,
         "status": NO_OFFICIAL_RESULTS_LABEL,
+        "verdict": ChampionshipVerdict.NO_OFFICIAL_RESULTS.value,
         "official_run_count": 0,
         "official_runs": [],
         "standings": [],
@@ -91,13 +92,21 @@ def _summarize_bundle_summary(entry: dict[str, Any]) -> dict[str, Any]:
         "budget_protocol": res.get("budget_protocol", ""),
         "hardware_track": res.get("hardware_track", ""),
         "seeds": res.get("seeds", []),
+        "time_budget_s": res.get("time_budget_s"),
+        "max_evals": res.get("max_evals"),
+        "search_budget": res.get("search_budget"),
         "finished_utc": res.get("finished_utc", ""),
+        "verdict": res.get("verdict", {}),
         "standings_overall": res.get("standings_overall", []),
     }
     if champ == ChampionshipType.AUTOML.value:
         base["by_track_scope"] = res.get("by_track_scope", {})
+        base["verdicts_by_scope"] = res.get("verdicts_by_scope", {})
+        base["failure_summary"] = res.get("failure_summary", {})
+        base["datasets"] = res.get("datasets", [])
     elif champ == ChampionshipType.DISCOVERY.value:
         base["by_discovery_category"] = res.get("by_discovery_category", {})
+        base["reproduction_rates"] = res.get("reproduction_rates", {})
         base["emitted_artifact_ids"] = sorted((res.get("emitted_artifacts") or {}).keys())
     elif champ == ChampionshipType.NOVELTY.value:
         base["novelty_assessments"] = res.get("novelty_assessments", {})
@@ -139,12 +148,16 @@ def build_arena_leaderboard(
             official_sections[cval] = _empty_official_championship_section(champ)
         else:
             latest = sorted(official_runs, key=lambda x: x.get("finished_utc", ""), reverse=True)[0]
+            res_latest = latest["results"]
+            verdict_info = res_latest.get("verdict") or {}
             official_sections[cval] = {
                 "championship": cval,
                 "status": "OFFICIAL_SANDBOXED_VERIFIED",
+                "verdict": verdict_info.get("verdict", ChampionshipVerdict.INCONCLUSIVE.value),
+                "verdict_detail": verdict_info,
                 "official_run_count": len(official_runs),
                 "official_runs": [_summarize_bundle_summary(r) for r in official_runs],
-                "standings": latest["results"].get("standings_overall", []),
+                "standings": res_latest.get("standings_overall", []),
                 "latest_run_id": latest["run_id"],
             }
 

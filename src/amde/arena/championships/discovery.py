@@ -29,7 +29,7 @@ from ..protocol import (
 from ..registry import EntrantRegistry
 from ..runners.resource_monitor import capture_environment_metadata, collect_dependency_versions
 from ..scoring.ranking import compute_task_ranks_and_elo
-from ..statistics.report import build_statistical_audit
+from ..statistics.report import build_statistical_audit, determine_championship_verdict
 
 
 @dataclass(frozen=True)
@@ -124,6 +124,7 @@ def run_discovery_championship(
                     budget=int(config.search_budget),
                     seed=int(seed),
                     time_budget_s=float(config.time_budget_s),
+                    budget_protocol=config.budget_protocol.value,
                 )
 
                 val_score: Optional[float] = None
@@ -132,13 +133,18 @@ def run_discovery_championship(
                 per_ood_task: dict[str, float] = {}
                 artifact_id: Optional[str] = None
                 structural_hash: Optional[str] = None
+                repro_ok = False
+                gen_gap: Optional[float] = None
 
                 if res.status == "ok" and res.best_program is not None:
                     structural_hash = res.best_program.structural_hash()
                     ev_val = evaluate_program_on_tasks(res.best_program, raw_val)
                     val_score = float(ev_val["fitness"])
                     ev_ood = evaluate_program_on_tasks(res.best_program, ood_tasks)
+                    ev_ood_recheck = evaluate_program_on_tasks(res.best_program, ood_tasks)
                     ood_score = float(ev_ood["fitness"])
+                    repro_ok = abs(ood_score - float(ev_ood_recheck["fitness"])) <= 1e-9
+                    gen_gap = round(float(res.discovery_fitness) - ood_score, 6)
                     ood_best_lr = float(ev_ood["best_lr"])
                     per_ood_task = {k: float(v["score"]) for k, v in ev_ood["per_task"].items()}
 
@@ -158,6 +164,27 @@ def run_discovery_championship(
                     )
                     artifacts_emitted[artifact_id] = cand.to_dict()
 
+                    # Also emit top unique secondary archive candidates for downstream novelty audit
+                    for idx_top, alt_prog in enumerate(res.top_programs[:3]):
+                        alt_hash = alt_prog.structural_hash()
+                        alt_aid = f"{eid}_seed{seed}_{alt_hash[:10]}"
+                        if alt_aid not in artifacts_emitted:
+                            alt_ev = evaluate_program_on_tasks(alt_prog, ood_tasks)
+                            alt_cand = CandidateArtifact.from_algir(
+                                algorithm_id=alt_aid,
+                                algorithm_name=f"{spec.display_name} Top-{idx_top + 1} (seed={seed})",
+                                program=alt_prog,
+                                parent_discovery_system=eid,
+                                parent_run_id=run_id,
+                                seed=int(seed),
+                                evaluation_budget=int(res.evals_consumed),
+                                known_baseline_comparisons={
+                                    "ood_mean_score": float(alt_ev["fitness"]),
+                                    "adam_ood_mean_score": ref_baseline_ood["adam"]["mean_score"],
+                                },
+                            )
+                            artifacts_emitted[alt_aid] = alt_cand.to_dict()
+
                     for t_id, t_sc in per_ood_task.items():
                         ood_family_records.append(
                             {
@@ -171,6 +198,7 @@ def run_discovery_championship(
                         )
 
                 dup_filtered = max(0, int(res.generated_candidates) - int(res.validated_candidates))
+                cpu_time_s = round(float(res.metadata.get("cpu_time_s", 0.0)), 6)
                 rec = {
                     "run_id": run_id,
                     "entrant_id": eid,
@@ -181,12 +209,15 @@ def run_discovery_championship(
                     "seed": int(seed),
                     "status": res.status,
                     "search_time_s": round(float(res.wall_time_s), 6),
+                    "cpu_time_s": cpu_time_s,
                     "candidate_evaluations_used": int(res.evals_consumed),
                     "valid_candidates_found": int(res.validated_candidates),
                     "duplicate_filtered_count": dup_filtered,
                     "discovery_score": round(float(res.discovery_fitness), 6),
                     "validation_score": round(val_score, 6) if val_score is not None else None,
                     "sealed_ood_score": round(ood_score, 6) if ood_score is not None else None,
+                    "generalization_gap": gen_gap,
+                    "reproduction_verified": repro_ok,
                     "score": round(ood_score, 6) if ood_score is not None else None,
                     "ood_best_lr": ood_best_lr,
                     "per_ood_task_scores": per_ood_task,
@@ -198,7 +229,7 @@ def run_discovery_championship(
                 records.append(rec)
                 log_lines.append(
                     f"seed={seed} entrant={eid} status={res.status} val={rec['validation_score']} "
-                    f"sealed_ood={rec['sealed_ood_score']} time={rec['search_time_s']}s"
+                    f"sealed_ood={rec['sealed_ood_score']} gap={gen_gap} time={rec['search_time_s']}s"
                 )
 
     ranking_overall = compute_task_ranks_and_elo(records, score_key="score")
@@ -208,12 +239,27 @@ def run_discovery_championship(
         by_disc_cat[dcat] = compute_task_ranks_and_elo(d_recs, score_key="score")
 
     ref_id = config.reference_entrant if config.reference_entrant in entrant_ids else entrant_ids[0]
+    audit_source = ood_family_records if ood_family_records else records
     stats_audit = build_statistical_audit(
-        ood_family_records if ood_family_records else records,
+        audit_source,
         reference_entrant=ref_id,
         n_seeds=len(config.seeds),
         score_key="score",
     )
+    verdict = determine_championship_verdict(
+        audit_source,
+        ranking_overall["ranking"],
+        n_seeds=len(config.seeds),
+        unit_key="task_id",
+        score_key="score",
+    )
+    repro_rates: dict[str, float] = {}
+    for eid in entrant_ids:
+        e_recs = [r for r in records if r["entrant_id"] == eid and r["status"] == "ok"]
+        repro_rates[eid] = round(
+            sum(1 for r in e_recs if r.get("reproduction_verified")) / max(1, len(e_recs)),
+            4,
+        )
 
     hw_payload = capture_environment_metadata(blas_threads=config.blas_threads, max_workers=1)
     results_payload = {
@@ -226,9 +272,12 @@ def run_discovery_championship(
         "hardware_track": config.hardware_track.value,
         "seeds": list(config.seeds),
         "search_budget": int(config.search_budget),
+        "time_budget_s": float(config.time_budget_s),
         "started_utc": started_utc,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "baseline_ood_reference": ref_baseline_ood,
+        "verdict": verdict,
+        "reproduction_rates": repro_rates,
         "standings_overall": ranking_overall["ranking"],
         "by_discovery_category": by_disc_cat,
         "statistical_audit": stats_audit,

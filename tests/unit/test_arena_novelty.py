@@ -5,8 +5,11 @@ from __future__ import annotations
 import unittest
 
 from amde.arena.novelty.classification import assess_algorithm_novelty
+from amde.arena.novelty.prior_art import build_default_prior_art_registry
 from amde.arena.novelty.review import HumanReviewRecord
-from amde.arena.protocol import NoveltyClass
+from amde.arena.novelty.semantic_fingerprints import compute_behavioral_fingerprint
+from amde.arena.protocol import ChampionshipVerdict, NoveltyClass
+from amde.arena.statistics.report import determine_championship_verdict
 from amde.v6.ir import AlgIRProgram, const_node, make_baseline_programs, make_op_node, var_node
 
 
@@ -104,6 +107,49 @@ class ArenaNoveltyScreeningTests(unittest.TestCase):
                 human_review=valid_review,
             )
             self.assertEqual(approved.novelty_class, NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL)
+
+    def test_prior_art_registry_coverage_and_state_fingerprint(self) -> None:
+        reg = build_default_prior_art_registry()
+        ref_ids = {e.reference_id for e in reg.entries()}
+        self.assertGreaterEqual(len(ref_ids), 12)
+        self.assertIn("adafactor_rms_ref", ref_ids)
+        adam = make_baseline_programs()["adam"]
+        fp = compute_behavioral_fingerprint(adam)
+        self.assertTrue(fp.valid)
+        # 3 trajectories * 4 steps * (8 delta dims + 2 state signatures) = 120 floats
+        self.assertEqual(len(fp.delta_vector), 120)
+
+    def test_championship_verdict_distinguishes_winner_tie_and_incomplete(self) -> None:
+        ranking_incomplete = [
+            {"entrant_id": "a", "mean_rank": 1.0, "completion_rate": 1.0},
+        ]
+        v_inc = determine_championship_verdict([], ranking_incomplete, n_seeds=5)
+        self.assertEqual(v_inc["verdict"], ChampionshipVerdict.INCOMPLETE.value)
+
+        ranking_win = [
+            {"entrant_id": "a", "mean_rank": 1.0, "completion_rate": 1.0},
+            {"entrant_id": "b", "mean_rank": 2.0, "completion_rate": 1.0},
+        ]
+        win_records = []
+        for idx in range(8):
+            win_records.append({"entrant_id": "a", "task_id": f"t{idx}", "status": "ok", "score": 0.90 + 0.01 * idx})
+            win_records.append({"entrant_id": "b", "task_id": f"t{idx}", "status": "ok", "score": 0.70 + 0.01 * idx})
+        v_win = determine_championship_verdict(win_records, ranking_win, n_seeds=5)
+        self.assertEqual(v_win["verdict"], ChampionshipVerdict.VERIFIED_WINNER.value)
+
+        tie_records = []
+        for idx in range(6):
+            tie_records.append({"entrant_id": "a", "task_id": f"t{idx}", "status": "ok", "score": 0.80})
+            tie_records.append({"entrant_id": "b", "task_id": f"t{idx}", "status": "ok", "score": 0.80})
+        v_tie = determine_championship_verdict(
+            tie_records,
+            [
+                {"entrant_id": "a", "mean_rank": 1.5, "completion_rate": 1.0},
+                {"entrant_id": "b", "mean_rank": 1.5, "completion_rate": 1.0},
+            ],
+            n_seeds=5,
+        )
+        self.assertEqual(v_tie["verdict"], ChampionshipVerdict.VERIFIED_TIE.value)
 
 
 if __name__ == "__main__":

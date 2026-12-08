@@ -7,7 +7,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
-from amde.v6.benchmarks import SealedOODSuite, evaluate_program_on_tasks
+from amde.v6.benchmarks import (
+    SealedOODSuite,
+    _make_ill_conditioned_quad,
+    _make_imbalanced_logreg,
+    _make_rosenbrock,
+    _make_shifted_griewank,
+    evaluate_program_on_tasks,
+)
 from amde.v6.scheduler import scoped_thread_limits
 from amde.v6.ir import AlgIRProgram, make_baseline_programs
 from amde.v6.verifier import run_adversarial_checks, statistical_ood_audit
@@ -26,6 +33,7 @@ from ..protocol import (
 )
 from ..runners.resource_monitor import capture_environment_metadata, collect_dependency_versions
 from ..scoring.ranking import compute_task_ranks_and_elo
+from ..statistics.report import determine_championship_verdict
 
 
 @dataclass(frozen=True)
@@ -35,10 +43,31 @@ class NoveltyChampionshipConfig:
     officiality: RunOfficiality = RunOfficiality.SMOKE_NON_OFFICIAL
     seeds: tuple[int, ...] = (11, 23)
     artifacts: Optional[Sequence[CandidateArtifact]] = None
+    from_discovery_bundle: Optional[Path] = None
     output_root: Path = Path("results/arena/community")
     run_id: Optional[str] = None
     blas_threads: int = 1
     run_adversarial: bool = False
+
+
+def load_candidates_from_discovery_bundle(bundle_path: str | Path) -> list[CandidateArtifact]:
+    """Load all unique emitted CandidateArtifact records from a Championship 02 bundle."""
+    path = Path(bundle_path)
+    results_file = (path / "results.json") if path.is_dir() else path
+    if not results_file.is_file():
+        raise FileNotFoundError(f"Discovery results file not found: {results_file}")
+    raw = safe_json_loads(results_file.read_text(encoding="utf-8"))
+    emitted = raw.get("emitted_artifacts") or {}
+    if not isinstance(emitted, Mapping) or not emitted:
+        raise ValueError(f"No emitted_artifacts found in discovery bundle: {path}")
+    out: list[CandidateArtifact] = []
+    seen_hashes: set[str] = set()
+    for key in sorted(emitted.keys()):
+        cand = CandidateArtifact.from_mapping(emitted[key])
+        if cand.candidate_structural_hash not in seen_hashes:
+            seen_hashes.add(cand.candidate_structural_hash)
+            out.append(cand)
+    return out
 
 
 def reproduce_candidate_artifact(
@@ -119,15 +148,28 @@ def run_novelty_championship(
     """Evaluate discovered algorithm artifacts on 4-layer novelty screening and multi-seed OOD generalization."""
     run_id = config.run_id or build_default_run_id("novelty", config.suite)
     started_utc = datetime.now(timezone.utc).isoformat()
-    candidates = list(config.artifacts or make_sample_candidate_artifacts())
+    if config.artifacts is not None:
+        candidates = list(config.artifacts)
+    elif config.from_discovery_bundle is not None:
+        candidates = load_candidates_from_discovery_bundle(config.from_discovery_bundle)
+    else:
+        candidates = list(make_sample_candidate_artifacts())
     prior_art_reg = build_default_prior_art_registry()
     baselines = make_baseline_programs()
 
-    # Use distinct task slice across evaluation without exposing sealed raw generators during screening
+    # Sealed OOD suite + unseen shifted OOD benchmark tasks (never seen during discovery)
     sealed = SealedOODSuite()
     ood_tasks = sealed.open_tasks(sealed.token)
+    unseen_shifted_tasks = [
+        _make_shifted_griewank("unseen_shifted_griewank_12d", "unseen_ood", dim=12, steps=120, seed=991),
+        _make_rosenbrock("unseen_rosenbrock_10d", "unseen_ood", dim=10, steps=120, seed=992),
+        _make_ill_conditioned_quad("unseen_ill_quad_24d", "unseen_ood", dim=24, cond=1000.0, steps=120, seed=993),
+        _make_imbalanced_logreg("unseen_imbal_logreg_12d", "unseen_ood", n_samples=260, dim=12, steps=120, seed=994),
+    ]
     if config.suite == "smoke":
         ood_tasks = ood_tasks[:4]
+        unseen_shifted_tasks = unseen_shifted_tasks[:2]
+    all_eval_tasks = list(ood_tasks) + unseen_shifted_tasks
 
     baseline_scores_by_task: dict[str, dict[str, float]] = {}
     records: list[dict[str, Any]] = []
@@ -135,12 +177,12 @@ def run_novelty_championship(
     emitted_artifacts: dict[str, Any] = {}
     log_lines: list[str] = [
         f"[{started_utc}] AMDE Championship Arena — Novelty & Generalization Championship start (run_id={run_id})",
-        f"suite={config.suite} candidates={len(candidates)} seeds={list(config.seeds)}",
+        f"suite={config.suite} candidates={len(candidates)} seeds={list(config.seeds)} tasks={len(all_eval_tasks)}",
     ]
 
     with scoped_thread_limits(config.blas_threads):
         for bname in ("adam", "adamw", "lion", "momentum", "sgd"):
-            ev_b = evaluate_program_on_tasks(baselines[bname], ood_tasks)
+            ev_b = evaluate_program_on_tasks(baselines[bname], all_eval_tasks)
             baseline_scores_by_task[bname] = {k: float(v["score"]) for k, v in ev_b["per_task"].items()}
             for tid, sc in baseline_scores_by_task[bname].items():
                 records.append(
@@ -176,10 +218,19 @@ def run_novelty_championship(
                 )
                 continue
 
-            # Evaluate candidate twice to confirm determinism before replication check
-            ev_1 = evaluate_program_on_tasks(cand.program, ood_tasks)
-            ev_2 = evaluate_program_on_tasks(cand.program, ood_tasks)
+            ev_1 = evaluate_program_on_tasks(cand.program, all_eval_tasks)
+            ev_2 = evaluate_program_on_tasks(cand.program, all_eval_tasks)
             cand_task_scores = {k: float(v["score"]) for k, v in ev_1["per_task"].items()}
+            unseen_scores = [
+                float(ev_1["per_task"][t.task_id]["score"])
+                for t in unseen_shifted_tasks
+                if t.task_id in ev_1["per_task"]
+            ]
+            sealed_only_scores = [
+                float(ev_1["per_task"][t.task_id]["score"])
+                for t in ood_tasks
+                if t.task_id in ev_1["per_task"]
+            ]
             deterministic_rep = abs(float(ev_1["fitness"]) - float(ev_2["fitness"])) <= 1e-9
 
             adv_res: Optional[dict[str, Any]] = None
@@ -192,7 +243,6 @@ def run_novelty_championship(
                 seed=int(config.seeds[0]),
             )
 
-            # Never auto-certify INDEPENDENTLY_VALIDATED_NOVEL without explicit human review sign-off
             assessment = assess_algorithm_novelty(
                 algorithm_id=cand.algorithm_id,
                 program=cand.program,
@@ -210,15 +260,46 @@ def run_novelty_championship(
                 else None,
             )
 
+            sealed_mean = sum(sealed_only_scores) / max(1, len(sealed_only_scores))
+            unseen_mean = sum(unseen_scores) / max(1, len(unseen_scores))
+            view_reports = {
+                "layer1_structural": {
+                    "raw_structural_hash": assessment.structure.raw_structural_hash,
+                    "exact_canonical_match": assessment.nearest_match.exact_canonical_hash_match,
+                },
+                "layer2_canonical_algebraic": {
+                    "canonical_structural_hash": assessment.structure.canonical_structural_hash,
+                    "nearest_reference": assessment.nearest_match.reference_id,
+                    "ast_exact_similarity": assessment.nearest_match.ast_exact_similarity,
+                    "ast_skeleton_similarity": assessment.nearest_match.ast_skeleton_similarity,
+                },
+                "layer3_semantic_behavioral": {
+                    "behavioral_hash": assessment.fingerprint.behavioral_hash,
+                    "behavioral_valid": assessment.fingerprint.valid,
+                    "behavioral_similarity": assessment.nearest_match.behavioral_similarity,
+                    "combined_similarity": assessment.nearest_match.combined_similarity,
+                },
+                "layer4_ood_and_reproduction": {
+                    "sealed_ood_mean": round(sealed_mean, 6),
+                    "unseen_shifted_ood_mean": round(unseen_mean, 6),
+                    "generalization_gap": round(sealed_mean - unseen_mean, 6),
+                    "deterministic_replication": deterministic_rep,
+                    "reproduction_diff": round(abs(float(ev_1["fitness"]) - float(ev_2["fitness"])), 12),
+                },
+            }
+
             novelty_reports[cand.algorithm_id] = {
                 **assessment.to_dict(),
                 "parent_discovery_system": cand.parent_discovery_system,
                 "parent_run_id": cand.parent_run_id,
                 "mean_ood_score": float(ev_1["fitness"]),
+                "unseen_shifted_mean_score": round(unseen_mean, 6),
+                "generalization_gap": round(sealed_mean - unseen_mean, 6),
                 "best_lr": float(ev_1["best_lr"]),
                 "deterministic_replication": deterministic_rep,
                 "statistical_ood_audit": stat_audit,
                 "adversarial_checks": adv_res,
+                "four_view_screening": view_reports,
             }
 
             for tid, sc in cand_task_scores.items():
@@ -238,11 +319,18 @@ def run_novelty_championship(
                 )
             log_lines.append(
                 f"candidate={cand.algorithm_id} parent={cand.parent_discovery_system} "
-                f"novelty_class={assessment.novelty_class.value} ood_mean={ev_1['fitness']} "
+                f"novelty_class={assessment.novelty_class.value} ood_mean={ev_1['fitness']} unseen={round(unseen_mean, 6)} "
                 f"nearest={assessment.nearest_match.reference_id}({assessment.nearest_match.combined_similarity})"
             )
 
     ranking = compute_task_ranks_and_elo(records, score_key="score")
+    verdict = determine_championship_verdict(
+        records,
+        ranking["ranking"],
+        n_seeds=max(1, len(config.seeds)),
+        unit_key="task_id",
+        score_key="score",
+    )
     hw_payload = capture_environment_metadata(blas_threads=config.blas_threads, max_workers=1)
     results_payload = {
         "protocol_version": ARENA_PROTOCOL_VERSION,
@@ -255,6 +343,7 @@ def run_novelty_championship(
         "seeds": list(config.seeds),
         "started_utc": started_utc,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
+        "verdict": verdict,
         "standings_overall": ranking["ranking"],
         "novelty_assessments": novelty_reports,
         "baseline_ood_scores": baseline_scores_by_task,

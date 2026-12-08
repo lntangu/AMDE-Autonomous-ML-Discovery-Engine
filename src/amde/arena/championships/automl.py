@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Mapping, Optional, Sequence
 
 import numpy as np
 
@@ -20,6 +22,7 @@ from ..datasets.registry import (
     load_openml_task_dataset,
 )
 from ..datasets.splits import build_disjoint_split
+from ..datasets.staging import load_staged_datasets
 from ..protocol import (
     ARENA_PROTOCOL_VERSION,
     BudgetProtocol,
@@ -33,17 +36,19 @@ from ..runners.resource_monitor import capture_environment_metadata, collect_dep
 from ..scoring.metrics import evaluate_predictions
 from ..scoring.normalization import normalize_task_scores
 from ..scoring.ranking import compute_task_ranks_and_elo
-from ..statistics.report import build_statistical_audit
+from ..statistics.report import build_statistical_audit, determine_championship_verdict
 
 
 @dataclass(frozen=True)
 class AutoMLChampionshipConfig:
-    suite: str = "smoke"  # smoke | openml_curated
+    suite: str = "smoke"  # smoke | openml_curated | staged
     track_scope: Optional[TrackScope] = None
     budget_protocol: BudgetProtocol = BudgetProtocol.EVALUATION_BUDGET
     hardware_track: HardwareTrack = HardwareTrack.CPU_ONLY
     officiality: RunOfficiality = RunOfficiality.SMOKE_NON_OFFICIAL
     seeds: tuple[int, ...] = (11, 23)
+    seed_shard: Optional[int] = None
+    staged_dir: Optional[Path] = None
     time_budget_s: float = 10.0
     max_evals: int = 8
     max_workers: int = 1
@@ -69,7 +74,9 @@ def _default_smoke_automl_entrants() -> tuple[str, ...]:
 
 
 def _load_automl_datasets(config: AutoMLChampionshipConfig) -> list[ArenaDataset]:
-    if config.suite == "smoke":
+    if config.staged_dir is not None:
+        all_ds = load_staged_datasets(config.staged_dir, track_scope=config.track_scope)
+    elif config.suite == "smoke":
         all_ds = build_smoke_automl_suite()
     elif config.suite in ("openml_curated", "tabarena_subset", "amlb_subset"):
         specs = build_pinned_external_suite_specs()
@@ -125,31 +132,214 @@ def _prepare_test_split(ds: ArenaDataset, seed: int):
     return X_tr, y_tr, X_va, y_va, X_te, y_te, audit
 
 
+def _interleaved_entrant_order(entrant_ids: Sequence[str], dataset_id: str, seed: int) -> list[str]:
+    digest = hashlib.sha256(f"{dataset_id}:{int(seed)}".encode("utf-8")).hexdigest()
+    rng = np.random.RandomState(int(digest[:8], 16))
+    ordered = list(entrant_ids)
+    perm = rng.permutation(len(ordered))
+    return [ordered[int(i)] for i in perm]
+
+
+def _summarize_failures(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    by_ent: dict[str, dict[str, Any]] = {}
+    for rec in records:
+        eid = str(rec["entrant_id"])
+        bucket = by_ent.setdefault(
+            eid,
+            {"total": 0, "ok": 0, "unsupported": 0, "not_installed": 0, "failed_or_timeout": 0},
+        )
+        bucket["total"] += 1
+        st = str(rec.get("status", "failed"))
+        if st == "ok":
+            bucket["ok"] += 1
+        elif st == "unsupported_task":
+            bucket["unsupported"] += 1
+        elif st == "not_installed":
+            bucket["not_installed"] += 1
+        else:
+            bucket["failed_or_timeout"] += 1
+    for bucket in by_ent.values():
+        tot = max(1, int(bucket["total"]))
+        bucket["failure_rate"] = round((tot - int(bucket["ok"])) / tot, 4)
+    return by_ent
+
+
+def _aggregate_and_write_automl_bundle(
+    *,
+    raw_records: list[dict[str, Any]],
+    datasets_meta: list[dict[str, Any]],
+    leakage_reports: dict[str, Any],
+    log_lines: list[str],
+    entrant_ids: list[str],
+    seeds: Sequence[int],
+    run_id: str,
+    started_utc: str,
+    suite: str,
+    track_scope_label: str,
+    budget_protocol: BudgetProtocol,
+    hardware_track: HardwareTrack,
+    officiality: RunOfficiality,
+    time_budget_s: float,
+    max_evals: int,
+    max_workers: int,
+    blas_threads: int,
+    reference_entrant: str,
+    output_root: Path,
+    extra_manifest: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    normalized_by_scope: dict[str, Any] = {}
+    stats_by_scope: dict[str, Any] = {}
+    verdict_by_scope: dict[str, Any] = {}
+    enriched_records: list[dict[str, Any]] = []
+
+    scopes_present = sorted({r["track_scope"] for r in raw_records})
+    for scope in scopes_present:
+        scope_recs = [r for r in raw_records if r["track_scope"] == scope]
+        norm_scope = normalize_task_scores(scope_recs)
+        enriched_records.extend(norm_scope)
+
+        per_category: dict[str, Any] = {}
+        for cat in sorted({r["category"] for r in norm_scope}):
+            cat_recs = [r for r in norm_scope if r["category"] == cat]
+            per_category[cat] = compute_task_ranks_and_elo(cat_recs, score_key="normalized_score")
+
+        overall_scope_rank = compute_task_ranks_and_elo(norm_scope, score_key="normalized_score")
+        normalized_by_scope[scope] = {
+            "overall_normalized": overall_scope_rank,
+            "by_category": per_category,
+        }
+        ref_id = reference_entrant if reference_entrant in entrant_ids else entrant_ids[0]
+        stats_by_scope[scope] = build_statistical_audit(
+            norm_scope,
+            reference_entrant=ref_id,
+            n_seeds=len(seeds),
+            score_key="normalized_score",
+        )
+        verdict_by_scope[scope] = determine_championship_verdict(
+            norm_scope,
+            overall_scope_rank["ranking"],
+            n_seeds=len(seeds),
+            unit_key="task_id",
+            score_key="normalized_score",
+        )
+
+    all_normalized_ranking = compute_task_ranks_and_elo(enriched_records, score_key="normalized_score")
+    overall_verdict = determine_championship_verdict(
+        enriched_records,
+        all_normalized_ranking["ranking"],
+        n_seeds=len(seeds),
+        unit_key="task_id",
+        score_key="normalized_score",
+    )
+    failure_summary = _summarize_failures(enriched_records)
+
+    hw_payload = capture_environment_metadata(
+        blas_threads=blas_threads,
+        max_workers=max_workers,
+    )
+    results_payload: dict[str, Any] = {
+        "protocol_version": ARENA_PROTOCOL_VERSION,
+        "championship": ChampionshipType.AUTOML.value,
+        "run_id": run_id,
+        "officiality": officiality.value,
+        "suite": suite,
+        "track_scope": track_scope_label,
+        "budget_protocol": budget_protocol.value,
+        "hardware_track": hardware_track.value,
+        "seeds": [int(s) for s in seeds],
+        "time_budget_s": time_budget_s,
+        "max_evals": max_evals,
+        "max_workers": max_workers,
+        "started_utc": started_utc,
+        "finished_utc": datetime.now(timezone.utc).isoformat(),
+        "datasets": datasets_meta,
+        "leakage_audit": leakage_reports,
+        "verdict": overall_verdict,
+        "verdicts_by_scope": verdict_by_scope,
+        "failure_summary": failure_summary,
+        "standings_overall": all_normalized_ranking["ranking"],
+        "by_track_scope": normalized_by_scope,
+        "statistical_audit": stats_by_scope,
+        "records": enriched_records,
+    }
+    manifest_payload: dict[str, Any] = {
+        "protocol_version": ARENA_PROTOCOL_VERSION,
+        "championship": ChampionshipType.AUTOML.value,
+        "suite": suite,
+        "track_scope": track_scope_label,
+        "officiality": officiality.value,
+        "budget_protocol": budget_protocol.value,
+        "hardware_track": hardware_track.value,
+        "seeds": [int(s) for s in seeds],
+        "entrants": entrant_ids,
+        "dependency_versions": collect_dependency_versions(),
+    }
+    if extra_manifest:
+        manifest_payload.update(extra_manifest)
+
+    flat_rows = [
+        {
+            "run_id": r["run_id"],
+            "entrant_id": r["entrant_id"],
+            "category": r["category"],
+            "dataset_id": r["dataset_id"],
+            "track_scope": r["track_scope"],
+            "task_type": r["task_type"],
+            "seed": r["seed"],
+            "status": r["status"],
+            "score": r["score"],
+            "normalized_score": r["normalized_score"],
+            "normalized_regret": r["normalized_regret"],
+            "train_time_s": r["train_time_s"],
+            "cpu_time_s": r.get("cpu_time_s", 0.0),
+            "eval_trials": r["eval_trials"],
+            "error": r["error"] or "",
+        }
+        for r in enriched_records
+    ]
+
+    bundle = write_immutable_run_bundle(
+        output_root=output_root,
+        run_id=run_id,
+        manifest_payload=manifest_payload,
+        results_payload=results_payload,
+        tabular_rows=flat_rows,
+        hardware_payload=hw_payload,
+        log_lines=log_lines,
+        officiality=officiality,
+    )
+    results_payload["bundle_dir"] = str(bundle.run_dir)
+    results_payload["checksums_txt"] = str(bundle.checksums_txt)
+    return results_payload
+
+
 def run_automl_championship(
     config: AutoMLChampionshipConfig,
     *,
     registry: Optional[EntrantRegistry] = None,
 ) -> dict[str, Any]:
-    """Execute Championship 01 with zero leakage, category separation, and immutable artifact logging."""
+    """Execute Championship 01 with zero leakage, interleaved entrant order, and immutable artifact logging."""
     reg = registry or EntrantRegistry()
     datasets = _load_automl_datasets(config)
     entrant_ids = list(config.entrants or _default_smoke_automl_entrants())
+    seeds_to_run = (int(config.seed_shard),) if config.seed_shard is not None else tuple(int(s) for s in config.seeds)
     run_id = config.run_id or build_default_run_id("automl", config.suite)
     started_utc = datetime.now(timezone.utc).isoformat()
 
     raw_records: list[dict[str, Any]] = []
     log_lines: list[str] = [
         f"[{started_utc}] AMDE Championship Arena — AutoML Championship start (run_id={run_id})",
-        f"suite={config.suite} scope={config.track_scope.value if config.track_scope else 'all'} officiality={config.officiality.value} seeds={list(config.seeds)}",
+        f"suite={config.suite} scope={config.track_scope.value if config.track_scope else 'all'} officiality={config.officiality.value} seeds={list(seeds_to_run)} staged={config.staged_dir is not None}",
     ]
 
     leakage_reports: dict[str, Any] = {}
     with scoped_thread_limits(config.blas_threads):
         for ds in datasets:
-            for seed in config.seeds:
+            for seed in seeds_to_run:
                 X_tr, y_tr, X_va, y_va, X_te, y_te, audit = _prepare_test_split(ds, int(seed))
                 leakage_reports[f"{ds.dataset_id}__seed{seed}"] = audit.to_dict()
-                for eid in entrant_ids:
+                ordered_entrants = _interleaved_entrant_order(entrant_ids, ds.dataset_id, int(seed))
+                for eid in ordered_entrants:
                     spec = reg.get(eid)
                     adapter = build_automl_adapter(eid)
                     fit_res = adapter.run_task(
@@ -190,6 +380,7 @@ def run_automl_championship(
                         "score": primary_score,
                         "metrics": metrics,
                         "train_time_s": round(float(fit_res.train_time_s), 6),
+                        "cpu_time_s": round(float(fit_res.metadata.get("cpu_time_s", 0.0)), 6),
                         "inference_time_s": round(float(fit_res.inference_time_s), 6),
                         "peak_rss_mb": round(float(fit_res.peak_rss_mb), 3),
                         "eval_trials": int(fit_res.eval_trials),
@@ -198,112 +389,92 @@ def run_automl_championship(
                     raw_records.append(rec)
                     log_lines.append(
                         f"dataset={ds.dataset_id} scope={ds.track_scope.value} seed={seed} entrant={eid} "
-                        f"status={fit_res.status} score={primary_score} time={rec['train_time_s']}s"
+                        f"status={fit_res.status} score={primary_score} wall={rec['train_time_s']}s cpu={rec['cpu_time_s']}s"
                     )
 
-    # Separate normalized rankings by track scope and entrant category
-    normalized_by_scope: dict[str, Any] = {}
-    stats_by_scope: dict[str, Any] = {}
-    enriched_records: list[dict[str, Any]] = []
-
-    scopes_present = sorted({r["track_scope"] for r in raw_records})
-    for scope in scopes_present:
-        scope_recs = [r for r in raw_records if r["track_scope"] == scope]
-        norm_scope = normalize_task_scores(scope_recs)
-        enriched_records.extend(norm_scope)
-
-        # Category-separated standings + transparent overall view
-        per_category: dict[str, Any] = {}
-        for cat in sorted({r["category"] for r in norm_scope}):
-            cat_recs = [r for r in norm_scope if r["category"] == cat]
-            per_category[cat] = compute_task_ranks_and_elo(cat_recs, score_key="normalized_score")
-
-        overall_scope_rank = compute_task_ranks_and_elo(norm_scope, score_key="normalized_score")
-        normalized_by_scope[scope] = {
-            "overall_normalized": overall_scope_rank,
-            "by_category": per_category,
-        }
-        ref_id = (
-            config.reference_entrant
-            if config.reference_entrant in entrant_ids
-            else entrant_ids[0]
-        )
-        stats_by_scope[scope] = build_statistical_audit(
-            norm_scope,
-            reference_entrant=ref_id,
-            n_seeds=len(config.seeds),
-            score_key="normalized_score",
-        )
-
-    all_normalized_ranking = compute_task_ranks_and_elo(enriched_records, score_key="normalized_score")
-    hw_payload = capture_environment_metadata(
-        blas_threads=config.blas_threads,
-        max_workers=config.max_workers,
-    )
-    results_payload = {
-        "protocol_version": ARENA_PROTOCOL_VERSION,
-        "championship": ChampionshipType.AUTOML.value,
-        "run_id": run_id,
-        "officiality": config.officiality.value,
-        "suite": config.suite,
-        "track_scope": config.track_scope.value if config.track_scope else "all",
-        "budget_protocol": config.budget_protocol.value,
-        "hardware_track": config.hardware_track.value,
-        "seeds": list(config.seeds),
-        "time_budget_s": config.time_budget_s,
-        "max_evals": config.max_evals,
-        "started_utc": started_utc,
-        "finished_utc": datetime.now(timezone.utc).isoformat(),
-        "datasets": [ds.provenance.to_dict() for ds in datasets],
-        "leakage_audit": leakage_reports,
-        "standings_overall": all_normalized_ranking["ranking"],
-        "by_track_scope": normalized_by_scope,
-        "statistical_audit": stats_by_scope,
-        "records": enriched_records,
-    }
-    manifest_payload = {
-        "protocol_version": ARENA_PROTOCOL_VERSION,
-        "championship": ChampionshipType.AUTOML.value,
-        "suite": config.suite,
-        "track_scope": config.track_scope.value if config.track_scope else "all",
-        "officiality": config.officiality.value,
-        "budget_protocol": config.budget_protocol.value,
-        "hardware_track": config.hardware_track.value,
-        "seeds": list(config.seeds),
-        "entrants": entrant_ids,
-        "dependency_versions": collect_dependency_versions(),
-    }
-
-    flat_rows = [
-        {
-            "run_id": r["run_id"],
-            "entrant_id": r["entrant_id"],
-            "category": r["category"],
-            "dataset_id": r["dataset_id"],
-            "track_scope": r["track_scope"],
-            "task_type": r["task_type"],
-            "seed": r["seed"],
-            "status": r["status"],
-            "score": r["score"],
-            "normalized_score": r["normalized_score"],
-            "normalized_regret": r["normalized_regret"],
-            "train_time_s": r["train_time_s"],
-            "eval_trials": r["eval_trials"],
-            "error": r["error"] or "",
-        }
-        for r in enriched_records
-    ]
-
-    bundle = write_immutable_run_bundle(
-        output_root=config.output_root,
-        run_id=run_id,
-        manifest_payload=manifest_payload,
-        results_payload=results_payload,
-        tabular_rows=flat_rows,
-        hardware_payload=hw_payload,
+    return _aggregate_and_write_automl_bundle(
+        raw_records=raw_records,
+        datasets_meta=[ds.provenance.to_dict() for ds in datasets],
+        leakage_reports=leakage_reports,
         log_lines=log_lines,
+        entrant_ids=entrant_ids,
+        seeds=seeds_to_run,
+        run_id=run_id,
+        started_utc=started_utc,
+        suite=config.suite,
+        track_scope_label=config.track_scope.value if config.track_scope else "all",
+        budget_protocol=config.budget_protocol,
+        hardware_track=config.hardware_track,
         officiality=config.officiality,
+        time_budget_s=config.time_budget_s,
+        max_evals=config.max_evals,
+        max_workers=config.max_workers,
+        blas_threads=config.blas_threads,
+        reference_entrant=config.reference_entrant,
+        output_root=config.output_root,
+        extra_manifest={"seed_shard": config.seed_shard} if config.seed_shard is not None else None,
     )
-    results_payload["bundle_dir"] = str(bundle.run_dir)
-    results_payload["checksums_txt"] = str(bundle.checksums_txt)
-    return results_payload
+
+
+def merge_automl_shards(
+    shard_dirs: Sequence[Path],
+    *,
+    output_root: Path,
+    run_id: str,
+    officiality: Optional[RunOfficiality] = None,
+    reference_entrant: str = "lightgbm_model",
+) -> dict[str, Any]:
+    """Merge independent sharded AutoML run bundles into one unified statistical & immutable bundle."""
+    if not shard_dirs:
+        raise ValueError("merge_automl_shards requires at least one shard directory.")
+
+    raw_records: list[dict[str, Any]] = []
+    datasets_by_id: dict[str, dict[str, Any]] = {}
+    leakage_reports: dict[str, Any] = {}
+    log_lines: list[str] = [f"Merged shards into run_id={run_id}:"]
+    seeds_seen: set[int] = set()
+    entrants_seen: set[str] = set()
+    first_meta: Optional[dict[str, Any]] = None
+
+    for sdir in sorted(Path(p) for p in shard_dirs):
+        res = json.loads((sdir / "results.json").read_text(encoding="utf-8"))
+        if first_meta is None:
+            first_meta = res
+        for s in res.get("seeds", []):
+            seeds_seen.add(int(s))
+        for ds_meta in res.get("datasets", []):
+            datasets_by_id[str(ds_meta["dataset_id"])] = ds_meta
+        leakage_reports.update(res.get("leakage_audit", {}))
+        for rec in res.get("records", []):
+            copy_rec = dict(rec)
+            copy_rec["run_id"] = run_id
+            entrants_seen.add(str(copy_rec["entrant_id"]))
+            raw_records.append(copy_rec)
+        log_lines.append(f"- shard={sdir.name} records={len(res.get('records', []))} seeds={res.get('seeds', [])}")
+
+    assert first_meta is not None
+    eff_officiality = officiality or RunOfficiality(str(first_meta.get("officiality", RunOfficiality.OFFICIAL_SANDBOXED.value)))
+    ordered_seeds = sorted(seeds_seen)
+    ordered_entrants = sorted(entrants_seen)
+    return _aggregate_and_write_automl_bundle(
+        raw_records=raw_records,
+        datasets_meta=[datasets_by_id[k] for k in sorted(datasets_by_id.keys())],
+        leakage_reports=leakage_reports,
+        log_lines=log_lines,
+        entrant_ids=ordered_entrants,
+        seeds=ordered_seeds,
+        run_id=run_id,
+        started_utc=str(first_meta.get("started_utc") or datetime.now(timezone.utc).isoformat()),
+        suite=str(first_meta.get("suite", "staged")),
+        track_scope_label=str(first_meta.get("track_scope", "all")),
+        budget_protocol=BudgetProtocol(str(first_meta.get("budget_protocol", BudgetProtocol.COMPUTE_BUDGET.value))),
+        hardware_track=HardwareTrack(str(first_meta.get("hardware_track", HardwareTrack.CPU_ONLY.value))),
+        officiality=eff_officiality,
+        time_budget_s=float(first_meta.get("time_budget_s", 25.0)),
+        max_evals=int(first_meta.get("max_evals", 16)),
+        max_workers=int(first_meta.get("max_workers", 1)),
+        blas_threads=1,
+        reference_entrant=reference_entrant,
+        output_root=output_root,
+        extra_manifest={"merged_shards": [Path(p).name for p in shard_dirs]},
+    )
