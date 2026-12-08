@@ -27,7 +27,12 @@
   let swReg = null;
   let reloading = false;
   if ("serviceWorker" in navigator) {
+    let hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController) {
+        hadController = true;
+        return;
+      }
       if (reloading) return;
       reloading = true;
       window.location.reload();

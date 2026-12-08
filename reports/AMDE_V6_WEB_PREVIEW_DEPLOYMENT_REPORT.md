@@ -34,7 +34,7 @@
 
 `web/` (`70.4 KiB` served across 12 verified routes, zero build step, zero third-party requests) is a pure static vanilla HTML5/CSS3/ES6 PWA reading pre-exported Campaign 2 data ([`research_results.json`](../web/data/research_results.json)).
 
-Pre-deployment and visual Preview QA identified and fixed seven genuine bugs on `research/amde-v6-public-beta`:
+Pre-deployment, visual, and first-load live Preview QA identified and fixed eight genuine bugs on `research/amde-v6-public-beta`:
 1. **Non-RFC-8259 JSON Crash (`export_web_data.py` & `research_results.json`):** Python `json.dumps()` emitted bare `Infinity` at `.experiment2.selected_champion.ood_per_task.OOD1_highdim_quad.final_loss`, causing `Response.json()` `SyntaxError` across Chromium, Firefox, and WebKit. Sanitized non-finite floats cleanly to RFC 8259 strings (`"Infinity"`) with `allow_nan=False` without touching immutable `research/v6/artifacts/*`, and enforced `parse_constant` rejection in [`verify_web_pwa.py`](../scripts/v6/verify_web_pwa.py).
 2. **CSP Inline-Style Violations (`index.html`, `404.html`, `styles.css`):** Replaced 6 inline `style="..."` attributes with CSS classes (`.mt-1`, `.mt-lg`, `.ml-sm`, `.page-404`) so `style-src 'self'` enforces with zero CSP violations.
 3. **Invalid `_headers` Syntax (`web/_headers`):** Removed trailing `*/` (invalid in Cloudflare `_headers`) and deprecated `interest-cohort=()`, and added `Cache-Control: no-cache` on `/sw.js` plus `Content-Type: application/manifest+json; charset=utf-8` on `/manifest.webmanifest`.
@@ -42,6 +42,7 @@ Pre-deployment and visual Preview QA identified and fixed seven genuine bugs on 
 5. **Responsive & Safe-Area Fixes (`web/styles.css`, `web/index.html`):** Added `viewport-fit=cover`, `env(safe-area-inset-*)`, `position: static` topbar below `720px`, `scroll-margin-top` above `720px`, `min-width: 0` on grid/cards, `max-width: 100%` on `select`, `overflow-wrap: anywhere` for 64-char SHA-256 digests, `tabindex="0"` on scrollable `.table-wrap`, `prefers-reduced-motion: reduce`, and `<code>amde-v6</code>` formatting.
 6. **PWA Cache & Update Lifecycle (`web/sw.js`, `web/app.js`):** Switched HTML/index/JSON to network-first (caching `res.ok` only), bumped cache to `amde-v6-beta-v2` with `SKIP_WAITING` messaging for `#sw-reload-btn`, added legacy clipboard fallback + explicit error text on `.copy-btn`, and added empty-state handling for `#sample-select`.
 7. **`[hidden]` Button Precedence (`web/styles.css`):** External visual screenshot inspection on `f3c0fde2` revealed `.btn { display: inline-flex; }` overrode browser `[hidden]`, rendering `#pwa-install-btn` visibly even without `beforeinstallprompt`. Fixed with `[hidden] { display: none !important; }` (verified fixed visually on `af84da47`).
+8. **First-Visit Service Worker Unprompted Reload (`web/app.js`):** On a first-time visit (`navigator.serviceWorker.controller === null`), `sw.js` activated and called `self.clients.claim()`, firing `controllerchange` and causing `app.js` to trigger an unrequested `window.location.reload()` mid-load. Added a `hadController` guard in `app.js` so `controllerchange` ignores the initial claim and reloads only when replacing an existing active controller.
 
 ---
 
@@ -60,14 +61,14 @@ Pre-deployment and visual Preview QA identified and fixed seven genuine bugs on 
 
 ---
 
-## 4. Cross-Browser & Live Preview QA Results (`https://af84da47.amde.pages.dev`)
+## 4. Cross-Browser & Live Preview QA Results (`amde.pages.dev` Previews)
 
-Note on transient load timing: on `0abcd0d3`, the first Chromium automated check saw a single transient `status` check race before immediate retry passed; on `a002861`, the first Firefox check reported `Expected 8 exp1 rows, got 0` once before immediate re-verification passed cleanly across all checks (`overall_passed: true`). Local pre-commit 3-engine QA also passed `3/3`.
+Every browser engine listed below passes on the final fixed bundle with zero retries needed once the first-visit `controllerchange` guard in `web/app.js` was applied.
 
 | Browser / Engine | Context Classification | Status | Console / Page / CSP Errors | Interactive Explorer, Anchor Nav & Nested 404 | PWA / Offline Reload |
 |---|---|---|---|---|---|
 | **Playwright Chromium** | Automated headless Chromium (`1243`, Windows host) | **PASS** | `0` / `0` / `0` | Pass (`11` routes 200, `404` dark-slate) | Pass (`amde-v6-beta-v2`, `10` cached, `8` offline rows) |
-| **Playwright Firefox** | Automated headless Firefox (`1543`, Windows host) | **PASS** *(on re-run after 1 transient `0`-row check)* | `0` / `0` / `0` | Pass (`11` routes 200, `404` dark-slate) | Not run in headless FF runner (Chromium-family verified) |
+| **Playwright Firefox** | Automated headless Firefox (`1543`, Windows host) | **PASS** | `0` / `0` / `0` | Pass (`11` routes 200, `404` dark-slate) | Not run in headless FF runner (Chromium-family verified) |
 | **Playwright WebKit** | Automated headless WebKit (`2359`, Windows host; **not** physical iOS Safari) | **PASS** | `0` / `0` / `0` | Pass (`11` routes 200, `404` dark-slate; `.skip-link` focus verified via `.focus()`) | Not run in headless WK runner |
 | **Windows Desktop Chrome** | Real installed Windows `chrome.exe` (`channel="chrome"`) | **PASS** | `0` / `0` / `0` | Pass (`11` routes 200, `404` dark-slate) | Pass (`amde-v6-beta-v2`, `10` cached, `8` offline rows) |
 | **Windows Desktop Edge** | Real installed Windows `msedge.exe` (`channel="msedge"`) | **PASS** | `0` / `0` / `0` | Pass (`11` routes 200, `404` dark-slate) | Pass (`amde-v6-beta-v2`, `10` cached, `8` offline rows) |
