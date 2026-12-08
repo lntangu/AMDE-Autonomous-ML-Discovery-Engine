@@ -18,7 +18,13 @@ AMDE Championship Arena classifies every candidate optimizer artifact (`Candidat
   - `STRUCTURAL_VARIANT` / `FUNCTIONAL_VARIANT`: Substantial overlap with prior-art motifs (`combined_similarity >= 0.65` or `ast_skeleton_similarity >= 0.65`).
   - `CANDIDATE_NOVEL`: Passed Layers 1–3 below variant thresholds; **cannot** carry `INDEPENDENTLY_VALIDATED_NOVEL` yet.
 
-## Layer 4 — Mandatory Human Review & Independent Replication Gate (`review.py`)
+## Layer 4 — Replication Separation & Mandatory Human Review Gate (`review.py`, `classification.py`)
 - Automatically generates a verifiable SHA-256 `human_review_checklist` documenting nearest prior art, OOD statistical audit summary, and adversarial check status.
-- `INDEPENDENTLY_VALIDATED_NOVEL` is granted **only** when `independent_replication_verified == True` **and** a valid signed `HumanReviewRecord` is attached (`decision == "approved_novel"`, non-empty `reviewer`, `reviewed_utc`, and 64-character `independent_replication_sha256`).
-- Automated heuristics or LLM judges alone **never** emit `INDEPENDENTLY_VALIDATED_NOVEL`.
+- Explicitly separates five verification tiers (never conflating them):
+  - `deterministic_repeat_verified`: Same-process seed-0 repeat evaluation within `1e-9`.
+  - `multi_seed_reproduced`: Executed across `>= 2` seeds with finite positive fitness on every seed.
+  - `subprocess_reproduction_attempted` / `independent_process_reproduced`: Fresh clean Python subprocess on the same host starting from zero memory matches main fitness within `1e-7`.
+  - `independent_runner_verified`: Explicit external non-author runner attestation matching structural hash and reproduced fitness.
+  - `independent_replication_verified`: Strictly `True` **ONLY** when `independent_runner_verified == True` (enforced by invariant in `assess_algorithm_novelty`).
+- `INDEPENDENTLY_VALIDATED_NOVEL` is granted **only** when `independent_runner_verified == True` (`independent_replication_verified == True`) **and** a valid signed `HumanReviewRecord` is attached (`decision == "approved_novel"`, non-empty `reviewer`, `reviewed_utc`, and 64-character `independent_replication_sha256`).
+- Automated heuristics, deterministic repeats, multi-seed runs, same-host subprocess checks, or LLM judges **never** emit `INDEPENDENTLY_VALIDATED_NOVEL`.

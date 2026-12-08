@@ -326,6 +326,8 @@ The interactive demonstration is available to open directly in Google Colab:
 | **[`docs/championship/COMPETITOR_READINESS_MATRIX.md`](docs/championship/COMPETITOR_READINESS_MATRIX.md)** | Per-entrant system readiness, official container package locks, OS/Python/hardware audit. |
 | **[`docs/championship/OFFICIAL_RUNNER_SPEC.md`](docs/championship/OFFICIAL_RUNNER_SPEC.md)** | Hardened container sandbox specification (`--network=none --read-only --user 10001:10001`). |
 | **[`docs/championship/SECURITY_AUDIT.md`](docs/championship/SECURITY_AUDIT.md)** | Container isolation threat model & live `5/5` passing security self-test audit. |
+| **[`docs/championship/V1_FORENSIC_AUDIT_AND_V2_SUPERSEDING.md`](docs/championship/V1_FORENSIC_AUDIT_AND_V2_SUPERSEDING.md)** | V1 forensic defects, V2 repairs, V2.1 Novelty replication erratum & Cloudflare notes. |
+| **[`docs/championship/INDEPENDENT_REVIEW_PACKAGE.md`](docs/championship/INDEPENDENT_REVIEW_PACKAGE.md)** | Complete PR #19 independent review package, stats, security & reproduction guide. |
 | **[`docs/championship/EXECUTION_LEDGER.md`](docs/championship/EXECUTION_LEDGER.md)** | Immutable run ledger mapping commits, CI runs, and cryptographic verification evidence. |
 
 ---
@@ -340,8 +342,9 @@ AMDE includes the **AMDE Championship Arena** (`src/amde/arena/`), organizing th
 ```bash
 amde-arena doctor --json
 amde-arena security-self-test --json
-amde-arena verify --run-dir results/arena/official/official_automl_qual_v1 --json
-amde-arena reproduce --artifact results/arena/official/official_discovery_sample_qual_v1 --suite full_v6 --json
+amde-arena verify --run-dir results/arena/official/official_automl_qual_v2 --json
+amde-arena verify --run-dir results/arena/official/official_novelty_qual_v2_1 --json
+amde-arena reproduce --artifact results/arena/official/official_novelty_qual_v2_1 --suite full_v6 --json
 amde-arena leaderboard build --championship all --json
 ```
 

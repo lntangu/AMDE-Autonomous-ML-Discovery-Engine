@@ -2,7 +2,7 @@
 
 - **Protocol Version:** `1.0.0`
 - **Audit Date:** `2026-12-08`
-- **Official Container Qualification Environment (`ubuntu-22.04` Docker `amde-arena-official:1.0.0`, Python `3.11.18`):** `10` AutoML/Model-Only entrants executed `400` runs (`0` crashes); `8` Discovery entrants executed (`40` sample-efficiency + `30` compute-efficiency runs); `60` Candidate artifacts screened across `12` OOD tasks (`60/60` deterministic parity & adversarial PASS).
+- **Official Container Qualification Environment (`ubuntu-22.04` Docker `amde-arena-official:1.0.0`, Python `3.11.18`):** V2 Run [`48052375157`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48052375157) executed `10` AutoML/Model-Only entrants (`400` runs, `0` crashes, `0` overruns); `8` Discovery entrants (`40` sample-efficiency at budget `32` + `30` compute-efficiency runs at `15s`); V2.1 Run [`48059725331`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48059725331) screened `105` candidate artifacts across `8` fresh unseen referee task families x `5` seeds (`105/105` deterministic repeat + multi-seed, `3/105` subprocess repro, `0/105` external independent-runner verification).
 - **Linux Dev Host (`WSL Python 3.14.4`, no Docker daemon):** `VERIFIED_LOCAL: 15`, `INCOMPATIBLE: 2` (`flaml`, `lightgbm` lack system `libgomp.so.1` in WSL), `NOT_INSTALLED: 12`, `PAPER_REFERENCE_ONLY: 2`.
 - **Windows Dev Host (`Windows 11 Python 3.14.7`, Quadro P2000 4 GB CUDA):** `VERIFIED_LOCAL: 17`, `INCOMPATIBLE: 0`, `NOT_INSTALLED: 12`, `PAPER_REFERENCE_ONLY: 2`.
 
@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | **AMDE V5 (`amde_v5_classifier`)** | `complete_automl_system` | `MIT` | **`VERIFIED_OFFICIAL_RUN`** (`6.0.0b1`, `30/40` ok, `10` reg `unsupported_task`) | Fixed `AMDEv5ClassifierAdapter` to fit strictly on `X_train` (no `X_val` concatenation). Classification only. |
 | **AutoGluon Tabular (`autogluon_tabular`)** | `complete_automl_system` | `Apache-2.0` | **`VERIFIED_OFFICIAL_RUN`** (`1.6.3`, `40/40` ok) | Ran `medium_quality` CPU preset (`num_bag_folds=0`, `tuning_data=X_val`). |
-| **FLAML (`flaml_automl`)** | `complete_automl_system` | `MIT` | **`VERIFIED_OFFICIAL_RUN`** (`2.8.0`, `40/40` ok) | Ran with `max_iter=12` (`0.100s` mean wall time); future tuning can uncap `max_iter` under compute budget. |
+| **FLAML (`flaml_automl`)** | `complete_automl_system` | `MIT` | **`VERIFIED_OFFICIAL_RUN`** (`2.8.0`, `40/40` ok) | In V2 (`compute_budget`, `max_iter=None`), FLAML searched `mean_wall=19.995s`, `eval_trials=85..3783`, `0` overruns, placing `#1` Beyond-IID (`2-0-0`) and `#2` IID (`6-8-0`). |
 | **LightGBM / XGBoost-CPU / CatBoost / RF / ET / HistGBDT / MLP** | `model_only` | `MIT` / `Apache-2.0` / `BSD-3-Clause` | **`VERIFIED_OFFICIAL_RUN`** (`40/40` ok each) | Equal bounded validation search on CPU (`blas_threads=1`). `xgboost-cpu` ran cleanly (`0` failures). |
 | **TPOT (`tpot_automl`)** | `complete_automl_system` | `LGPL-3.0` | `NOT_INSTALLED` (adapter implemented in `TPOTAutoMLAdapter`) | Real adapter implemented; excluded from official image (`LGPL-3.0` / `dask` weight) in this qualification round. |
 | **H2O AutoML (`h2o_automl`)** | `complete_automl_system` | `Apache-2.0` | `NOT_INSTALLED` (adapter implemented in `H2OAutoMLAdapter`) | Real JVM adapter implemented; excluded from Python slim image without OpenJDK. |
@@ -28,4 +28,4 @@
 ## 2. Official Container Dependency Lock Summary (`hardware.json` & `Dockerfile.official`)
 
 - Python `3.11.18`, `amde-automl==6.0.0b1`, `numpy==2.3.5`, `scipy==1.15.3`, `pandas==2.3.3`, `scikit-learn==1.6.1`, `lightgbm==4.7.0`, `catboost==1.2.10`, `xgboost-cpu` (installed via `autogluon.tabular[lightgbm,catboost,xgboost]>=1.4`), `autogluon.tabular==1.6.3`, `flaml==2.8.0`, `optuna==5.1.0`, `openml==0.15.1`, `pyyaml==6.0.4`, `psutil==7.2.2`, `libgomp1`.
-- Note: `official_automl_qual_v1/hardware.json` printed `"xgboost": "NOT_INSTALLED"` because `collect_dependency_versions()` queried PyPI distribution `"xgboost"` before adding `"xgboost-cpu"` alias fallback in `src/amde/arena/runners/resource_monitor.py`; `xgboost_model` executed all 40/40 tasks cleanly.
+- `official_automl_qual_v1` / `_v2`: `xgboost-cpu` ran all `40/40` tasks cleanly; AlphaEvolve, FunSearch, OpenEvolve, ShinkaEvolve, CodeEvolve, EoH, TPOT, H2O, auto-sklearn, TabPFN, and TabICL were **not** executed (`NOT_INSTALLED` or `PAPER_REFERENCE_ONLY`).

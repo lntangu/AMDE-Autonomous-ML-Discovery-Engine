@@ -2,7 +2,7 @@
 
 **Protocol:** `1.0.0`  
 **Audit Date:** `2026-12-08`  
-**Official Evidence:** [`results/arena/official/container_security_audit.json`](../../results/arena/official/container_security_audit.json), [`.github/workflows/arena-official-qualification.yml`](../../.github/workflows/arena-official-qualification.yml), [`docker/arena/Dockerfile.official`](../../docker/arena/Dockerfile.official)
+**Official Evidence:** [`results/arena/official/container_security_audit_v2_1.json`](../../results/arena/official/container_security_audit_v2_1.json), [`results/arena/official/container_security_audit_v2.json`](../../results/arena/official/container_security_audit_v2.json), [`results/arena/official/container_security_audit.json`](../../results/arena/official/container_security_audit.json), [`.github/workflows/arena-official-qualification.yml`](../../.github/workflows/arena-official-qualification.yml), [`docker/arena/Dockerfile.official`](../../docker/arena/Dockerfile.official)
 
 ## 1. Threat Model & Security Boundary
 
@@ -13,7 +13,7 @@ Untrusted competitor code must never:
 4. Run as UID 0 (`root`), retain Linux capabilities, or escalate privileges (`--user 10001:10001 --cap-drop=ALL --security-opt=no-new-privileges`).
 5. Trigger on external pull requests with elevated permissions (official qualification runs **only** on `push` to `research/amde-championship-arena` or `workflow_dispatch`, with `permissions: contents: read`).
 
-## 2. Live Container Security Self-Test Verification (Run `48036091355`)
+## 2. Live Container Security Self-Test Verification (V1 `48036091355`, V2 `48052375157`, V2.1 `48059725331`)
 
 Executed `amde-arena security-self-test --json` **inside** the live hardened Docker container on `ubuntu-22.04` prior to any qualification shard:
 

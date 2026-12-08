@@ -6,7 +6,7 @@
 ## 1. Three Independent Championships
 
 1. **Championship 01 — AutoML Championship (`automl`)**
-   - Compares complete AutoML frameworks (`complete_automl_system`), single-family model baselines (`model_only`), and tabular foundation models (`tabular_foundation_model`) **without mixing categories into a single ranking**.
+   - Compares complete AutoML frameworks (`complete_automl_system`), single-family model baselines (`model_only`), and tabular foundation models (`tabular_foundation_model`) **strictly within category** (`by_category_and_scope` and `verdicts_by_category`). Cross-category normalization, cross-category ranking, and cross-category verdicts are prohibited (`cross_category_ranking_prohibited=true`).
    - Hardware tracks (`cpu_only` vs `gpu_supported`) and generalization regimes (`iid` vs `beyond_iid` temporal/grouped/shift) remain strictly separated.
    - Fairness invariant: every AutoML system fits ONLY on `(X_train, y_train)` with optional read-only `(X_val, y_val)` tuning (`AMDEv5ClassifierAdapter` strictly fits on `X_train, y_train`). `X_test` and test labels are strictly held out until scoring.
    - Complete-system qualification requires at least 3 complete AutoML systems completing the eligible task suite, `>= 8` datasets, and `>= 5` seeds.
@@ -23,8 +23,9 @@
      1. Raw structural hash match
      2. Canonical algebraic AST equivalence & skeleton similarity
      3. Multi-regime `(delta_t, m_t, v_t)` state-transition behavioral probing
-     4. Sealed OOD + unseen shifted OOD generalization, deterministic reproduction (`reproducibility_diff <= 1e-9`), and optional adversarial checks.
-   - Hard governance rule: automated heuristics never assign `INDEPENDENTLY_VALIDATED_NOVEL` without a signed Layer 4 `HumanReviewRecord`.
+     4. Fresh unseen multi-seed referee OOD evaluation (`fresh_referee_ood_v2`, separated from reused Discovery `SealedOODSuite`), five separated replication flags (`DETERMINISTIC_REPEAT_VERIFIED`, `MULTI_SEED_REPRODUCED`, `INDEPENDENT_PROCESS_REPRODUCED`, `INDEPENDENT_RUNNER_REPRODUCED`, `INDEPENDENTLY_VALIDATED_NOVEL`), and optional adversarial checks.
+   - Hard governance rules: automated heuristics, same-host repeat checks, multi-seed runs, or same-host subprocess checks never set `independent_replication_verified=True` and never assign `INDEPENDENTLY_VALIDATED_NOVEL` without verified external independent-runner evidence and a signed Layer 4 `HumanReviewRecord`.
+   - Independent statistical unit discipline: Discovery clusters repeated seed evaluations strictly by independent `ood_task` (`n_units == 8` in `full_v6`), and Novelty clusters strictly by independent `task_family` (`n_units == 8` in `full_v6`), never treating `task x seed` observations as independent units.
 
 ## 2. Official Verdicts & Integrity Rules
 

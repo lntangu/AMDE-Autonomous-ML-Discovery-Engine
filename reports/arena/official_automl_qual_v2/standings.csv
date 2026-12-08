@@ -1,0 +1,4 @@
+completion_rate,elo_secondary,entrant_id,failures,mean_rank,median_rank,n_units,pairwise_win_rate,pairwise_wlt,total_runs
+1.0,1539.4,autogluon_tabular,0,1.5714,1.0,7,0.7143,"[10, 4, 0]",35
+1.0,1486.4,flaml_automl,0,2.1429,2.0,7,0.4286,"[6, 8, 0]",35
+0.7143,1474.2,amde_v5_classifier,10,2.2857,2.0,7,0.3571,"[5, 9, 0]",35
