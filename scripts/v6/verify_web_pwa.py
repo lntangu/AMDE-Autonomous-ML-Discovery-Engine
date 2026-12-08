@@ -101,6 +101,7 @@ def main() -> int:
             assert "@media (min-width: 720px)" in css
             assert "prefers-reduced-motion" in css
             assert "max-width: 100%" in css
+            assert "[hidden]" in css and "display: none !important" in css
 
             # Verify no local filesystem leaks or secrets inside any served text asset
             for route, raw in fetched.items():
