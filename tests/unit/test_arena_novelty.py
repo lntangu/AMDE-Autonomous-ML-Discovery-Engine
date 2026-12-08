@@ -19,7 +19,7 @@ class ArenaNoveltyScreeningTests(unittest.TestCase):
         res = assess_algorithm_novelty(
             algorithm_id="dup_adam",
             program=adam,
-            independent_replication_verified=True,
+            independent_runner_verified=True,
         )
         self.assertEqual(res.novelty_class, NoveltyClass.REDISCOVERY)
         self.assertEqual(res.nearest_match.reference_id, "adam")
@@ -34,7 +34,7 @@ class ArenaNoveltyScreeningTests(unittest.TestCase):
         res = assess_algorithm_novelty(
             algorithm_id="tweak_momentum_beta",
             program=momentum_tweak,
-            independent_replication_verified=True,
+            independent_runner_verified=True,
         )
         self.assertEqual(res.novelty_class, NoveltyClass.PARAMETER_VARIANT)
         self.assertEqual(res.nearest_match.reference_id, "momentum")
@@ -68,11 +68,11 @@ class ArenaNoveltyScreeningTests(unittest.TestCase):
             name="distinct_softsign_exp_gate",
         )
 
-        # Even with replication=True, without human signoff it cannot be INDEPENDENTLY_VALIDATED_NOVEL
+        # Even with independent_runner_verified=True, without human signoff it cannot be INDEPENDENTLY_VALIDATED_NOVEL
         no_review = assess_algorithm_novelty(
             algorithm_id="custom_unreviewed",
             program=custom_prog,
-            independent_replication_verified=True,
+            independent_runner_verified=True,
             human_review=None,
         )
         self.assertNotEqual(no_review.novelty_class, NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL)
@@ -87,12 +87,12 @@ class ArenaNoveltyScreeningTests(unittest.TestCase):
         still_blocked = assess_algorithm_novelty(
             algorithm_id="custom_pending",
             program=custom_prog,
-            independent_replication_verified=True,
+            independent_runner_verified=True,
             human_review=bad_review,
         )
         self.assertNotEqual(still_blocked.novelty_class, NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL)
 
-        # Only when replication=True AND valid signed HumanReviewRecord is provided
+        # Only when independent_runner_verified=True AND valid signed HumanReviewRecord is provided
         if no_review.novelty_class == NoveltyClass.CANDIDATE_NOVEL:
             valid_review = HumanReviewRecord(
                 reviewer="Dr. Independent Referee",
@@ -100,12 +100,32 @@ class ArenaNoveltyScreeningTests(unittest.TestCase):
                 reviewed_utc="2026-12-08T12:00:00Z",
                 independent_replication_sha256="a" * 64,
             )
+            # Deterministic repeat + multi-seed + same-host subprocess WITHOUT independent_runner_verified must still block!
+            not_runner_verified = assess_algorithm_novelty(
+                algorithm_id="custom_same_host_only",
+                program=custom_prog,
+                deterministic_repeat_verified=True,
+                multi_seed_reproduced=True,
+                subprocess_reproduction_attempted=True,
+                independent_process_reproduced=True,
+                independent_runner_verified=False,
+                human_review=valid_review,
+            )
+            self.assertFalse(not_runner_verified.independent_replication_verified)
+            self.assertFalse(not_runner_verified.independent_runner_verified)
+            self.assertNotEqual(not_runner_verified.novelty_class, NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL)
+
             approved = assess_algorithm_novelty(
                 algorithm_id="custom_approved",
                 program=custom_prog,
-                independent_replication_verified=True,
+                deterministic_repeat_verified=True,
+                multi_seed_reproduced=True,
+                subprocess_reproduction_attempted=True,
+                independent_process_reproduced=True,
+                independent_runner_verified=True,
                 human_review=valid_review,
             )
+            self.assertTrue(approved.independent_replication_verified)
             self.assertEqual(approved.novelty_class, NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL)
 
     def test_prior_art_registry_coverage_and_state_fingerprint(self) -> None:
@@ -162,6 +182,68 @@ class ArenaNoveltyScreeningTests(unittest.TestCase):
         self.assertEqual([t.task_id for t in t_a], [t.task_id for t in t_a2])
         self.assertEqual([t.task_id for t in t_a], [t.task_id for t in t_b])
         self.assertEqual(len(ReplicationStatus), 5)
+
+    def test_novelty_replication_semantics_rejects_conflation(self) -> None:
+        from amde.arena.championships.novelty import _validate_independent_runner_attestation
+
+        adam = make_baseline_programs()["adam"]
+        # Passing independent_replication_verified=True without independent_runner_verified=True must fail
+        with self.assertRaises(ValueError):
+            assess_algorithm_novelty(
+                algorithm_id="illegal_flag_conflation",
+                program=adam,
+                deterministic_repeat_verified=True,
+                multi_seed_reproduced=True,
+                independent_process_reproduced=True,
+                independent_runner_verified=False,
+                independent_replication_verified=True,
+            )
+
+        # Missing subprocess & independent runner evidence must remain False
+        no_runner = assess_algorithm_novelty(
+            algorithm_id="same_host_multi_seed_only",
+            program=adam,
+            deterministic_repeat_verified=True,
+            multi_seed_reproduced=True,
+            subprocess_reproduction_attempted=False,
+            independent_process_reproduced=False,
+            independent_runner_verified=False,
+        )
+        self.assertTrue(no_runner.deterministic_repeat_verified)
+        self.assertTrue(no_runner.multi_seed_reproduced)
+        self.assertFalse(no_runner.subprocess_reproduction_attempted)
+        self.assertFalse(no_runner.independent_process_reproduced)
+        self.assertFalse(no_runner.independent_runner_verified)
+        self.assertFalse(no_runner.independent_replication_verified)
+
+        # Incomplete or mismatched independent-runner attestation must be rejected
+        h_adam = adam.structural_hash()
+        self.assertFalse(_validate_independent_runner_attestation(None, h_adam))
+        self.assertFalse(_validate_independent_runner_attestation({"verified": True}, h_adam))
+        self.assertFalse(
+            _validate_independent_runner_attestation(
+                {
+                    "verified": True,
+                    "runner_id": "ext-runner-1",
+                    "host_fingerprint": "fp-123",
+                    "artifact_structural_hash": "wrong",
+                    "reproduced_fitness": 0.9,
+                },
+                h_adam,
+            )
+        )
+        self.assertTrue(
+            _validate_independent_runner_attestation(
+                {
+                    "verified": True,
+                    "runner_id": "ext-runner-1",
+                    "host_fingerprint": "fp-123",
+                    "artifact_structural_hash": h_adam,
+                    "reproduced_fitness": 0.9,
+                },
+                h_adam,
+            )
+        )
 
 
 if __name__ == "__main__":

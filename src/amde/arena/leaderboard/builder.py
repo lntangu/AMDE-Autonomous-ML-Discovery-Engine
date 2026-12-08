@@ -83,7 +83,14 @@ def _summarize_bundle_summary(entry: dict[str, Any]) -> dict[str, Any]:
     res = entry["results"]
     champ = entry["championship"]
     rid = entry["run_id"]
-    tier = "v2_current" if "_v2" in rid else ("v1_superseded_historical" if "_v1" in rid else "official")
+    if "_v2_1" in rid:
+        tier = "v2_1_current"
+    elif "_v2" in rid:
+        tier = "v2_current"
+    elif "_v1" in rid:
+        tier = "v1_superseded_historical"
+    else:
+        tier = "official"
     base: dict[str, Any] = {
         "run_id": rid,
         "version_tier": tier,
@@ -122,6 +129,7 @@ def _summarize_bundle_summary(entry: dict[str, Any]) -> dict[str, Any]:
         base["emitted_artifact_ids"] = sorted((res.get("emitted_artifacts") or {}).keys())
     elif champ == ChampionshipType.NOVELTY.value:
         base["ood_suite_id"] = res.get("ood_suite_id", "sealed_ood_plus_unseen")
+        base["replication_evidence_summary"] = res.get("replication_evidence_summary", {})
         base["novelty_assessments"] = res.get("novelty_assessments", {})
     return base
 
@@ -162,14 +170,17 @@ def build_arena_leaderboard(
         else:
             ordered_official = sorted(
                 official_runs,
-                key=lambda x: (1 if "_v2" in x["run_id"] else 0, x.get("finished_utc", "")),
+                key=lambda x: (
+                    2 if "_v2_1" in x["run_id"] else (1 if "_v2" in x["run_id"] else 0),
+                    x.get("finished_utc", ""),
+                ),
                 reverse=True,
             )
             latest = ordered_official[0]
             res_latest = latest["results"]
             verdict_info = res_latest.get("verdict") or {}
             summaries = [_summarize_bundle_summary(r) for r in ordered_official]
-            v2_summaries = [s for s in summaries if s["version_tier"] == "v2_current"]
+            v2_summaries = [s for s in summaries if s["version_tier"] in ("v2_1_current", "v2_current")]
             v1_summaries = [s for s in summaries if s["version_tier"] == "v1_superseded_historical"]
             sec_payload: dict[str, Any] = {
                 "championship": cval,

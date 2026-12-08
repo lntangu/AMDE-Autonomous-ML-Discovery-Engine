@@ -24,6 +24,11 @@ class NoveltyAssessment:
     top_matches: tuple[PriorArtMatch, ...]
     human_review_checklist: dict[str, Any]
     independent_replication_verified: bool
+    deterministic_repeat_verified: bool = False
+    multi_seed_reproduced: bool = False
+    subprocess_reproduction_attempted: bool = False
+    independent_process_reproduced: bool = False
+    independent_runner_verified: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -46,6 +51,11 @@ class NoveltyAssessment:
                 "behavioral_similarity": self.nearest_match.behavioral_similarity,
                 "combined_similarity": self.nearest_match.combined_similarity,
             },
+            "deterministic_repeat_verified": self.deterministic_repeat_verified,
+            "multi_seed_reproduced": self.multi_seed_reproduced,
+            "subprocess_reproduction_attempted": self.subprocess_reproduction_attempted,
+            "independent_process_reproduced": self.independent_process_reproduced,
+            "independent_runner_verified": self.independent_runner_verified,
             "independent_replication_verified": self.independent_replication_verified,
             "human_review_checklist": self.human_review_checklist,
         }
@@ -56,11 +66,27 @@ def assess_algorithm_novelty(
     algorithm_id: str,
     program: AlgIRProgram,
     prior_art_registry: Optional[PriorArtRegistry] = None,
-    independent_replication_verified: bool = False,
+    deterministic_repeat_verified: bool = False,
+    multi_seed_reproduced: bool = False,
+    subprocess_reproduction_attempted: bool = False,
+    independent_process_reproduced: bool = False,
+    independent_runner_verified: bool = False,
+    independent_replication_verified: Optional[bool] = None,
     ood_gain_summary: Optional[Mapping[str, Any]] = None,
     human_review: Optional[Mapping[str, Any] | HumanReviewRecord] = None,
 ) -> NoveltyAssessment:
-    """Runs the 4-layer novelty pipeline; never auto-awards INDEPENDENTLY_VALIDATED_NOVEL."""
+    """Runs the 4-layer novelty pipeline; never auto-awards INDEPENDENTLY_VALIDATED_NOVEL.
+
+    `independent_replication_verified` strictly requires `independent_runner_verified=True` and is
+    never inferred from deterministic repeatability, multi-seed checks, or same-host subprocess runs.
+    """
+    if independent_replication_verified is True and not independent_runner_verified:
+        raise ValueError(
+            "independent_replication_verified=True requires independent_runner_verified=True; "
+            "deterministic repeat, multi-seed checks, and same-host subprocess reproduction are distinct."
+        )
+    eff_independent_replication = bool(independent_runner_verified)
+
     reg = prior_art_registry or build_default_prior_art_registry()
     struct, fp, matches = reg.match_program(program)
     nearest = matches[0]
@@ -106,21 +132,21 @@ def assess_algorithm_novelty(
             f"(combined_similarity={nearest.combined_similarity:.3f})."
         )
     elif (
-        independent_replication_verified
+        eff_independent_replication
         and review_obj is not None
         and review_obj.is_valid_novel_signoff
     ):
         n_class = NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL
         rationale = (
             f"Passed structural/behavioral/prior-art screening (max_similarity={nearest.combined_similarity:.3f} vs "
-            f"{nearest.reference_id!r}), passed independent replication, and holds signed human review by {review_obj.reviewer!r}."
+            f"{nearest.reference_id!r}), passed independent runner replication, and holds signed human review by {review_obj.reviewer!r}."
         )
     else:
         n_class = NoveltyClass.CANDIDATE_NOVEL
         rationale = (
             f"Passed automated structural & behavioral screening (nearest={nearest.reference_id!r}, "
-            f"combined_similarity={nearest.combined_similarity:.3f}); awaits mandatory Layer 4 human signoff "
-            "and independent replication before INDEPENDENTLY_VALIDATED_NOVEL status can be granted."
+            f"combined_similarity={nearest.combined_similarity:.3f}); awaits independent runner verification "
+            "and mandatory Layer 4 human signoff before INDEPENDENTLY_VALIDATED_NOVEL status can be granted."
         )
 
     return NoveltyAssessment(
@@ -132,5 +158,10 @@ def assess_algorithm_novelty(
         nearest_match=nearest,
         top_matches=tuple(matches[:5]),
         human_review_checklist=checklist,
-        independent_replication_verified=bool(independent_replication_verified),
+        independent_replication_verified=eff_independent_replication,
+        deterministic_repeat_verified=bool(deterministic_repeat_verified),
+        multi_seed_reproduced=bool(multi_seed_reproduced),
+        subprocess_reproduction_attempted=bool(subprocess_reproduction_attempted),
+        independent_process_reproduced=bool(independent_process_reproduced),
+        independent_runner_verified=bool(independent_runner_verified),
     )

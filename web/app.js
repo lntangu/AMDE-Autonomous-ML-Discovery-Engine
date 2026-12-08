@@ -453,12 +453,13 @@
         const nm = info.nearest_match || {};
         const rep = info.replication_statuses || {};
         const procOk = rep.INDEPENDENT_PROCESS_REPRODUCED === true ? " · proc-ok" : "";
+        const runnerTag = rep.INDEPENDENT_RUNNER_REPRODUCED === true ? " · runner-ok" : " · runner-pending";
         const freshScore = info.fresh_referee_ood_mean !== undefined ? info.fresh_referee_ood_mean : info.mean_ood_score;
         const reusedScore = info.reused_discovery_sealed_ood_mean !== undefined ? info.reused_discovery_sealed_ood_mean : info.unseen_shifted_mean_score;
         novBody.appendChild(
           makeRow([
             info.algorithm_id,
-            info.novelty_class + procOk,
+            info.novelty_class + procOk + runnerTag,
             Number(freshScore || 0).toFixed(4),
             reusedScore !== null && reusedScore !== undefined ? Number(reusedScore).toFixed(4) : "-",
             (nm.reference_id || "-") + " (" + Number(nm.combined_similarity || 0).toFixed(3) + ")"

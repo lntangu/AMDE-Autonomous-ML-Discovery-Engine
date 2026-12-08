@@ -17,8 +17,17 @@ jobs:
   stage-and-build-image:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
+    outputs:
+      mode: ${{ steps.trig.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read qualification trigger mode
+        id: trig
+        run: |
+          MODE=$(python3 -c "import json; d=json.load(open('benchmarks/arena/qualification_trigger.json')); print(d.get('mode','full'))")
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "Qualification mode: $MODE"
 
       - name: Build official pinned CPU-only Docker image
         run: |
@@ -40,9 +49,10 @@ jobs:
             --pids-limit=64 \
             --tmpfs /tmp:rw,noexec,nosuid,size=256m,mode=1777 \
             amde-arena-official:1.0.0 \
-            amde-arena security-self-test --json | tee container_security_audit_v2.json
+            amde-arena security-self-test --json | tee container_security_audit_v2_1.json
 
       - name: Pre-stage 8 pinned OpenML datasets online into SHA-256 NPZ archives
+        if: steps.trig.outputs.mode != 'novelty_v2_1_erratum'
         run: |
           mkdir -p staged
           chmod 0777 staged
@@ -74,6 +84,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
+        if: steps.trig.outputs.mode != 'novelty_v2_1_erratum'
         with:
           name: staged-openml-datasets-v2
           path: staged/
@@ -81,14 +92,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: container-security-audit-v2
+          name: container-security-audit-v2-1
           path: |
-            container_security_audit_v2.json
-            staging_summary_v2.json
+            container_security_audit_v2_1.json
           if-no-files-found: error
 
   automl-qual-shard:
     needs: stage-and-build-image
+    if: needs.stage-and-build-image.outputs.mode != 'novelty_v2_1_erratum'
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     strategy:
@@ -162,6 +173,7 @@ jobs:
 
   automl-qual-aggregate:
     needs: [stage-and-build-image, automl-qual-shard]
+    if: needs.stage-and-build-image.outputs.mode != 'novelty_v2_1_erratum'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
@@ -224,6 +236,7 @@ jobs:
 
   discovery-and-novelty-qual:
     needs: stage-and-build-image
+    if: needs.stage-and-build-image.outputs.mode != 'novelty_v2_1_erratum'
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     steps:
@@ -338,4 +351,64 @@ jobs:
             disc_out/official_discovery_sample_qual_v2/
             disc_out/official_discovery_compute_qual_v2/
             disc_out/official_novelty_qual_v2/
+          if-no-files-found: error
+
+  novelty-qual-v2-1:
+    needs: stage-and-build-image
+    if: needs.stage-and-build-image.outputs.mode == 'novelty_v2_1_erratum'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: arena-official-image-v2
+          path: image_art
+
+      - name: Run official Novelty V2.1 erratum (corrected replication semantics) inside offline container
+        run: |
+          gzip -dc image_art/arena-official-image.tar.gz | docker load
+          mkdir -p nov_v2_1_out
+          chmod 0777 nov_v2_1_out
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            --cpus=2.0 \
+            --memory=4g \
+            --memory-swap=4g \
+            --pids-limit=256 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=1024m,mode=1777 \
+            -v "$PWD:/workspace:ro" \
+            -v "$PWD/nov_v2_1_out:/output:rw" \
+            amde-arena-official:1.0.0 \
+            amde-arena run novelty \
+              --suite full_v6 \
+              --from-discovery-bundle /workspace/results/arena/official/official_discovery_sample_qual_v2 \
+              --officiality OFFICIAL_SANDBOXED \
+              --seeds 11 23 37 53 71 \
+              --blas-threads 1 \
+              --run-adversarial \
+              --verify-subprocess-repro \
+              --output-root /output \
+              --run-id official_novelty_qual_v2_1 \
+              --json > nov_v2_1_out.json
+
+          docker run --rm --init \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --network=none \
+            -v "$PWD/nov_v2_1_out:/output:ro" \
+            amde-arena-official:1.0.0 \
+            amde-arena verify --run-dir /output/official_novelty_qual_v2_1 --json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-novelty-qual-v2-1
+          path: nov_v2_1_out/official_novelty_qual_v2_1/
           if-no-files-found: error

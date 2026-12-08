@@ -245,6 +245,23 @@ def _verify_candidate_in_subprocess(
         return False, None, f"{type(exc).__name__}: {exc}"
 
 
+def _validate_independent_runner_attestation(attestation: Any, expected_hash: str) -> bool:
+    """Return True ONLY when an external independent-runner attestation is structurally complete and valid."""
+    if not isinstance(attestation, Mapping):
+        return False
+    if attestation.get("verified") is not True:
+        return False
+    runner_id = str(attestation.get("runner_id", "")).strip()
+    host_fp = str(attestation.get("host_fingerprint", "")).strip()
+    struct_hash = str(attestation.get("artifact_structural_hash", "")).strip()
+    if not runner_id or not host_fp or struct_hash != expected_hash:
+        return False
+    try:
+        return math.isfinite(float(attestation.get("reproduced_fitness")))
+    except (TypeError, ValueError):
+        return False
+
+
 def run_novelty_championship(
     config: NoveltyChampionshipConfig,
 ) -> dict[str, Any]:
@@ -314,12 +331,10 @@ def run_novelty_championship(
                 fam: sum(vs) / max(1, len(vs)) for fam, vs in fam_accum.items()
             }
 
-        cand_fresh_seed0_scores: dict[str, float] = {}
-        cand_artifacts_by_id: dict[str, CandidateArtifact] = {}
+        cand_eval_contexts: list[dict[str, Any]] = []
 
         for cand in candidates:
             emitted_artifacts[cand.algorithm_id] = cand.to_dict()
-            cand_artifacts_by_id[cand.algorithm_id] = cand
             if cand.program is None:
                 for s in seeds_list:
                     records.append(
@@ -384,7 +399,6 @@ def run_novelty_championship(
                     )
 
             seed0 = seeds_list[0]
-            cand_fresh_seed0_scores[cand.algorithm_id] = per_seed_means[seed0]
             deterministic_repeat = (
                 seed0_repeat_fitness is not None
                 and abs(per_seed_means[seed0] - seed0_repeat_fitness) <= 1e-9
@@ -408,119 +422,215 @@ def run_novelty_championship(
                 baseline_fresh_scores_mean,
                 seed=seed0,
             )
-
-            # NOTE: independent_replication_verified requires >= multi_seed_repro (never deterministic repeat alone),
-            # and Layer 4 INDEPENDENTLY_VALIDATED_NOVEL strictly requires a signed HumanReviewRecord.
-            assessment = assess_algorithm_novelty(
-                algorithm_id=cand.algorithm_id,
-                program=cand.program,
-                prior_art_registry=prior_art_reg,
-                independent_replication_verified=bool(multi_seed_repro or deterministic_repeat),
-                ood_gain_summary={
-                    "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
-                    "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
-                    "best_lr_seed0": per_seed_best_lr[seed0],
-                    "stat_vs_adam": stat_audit_c.get("adam", {}),
-                    "stat_vs_lion": stat_audit_c.get("lion", {}),
-                    "adversarial_all_passed": adv_res["all_passed"] if adv_res else None,
-                },
-                human_review=cand.generation_history.get("human_review")
+            runner_att = (
+                cand.generation_history.get("independent_runner_attestation")
                 if isinstance(cand.generation_history, Mapping)
-                else None,
+                else None
+            )
+            indep_runner_ok = _validate_independent_runner_attestation(
+                runner_att,
+                cand.candidate_structural_hash,
             )
 
-            # Stamp finalized novelty_class back onto candidate's fresh records
-            for rec in records:
-                if rec["entrant_id"] == cand.algorithm_id and rec.get("role") == "candidate":
-                    rec["novelty_class"] = assessment.novelty_class.value
-
-            replication_statuses = {
-                ReplicationStatus.DETERMINISTIC_REPEAT_VERIFIED.value: bool(deterministic_repeat),
-                ReplicationStatus.MULTI_SEED_REPRODUCED.value: bool(multi_seed_repro),
-                ReplicationStatus.INDEPENDENT_PROCESS_REPRODUCED.value: False,
-                ReplicationStatus.INDEPENDENT_RUNNER_REPRODUCED.value: False,
-                ReplicationStatus.INDEPENDENTLY_VALIDATED_NOVEL.value: (
-                    assessment.novelty_class == NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL
-                ),
-            }
-
-            view_reports = {
-                "layer1_structural": {
-                    "raw_structural_hash": assessment.structure.raw_structural_hash,
-                    "exact_canonical_match": assessment.nearest_match.exact_canonical_hash_match,
-                },
-                "layer2_canonical_algebraic": {
-                    "canonical_structural_hash": assessment.structure.canonical_structural_hash,
-                    "nearest_reference": assessment.nearest_match.reference_id,
-                    "ast_exact_similarity": assessment.nearest_match.ast_exact_similarity,
-                    "ast_skeleton_similarity": assessment.nearest_match.ast_skeleton_similarity,
-                },
-                "layer3_semantic_behavioral": {
-                    "behavioral_hash": assessment.fingerprint.behavioral_hash,
-                    "behavioral_valid": assessment.fingerprint.valid,
-                    "behavioral_similarity": assessment.nearest_match.behavioral_similarity,
-                    "combined_similarity": assessment.nearest_match.combined_similarity,
-                },
-                "layer4_ood_and_reproduction": {
-                    "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
-                    "fresh_referee_ood_min_seed": round(fresh_overall_min_seed, 6),
-                    "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
-                    "generalization_gap_reused_minus_fresh": round(reused_mean - fresh_overall_mean, 6),
-                    "per_seed_fresh_means": {str(k): round(v, 6) for k, v in per_seed_means.items()},
-                    "replication_statuses": replication_statuses,
-                    "reproduction_diff": round(abs(per_seed_means[seed0] - (seed0_repeat_fitness or per_seed_means[seed0])), 12),
-                },
-            }
-
-            novelty_reports[cand.algorithm_id] = {
-                **assessment.to_dict(),
-                "parent_discovery_system": cand.parent_discovery_system,
-                "parent_run_id": cand.parent_run_id,
-                "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
-                "mean_ood_score": round(fresh_overall_mean, 6),
-                "unseen_shifted_mean_score": round(fresh_overall_mean, 6),
-                "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
-                "generalization_gap": round(reused_mean - fresh_overall_mean, 6),
-                "per_seed_fresh_means": {str(k): round(v, 6) for k, v in per_seed_means.items()},
-                "best_lr": per_seed_best_lr[seed0],
-                "deterministic_replication": bool(deterministic_repeat),
-                "multi_seed_reproduced": bool(multi_seed_repro),
-                "replication_statuses": replication_statuses,
-                "subprocess_repro_detail": "not_executed",
-                "statistical_ood_audit": stat_audit_c,
-                "adversarial_checks": adv_res,
-                "four_view_screening": view_reports,
-            }
-            log_lines.append(
-                f"candidate={cand.algorithm_id} parent={cand.parent_discovery_system} "
-                f"class={assessment.novelty_class.value} fresh_ood={round(fresh_overall_mean, 6)} "
-                f"reused={round(reused_mean, 6)} multi_seed={multi_seed_repro} "
-                f"nearest={assessment.nearest_match.reference_id}({assessment.nearest_match.combined_similarity})"
+            cand_eval_contexts.append(
+                {
+                    "cand": cand,
+                    "reused_mean": reused_mean,
+                    "per_seed_means": per_seed_means,
+                    "per_seed_best_lr": per_seed_best_lr,
+                    "seed0": seed0,
+                    "seed0_repeat_fitness": seed0_repeat_fitness,
+                    "deterministic_repeat": bool(deterministic_repeat),
+                    "multi_seed_repro": bool(multi_seed_repro),
+                    "fresh_overall_mean": fresh_overall_mean,
+                    "fresh_overall_min_seed": fresh_overall_min_seed,
+                    "adv_res": adv_res,
+                    "stat_audit_c": stat_audit_c,
+                    "subprocess_attempted": False,
+                    "independent_process_ok": False,
+                    "subprocess_repro_detail": "not_executed",
+                    "independent_runner_ok": bool(indep_runner_ok),
+                }
             )
 
     # Optional independent clean-subprocess verification for top 3 valid candidates by fresh OOD mean
-    if config.verify_subprocess_repro:
-        top3_cids = sorted(
-            cand_fresh_seed0_scores.keys(),
-            key=lambda k: novelty_reports[k]["fresh_referee_ood_mean"],
+    if config.verify_subprocess_repro and cand_eval_contexts:
+        top3_contexts = sorted(
+            cand_eval_contexts,
+            key=lambda c: c["fresh_overall_mean"],
             reverse=True,
         )[:3]
-        for cid in top3_cids:
+        for ctx in top3_contexts:
+            cand = ctx["cand"]
+            seed0 = ctx["seed0"]
             ok_sub, sub_fit, detail = _verify_candidate_in_subprocess(
-                cand_artifacts_by_id[cid],
-                seed=seeds_list[0],
+                cand,
+                seed=seed0,
                 suite=config.suite,
-                expected_fresh_mean=cand_fresh_seed0_scores[cid],
+                expected_fresh_mean=ctx["per_seed_means"][seed0],
                 blas_threads=config.blas_threads,
             )
-            novelty_reports[cid]["replication_statuses"][ReplicationStatus.INDEPENDENT_PROCESS_REPRODUCED.value] = ok_sub
-            novelty_reports[cid]["four_view_screening"]["layer4_ood_and_reproduction"]["replication_statuses"][
-                ReplicationStatus.INDEPENDENT_PROCESS_REPRODUCED.value
-            ] = ok_sub
-            novelty_reports[cid]["subprocess_repro_detail"] = (
+            ctx["subprocess_attempted"] = True
+            ctx["independent_process_ok"] = bool(ok_sub)
+            ctx["subprocess_repro_detail"] = (
                 f"verified sub_fit={sub_fit} ({detail})" if ok_sub else f"failed: {detail}"
             )
-            log_lines.append(f"subprocess_repro candidate={cid} ok={ok_sub} detail={novelty_reports[cid]['subprocess_repro_detail']}")
+            log_lines.append(
+                f"subprocess_repro candidate={cand.algorithm_id} ok={ok_sub} detail={ctx['subprocess_repro_detail']}"
+            )
+
+    # Finalize Layers 1-4 assessments with strict replication semantics
+    for ctx in cand_eval_contexts:
+        cand = ctx["cand"]
+        seed0 = ctx["seed0"]
+        fresh_overall_mean = ctx["fresh_overall_mean"]
+        reused_mean = ctx["reused_mean"]
+        per_seed_means = ctx["per_seed_means"]
+        per_seed_best_lr = ctx["per_seed_best_lr"]
+
+        # NOTE: `independent_replication_verified` is strictly True ONLY when `independent_runner_verified`
+        # is True (external independent runner attestation). Neither deterministic repeatability nor same-host
+        # subprocess reproduction grants independent replication or Layer 4 novelty certification.
+        assessment = assess_algorithm_novelty(
+            algorithm_id=cand.algorithm_id,
+            program=cand.program,
+            prior_art_registry=prior_art_reg,
+            deterministic_repeat_verified=ctx["deterministic_repeat"],
+            multi_seed_reproduced=ctx["multi_seed_repro"],
+            subprocess_reproduction_attempted=ctx["subprocess_attempted"],
+            independent_process_reproduced=ctx["independent_process_ok"],
+            independent_runner_verified=ctx["independent_runner_ok"],
+            independent_replication_verified=ctx["independent_runner_ok"],
+            ood_gain_summary={
+                "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
+                "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
+                "best_lr_seed0": per_seed_best_lr[seed0],
+                "stat_vs_adam": ctx["stat_audit_c"].get("adam", {}),
+                "stat_vs_lion": ctx["stat_audit_c"].get("lion", {}),
+                "adversarial_all_passed": ctx["adv_res"]["all_passed"] if ctx["adv_res"] else None,
+            },
+            human_review=cand.generation_history.get("human_review")
+            if isinstance(cand.generation_history, Mapping)
+            else None,
+        )
+
+        # Stamp finalized novelty_class back onto candidate's fresh records
+        for rec in records:
+            if rec["entrant_id"] == cand.algorithm_id and rec.get("role") == "candidate":
+                rec["novelty_class"] = assessment.novelty_class.value
+
+        replication_statuses = {
+            ReplicationStatus.DETERMINISTIC_REPEAT_VERIFIED.value: bool(ctx["deterministic_repeat"]),
+            ReplicationStatus.MULTI_SEED_REPRODUCED.value: bool(ctx["multi_seed_repro"]),
+            ReplicationStatus.INDEPENDENT_PROCESS_REPRODUCED.value: bool(ctx["independent_process_ok"]),
+            ReplicationStatus.INDEPENDENT_RUNNER_REPRODUCED.value: bool(ctx["independent_runner_ok"]),
+            ReplicationStatus.INDEPENDENTLY_VALIDATED_NOVEL.value: (
+                assessment.novelty_class == NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL
+            ),
+        }
+
+        view_reports = {
+            "layer1_structural": {
+                "raw_structural_hash": assessment.structure.raw_structural_hash,
+                "exact_canonical_match": assessment.nearest_match.exact_canonical_hash_match,
+            },
+            "layer2_canonical_algebraic": {
+                "canonical_structural_hash": assessment.structure.canonical_structural_hash,
+                "nearest_reference": assessment.nearest_match.reference_id,
+                "ast_exact_similarity": assessment.nearest_match.ast_exact_similarity,
+                "ast_skeleton_similarity": assessment.nearest_match.ast_skeleton_similarity,
+            },
+            "layer3_semantic_behavioral": {
+                "behavioral_hash": assessment.fingerprint.behavioral_hash,
+                "behavioral_valid": assessment.fingerprint.valid,
+                "behavioral_similarity": assessment.nearest_match.behavioral_similarity,
+                "combined_similarity": assessment.nearest_match.combined_similarity,
+            },
+            "layer4_ood_and_reproduction": {
+                "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
+                "fresh_referee_ood_min_seed": round(ctx["fresh_overall_min_seed"], 6),
+                "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
+                "generalization_gap_reused_minus_fresh": round(reused_mean - fresh_overall_mean, 6),
+                "per_seed_fresh_means": {str(k): round(v, 6) for k, v in per_seed_means.items()},
+                "replication_statuses": replication_statuses,
+                "subprocess_reproduction_attempted": bool(ctx["subprocess_attempted"]),
+                "independent_process_reproduced": bool(ctx["independent_process_ok"]),
+                "independent_runner_verified": bool(ctx["independent_runner_ok"]),
+                "independent_replication_verified": bool(ctx["independent_runner_ok"]),
+                "reproduction_diff": round(
+                    abs(per_seed_means[seed0] - (ctx["seed0_repeat_fitness"] or per_seed_means[seed0])),
+                    12,
+                ),
+            },
+        }
+
+        novelty_reports[cand.algorithm_id] = {
+            **assessment.to_dict(),
+            "parent_discovery_system": cand.parent_discovery_system,
+            "parent_run_id": cand.parent_run_id,
+            "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
+            "mean_ood_score": round(fresh_overall_mean, 6),
+            "unseen_shifted_mean_score": round(fresh_overall_mean, 6),
+            "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
+            "generalization_gap": round(reused_mean - fresh_overall_mean, 6),
+            "per_seed_fresh_means": {str(k): round(v, 6) for k, v in per_seed_means.items()},
+            "best_lr": per_seed_best_lr[seed0],
+            "deterministic_repeat_verified": bool(ctx["deterministic_repeat"]),
+            "deterministic_replication": bool(ctx["deterministic_repeat"]),
+            "multi_seed_reproduced": bool(ctx["multi_seed_repro"]),
+            "subprocess_reproduction_attempted": bool(ctx["subprocess_attempted"]),
+            "independent_process_reproduced": bool(ctx["independent_process_ok"]),
+            "independent_runner_verified": bool(ctx["independent_runner_ok"]),
+            "independent_replication_verified": bool(ctx["independent_runner_ok"]),
+            "replication_statuses": replication_statuses,
+            "subprocess_repro_detail": ctx["subprocess_repro_detail"],
+            "statistical_ood_audit": ctx["stat_audit_c"],
+            "adversarial_checks": ctx["adv_res"],
+            "four_view_screening": view_reports,
+        }
+        log_lines.append(
+            f"candidate={cand.algorithm_id} parent={cand.parent_discovery_system} "
+            f"class={assessment.novelty_class.value} fresh_ood={round(fresh_overall_mean, 6)} "
+            f"reused={round(reused_mean, 6)} multi_seed={ctx['multi_seed_repro']} "
+            f"subproc={ctx['independent_process_ok']} indep_runner={ctx['independent_runner_ok']} "
+            f"nearest={assessment.nearest_match.reference_id}({assessment.nearest_match.combined_similarity})"
+        )
+
+    replication_evidence_summary = {
+        "total_candidates": len(novelty_reports),
+        "deterministic_repeat_verified_count": sum(
+            1 for v in novelty_reports.values() if v.get("deterministic_repeat_verified")
+        ),
+        "multi_seed_reproduced_count": sum(
+            1 for v in novelty_reports.values() if v.get("multi_seed_reproduced")
+        ),
+        "subprocess_reproduction_attempted_count": sum(
+            1 for v in novelty_reports.values() if v.get("subprocess_reproduction_attempted")
+        ),
+        "independent_process_reproduced_count": sum(
+            1 for v in novelty_reports.values() if v.get("independent_process_reproduced")
+        ),
+        "independent_runner_verified_count": sum(
+            1 for v in novelty_reports.values() if v.get("independent_runner_verified")
+        ),
+        "independent_replication_verified_count": sum(
+            1 for v in novelty_reports.values() if v.get("independent_replication_verified")
+        ),
+        "independently_validated_novel_count": sum(
+            1
+            for v in novelty_reports.values()
+            if v.get("novelty_class") == NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL.value
+        ),
+        "evidence_definitions": {
+            "deterministic_repeat_verified": "Same-process seed-0 repeat evaluation within 1e-9.",
+            "multi_seed_reproduced": "Executed with >= 2 seeds yielding finite positive fitness across all seeds.",
+            "subprocess_reproduction_attempted": "Fresh clean Python subprocess re-evaluation was executed for this candidate.",
+            "independent_process_reproduced": "Fresh clean Python subprocess starting from zero memory matched main fitness within 1e-7.",
+            "independent_runner_verified": "External non-author runner attestation verified matching structural hash and reproduced fitness.",
+            "independent_replication_verified": "Strictly true ONLY when independent_runner_verified is True.",
+            "INDEPENDENTLY_VALIDATED_NOVEL": "Requires candidate_novelty + independent_runner_verified=True + valid signed HumanReviewRecord.",
+        },
+    }
 
     # Statistical evaluation strictly on fresh_referee_ood_v2 clustered by independent task_family
     ranking = compute_task_ranks_and_elo(records, unit_key="task_family", score_key="score")
@@ -558,6 +668,7 @@ def run_novelty_championship(
         "verdict": verdict,
         "statistical_audit": stats_audit,
         "standings_overall": ranking["ranking"],
+        "replication_evidence_summary": replication_evidence_summary,
         "novelty_assessments": novelty_reports,
         "baseline_ood_scores": baseline_fresh_scores_mean,
         "baseline_reused_discovery_scores": baseline_reused_scores,

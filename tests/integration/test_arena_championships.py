@@ -220,7 +220,7 @@ class ArenaChampionshipIntegrationTests(unittest.TestCase):
             self.assertEqual(by_eid["regularized_evolution_discovery"]["status"], "invalid_budget")
             self.assertEqual(by_eid["random_search_discovery"]["status"], "ok")
 
-            # 3. Novelty V2 multi-seed fresh referee + independent subprocess verification
+            # 3. Novelty V2.1 multi-seed fresh referee + independent subprocess verification (strict replication semantics)
             res_nov = run_novelty_championship(
                 NoveltyChampionshipConfig(
                     suite="smoke",
@@ -234,16 +234,39 @@ class ArenaChampionshipIntegrationTests(unittest.TestCase):
             )
             self.assertTrue(verify_run_bundle(res_nov["bundle_dir"]).passed)
             self.assertEqual(res_nov["ood_suite_id"], "fresh_referee_ood_v2")
-            self.assertGreaterEqual(len(res_nov["novelty_assessments"]), 1)
-            any_subproc = any(
-                bool(v.get("replication_statuses", {}).get("INDEPENDENT_PROCESS_REPRODUCED"))
-                for v in res_nov["novelty_assessments"].values()
-            )
-            self.assertTrue(any_subproc)
+            self.assertGreaterEqual(len(res_nov["novelty_assessments"]), 4)
+            rep_sum = res_nov["replication_evidence_summary"]
+            self.assertLessEqual(rep_sum["subprocess_reproduction_attempted_count"], 3)
+            self.assertLessEqual(rep_sum["independent_process_reproduced_count"], 3)
+            self.assertEqual(rep_sum["independent_runner_verified_count"], 0)
+            self.assertEqual(rep_sum["independent_replication_verified_count"], 0)
+            self.assertEqual(rep_sum["independently_validated_novel_count"], 0)
             for info in res_nov["novelty_assessments"].values():
                 self.assertIn("fresh_referee_ood_mean", info)
                 self.assertIn("reused_discovery_sealed_ood_mean", info)
+                self.assertFalse(info["independent_runner_verified"])
+                self.assertFalse(info["independent_replication_verified"])
+                self.assertFalse(info["replication_statuses"]["INDEPENDENT_RUNNER_REPRODUCED"])
                 self.assertFalse(info["replication_statuses"]["INDEPENDENTLY_VALIDATED_NOVEL"])
+                if not info["subprocess_reproduction_attempted"]:
+                    self.assertFalse(info["independent_process_reproduced"])
+                    self.assertFalse(info["replication_statuses"]["INDEPENDENT_PROCESS_REPRODUCED"])
+
+            # Without verify_subprocess_repro=True, subprocess evidence must stay False for all candidates
+            res_nov_no_sub = run_novelty_championship(
+                NoveltyChampionshipConfig(
+                    suite="smoke",
+                    from_discovery_bundle=Path(res_disc["bundle_dir"]),
+                    seeds=(11, 23),
+                    verify_subprocess_repro=False,
+                    output_root=comm,
+                    run_id="it_nov_no_sub",
+                    officiality=RunOfficiality.SMOKE_NON_OFFICIAL,
+                )
+            )
+            self.assertEqual(res_nov_no_sub["replication_evidence_summary"]["subprocess_reproduction_attempted_count"], 0)
+            self.assertEqual(res_nov_no_sub["replication_evidence_summary"]["independent_process_reproduced_count"], 0)
+            self.assertEqual(res_nov_no_sub["replication_evidence_summary"]["independent_replication_verified_count"], 0)
 
             # 4. V1 vs V2 official bundle side-by-side in leaderboard builder
             write_immutable_run_bundle(

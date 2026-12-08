@@ -1,0 +1,6 @@
+Merged shards into run_id=official_automl_qual_v2:
+- shard=shard_seed_11 records=80 seeds=[11]
+- shard=shard_seed_23 records=80 seeds=[23]
+- shard=shard_seed_37 records=80 seeds=[37]
+- shard=shard_seed_53 records=80 seeds=[53]
+- shard=shard_seed_71 records=80 seeds=[71]

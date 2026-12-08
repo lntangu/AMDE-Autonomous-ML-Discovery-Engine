@@ -121,14 +121,30 @@ def render_run_markdown_report(results_payload: Mapping[str, Any]) -> str:
         lines.append("")
 
     if champ == "novelty":
+        rep_sum = results_payload.get("replication_evidence_summary") or {}
+        if rep_sum:
+            lines.extend(
+                [
+                    "## Replication Evidence Summary",
+                    "",
+                    f"- **Total Candidates:** `{rep_sum.get('total_candidates', 0)}`",
+                    f"- **Deterministic Repeat Verified (same-host repeat):** `{rep_sum.get('deterministic_repeat_verified_count', 0)}`",
+                    f"- **Multi-Seed Reproduced (`>=2` seeds):** `{rep_sum.get('multi_seed_reproduced_count', 0)}`",
+                    f"- **Subprocess Reproduction Attempted / Passed:** `{rep_sum.get('subprocess_reproduction_attempted_count', 0)}` / `{rep_sum.get('independent_process_reproduced_count', 0)}`",
+                    f"- **Independent Runner Verified (`>=1` external host attestation):** `{rep_sum.get('independent_runner_verified_count', 0)}`",
+                    f"- **Independent Replication Verified (requires Independent Runner):** `{rep_sum.get('independent_replication_verified_count', 0)}`",
+                    f"- **Independently Validated Novel (Layer 4 signed human review + independent runner):** `{rep_sum.get('independently_validated_novel_count', 0)}`",
+                    "",
+                ]
+            )
         assessments = results_payload.get("novelty_assessments") or {}
         if assessments:
             lines.extend(
                 [
                     "## Four-Layer Novelty & Replication Screening",
                     "",
-                    "| Candidate ID | Novelty Class | Fresh Referee OOD | Reused Sealed | Multi-Seed | Subprocess Repro | Nearest Prior Art | Combined Sim |",
-                    "|---|---|---:|---:|---|---|---|---|",
+                    "| Candidate ID | Novelty Class | Fresh Referee OOD | Reused Sealed | Multi-Seed | Subprocess Repro | Indep. Runner | Nearest Prior Art | Combined Sim |",
+                    "|---|---|---:|---:|---|---|---|---|---:|",
                 ]
             )
             for aid, info in sorted(assessments.items()):
@@ -137,7 +153,8 @@ def render_run_markdown_report(results_payload: Mapping[str, Any]) -> str:
                 lines.append(
                     f"| `{aid}` | `{info.get('novelty_class', '')}` | {_fmt(info.get('fresh_referee_ood_mean', info.get('mean_ood_score')))} | "
                     f"{_fmt(info.get('reused_discovery_sealed_ood_mean'))} | {rs.get('MULTI_SEED_REPRODUCED', '-')} | "
-                    f"{rs.get('INDEPENDENT_PROCESS_REPRODUCED', '-')} | `{nm.get('reference_id', '')}` | {_fmt(nm.get('combined_similarity'))} |"
+                    f"{rs.get('INDEPENDENT_PROCESS_REPRODUCED', '-')} | {rs.get('INDEPENDENT_RUNNER_REPRODUCED', False)} | "
+                    f"`{nm.get('reference_id', '')}` | {_fmt(nm.get('combined_similarity'))} |"
                 )
             lines.append("")
 
