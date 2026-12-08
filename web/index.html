@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="description" content="AMDE v6.0.0b1 Public Beta: Experimental Autonomous Method Discovery with SE-QDM over AlgIR, verified Campaign 2 research results, local CLI/SDK installation, and safety disclosures." />
   <title>AMDE v6.0.0b1 Public Beta — Autonomous Method Discovery Engine</title>
@@ -54,9 +54,9 @@
         <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine" rel="noopener noreferrer" target="_blank">GitHub Repository</a>
         <a class="btn" href="https://pypi.org/project/amde-automl/" rel="noopener noreferrer" target="_blank">PyPI Distribution</a>
       </div>
-      <div id="sw-update-banner" class="status-banner" hidden style="margin-top:1rem;">
+      <div id="sw-update-banner" class="status-banner mt-1" hidden>
         <span>A newer cached version of the beta portal is available.</span>
-        <button id="sw-reload-btn" class="btn" type="button" style="margin-left:0.5rem;">Reload</button>
+        <button id="sw-reload-btn" class="btn ml-sm" type="button">Reload</button>
       </div>
     </section>
 
@@ -104,8 +104,8 @@
         </article>
       </div>
 
-      <h3 style="margin-top:1.25rem;">Experiment 1: 8-Method Ablation Table (Median, IQR, Mean &plusmn; SD, Variance, W/L/T)</h3>
-      <div class="table-wrap">
+      <h3 class="mt-lg">Experiment 1: 8-Method Ablation Table (Median, IQR, Mean &plusmn; SD, Variance, W/L/T)</h3>
+      <div class="table-wrap" tabindex="0">
         <table aria-label="Campaign 2 Experiment 1 Ablation Results">
           <thead>
             <tr>
@@ -150,8 +150,8 @@
         </article>
       </div>
 
-      <h3 style="margin-top:1.25rem;">Experiment 2: Sealed OOD Family &amp; Baseline Audit</h3>
-      <div class="table-wrap">
+      <h3 class="mt-lg">Experiment 2: Sealed OOD Family &amp; Baseline Audit</h3>
+      <div class="table-wrap" tabindex="0">
         <table aria-label="Experiment 2 Baselines vs Selected Champion on 8 Sealed OOD Families">
           <thead>
             <tr>
@@ -218,7 +218,7 @@ print(res["best_fitness"])
 print(res["best_program"].describe())</code></pre>
         </article>
         <article class="card">
-          <h3>8. Bounded CLI (`amde-v6`)</h3>
+          <h3>8. Bounded CLI (<code>amde-v6</code>)</h3>
           <pre><code>amde-v6 info --json
 amde-v6 baselines
 amde-v6 verify --baseline adam
@@ -231,7 +231,7 @@ amde-v6 demo --budget 12 --seed 11</code></pre>
     <!-- 9. Device Compatibility -->
     <section id="devices" class="section" aria-labelledby="devices-title">
       <h2 id="devices-title">Device &amp; Browser Compatibility</h2>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0">
         <table aria-label="Device Compatibility Matrix">
           <thead>
             <tr>
@@ -313,7 +313,7 @@ amde-v6 demo --budget 12 --seed 11</code></pre>
         </article>
       </div>
 
-      <article class="card" style="margin-top:1rem;">
+      <article class="card mt-1">
         <h3>14 &amp; 15. Release Metadata, Free-Tier Hosting &amp; Official Links</h3>
         <p class="muted" id="release-meta">
           Version: <code>6.0.0b1</code> (Experimental Public Beta) · Hosting target: <strong>Cloudflare Pages Free ($0/month)</strong>

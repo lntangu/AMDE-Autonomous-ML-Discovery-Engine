@@ -28,6 +28,19 @@ def _percentile(sorted_vals: list[float], pct: float) -> float:
     return sorted_vals[f] + (sorted_vals[c] - sorted_vals[f]) * (k - f)
 
 
+def _sanitize_rfc8259(obj: Any) -> Any:
+    """Replace non-finite floats with RFC 8259-compliant strings without fabricating numbers."""
+    if isinstance(obj, float) and not math.isfinite(obj):
+        if math.isnan(obj):
+            return "NaN"
+        return "Infinity" if obj > 0 else "-Infinity"
+    if isinstance(obj, dict):
+        return {k: _sanitize_rfc8259(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_rfc8259(v) for v in obj]
+    return obj
+
+
 def _write_png_icon(path: Path, size: int) -> None:
     """Create a deterministic, clean RGBA PNG badge icon using stdlib zlib."""
     rows: list[bytes] = []
@@ -233,7 +246,8 @@ def export_all() -> Path:
 
     out_path = WEB / "data" / "research_results.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    clean_payload = _sanitize_rfc8259(payload)
+    out_path.write_text(json.dumps(clean_payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     _write_png_icon(WEB / "icons" / "icon-192.png", 192)
     _write_png_icon(WEB / "icons" / "icon-512.png", 512)
     print(f"Exported {out_path} ({out_path.stat().st_size} bytes, sha256={hashlib.sha256(out_path.read_bytes()).hexdigest()[:12]})")

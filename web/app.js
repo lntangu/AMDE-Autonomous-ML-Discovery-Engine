@@ -24,9 +24,20 @@
     });
   }
 
+  let swReg = null;
+  let reloading = false;
   if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("./sw.js").then(function (reg) {
+        swReg = reg;
+        if (reg.waiting && navigator.serviceWorker.controller && updateBanner) {
+          updateBanner.hidden = false;
+        }
         reg.addEventListener("updatefound", function () {
           const worker = reg.installing;
           if (!worker) return;
@@ -44,19 +55,50 @@
 
   if (reloadBtn) {
     reloadBtn.addEventListener("click", function () {
-      window.location.reload();
+      if (swReg && swReg.waiting) {
+        swReg.waiting.postMessage({ type: "SKIP_WAITING" });
+      } else {
+        window.location.reload();
+      }
     });
+  }
+
+  function legacyCopyText(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (_) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
   }
 
   document.querySelectorAll(".copy-btn").forEach(function (btn) {
     btn.addEventListener("click", function () {
       const text = btn.getAttribute("data-copy") || "";
-      if (navigator.clipboard && text) {
+      const orig = btn.getAttribute("data-orig-label") || btn.textContent;
+      btn.setAttribute("data-orig-label", orig);
+      function showStatus(label) {
+        btn.textContent = label;
+        setTimeout(function () { btn.textContent = orig; }, 1800);
+      }
+      if (!text) return;
+      if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(text).then(function () {
-          const orig = btn.textContent;
-          btn.textContent = "Copied!";
-          setTimeout(function () { btn.textContent = orig; }, 1600);
-        }).catch(function () {});
+          showStatus("Copied!");
+        }).catch(function () {
+          showStatus(legacyCopyText(text) ? "Copied!" : "Copy failed — select manually");
+        });
+      } else {
+        showStatus(legacyCopyText(text) ? "Copied!" : "Copy failed — select manually");
       }
     });
   });
@@ -189,6 +231,16 @@
         showSample(Number(sel.value) || 0);
       });
       showSample(0);
+    } else if (sel) {
+      sel.replaceChildren();
+      const emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = "No precomputed samples available";
+      emptyOpt.disabled = true;
+      emptyOpt.selected = true;
+      sel.appendChild(emptyOpt);
+      if (formulaEl) formulaEl.textContent = "No precomputed AlgIR traces are present in the static artifact.";
+      if (metaEl) metaEl.textContent = "";
     }
   }
 

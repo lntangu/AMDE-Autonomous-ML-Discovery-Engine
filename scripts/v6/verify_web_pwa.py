@@ -20,6 +20,10 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         return
 
 
+def _reject_nonfinite_json(token: str) -> None:
+    raise ValueError(f"Non-RFC8259 JSON constant forbidden in browser bundles: {token}")
+
+
 def main() -> int:
     handler = functools.partial(_QuietHandler, directory=str(WEB))
     with socketserver.TCPServer(("127.0.0.1", 0), handler) as httpd:
@@ -50,10 +54,17 @@ def main() -> int:
                     fetched[route] = resp.read()
 
             html = fetched["/index.html"].decode("utf-8")
+            html_404 = fetched["/404.html"].decode("utf-8")
             css = fetched["/styles.css"].decode("utf-8")
             headers_txt = fetched["/_headers"].decode("utf-8")
-            manifest = json.loads(fetched["/manifest.webmanifest"].decode("utf-8"))
-            data = json.loads(fetched["/data/research_results.json"].decode("utf-8"))
+            manifest = json.loads(
+                fetched["/manifest.webmanifest"].decode("utf-8"),
+                parse_constant=_reject_nonfinite_json,
+            )
+            data = json.loads(
+                fetched["/data/research_results.json"].decode("utf-8"),
+                parse_constant=_reject_nonfinite_json,
+            )
 
             # Verify PNG signatures
             assert fetched["/icons/icon-192.png"][:8] == b"\x89PNG\r\n\x1a\n"
@@ -63,12 +74,16 @@ def main() -> int:
             assert manifest["display"] == "standalone"
             assert len(manifest["icons"]) == 3
 
-            # Verify strict CSP / zero-tracking / zero-remote-exec security headers
+            # Verify strict CSP / zero-tracking / zero-remote-exec security headers and valid _headers syntax
             assert "Content-Security-Policy:" in headers_txt
             assert "X-Frame-Options: DENY" in headers_txt
             assert "object-src 'none'" in headers_txt
+            assert "*/" not in headers_txt, "Invalid comment terminator '*/' in _headers"
+            assert "Cache-Control: no-cache" in headers_txt
+            assert 'style="' not in html, "Inline style attribute violates CSP style-src 'self' in index.html"
+            assert 'style="' not in html_404, "Inline style attribute violates CSP style-src 'self' in 404.html"
 
-            # Verify all 15 required UI sections & responsive touch targets
+            # Verify all required UI sections & responsive/a11y rules
             required_ids = [
                 'id="landing"',
                 'id="overview"',
@@ -84,6 +99,8 @@ def main() -> int:
                 assert marker in html, f"Missing required section marker: {marker}"
             assert "min-height: 44px" in css
             assert "@media (min-width: 720px)" in css
+            assert "prefers-reduced-motion" in css
+            assert "max-width: 100%" in css
 
             # Verify no local filesystem leaks or secrets inside any served text asset
             for route, raw in fetched.items():

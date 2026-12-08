@@ -296,7 +296,7 @@
       "ood_per_task": {
         "OOD1_highdim_quad": {
           "score": 0.0,
-          "final_loss": Infinity,
+          "final_loss": "Infinity",
           "init_loss": 46056.91436518229,
           "diverged": true,
           "test_metric": null
