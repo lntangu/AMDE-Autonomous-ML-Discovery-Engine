@@ -28,7 +28,7 @@ jobs:
       - name: Install package and test tools
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          python -m pip install -e ".[dev,tabular]" "xgboost>=2.0.0" "catboost>=1.2.0"
+          python -m pip install -e ".[dev,tabular,arena]" "xgboost>=2.0.0" "catboost>=1.2.0"
       - name: Full qualification (parallel unit + integration)
         run: python scripts/run_full_test_suite.py --integration-timeout 240 --total-timeout 1200
 
@@ -74,3 +74,5 @@ jobs:
           clean_env/bin/python -c "from amde import SearchSpace, AMDE4Engine, DynamicStackingEnsemble; s = SearchSpace(); e = AMDE4Engine(); print('Clean package smoke test PASSED')"
           clean_env/bin/python -c "import amde.v6; from amde.v6 import cli; assert cli.main(['info', '--json']) == 0"
           clean_env/bin/amde-v6 info --json
+          clean_env/bin/amde-arena doctor --json > /dev/null
+          clean_env/bin/amde-arena submission validate --file submissions/examples/amde_v5_example.yaml --json > /dev/null

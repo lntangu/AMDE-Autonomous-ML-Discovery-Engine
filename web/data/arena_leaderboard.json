@@ -140,7 +140,7 @@
       "audit_date": "2026-12-08",
       "category": "model_only",
       "championship": "automl",
-      "detail": "Package `scikit-learn==1.9.1` installed but failed import: ModuleNotFoundError: No module named 'scikit_learn'",
+      "detail": "Import verified locally (`scikit-learn==1.9.1`).",
       "discovery_category": null,
       "display_name": "Random Forest (scikit-learn)",
       "entrant_id": "random_forest_model",
@@ -148,14 +148,14 @@
       "license": "BSD-3-Clause",
       "notes": "",
       "source_url": "https://github.com/scikit-learn/scikit-learn",
-      "status": "INCOMPATIBLE",
+      "status": "VERIFIED_LOCAL",
       "supports_gpu": false
     },
     {
       "audit_date": "2026-12-08",
       "category": "model_only",
       "championship": "automl",
-      "detail": "Package `scikit-learn==1.9.1` installed but failed import: ModuleNotFoundError: No module named 'scikit_learn'",
+      "detail": "Import verified locally (`scikit-learn==1.9.1`).",
       "discovery_category": null,
       "display_name": "Extra Trees (scikit-learn)",
       "entrant_id": "extra_trees_model",
@@ -163,14 +163,14 @@
       "license": "BSD-3-Clause",
       "notes": "",
       "source_url": "https://github.com/scikit-learn/scikit-learn",
-      "status": "INCOMPATIBLE",
+      "status": "VERIFIED_LOCAL",
       "supports_gpu": false
     },
     {
       "audit_date": "2026-12-08",
       "category": "model_only",
       "championship": "automl",
-      "detail": "Package `scikit-learn==1.9.1` installed but failed import: ModuleNotFoundError: No module named 'scikit_learn'",
+      "detail": "Import verified locally (`scikit-learn==1.9.1`).",
       "discovery_category": null,
       "display_name": "HistGradientBoosting (scikit-learn)",
       "entrant_id": "hist_gbdt_model",
@@ -178,14 +178,14 @@
       "license": "BSD-3-Clause",
       "notes": "",
       "source_url": "https://github.com/scikit-learn/scikit-learn",
-      "status": "INCOMPATIBLE",
+      "status": "VERIFIED_LOCAL",
       "supports_gpu": false
     },
     {
       "audit_date": "2026-12-08",
       "category": "model_only",
       "championship": "automl",
-      "detail": "Package `scikit-learn==1.9.1` installed but failed import: ModuleNotFoundError: No module named 'scikit_learn'",
+      "detail": "Import verified locally (`scikit-learn==1.9.1`).",
       "discovery_category": null,
       "display_name": "Neural MLP (scikit-learn)",
       "entrant_id": "mlp_sklearn_model",
@@ -193,7 +193,7 @@
       "license": "BSD-3-Clause",
       "notes": "",
       "source_url": "https://github.com/scikit-learn/scikit-learn",
-      "status": "INCOMPATIBLE",
+      "status": "VERIFIED_LOCAL",
       "supports_gpu": false
     },
     {
@@ -467,7 +467,7 @@
       "supports_gpu": false
     }
   ],
-  "generated_utc": "2026-12-08T06:36:23.733763+00:00",
+  "generated_utc": "2026-12-08T07:09:34.490098+00:00",
   "official_championships": {
     "automl": {
       "championship": "automl",

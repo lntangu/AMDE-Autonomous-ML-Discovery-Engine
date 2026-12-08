@@ -324,6 +324,8 @@ The interactive demonstration is available to open directly in Google Colab:
 | **[`docs/championship/RULES.md`](docs/championship/RULES.md)** | Fair budget, track separation, and anti-leakage rules (`1.0.0`). |
 | **[`docs/championship/SUBMISSION_GUIDE.md`](docs/championship/SUBMISSION_GUIDE.md)** | Submission schemas (`submissions/`) and safe non-executing PR validation rules. |
 | **[`docs/championship/COMPETITOR_AUDIT_2026.md`](docs/championship/COMPETITOR_AUDIT_2026.md)** | Live `2026-12-08` competitor ecosystem, license, and local runtime availability audit. |
+| **[`docs/championship/COMPETITOR_READINESS_MATRIX.md`](docs/championship/COMPETITOR_READINESS_MATRIX.md)** | Per-entrant 31-system readiness, OS/Python/hardware compatibility & official eligibility audit. |
+| **[`docs/championship/OFFICIAL_RUNNER_SPEC.md`](docs/championship/OFFICIAL_RUNNER_SPEC.md)** | Isolated container official sandbox architecture, resource/GPU policy, and current blockers. |
 
 ---
 

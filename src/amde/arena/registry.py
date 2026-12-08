@@ -87,7 +87,12 @@ class EntrantSpec:
                 f"Optional package `{self.package_name}` is not installed in this environment.",
             )
 
-        mod_name = self.package_name.replace("-", "_").split(".")[0]
+        mod_aliases = {
+            "scikit-learn": "sklearn",
+            "auto-sklearn": "autosklearn",
+            "autogluon.tabular": "autogluon.tabular",
+        }
+        mod_name = mod_aliases.get(self.package_name, self.package_name.replace("-", "_").split(".")[0])
         try:
             importlib.import_module(mod_name)
             return _probe_dict(

@@ -64,6 +64,8 @@ class ArenaCoreTests(unittest.TestCase):
         ids = {row["entrant_id"]: row for row in listed}
         self.assertEqual(ids["amde_v5_classifier"]["status"], EntrantStatus.VERIFIED_LOCAL.value)
         self.assertEqual(ids["amde_v6_full"]["status"], EntrantStatus.VERIFIED_LOCAL.value)
+        for sk_id in ("random_forest_model", "extra_trees_model", "hist_gbdt_model", "mlp_sklearn_model"):
+            self.assertEqual(ids[sk_id]["status"], EntrantStatus.VERIFIED_LOCAL.value, sk_id)
         self.assertEqual(ids["alphaevolve_ref"]["status"], EntrantStatus.PAPER_REFERENCE_ONLY.value)
         with self.assertRaises(ValueError):
             reg.register(reg.get("amde_v5_classifier"))
