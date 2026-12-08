@@ -29,7 +29,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install --no-deps -e .
-          python -m pip install numpy scipy scikit-learn pandas pyyaml
+          python -m pip install numpy scipy scikit-learn pandas pyyaml psutil
       - name: Run amde-arena doctor and protocol inspections
         run: |
           amde-arena doctor --json > /dev/null

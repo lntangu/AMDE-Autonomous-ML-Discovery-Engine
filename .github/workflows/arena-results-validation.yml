@@ -25,7 +25,7 @@ jobs:
       - name: Install AMDE without external dependencies
         run: |
           python -m pip install --no-deps -e .
-          python -m pip install numpy scipy scikit-learn pyyaml
+          python -m pip install numpy scipy scikit-learn pyyaml psutil
       - name: Verify all tracked run bundles under results/arena
         run: |
           python -c "
