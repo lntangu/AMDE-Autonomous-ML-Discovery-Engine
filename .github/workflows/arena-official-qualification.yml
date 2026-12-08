@@ -40,7 +40,7 @@ jobs:
             --pids-limit=64 \
             --tmpfs /tmp:rw,noexec,nosuid,size=256m,mode=1777 \
             amde-arena-official:1.0.0 \
-            amde-arena security-self-test --json | tee container_security_audit.json
+            amde-arena security-self-test --json | tee container_security_audit_v2.json
 
       - name: Pre-stage 8 pinned OpenML datasets online into SHA-256 NPZ archives
         run: |
@@ -58,7 +58,7 @@ jobs:
             --tmpfs /tmp:rw,noexec,nosuid,size=512m,mode=1777 \
             -v "$PWD/staged:/staged:rw" \
             amde-arena-official:1.0.0 \
-            amde-arena dataset stage --output-dir /staged --json | tee staging_summary.json
+            amde-arena dataset stage --output-dir /staged --json | tee staging_summary_v2.json
           ls -la staged/
 
       - name: Save official Docker image tarball
@@ -67,7 +67,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: arena-official-image
+          name: arena-official-image-v2
           path: |
             arena-official-image.tar.gz
             docker_image_id.txt
@@ -75,22 +75,22 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: staged-openml-datasets
+          name: staged-openml-datasets-v2
           path: staged/
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
-          name: container-security-audit
+          name: container-security-audit-v2
           path: |
-            container_security_audit.json
-            staging_summary.json
+            container_security_audit_v2.json
+            staging_summary_v2.json
           if-no-files-found: error
 
   automl-qual-shard:
     needs: stage-and-build-image
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -100,12 +100,12 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: arena-official-image
+          name: arena-official-image-v2
           path: image_art
 
       - uses: actions/download-artifact@v4
         with:
-          name: staged-openml-datasets
+          name: staged-openml-datasets-v2
           path: staged
 
       - name: Load image and execute offline sandboxed AutoML seed shard
@@ -136,8 +136,8 @@ jobs:
               --hardware-track cpu_only \
               --officiality OFFICIAL_SANDBOXED \
               --seed-shard ${{ matrix.seed }} \
-              --time-budget 15 \
-              --max-evals 12 \
+              --time-budget 20 \
+              --max-evals 200 \
               --max-workers 1 \
               --blas-threads 1 \
               --entrants amde_v5_classifier flaml_automl autogluon_tabular lightgbm_model xgboost_model catboost_model random_forest_model extra_trees_model hist_gbdt_model mlp_sklearn_model \
@@ -156,7 +156,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: automl-shard-${{ matrix.seed }}
+          name: automl-shard-v2-${{ matrix.seed }}
           path: out_shard/shard_seed_${{ matrix.seed }}/
           if-no-files-found: error
 
@@ -169,12 +169,12 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: arena-official-image
+          name: arena-official-image-v2
           path: image_art
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: automl-shard-*
+          pattern: automl-shard-v2-*
           path: shards
           merge-multiple: false
 
@@ -183,7 +183,7 @@ jobs:
           gzip -dc image_art/arena-official-image.tar.gz | docker load
           mkdir -p merged_out staged_shards
           for s in 11 23 37 53 71; do
-            cp -r "shards/automl-shard-$s" "staged_shards/shard_seed_$s"
+            cp -r "shards/automl-shard-v2-$s" "staged_shards/shard_seed_$s"
           done
           chmod 0777 merged_out
           docker run --rm --init \
@@ -203,7 +203,7 @@ jobs:
             amde-arena merge-shards \
               --shard-dirs /shards/shard_seed_11 /shards/shard_seed_23 /shards/shard_seed_37 /shards/shard_seed_53 /shards/shard_seed_71 \
               --output-root /output \
-              --run-id official_automl_qual_v1 \
+              --run-id official_automl_qual_v2 \
               --officiality OFFICIAL_SANDBOXED \
               --json > merge_summary.json
           docker run --rm --init \
@@ -214,24 +214,24 @@ jobs:
             --network=none \
             -v "$PWD/merged_out:/output:ro" \
             amde-arena-official:1.0.0 \
-            amde-arena verify --run-dir /output/official_automl_qual_v1 --json
+            amde-arena verify --run-dir /output/official_automl_qual_v2 --json
 
       - uses: actions/upload-artifact@v4
         with:
-          name: official-automl-qual-v1
-          path: merged_out/official_automl_qual_v1/
+          name: official-automl-qual-v2
+          path: merged_out/official_automl_qual_v2/
           if-no-files-found: error
 
   discovery-and-novelty-qual:
     needs: stage-and-build-image
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          name: arena-official-image
+          name: arena-official-image-v2
           path: image_art
 
       - name: Run official Discovery (sample + compute) and Novelty inside offline container
@@ -258,12 +258,12 @@ jobs:
               --budget-protocol sample_efficiency \
               --officiality OFFICIAL_SANDBOXED \
               --seeds 11 23 37 53 71 \
-              --search-budget 16 \
-              --time-budget 120 \
+              --search-budget 32 \
+              --time-budget 180 \
               --blas-threads 1 \
               --entrants amde_v6_full amde_v6_no_motifs amde_v6_no_egraph amde_v6_no_behavioral_dedup regularized_evolution_discovery standard_gp_discovery random_search_discovery optuna_tpe_discovery \
               --output-root /output \
-              --run-id official_discovery_sample_qual_v1 \
+              --run-id official_discovery_sample_qual_v2 \
               --json > disc_sample_out.json
 
           docker run --rm --init \
@@ -285,12 +285,12 @@ jobs:
               --budget-protocol compute_efficiency \
               --officiality OFFICIAL_SANDBOXED \
               --seeds 11 23 37 53 71 \
-              --search-budget 6 \
-              --time-budget 8 \
+              --search-budget 2000 \
+              --time-budget 15 \
               --blas-threads 1 \
               --entrants amde_v6_full amde_v6_no_motifs regularized_evolution_discovery standard_gp_discovery random_search_discovery optuna_tpe_discovery \
               --output-root /output \
-              --run-id official_discovery_compute_qual_v1 \
+              --run-id official_discovery_compute_qual_v2 \
               --json > disc_compute_out.json
 
           docker run --rm --init \
@@ -309,16 +309,17 @@ jobs:
             amde-arena-official:1.0.0 \
             amde-arena run novelty \
               --suite full_v6 \
-              --from-discovery-bundle /output/official_discovery_sample_qual_v1 \
+              --from-discovery-bundle /output/official_discovery_sample_qual_v2 \
               --officiality OFFICIAL_SANDBOXED \
               --seeds 11 23 37 53 71 \
               --blas-threads 1 \
               --run-adversarial \
+              --verify-subprocess-repro \
               --output-root /output \
-              --run-id official_novelty_qual_v1 \
+              --run-id official_novelty_qual_v2 \
               --json > nov_out.json
 
-          for rid in official_discovery_sample_qual_v1 official_discovery_compute_qual_v1 official_novelty_qual_v1; do
+          for rid in official_discovery_sample_qual_v2 official_discovery_compute_qual_v2 official_novelty_qual_v2; do
             docker run --rm --init \
               --read-only \
               --cap-drop=ALL \
@@ -332,9 +333,9 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: official-discovery-and-novelty-qual-v1
+          name: official-discovery-and-novelty-qual-v2
           path: |
-            disc_out/official_discovery_sample_qual_v1/
-            disc_out/official_discovery_compute_qual_v1/
-            disc_out/official_novelty_qual_v1/
+            disc_out/official_discovery_sample_qual_v2/
+            disc_out/official_discovery_compute_qual_v2/
+            disc_out/official_novelty_qual_v2/
           if-no-files-found: error

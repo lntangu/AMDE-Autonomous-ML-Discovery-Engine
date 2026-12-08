@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "qualification_trigger": 1,
+  "qualification_trigger": 2,
   "protocol_version": "1.0.0",
   "image_tag": "amde-arena-official:1.0.0",
   "openml_task_ids": [31, 37, 3917, 146821, 23, 359944, 2280, 219],

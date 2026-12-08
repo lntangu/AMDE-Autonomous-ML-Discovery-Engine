@@ -98,6 +98,7 @@ def main() -> int:
                 'id="arena-official-automl-iid-tbody"',
                 'id="arena-official-discovery-tbody"',
                 'id="arena-official-novelty-tbody"',
+                'id="arena-v1-historical-tbody"',
                 'id="sample-explorer"',
                 'id="install"',
                 'id="devices"',

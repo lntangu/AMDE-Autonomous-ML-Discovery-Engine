@@ -82,8 +82,11 @@ def _empty_official_championship_section(champ: ChampionshipType) -> dict[str, A
 def _summarize_bundle_summary(entry: dict[str, Any]) -> dict[str, Any]:
     res = entry["results"]
     champ = entry["championship"]
+    rid = entry["run_id"]
+    tier = "v2_current" if "_v2" in rid else ("v1_superseded_historical" if "_v1" in rid else "official")
     base: dict[str, Any] = {
-        "run_id": entry["run_id"],
+        "run_id": rid,
+        "version_tier": tier,
         "bucket": entry["bucket"],
         "championship": champ,
         "officiality": entry["officiality"],
@@ -92,23 +95,33 @@ def _summarize_bundle_summary(entry: dict[str, Any]) -> dict[str, Any]:
         "budget_protocol": res.get("budget_protocol", ""),
         "hardware_track": res.get("hardware_track", ""),
         "seeds": res.get("seeds", []),
+        "n_independent_units": res.get("n_independent_units"),
+        "n_seeds": res.get("n_seeds", len(res.get("seeds", []))),
+        "total_task_seed_observations": res.get("total_task_seed_observations"),
         "time_budget_s": res.get("time_budget_s"),
         "max_evals": res.get("max_evals"),
         "search_budget": res.get("search_budget"),
         "finished_utc": res.get("finished_utc", ""),
         "verdict": res.get("verdict", {}),
         "standings_overall": res.get("standings_overall", []),
+        "statistical_audit": res.get("statistical_audit", {}),
     }
     if champ == ChampionshipType.AUTOML.value:
+        base["category_separated"] = bool(res.get("category_separated", False))
         base["by_track_scope"] = res.get("by_track_scope", {})
+        base["by_category_and_scope"] = res.get("by_category_and_scope", {})
+        base["verdicts_by_category"] = res.get("verdicts_by_category", {})
         base["verdicts_by_scope"] = res.get("verdicts_by_scope", {})
+        base["statistical_audit_by_category"] = res.get("statistical_audit_by_category", {})
         base["failure_summary"] = res.get("failure_summary", {})
         base["datasets"] = res.get("datasets", [])
     elif champ == ChampionshipType.DISCOVERY.value:
         base["by_discovery_category"] = res.get("by_discovery_category", {})
         base["reproduction_rates"] = res.get("reproduction_rates", {})
+        base["search_telemetry_summary"] = res.get("search_telemetry_summary", {})
         base["emitted_artifact_ids"] = sorted((res.get("emitted_artifacts") or {}).keys())
     elif champ == ChampionshipType.NOVELTY.value:
+        base["ood_suite_id"] = res.get("ood_suite_id", "sealed_ood_plus_unseen")
         base["novelty_assessments"] = res.get("novelty_assessments", {})
     return base
 
@@ -147,19 +160,39 @@ def build_arena_leaderboard(
         if not official_runs:
             official_sections[cval] = _empty_official_championship_section(champ)
         else:
-            latest = sorted(official_runs, key=lambda x: x.get("finished_utc", ""), reverse=True)[0]
+            ordered_official = sorted(
+                official_runs,
+                key=lambda x: (1 if "_v2" in x["run_id"] else 0, x.get("finished_utc", "")),
+                reverse=True,
+            )
+            latest = ordered_official[0]
             res_latest = latest["results"]
             verdict_info = res_latest.get("verdict") or {}
-            official_sections[cval] = {
+            summaries = [_summarize_bundle_summary(r) for r in ordered_official]
+            v2_summaries = [s for s in summaries if s["version_tier"] == "v2_current"]
+            v1_summaries = [s for s in summaries if s["version_tier"] == "v1_superseded_historical"]
+            sec_payload: dict[str, Any] = {
                 "championship": cval,
                 "status": "OFFICIAL_SANDBOXED_VERIFIED",
                 "verdict": verdict_info.get("verdict", ChampionshipVerdict.INCONCLUSIVE.value),
                 "verdict_detail": verdict_info,
                 "official_run_count": len(official_runs),
-                "official_runs": [_summarize_bundle_summary(r) for r in official_runs],
+                "v2_run_count": len(v2_summaries),
+                "v1_historical_count": len(v1_summaries),
+                "official_runs": summaries,
+                "v2_runs": v2_summaries,
+                "v1_historical_runs": v1_summaries,
                 "standings": res_latest.get("standings_overall", []),
                 "latest_run_id": latest["run_id"],
             }
+            if cval == ChampionshipType.AUTOML.value:
+                sec_payload["category_separated"] = bool(res_latest.get("category_separated", False))
+                sec_payload["verdicts_by_category"] = res_latest.get("verdicts_by_category", {})
+            elif cval == ChampionshipType.DISCOVERY.value:
+                sec_payload["by_budget_protocol"] = {
+                    s["budget_protocol"]: s for s in (v2_summaries or summaries)
+                }
+            official_sections[cval] = sec_payload
 
         unofficial_sections[cval] = [_summarize_bundle_summary(r) for r in unofficial_runs]
 

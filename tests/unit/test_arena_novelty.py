@@ -151,6 +151,18 @@ class ArenaNoveltyScreeningTests(unittest.TestCase):
         )
         self.assertEqual(v_tie["verdict"], ChampionshipVerdict.VERIFIED_TIE.value)
 
+    def test_fresh_referee_ood_tasks_are_deterministic_per_seed_and_multi_seed(self) -> None:
+        from amde.arena.championships.novelty import build_fresh_referee_ood_tasks
+        from amde.arena.protocol import ReplicationStatus
+
+        t_a = build_fresh_referee_ood_tasks(seed=11, suite="full_v6")
+        t_a2 = build_fresh_referee_ood_tasks(seed=11, suite="full_v6")
+        t_b = build_fresh_referee_ood_tasks(seed=23, suite="full_v6")
+        self.assertEqual(len(t_a), 8)
+        self.assertEqual([t.task_id for t in t_a], [t.task_id for t in t_a2])
+        self.assertEqual([t.task_id for t in t_a], [t.task_id for t in t_b])
+        self.assertEqual(len(ReplicationStatus), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

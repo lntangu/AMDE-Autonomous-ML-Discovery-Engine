@@ -193,6 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run_nov.add_argument("--seeds", nargs="+", type=int, default=None)
     p_run_nov.add_argument("--blas-threads", type=int, default=1)
     p_run_nov.add_argument("--run-adversarial", action="store_true")
+    p_run_nov.add_argument("--verify-subprocess-repro", action="store_true")
     p_run_nov.add_argument("--output-root", default="results/arena/community")
     p_run_nov.add_argument("--run-id", default=None)
     p_run_nov.add_argument("--json", action="store_true")
@@ -404,6 +405,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 seeds=_parse_seeds(args.seeds),
                 blas_threads=int(args.blas_threads),
                 run_adversarial=bool(args.run_adversarial),
+                verify_subprocess_repro=bool(args.verify_subprocess_repro),
                 output_root=Path(args.output_root),
                 run_id=args.run_id,
             )

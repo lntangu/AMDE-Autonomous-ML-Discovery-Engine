@@ -42,5 +42,6 @@ class AutoMLAdapter(Protocol):
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         ...

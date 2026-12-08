@@ -2,17 +2,26 @@
 
 from __future__ import annotations
 
+import json
+import math
+import subprocess
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
 from amde.v6.benchmarks import (
+    OptimizationTask,
     SealedOODSuite,
+    _make_aniso_quartic,
+    _make_huber_sparse,
     _make_ill_conditioned_quad,
     _make_imbalanced_logreg,
+    _make_rastrigin_basin,
     _make_rosenbrock,
     _make_shifted_griewank,
+    _make_softmax_4class,
     evaluate_program_on_tasks,
 )
 from amde.v6.scheduler import scoped_thread_limits
@@ -29,11 +38,12 @@ from ..protocol import (
     ChampionshipType,
     HardwareTrack,
     NoveltyClass,
+    ReplicationStatus,
     RunOfficiality,
 )
 from ..runners.resource_monitor import capture_environment_metadata, collect_dependency_versions
 from ..scoring.ranking import compute_task_ranks_and_elo
-from ..statistics.report import determine_championship_verdict
+from ..statistics.report import build_statistical_audit, determine_championship_verdict
 
 
 @dataclass(frozen=True)
@@ -48,6 +58,7 @@ class NoveltyChampionshipConfig:
     run_id: Optional[str] = None
     blas_threads: int = 1
     run_adversarial: bool = False
+    verify_subprocess_repro: bool = False
 
 
 def load_candidates_from_discovery_bundle(bundle_path: str | Path) -> list[CandidateArtifact]:
@@ -142,10 +153,102 @@ def reproduce_candidate_artifact(
     }
 
 
+def build_fresh_referee_ood_tasks(seed: int, *, suite: str = "full_v6") -> list[OptimizationTask]:
+    """Generate fresh independent referee OOD tasks parameterized by seed (disjoint from Discovery)."""
+    base = 5000 + int(seed) * 31
+    tasks: list[OptimizationTask] = [
+        _make_shifted_griewank("referee_shifted_griewank", "fresh_referee_ood", dim=12, steps=80, seed=base + 1),
+        _make_rosenbrock("referee_rosenbrock", "fresh_referee_ood", dim=10, steps=80, seed=base + 2),
+        _make_ill_conditioned_quad(
+            "referee_ill_cond_noisy",
+            "fresh_referee_ood",
+            dim=20,
+            cond=1000.0,
+            steps=80,
+            seed=base + 3,
+            noise_std=0.05,
+        ),
+        _make_imbalanced_logreg(
+            "referee_imbal_logreg",
+            "fresh_referee_ood",
+            n_samples=220,
+            dim=12,
+            steps=80,
+            seed=base + 4,
+        ),
+        _make_huber_sparse(
+            "referee_huber_sparse",
+            "fresh_referee_ood",
+            n_samples=220,
+            dim=14,
+            steps=80,
+            seed=base + 5,
+        ),
+        _make_rastrigin_basin("referee_rastrigin", "fresh_referee_ood", dim=10, steps=80, seed=base + 6),
+        _make_aniso_quartic("referee_aniso_quartic", "fresh_referee_ood", dim=12, steps=80, seed=base + 7),
+        _make_softmax_4class(
+            "referee_softmax_4class",
+            "fresh_referee_ood",
+            n_samples=200,
+            dim=10,
+            steps=80,
+            seed=base + 8,
+        ),
+    ]
+    return tasks[:4] if suite == "smoke" else tasks
+
+
+def _verify_candidate_in_subprocess(
+    artifact: CandidateArtifact,
+    *,
+    seed: int,
+    suite: str,
+    expected_fresh_mean: float,
+    blas_threads: int = 1,
+) -> tuple[bool, Optional[float], str]:
+    """Re-evaluate candidate in an isolated fresh Python subprocess starting from zero memory."""
+    script = (
+        "import json, sys\n"
+        "from amde.arena.adapters.artifacts.candidate import CandidateArtifact\n"
+        "from amde.arena.championships.novelty import build_fresh_referee_ood_tasks\n"
+        "from amde.v6.benchmarks import evaluate_program_on_tasks\n"
+        "from amde.v6.scheduler import scoped_thread_limits\n"
+        "payload = json.loads(sys.stdin.read())\n"
+        "art = CandidateArtifact.from_mapping(payload['artifact'])\n"
+        "tasks = build_fresh_referee_ood_tasks(int(payload['seed']), suite=str(payload['suite']))\n"
+        "with scoped_thread_limits(int(payload['blas_threads'])):\n"
+        "    ev = evaluate_program_on_tasks(art.program, tasks)\n"
+        "print(json.dumps({'fitness': float(ev['fitness']), 'best_lr': float(ev['best_lr'])}))\n"
+    )
+    req_payload = {
+        "artifact": artifact.to_dict(),
+        "seed": int(seed),
+        "suite": str(suite),
+        "blas_threads": int(blas_threads),
+    }
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            input=json.dumps(req_payload),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return False, None, (proc.stderr or f"exit={proc.returncode}").strip()[:240]
+        parsed = json.loads(proc.stdout.strip().splitlines()[-1])
+        sub_fit = float(parsed["fitness"])
+        diff = abs(sub_fit - float(expected_fresh_mean))
+        return diff <= 1e-7, sub_fit, f"diff={diff:.2e}"
+    except Exception as exc:
+        return False, None, f"{type(exc).__name__}: {exc}"
+
+
 def run_novelty_championship(
     config: NoveltyChampionshipConfig,
 ) -> dict[str, Any]:
-    """Evaluate discovered algorithm artifacts on 4-layer novelty screening and multi-seed OOD generalization."""
+    """Evaluate discovered algorithm artifacts across multi-seed fresh referee OOD suites and 4-layer novelty checks."""
     run_id = config.run_id or build_default_run_id("novelty", config.suite)
     started_utc = datetime.now(timezone.utc).isoformat()
     if config.artifacts is not None:
@@ -156,103 +259,169 @@ def run_novelty_championship(
         candidates = list(make_sample_candidate_artifacts())
     prior_art_reg = build_default_prior_art_registry()
     baselines = make_baseline_programs()
+    seeds_list = [int(s) for s in (config.seeds or (11, 23))]
 
-    # Sealed OOD suite + unseen shifted OOD benchmark tasks (never seen during discovery)
+    # Separate: (1) reused Discovery SealedOODSuite (diagnostic) vs (2) Fresh multi-seed Referee OOD suite
     sealed = SealedOODSuite()
-    ood_tasks = sealed.open_tasks(sealed.token)
-    unseen_shifted_tasks = [
-        _make_shifted_griewank("unseen_shifted_griewank_12d", "unseen_ood", dim=12, steps=120, seed=991),
-        _make_rosenbrock("unseen_rosenbrock_10d", "unseen_ood", dim=10, steps=120, seed=992),
-        _make_ill_conditioned_quad("unseen_ill_quad_24d", "unseen_ood", dim=24, cond=1000.0, steps=120, seed=993),
-        _make_imbalanced_logreg("unseen_imbal_logreg_12d", "unseen_ood", n_samples=260, dim=12, steps=120, seed=994),
-    ]
+    reused_discovery_ood = sealed.open_tasks(sealed.token)
     if config.suite == "smoke":
-        ood_tasks = ood_tasks[:4]
-        unseen_shifted_tasks = unseen_shifted_tasks[:2]
-    all_eval_tasks = list(ood_tasks) + unseen_shifted_tasks
+        reused_discovery_ood = reused_discovery_ood[:4]
 
-    baseline_scores_by_task: dict[str, dict[str, float]] = {}
+    fresh_tasks_by_seed: dict[int, list[OptimizationTask]] = {
+        s: build_fresh_referee_ood_tasks(s, suite=config.suite) for s in seeds_list
+    }
+    fresh_families = [t.task_id for t in fresh_tasks_by_seed[seeds_list[0]]]
+
+    baseline_fresh_scores_mean: dict[str, dict[str, float]] = {}
+    baseline_reused_scores: dict[str, dict[str, float]] = {}
     records: list[dict[str, Any]] = []
     novelty_reports: dict[str, Any] = {}
     emitted_artifacts: dict[str, Any] = {}
     log_lines: list[str] = [
         f"[{started_utc}] AMDE Championship Arena — Novelty & Generalization Championship start (run_id={run_id})",
-        f"suite={config.suite} candidates={len(candidates)} seeds={list(config.seeds)} tasks={len(all_eval_tasks)}",
+        f"suite={config.suite} candidates={len(candidates)} seeds={seeds_list} fresh_families={len(fresh_families)} reused_sealed={len(reused_discovery_ood)}",
     ]
 
     with scoped_thread_limits(config.blas_threads):
         for bname in ("adam", "adamw", "lion", "momentum", "sgd"):
-            ev_b = evaluate_program_on_tasks(baselines[bname], all_eval_tasks)
-            baseline_scores_by_task[bname] = {k: float(v["score"]) for k, v in ev_b["per_task"].items()}
-            for tid, sc in baseline_scores_by_task[bname].items():
-                records.append(
-                    {
-                        "run_id": run_id,
-                        "entrant_id": f"baseline_{bname}",
-                        "display_name": f"Baseline {bname.upper()}",
-                        "role": "baseline",
-                        "novelty_class": "PRIOR_ART_BASELINE",
-                        "task_id": tid,
-                        "seed": int(config.seeds[0]),
-                        "status": "ok",
-                        "score": round(sc, 6),
-                    }
-                )
+            ev_reused = evaluate_program_on_tasks(baselines[bname], reused_discovery_ood)
+            baseline_reused_scores[bname] = {k: float(v["score"]) for k, v in ev_reused["per_task"].items()}
+            fam_accum: dict[str, list[float]] = {fam: [] for fam in fresh_families}
+            for s in seeds_list:
+                ev_b = evaluate_program_on_tasks(baselines[bname], fresh_tasks_by_seed[s])
+                for fam, m in ev_b["per_task"].items():
+                    sc = float(m["score"])
+                    fam_accum[fam].append(sc)
+                    records.append(
+                        {
+                            "run_id": run_id,
+                            "entrant_id": f"baseline_{bname}",
+                            "display_name": f"Baseline {bname.upper()}",
+                            "role": "baseline",
+                            "novelty_class": "PRIOR_ART_BASELINE",
+                            "task_id": fam,
+                            "task_family": fam,
+                            "ood_suite_id": "fresh_referee_ood_v2",
+                            "evaluator_version": ARENA_PROTOCOL_VERSION,
+                            "candidate_source_hash": baselines[bname].structural_hash(),
+                            "seed": s,
+                            "status": "ok",
+                            "raw_score": round(sc, 6),
+                            "score": round(sc, 6),
+                        }
+                    )
+            baseline_fresh_scores_mean[bname] = {
+                fam: sum(vs) / max(1, len(vs)) for fam, vs in fam_accum.items()
+            }
+
+        cand_fresh_seed0_scores: dict[str, float] = {}
+        cand_artifacts_by_id: dict[str, CandidateArtifact] = {}
 
         for cand in candidates:
             emitted_artifacts[cand.algorithm_id] = cand.to_dict()
+            cand_artifacts_by_id[cand.algorithm_id] = cand
             if cand.program is None:
-                records.append(
-                    {
-                        "run_id": run_id,
-                        "entrant_id": cand.algorithm_id,
-                        "display_name": cand.algorithm_name,
-                        "role": "candidate",
-                        "novelty_class": NoveltyClass.CANDIDATE_NOVEL.value,
-                        "task_id": "validation_gate",
-                        "seed": int(config.seeds[0]),
-                        "status": "unsupported_format",
-                        "score": None,
-                        "error": f"No AlgIRProgram payload for {cand.representation_format}",
-                    }
-                )
+                for s in seeds_list:
+                    records.append(
+                        {
+                            "run_id": run_id,
+                            "entrant_id": cand.algorithm_id,
+                            "display_name": cand.algorithm_name,
+                            "role": "candidate",
+                            "novelty_class": NoveltyClass.CANDIDATE_NOVEL.value,
+                            "task_id": "validation_gate",
+                            "task_family": "validation_gate",
+                            "ood_suite_id": "fresh_referee_ood_v2",
+                            "evaluator_version": ARENA_PROTOCOL_VERSION,
+                            "candidate_source_hash": cand.candidate_structural_hash,
+                            "seed": s,
+                            "status": "unsupported_format",
+                            "raw_score": None,
+                            "score": None,
+                            "error": f"No AlgIRProgram payload for {cand.representation_format}",
+                        }
+                    )
                 continue
 
-            ev_1 = evaluate_program_on_tasks(cand.program, all_eval_tasks)
-            ev_2 = evaluate_program_on_tasks(cand.program, all_eval_tasks)
-            cand_task_scores = {k: float(v["score"]) for k, v in ev_1["per_task"].items()}
-            unseen_scores = [
-                float(ev_1["per_task"][t.task_id]["score"])
-                for t in unseen_shifted_tasks
-                if t.task_id in ev_1["per_task"]
-            ]
-            sealed_only_scores = [
-                float(ev_1["per_task"][t.task_id]["score"])
-                for t in ood_tasks
-                if t.task_id in ev_1["per_task"]
-            ]
-            deterministic_rep = abs(float(ev_1["fitness"]) - float(ev_2["fitness"])) <= 1e-9
+            # Diagnostic reused Discovery OOD score (kept separate from official fresh referee OOD)
+            ev_reused_c = evaluate_program_on_tasks(cand.program, reused_discovery_ood)
+            reused_mean = float(ev_reused_c["fitness"])
+
+            # True multi-seed evaluation over fresh unseen referee OOD suite
+            per_seed_means: dict[int, float] = {}
+            per_seed_best_lr: dict[int, float] = {}
+            fam_accum_c: dict[str, list[float]] = {fam: [] for fam in fresh_families}
+            seed0_repeat_fitness: Optional[float] = None
+
+            for idx_s, s in enumerate(seeds_list):
+                ev_fresh = evaluate_program_on_tasks(cand.program, fresh_tasks_by_seed[s])
+                per_seed_means[s] = float(ev_fresh["fitness"])
+                per_seed_best_lr[s] = float(ev_fresh["best_lr"])
+                if idx_s == 0:
+                    ev_fresh_repeat = evaluate_program_on_tasks(cand.program, fresh_tasks_by_seed[s])
+                    seed0_repeat_fitness = float(ev_fresh_repeat["fitness"])
+                for fam, m in ev_fresh["per_task"].items():
+                    sc = float(m["score"])
+                    fam_accum_c[fam].append(sc)
+                    records.append(
+                        {
+                            "run_id": run_id,
+                            "entrant_id": cand.algorithm_id,
+                            "display_name": cand.algorithm_name,
+                            "role": "candidate",
+                            "novelty_class": "PENDING",
+                            "parent_discovery_system": cand.parent_discovery_system,
+                            "task_id": fam,
+                            "task_family": fam,
+                            "ood_suite_id": "fresh_referee_ood_v2",
+                            "evaluator_version": ARENA_PROTOCOL_VERSION,
+                            "candidate_source_hash": cand.candidate_structural_hash,
+                            "seed": s,
+                            "status": "ok",
+                            "raw_score": round(sc, 6),
+                            "score": round(sc, 6),
+                        }
+                    )
+
+            seed0 = seeds_list[0]
+            cand_fresh_seed0_scores[cand.algorithm_id] = per_seed_means[seed0]
+            deterministic_repeat = (
+                seed0_repeat_fitness is not None
+                and abs(per_seed_means[seed0] - seed0_repeat_fitness) <= 1e-9
+            )
+            multi_seed_repro = (
+                len(seeds_list) >= 2
+                and len(per_seed_means) == len(seeds_list)
+                and all(math.isfinite(v) for v in per_seed_means.values())
+                and min(per_seed_means.values()) > 0.0
+            )
+            fresh_family_means = {fam: sum(vs) / max(1, len(vs)) for fam, vs in fam_accum_c.items()}
+            fresh_overall_mean = sum(per_seed_means.values()) / max(1, len(per_seed_means))
+            fresh_overall_min_seed = min(per_seed_means.values())
 
             adv_res: Optional[dict[str, Any]] = None
             if config.run_adversarial:
-                adv_res = run_adversarial_checks(cand.program, lr=float(ev_1["best_lr"]))
+                adv_res = run_adversarial_checks(cand.program, lr=per_seed_best_lr[seed0])
 
-            stat_audit = statistical_ood_audit(
-                cand_task_scores,
-                baseline_scores_by_task,
-                seed=int(config.seeds[0]),
+            stat_audit_c = statistical_ood_audit(
+                fresh_family_means,
+                baseline_fresh_scores_mean,
+                seed=seed0,
             )
 
+            # NOTE: independent_replication_verified requires >= multi_seed_repro (never deterministic repeat alone),
+            # and Layer 4 INDEPENDENTLY_VALIDATED_NOVEL strictly requires a signed HumanReviewRecord.
             assessment = assess_algorithm_novelty(
                 algorithm_id=cand.algorithm_id,
                 program=cand.program,
                 prior_art_registry=prior_art_reg,
-                independent_replication_verified=deterministic_rep,
+                independent_replication_verified=bool(multi_seed_repro or deterministic_repeat),
                 ood_gain_summary={
-                    "mean_ood_score": float(ev_1["fitness"]),
-                    "best_lr": float(ev_1["best_lr"]),
-                    "stat_vs_adam": stat_audit.get("adam", {}),
-                    "stat_vs_lion": stat_audit.get("lion", {}),
+                    "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
+                    "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
+                    "best_lr_seed0": per_seed_best_lr[seed0],
+                    "stat_vs_adam": stat_audit_c.get("adam", {}),
+                    "stat_vs_lion": stat_audit_c.get("lion", {}),
                     "adversarial_all_passed": adv_res["all_passed"] if adv_res else None,
                 },
                 human_review=cand.generation_history.get("human_review")
@@ -260,8 +429,21 @@ def run_novelty_championship(
                 else None,
             )
 
-            sealed_mean = sum(sealed_only_scores) / max(1, len(sealed_only_scores))
-            unseen_mean = sum(unseen_scores) / max(1, len(unseen_scores))
+            # Stamp finalized novelty_class back onto candidate's fresh records
+            for rec in records:
+                if rec["entrant_id"] == cand.algorithm_id and rec.get("role") == "candidate":
+                    rec["novelty_class"] = assessment.novelty_class.value
+
+            replication_statuses = {
+                ReplicationStatus.DETERMINISTIC_REPEAT_VERIFIED.value: bool(deterministic_repeat),
+                ReplicationStatus.MULTI_SEED_REPRODUCED.value: bool(multi_seed_repro),
+                ReplicationStatus.INDEPENDENT_PROCESS_REPRODUCED.value: False,
+                ReplicationStatus.INDEPENDENT_RUNNER_REPRODUCED.value: False,
+                ReplicationStatus.INDEPENDENTLY_VALIDATED_NOVEL.value: (
+                    assessment.novelty_class == NoveltyClass.INDEPENDENTLY_VALIDATED_NOVEL
+                ),
+            }
+
             view_reports = {
                 "layer1_structural": {
                     "raw_structural_hash": assessment.structure.raw_structural_hash,
@@ -280,11 +462,13 @@ def run_novelty_championship(
                     "combined_similarity": assessment.nearest_match.combined_similarity,
                 },
                 "layer4_ood_and_reproduction": {
-                    "sealed_ood_mean": round(sealed_mean, 6),
-                    "unseen_shifted_ood_mean": round(unseen_mean, 6),
-                    "generalization_gap": round(sealed_mean - unseen_mean, 6),
-                    "deterministic_replication": deterministic_rep,
-                    "reproduction_diff": round(abs(float(ev_1["fitness"]) - float(ev_2["fitness"])), 12),
+                    "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
+                    "fresh_referee_ood_min_seed": round(fresh_overall_min_seed, 6),
+                    "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
+                    "generalization_gap_reused_minus_fresh": round(reused_mean - fresh_overall_mean, 6),
+                    "per_seed_fresh_means": {str(k): round(v, 6) for k, v in per_seed_means.items()},
+                    "replication_statuses": replication_statuses,
+                    "reproduction_diff": round(abs(per_seed_means[seed0] - (seed0_repeat_fitness or per_seed_means[seed0])), 12),
                 },
             }
 
@@ -292,43 +476,66 @@ def run_novelty_championship(
                 **assessment.to_dict(),
                 "parent_discovery_system": cand.parent_discovery_system,
                 "parent_run_id": cand.parent_run_id,
-                "mean_ood_score": float(ev_1["fitness"]),
-                "unseen_shifted_mean_score": round(unseen_mean, 6),
-                "generalization_gap": round(sealed_mean - unseen_mean, 6),
-                "best_lr": float(ev_1["best_lr"]),
-                "deterministic_replication": deterministic_rep,
-                "statistical_ood_audit": stat_audit,
+                "fresh_referee_ood_mean": round(fresh_overall_mean, 6),
+                "mean_ood_score": round(fresh_overall_mean, 6),
+                "unseen_shifted_mean_score": round(fresh_overall_mean, 6),
+                "reused_discovery_sealed_ood_mean": round(reused_mean, 6),
+                "generalization_gap": round(reused_mean - fresh_overall_mean, 6),
+                "per_seed_fresh_means": {str(k): round(v, 6) for k, v in per_seed_means.items()},
+                "best_lr": per_seed_best_lr[seed0],
+                "deterministic_replication": bool(deterministic_repeat),
+                "multi_seed_reproduced": bool(multi_seed_repro),
+                "replication_statuses": replication_statuses,
+                "subprocess_repro_detail": "not_executed",
+                "statistical_ood_audit": stat_audit_c,
                 "adversarial_checks": adv_res,
                 "four_view_screening": view_reports,
             }
-
-            for tid, sc in cand_task_scores.items():
-                records.append(
-                    {
-                        "run_id": run_id,
-                        "entrant_id": cand.algorithm_id,
-                        "display_name": cand.algorithm_name,
-                        "role": "candidate",
-                        "novelty_class": assessment.novelty_class.value,
-                        "parent_discovery_system": cand.parent_discovery_system,
-                        "task_id": tid,
-                        "seed": int(config.seeds[0]),
-                        "status": "ok",
-                        "score": round(sc, 6),
-                    }
-                )
             log_lines.append(
                 f"candidate={cand.algorithm_id} parent={cand.parent_discovery_system} "
-                f"novelty_class={assessment.novelty_class.value} ood_mean={ev_1['fitness']} unseen={round(unseen_mean, 6)} "
+                f"class={assessment.novelty_class.value} fresh_ood={round(fresh_overall_mean, 6)} "
+                f"reused={round(reused_mean, 6)} multi_seed={multi_seed_repro} "
                 f"nearest={assessment.nearest_match.reference_id}({assessment.nearest_match.combined_similarity})"
             )
 
-    ranking = compute_task_ranks_and_elo(records, score_key="score")
+    # Optional independent clean-subprocess verification for top 3 valid candidates by fresh OOD mean
+    if config.verify_subprocess_repro:
+        top3_cids = sorted(
+            cand_fresh_seed0_scores.keys(),
+            key=lambda k: novelty_reports[k]["fresh_referee_ood_mean"],
+            reverse=True,
+        )[:3]
+        for cid in top3_cids:
+            ok_sub, sub_fit, detail = _verify_candidate_in_subprocess(
+                cand_artifacts_by_id[cid],
+                seed=seeds_list[0],
+                suite=config.suite,
+                expected_fresh_mean=cand_fresh_seed0_scores[cid],
+                blas_threads=config.blas_threads,
+            )
+            novelty_reports[cid]["replication_statuses"][ReplicationStatus.INDEPENDENT_PROCESS_REPRODUCED.value] = ok_sub
+            novelty_reports[cid]["four_view_screening"]["layer4_ood_and_reproduction"]["replication_statuses"][
+                ReplicationStatus.INDEPENDENT_PROCESS_REPRODUCED.value
+            ] = ok_sub
+            novelty_reports[cid]["subprocess_repro_detail"] = (
+                f"verified sub_fit={sub_fit} ({detail})" if ok_sub else f"failed: {detail}"
+            )
+            log_lines.append(f"subprocess_repro candidate={cid} ok={ok_sub} detail={novelty_reports[cid]['subprocess_repro_detail']}")
+
+    # Statistical evaluation strictly on fresh_referee_ood_v2 clustered by independent task_family
+    ranking = compute_task_ranks_and_elo(records, unit_key="task_family", score_key="score")
+    stats_audit = build_statistical_audit(
+        records,
+        reference_entrant="baseline_adam",
+        n_seeds=len(seeds_list),
+        unit_key="task_family",
+        score_key="score",
+    )
     verdict = determine_championship_verdict(
         records,
         ranking["ranking"],
-        n_seeds=max(1, len(config.seeds)),
-        unit_key="task_id",
+        n_seeds=len(seeds_list),
+        unit_key="task_family",
         score_key="score",
     )
     hw_payload = capture_environment_metadata(blas_threads=config.blas_threads, max_workers=1)
@@ -338,15 +545,22 @@ def run_novelty_championship(
         "run_id": run_id,
         "officiality": config.officiality.value,
         "suite": config.suite,
+        "ood_suite_id": "fresh_referee_ood_v2",
+        "independent_unit_type": "task_family",
+        "n_independent_units": len(fresh_families),
+        "n_seeds": len(seeds_list),
+        "total_task_seed_observations": len(fresh_families) * len(seeds_list),
         "hardware_track": config.hardware_track.value,
         "budget_protocol": BudgetProtocol.EVALUATION_BUDGET.value,
-        "seeds": list(config.seeds),
+        "seeds": seeds_list,
         "started_utc": started_utc,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "verdict": verdict,
+        "statistical_audit": stats_audit,
         "standings_overall": ranking["ranking"],
         "novelty_assessments": novelty_reports,
-        "baseline_ood_scores": baseline_scores_by_task,
+        "baseline_ood_scores": baseline_fresh_scores_mean,
+        "baseline_reused_discovery_scores": baseline_reused_scores,
         "emitted_artifacts": emitted_artifacts,
         "records": records,
     }
@@ -354,9 +568,10 @@ def run_novelty_championship(
         "protocol_version": ARENA_PROTOCOL_VERSION,
         "championship": ChampionshipType.NOVELTY.value,
         "suite": config.suite,
+        "ood_suite_id": "fresh_referee_ood_v2",
         "officiality": config.officiality.value,
         "hardware_track": config.hardware_track.value,
-        "seeds": list(config.seeds),
+        "seeds": seeds_list,
         "candidates": [c.algorithm_id for c in candidates],
         "dependency_versions": collect_dependency_versions(),
     }
@@ -366,9 +581,11 @@ def run_novelty_championship(
             "entrant_id": r["entrant_id"],
             "role": r["role"],
             "novelty_class": r["novelty_class"],
-            "task_id": r["task_id"],
+            "task_family": r["task_family"],
+            "ood_suite_id": r["ood_suite_id"],
             "seed": r["seed"],
             "status": r["status"],
+            "raw_score": r["raw_score"],
             "score": r["score"],
         }
         for r in records

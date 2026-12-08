@@ -68,6 +68,27 @@ class ArenaStatisticsAndScoringTests(unittest.TestCase):
         self.assertIn("p_adjusted", s5["pairwise_vs_reference"]["cand"])
         self.assertTrue(s5["pairwise_vs_reference"]["cand"]["significant"])
 
+    def test_no_task_seed_pseudoreplication_collapses_seeds_per_task_unit(self) -> None:
+        # 4 tasks x 5 seeds = 20 observations, but only 4 independent task units -> n_units must be 4 (< 6 -> insufficient)
+        records = []
+        for t in range(4):
+            for s in (11, 23, 37, 53, 71):
+                records.append({"entrant_id": "cand", "task_id": f"smoke_seed{s}", "ood_task": f"task_{t}", "seed": s, "status": "ok", "score": 0.9})
+                records.append({"entrant_id": "ref", "task_id": f"smoke_seed{s}", "ood_task": f"task_{t}", "seed": s, "status": "ok", "score": 0.6})
+        audit = build_statistical_audit(records, reference_entrant="ref", n_seeds=5, unit_key="ood_task")
+        pair = audit["pairwise_vs_reference"]["cand"]
+        self.assertEqual(pair["n_units"], 4)
+        self.assertFalse(pair["significant"])
+
+        # With 6 independent tasks x 2 seeds -> n_units must be 6 (never 12)
+        records6 = []
+        for t in range(6):
+            for s in (11, 23):
+                records6.append({"entrant_id": "cand", "task_id": f"full_seed{s}", "ood_task": f"task_{t}", "seed": s, "status": "ok", "score": 0.9})
+                records6.append({"entrant_id": "ref", "task_id": f"full_seed{s}", "ood_task": f"task_{t}", "seed": s, "status": "ok", "score": 0.5})
+        audit6 = build_statistical_audit(records6, reference_entrant="ref", n_seeds=2, unit_key="ood_task")
+        self.assertEqual(audit6["pairwise_vs_reference"]["cand"]["n_units"], 6)
+
     def test_smoke_splits_pass_and_injected_leakage_is_detected(self) -> None:
         for ds in build_smoke_automl_suite():
             sp = build_disjoint_split(

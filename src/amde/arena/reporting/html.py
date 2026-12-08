@@ -32,6 +32,13 @@ def render_run_html_report(results_payload: Mapping[str, Any]) -> str:
         if officiality == "OFFICIAL_SANDBOXED"
         else "<p><strong>Notice:</strong> Local / non-official run — not an official championship standing.</p>"
     )
+    verdict_info = results_payload.get("verdict") or {}
+    verdict_html = (
+        f"<p>Verdict: <strong>{html.escape(str(verdict_info.get('verdict', 'N/A')))}</strong> — "
+        f"{html.escape(str(verdict_info.get('reason', '')))}</p>"
+        if verdict_info
+        else ""
+    )
     return "\n".join(
         [
             "<!doctype html>",
@@ -43,6 +50,7 @@ def render_run_html_report(results_payload: Mapping[str, Any]) -> str:
             "<body>",
             f"  <h1>AMDE Championship Arena Report: {run_id}</h1>",
             f"  <p>Championship: <strong>{champ}</strong> | Suite: <strong>{suite}</strong> | Officiality: <strong>{officiality}</strong></p>",
+            f"  {verdict_html}",
             f"  {banner}",
             "  <table border=\"1\" cellpadding=\"6\" cellspacing=\"0\">",
             "    <thead><tr><th>#</th><th>Entrant</th><th>Mean Rank</th><th>Median Rank</th><th>Win Rate</th><th>Elo (Secondary)</th><th>Failures</th></tr></thead>",

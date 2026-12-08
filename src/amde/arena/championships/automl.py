@@ -187,50 +187,95 @@ def _aggregate_and_write_automl_bundle(
     output_root: Path,
     extra_manifest: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    normalized_by_scope: dict[str, Any] = {}
+    # Strictly separate normalization, rankings, statistical audits, and verdicts by (category, track_scope).
+    # Never mix complete_automl_system, model_only, or tabular_foundation_model into one shared ranking or verdict.
+    by_track_scope: dict[str, Any] = {}
+    by_category_and_scope: dict[str, Any] = {}
+    stats_by_category: dict[str, Any] = {}
+    verdicts_by_category: dict[str, Any] = {}
     stats_by_scope: dict[str, Any] = {}
     verdict_by_scope: dict[str, Any] = {}
     enriched_records: list[dict[str, Any]] = []
 
-    scopes_present = sorted({r["track_scope"] for r in raw_records})
+    categories_present = sorted({str(r["category"]) for r in raw_records})
+    scopes_present = sorted({str(r["track_scope"]) for r in raw_records})
+
     for scope in scopes_present:
-        scope_recs = [r for r in raw_records if r["track_scope"] == scope]
-        norm_scope = normalize_task_scores(scope_recs)
-        enriched_records.extend(norm_scope)
+        by_track_scope[scope] = {"by_category": {}}
 
-        per_category: dict[str, Any] = {}
-        for cat in sorted({r["category"] for r in norm_scope}):
-            cat_recs = [r for r in norm_scope if r["category"] == cat]
-            per_category[cat] = compute_task_ranks_and_elo(cat_recs, score_key="normalized_score")
+    for cat in categories_present:
+        by_category_and_scope[cat] = {}
+        stats_by_category[cat] = {}
+        verdicts_by_category[cat] = {}
+        for scope in scopes_present:
+            cs_recs = [r for r in raw_records if str(r["category"]) == cat and str(r["track_scope"]) == scope]
+            if not cs_recs:
+                continue
+            norm_cs = normalize_task_scores(cs_recs)
+            enriched_records.extend(norm_cs)
 
-        overall_scope_rank = compute_task_ranks_and_elo(norm_scope, score_key="normalized_score")
-        normalized_by_scope[scope] = {
-            "overall_normalized": overall_scope_rank,
-            "by_category": per_category,
-        }
-        ref_id = reference_entrant if reference_entrant in entrant_ids else entrant_ids[0]
-        stats_by_scope[scope] = build_statistical_audit(
-            norm_scope,
-            reference_entrant=ref_id,
-            n_seeds=len(seeds),
-            score_key="normalized_score",
-        )
-        verdict_by_scope[scope] = determine_championship_verdict(
-            norm_scope,
-            overall_scope_rank["ranking"],
-            n_seeds=len(seeds),
-            unit_key="task_id",
-            score_key="normalized_score",
-        )
+            cs_rank = compute_task_ranks_and_elo(norm_cs, score_key="normalized_score")
+            cat_entrants = sorted({str(r["entrant_id"]) for r in norm_cs})
+            if cat == "complete_automl_system":
+                cat_ref = "flaml_automl" if "flaml_automl" in cat_entrants else cat_entrants[0]
+            else:
+                cat_ref = reference_entrant if reference_entrant in cat_entrants else cat_entrants[0]
 
-    all_normalized_ranking = compute_task_ranks_and_elo(enriched_records, score_key="normalized_score")
-    overall_verdict = determine_championship_verdict(
-        enriched_records,
-        all_normalized_ranking["ranking"],
-        n_seeds=len(seeds),
-        unit_key="task_id",
-        score_key="normalized_score",
-    )
+            cs_stats = build_statistical_audit(
+                norm_cs,
+                reference_entrant=cat_ref,
+                n_seeds=len(seeds),
+                unit_key="task_id",
+                score_key="normalized_score",
+            )
+            cs_verdict = determine_championship_verdict(
+                norm_cs,
+                cs_rank["ranking"],
+                n_seeds=len(seeds),
+                unit_key="task_id",
+                score_key="normalized_score",
+            )
+            by_track_scope[scope]["by_category"][cat] = cs_rank
+            by_category_and_scope[cat][scope] = cs_rank
+            stats_by_category[cat][scope] = cs_stats
+            verdicts_by_category[cat][scope] = cs_verdict
+
+    # Combined-scope within-category summaries (still strictly separated by category, NEVER across categories)
+    for cat in categories_present:
+        cat_all_recs = [r for r in enriched_records if str(r["category"]) == cat]
+        if cat_all_recs:
+            by_category_and_scope[cat]["all_scopes"] = compute_task_ranks_and_elo(
+                cat_all_recs, score_key="normalized_score"
+            )
+            cat_entrants = sorted({str(r["entrant_id"]) for r in cat_all_recs})
+            if cat == "complete_automl_system":
+                cat_ref = "flaml_automl" if "flaml_automl" in cat_entrants else cat_entrants[0]
+            else:
+                cat_ref = reference_entrant if reference_entrant in cat_entrants else cat_entrants[0]
+            stats_by_category[cat]["all_scopes"] = build_statistical_audit(
+                cat_all_recs,
+                reference_entrant=cat_ref,
+                n_seeds=len(seeds),
+                unit_key="task_id",
+                score_key="normalized_score",
+            )
+            verdicts_by_category[cat]["all_scopes"] = determine_championship_verdict(
+                cat_all_recs,
+                by_category_and_scope[cat]["all_scopes"]["ranking"],
+                n_seeds=len(seeds),
+                unit_key="task_id",
+                score_key="normalized_score",
+            )
+
+    primary_cat = "complete_automl_system" if "complete_automl_system" in categories_present else categories_present[0]
+    for scope in scopes_present:
+        if scope in verdicts_by_category.get(primary_cat, {}):
+            verdict_by_scope[scope] = verdicts_by_category[primary_cat][scope]
+            stats_by_scope[scope] = stats_by_category[primary_cat][scope]
+
+    primary_scope = "iid" if "iid" in by_category_and_scope.get(primary_cat, {}) else "all_scopes"
+    primary_standings = by_category_and_scope[primary_cat][primary_scope]["ranking"]
+    primary_verdict = verdicts_by_category[primary_cat][primary_scope]
     failure_summary = _summarize_failures(enriched_records)
 
     hw_payload = capture_environment_metadata(
@@ -246,6 +291,10 @@ def _aggregate_and_write_automl_bundle(
         "track_scope": track_scope_label,
         "budget_protocol": budget_protocol.value,
         "hardware_track": hardware_track.value,
+        "category_separated": True,
+        "cross_category_ranking_prohibited": True,
+        "standings_overall_category": primary_cat,
+        "standings_overall_scope": primary_scope,
         "seeds": [int(s) for s in seeds],
         "time_budget_s": time_budget_s,
         "max_evals": max_evals,
@@ -254,12 +303,15 @@ def _aggregate_and_write_automl_bundle(
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "datasets": datasets_meta,
         "leakage_audit": leakage_reports,
-        "verdict": overall_verdict,
+        "verdict": primary_verdict,
+        "verdicts_by_category": verdicts_by_category,
         "verdicts_by_scope": verdict_by_scope,
         "failure_summary": failure_summary,
-        "standings_overall": all_normalized_ranking["ranking"],
-        "by_track_scope": normalized_by_scope,
+        "standings_overall": primary_standings,
+        "by_category_and_scope": by_category_and_scope,
+        "by_track_scope": by_track_scope,
         "statistical_audit": stats_by_scope,
+        "statistical_audit_by_category": stats_by_category,
         "records": enriched_records,
     }
     manifest_payload: dict[str, Any] = {
@@ -353,10 +405,21 @@ def run_automl_championship(
                         time_budget_s=float(config.time_budget_s),
                         max_evals=int(config.max_evals),
                         max_workers=int(config.max_workers),
+                        budget_protocol=config.budget_protocol.value,
                     )
                     metrics: dict[str, Any] = {}
                     primary_score: Optional[float] = None
-                    if fit_res.status == "ok" and fit_res.y_test_pred is not None:
+                    eff_status = fit_res.status
+                    eff_error = fit_res.error
+                    wall_s = float(fit_res.train_time_s)
+                    overrun_limit = float(config.time_budget_s) * 1.5 + 5.0
+                    budget_overrun = bool(
+                        config.budget_protocol == BudgetProtocol.COMPUTE_BUDGET and wall_s > overrun_limit
+                    )
+                    if budget_overrun and eff_status == "ok":
+                        eff_status = "BUDGET_OVERRUN"
+                        eff_error = f"Train wall time {wall_s:.2f}s exceeded compute tolerance {overrun_limit:.2f}s."
+                    elif eff_status == "ok" and fit_res.y_test_pred is not None:
                         metrics = evaluate_predictions(
                             task_type=ds.task_type,
                             y_true=y_te,
@@ -376,20 +439,21 @@ def run_automl_championship(
                         "split_kind": ds.split_kind,
                         "task_type": ds.task_type,
                         "seed": int(seed),
-                        "status": fit_res.status,
+                        "status": eff_status,
+                        "budget_overrun": budget_overrun,
                         "score": primary_score,
                         "metrics": metrics,
-                        "train_time_s": round(float(fit_res.train_time_s), 6),
+                        "train_time_s": round(wall_s, 6),
                         "cpu_time_s": round(float(fit_res.metadata.get("cpu_time_s", 0.0)), 6),
                         "inference_time_s": round(float(fit_res.inference_time_s), 6),
                         "peak_rss_mb": round(float(fit_res.peak_rss_mb), 3),
                         "eval_trials": int(fit_res.eval_trials),
-                        "error": fit_res.error,
+                        "error": eff_error,
                     }
                     raw_records.append(rec)
                     log_lines.append(
                         f"dataset={ds.dataset_id} scope={ds.track_scope.value} seed={seed} entrant={eid} "
-                        f"status={fit_res.status} score={primary_score} wall={rec['train_time_s']}s cpu={rec['cpu_time_s']}s"
+                        f"status={eff_status} score={primary_score} wall={rec['train_time_s']}s cpu={rec['cpu_time_s']}s"
                     )
 
     return _aggregate_and_write_automl_bundle(

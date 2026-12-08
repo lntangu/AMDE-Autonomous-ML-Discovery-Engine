@@ -137,6 +137,7 @@ class AMDEv5ClassifierAdapter:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         if task_type == "regression":
             return AutoMLFitResult(
@@ -222,6 +223,7 @@ class FLAMLAutoMLAdapter:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         try:
             from flaml import AutoML  # type: ignore
@@ -241,6 +243,7 @@ class FLAMLAutoMLAdapter:
         try:
             task_str = "regression" if task_type == "regression" else "classification"
             metric = "rmse" if task_type == "regression" else ("roc_auc" if task_type == "binary" else "accuracy")
+            flaml_max_iter = None if budget_protocol == "compute_budget" else max(2, int(max_evals))
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 automl.fit(
@@ -251,7 +254,7 @@ class FLAMLAutoMLAdapter:
                     task=task_str,
                     metric=metric,
                     time_budget=max(2.0, float(time_budget_s)),
-                    max_iter=max(2, int(max_evals)),
+                    max_iter=flaml_max_iter,
                     n_jobs=max(1, int(max_workers)),
                     seed=int(seed),
                     verbose=0,
@@ -263,6 +266,12 @@ class FLAMLAutoMLAdapter:
             test_pred, test_proba = _predict_with_proba(automl, X_test, task_type)
             inf_time_s = round(time.perf_counter() - t_inf0, 5)
             cpu_time_s = round(time.process_time() - cpu0, 4)
+            track_iter = getattr(automl, "_track_iter", None)
+            n_flaml_iters = (
+                (int(track_iter) + 1)
+                if track_iter is not None
+                else max(1, len(getattr(automl, "_config_history", {}) or {}))
+            )
             return AutoMLFitResult(
                 entrant_id=self.entrant_id,
                 status="ok",
@@ -273,10 +282,11 @@ class FLAMLAutoMLAdapter:
                 y_val_proba=val_proba,
                 y_test_pred=test_pred,
                 y_test_proba=test_proba,
-                eval_trials=int(max_evals),
+                eval_trials=n_flaml_iters,
                 metadata={
                     "best_estimator": getattr(automl, "best_estimator", None),
                     "cpu_time_s": cpu_time_s,
+                    "budget_protocol": budget_protocol,
                 },
             )
         except Exception as exc:
@@ -311,6 +321,7 @@ class ModelOnlyAdapter:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         if self.pkg_name and importlib.util.find_spec(self.pkg_name) is None:
             return AutoMLFitResult(
@@ -420,6 +431,7 @@ class AutoGluonTabularAdapter:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         try:
             import pandas as pd
@@ -533,6 +545,7 @@ class TabPFNAdapter:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         try:
             from tabpfn import TabPFNClassifier, TabPFNRegressor  # type: ignore
@@ -612,6 +625,7 @@ class TPOTAutoMLAdapter:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         try:
             from tpot import TPOTClassifier, TPOTRegressor  # type: ignore
@@ -692,6 +706,7 @@ class H2OAutoMLAdapter:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         try:
             import h2o  # type: ignore
@@ -802,6 +817,7 @@ class OptionalExternalAutoMLAdapter:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        budget_protocol: str = "evaluation_budget",
     ) -> AutoMLFitResult:
         if importlib.util.find_spec(self.module_name) is None:
             return AutoMLFitResult(

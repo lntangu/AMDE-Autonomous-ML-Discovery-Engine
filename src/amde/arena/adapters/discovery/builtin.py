@@ -57,61 +57,8 @@ class AMDEV6EngineAdapter:
         opt_tasks = _extract_optimization_tasks(tasks)
         t0 = time.perf_counter()
         cpu0 = time.process_time()
-
-        if budget_protocol == "compute_efficiency":
-            chunk_budget = max(4, min(int(budget), 8))
-            best_res: Optional[dict[str, Any]] = None
-            all_top: list[AlgIRProgram] = []
-            seen_top_hashes: set[str] = set()
-            total_ev = 0
-            total_dups = 0
-            total_fails = 0
-            traj: list[float] = []
-            round_idx = 0
-            while round_idx == 0 or ((time.perf_counter() - t0) < float(time_budget_s) and round_idx < 32):
-                res = SE_QDM_Engine(
-                    use_egraph=self.use_egraph,
-                    use_behavioral_dedup=self.use_behavioral_dedup,
-                    use_qd_archive=self.use_qd_archive,
-                    use_motif_library=self.use_motif_library,
-                    method_label=self.entrant_id,
-                    execution_profile="balanced",
-                ).run(opt_tasks, budget=chunk_budget, seed=int(seed) + round_idx * 1009)
-                total_ev += int(res["evals_consumed"])
-                total_dups += int(res.get("algebraic_dups_skipped", 0)) + int(res.get("behavioral_dups_skipped", 0))
-                total_fails += int(res.get("probe_failures_skipped", 0))
-                for p in res.get("top_programs", [res["best_program"]]):
-                    sh = p.structural_hash()
-                    if sh not in seen_top_hashes:
-                        seen_top_hashes.add(sh)
-                        all_top.append(p)
-                if best_res is None or float(res["best_fitness"]) > float(best_res["best_fitness"]):
-                    best_res = res
-                traj.append(round(float(best_res["best_fitness"]), 6))
-                round_idx += 1
-            assert best_res is not None
-            wall = round(time.perf_counter() - t0, 4)
-            cpu = round(time.process_time() - cpu0, 4)
-            return DiscoveryRunResult(
-                entrant_id=self.entrant_id,
-                status="ok",
-                best_program=best_res["best_program"],
-                top_programs=all_top or [best_res["best_program"]],
-                discovery_fitness=float(best_res["best_fitness"]),
-                selected_lr=float(best_res["best_lr"]),
-                evals_consumed=total_ev,
-                generated_candidates=total_ev + total_dups + total_fails,
-                validated_candidates=total_ev,
-                wall_time_s=wall,
-                llm_cost=LLMCostRecord(uses_llm=False),
-                trajectory=traj,
-                metadata={
-                    "execution_decision": best_res.get("execution_decision"),
-                    "cpu_time_s": cpu,
-                    "budget_protocol": budget_protocol,
-                    "rounds": round_idx,
-                },
-            )
+        eff_budget = max(2000, int(budget)) if budget_protocol == "compute_efficiency" else max(1, int(budget))
+        eff_time_limit: Optional[float] = float(time_budget_s) if budget_protocol == "compute_efficiency" else None
 
         res = SE_QDM_Engine(
             use_egraph=self.use_egraph,
@@ -120,12 +67,14 @@ class AMDEV6EngineAdapter:
             use_motif_library=self.use_motif_library,
             method_label=self.entrant_id,
             execution_profile="balanced",
-        ).run(opt_tasks, budget=max(1, int(budget)), seed=int(seed))
+        ).run(opt_tasks, budget=eff_budget, seed=int(seed), time_budget_s=eff_time_limit)
         wall = round(time.perf_counter() - t0, 4)
         cpu = round(time.process_time() - cpu0, 4)
         ev = int(res["evals_consumed"])
         dups = int(res.get("algebraic_dups_skipped", 0)) + int(res.get("behavioral_dups_skipped", 0))
         fails = int(res.get("probe_failures_skipped", 0))
+        telemetry = dict(res.get("search_telemetry") or {})
+        telemetry.setdefault("actual_wall_time_s", wall)
         return DiscoveryRunResult(
             entrant_id=self.entrant_id,
             status="ok",
@@ -139,7 +88,12 @@ class AMDEV6EngineAdapter:
             wall_time_s=wall,
             llm_cost=LLMCostRecord(uses_llm=False),
             trajectory=list(res.get("trajectory", [])),
-            metadata={"execution_decision": res.get("execution_decision"), "cpu_time_s": cpu},
+            metadata={
+                "execution_decision": res.get("execution_decision"),
+                "cpu_time_s": cpu,
+                "budget_protocol": budget_protocol,
+                "search_telemetry": telemetry,
+            },
         )
 
 
@@ -159,68 +113,41 @@ class BuiltinBaselineDiscoveryAdapter:
         time_budget_s: float = 60.0,
         budget_protocol: str = "sample_efficiency",
     ) -> DiscoveryRunResult:
+        if budget_protocol != "compute_efficiency" and self.fn_kind in ("standard_gp", "regevol") and int(budget) < 6:
+            return DiscoveryRunResult(
+                entrant_id=self.entrant_id,
+                status="invalid_budget",
+                best_program=None,
+                error=(
+                    f"{self.entrant_id} requires evaluation budget >= 6 to execute evolutionary "
+                    f"updates beyond initial population (got budget={budget})."
+                ),
+            )
+
         opt_tasks = _extract_optimization_tasks(tasks)
         t0 = time.perf_counter()
         cpu0 = time.process_time()
+        eff_budget = max(2000, int(budget)) if budget_protocol == "compute_efficiency" else max(1, int(budget))
+        eff_time_limit: Optional[float] = float(time_budget_s) if budget_protocol == "compute_efficiency" else None
 
-        def _run_once(b: int, s: int) -> dict[str, Any]:
-            if self.fn_kind == "random":
-                return run_random_search_baseline(opt_tasks, budget=b, seed=s)
-            if self.fn_kind == "standard_gp":
-                return run_standard_gp_baseline(opt_tasks, budget=b, seed=s)
-            if self.fn_kind == "regevol":
-                return run_regularized_evolution_baseline(opt_tasks, budget=b, seed=s)
+        if self.fn_kind == "random":
+            res = run_random_search_baseline(opt_tasks, budget=eff_budget, seed=int(seed), time_budget_s=eff_time_limit)
+        elif self.fn_kind == "standard_gp":
+            res = run_standard_gp_baseline(opt_tasks, budget=eff_budget, seed=int(seed), time_budget_s=eff_time_limit)
+        elif self.fn_kind == "regevol":
+            res = run_regularized_evolution_baseline(
+                opt_tasks, budget=eff_budget, seed=int(seed), time_budget_s=eff_time_limit
+            )
+        else:
             raise ValueError(f"Unknown builtin baseline discovery kind: {self.fn_kind!r}")
 
-        if budget_protocol == "compute_efficiency":
-            chunk_budget = max(4, min(int(budget), 8))
-            best_res: Optional[dict[str, Any]] = None
-            all_top: list[AlgIRProgram] = []
-            seen_top_hashes: set[str] = set()
-            total_ev = 0
-            total_dups = 0
-            total_fails = 0
-            traj: list[float] = []
-            round_idx = 0
-            while round_idx == 0 or ((time.perf_counter() - t0) < float(time_budget_s) and round_idx < 32):
-                res = _run_once(chunk_budget, int(seed) + round_idx * 1009)
-                total_ev += int(res["evals_consumed"])
-                total_dups += int(res.get("algebraic_dups_skipped", 0)) + int(res.get("behavioral_dups_skipped", 0))
-                total_fails += int(res.get("probe_failures_skipped", 0))
-                for p in res.get("top_programs", [res["best_program"]]):
-                    sh = p.structural_hash()
-                    if sh not in seen_top_hashes:
-                        seen_top_hashes.add(sh)
-                        all_top.append(p)
-                if best_res is None or float(res["best_fitness"]) > float(best_res["best_fitness"]):
-                    best_res = res
-                traj.append(round(float(best_res["best_fitness"]), 6))
-                round_idx += 1
-            assert best_res is not None
-            wall = round(time.perf_counter() - t0, 4)
-            cpu = round(time.process_time() - cpu0, 4)
-            return DiscoveryRunResult(
-                entrant_id=self.entrant_id,
-                status="ok",
-                best_program=best_res["best_program"],
-                top_programs=all_top or [best_res["best_program"]],
-                discovery_fitness=float(best_res["best_fitness"]),
-                selected_lr=float(best_res["best_lr"]),
-                evals_consumed=total_ev,
-                generated_candidates=total_ev + total_dups + total_fails,
-                validated_candidates=total_ev,
-                wall_time_s=wall,
-                llm_cost=LLMCostRecord(uses_llm=False),
-                trajectory=traj,
-                metadata={"cpu_time_s": cpu, "budget_protocol": budget_protocol, "rounds": round_idx},
-            )
-
-        res = _run_once(int(budget), int(seed))
         wall = round(time.perf_counter() - t0, 4)
         cpu = round(time.process_time() - cpu0, 4)
         ev = int(res["evals_consumed"])
         dups = int(res.get("algebraic_dups_skipped", 0)) + int(res.get("behavioral_dups_skipped", 0))
         fails = int(res.get("probe_failures_skipped", 0))
+        telemetry = dict(res.get("search_telemetry") or {})
+        telemetry.setdefault("actual_wall_time_s", wall)
         return DiscoveryRunResult(
             entrant_id=self.entrant_id,
             status="ok",
@@ -234,7 +161,11 @@ class BuiltinBaselineDiscoveryAdapter:
             wall_time_s=wall,
             llm_cost=LLMCostRecord(uses_llm=False),
             trajectory=list(res.get("trajectory", [])),
-            metadata={"cpu_time_s": cpu},
+            metadata={
+                "cpu_time_s": cpu,
+                "budget_protocol": budget_protocol,
+                "search_telemetry": telemetry,
+            },
         )
 
 
@@ -349,6 +280,23 @@ class OptunaTPEDiscoveryAdapter:
 
         wall = round(time.perf_counter() - t0, 4)
         cpu = round(time.process_time() - cpu0, 4)
+        overrun = bool(
+            budget_protocol == "compute_efficiency"
+            and wall > float(time_budget_s) + max(2.5, float(time_budget_s) * 0.25)
+        )
+        tpe_telemetry = {
+            "initial_population_size": 0,
+            "evolutionary_generations": evals_consumed,
+            "mutation_count": 0,
+            "crossover_count": 0,
+            "aging_eviction_count": 0,
+            "random_proposals": generated,
+            "unique_evaluated_candidates": evals_consumed,
+            "duplicate_proposals": max(0, generated - evals_consumed),
+            "valid_objective_evaluations": evals_consumed,
+            "actual_wall_time_s": wall,
+            "budget_overrun": overrun,
+        }
         return DiscoveryRunResult(
             entrant_id=self.entrant_id,
             status="ok",
@@ -362,7 +310,7 @@ class OptunaTPEDiscoveryAdapter:
             wall_time_s=wall,
             llm_cost=LLMCostRecord(uses_llm=False),
             trajectory=traj,
-            metadata={"cpu_time_s": cpu, "budget_protocol": budget_protocol},
+            metadata={"cpu_time_s": cpu, "budget_protocol": budget_protocol, "search_telemetry": tpe_telemetry},
         )
 
 

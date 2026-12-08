@@ -135,8 +135,29 @@ def run_discovery_championship(
                 structural_hash: Optional[str] = None
                 repro_ok = False
                 gen_gap: Optional[float] = None
+                telemetry = dict(res.metadata.get("search_telemetry") or {})
+                overrun_limit = float(config.time_budget_s) + max(2.5, float(config.time_budget_s) * 0.25)
+                budget_overrun = bool(telemetry.get("budget_overrun", False))
+                if config.budget_protocol == BudgetProtocol.COMPUTE_EFFICIENCY and float(res.wall_time_s) > overrun_limit:
+                    budget_overrun = True
+                elif (
+                    config.budget_protocol == BudgetProtocol.SAMPLE_EFFICIENCY
+                    and int(res.evals_consumed) > int(config.search_budget)
+                ):
+                    budget_overrun = True
+                telemetry["budget_overrun"] = budget_overrun
 
-                if res.status == "ok" and res.best_program is not None:
+                eff_status = res.status
+                eff_error = res.error
+                if budget_overrun and eff_status == "ok":
+                    eff_status = "BUDGET_OVERRUN"
+                    eff_error = (
+                        f"Exceeded budget protocol {config.budget_protocol.value}: "
+                        f"wall={res.wall_time_s}s (limit {overrun_limit:.2f}s), evals={res.evals_consumed}."
+                    )
+                    log_lines.append(f"BUDGET_OVERRUN seed={seed} entrant={eid}: {eff_error}")
+
+                if eff_status == "ok" and res.best_program is not None:
                     structural_hash = res.best_program.structural_hash()
                     ev_val = evaluate_program_on_tasks(res.best_program, raw_val)
                     val_score = float(ev_val["fitness"])
@@ -186,14 +207,30 @@ def run_discovery_championship(
                             artifacts_emitted[alt_aid] = alt_cand.to_dict()
 
                     for t_id, t_sc in per_ood_task.items():
+                        # Independent statistical unit is ood_task (NOT task x seed)
                         ood_family_records.append(
                             {
                                 "entrant_id": eid,
-                                "task_id": f"{t_id}__seed{seed}",
+                                "discovery_category": spec.discovery_category.value if spec.discovery_category else None,
+                                "task_id": t_id,
                                 "ood_task": t_id,
                                 "seed": int(seed),
                                 "status": "ok",
                                 "score": t_sc,
+                            }
+                        )
+                elif eff_status != "ok":
+                    # Preserve failure/overrun record per OOD task so rankings never silently exclude failed entrants
+                    for ot in ood_tasks:
+                        ood_family_records.append(
+                            {
+                                "entrant_id": eid,
+                                "discovery_category": spec.discovery_category.value if spec.discovery_category else None,
+                                "task_id": ot.task_id,
+                                "ood_task": ot.task_id,
+                                "seed": int(seed),
+                                "status": eff_status,
+                                "score": None,
                             }
                         )
 
@@ -207,7 +244,8 @@ def run_discovery_championship(
                     "discovery_category": spec.discovery_category.value if spec.discovery_category else None,
                     "task_id": f"{config.suite}_seed{seed}",
                     "seed": int(seed),
-                    "status": res.status,
+                    "status": eff_status,
+                    "budget_overrun": budget_overrun,
                     "search_time_s": round(float(res.wall_time_s), 6),
                     "cpu_time_s": cpu_time_s,
                     "candidate_evaluations_used": int(res.evals_consumed),
@@ -223,43 +261,65 @@ def run_discovery_championship(
                     "per_ood_task_scores": per_ood_task,
                     "emitted_artifact_id": artifact_id,
                     "structural_hash": structural_hash,
+                    "search_telemetry": telemetry,
                     "llm_cost": res.llm_cost.to_dict(),
-                    "error": res.error,
+                    "error": eff_error,
                 }
                 records.append(rec)
                 log_lines.append(
-                    f"seed={seed} entrant={eid} status={res.status} val={rec['validation_score']} "
-                    f"sealed_ood={rec['sealed_ood_score']} gap={gen_gap} time={rec['search_time_s']}s"
+                    f"seed={seed} entrant={eid} status={eff_status} val={rec['validation_score']} "
+                    f"sealed_ood={rec['sealed_ood_score']} gap={gen_gap} time={rec['search_time_s']}s "
+                    f"gen={telemetry.get('evolutionary_generations', 0)} mut={telemetry.get('mutation_count', 0)}"
                 )
 
-    ranking_overall = compute_task_ranks_and_elo(records, score_key="score")
+    ranking_source = ood_family_records if ood_family_records else records
+    ranking_unit = "ood_task" if ood_family_records else "task_id"
+    ranking_overall = compute_task_ranks_and_elo(ranking_source, unit_key=ranking_unit, score_key="score")
     by_disc_cat: dict[str, Any] = {}
-    for dcat in sorted({r["discovery_category"] or "unknown" for r in records}):
-        d_recs = [r for r in records if (r["discovery_category"] or "unknown") == dcat]
-        by_disc_cat[dcat] = compute_task_ranks_and_elo(d_recs, score_key="score")
+    for dcat in sorted({r["discovery_category"] or "unknown" for r in ranking_source}):
+        d_recs = [r for r in ranking_source if (r["discovery_category"] or "unknown") == dcat]
+        by_disc_cat[dcat] = compute_task_ranks_and_elo(d_recs, unit_key=ranking_unit, score_key="score")
 
     ref_id = config.reference_entrant if config.reference_entrant in entrant_ids else entrant_ids[0]
-    audit_source = ood_family_records if ood_family_records else records
     stats_audit = build_statistical_audit(
-        audit_source,
+        ranking_source,
         reference_entrant=ref_id,
         n_seeds=len(config.seeds),
+        unit_key=ranking_unit,
         score_key="score",
     )
     verdict = determine_championship_verdict(
-        audit_source,
+        ranking_source,
         ranking_overall["ranking"],
         n_seeds=len(config.seeds),
-        unit_key="task_id",
+        unit_key=ranking_unit,
         score_key="score",
     )
     repro_rates: dict[str, float] = {}
+    telemetry_summary: dict[str, dict[str, Any]] = {}
     for eid in entrant_ids:
-        e_recs = [r for r in records if r["entrant_id"] == eid and r["status"] == "ok"]
+        e_recs = [r for r in records if r["entrant_id"] == eid]
+        ok_recs = [r for r in e_recs if r["status"] == "ok"]
         repro_rates[eid] = round(
-            sum(1 for r in e_recs if r.get("reproduction_verified")) / max(1, len(e_recs)),
+            sum(1 for r in ok_recs if r.get("reproduction_verified")) / max(1, len(ok_recs)),
             4,
         )
+        t_list = [r.get("search_telemetry") or {} for r in e_recs]
+        n_t = max(1, len(t_list))
+        telemetry_summary[eid] = {
+            "runs": len(e_recs),
+            "ok_runs": len(ok_recs),
+            "overrun_runs": sum(1 for r in e_recs if r.get("budget_overrun")),
+            "mean_initial_population_size": round(sum(float(t.get("initial_population_size", 0)) for t in t_list) / n_t, 2),
+            "mean_evolutionary_generations": round(sum(float(t.get("evolutionary_generations", 0)) for t in t_list) / n_t, 2),
+            "total_mutation_count": sum(int(t.get("mutation_count", 0)) for t in t_list),
+            "total_crossover_count": sum(int(t.get("crossover_count", 0)) for t in t_list),
+            "total_aging_eviction_count": sum(int(t.get("aging_eviction_count", 0)) for t in t_list),
+            "total_random_proposals": sum(int(t.get("random_proposals", 0)) for t in t_list),
+            "mean_unique_evaluated": round(sum(float(t.get("unique_evaluated_candidates", 0)) for t in t_list) / n_t, 2),
+            "total_duplicate_proposals": sum(int(t.get("duplicate_proposals", 0)) for t in t_list),
+            "mean_wall_time_s": round(sum(float(t.get("actual_wall_time_s", 0.0)) for t in t_list) / n_t, 3),
+        }
 
     hw_payload = capture_environment_metadata(blas_threads=config.blas_threads, max_workers=1)
     results_payload = {
@@ -270,6 +330,10 @@ def run_discovery_championship(
         "suite": config.suite,
         "budget_protocol": config.budget_protocol.value,
         "hardware_track": config.hardware_track.value,
+        "independent_unit_type": ranking_unit,
+        "n_independent_units": len(ood_tasks),
+        "n_seeds": len(config.seeds),
+        "total_task_seed_observations": len(ood_tasks) * len(config.seeds),
         "seeds": list(config.seeds),
         "search_budget": int(config.search_budget),
         "time_budget_s": float(config.time_budget_s),
@@ -278,6 +342,7 @@ def run_discovery_championship(
         "baseline_ood_reference": ref_baseline_ood,
         "verdict": verdict,
         "reproduction_rates": repro_rates,
+        "search_telemetry_summary": telemetry_summary,
         "standings_overall": ranking_overall["ranking"],
         "by_discovery_category": by_disc_cat,
         "statistical_audit": stats_audit,
@@ -303,8 +368,13 @@ def run_discovery_championship(
             "discovery_category": r["discovery_category"] or "",
             "seed": r["seed"],
             "status": r["status"],
+            "budget_overrun": bool(r.get("budget_overrun", False)),
             "search_time_s": r["search_time_s"],
             "candidate_evaluations_used": r["candidate_evaluations_used"],
+            "evolutionary_generations": int((r.get("search_telemetry") or {}).get("evolutionary_generations", 0)),
+            "mutation_count": int((r.get("search_telemetry") or {}).get("mutation_count", 0)),
+            "crossover_count": int((r.get("search_telemetry") or {}).get("crossover_count", 0)),
+            "aging_eviction_count": int((r.get("search_telemetry") or {}).get("aging_eviction_count", 0)),
             "validation_score": r["validation_score"],
             "sealed_ood_score": r["sealed_ood_score"],
             "emitted_artifact_id": r["emitted_artifact_id"] or "",

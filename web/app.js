@@ -281,6 +281,8 @@
       gridEl.replaceChildren();
       ["automl", "discovery", "novelty"].forEach(function (key) {
         const sec = lb.official_championships[key] || {};
+        const v2Runs = Array.isArray(sec.v2_runs) ? sec.v2_runs : [];
+        const v1Runs = Array.isArray(sec.v1_historical_runs) ? sec.v1_historical_runs : [];
         const card = document.createElement("article");
         card.className = "card";
         const h3 = document.createElement("h3");
@@ -293,10 +295,28 @@
         const verdictLabel = sec.verdict && count > 0 ? (" · " + sec.verdict) : "";
         badge.textContent = (sec.status || "NO OFFICIAL CHAMPIONSHIP RESULTS YET") + verdictLabel;
         badges.appendChild(badge);
+        if (v2Runs.length > 0 || v1Runs.length > 0) {
+          const tierBadge = document.createElement("span");
+          tierBadge.className = v2Runs.length > 0 ? "badge badge-ok" : "badge badge-warn";
+          tierBadge.textContent = "V2: " + v2Runs.length + " · V1 archive: " + v1Runs.length;
+          badges.appendChild(tierBadge);
+        }
         const note = document.createElement("p");
         note.className = "muted";
         const detail = sec.verdict_detail || {};
-        note.textContent = detail.reason || sec.note || ("Official verified runs: " + count);
+        let noteText = detail.reason || sec.note || ("Official verified runs: " + count);
+        if (key === "automl" && sec.verdicts_by_category) {
+          const catParts = [];
+          Object.keys(sec.verdicts_by_category).sort().forEach(function (cat) {
+            const catScopes = sec.verdicts_by_category[cat] || {};
+            const iidV = (catScopes.iid || catScopes.all_scopes || {}).verdict;
+            if (iidV) catParts.push(cat + ": " + iidV);
+          });
+          if (catParts.length) {
+            noteText = "Per-category (no cross-category mixing) — " + catParts.join(" | ") + ". " + noteText;
+          }
+        }
+        note.textContent = noteText;
         card.append(h3, badges, note);
         gridEl.appendChild(card);
       });
@@ -305,9 +325,10 @@
     const autoIidBody = document.getElementById("arena-official-automl-iid-tbody");
     const autoBeyondBody = document.getElementById("arena-official-automl-beyond-tbody");
     const autoSec = lb.official_championships && lb.official_championships.automl;
-    const autoRun = autoSec && Array.isArray(autoSec.official_runs) && autoSec.official_runs.length
-      ? autoSec.official_runs[0]
-      : null;
+    const autoV2 = (autoSec && Array.isArray(autoSec.v2_runs) && autoSec.v2_runs) || [];
+    const autoRun = autoV2.length
+      ? autoV2[0]
+      : (autoSec && Array.isArray(autoSec.official_runs) && autoSec.official_runs.length ? autoSec.official_runs[0] : null);
 
     if (autoIidBody) {
       autoIidBody.replaceChildren();
@@ -317,7 +338,8 @@
       Object.keys(iidCats).sort().forEach(function (cat) {
         ((iidCats[cat] || {}).ranking || []).forEach(function (row) {
           const f = fails[row.entrant_id] || {};
-          const failTxt = (Number(f.failure_rate || 0) * 100).toFixed(0) + "% (" + (f.ok || 0) + "/" + (f.total || 0) + " ok)";
+          const over = Number(f.budget_overrun || 0);
+          const failTxt = (Number(f.failure_rate || 0) * 100).toFixed(0) + "% (" + (f.ok || 0) + "/" + (f.total || 0) + " ok" + (over ? ", " + over + " overrun" : "") + ")";
           autoIidBody.appendChild(
             makeRow([
               cat,
@@ -374,21 +396,28 @@
 
     const discBody = document.getElementById("arena-official-discovery-tbody");
     const discSec = lb.official_championships && lb.official_championships.discovery;
+    const discRuns = (discSec && Array.isArray(discSec.v2_runs) && discSec.v2_runs.length)
+      ? discSec.v2_runs
+      : ((discSec && discSec.official_runs) || []);
     if (discBody) {
       discBody.replaceChildren();
       let dCount = 0;
-      ((discSec && discSec.official_runs) || []).forEach(function (run) {
+      discRuns.forEach(function (run) {
         const repro = run.reproduction_rates || {};
+        const nUnits = run.n_independent_units ? ("n=" + run.n_independent_units + " tasks · ") : "";
+        const telem = run.search_telemetry_summary || {};
         (run.standings_overall || []).forEach(function (row) {
           const rr = repro[row.entrant_id];
+          const tInfo = telem[row.entrant_id] || {};
+          const evalStr = tInfo.mean_unique_evaluated !== undefined ? (" · evals=" + Number(tInfo.mean_unique_evaluated).toFixed(1)) : "";
           discBody.appendChild(
             makeRow([
-              run.budget_protocol || run.run_id,
+              (run.budget_protocol || run.run_id) + (run.version_tier === "v2_current" ? " [V2]" : ""),
               row.entrant_id,
               row.mean_rank,
               Array.isArray(row.pairwise_wlt) ? row.pairwise_wlt.join("-") : "-",
-              Number(row.pairwise_win_rate || 0).toFixed(4),
-              rr !== undefined ? (Number(rr) * 100).toFixed(0) + "%" : "-"
+              nUnits + Number(row.pairwise_win_rate || 0).toFixed(4),
+              (rr !== undefined ? (Number(rr) * 100).toFixed(0) + "%" : "-") + evalStr
             ])
           );
           dCount += 1;
@@ -407,25 +436,31 @@
 
     const novBody = document.getElementById("arena-official-novelty-tbody");
     const novSec = lb.official_championships && lb.official_championships.novelty;
-    const novRun = novSec && Array.isArray(novSec.official_runs) && novSec.official_runs.length
-      ? novSec.official_runs[0]
-      : null;
+    const novV2 = (novSec && Array.isArray(novSec.v2_runs) && novSec.v2_runs) || [];
+    const novRun = novV2.length
+      ? novV2[0]
+      : (novSec && Array.isArray(novSec.official_runs) && novSec.official_runs.length ? novSec.official_runs[0] : null);
     if (novBody) {
       novBody.replaceChildren();
       const assessments = (novRun && novRun.novelty_assessments) || {};
       const entries = Object.keys(assessments).map(function (cid) {
         return assessments[cid];
       }).sort(function (a, b) {
-        return Number(b.mean_ood_score || 0) - Number(a.mean_ood_score || 0);
+        return Number((b.fresh_referee_ood_mean !== undefined ? b.fresh_referee_ood_mean : b.mean_ood_score) || 0) -
+          Number((a.fresh_referee_ood_mean !== undefined ? a.fresh_referee_ood_mean : a.mean_ood_score) || 0);
       }).slice(0, 12);
       entries.forEach(function (info) {
         const nm = info.nearest_match || {};
+        const rep = info.replication_statuses || {};
+        const procOk = rep.INDEPENDENT_PROCESS_REPRODUCED === true ? " · proc-ok" : "";
+        const freshScore = info.fresh_referee_ood_mean !== undefined ? info.fresh_referee_ood_mean : info.mean_ood_score;
+        const reusedScore = info.reused_discovery_sealed_ood_mean !== undefined ? info.reused_discovery_sealed_ood_mean : info.unseen_shifted_mean_score;
         novBody.appendChild(
           makeRow([
             info.algorithm_id,
-            info.novelty_class,
-            Number(info.mean_ood_score || 0).toFixed(4),
-            Number(info.unseen_shifted_mean_score || 0).toFixed(4),
+            info.novelty_class + procOk,
+            Number(freshScore || 0).toFixed(4),
+            reusedScore !== null && reusedScore !== undefined ? Number(reusedScore).toFixed(4) : "-",
             (nm.reference_id || "-") + " (" + Number(nm.combined_similarity || 0).toFixed(3) + ")"
           ])
         );
@@ -438,6 +473,40 @@
         td.textContent = "No verified official Novelty candidate assessments yet.";
         tr.appendChild(td);
         novBody.appendChild(tr);
+      }
+    }
+
+    const v1Body = document.getElementById("arena-v1-historical-tbody");
+    if (v1Body && lb.official_championships) {
+      v1Body.replaceChildren();
+      let v1Count = 0;
+      ["automl", "discovery", "novelty"].forEach(function (champ) {
+        const sec = lb.official_championships[champ] || {};
+        (sec.v1_historical_runs || []).forEach(function (run) {
+          const nUnits = run.n_independent_units ? (", n_units=" + run.n_independent_units) : "";
+          const topList = run.standings_overall || [];
+          const topStr = topList.length ? (topList[0].entrant_id + " (rank=" + topList[0].mean_rank + ")") : "-";
+          v1Body.appendChild(
+            makeRow([
+              champ,
+              run.run_id || "",
+              "v1_superseded_historical",
+              (run.suite || "") + " / " + (run.budget_protocol || run.track_scope || "-"),
+              "seeds=" + JSON.stringify(run.seeds || []) + nUnits,
+              "Preserved immutable V1 archive · verdict=" + ((run.verdict || {}).verdict || "-") + " · top=" + topStr
+            ])
+          );
+          v1Count += 1;
+        });
+      });
+      if (v1Count === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.className = "muted";
+        td.textContent = "No V1 historical bundles archived.";
+        tr.appendChild(td);
+        v1Body.appendChild(tr);
       }
     }
 

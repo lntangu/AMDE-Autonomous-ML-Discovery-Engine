@@ -57,6 +57,7 @@ def _baseline_result_dict(
     elapsed_s: float,
     trajectory: list[float],
     top_programs: Optional[list[AlgIRProgram]] = None,
+    search_telemetry: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     return {
         "method": method_name,
@@ -76,6 +77,7 @@ def _baseline_result_dict(
         "wall_time_s": round(elapsed_s, 3),
         "peak_rss_mb": _rss_mb(),
         "trajectory": trajectory,
+        "search_telemetry": dict(search_telemetry or {}),
     }
 
 
@@ -114,6 +116,7 @@ class SE_QDM_Engine:
         budget: int = 200,
         seed: int = 42,
         memory: Optional[ResearchMemory] = None,
+        time_budget_s: Optional[float] = None,
     ) -> dict[str, Any]:
         planner = AdaptiveExecutionPlanner(
             profile=self.execution_profile,
@@ -136,6 +139,7 @@ class SE_QDM_Engine:
                 seed=seed,
                 memory=memory,
                 eval_backend=eval_backend,
+                time_budget_s=time_budget_s,
             )
         result["hardware_capabilities"] = planner.capabilities.to_dict()
         result["resource_plan"] = planner.resource_plan.to_dict()
@@ -150,6 +154,7 @@ class SE_QDM_Engine:
         seed: int = 42,
         memory: Optional[ResearchMemory] = None,
         eval_backend: Optional[str] = None,
+        time_budget_s: Optional[float] = None,
     ) -> dict[str, Any]:
         t0 = time.monotonic()
         rng = random.Random(seed)
@@ -202,12 +207,20 @@ class SE_QDM_Engine:
             trajectory.append(round(float(best_eval["fitness"]), 6))
             return inserted, improved_global
 
+        init_pop_count = 0
+        mutation_count = 0
+        crossover_count = 0
+        random_proposals = 0
+
         # Phase A: Diverse Random Initialization (strictly zero-prior: NO seeded Adam/Lion!)
         init_target = min(max(6, budget // 8), 24, budget)
         proposals = 0
         max_init_proposals = max(40, init_target * 8)
         while evals_consumed < init_target and proposals < max_init_proposals:
+            if evals_consumed > 0 and time_budget_s is not None and (time.monotonic() - t0) >= float(time_budget_s):
+                break
             proposals += 1
+            random_proposals += 1
             cand = random_program(rng, name=f"init_{proposals}")
             if self.use_egraph:
                 cand, e_hash = canonicalize_program(cand)
@@ -234,6 +247,7 @@ class SE_QDM_Engine:
 
             res = evaluate_program_on_tasks(cand, tasks, backend=eval_backend)
             evals_consumed += 1
+            init_pop_count += 1
             _record_eval(cand, e_hash, pr.behavioral_hash, pr.descriptor, res, "init_random", ())
 
         # Fallback if all random initial proposals somehow failed probe
@@ -257,6 +271,8 @@ class SE_QDM_Engine:
         max_loop_proposals = max(80, (budget - evals_consumed) * 8)
         loop_proposals = 0
         while evals_consumed < budget and loop_proposals < max_loop_proposals:
+            if time_budget_s is not None and (time.monotonic() - t0) >= float(time_budget_s):
+                break
             loop_proposals += 1
             generation += 1
 
@@ -274,6 +290,7 @@ class SE_QDM_Engine:
             if parent_entry is None:
                 cand = random_program(rng, name=f"cand_{generation}")
                 op_name = "random"
+                random_proposals += 1
                 p_hashes: tuple[str, ...] = ()
             else:
                 allow_m = bool(self.use_motif_library and motif_lib.motifs)
@@ -282,8 +299,10 @@ class SE_QDM_Engine:
                 p_hashes = (parent_entry.egraph_hash,)
                 if op_name == "mutate_subtree":
                     cand = mutate_subtree(p1, rng)
+                    mutation_count += 1
                 elif op_name == "mutate_point":
                     cand = mutate_point(p1, rng)
+                    mutation_count += 1
                 elif op_name == "crossover":
                     p2_entry = archive.sample_parent(
                         rng,
@@ -293,14 +312,18 @@ class SE_QDM_Engine:
                     )
                     p2 = p2_entry.program if p2_entry is not None else random_program(rng)
                     cand = crossover(p1, p2, rng)
+                    crossover_count += 1
                     if p2_entry is not None:
                         p_hashes = (parent_entry.egraph_hash, p2_entry.egraph_hash)
                 elif op_name == "egraph_rewrite":
                     cand = egraph_rewrite_mutate(p1, rng)
+                    mutation_count += 1
                 elif op_name == "motif_inject":
                     cand = motif_inject(p1, motif_lib, rng)
+                    mutation_count += 1
                 else:  # pragma: no cover
                     cand = mutate_subtree(p1, rng)
+                    mutation_count += 1
 
             if self.use_egraph:
                 cand, e_hash = canonicalize_program(cand)
@@ -360,6 +383,7 @@ class SE_QDM_Engine:
                 and evals_consumed >= max(24, budget // 3)
                 and improved_global
                 and rng.random() < self.policy.polish_prob
+                and (time_budget_s is None or (time.monotonic() - t0) < float(time_budget_s))
             ):
                 p_budget = min(self.policy.polish_max_evals, budget - evals_consumed)
                 polished_prog, polished_res, polish_used = polish_constants(
@@ -401,6 +425,10 @@ class SE_QDM_Engine:
                 lineage={"method": self.method_label, "seed": seed, "evals": evals_consumed},
             )
 
+        elapsed = time.monotonic() - t0
+        overrun = bool(
+            time_budget_s is not None and elapsed > float(time_budget_s) + max(2.5, float(time_budget_s) * 0.25)
+        )
         return _baseline_result_dict(
             method_name=self.method_label,
             best_program=best_program,
@@ -413,9 +441,22 @@ class SE_QDM_Engine:
             motifs_used=motif_lib.uses_count,
             qd_coverage=archive.coverage,
             qd_score=archive.qd_score,
-            elapsed_s=time.monotonic() - t0,
+            elapsed_s=elapsed,
             trajectory=trajectory,
             top_programs=[e.program for e in archive.top_k(3)] or [best_program],
+            search_telemetry={
+                "initial_population_size": init_pop_count,
+                "evolutionary_generations": generation,
+                "mutation_count": mutation_count,
+                "crossover_count": crossover_count,
+                "aging_eviction_count": 0,
+                "random_proposals": random_proposals,
+                "unique_evaluated_candidates": evals_consumed,
+                "duplicate_proposals": algebraic_dups + behavioral_dups,
+                "valid_objective_evaluations": evals_consumed,
+                "actual_wall_time_s": round(elapsed, 4),
+                "budget_overrun": overrun,
+            },
         )
 
 
@@ -424,6 +465,7 @@ def run_random_search_baseline(
     *,
     budget: int = 200,
     seed: int = 42,
+    time_budget_s: Optional[float] = None,
 ) -> dict[str, Any]:
     """Matched-budget pure Random Search baseline over valid AlgIR programs."""
     t0 = time.monotonic()
@@ -431,6 +473,7 @@ def run_random_search_baseline(
     probe = BehavioralProbe(dim=8)
     best_prog: Optional[AlgIRProgram] = None
     best_eval: Optional[dict[str, Any]] = None
+    top_pool: list[tuple[float, AlgIRProgram]] = []
     seen: set[str] = set()
     evals = 0
     dups = 0
@@ -439,6 +482,8 @@ def run_random_search_baseline(
     proposals = 0
 
     while evals < budget and proposals < budget * 8:
+        if evals > 0 and time_budget_s is not None and (time.monotonic() - t0) >= float(time_budget_s):
+            break
         proposals += 1
         cand = random_program(rng, name=f"rs_{proposals}")
         s_hash = cand.structural_hash()
@@ -452,7 +497,11 @@ def run_random_search_baseline(
             continue
         res = evaluate_program_on_tasks(cand, tasks)
         evals += 1
-        if best_eval is None or float(res["fitness"]) > float(best_eval["fitness"]) + 1e-12:
+        fit = float(res["fitness"])
+        top_pool.append((fit, cand))
+        top_pool.sort(key=lambda x: x[0], reverse=True)
+        top_pool = top_pool[:3]
+        if best_eval is None or fit > float(best_eval["fitness"]) + 1e-12:
             best_prog = cand
             best_eval = res
         traj.append(round(float(best_eval["fitness"]), 6))
@@ -461,8 +510,14 @@ def run_random_search_baseline(
         best_prog = random_program(rng, name="rs_fallback")
         best_eval = evaluate_program_on_tasks(best_prog, tasks)
         evals += 1
+        proposals += 1
+        top_pool.append((float(best_eval["fitness"]), best_prog))
         traj.append(round(float(best_eval["fitness"]), 6))
 
+    elapsed = time.monotonic() - t0
+    overrun = bool(
+        time_budget_s is not None and elapsed > float(time_budget_s) + max(2.5, float(time_budget_s) * 0.25)
+    )
     return _baseline_result_dict(
         method_name="Random",
         best_program=best_prog,
@@ -475,8 +530,22 @@ def run_random_search_baseline(
         motifs_used=0,
         qd_coverage=0.0,
         qd_score=float(best_eval["fitness"]),
-        elapsed_s=time.monotonic() - t0,
+        elapsed_s=elapsed,
         trajectory=traj,
+        top_programs=[p for _, p in top_pool],
+        search_telemetry={
+            "initial_population_size": 0,
+            "evolutionary_generations": 0,
+            "mutation_count": 0,
+            "crossover_count": 0,
+            "aging_eviction_count": 0,
+            "random_proposals": proposals,
+            "unique_evaluated_candidates": evals,
+            "duplicate_proposals": dups,
+            "valid_objective_evaluations": evals,
+            "actual_wall_time_s": round(elapsed, 4),
+            "budget_overrun": overrun,
+        },
     )
 
 
@@ -485,6 +554,7 @@ def run_standard_gp_baseline(
     *,
     budget: int = 200,
     seed: int = 42,
+    time_budget_s: Optional[float] = None,
 ) -> dict[str, Any]:
     """Matched-budget Standard GP (tournament + subtree/point/crossover, syntactic dedup only)."""
     t0 = time.monotonic()
@@ -498,10 +568,16 @@ def run_standard_gp_baseline(
     traj: list[float] = []
     best_prog: Optional[AlgIRProgram] = None
     best_eval: Optional[dict[str, Any]] = None
+    mutation_count = 0
+    crossover_count = 0
+    generations = 0
 
-    init_n = min(20, max(6, budget // 8))
+    raw_init = min(12 if time_budget_s is not None else 20, max(4, budget // 4))
+    init_n = min(raw_init, max(1, budget - 2)) if budget >= 6 else budget
     proposals = 0
     while evals < init_n and proposals < init_n * 8:
+        if evals > 0 and time_budget_s is not None and (time.monotonic() - t0) >= float(time_budget_s):
+            break
         proposals += 1
         cand = random_program(rng, name=f"gp_init_{proposals}")
         sh = cand.structural_hash()
@@ -521,9 +597,12 @@ def run_standard_gp_baseline(
             best_prog, best_eval = cand, res
         traj.append(round(float(best_eval["fitness"]), 6))
 
+    init_pop_count = len(pop)
     loop_p = 0
     max_loop_proposals = max(80, (budget - evals) * 8)
     while evals < budget and loop_p < max_loop_proposals:
+        if time_budget_s is not None and (time.monotonic() - t0) >= float(time_budget_s):
+            break
         loop_p += 1
         if not pop:
             cand = random_program(rng, name=f"gp_{loop_p}")
@@ -533,12 +612,15 @@ def run_standard_gp_baseline(
             r = rng.random()
             if r < 0.45:
                 cand = mutate_subtree(p1, rng)
+                mutation_count += 1
             elif r < 0.75:
                 cand = mutate_point(p1, rng)
+                mutation_count += 1
             else:
                 tourn2 = rng.sample(pop, min(3, len(pop)))
                 p2 = max(tourn2, key=lambda x: x[0])[1]
                 cand = crossover(p1, p2, rng)
+                crossover_count += 1
         sh = cand.structural_hash()
         if sh in seen:
             dups += 1
@@ -550,6 +632,7 @@ def run_standard_gp_baseline(
             continue
         res = evaluate_program_on_tasks(cand, tasks)
         evals += 1
+        generations += 1
         fit = float(res["fitness"])
         pop.append((fit, cand, res))
         pop.sort(key=lambda x: x[0], reverse=True)
@@ -562,8 +645,15 @@ def run_standard_gp_baseline(
         best_prog = random_program(rng, name="gp_fb")
         best_eval = evaluate_program_on_tasks(best_prog, tasks)
         evals += 1
+        proposals += 1
+        pop.append((float(best_eval["fitness"]), best_prog, best_eval))
         traj.append(round(float(best_eval["fitness"]), 6))
 
+    elapsed = time.monotonic() - t0
+    overrun = bool(
+        time_budget_s is not None and elapsed > float(time_budget_s) + max(2.5, float(time_budget_s) * 0.25)
+    )
+    top_gp = [p for _, p, _ in sorted(pop, key=lambda x: x[0], reverse=True)[:3]] or [best_prog]
     return _baseline_result_dict(
         method_name="StandardGP",
         best_program=best_prog,
@@ -576,8 +666,22 @@ def run_standard_gp_baseline(
         motifs_used=0,
         qd_coverage=0.0,
         qd_score=float(best_eval["fitness"]),
-        elapsed_s=time.monotonic() - t0,
+        elapsed_s=elapsed,
         trajectory=traj,
+        top_programs=top_gp,
+        search_telemetry={
+            "initial_population_size": init_pop_count,
+            "evolutionary_generations": generations,
+            "mutation_count": mutation_count,
+            "crossover_count": crossover_count,
+            "aging_eviction_count": 0,
+            "random_proposals": proposals,
+            "unique_evaluated_candidates": evals,
+            "duplicate_proposals": dups,
+            "valid_objective_evaluations": evals,
+            "actual_wall_time_s": round(elapsed, 4),
+            "budget_overrun": overrun,
+        },
     )
 
 
@@ -588,6 +692,7 @@ def run_regularized_evolution_baseline(
     seed: int = 42,
     pop_size: int = 24,
     tournament_size: int = 5,
+    time_budget_s: Optional[float] = None,
 ) -> dict[str, Any]:
     """Matched-budget Aging/Regularized Evolution baseline (modeled on Lion, Chen et al. 2023)."""
     t0 = time.monotonic()
@@ -601,10 +706,17 @@ def run_regularized_evolution_baseline(
     traj: list[float] = []
     best_prog: Optional[AlgIRProgram] = None
     best_eval: Optional[dict[str, Any]] = None
+    mutation_count = 0
+    aging_evictions = 0
+    generations = 0
 
-    init_n = min(pop_size, max(6, budget // 8))
+    eff_pop_size = min(pop_size, 8) if time_budget_s is not None else min(pop_size, max(4, budget // 2))
+    eff_pop_size = max(3, eff_pop_size)
+    init_n = min(eff_pop_size, max(4, budget // 4), budget - 2) if budget >= 6 else budget
     proposals = 0
     while evals < init_n and proposals < init_n * 8:
+        if evals > 0 and time_budget_s is not None and (time.monotonic() - t0) >= float(time_budget_s):
+            break
         proposals += 1
         cand = random_program(rng, name=f"regevol_init_{proposals}")
         sh = cand.structural_hash()
@@ -624,9 +736,12 @@ def run_regularized_evolution_baseline(
             best_prog, best_eval = cand, res
         traj.append(round(float(best_eval["fitness"]), 6))
 
+    init_pop_count = len(queue)
     loop_p = 0
     max_loop_proposals = max(80, (budget - evals) * 8)
     while evals < budget and loop_p < max_loop_proposals:
+        if time_budget_s is not None and (time.monotonic() - t0) >= float(time_budget_s):
+            break
         loop_p += 1
         if not queue:
             cand = random_program(rng, name=f"regevol_{loop_p}")
@@ -634,6 +749,7 @@ def run_regularized_evolution_baseline(
             sample = rng.sample(queue, min(tournament_size, len(queue)))
             parent = max(sample, key=lambda x: x[0])[1]
             cand = mutate_subtree(parent, rng) if rng.random() < 0.6 else mutate_point(parent, rng)
+            mutation_count += 1
         sh = cand.structural_hash()
         if sh in seen:
             dups += 1
@@ -645,10 +761,12 @@ def run_regularized_evolution_baseline(
             continue
         res = evaluate_program_on_tasks(cand, tasks)
         evals += 1
+        generations += 1
         fit = float(res["fitness"])
         queue.append((fit, cand, res))
-        if len(queue) > pop_size:
+        if len(queue) > eff_pop_size:
             queue.pop(0)  # Aging eviction (oldest individual removed)
+            aging_evictions += 1
         if best_eval is None or fit > float(best_eval["fitness"]) + 1e-12:
             best_prog, best_eval = cand, res
         traj.append(round(float(best_eval["fitness"]), 6))
@@ -657,8 +775,15 @@ def run_regularized_evolution_baseline(
         best_prog = random_program(rng, name="regevol_fb")
         best_eval = evaluate_program_on_tasks(best_prog, tasks)
         evals += 1
+        proposals += 1
+        queue.append((float(best_eval["fitness"]), best_prog, best_eval))
         traj.append(round(float(best_eval["fitness"]), 6))
 
+    elapsed = time.monotonic() - t0
+    overrun = bool(
+        time_budget_s is not None and elapsed > float(time_budget_s) + max(2.5, float(time_budget_s) * 0.25)
+    )
+    top_re = [p for _, p, _ in sorted(queue, key=lambda x: x[0], reverse=True)[:3]] or [best_prog]
     return _baseline_result_dict(
         method_name="RegEvo_LionStyle",
         best_program=best_prog,
@@ -671,6 +796,20 @@ def run_regularized_evolution_baseline(
         motifs_used=0,
         qd_coverage=0.0,
         qd_score=float(best_eval["fitness"]),
-        elapsed_s=time.monotonic() - t0,
+        elapsed_s=elapsed,
         trajectory=traj,
+        top_programs=top_re,
+        search_telemetry={
+            "initial_population_size": init_pop_count,
+            "evolutionary_generations": generations,
+            "mutation_count": mutation_count,
+            "crossover_count": 0,
+            "aging_eviction_count": aging_evictions,
+            "random_proposals": proposals,
+            "unique_evaluated_candidates": evals,
+            "duplicate_proposals": dups,
+            "valid_objective_evaluations": evals,
+            "actual_wall_time_s": round(elapsed, 4),
+            "budget_overrun": overrun,
+        },
     )
