@@ -5,6 +5,8 @@ __pycache__/
 runs/
 artifacts/
 !research/v6/artifacts/
+!src/amde/arena/artifacts/
+!src/amde/arena/adapters/artifacts/
 reports/generated/
 data/arc/**/*.json
 !data/arc/README.md
