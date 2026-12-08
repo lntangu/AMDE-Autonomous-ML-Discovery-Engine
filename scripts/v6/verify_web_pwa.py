@@ -95,6 +95,9 @@ def main() -> int:
                 'id="dashboard"',
                 'id="experiments"',
                 'id="arena"',
+                'id="arena-official-automl-iid-tbody"',
+                'id="arena-official-discovery-tbody"',
+                'id="arena-official-novelty-tbody"',
                 'id="sample-explorer"',
                 'id="install"',
                 'id="devices"',
@@ -127,6 +130,14 @@ def main() -> int:
                 sec = arena_data["official_championships"][champ]
                 if sec["official_run_count"] == 0:
                     assert sec["status"] == "NO OFFICIAL CHAMPIONSHIP RESULTS YET", (champ, sec["status"])
+                else:
+                    assert sec["status"] == "OFFICIAL_SANDBOXED_VERIFIED", (champ, sec["status"])
+                    assert sec.get("verdict") in (
+                        "VERIFIED_WINNER",
+                        "VERIFIED_TIE",
+                        "INCONCLUSIVE",
+                        "INCOMPLETE",
+                    ), (champ, sec.get("verdict"))
 
             print(
                 f"WEB_PWA_VERIFY PASS: {len(routes)} routes HTTP 200, "

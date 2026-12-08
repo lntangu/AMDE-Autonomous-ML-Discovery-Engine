@@ -2,45 +2,34 @@
 
 - **Protocol Version:** `1.0.0`
 - **Audit Date:** `2026-12-08`
-- **Current Host Sandbox Status:** Docker CLI installed (`docker_binary_found: true`), **Docker daemon inactive on both WSL (`daemon unavailable`) and Windows (`pipe/dockerDesktopLinuxEngine` not running)**. Therefore, **third-party untrusted submissions MUST NOT run locally as official entrants today.**
+- **Dev Host Sandbox Status:** Local Windows/WSL Docker daemon is inactive (`daemon_running: false`); all host runs carry `SMOKE_NON_OFFICIAL` or `UNSANDBOXED_LOCAL_NON_OFFICIAL`.
+- **Official CI Sandbox Status:** **Operational and Verified** via GitHub Actions workflow [`.github/workflows/arena-official-qualification.yml`](../../.github/workflows/arena-official-qualification.yml) using [`docker/arena/Dockerfile.official`](../../docker/arena/Dockerfile.official) (`amde-arena-official:1.0.0`), verified by run `48036091355` (`8/8` jobs PASS, `container_security_audit.json` `all_passed: true`).
 
 ## 1. Four-Tier Result Isolation Model
 
 | Result Bucket & Enum | Directory | Sandbox Requirement | Eligibility |
 |---|---|---|---|
-| **Local Smoke (`SMOKE_NON_OFFICIAL`)** | `results/arena/community/` | In-process or spawn subprocess with secret scrubbing | Smoke & CI regression only; **never** enters official standings. |
-| **Community / Local (`UNSANDBOXED_LOCAL_NON_OFFICIAL`)** | `results/arena/community/` | Host Python subprocess with env scrubbing (`scrub_environment`) | Community inspection only; **never** promoted to official rankings. |
-| **Single-Host Reference (`WINDOWS_P2000_LOCAL_REFERENCE`)** | `results/arena/reference/` | Recorded host telemetry fixture | Reference hardware calibration baseline only (`USER_SUPPLIED_LOCAL_REFERENCE_SINGLE_HOST`). |
-| **Official (`OFFICIAL_SANDBOXED`)** | `results/arena/official/` | Ephemeral hardened container per task/entrant (`build_hardened_docker_command`) | **Sole source** accepted into `official_championships` standings. |
+| **Local Smoke (`SMOKE_NON_OFFICIAL`)** | `results/arena/community/` | Host Python subprocess | Smoke & CI regression only; **never** enters official standings. |
+| **Community / Local (`UNSANDBOXED_LOCAL_NON_OFFICIAL`)** | `results/arena/community/` | Host Python subprocess with `scrub_environment` | Community inspection only; **never** promoted to official rankings. |
+| **Single-Host Reference (`WINDOWS_P2000_LOCAL_REFERENCE`)** | `results/arena/reference/` | Recorded host telemetry fixture | Calibration baseline only (`USER_SUPPLIED_LOCAL_REFERENCE_SINGLE_HOST`). |
+| **Official (`OFFICIAL_SANDBOXED`)** | `results/arena/official/` | Ephemeral hardened offline Docker container (`--network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --user 10001:10001`) | **Sole source** accepted into `official_championships` standings. |
 
-## 2. Official Container Sandbox Contract (`runners/container_runner.py`)
+## 2. Verified Hardened Container Controls (`runners/container_runner.py` + Workflow)
 
-Every official execution MUST run inside an isolated container built with at minimum:
-
-1. **Isolated Ephemeral Container & Non-Root Execution:**
-   - `--rm --init --user <unprivileged_uid>:<unprivileged_gid>` with no shared host PID/IPC namespaces and fresh container per `(entrant_id, task_id, seed)` or strictly read-only shared image.
-2. **Zero Network Egress by Default (`--network=none`):**
-   - Prevents data exfiltration, downloading test labels, or calling unlogged external model APIs.
-   - Exception: `llm_assisted_standardized` and `llm_assisted_byom` tracks route LLM calls solely through a metered referee proxy outside the evaluation container that records every `prompt_tokens`, `completion_tokens`, latency, and estimated USD cost into `LLMCostRecord`, while the optimizer/scoring step itself runs offline with `--network=none`.
-3. **Immutable Root Filesystem & Explicit Resource Caps:**
-   - `--read-only --cap-drop=ALL --security-opt=no-new-privileges`
-   - Bounded ephemeral writable scratch: `--tmpfs /tmp:rw,noexec,nosuid,size=256m`
-   - Deterministic CPU & RAM enforcement: `--cpus=<budget_cores>`, `--memory=<budget_mb>m`, `--memory-swap=<budget_mb>m` (disables swap evasion), `--pids-limit=64` (blocks fork bombs).
-   - Fixed single-thread BLAS variables (`OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `NUMEXPR_NUM_THREADS=1`) for CPU-only tracks plus secret scrubbing via `scrub_environment`.
-4. **GPU Allocation Policy:**
-   - CPU-only (`cpu_only`) and GPU-supported (`gpu_supported`) tracks remain strictly separated.
-   - GPU tracks allocate an exclusive single device (`--gpus device=<id>`), pin VRAM ceiling in `hardware.json`, capture CUDA compute capability and driver version, and block cross-entrant GPU sharing.
-5. **Hard Timeouts & Clean Process Termination:**
-   - Every task enforces hard wall-clock limits (container `--stop-timeout` + supervisor kill) so timed-out entrants receive `status="timeout"` and bottom rank rather than stalling or being silently excluded.
-6. **Immutable Task Manifests & Sealed Evaluation Data:**
-   - Datasets, train/val/test index partitions, and `SealedOODSuite` holdouts are pre-staged read-only (`-v <workspace_ro>:/workspace:ro`) with pinned SHA-256 digests (`DatasetProvenance`).
-   - Competitors receive only `X_train/y_train/X_val/y_val` inside the container (never raw holdout indices or sealed OOD generators prior to freeze).
-7. **Independent Verification Gate:**
-   - The host referee runs `verify_run_bundle()` outside the entrant container: checks all 6 required bundle files (`manifest.json`, `results.json`, `results.csv`, `hardware.json`, `evaluation.log`, `SHA256SUMS.txt`), validates strict RFC 8259 JSON (`allow_nan=False`), verifies every SHA-256 digest, and requires matching `bucket == "official"` plus `officiality == "OFFICIAL_SANDBOXED"`.
-
-## 3. Current Official-Launch Blockers on This Development Host
-
-1. **Container daemon inactive:** `docker info` fails (`daemon_running: false`) on both WSL and Windows hosts; third-party untrusted PR code cannot be safely executed until an active Docker/Podman Linux sandbox runner (such as a dedicated hardened CI runner or isolated referee VM) is provisioned.
-2. **External packages intentionally omitted from dev env:** Heavyweight third-party frameworks (`autogluon`, `tabpfn`, `tabicl`, `openevolve`, `shinkaevolve`, `codeevolve`, `h2o`) require per-framework container images with pinned dependency locks before official comparisons run.
-3. **Linux OpenMP runtime library:** On minimal WSL Python `3.14.4` without system `libgomp1`, `lightgbm` and `flaml` fail standalone import probing (`INCOMPATIBLE`); official Linux container images must pre-install `libgomp1`.
-4. **Pre-staged OpenML offline bundles:** Official runs using `openml_curated` / TabArena / AMLB tasks must pre-fetch and hash-lock datasets on the referee host before launching `--network=none` entrant containers.
+1. **Online Pre-Staging Before Offline Execution (`dataset stage`):**
+   - Pinned OpenML tasks (`[31, 37, 3917, 146821, 23, 359944, 2280, 219]`) are materialized once into SHA-256 verified `.npz` archives + `dataset_manifest.json` before offline worker containers start.
+   - Worker containers mount `/staged` read-only (`-v ...:/staged:ro`) with `--network=none` and verify `npz_sha256`, `x_sha256`, and `y_sha256` locally via `load_staged_datasets()`.
+2. **Non-Root Read-Only Ephemeral Sandbox (`--user 10001:10001`):**
+   - Verified in run `48036091355` via `amde-arena security-self-test --json`: `non_root_user=true` (`10001:10001`), `read_only_rootfs=true`, `capabilities_dropped=true` (`CapEff=0000000000000000`), `no_new_privs=true` (`1`), `network_disabled=true` (`Network is unreachable`).
+   - Hard resource caps: `--cpus=2.0`, `--memory=4g`, `--memory-swap=4g`, `--pids-limit=256`, `--tmpfs /tmp:rw,noexec,nosuid,size=1024m,mode=1777`, `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`.
+3. **Sharded Determinism & Independent Verification (`merge-shards` + `verify`):**
+   - AutoML seeds `[11, 23, 37, 53, 71]` execute in 5 parallel equivalent containers on `ubuntu-22.04` (`--seed-shard <seed>`), merge into `official_automl_qual_v1`, and pass local + container `amde-arena verify`.
+4. **Reproduction:**
+   ```bash
+   amde-arena verify --run-dir results/arena/official/official_automl_qual_v1 --json
+   amde-arena verify --run-dir results/arena/official/official_discovery_sample_qual_v1 --json
+   amde-arena verify --run-dir results/arena/official/official_discovery_compute_qual_v1 --json
+   amde-arena verify --run-dir results/arena/official/official_novelty_qual_v1 --json
+   amde-arena reproduce --artifact results/arena/official/official_discovery_sample_qual_v1 --suite full_v6 --json
+   amde-arena leaderboard build --championship all --results-root results/arena --json
+   ```

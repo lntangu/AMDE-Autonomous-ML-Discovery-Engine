@@ -16,6 +16,7 @@ from amde.v6.hardware import detect_hardware_capabilities
 
 DEFAULT_TRACKED_PACKAGES: tuple[str, ...] = (
     "amde-automl",
+    "autogluon.tabular",
     "numpy",
     "scipy",
     "scikit-learn",
@@ -26,6 +27,8 @@ DEFAULT_TRACKED_PACKAGES: tuple[str, ...] = (
     "torch",
     "optuna",
     "flaml",
+    "tpot",
+    "tabpfn",
     "pyyaml",
     "openml",
     "psutil",
@@ -35,11 +38,17 @@ DEFAULT_TRACKED_PACKAGES: tuple[str, ...] = (
 def collect_dependency_versions(extra_packages: tuple[str, ...] = ()) -> dict[str, str]:
     """Capture installed versions of core and competitor packages deterministically."""
     versions: dict[str, str] = {"python": platform.python_version()}
+    aliases = {"xgboost": ("xgboost", "xgboost-cpu")}
     for name in sorted(set(DEFAULT_TRACKED_PACKAGES) | set(extra_packages)):
-        try:
-            versions[name] = importlib.metadata.version(name)
-        except importlib.metadata.PackageNotFoundError:
-            versions[name] = "NOT_INSTALLED"
+        dist_names = aliases.get(name, (name,))
+        found = "NOT_INSTALLED"
+        for cand in dist_names:
+            try:
+                found = importlib.metadata.version(cand)
+                break
+            except importlib.metadata.PackageNotFoundError:
+                continue
+        versions[name] = found
     return versions
 
 
