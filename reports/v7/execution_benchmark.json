@@ -1,0 +1,309 @@
+{
+  "timestamp_utc": "2026-12-09T12:39:37Z",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python_version": "3.14.4",
+  "native_rust_available": true,
+  "cuda_used": false,
+  "runtime_info": {
+    "cpu_features": {
+      "arch": "x86_64",
+      "avx2": true,
+      "avx512f": false,
+      "fma": true,
+      "logical_cores": 6,
+      "neon": false,
+      "sse42": true
+    },
+    "cpu_simd_avx2": true,
+    "cuda_used": false,
+    "gpu_feature_compiled": true,
+    "native_rust": true,
+    "wgpu_devices": [
+      {
+        "api": "Vulkan",
+        "device_type": "Cpu",
+        "driver": "llvmpipe",
+        "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+        "f64_shader_supported": true,
+        "index": 0,
+        "max_storage_buffer_mb": 128.0,
+        "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+        "vendor_id": 65541
+      }
+    ]
+  },
+  "acr_devices": [
+    {
+      "index": 0,
+      "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+      "api": "Vulkan",
+      "device_type": "Cpu",
+      "vendor_id": 65541,
+      "driver": "llvmpipe",
+      "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+      "max_storage_buffer_mb": 128.0,
+      "f64_shader_supported": true
+    }
+  ],
+  "cold_imports": [
+    {
+      "module": "amde",
+      "trials": 3,
+      "median_ms": 40.64,
+      "p90_ms": 43.96,
+      "samples_ms": [
+        40.64,
+        39.19,
+        44.79
+      ]
+    },
+    {
+      "module": "amde.v6",
+      "trials": 3,
+      "median_ms": 2475.51,
+      "p90_ms": 2756.17,
+      "samples_ms": [
+        2475.51,
+        2826.34,
+        2425.65
+      ]
+    },
+    {
+      "module": "amde.v7",
+      "trials": 3,
+      "median_ms": 79.57,
+      "p90_ms": 82.19,
+      "samples_ms": [
+        75.08,
+        82.84,
+        79.57
+      ]
+    }
+  ],
+  "single_step_microbenchmark": [
+    {
+      "dim": 10,
+      "iters": 200,
+      "backends": {
+        "reference_ast": {
+          "median_us": 196.75,
+          "p90_us": 238.28,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "pure_python": {
+          "median_us": 70.15,
+          "p90_us": 82.71,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "compiled_numpy": {
+          "median_us": 79.8,
+          "p90_us": 88.7,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "native_c_c99": {
+          "median_us": 76.85,
+          "p90_us": 89.82,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "rust_scalar_raw": {
+          "median_us": 14.1,
+          "p90_us": 17.01,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "rust_simd_raw": {
+          "median_us": 6.7,
+          "p90_us": 7.1,
+          "max_abs_diff_vs_ast": 0.0
+        }
+      }
+    },
+    {
+      "dim": 64,
+      "iters": 150,
+      "backends": {
+        "reference_ast": {
+          "median_us": 215.05,
+          "p90_us": 290.45,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "pure_python": {
+          "median_us": 194.75,
+          "p90_us": 247.5,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "compiled_numpy": {
+          "median_us": 84.8,
+          "p90_us": 120.81,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "native_c_c99": {
+          "median_us": 88.2,
+          "p90_us": 137.03,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "rust_scalar_raw": {
+          "median_us": 19.0,
+          "p90_us": 27.13,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "rust_simd_raw": {
+          "median_us": 9.7,
+          "p90_us": 10.4,
+          "max_abs_diff_vs_ast": 0.0
+        }
+      }
+    },
+    {
+      "dim": 512,
+      "iters": 80,
+      "backends": {
+        "reference_ast": {
+          "median_us": 267.4,
+          "p90_us": 366.64,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "pure_python": {
+          "median_us": 1255.35,
+          "p90_us": 1477.99,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "compiled_numpy": {
+          "median_us": 116.95,
+          "p90_us": 233.06,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "native_c_c99": {
+          "median_us": 107.1,
+          "p90_us": 164.21,
+          "max_abs_diff_vs_ast": 8.673617379884035e-19
+        },
+        "rust_scalar_raw": {
+          "median_us": 49.15,
+          "p90_us": 65.27,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "rust_simd_raw": {
+          "median_us": 34.3,
+          "p90_us": 36.33,
+          "max_abs_diff_vs_ast": 8.673617379884035e-19
+        }
+      }
+    },
+    {
+      "dim": 4096,
+      "iters": 30,
+      "backends": {
+        "reference_ast": {
+          "median_us": 414.2,
+          "p90_us": 518.46,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "pure_python": {
+          "median_us": 9726.55,
+          "p90_us": 10542.02,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "compiled_numpy": {
+          "median_us": 244.95,
+          "p90_us": 305.39,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "native_c_c99": {
+          "median_us": 215.1,
+          "p90_us": 255.9,
+          "max_abs_diff_vs_ast": 5.551115123125783e-17
+        },
+        "rust_scalar_raw": {
+          "median_us": 298.25,
+          "p90_us": 340.22,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "rust_simd_raw": {
+          "median_us": 228.7,
+          "p90_us": 238.51,
+          "max_abs_diff_vs_ast": 5.551115123125783e-17
+        }
+      }
+    },
+    {
+      "dim": 65536,
+      "iters": 8,
+      "backends": {
+        "reference_ast": {
+          "median_us": 3164.45,
+          "p90_us": 5148.96,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "pure_python": {
+          "median_us": 201889.0,
+          "p90_us": 209902.681,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "compiled_numpy": {
+          "median_us": 2476.9,
+          "p90_us": 2915.65,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "native_c_c99": {
+          "median_us": 2356.3,
+          "p90_us": 3195.69,
+          "max_abs_diff_vs_ast": 2.220446049250313e-16
+        },
+        "rust_scalar_raw": {
+          "median_us": 5867.4,
+          "p90_us": 7410.78,
+          "max_abs_diff_vs_ast": 0.0
+        },
+        "rust_simd_raw": {
+          "median_us": 5783.9,
+          "p90_us": 6757.75,
+          "max_abs_diff_vs_ast": 2.220446049250313e-16
+        }
+      }
+    }
+  ],
+  "fused_discovery_suite_benchmark": {
+    "v6_pure_python": {
+      "median_ms": 199.276,
+      "p90_ms": 234.081,
+      "speedup_vs_v6_pure_python": 1.0,
+      "speedup_vs_v6_compiled_numpy": 1.05
+    },
+    "v6_compiled_numpy": {
+      "median_ms": 209.815,
+      "p90_ms": 233.258,
+      "speedup_vs_v6_pure_python": 0.95,
+      "speedup_vs_v6_compiled_numpy": 1.0
+    },
+    "v7_rust_scalar_fused": {
+      "median_ms": 5.548,
+      "p90_ms": 5.572,
+      "speedup_vs_v6_pure_python": 35.92,
+      "speedup_vs_v6_compiled_numpy": 37.82
+    },
+    "v7_rust_simd_fused": {
+      "median_ms": 5.544,
+      "p90_ms": 5.783,
+      "speedup_vs_v6_pure_python": 35.94,
+      "speedup_vs_v6_compiled_numpy": 37.84
+    },
+    "v7_rust_rayon_batch8_per_prog": {
+      "median_ms": 1.517,
+      "p90_ms": 1.635,
+      "speedup_vs_v6_pure_python": 131.34,
+      "speedup_vs_v6_compiled_numpy": 138.29
+    }
+  },
+  "egraph_benchmark_30_programs": {
+    "python_median_ms": 37.469,
+    "rust_single_median_ms": 14.735,
+    "rust_rayon_batch_median_ms": 3.448,
+    "speedup_single": 2.54,
+    "speedup_batch": 10.87
+  },
+  "behavioral_probe_benchmark_30_programs": {
+    "python_median_ms": 93.701,
+    "rust_with_100x_scale_median_ms": 3.296,
+    "speedup": 28.43
+  }
+}

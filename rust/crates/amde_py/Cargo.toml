@@ -18,4 +18,6 @@ amde_acr = { path = "../amde_acr", default-features = false }
 amde_algir = { path = "../amde_algir" }
 amde_egraph = { path = "../amde_egraph" }
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+rayon = "1.10"
+serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

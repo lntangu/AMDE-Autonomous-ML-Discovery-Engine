@@ -530,6 +530,8 @@ def native_behavioral_probe(
         "behavioral_hash": pr.behavioral_hash,
         "descriptor": list(pr.descriptor),
         "scale_stability": scale_stab,
+        "horizon_stability": 1.0,
+        "aniso_equalization": 0.5,
         "failure_reason": None,
     }
 
@@ -555,3 +557,149 @@ def native_egraph_canonicalize(
     from amde.v6.egraph import canonicalize_program
 
     return canonicalize_program(program, max_iters=max_iters, max_eclasses=max_eclasses)
+
+
+def native_screen_candidates_batch(
+    programs: Sequence[Any],
+    probe: Any,
+    seen_egraph_hashes: set[str],
+    seen_behavioral_hashes: set[str],
+    *,
+    check_scale_invariance: bool = True,
+    max_iters: int = 4,
+    max_eclasses: int = 512,
+    workers: int = 4,
+) -> dict[str, Any]:
+    """Fused Rust Rayon batch E-Graph canonicalization + compile + BehavioralProbe + 18-D features.
+
+    Avoids reconstructing Python AlgIRProgram dataclasses or compiling Python bytecode
+    for rejected/unselected candidates. Pure-Python fallback matches exact output schema.
+    """
+    if not programs:
+        return {
+            "survivors": [],
+            "algebraic_dups": 0,
+            "probe_failures": 0,
+            "scale_probe_rejections": 0,
+            "behavioral_dups": 0,
+        }
+
+    if _NATIVE_MOD is not None and hasattr(_NATIVE_MOD, "screen_candidates_batch_json"):
+        progs_json = json.dumps([p.to_dict() for p in programs], separators=(",", ":"))
+        raw = _NATIVE_MOD.screen_candidates_batch_json(
+            progs_json,
+            np.asarray(probe.init_x, dtype=np.float64).tolist(),
+            [np.asarray(g, dtype=np.float64).tolist() for g in probe.small_grads],
+            [np.asarray(g, dtype=np.float64).tolist() for g in probe.aniso_grads],
+            [np.asarray(g, dtype=np.float64).tolist() for g in probe.osc_grads],
+            np.asarray(probe.sym_grad, dtype=np.float64).tolist(),
+            list(seen_egraph_hashes),
+            list(seen_behavioral_hashes),
+            bool(check_scale_invariance),
+            int(max_iters),
+            int(max_eclasses),
+            max(1, int(workers)),
+        )
+        return json.loads(raw)
+
+    # Pure-Python fallback preserving exact schema
+    from .discovery import extract_behavioral_features
+
+    survivors: list[dict[str, Any]] = []
+    batch_eh: set[str] = set()
+    batch_bh: set[str] = set()
+    algebraic_dups = 0
+    probe_failures = 0
+    scale_probe_rejections = 0
+    behavioral_dups = 0
+
+    for idx, prog in enumerate(programs):
+        canon, e_hash = native_egraph_canonicalize(prog, max_iters=max_iters, max_eclasses=max_eclasses)
+        if e_hash in seen_egraph_hashes or e_hash in batch_eh:
+            algebraic_dups += 1
+            continue
+        pr = native_behavioral_probe(canon, probe, check_scale_invariance=check_scale_invariance)
+        if not pr.get("valid", False):
+            probe_failures += 1
+            if str(pr.get("failure_reason", "")).startswith("Scale100x"):
+                scale_probe_rejections += 1
+            continue
+        b_hash = str(pr.get("behavioral_hash", ""))
+        if b_hash and (b_hash in seen_behavioral_hashes or b_hash in batch_bh):
+            behavioral_dups += 1
+            continue
+        batch_eh.add(e_hash)
+        if b_hash:
+            batch_bh.add(b_hash)
+        feats = extract_behavioral_features(canon, pr)
+        survivors.append(
+            {
+                "orig_idx": idx,
+                "canonical_json": json.dumps(canon.to_dict(), separators=(",", ":")),
+                "egraph_hash": e_hash,
+                "behavioral_hash": b_hash,
+                "descriptor": list(pr.get("descriptor", [0.0, 0.0, 0.0, 0.0])),
+                "scale_stability": float(pr.get("scale_stability", 1.0)),
+                "horizon_stability": float(pr.get("horizon_stability", 1.0)),
+                "aniso_equalization": float(pr.get("aniso_equalization", 0.5)),
+                "features": feats.tolist(),
+                "total_nodes": int(canon.total_nodes()),
+                "_program": canon,
+            }
+        )
+
+    return {
+        "survivors": survivors,
+        "algebraic_dups": algebraic_dups,
+        "probe_failures": probe_failures,
+        "scale_probe_rejections": scale_probe_rejections,
+        "behavioral_dups": behavioral_dups,
+    }
+
+
+def native_eval_programs_json_batch(
+    canon_progs_json: Sequence[str],
+    tasks: Sequence[Any],
+    *,
+    lr_grid: Sequence[float] = (0.003, 0.01, 0.03, 0.1),
+    fixed_lr: Optional[float] = None,
+    max_steps_override: Optional[int] = None,
+    workers: int = 4,
+    use_simd: bool = True,
+) -> list[dict[str, Any]]:
+    """Evaluate canonical program JSON strings directly in Rust Rayon (zero Python compile)."""
+    if not canon_progs_json:
+        return []
+    lrs = [float(fixed_lr)] if fixed_lr is not None else [float(v) for v in lr_grid]
+    tasks_json = serialize_task_suite_json(tasks) if _NATIVE_MOD is not None else None
+    if (
+        _NATIVE_MOD is not None
+        and tasks_json is not None
+        and hasattr(_NATIVE_MOD, "eval_programs_json_batch")
+    ):
+        raw_list = json.loads(
+            _NATIVE_MOD.eval_programs_json_batch(
+                list(canon_progs_json),
+                tasks_json,
+                lrs,
+                max_steps_override,
+                max(1, int(workers)),
+                bool(use_simd),
+            )
+        )
+        for item in raw_list:
+            item["per_task"] = {tid: td for tid, td in item["per_task"]}
+        return raw_list
+
+    from amde.v6.ir import AlgIRProgram
+
+    progs = [AlgIRProgram.from_dict(json.loads(s)) for s in canon_progs_json]
+    return native_eval_batch(
+        progs,
+        tasks,
+        lr_grid=lrs,
+        fixed_lr=fixed_lr,
+        max_steps_override=max_steps_override,
+        workers=workers,
+        use_simd=use_simd,
+    )

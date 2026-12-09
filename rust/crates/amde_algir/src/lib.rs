@@ -70,7 +70,171 @@ pub struct CompiledProgram {
     pub n_regs: usize,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct IrNodeSpec {
+    pub op: String,
+    #[serde(rename = "type")]
+    pub ir_type: String,
+    #[serde(default)]
+    pub args: Vec<IrNodeSpec>,
+    #[serde(default)]
+    pub value: Option<f64>,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+impl IrNodeSpec {
+    pub fn node_count(&self) -> usize {
+        1 + self.args.iter().map(IrNodeSpec::node_count).sum::<usize>()
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct IrProgramSpec {
+    #[serde(default)]
+    pub name: String,
+    pub m_expr: IrNodeSpec,
+    pub v_expr: IrNodeSpec,
+    pub delta_expr: IrNodeSpec,
+}
+
+impl IrProgramSpec {
+    pub fn total_nodes(&self) -> usize {
+        self.m_expr.node_count() + self.v_expr.node_count() + self.delta_expr.node_count()
+    }
+}
+
+fn op_str_to_code(op: &str) -> Result<u8, AlgIRError> {
+    match op {
+        "const" => Ok(1),
+        "neg" => Ok(2),
+        "abs" => Ok(3),
+        "sign" => Ok(4),
+        "sqrt_abs" => Ok(5),
+        "rsqrt_safe" => Ok(6),
+        "square" => Ok(7),
+        "tanh" => Ok(8),
+        "softsign" => Ok(9),
+        "log1p_abs" => Ok(10),
+        "clip_unit" => Ok(11),
+        "exp_neg" => Ok(12),
+        "rms_norm" => Ok(13),
+        "mean_abs" => Ok(14),
+        "max_abs" => Ok(15),
+        "mean_dot" => Ok(16),
+        "add" => Ok(17),
+        "sub" => Ok(18),
+        "mul" => Ok(19),
+        "div_pos" => Ok(20),
+        "max" => Ok(21),
+        "min" => Ok(22),
+        "clip_sym" => Ok(23),
+        "lerp" => Ok(24),
+        other => Err(AlgIRError::InvalidBytecode(format!("Unsupported op: {other}"))),
+    }
+}
+
+fn var_name_to_reg(name: &str) -> Result<(usize, bool), AlgIRError> {
+    match name {
+        "g" => Ok((REG_G, true)),
+        "x" => Ok((REG_X, true)),
+        "m" => Ok((REG_M, true)),
+        "v" => Ok((REG_V, true)),
+        "prev_g" => Ok((REG_PREV_G, true)),
+        "prev_x" => Ok((REG_PREV_X, true)),
+        "t" => Ok((REG_T, false)),
+        "lr" => Ok((REG_LR, false)),
+        "gn" => Ok((REG_GN, false)),
+        "xn" => Ok((REG_XN, false)),
+        other => Err(AlgIRError::InvalidBytecode(format!("Unknown var: {other}"))),
+    }
+}
+
+fn compile_ir_node(
+    node: &IrNodeSpec,
+    next_reg: &mut usize,
+    out: &mut Vec<AlgInstr>,
+) -> Result<(usize, bool), AlgIRError> {
+    if node.op == "var" {
+        let name = node.name.as_deref().unwrap_or("");
+        return var_name_to_reg(name);
+    }
+    if node.op == "const" {
+        let reg = *next_reg;
+        *next_reg += 1;
+        if *next_reg > MAX_TOTAL_REGS {
+            return Err(AlgIRError::InvalidBytecode(format!("n_regs exceeded {MAX_TOTAL_REGS}")));
+        }
+        out.push(AlgInstr {
+            op: 1,
+            out_is_vec: false,
+            a_is_vec: false,
+            b_is_vec: false,
+            out_reg: reg,
+            a_reg: 0,
+            b_reg: 0,
+            c_reg: 0,
+            imm: node.value.unwrap_or(0.0),
+        });
+        return Ok((reg, false));
+    }
+
+    let op_code = op_str_to_code(&node.op)?;
+    let mut arg_refs: Vec<(usize, bool)> = Vec::with_capacity(node.args.len());
+    for arg in &node.args {
+        arg_refs.push(compile_ir_node(arg, next_reg, out)?);
+    }
+    if arg_refs.is_empty() {
+        return Err(AlgIRError::InvalidBytecode(format!("Op {} missing args", node.op)));
+    }
+    let reg = *next_reg;
+    *next_reg += 1;
+    if *next_reg > MAX_TOTAL_REGS {
+        return Err(AlgIRError::InvalidBytecode(format!("n_regs exceeded {MAX_TOTAL_REGS}")));
+    }
+    let out_is_vec = node.ir_type == "vec";
+    let (a_reg, a_is_vec) = arg_refs[0];
+    let (b_reg, b_is_vec) = if arg_refs.len() >= 2 { arg_refs[1] } else { (0, false) };
+    let c_reg = if arg_refs.len() >= 3 { arg_refs[2].0 } else { 0 };
+    out.push(AlgInstr {
+        op: op_code,
+        out_is_vec,
+        a_is_vec,
+        b_is_vec,
+        out_reg: reg,
+        a_reg,
+        b_reg,
+        c_reg,
+        imm: 0.0,
+    });
+    Ok((reg, out_is_vec))
+}
+
 impl CompiledProgram {
+    pub fn from_ir_program(spec: &IrProgramSpec) -> Result<Self, AlgIRError> {
+        let mut instrs = Vec::with_capacity(32);
+        let mut next_reg = NUM_FIXED_REGS;
+        let (m_reg, m_is_vec) = compile_ir_node(&spec.m_expr, &mut next_reg, &mut instrs)?;
+        let n_m = instrs.len();
+        let (v_reg, v_is_vec) = compile_ir_node(&spec.v_expr, &mut next_reg, &mut instrs)?;
+        let n_v = instrs.len() - n_m;
+        let (d_reg, d_is_vec) = compile_ir_node(&spec.delta_expr, &mut next_reg, &mut instrs)?;
+        let n_d = instrs.len() - n_m - n_v;
+        Ok(Self {
+            instrs,
+            n_m,
+            n_v,
+            n_d,
+            m_reg,
+            v_reg,
+            d_reg,
+            m_is_vec,
+            v_is_vec,
+            d_is_vec,
+            n_regs: next_reg,
+        })
+    }
+
     pub fn from_code_bytes(
         code_bytes: &[u8],
         n_m: usize,
@@ -1856,7 +2020,70 @@ pub struct NativeProbeResult {
     pub behavioral_hash: String,
     pub descriptor: [f64; 4],
     pub scale_stability: f64,
+    pub horizon_stability: f64,
+    pub aniso_equalization: f64,
     pub failure_reason: Option<String>,
+}
+
+impl NativeProbeResult {
+    fn invalid(reason: impl Into<String>) -> Self {
+        Self {
+            valid: false,
+            behavioral_hash: String::new(),
+            descriptor: [0.0; 4],
+            scale_stability: 0.0,
+            horizon_stability: 0.0,
+            aniso_equalization: 0.0,
+            failure_reason: Some(reason.into()),
+        }
+    }
+}
+
+pub fn extract_features_from_ir(spec: &IrProgramSpec, probe: &NativeProbeResult) -> [f64; 18] {
+    fn count_ops(node: &IrNodeSpec, counts: &mut [f64; 8]) {
+        let idx = match node.op.as_str() {
+            "add" | "sub" | "neg" => 0,
+            "mul" | "square" => 1,
+            "div" | "div_pos" | "safe_div" => 2,
+            "rsqrt_safe" | "sqrt_abs" | "exp_neg" | "log1p_abs" => 3,
+            "sign" | "tanh" | "softsign" | "clip_unit" | "clip_sym" => 4,
+            "abs" | "max" | "min" | "rms_norm" | "mean_abs" | "max_abs" | "mean_dot" => 5,
+            "lerp" => 6,
+            _ => 7,
+        };
+        counts[idx] += 1.0;
+        for a in &node.args {
+            count_ops(a, counts);
+        }
+    }
+    let mn = spec.m_expr.node_count();
+    let vn = spec.v_expr.node_count();
+    let dn = spec.delta_expr.node_count();
+    let tot = (mn + vn + dn).max(1) as f64;
+    let mut op_counts = [0.0f64; 8];
+    count_ops(&spec.m_expr, &mut op_counts);
+    count_ops(&spec.v_expr, &mut op_counts);
+    count_ops(&spec.delta_expr, &mut op_counts);
+    [
+        probe.descriptor[0],
+        probe.descriptor[1],
+        probe.descriptor[2],
+        probe.descriptor[3],
+        probe.scale_stability,
+        probe.horizon_stability,
+        probe.aniso_equalization,
+        (mn as f64 / 20.0).min(1.0),
+        (vn as f64 / 20.0).min(1.0),
+        (dn as f64 / 20.0).min(1.0),
+        op_counts[0] / tot,
+        op_counts[1] / tot,
+        op_counts[2] / tot,
+        op_counts[3] / tot,
+        op_counts[4] / tot,
+        op_counts[5] / tot,
+        op_counts[6] / tot,
+        op_counts[7] / tot,
+    ]
 }
 
 pub fn behavioral_probe_native(
@@ -1912,13 +2139,7 @@ pub fn behavioral_probe_native(
                 &mut delta,
                 false,
             ) {
-                return NativeProbeResult {
-                    valid: false,
-                    behavioral_hash: String::new(),
-                    descriptor: [0.0; 4],
-                    scale_stability: 0.0,
-                    failure_reason: Some(format!("{e}")),
-                };
+                return NativeProbeResult::invalid(format!("{e}"));
             }
             pg.copy_from_slice(g);
             px.copy_from_slice(&x);
@@ -1976,13 +2197,7 @@ pub fn behavioral_probe_native(
         .sum::<f64>()
         / deltas_large.len().max(1) as f64;
     if mean_small < 1e-9 && mean_large < 1e-9 {
-        return NativeProbeResult {
-            valid: false,
-            behavioral_hash: String::new(),
-            descriptor: [0.0; 4],
-            scale_stability: 0.0,
-            failure_reason: Some("InertZeroUpdate".into()),
-        };
+        return NativeProbeResult::invalid("InertZeroUpdate");
     }
 
     // Origin zero-grad stationarity check
@@ -2006,23 +2221,11 @@ pub fn behavioral_probe_native(
     )
     .is_err()
     {
-        return NativeProbeResult {
-            valid: false,
-            behavioral_hash: String::new(),
-            descriptor: [0.0; 4],
-            scale_stability: 0.0,
-            failure_reason: Some("ZeroGradDiverged".into()),
-        };
+        return NativeProbeResult::invalid("ZeroGradDiverged");
     }
     let max_d0 = delta.iter().map(|z| z.abs()).fold(0.0f64, f64::max);
     if max_d0 > 1e-3 {
-        return NativeProbeResult {
-            valid: false,
-            behavioral_hash: String::new(),
-            descriptor: [0.0; 4],
-            scale_stability: 0.0,
-            failure_reason: Some("NonStationaryAtZeroGrad".into()),
-        };
+        return NativeProbeResult::invalid("NonStationaryAtZeroGrad");
     }
 
     // Two-step symmetric alignment (+g and -g)
@@ -2069,13 +2272,7 @@ pub fn behavioral_probe_native(
     match align_ok {
         Some((ap, an)) if ap > 1e-3 && an > 1e-3 => {}
         _ => {
-            return NativeProbeResult {
-                valid: false,
-                behavioral_hash: String::new(),
-                descriptor: [0.0; 4],
-                scale_stability: 0.0,
-                failure_reason: Some("AsymmetricOrNonDescent".into()),
-            };
+            return NativeProbeResult::invalid("AsymmetricOrNonDescent");
         }
     }
 
@@ -2107,13 +2304,7 @@ pub fn behavioral_probe_native(
         );
         match ok_scale {
             Err(_) => {
-                return NativeProbeResult {
-                    valid: false,
-                    behavioral_hash: String::new(),
-                    descriptor: [0.0; 4],
-                    scale_stability: 0.0,
-                    failure_reason: Some("Scale100xDivergence".into()),
-                };
+                return NativeProbeResult::invalid("Scale100xDivergence");
             }
             Ok(()) => {
                 let rms_d = (delta.iter().map(|z| z * z).sum::<f64>() / dim as f64).sqrt();
@@ -2132,17 +2323,90 @@ pub fn behavioral_probe_native(
                 )
                 .is_err()
                 {
-                    return NativeProbeResult {
-                        valid: false,
-                        behavioral_hash: String::new(),
-                        descriptor: [0.0; 4],
-                        scale_stability: 0.0,
-                        failure_reason: Some("Scale100xStep2Divergence".into()),
-                    };
+                    return NativeProbeResult::invalid("Scale100xStep2Divergence");
                 }
             }
         }
     }
+
+    // V7.2 long-horizon stability & post-convergence stationarity probe (universal math property):
+    // 20 steps decaying gradient g_k = 0.85^k * sym_grad (t=1..20) + 5 zero-grad steps (t=21..25)
+    let horizon_stability = {
+        let mut xh = init_x.to_vec();
+        let mut mh = zeros.clone();
+        let mut vh = zeros.clone();
+        let mut pgh = zeros.clone();
+        let mut pxh = xh.clone();
+        let mut first_rms = 0.0f64;
+        let mut max_mid_rms = 0.0f64;
+        let mut post_zero_rms = 0.0f64;
+        let mut cur_g = vec![0.0f64; dim];
+        for step_k in 0..25usize {
+            if step_k < 20 {
+                let decay = 0.85f64.powi(step_k as i32);
+                for j in 0..dim {
+                    cur_g[j] = sym_grad[j] * decay;
+                }
+            } else {
+                for j in 0..dim {
+                    cur_g[j] = 0.0;
+                }
+            }
+            if step_vm_into(
+                prog,
+                &mut ws,
+                &cur_g,
+                &xh,
+                &mh,
+                &vh,
+                &pgh,
+                &pxh,
+                (step_k + 1) as f64,
+                0.05,
+                &mut nx,
+                &mut nm,
+                &mut nv,
+                &mut delta,
+                false,
+            )
+            .is_err()
+            {
+                return NativeProbeResult::invalid("HorizonDivergence");
+            }
+            let rms = (delta.iter().map(|z| z * z).sum::<f64>() / dim as f64).sqrt();
+            if step_k == 0 {
+                first_rms = rms;
+            } else if step_k < 20 {
+                if rms > max_mid_rms {
+                    max_mid_rms = rms;
+                }
+            } else if step_k == 24 {
+                post_zero_rms = rms;
+            }
+            pgh.copy_from_slice(&cur_g);
+            pxh.copy_from_slice(&xh);
+            xh.copy_from_slice(&nx);
+            mh.copy_from_slice(&nm);
+            vh.copy_from_slice(&nv);
+        }
+        let denom = first_rms + 1e-6;
+        let drift_pen = (post_zero_rms / denom).min(20.0);
+        let growth_pen = ((max_mid_rms / denom) - 2.0).max(0.0).min(20.0);
+        1.0 / (1.0 + 0.5 * drift_pen + 0.25 * growth_pen)
+    };
+
+    // V7.2 anisotropic coordinate equalization feature from existing `deltas_large` (zero extra steps)
+    let aniso_equalization = if deltas_large.is_empty() {
+        0.0
+    } else {
+        let mut eq_sum = 0.0;
+        for d in &deltas_large {
+            let max_a = d.iter().map(|z| z.abs()).fold(0.0f64, f64::max);
+            let mean_a = d.iter().map(|z| z.abs()).sum::<f64>() / dim.max(1) as f64;
+            eq_sum += (mean_a / (max_a + 1e-8)).clamp(0.0, 1.0);
+        }
+        eq_sum / deltas_large.len() as f64
+    };
 
     let joined = signatures.join("|");
     let mut hasher = Sha256::new();
@@ -2170,6 +2434,8 @@ pub fn behavioral_probe_native(
             round4(memory_persistence),
         ],
         scale_stability: round4(scale_stability),
+        horizon_stability: round4(horizon_stability),
+        aniso_equalization: round4(aniso_equalization),
         failure_reason: None,
     }
 }
@@ -2239,5 +2505,47 @@ mod tests {
         let mut ov = [0.0; 4];
         let mut od = [0.0; 4];
         assert!(step_vm_into(&prog, &mut ws, &g, &x, &x, &x, &x, &x, 1.0, 0.1, &mut out, &mut om, &mut ov, &mut od, false).is_err());
+    }
+
+    #[test]
+    fn ir_compiler_matches_packed_bytecode_parity() {
+        let ir_json = r#"{
+            "name": "test_rms_sgd",
+            "m_expr": {"op": "var", "type": "vec", "name": "g"},
+            "v_expr": {"op": "const", "type": "scalar", "value": 0.0},
+            "delta_expr": {
+                "op": "div_pos", "type": "vec",
+                "args": [
+                    {"op": "var", "type": "vec", "name": "g"},
+                    {"op": "rms_norm", "type": "scalar", "args": [{"op": "var", "type": "vec", "name": "g"}]}
+                ]
+            }
+        }"#;
+        let spec: IrProgramSpec = serde_json::from_str(ir_json).unwrap();
+        let prog_ir = CompiledProgram::from_ir_program(&spec).unwrap();
+
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&pack_instr(1, false, false, false, 10, -1, -1, -1, 0.0));
+        bytes.extend_from_slice(&pack_instr(13, false, true, false, 11, REG_G as i32, -1, -1, 0.0));
+        bytes.extend_from_slice(&pack_instr(20, true, true, false, 12, REG_G as i32, 11, -1, 0.0));
+        let prog_bc = CompiledProgram::from_code_bytes(
+            &bytes, 0, 1, 2, REG_G, 10, 12, true, false, true, 13,
+        )
+        .unwrap();
+
+        let dim = 32;
+        let g: Vec<f64> = (0..dim).map(|i| ((i as f64) - 15.5) * 0.2).collect();
+        let x: Vec<f64> = (0..dim).map(|i| (i as f64) * 0.1).collect();
+        let zeros = vec![0.0; dim];
+        let mut ws1 = VmWorkspace::new(dim, prog_ir.n_regs);
+        let mut ws2 = VmWorkspace::new(dim, prog_bc.n_regs);
+        let (mut ox1, mut om1, mut ov1, mut od1) = (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
+        let (mut ox2, mut om2, mut ov2, mut od2) = (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
+        step_vm_into(&prog_ir, &mut ws1, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox1, &mut om1, &mut ov1, &mut od1, true).unwrap();
+        step_vm_into(&prog_bc, &mut ws2, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox2, &mut om2, &mut ov2, &mut od2, true).unwrap();
+        for i in 0..dim {
+            assert!((ox1[i] - ox2[i]).abs() < 1e-15);
+            assert!((od1[i] - od2[i]).abs() < 1e-15);
+        }
     }
 }

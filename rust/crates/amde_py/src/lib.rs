@@ -6,9 +6,13 @@
 use amde_acr::{benchmark_gpu_adapter, detect_cpu_features, dispatch, enumerate_devices, AcrWorkloadSpec};
 use amde_algir::{
     behavioral_probe_native, cpu_simd_available, evaluate_batch_rayon, evaluate_program_suite,
-    rollout_single_task, step_vm_into, CompiledProgram, NativeTaskSpec, VmWorkspace,
+    extract_features_from_ir, rollout_single_task, step_vm_into, CompiledProgram, IrProgramSpec,
+    NativeTaskSpec, VmWorkspace,
 };
 use amde_egraph::{canonicalize_batch_rayon, canonicalize_program, AlgIRProgramJson};
+use rayon::prelude::*;
+use rayon::ThreadPoolBuilder;
+use std::collections::HashSet;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
@@ -370,6 +374,200 @@ fn algir_step_raw<'py>(
     })
 }
 
+#[derive(serde::Serialize)]
+struct ScreenedCandidate {
+    orig_idx: usize,
+    canonical_json: String,
+    egraph_hash: String,
+    behavioral_hash: String,
+    descriptor: [f64; 4],
+    scale_stability: f64,
+    horizon_stability: f64,
+    aniso_equalization: f64,
+    features: [f64; 18],
+    total_nodes: usize,
+}
+
+#[derive(serde::Serialize)]
+struct ScreenBatchReport {
+    survivors: Vec<ScreenedCandidate>,
+    algebraic_dups: usize,
+    probe_failures: usize,
+    scale_probe_rejections: usize,
+    behavioral_dups: usize,
+}
+
+enum ScreenOutcome {
+    AlgebraicDup,
+    ProbeFail(bool), // true if Scale100x*
+    BehavioralDup,
+    Valid(ScreenedCandidate),
+}
+
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn screen_candidates_batch_json(
+    py: Python<'_>,
+    progs_json: &str,
+    init_x: Vec<f64>,
+    small_grads: Vec<Vec<f64>>,
+    aniso_grads: Vec<Vec<f64>>,
+    osc_grads: Vec<Vec<f64>>,
+    sym_grad: Vec<f64>,
+    seen_egraph: Vec<String>,
+    seen_behavioral: Vec<String>,
+    check_scale_invariance: bool,
+    max_iters: usize,
+    max_eclasses: usize,
+    workers: usize,
+) -> PyResult<String> {
+    guard_panic(|| {
+        let progs: Vec<AlgIRProgramJson> =
+            serde_json::from_str(progs_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let seen_eh: HashSet<String> = seen_egraph.into_iter().collect();
+        let seen_bh: HashSet<String> = seen_behavioral.into_iter().collect();
+        let report = py
+            .detach(move || -> Result<ScreenBatchReport, String> {
+                let n_threads = workers.max(1).min(progs.len().max(1));
+                let pool = ThreadPoolBuilder::new()
+                    .num_threads(n_threads)
+                    .build()
+                    .map_err(|e| format!("Rayon pool build failed: {e}"))?;
+                let outcomes: Vec<ScreenOutcome> = pool.install(|| {
+                    progs
+                        .par_iter()
+                        .enumerate()
+                        .map(|(idx, p)| {
+                            let (canon, e_hash) = canonicalize_program(p, max_iters, max_eclasses);
+                            if seen_eh.contains(&e_hash) {
+                                return ScreenOutcome::AlgebraicDup;
+                            }
+                            let canon_json = match serde_json::to_string(&canon) {
+                                Ok(s) => s,
+                                Err(_) => return ScreenOutcome::ProbeFail(false),
+                            };
+                            let spec: IrProgramSpec = match serde_json::from_str(&canon_json) {
+                                Ok(s) => s,
+                                Err(_) => return ScreenOutcome::ProbeFail(false),
+                            };
+                            let compiled = match CompiledProgram::from_ir_program(&spec) {
+                                Ok(c) => c,
+                                Err(_) => return ScreenOutcome::ProbeFail(false),
+                            };
+                            let total_nodes = spec.total_nodes();
+                            let pr = behavioral_probe_native(
+                                &compiled,
+                                total_nodes,
+                                &init_x,
+                                &small_grads,
+                                &aniso_grads,
+                                &osc_grads,
+                                &sym_grad,
+                                check_scale_invariance,
+                            );
+                            if !pr.valid {
+                                let is_scale = pr
+                                    .failure_reason
+                                    .as_deref()
+                                    .map(|r| r.starts_with("Scale100x"))
+                                    .unwrap_or(false);
+                                return ScreenOutcome::ProbeFail(is_scale);
+                            }
+                            if seen_bh.contains(&pr.behavioral_hash) {
+                                return ScreenOutcome::BehavioralDup;
+                            }
+                            let features = extract_features_from_ir(&spec, &pr);
+                            ScreenOutcome::Valid(ScreenedCandidate {
+                                orig_idx: idx,
+                                canonical_json: canon_json,
+                                egraph_hash: e_hash,
+                                behavioral_hash: pr.behavioral_hash,
+                                descriptor: pr.descriptor,
+                                scale_stability: pr.scale_stability,
+                                horizon_stability: pr.horizon_stability,
+                                aniso_equalization: pr.aniso_equalization,
+                                features,
+                                total_nodes,
+                            })
+                        })
+                        .collect()
+                });
+
+                // Deterministic in-order deduplication across the batch
+                let mut batch_eh: HashSet<String> = HashSet::new();
+                let mut batch_bh: HashSet<String> = HashSet::new();
+                let mut survivors = Vec::new();
+                let mut algebraic_dups = 0usize;
+                let mut probe_failures = 0usize;
+                let mut scale_probe_rejections = 0usize;
+                let mut behavioral_dups = 0usize;
+
+                for out in outcomes {
+                    match out {
+                        ScreenOutcome::AlgebraicDup => algebraic_dups += 1,
+                        ScreenOutcome::ProbeFail(is_scale) => {
+                            probe_failures += 1;
+                            if is_scale {
+                                scale_probe_rejections += 1;
+                            }
+                        }
+                        ScreenOutcome::BehavioralDup => behavioral_dups += 1,
+                        ScreenOutcome::Valid(cand) => {
+                            if !batch_eh.insert(cand.egraph_hash.clone()) {
+                                algebraic_dups += 1;
+                                continue;
+                            }
+                            if !batch_bh.insert(cand.behavioral_hash.clone()) {
+                                behavioral_dups += 1;
+                                continue;
+                            }
+                            survivors.push(cand);
+                        }
+                    }
+                }
+
+                Ok(ScreenBatchReport {
+                    survivors,
+                    algebraic_dups,
+                    probe_failures,
+                    scale_probe_rejections,
+                    behavioral_dups,
+                })
+            })
+            .map_err(PyRuntimeError::new_err)?;
+        serde_json::to_string(&report).map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    })
+}
+
+#[pyfunction]
+fn eval_programs_json_batch(
+    py: Python<'_>,
+    canon_progs_json: Vec<String>,
+    tasks_json: &str,
+    lrs: Vec<f64>,
+    max_steps_override: Option<usize>,
+    workers: usize,
+    use_simd: bool,
+) -> PyResult<String> {
+    guard_panic(|| {
+        let mut compiled = Vec::with_capacity(canon_progs_json.len());
+        for s in &canon_progs_json {
+            let spec: IrProgramSpec =
+                serde_json::from_str(s).map_err(|e| PyValueError::new_err(e.to_string()))?;
+            compiled.push(
+                CompiledProgram::from_ir_program(&spec)
+                    .map_err(|e| PyValueError::new_err(e.to_string()))?,
+            );
+        }
+        let tasks: Vec<NativeTaskSpec> =
+            serde_json::from_str(tasks_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let res = py
+            .detach(move || evaluate_batch_rayon(&compiled, &tasks, &lrs, max_steps_override, workers, use_simd))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        serde_json::to_string(&res).map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    })
+}
+
 #[pymodule]
 fn _amde_v7_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(runtime_info_json, m)?)?;
@@ -383,5 +581,7 @@ fn _amde_v7_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(behavioral_probe_json, m)?)?;
     m.add_function(wrap_pyfunction!(egraph_canonicalize_program_json, m)?)?;
     m.add_function(wrap_pyfunction!(egraph_canonicalize_batch_json, m)?)?;
+    m.add_function(wrap_pyfunction!(screen_candidates_batch_json, m)?)?;
+    m.add_function(wrap_pyfunction!(eval_programs_json_batch, m)?)?;
     Ok(())
 }

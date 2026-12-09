@@ -43,6 +43,8 @@ dependencies = [
  "amde_algir",
  "amde_egraph",
  "pyo3",
+ "rayon",
+ "serde",
  "serde_json",
 ]
 
