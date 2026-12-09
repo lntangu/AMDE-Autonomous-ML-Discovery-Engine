@@ -28,6 +28,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_disp.add_argument("--allow-f32-gpu", action="store_true")
     p_disp.add_argument("--json", action="store_true")
 
+    p_disc = sub.add_parser("discover", help="Run AMDE 7.0 autonomous optimizer discovery.")
+    p_disc.add_argument("--protocol", choices=["eval_budget", "compute_budget"], default="eval_budget")
+    p_disc.add_argument("--eval-budget", type=int, default=30)
+    p_disc.add_argument("--time-budget", type=float, default=None)
+    p_disc.add_argument("--seed", type=int, default=42)
+    p_disc.add_argument("--workers", type=int, default=4)
+    p_disc.add_argument("--with-validation", action="store_true")
+    p_disc.add_argument("--json", action="store_true")
+
     args = parser.parse_args(list(argv) if argv is not None else None)
     acr = AMDEComputeRuntime()
     if args.cmd == "info":
@@ -48,6 +57,42 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         print(json.dumps(dec.to_dict(), indent=2))
+        return 0
+    if args.cmd == "discover":
+        from amde.v6.benchmarks import build_discovery_tasks, build_validation_tasks
+        from .discovery import AMDEV7DiscoveryEngine, V7DiscoveryConfig
+
+        time_budget = args.time_budget
+        if args.protocol == "compute_budget" and time_budget is None:
+            time_budget = 2.0
+        cfg = V7DiscoveryConfig(
+            protocol=args.protocol,
+            eval_budget=args.eval_budget if args.protocol == "eval_budget" else max(args.eval_budget, 2000),
+            time_budget_s=time_budget,
+            seed=args.seed,
+            workers=args.workers,
+        )
+        engine = AMDEV7DiscoveryEngine(cfg)
+        val_tasks = build_validation_tasks() if args.with_validation else None
+        out = engine.discover(build_discovery_tasks(), validation_tasks=val_tasks)
+        summary = {
+            "method": out["method"],
+            "protocol": out["protocol"],
+            "native_rust_active": out["native_rust_active"],
+            "cuda_used": out["cuda_used"],
+            "evals_consumed": out["evals_consumed"],
+            "elapsed_s": out["elapsed_s"],
+            "evals_per_sec": out["evals_per_sec"],
+            "best_fitness": out["best_fitness"],
+            "best_stability_score": out["best_stability_score"],
+            "qd_coverage": out["qd_coverage"],
+            "scale_probe_rejections": out["scale_probe_rejections"],
+            "surrogate_screened": out["surrogate_screened"],
+            "asha_rung1_evals": out["asha_rung1_evals"],
+            "best_program_name": out["best_program"].name,
+            "validation_fitness": out["validation"]["validation_fitness"] if out["validation"] else None,
+        }
+        print(json.dumps(summary, indent=2) if args.json else summary)
         return 0
     return 1
 
