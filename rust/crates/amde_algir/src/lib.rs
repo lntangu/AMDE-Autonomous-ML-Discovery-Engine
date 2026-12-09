@@ -581,17 +581,17 @@ fn exec_slice(
             13 => {
                 // rms_norm
                 let u = read_vec_reg(ins.a_reg, dim, g, x, m, v, pg, px, scratch);
-                let acc = if simd {
+                let acc: f64 = if simd {
                     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
                     unsafe {
                         avx2_kernels::sum_sq(u)
                     }
                     #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
                     {
-                        u.iter().map(|v| v * v).sum()
+                        u.iter().map(|v| v * v).sum::<f64>()
                     }
                 } else {
-                    u.iter().map(|v| v * v).sum()
+                    u.iter().map(|v| v * v).sum::<f64>()
                 };
                 let val = check_val(((acc / dim as f64) + ALG_EPS).sqrt())?;
                 scalars[ins.out_reg] = val;
@@ -624,17 +624,17 @@ fn exec_slice(
                 // mean_dot
                 let a = read_vec_reg(ins.a_reg, dim, g, x, m, v, pg, px, scratch);
                 let b = read_vec_reg(ins.b_reg, dim, g, x, m, v, pg, px, scratch);
-                let acc = if simd {
+                let acc: f64 = if simd {
                     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
                     unsafe {
                         avx2_kernels::sum_dot(a, b)
                     }
                     #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
                     {
-                        a.iter().zip(b.iter()).map(|(x, y)| x * y).sum()
+                        a.iter().zip(b.iter()).map(|(x, y)| x * y).sum::<f64>()
                     }
                 } else {
-                    a.iter().zip(b.iter()).map(|(x, y)| x * y).sum()
+                    a.iter().zip(b.iter()).map(|(x, y)| x * y).sum::<f64>()
                 };
                 scalars[ins.out_reg] = check_val(acc / dim as f64)?;
                 continue;
@@ -954,17 +954,17 @@ pub fn step_vm_into(
     ws.ensure(dim, prog.n_regs);
 
     let simd = use_simd && dim >= 8 && cpu_simd_available();
-    let (sum_gg, sum_xx) = if simd {
+    let (sum_gg, sum_xx): (f64, f64) = if simd {
         #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
         unsafe {
             (avx2_kernels::sum_sq(g), avx2_kernels::sum_sq(x))
         }
         #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
         {
-            (g.iter().map(|z| z * z).sum(), x.iter().map(|z| z * z).sum())
+            (g.iter().map(|z| z * z).sum::<f64>(), x.iter().map(|z| z * z).sum::<f64>())
         }
     } else {
-        (g.iter().map(|z| z * z).sum(), x.iter().map(|z| z * z).sum())
+        (g.iter().map(|z| z * z).sum::<f64>(), x.iter().map(|z| z * z).sum::<f64>())
     };
     ws.scalars[REG_T] = t_val;
     ws.scalars[REG_LR] = lr;

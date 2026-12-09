@@ -46,12 +46,14 @@ jobs:
           echo "ZERO_CUDA_CRATES_VERIFIED"
 
       - name: Install Python test dependencies and maturin
+        shell: bash
         run: |
           python -m pip install --upgrade pip
           python -m pip install maturin numpy scipy scikit-learn pyyaml
           AMDE_DISABLE_NATIVE_BUILD=1 python -m pip install --no-deps -e .
 
       - name: Build platform-specific PyO3 abi3 native wheel
+        shell: bash
         run: |
           maturin build --release -m rust/crates/amde_py/Cargo.toml -i python -o dist_v7
           python -m pip install --force-reinstall --no-deps dist_v7/amde_v7_native-*.whl
