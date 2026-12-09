@@ -1,0 +1,66 @@
+name: AMDE V7 Rust & CUDA-Free ACR CI
+
+on:
+  push:
+    branches:
+      - "research/amde-v7-*"
+  pull_request:
+    branches:
+      - release-amde-automl
+
+jobs:
+  rust-and-wheels:
+    name: Rust ACR & Native Wheel (${{ matrix.os }}, py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust unit tests (amde_algir, amde_egraph, amde_acr)
+        run: cargo test --manifest-path rust/Cargo.toml -p amde_algir -p amde_egraph -p amde_acr
+
+      - name: Verify CPU-only build without GPU feature flag
+        run: cargo check --manifest-path rust/Cargo.toml -p amde_acr --no-default-features
+
+      - name: Enforce zero CUDA crates in Cargo dependency graph
+        shell: bash
+        run: |
+          if cargo tree --manifest-path rust/Cargo.toml | grep -iE "cudarc|cudnn|cublas|nvcc|nvrtc|rust-cuda"; then
+            echo "ERROR: Forbidden CUDA crate detected in Rust dependency tree"
+            exit 1
+          fi
+          echo "ZERO_CUDA_CRATES_VERIFIED"
+
+      - name: Install Python test dependencies and maturin
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install maturin numpy scipy scikit-learn pyyaml
+          AMDE_DISABLE_NATIVE_BUILD=1 python -m pip install --no-deps -e .
+
+      - name: Build platform-specific PyO3 abi3 native wheel
+        run: |
+          maturin build --release -m rust/crates/amde_py/Cargo.toml -i python -o dist_v7
+          python -m pip install --force-reinstall --no-deps dist_v7/amde_v7_native-*.whl
+
+      - name: Run AMDE V7 parity, ACR/CUDA-free, and discovery unit tests
+        run: |
+          python -m unittest tests.unit.test_v7_rust_parity tests.unit.test_v7_acr_and_cuda_free tests.unit.test_v7_discovery_and_packaging -v
+
+      - name: Verify V7 CLI info and zero CUDA runtime status
+        run: |
+          python -m amde.v7 info --json
+          python -m amde.v7 dispatch --dim 64 --steps 80 --json

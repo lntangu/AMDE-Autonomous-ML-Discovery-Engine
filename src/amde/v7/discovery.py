@@ -179,11 +179,13 @@ def compute_stability_score(eval_res: dict[str, Any], total_nodes: int) -> dict[
         lr_robustness = 1.0
 
     complexity_norm = min(1.0, max(0.0, (total_nodes - 3) / 45.0))
+    # MDL/Occam parsimony (-0.030 * complexity_norm) penalizes symbolic bloat (>30 nodes)
+    # that overfits small Discovery/Validation tasks without earning genuine robustness gains.
     stability_score = (
         0.65 * raw_fitness
         + 0.20 * worst_quartile
         + 0.15 * (raw_fitness * lr_robustness)
-        - 0.002 * complexity_norm
+        - 0.030 * complexity_norm
     )
     return {
         "raw_fitness": round(raw_fitness, 6),
@@ -527,6 +529,49 @@ def _propose_constant_perturbations(
     return variants
 
 
+def _select_pareto_diverse_top_k(
+    archive: BehavioralMAPElites,
+    fallback_prog: AlgIRProgram,
+    k: int = 5,
+) -> list[AlgIRProgram]:
+    """Select Pareto-diverse archive elites: overall best, best compact (Occam <= 18 nodes),
+    and highest-scoring elites from distinct behavioral niches (prevents 3 bloated clones)."""
+    entries = sorted(archive.entries(), key=lambda e: e.fitness, reverse=True)
+    if not entries:
+        return [fallback_prog]
+
+    chosen: list[AlgIRProgram] = []
+    seen_hashes: set[str] = set()
+    seen_niches: set[tuple[int, int, int, int]] = set()
+
+    def _add(entry: Any) -> None:
+        h = entry.egraph_hash
+        if h not in seen_hashes:
+            seen_hashes.add(h)
+            seen_niches.add(entry.niche)
+            chosen.append(entry.program)
+
+    # 1. Overall top stability-regularized elite
+    _add(entries[0])
+
+    # 2. Best compact elite (Occam's Razor Pareto knee: <= 18 total nodes)
+    compact = [e for e in entries if e.program.total_nodes() <= 18 and e.egraph_hash not in seen_hashes]
+    if compact:
+        _add(compact[0])
+
+    # 3. Remaining slots prioritize distinct behavioral niches before same-niche runners-up
+    for e in entries:
+        if len(chosen) >= k:
+            break
+        if e.niche not in seen_niches:
+            _add(e)
+    for e in entries:
+        if len(chosen) >= k:
+            break
+        _add(e)
+    return chosen
+
+
 def _extract_task_vector(eval_res: dict[str, Any], task_ids: Sequence[str]) -> list[float]:
     per_task = eval_res.get("per_task", {})
     return [float(per_task.get(tid, {}).get("score", 0.0)) for tid in task_ids]
@@ -632,17 +677,7 @@ class AMDEV7DiscoveryEngine:
         best_program: AlgIRProgram,
         validation_tasks: Sequence[OptimizationTask],
     ) -> dict[str, Any]:
-        top_entries = archive.top_k(self.config.validation_top_k)
-        cands: list[AlgIRProgram] = []
-        seen: set[str] = set()
-        for e in top_entries:
-            h = e.egraph_hash
-            if h not in seen:
-                seen.add(h)
-                cands.append(e.program)
-        if best_program.structural_hash() not in seen and best_program not in cands:
-            cands.append(best_program)
-        cands = cands[: max(1, self.config.validation_top_k)]
+        cands = _select_pareto_diverse_top_k(archive, best_program, k=max(1, self.config.validation_top_k))
 
         val_results = native_eval_batch(
             cands,
@@ -811,10 +846,15 @@ class AMDEV7DiscoveryEngine:
         # Phase A: Zero-prior Farthest-Point Diverse Initialization (ONE fused Rust Rayon screen!)
         if cfg.protocol == "compute_budget":
             init_target = min(cfg.batch_size, cfg.eval_budget)
+            if not NATIVE_AVAILABLE and cfg.time_budget_s is not None:
+                # In slower pure-Python fallback, scale init batch to respect tight wall-clock budgets
+                init_target = min(init_target, max(1, int(cfg.time_budget_s * 3)))
         else:
             init_target = min(max(10, cfg.eval_budget // 6), 16, cfg.eval_budget)
 
         raw_pool_size = max(init_target * 3, cfg.init_screen_pool) if cfg.use_diverse_init else init_target * 2
+        if not NATIVE_AVAILABLE and cfg.time_budget_s is not None:
+            raw_pool_size = min(raw_pool_size, max(4, init_target * 3))
         raw_init = self._generate_raw_batch(
             raw_pool_size,
             rng,
@@ -849,25 +889,30 @@ class AMDEV7DiscoveryEngine:
             seen_behavioral_hashes.add(str(s["behavioral_hash"]))
 
         if selected_init:
-            if cfg.protocol == "compute_budget":
-                init_results = native_eval_programs_json_batch(
-                    [s["canonical_json"] for s in selected_init],
-                    tasks,
-                    lr_grid=cfg.lr_grid,
-                    workers=cfg.workers,
-                    use_simd=cfg.use_simd,
-                )
+            if cfg.protocol == "compute_budget" and not NATIVE_AVAILABLE and cfg.time_budget_s is not None:
+                for s in selected_init:
+                    if evals_consumed > 0 and (time.monotonic() - t0) >= cfg.time_budget_s:
+                        break
+                    res = native_eval_programs_json_batch(
+                        [s["canonical_json"]],
+                        tasks,
+                        lr_grid=cfg.lr_grid,
+                        workers=1,
+                        use_simd=cfg.use_simd,
+                    )[0]
+                    evals_consumed += 1
+                    _record_eval(s, res, "init_random", ())
             else:
                 init_results = native_eval_programs_json_batch(
                     [s["canonical_json"] for s in selected_init],
                     tasks,
                     lr_grid=cfg.lr_grid,
-                    workers=1,  # Deterministic sequential execution in eval_budget mode
+                    workers=cfg.workers if cfg.protocol == "compute_budget" else 1,
                     use_simd=cfg.use_simd,
                 )
-            for s, res in zip(selected_init, init_results):
-                evals_consumed += 1
-                _record_eval(s, res, "init_random", ())
+                for s, res in zip(selected_init, init_results):
+                    evals_consumed += 1
+                    _record_eval(s, res, "init_random", ())
 
         # Fallback if initialization yielded nothing
         if best_program is None or best_eval is None:
@@ -1209,7 +1254,7 @@ class AMDEV7DiscoveryEngine:
             "qd_score": archive.qd_score,
             "elapsed_s": round(elapsed, 4),
             "evals_per_sec": round(evals_consumed / max(1e-6, elapsed), 3),
-            "top_programs": [e.program for e in archive.top_k(5)] or [selected_program],
+            "top_programs": _select_pareto_diverse_top_k(archive, selected_program, k=5),
             "trajectory": trajectory,
             "validation": validation_report,
             "sealed_ood": ood_report,
