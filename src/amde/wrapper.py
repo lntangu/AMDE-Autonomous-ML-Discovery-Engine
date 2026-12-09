@@ -557,7 +557,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             )
 
         # Phase 1: Initialization
-        phase_t0 = time.monotonic()
+        phase_t0 = fit_start_t
         if hasattr(X, "columns"):
             self.feature_names_in_ = np.array(X.columns, dtype=object)
 
@@ -582,10 +582,11 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             hard_deadline = fit_start_t + total_budget_s
             search_timeout = max(0.5, effective_budget * 0.70)
             search_deadline = fit_start_t + search_timeout
-        init_duration = time.monotonic() - phase_t0
+        phase_t1 = time.monotonic()
+        init_duration = phase_t1 - phase_t0
 
         # Phase 2: Data Preparation (Duplicate-Aware Zero-Crossover Partitioning)
-        phase_t0 = time.monotonic()
+        phase_t0 = phase_t1
         if 0.0 < self.holdout_size < 0.5:
             X_dev_raw, X_test_raw, y_dev, y_test_enc = _safe_train_test_split(
                 X, y_arr, test_size=self.holdout_size, random_state=effective_seed
@@ -609,10 +610,11 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             X_val_raw = np.asarray(X_dev_raw)[val_idx]
         y_train = y_dev[train_idx]
         y_val = y_dev[val_idx]
-        data_prep_duration = time.monotonic() - phase_t0
+        phase_t1 = time.monotonic()
+        data_prep_duration = phase_t1 - phase_t0
 
         # Phase 3: Preprocessing (Fitted STRICTLY on X_train_raw with y_train for OOF target encoding)
-        phase_t0 = time.monotonic()
+        phase_t0 = phase_t1
         self.preprocessor_ = TabularPreprocessor()
         X_train = self.preprocessor_.fit_transform(X_train_raw, y=y_train)
         self.categorical_columns_ = self.preprocessor_.categorical_columns_
@@ -627,10 +629,11 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         else:
             X_dev = self.preprocessor_.transform(X_dev_raw)
         self.n_features_in_ = X_train.shape[1]
-        preprocessing_duration = time.monotonic() - phase_t0
+        phase_t1 = time.monotonic()
+        preprocessing_duration = phase_t1 - phase_t0
 
         # Phase 4: Hyperparameter Search (Progressive Stratified Multi-Stage on Large N)
-        phase_t0 = time.monotonic()
+        phase_t0 = phase_t1
         ledger_p = Path(self.ledger_path) if self.ledger_path else None
         self.engine_ = AMDE4Engine(
             n_features=self.n_features_in_,
@@ -776,7 +779,6 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                 self.engine_.incumbent_candidate = s2_best_cand
                 self.engine_.incumbent_score = s2_best_score
 
-        search_duration = time.monotonic() - phase_t0
         self.search_duration_ = time.perf_counter() - t0
 
         self.pareto_frontier_ = self.engine_.pareto_archive.frontier
@@ -807,7 +809,9 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.stacking_models_count_ = 1
 
         # Phase 5: Ensemble Stacking (OOF for N <= 30k, fast full-dev blend for large N)
-        phase_t0 = time.monotonic()
+        phase_t1 = time.monotonic()
+        search_duration = phase_t1 - phase_t0
+        phase_t0 = phase_t1
         finalization_margin = 1.0 if total_budget_s >= 10.0 else 0.35
         remaining_for_stacking = hard_deadline - time.monotonic()
         fit_build_errors: list[dict[str, Any]] = []
@@ -995,10 +999,11 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                                 print(f"[AMDEClassifier] Dynamic Stacking Ensemble active with {len(final_pipes)} models: {fams}")
                 except Exception as stack_exc:
                     logger.warning("Stacking fitting failed (%s), falling back to incumbent.", stack_exc)
-        stacking_duration = time.monotonic() - phase_t0
+        phase_t1 = time.monotonic()
+        stacking_duration = phase_t1 - phase_t0
 
         # Phase 6: Model Fitting (Incumbent fallback if stacking was not active)
-        phase_t0 = time.monotonic()
+        phase_t0 = phase_t1
         if not self.is_stacking_active_:
             incumbent_pipe = getattr(self, "_prefitted_incumbent_pipe", None)
             if hasattr(self, "_prefitted_incumbent_pipe"):
@@ -1031,22 +1036,24 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             self.best_estimator_ = incumbent_pipe
             if self.verbose > 0:
                 print(f"[AMDEClassifier] Discovered best model: {self.incumbent_candidate_.genome.get('model', {}).get('family')} (Val Score: {self.best_val_score_:.4f})")
-        model_fitting_duration = time.monotonic() - phase_t0
+        phase_t1 = time.monotonic()
+        model_fitting_duration = phase_t1 - phase_t0
 
-        # Phase 7: Finalization
-        phase_t0 = time.monotonic()
+        # Phase 7: Finalization (sample fit_end_t AFTER engine_.close() so total matches sum of all phases)
+        phase_t0 = phase_t1
         self.is_fitted_ = True
-        self.total_fit_duration_ = time.monotonic() - fit_start_t
-        self.budget_respected_ = bool(
-            self.total_fit_duration_ <= max(total_budget_s * 1.15, total_budget_s + 2.0)
-            and (self.external_deadline_s is None or time.monotonic() <= self.external_deadline_s + 0.5)
-        )
         self.finalization_completed_ = True
         self.failure_summary_ = self.engine_.get_failure_summary()
         if fit_build_errors:
             self.failure_summary_["pipeline_build_failures"] = fit_build_errors
         self.engine_.close()
-        finalization_duration = time.monotonic() - phase_t0
+        fit_end_t = time.monotonic()
+        finalization_duration = fit_end_t - phase_t0
+        self.total_fit_duration_ = fit_end_t - fit_start_t
+        self.budget_respected_ = bool(
+            self.total_fit_duration_ <= max(total_budget_s * 1.15, total_budget_s + 2.0)
+            and (self.external_deadline_s is None or fit_end_t <= self.external_deadline_s + 0.5)
+        )
 
         timed_out_count = sum(1 for f in self.engine_.failure_history if f.get("status") == "timeout")
         failed_count = len(self.engine_.failure_history) + len(fit_build_errors)
