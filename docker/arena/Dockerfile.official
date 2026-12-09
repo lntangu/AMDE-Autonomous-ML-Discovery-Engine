@@ -1,0 +1,42 @@
+FROM python:3.11-slim-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    HOME=/tmp/amde_home \
+    XDG_CACHE_HOME=/tmp/amde_cache \
+    MPLCONFIGDIR=/tmp/amde_mpl \
+    JOBLIB_TEMP_FOLDER=/tmp/amde_joblib \
+    TMPDIR=/tmp
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -g 10001 arena \
+    && useradd -u 10001 -g 10001 -m -s /usr/sbin/nologin arena
+
+RUN python -m pip install --no-cache-dir \
+    "numpy>=1.26,<2.4" \
+    "scipy>=1.11,<1.16" \
+    "pandas>=2.1,<2.4" \
+    "scikit-learn>=1.4,<1.7" \
+    "pyyaml>=6.0" \
+    "psutil>=5.9" \
+    "lightgbm>=4.0,<4.8" \
+    "catboost>=1.2,<1.3" \
+    "xgboost-cpu>=2.1.1,<3.4" \
+    "flaml>=2.3" \
+    "autogluon.tabular[lightgbm,catboost,xgboost]>=1.4" \
+    "optuna>=3.6" \
+    "openml>=0.14"
+
+COPY pyproject.toml README.md /opt/amde/
+COPY src /opt/amde/src
+RUN python -m pip install --no-cache-dir --no-deps /opt/amde
+
+USER 10001:10001
+WORKDIR /workspace

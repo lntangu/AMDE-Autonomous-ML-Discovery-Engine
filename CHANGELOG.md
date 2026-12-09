@@ -1,3 +1,25 @@
+## [Unreleased] — V6 Engineering, Arena V2/V2.1 & Launch Preparation
+
+### Engineering & Onboarding
+- **Fast Startup & Non-Blocking Hardware Probe (`src/amde/__init__.py`, `src/amde/hardware/profile.py`):** Added PEP 562 lazy root attribute resolution (`>30x` faster cold `import amde`) and process-cached `nvidia-smi` fast-path GPU probing (`>20x` faster cold `HardwareProfile.detect()`), eliminating unnecessary `4.15s` Windows / `2.83s` Linux cold `torch` imports during short CPU fits.
+- **Release Workflow Fix (`.github/workflows/publish-pypi.yml`):** Added `[arena]` (`PyYAML`) extra to PyPI release workflow test installation so Arena unit suites pass during tagged releases.
+- **Budget & Regression Fixes (`src/amde/wrapper.py`, `tests/unit/test_v5_1_1_ci_repair.py`):** Telescoping phase boundaries in `AMDEClassifier.fit()` including `engine_.close()` finalization, plus zero-convergence-warning conditioning in controlled stacking activation tests.
+- **Documentation & Quickstart:** Added unified 10-second `examples/quickstart.py`, `docs/GETTING_STARTED.md`, `docs/GETTING_STARTED_VI.md`, `docs/ARCHITECTURE.md`, `docs/FAQ.md`, `CONTRIBUTING.md`, updated `docs/INSTALLATION.md` / `docs/USER_GUIDE.md` / `README.md`, and audit reports under `docs/launch/`.
+
+### Championship Arena (`amde-arena`, Protocol 1.0.0)
+- Implemented 3 separated championships (AutoML, Discovery, Novelty & Generalization) with CLI entrypoint `amde-arena`, offline hardened container runner specification, YAML/JSON submission validator, and static leaderboard export.
+- Executed official offline Docker qualification V1 (`48036091355`), forensic V2 repair (`48052375157` — strict category separation, task-clustered Holm statistics, stateful continuous compute execution, fresh unseen referee OOD suite), and V2.1 Novelty verification-semantics erratum (`48059725331`), preserving all V1/V2/V2.1 bundles immutably under `results/arena/official/`.
+
+## 6.0.0b1 — 2026-12-07 (Public Beta / TestPyPI `testpypi-v6.0.0b1`)
+
+- **SE-QDM Symbolic Method Discovery (`amde.v6`, `amde-v6`):** Added typed stateful `AlgIR` DSL, congruence-closure `EGraph`, 3-trajectory `BehavioralProbe`, 4D `BehavioralMAPElites`, wake-sleep `MotifLibrary`, `ControlledMetaDiscovery` rollback gate, portable C99 kernel compilation, and adaptive hardware planner (`src/amde/v6/hardware.py`, `planner.py`).
+- **Cloudflare Pages Static PWA (`web/`):** Added zero-cost static PWA for Campaign 2 results, safe explorer, and Arena standings.
+
+## 5.0.0 – 5.1.x — 2026-11-08 to 2026-11-22 (Stable Tabular AutoML & Windows Hardening)
+
+- **AMDE v5 Super Learner:** Added `AMDEClassifier`, `DynamicStackingEnsemble` (Top-K diverse Pareto candidates + L2 meta-learner), duplicate-aware train/val split, LightGBM/XGBoost/CatBoost integration, and published `amde-automl==5.0.0` and `5.0.1` on PyPI.
+- **v5.1.1 Reliability Recovery:** Hardened `amde2.py` Windows Task Scheduler `/Query` + `/Run`, startup timeout guardian cleanup, and cross-platform CI across Python 3.10–3.14.
+
 ## 4.0.2 — 2026-11-04
 
 ### Core Library Correctness & Hardening (P0 Closure)

@@ -1,0 +1,9 @@
+completion_rate,elo_secondary,entrant_id,failures,mean_rank,median_rank,n_units,pairwise_win_rate,pairwise_wlt,total_runs
+1.0,1580.7,mlp_sklearn_model,0,2.7,2.5,5,0.7571,"[26, 8, 1]",10
+1.0,1586.9,lightgbm_model,0,3.0,3.0,5,0.7143,"[25, 10, 0]",10
+1.0,1571.8,hist_gbdt_model,0,3.4,4.0,5,0.6571,"[23, 12, 0]",10
+1.0,1569.7,catboost_model,0,3.6,3.0,5,0.6286,"[22, 13, 0]",10
+1.0,1487.1,xgboost_model,0,4.6,4.0,5,0.4857,"[17, 18, 0]",10
+1.0,1494.5,random_forest_model,0,4.7,5.0,5,0.4714,"[16, 18, 1]",10
+0.8,1372.9,amde_v5_classifier,2,6.4,7.0,5,0.2286,"[8, 27, 0]",10
+1.0,1336.4,flaml_automl,0,7.6,8.0,5,0.0571,"[2, 33, 0]",10

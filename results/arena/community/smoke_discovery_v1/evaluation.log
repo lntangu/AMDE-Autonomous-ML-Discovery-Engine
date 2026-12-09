@@ -1,0 +1,14 @@
+[2026-12-08T06:35:08.950215+00:00] AMDE Championship Arena — Discovery Championship start (run_id=smoke_discovery_v1)
+suite=smoke search_budget=6 seeds=[11, 23]
+seed=11 entrant=amde_v6_full status=ok val=0.771954 sealed_ood=0.832715 time=0.7803s
+seed=11 entrant=amde_v6_no_motifs status=ok val=0.771954 sealed_ood=0.832715 time=0.7042s
+seed=11 entrant=regularized_evolution_discovery status=ok val=0.771954 sealed_ood=0.832715 time=0.887s
+seed=11 entrant=standard_gp_discovery status=ok val=0.771954 sealed_ood=0.832715 time=0.9496s
+seed=11 entrant=random_search_discovery status=ok val=0.771954 sealed_ood=0.832715 time=0.8766s
+seed=11 entrant=optuna_tpe_discovery status=ok val=0.690678 sealed_ood=0.747259 time=0.9415s
+seed=23 entrant=amde_v6_full status=ok val=0.350037 sealed_ood=0.829512 time=0.838s
+seed=23 entrant=amde_v6_no_motifs status=ok val=0.350037 sealed_ood=0.829512 time=0.7971s
+seed=23 entrant=regularized_evolution_discovery status=ok val=0.350037 sealed_ood=0.829512 time=0.8833s
+seed=23 entrant=standard_gp_discovery status=ok val=0.350037 sealed_ood=0.829512 time=1.0452s
+seed=23 entrant=random_search_discovery status=ok val=0.350037 sealed_ood=0.829512 time=0.9446s
+seed=23 entrant=optuna_tpe_discovery status=ok val=0.65698 sealed_ood=0.53328 time=0.8693s

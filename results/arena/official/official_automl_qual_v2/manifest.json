@@ -1,0 +1,63 @@
+{
+  "artifact_checksums": {
+    "evaluation.log": "008afa9b7ca75c8e2826c1dad5b9a8fb2badb0a5a0c66f554b0440c21e3c5afb",
+    "hardware.json": "952a0ba90d30e44bfb7534bf0cf349197f088b4ef49f1ea1cf404073385ab15c",
+    "results.csv": "1e828de13179bfe2ad52050a3479ab3282a3a6eac074aaca0720fb7fc13fc9b7",
+    "results.json": "7cd36eb861656fa0ff28181adcb4b8a791770fd2ee2f2a096c285cad23dc4b9f"
+  },
+  "budget_protocol": "compute_budget",
+  "championship": "automl",
+  "dependency_versions": {
+    "amde-automl": "6.0.0b1",
+    "autogluon.tabular": "1.6.3",
+    "catboost": "1.2.10",
+    "flaml": "2.8.0",
+    "lightgbm": "4.7.0",
+    "numpy": "2.3.5",
+    "openml": "0.15.1",
+    "optuna": "5.1.0",
+    "pandas": "2.3.3",
+    "psutil": "7.2.2",
+    "python": "3.11.18",
+    "pyyaml": "6.0.4",
+    "scikit-learn": "1.6.1",
+    "scipy": "1.15.3",
+    "tabpfn": "NOT_INSTALLED",
+    "torch": "NOT_INSTALLED",
+    "tpot": "NOT_INSTALLED",
+    "xgboost": "3.2.0"
+  },
+  "entrants": [
+    "amde_v5_classifier",
+    "autogluon_tabular",
+    "catboost_model",
+    "extra_trees_model",
+    "flaml_automl",
+    "hist_gbdt_model",
+    "lightgbm_model",
+    "mlp_sklearn_model",
+    "random_forest_model",
+    "xgboost_model"
+  ],
+  "hardware_track": "cpu_only",
+  "merged_shards": [
+    "shard_seed_11",
+    "shard_seed_23",
+    "shard_seed_37",
+    "shard_seed_53",
+    "shard_seed_71"
+  ],
+  "officiality": "OFFICIAL_SANDBOXED",
+  "protocol_version": "1.0.0",
+  "result_hash": "9eaa1cda9c40a31f55ca8e3dcce8e553ce8d523984e61f9634f6e9d8db19dbd6",
+  "run_id": "official_automl_qual_v2",
+  "seeds": [
+    11,
+    23,
+    37,
+    53,
+    71
+  ],
+  "suite": "staged",
+  "track_scope": "all"
+}

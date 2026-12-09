@@ -39,12 +39,17 @@ def main() -> int:
                 "/manifest.webmanifest",
                 "/sw.js",
                 "/robots.txt",
+                "/sitemap.xml",
                 "/404.html",
                 "/_headers",
                 "/icons/icon.svg",
                 "/icons/icon-192.png",
                 "/icons/icon-512.png",
+                "/assets/architecture.svg",
+                "/assets/og-card.png",
                 "/data/research_results.json",
+                "/data/arena_leaderboard.json",
+                "/data/demo_runs.json",
             ]
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             fetched: dict[str, bytes] = {}
@@ -65,10 +70,21 @@ def main() -> int:
                 fetched["/data/research_results.json"].decode("utf-8"),
                 parse_constant=_reject_nonfinite_json,
             )
+            arena_data = json.loads(
+                fetched["/data/arena_leaderboard.json"].decode("utf-8"),
+                parse_constant=_reject_nonfinite_json,
+            )
+            demo_data = json.loads(
+                fetched["/data/demo_runs.json"].decode("utf-8"),
+                parse_constant=_reject_nonfinite_json,
+            )
 
-            # Verify PNG signatures
+            # Verify PNG and SVG signatures
             assert fetched["/icons/icon-192.png"][:8] == b"\x89PNG\r\n\x1a\n"
             assert fetched["/icons/icon-512.png"][:8] == b"\x89PNG\r\n\x1a\n"
+            assert fetched["/assets/og-card.png"][:8] == b"\x89PNG\r\n\x1a\n"
+            assert "<svg" in fetched["/assets/architecture.svg"].decode("utf-8")
+            assert demo_data["execution_disclosure"] == "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON"
 
             # Verify manifest fields
             assert manifest["display"] == "standalone"
@@ -89,7 +105,14 @@ def main() -> int:
                 'id="overview"',
                 'id="dashboard"',
                 'id="experiments"',
+                'id="arena"',
+                'id="arena-official-automl-iid-tbody"',
+                'id="arena-official-discovery-tbody"',
+                'id="arena-official-novelty-tbody"',
+                'id="arena-v1-historical-tbody"',
                 'id="sample-explorer"',
+                'id="architecture"',
+                'id="docs"',
                 'id="install"',
                 'id="devices"',
                 'id="limitations"',
@@ -117,6 +140,18 @@ def main() -> int:
             assert len(data["experiment2"]["baselines_ood"]) == 9
             assert data["experiment3"]["meta_gate_status"] == "REJECTED_ROLLBACK"
             assert data["data_provenance"]["ledger_verified"] is True
+            for champ in ("automl", "discovery", "novelty"):
+                sec = arena_data["official_championships"][champ]
+                if sec["official_run_count"] == 0:
+                    assert sec["status"] == "NO OFFICIAL CHAMPIONSHIP RESULTS YET", (champ, sec["status"])
+                else:
+                    assert sec["status"] == "OFFICIAL_SANDBOXED_VERIFIED", (champ, sec["status"])
+                    assert sec.get("verdict") in (
+                        "VERIFIED_WINNER",
+                        "VERIFIED_TIE",
+                        "INCONCLUSIVE",
+                        "INCOMPLETE",
+                    ), (champ, sec.get("verdict"))
 
             print(
                 f"WEB_PWA_VERIFY PASS: {len(routes)} routes HTTP 200, "

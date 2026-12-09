@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "suite_id": "smoke",
+  "officiality": "SMOKE_NON_OFFICIAL",
+  "datasets": [
+    {"dataset_id": "smoke_iid_binary", "task_type": "binary", "track_scope": "iid", "split_kind": "iid"},
+    {"dataset_id": "smoke_iid_multiclass", "task_type": "multiclass", "track_scope": "iid", "split_kind": "iid"},
+    {"dataset_id": "smoke_iid_regression", "task_type": "regression", "track_scope": "iid", "split_kind": "iid"},
+    {"dataset_id": "smoke_beyond_grouped_binary", "task_type": "binary", "track_scope": "beyond_iid", "split_kind": "grouped"},
+    {"dataset_id": "smoke_beyond_temporal_binary", "task_type": "binary", "track_scope": "beyond_iid", "split_kind": "temporal"}
+  ]
+}

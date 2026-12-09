@@ -2,9 +2,11 @@
 
 import time
 import unittest
+from unittest.mock import patch
 import numpy as np
 from sklearn.datasets import load_iris
 
+from amde.engine import AMDE4Engine
 from amde.wrapper import AMDEClassifier
 
 
@@ -55,9 +57,9 @@ class TestBudgetAccounting(unittest.TestCase):
             self.assertIn(p, phases, f"Missing phase in budget_ledger_['phases']: {p}")
             self.assertGreaterEqual(phases[p], 0.0)
 
-        # Check that sum of phases is close to total wallclock duration
+        # Telescoping phase boundaries ensure sum(phases) == total_wallclock_duration_s within 4-decimal rounding
         phase_sum = sum(phases.values())
-        self.assertAlmostEqual(phase_sum, ledger["total_wallclock_duration_s"], delta=0.5)
+        self.assertAlmostEqual(phase_sum, ledger["total_wallclock_duration_s"], delta=0.005)
 
     def test_validation_split_info_attached(self):
         clf = AMDEClassifier(time_budget=4, max_evaluations=2, seed=42)
@@ -123,6 +125,51 @@ class TestBudgetAccounting(unittest.TestCase):
         self.assertTrue(clf.is_fitted_)
         self.assertTrue(clf.budget_respected_)
         self.assertLess(elapsed, 6.0, f"Execution overran budget: {elapsed}s > 6.0s")
+
+    def test_slow_finalization_close_is_included_in_total_wallclock(self):
+        """Regression test for Windows EventLedger flush/cleanup latency during Phase 7 finalization."""
+        orig_close = AMDE4Engine.close
+
+        def slow_close(engine_self):
+            time.sleep(0.65)
+            return orig_close(engine_self)
+
+        with patch.object(AMDE4Engine, "close", slow_close):
+            clf = AMDEClassifier(time_budget=5, max_evaluations=2, seed=42)
+            clf.fit(self.X, self.y)
+
+        ledger = clf.budget_ledger_
+        phase_sum = sum(ledger["phases"].values())
+        self.assertGreaterEqual(ledger["phases"]["finalization"], 0.6)
+        self.assertGreaterEqual(ledger["total_wallclock_duration_s"], ledger["phases"]["finalization"])
+        self.assertGreaterEqual(clf.total_fit_duration_, ledger["phases"]["finalization"])
+        self.assertAlmostEqual(phase_sum, ledger["total_wallclock_duration_s"], delta=0.005)
+
+    def test_deterministic_injected_clock_exact_phase_partition(self):
+        """Deterministic clock verifies telescoping partition across phases and engine_.close() without wallclock jitter."""
+        clock_state = {"now": 1000.0}
+        orig_close = AMDE4Engine.close
+
+        def fake_monotonic():
+            clock_state["now"] += 0.025
+            return clock_state["now"]
+
+        def jumping_close(engine_self):
+            clock_state["now"] += 1.25
+            return orig_close(engine_self)
+
+        with patch("amde.wrapper.time.monotonic", side_effect=fake_monotonic):
+            with patch.object(AMDE4Engine, "close", jumping_close):
+                clf = AMDEClassifier(time_budget=10, max_evaluations=2, seed=42)
+                clf.fit(self.X, self.y)
+
+        ledger = clf.budget_ledger_
+        phases = ledger["phases"]
+        for name, dur in phases.items():
+            self.assertGreaterEqual(dur, 0.0, f"Phase {name} should be non-negative")
+        self.assertGreaterEqual(phases["finalization"], 1.25)
+        self.assertGreaterEqual(ledger["total_wallclock_duration_s"], phases["finalization"])
+        self.assertAlmostEqual(sum(phases.values()), ledger["total_wallclock_duration_s"], delta=0.001)
 
 
 if __name__ == "__main__":

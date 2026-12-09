@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0.0",
+  "title": "Single-Host Windows P2000 Hardware Crossover Reference Fixture",
+  "classification": "USER_SUPPLIED_LOCAL_REFERENCE_SINGLE_HOST",
+  "host_profile": {
+    "os": "Windows",
+    "python": "3.14.7",
+    "cpu": "Intel Core i7-8850H (6C/12T)",
+    "ram_gb": 32,
+    "gpu": "NVIDIA Quadro P2000 (4 GB VRAM, CC 6.1)",
+    "torch": "2.14.1+cu126",
+    "adam_max_abs_err_c_vs_cuda": 4.44e-16
+  },
+  "rows": [
+    {"dim": 65536, "numpy_ms": 5.0, "native_c_ms": 3.767, "cuda_ms": 7.694, "native_c_over_cuda": 0.49},
+    {"dim": 98304, "numpy_ms": 6.191, "native_c_ms": 5.897, "cuda_ms": 8.183, "native_c_over_cuda": 0.721},
+    {"dim": 131072, "numpy_ms": 14.019, "native_c_ms": 8.782, "cuda_ms": 10.537, "native_c_over_cuda": 0.833},
+    {"dim": 196608, "numpy_ms": 18.74, "native_c_ms": 13.499, "cuda_ms": 12.802, "native_c_over_cuda": 1.054},
+    {"dim": 262144, "numpy_ms": 23.12, "native_c_ms": 16.751, "cuda_ms": 16.458, "native_c_over_cuda": 1.018},
+    {"dim": 524288, "numpy_ms": 42.592, "native_c_ms": 32.884, "cuda_ms": 23.801, "native_c_over_cuda": 1.382},
+    {"dim": 1048576, "numpy_ms": 96.205, "native_c_ms": 72.937, "cuda_ms": 48.361, "native_c_over_cuda": 1.508}
+  ]
+}

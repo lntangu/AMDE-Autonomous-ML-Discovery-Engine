@@ -1,64 +1,105 @@
-# AMDE 4.0 — INSTALLATION & DEPENDENCY GUIDE
-**Distribution Version:** 4.0.2  
-**Python Compatibility:** Python 3.10, 3.11, 3.12, 3.13, 3.14  
+# AMDE Installation & Environment Guide
+
+**Supported Python Versions:** `3.10`, `3.11`, `3.12`, `3.13`, `3.14`  
+**Supported Platforms:** Ubuntu Linux (`22.04+`), WSL2 Linux, Windows (`10`, `11`, `Server 2022`), macOS (pure-Python/scientific wheels; not benchmarked on physical macOS hardware in CI)
 
 ---
 
-## 1. Prerequisites
+## 1. Quick Installation (Clean Environment Recommended)
 
-AMDE 4.0 requires standard scientific Python libraries:
-- `python >= 3.10`
-- `numpy >= 1.24`
-- `scipy >= 1.10`
-- `scikit-learn >= 1.3`
-- `psutil >= 5.9`
+Always use a dedicated virtual environment so AMDE's gradient-boosting and scikit-learn dependencies do not conflict with system packages.
+
+### Linux / macOS
+
+```bash
+python3 -m venv amde_env
+source amde_env/bin/activate
+python -m pip install --upgrade pip
+pip install amde-automl
+```
+
+### Windows (PowerShell)
+
+```powershell
+python -m venv amde_env
+.\amde_env\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install amde-automl
+```
+
+> **Core Dependencies Installed Automatically:** `numpy`, `scipy`, `scikit-learn`, `lightgbm`, `xgboost`, `catboost`, `pandas`, `matplotlib`, `psutil`. Zero JVM or external API keys required.
 
 ---
 
-## 2. Standard Installation
+## 2. Optional Extras
 
-### 2.1 From Pre-Built Wheel (Recommended)
-Download `amde-4.0.2-py3-none-any.whl` from the GitHub Release assets:
+Choose only the extras you need:
+
+| Extra | Packages Added | Use Case |
+|---|---|---|
+| `[arena]` | `pyyaml`, `psutil`, `numpy`, `scipy`, `scikit-learn` | YAML validation & `amde-arena` CLI core |
+| `[arena-automl]` | `flaml`, `openml`, `lightgbm`, `xgboost`, `catboost`, `pandas`, `pyyaml` | Running AutoML Arena comparisons |
+| `[arena-discovery]` | `optuna`, `numpy`, `scipy`, `pyyaml` | Running Optuna TPE discovery baseline |
+| `[v6-torch]` | `torch>=2.1` + NumPy/SciPy | Optional PyTorch MLP independent verifier in `amde.v6` |
+| `[openml]` | `openml`, `pyarrow` | Fetching OpenML tabular tasks |
+| `[all]` | `openml`, `pyarrow`, `optuna`, `flaml`, `xgboost`, `catboost`, `matplotlib`, `pandas`, `pyyaml` | Full local workbench |
+| `[dev]` | `pytest`, `psutil`, `ruff`, `coverage`, `build`, `nbformat` | Running tests and building distributions |
+
+Example:
+
 ```bash
-pip install amde-4.0.2-py3-none-any.whl
+pip install "amde-automl[arena]"
 ```
 
-### 2.2 From Source Distribution
-```bash
-pip install amde-4.0.2.tar.gz
-```
+---
 
-### 2.3 From Cloned Source Repository
+## 3. Source / Editable Installation (Current Repository)
+
+To run directly from this repository (including the latest unreleased changes, quickstart, and test suite):
+
 ```bash
 git clone https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git
 cd AMDE-Autonomous-ML-Discovery-Engine
-pip install .
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev,arena]"
 ```
 
 ---
 
-## 3. Verifying Installation
+## 4. Verify Your Installation
 
-Verify that AMDE 4.0.2 is correctly installed:
 ```bash
-python3 -c "import amde; print('AMDE Version:', amde.__version__)"
-# Output: AMDE Version: 4.0.2
+python -c "import amde; print('AMDE version:', amde.__version__)"
+python examples/quickstart.py
 ```
 
-Run the built-in smoke verification:
+And check CLI entrypoints:
+
 ```bash
-python3 -c "
-import amde
-from amde import AMDE4Engine
-from pathlib import Path
-import numpy as np
-
-X = np.random.randn(50, 4)
-y = (X[:, 0] > 0).astype(int)
-
-engine = AMDE4Engine(n_features=4, seed=42)
-res = engine.search(X[:30], y[:30], X[30:], y[30:], dataset_name='verify', budget=3)
-print('Incumbent Accuracy:', res['incumbent_score'])
-print('Pareto Frontier Size:', res['pareto_size'])
-"
+amde-v6 --version
+amde-arena --version
 ```
+
+---
+
+## 5. Upgrade & Rollback
+
+Upgrade to the latest PyPI release:
+
+```bash
+pip install --upgrade amde-automl
+```
+
+Pin or roll back to the previous PyPI stable release (`5.0.1`) at any time:
+
+```bash
+pip install --force-reinstall "amde-automl==5.0.1"
+```
+
+---
+
+## 6. Known Platform Notes
+
+- **PyTorch CPU vs CUDA:** `amde.hardware.profile.HardwareProfile.detect()` probes GPU metadata cleanly via `nvidia-smi` without forcing an expensive `import torch` on CPU-only environments or `+cpu` PyTorch wheels. GPU acceleration is only needed for optional PyTorch verification workloads, not standard tabular AutoML (`AMDEClassifier`).
+- **Windows File Locks:** `EventLedger` uses SQLite WAL mode with retry hardening (`robust_replace`). Always use `with EventLedger(path) as ledger:` or call `ledger.close()` before deleting temporary directories on Windows.
+- **Docker Sandbox (`amde-arena`):** Running `amde-arena run` locally works without Docker (`LOCAL_DEVELOPMENT` / `SMOKE_NON_OFFICIAL`), whereas `OFFICIAL_SANDBOXED` qualification runs require an offline Linux container runtime (`--network=none`, `--read-only`).

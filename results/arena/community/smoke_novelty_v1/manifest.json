@@ -1,0 +1,40 @@
+{
+  "artifact_checksums": {
+    "evaluation.log": "cc845f1bf1af5bb3245fd9820a531ee1d3d46ad7abe78e1856b32566cad33b8a",
+    "hardware.json": "6004c7d9be93b192b42cec3009335bdc975c836f4ab16ee53fdd3617476e292f",
+    "results.csv": "c6fa4475c705ce4708025ec057c596dec93fca0884441c45006db2c2867e9274",
+    "results.json": "7627eb6855b64416668e33ebb68ff748c11fd2687c5397536bffe14e384d12b4"
+  },
+  "candidates": [
+    "cand_softsign_tanh_v1",
+    "cand_sign_momentum_param_v1",
+    "cand_rediscovered_adam_v1"
+  ],
+  "championship": "novelty",
+  "dependency_versions": {
+    "amde-automl": "6.0.0b1",
+    "catboost": "1.2.10",
+    "flaml": "2.8.0",
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.4",
+    "openml": "0.15.1",
+    "optuna": "5.0.0",
+    "pandas": "3.1.0",
+    "psutil": "7.2.2",
+    "python": "3.14.4",
+    "pyyaml": "6.0.3",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "torch": "2.14.1+cpu",
+    "xgboost": "2.1.4"
+  },
+  "hardware_track": "cpu_only",
+  "officiality": "SMOKE_NON_OFFICIAL",
+  "protocol_version": "1.0.0",
+  "result_hash": "c4ae4a007fc3a213c3bf1385f5ddbfcff886bc352ced1875cc1fd3ff0eedc301",
+  "run_id": "smoke_novelty_v1",
+  "seeds": [
+    11
+  ],
+  "suite": "smoke"
+}

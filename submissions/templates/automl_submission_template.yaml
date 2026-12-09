@@ -1,0 +1,20 @@
+schema_version: "1.0.0"
+entrant_id: my_automl_entrant
+entrant_name: My AutoML Entrant
+championship: automl
+category: complete_automl_system
+source_repository: https://github.com/example/my-automl-repo
+version: "0.1.0"
+commit_sha: "0000000000000000000000000000000000000000"
+license: Apache-2.0
+compute_requirements:
+  cpu_cores: 2
+  ram_mb: 2048
+  gpu_required: false
+dependencies:
+  - "scikit-learn>=1.5"
+  - "numpy>=1.26"
+external_api_disclosure:
+  uses_external_api: false
+reproduction_instructions: "amde-arena run automl --suite smoke --seeds 11 23"
+known_limitations: "Document supported task types, missing value behavior, and GPU requirements."
