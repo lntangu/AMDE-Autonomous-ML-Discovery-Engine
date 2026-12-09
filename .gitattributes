@@ -9,3 +9,4 @@
 *.bat text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+research/v6/artifacts/exp1_ablation_raw.csv binary

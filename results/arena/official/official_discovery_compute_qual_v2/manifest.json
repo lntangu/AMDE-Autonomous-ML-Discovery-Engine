@@ -1,0 +1,52 @@
+{
+  "artifact_checksums": {
+    "evaluation.log": "da2c3984207929e31d5bc351392c9da9f45f6d7ddb5fca564dd0b4ec8d359cc4",
+    "hardware.json": "5a53ff76343b30048ac926cfec14dfd5a3773af143ad05fd6114c0a26f33c190",
+    "results.csv": "d72bb77ac21483c9fb9caf94e454b2041c6aafd947c7406049055b919daa606d",
+    "results.json": "f056a263a6e621e33add2271d9dd2b308ccbfdc5aaedae8a761d68ca445f7754"
+  },
+  "budget_protocol": "compute_efficiency",
+  "championship": "discovery",
+  "dependency_versions": {
+    "amde-automl": "6.0.0b1",
+    "autogluon.tabular": "1.6.3",
+    "catboost": "1.2.10",
+    "flaml": "2.8.0",
+    "lightgbm": "4.7.0",
+    "numpy": "2.3.5",
+    "openml": "0.15.1",
+    "optuna": "5.1.0",
+    "pandas": "2.3.3",
+    "psutil": "7.2.2",
+    "python": "3.11.18",
+    "pyyaml": "6.0.4",
+    "scikit-learn": "1.6.1",
+    "scipy": "1.15.3",
+    "tabpfn": "NOT_INSTALLED",
+    "torch": "NOT_INSTALLED",
+    "tpot": "NOT_INSTALLED",
+    "xgboost": "3.2.0"
+  },
+  "entrants": [
+    "amde_v6_full",
+    "amde_v6_no_motifs",
+    "regularized_evolution_discovery",
+    "standard_gp_discovery",
+    "random_search_discovery",
+    "optuna_tpe_discovery"
+  ],
+  "hardware_track": "cpu_only",
+  "officiality": "OFFICIAL_SANDBOXED",
+  "protocol_version": "1.0.0",
+  "result_hash": "e5d2cf875259dfe71f2aed8cd35c0db7a8586ba534f07df78d503ba5924cdaa8",
+  "run_id": "official_discovery_compute_qual_v2",
+  "search_budget": 2000,
+  "seeds": [
+    11,
+    23,
+    37,
+    53,
+    71
+  ],
+  "suite": "full_v6"
+}

@@ -1,0 +1,757 @@
+{
+  "schema": "amde-v6-results-v1",
+  "version": "6.0.0",
+  "data_provenance": {
+    "source_manifest": "research/v6/artifacts/campaign_manifest.json",
+    "campaign_wall_time_s": 931.5,
+    "budget_per_seed": 120,
+    "preregistered_seeds": [
+      11,
+      23,
+      37,
+      53,
+      71
+    ],
+    "ledger_verified": true,
+    "ledger_message": "VALID_6_EVENTS",
+    "artifact_sha256": {
+      "exp1_ablation_raw.csv": "da11e36146d93622a6af40f32e1b36ad8079b206b8753073466d5cc7f19b6ecb",
+      "exp1_ablation_summary.json": "00f231e8a6593fc671ea6358fc468951fd3e78f9683f5e644e2305641bd11731",
+      "exp2_sealed_ood_results.json": "1c5b68ab1ebb72bd5944fbec7c8133db0e621b7d151b860b1170134966fe9c5e",
+      "exp3_meta_discovery_results.json": "8dffe0d21f7d8a6c8064c11cf191f29f9b1ab931092653e73c888a24109d6873"
+    }
+  },
+  "experiment1": {
+    "title": "SE-QDM Ablation Campaign (8 Methods x 5 Seeds = 40 Runs)",
+    "methods": [
+      {
+        "method": "Random",
+        "n_seeds": 5,
+        "discovery_mean": 0.601237,
+        "discovery_sd": 0.012743,
+        "validation_mean": 0.526895,
+        "validation_sd": 0.076116,
+        "mean_algebraic_dups_skipped": 0.4,
+        "mean_behavioral_dups_skipped": 0.0,
+        "mean_qd_coverage": 0.0,
+        "mean_qd_score": 0.6012,
+        "mean_wall_time_s": 50.4,
+        "discovery_median": 0.59723,
+        "discovery_iqr": 0.011811,
+        "discovery_var": 0.00013,
+        "discovery_min": 0.591616,
+        "discovery_max": 0.622298,
+        "validation_median": 0.54547,
+        "validation_iqr": 0.093286,
+        "validation_var": 0.004635,
+        "total_wall_time_s": 252.02,
+        "full_vs_method_disc_wlt": [
+          4,
+          1,
+          0
+        ],
+        "full_vs_method_val_wlt": [
+          3,
+          2,
+          0
+        ]
+      },
+      {
+        "method": "StandardGP",
+        "n_seeds": 5,
+        "discovery_mean": 0.635775,
+        "discovery_sd": 0.032851,
+        "validation_mean": 0.623385,
+        "validation_sd": 0.107575,
+        "mean_algebraic_dups_skipped": 13.0,
+        "mean_behavioral_dups_skipped": 0.0,
+        "mean_qd_coverage": 0.0,
+        "mean_qd_score": 0.6358,
+        "mean_wall_time_s": 69.1,
+        "discovery_median": 0.633583,
+        "discovery_iqr": 0.04602,
+        "discovery_var": 0.000863,
+        "discovery_min": 0.591616,
+        "discovery_max": 0.671003,
+        "validation_median": 0.633453,
+        "validation_iqr": 0.079407,
+        "validation_var": 0.009258,
+        "total_wall_time_s": 345.5,
+        "full_vs_method_disc_wlt": [
+          3,
+          2,
+          0
+        ],
+        "full_vs_method_val_wlt": [
+          2,
+          3,
+          0
+        ]
+      },
+      {
+        "method": "RegEvo_LionStyle",
+        "n_seeds": 5,
+        "discovery_mean": 0.6294,
+        "discovery_sd": 0.009131,
+        "validation_mean": 0.578811,
+        "validation_sd": 0.0415,
+        "mean_algebraic_dups_skipped": 9.6,
+        "mean_behavioral_dups_skipped": 0.0,
+        "mean_qd_coverage": 0.0,
+        "mean_qd_score": 0.6294,
+        "mean_wall_time_s": 78.26,
+        "discovery_median": 0.624892,
+        "discovery_iqr": 0.005155,
+        "discovery_var": 6.7e-05,
+        "discovery_min": 0.62343,
+        "discovery_max": 0.645212,
+        "validation_median": 0.60091,
+        "validation_iqr": 0.071026,
+        "validation_var": 0.001378,
+        "total_wall_time_s": 391.28,
+        "full_vs_method_disc_wlt": [
+          2,
+          3,
+          0
+        ],
+        "full_vs_method_val_wlt": [
+          3,
+          2,
+          0
+        ]
+      },
+      {
+        "method": "SEQDM_NoEGraph",
+        "n_seeds": 5,
+        "discovery_mean": 0.630073,
+        "discovery_sd": 0.017177,
+        "validation_mean": 0.60089,
+        "validation_sd": 0.029806,
+        "mean_algebraic_dups_skipped": 19.6,
+        "mean_behavioral_dups_skipped": 106.6,
+        "mean_qd_coverage": 0.2389,
+        "mean_qd_score": 13.3861,
+        "mean_wall_time_s": 69.79,
+        "discovery_median": 0.633203,
+        "discovery_iqr": 0.012183,
+        "discovery_var": 0.000236,
+        "discovery_min": 0.604989,
+        "discovery_max": 0.65168,
+        "validation_median": 0.610214,
+        "validation_iqr": 0.019567,
+        "validation_var": 0.000711,
+        "total_wall_time_s": 348.94,
+        "full_vs_method_disc_wlt": [
+          2,
+          3,
+          0
+        ],
+        "full_vs_method_val_wlt": [
+          1,
+          4,
+          0
+        ]
+      },
+      {
+        "method": "SEQDM_NoQD",
+        "n_seeds": 5,
+        "discovery_mean": 0.642921,
+        "discovery_sd": 0.035221,
+        "validation_mean": 0.555732,
+        "validation_sd": 0.093797,
+        "mean_algebraic_dups_skipped": 21.8,
+        "mean_behavioral_dups_skipped": 86.8,
+        "mean_qd_coverage": 0.1667,
+        "mean_qd_score": 14.6401,
+        "mean_wall_time_s": 71.88,
+        "discovery_median": 0.632561,
+        "discovery_iqr": 0.037084,
+        "discovery_var": 0.000992,
+        "discovery_min": 0.601048,
+        "discovery_max": 0.692,
+        "validation_median": 0.524092,
+        "validation_iqr": 0.136565,
+        "validation_var": 0.007038,
+        "total_wall_time_s": 359.4,
+        "full_vs_method_disc_wlt": [
+          1,
+          4,
+          0
+        ],
+        "full_vs_method_val_wlt": [
+          3,
+          2,
+          0
+        ]
+      },
+      {
+        "method": "SEQDM_NoMotifs",
+        "n_seeds": 5,
+        "discovery_mean": 0.643831,
+        "discovery_sd": 0.027237,
+        "validation_mean": 0.609515,
+        "validation_sd": 0.056648,
+        "mean_algebraic_dups_skipped": 19.4,
+        "mean_behavioral_dups_skipped": 86.8,
+        "mean_qd_coverage": 0.2292,
+        "mean_qd_score": 13.1105,
+        "mean_wall_time_s": 69.05,
+        "discovery_median": 0.646942,
+        "discovery_iqr": 0.023723,
+        "discovery_var": 0.000593,
+        "discovery_min": 0.600374,
+        "discovery_max": 0.670065,
+        "validation_median": 0.603561,
+        "validation_iqr": 0.039896,
+        "validation_var": 0.002567,
+        "total_wall_time_s": 345.24,
+        "full_vs_method_disc_wlt": [
+          3,
+          2,
+          0
+        ],
+        "full_vs_method_val_wlt": [
+          3,
+          2,
+          0
+        ]
+      },
+      {
+        "method": "SEQDM_NoPolish",
+        "n_seeds": 5,
+        "discovery_mean": 0.631988,
+        "discovery_sd": 0.044606,
+        "validation_mean": 0.570095,
+        "validation_sd": 0.054268,
+        "mean_algebraic_dups_skipped": 19.2,
+        "mean_behavioral_dups_skipped": 82.6,
+        "mean_qd_coverage": 0.2472,
+        "mean_qd_score": 12.8421,
+        "mean_wall_time_s": 77.28,
+        "discovery_median": 0.643419,
+        "discovery_iqr": 0.043302,
+        "discovery_var": 0.001592,
+        "discovery_min": 0.573169,
+        "discovery_max": 0.690072,
+        "validation_median": 0.545988,
+        "validation_iqr": 0.068693,
+        "validation_var": 0.002356,
+        "total_wall_time_s": 386.39,
+        "full_vs_method_disc_wlt": [
+          1,
+          1,
+          3
+        ],
+        "full_vs_method_val_wlt": [
+          0,
+          2,
+          3
+        ]
+      },
+      {
+        "method": "AMDE_V6_Full",
+        "n_seeds": 5,
+        "discovery_mean": 0.631167,
+        "discovery_sd": 0.045325,
+        "validation_mean": 0.569649,
+        "validation_sd": 0.0546,
+        "mean_algebraic_dups_skipped": 20.2,
+        "mean_behavioral_dups_skipped": 86.8,
+        "mean_qd_coverage": 0.2306,
+        "mean_qd_score": 12.3705,
+        "mean_wall_time_s": 63.63,
+        "discovery_median": 0.643419,
+        "discovery_iqr": 0.047897,
+        "discovery_var": 0.001643,
+        "discovery_min": 0.573169,
+        "discovery_max": 0.690072,
+        "validation_median": 0.545872,
+        "validation_iqr": 0.070807,
+        "validation_var": 0.002385,
+        "total_wall_time_s": 318.17,
+        "full_vs_method_disc_wlt": [
+          0,
+          0,
+          5
+        ],
+        "full_vs_method_val_wlt": [
+          0,
+          0,
+          5
+        ]
+      }
+    ]
+  },
+  "experiment2": {
+    "title": "Sealed OOD Generalization (8 Families) & Independent Verification",
+    "selected_champion": {
+      "seed": 37,
+      "program_hash": "6c16bee9c41c7ed52904a8b845a7a644882513b18b576da386a06c55a8fdf125",
+      "program_pretty": "m_t     = lerp(clip_sym(clip_sym(m, x), softsign(m)), g, 0.05)\nv_t     = 0\ndelta_t = lerp(div_pos(sign(m), -0.471241), sub(min(0.1, lerp(x, prev_x, mean_dot(sqrt_abs(m), clip_unit(prev_g)))), lerp(prev_g, x, 0.9)), 0.01)",
+      "frozen_lr": 0.1,
+      "discovery_fitness": 0.690072,
+      "validation_fitness": 0.645595,
+      "composite_score": 0.667833,
+      "ood_mean_fitness": 0.44609,
+      "ood_per_task": {
+        "OOD1_highdim_quad": {
+          "score": 0.0,
+          "final_loss": "Infinity",
+          "init_loss": 46056.91436518229,
+          "diverged": true,
+          "test_metric": null
+        },
+        "OOD2_breast_cancer_mlp": {
+          "score": 0.753328,
+          "final_loss": 0.305785,
+          "init_loss": 0.770537,
+          "diverged": false,
+          "test_metric": 0.973684
+        },
+        "OOD3_wine_mlp": {
+          "score": 0.941685,
+          "final_loss": 0.041586,
+          "init_loss": 0.948683,
+          "diverged": false,
+          "test_metric": 0.944444
+        },
+        "OOD4_digits_mlp": {
+          "score": 0.297414,
+          "final_loss": 1.293786,
+          "init_loss": 2.389152,
+          "diverged": false,
+          "test_metric": 0.275
+        },
+        "OOD5_diabetes_mlp": {
+          "score": 0.0,
+          "final_loss": 1.034264,
+          "init_loss": 0.40064,
+          "diverged": false,
+          "test_metric": 0.0
+        },
+        "OOD6_drifting_optimum": {
+          "score": 0.616782,
+          "final_loss": 13.126358,
+          "init_loss": 1001.27023,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD7_matrix_factorization": {
+          "score": 0.696982,
+          "final_loss": 0.203377,
+          "init_loss": 0.842205,
+          "diverged": false,
+          "test_metric": null
+        },
+        "OOD8_shifted_griewank": {
+          "score": 0.8923,
+          "final_loss": 0.082848,
+          "init_loss": 1.093952,
+          "diverged": false,
+          "test_metric": null
+        }
+      }
+    },
+    "per_seed_champions_ood": [
+      {
+        "seed": 11,
+        "rank_in_top3": 1,
+        "hash": "53a0ae4b50a306f796b2276751c04f5b0b00fc99d88bdc27ec40f307a8b7024c",
+        "frozen_lr": 0.1,
+        "discovery_fitness": 0.591616,
+        "validation_fitness": 0.590921,
+        "composite_score": 0.591268,
+        "ood_mean_fitness": 0.740901
+      },
+      {
+        "seed": 23,
+        "rank_in_top3": 1,
+        "hash": "5522170478d94b4d4c1ad1b4b666166f9c5fe0a2d278e5492082d68cfb7faacf",
+        "frozen_lr": 0.03,
+        "discovery_fitness": 0.632561,
+        "validation_fitness": 0.669669,
+        "composite_score": 0.651115,
+        "ood_mean_fitness": 0.838316
+      },
+      {
+        "seed": 37,
+        "rank_in_top3": 0,
+        "hash": "6c16bee9c41c7ed52904a8b845a7a644882513b18b576da386a06c55a8fdf125",
+        "frozen_lr": 0.1,
+        "discovery_fitness": 0.690072,
+        "validation_fitness": 0.645595,
+        "composite_score": 0.667833,
+        "ood_mean_fitness": 0.44609
+      },
+      {
+        "seed": 53,
+        "rank_in_top3": 0,
+        "hash": "78ac7760740282c067304fddf1a376ed41ab2fa844933d0b84aec43291fad36d",
+        "frozen_lr": 0.1,
+        "discovery_fitness": 0.648536,
+        "validation_fitness": 0.545872,
+        "composite_score": 0.597204,
+        "ood_mean_fitness": 0.658638
+      },
+      {
+        "seed": 71,
+        "rank_in_top3": 0,
+        "hash": "4fd757ee81c6adbc2656e86572ceb24a34d73e4c89542bc33a0532948fabdc4a",
+        "frozen_lr": 0.1,
+        "discovery_fitness": 0.573169,
+        "validation_fitness": 0.514158,
+        "composite_score": 0.543664,
+        "ood_mean_fitness": 0.584853
+      }
+    ],
+    "baselines_ood": [
+      {
+        "name": "rmsprop",
+        "frozen_val_lr": 0.1,
+        "validation_fitness": 0.700966,
+        "ood_mean_fitness": 0.814574,
+        "champ_minus_baseline": -0.289763,
+        "ci95": [
+          -0.42122,
+          -0.167019
+        ],
+        "raw_p": 0.0078125,
+        "holm_adjusted_p": 0.0703125,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          0,
+          8,
+          0
+        ]
+      },
+      {
+        "name": "adam",
+        "frozen_val_lr": 0.1,
+        "validation_fitness": 0.58919,
+        "ood_mean_fitness": 0.799898,
+        "champ_minus_baseline": -0.275086,
+        "ci95": [
+          -0.430705,
+          -0.120848
+        ],
+        "raw_p": 0.0234375,
+        "holm_adjusted_p": 0.140625,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          1,
+          7,
+          0
+        ]
+      },
+      {
+        "name": "adamw",
+        "frozen_val_lr": 0.1,
+        "validation_fitness": 0.590552,
+        "ood_mean_fitness": 0.798207,
+        "champ_minus_baseline": -0.273396,
+        "ci95": [
+          -0.426624,
+          -0.122473
+        ],
+        "raw_p": 0.0234375,
+        "holm_adjusted_p": 0.140625,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          1,
+          7,
+          0
+        ]
+      },
+      {
+        "name": "lion",
+        "frozen_val_lr": 0.1,
+        "validation_fitness": 0.400291,
+        "ood_mean_fitness": 0.761163,
+        "champ_minus_baseline": -0.236352,
+        "ci95": [
+          -0.329697,
+          -0.143718
+        ],
+        "raw_p": 0.0078125,
+        "holm_adjusted_p": 0.0703125,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          0,
+          8,
+          0
+        ]
+      },
+      {
+        "name": "adagrad",
+        "frozen_val_lr": 0.1,
+        "validation_fitness": 0.288207,
+        "ood_mean_fitness": 0.743869,
+        "champ_minus_baseline": -0.219058,
+        "ci95": [
+          -0.403602,
+          -0.027652
+        ],
+        "raw_p": 0.0703125,
+        "holm_adjusted_p": 0.28125,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          1,
+          7,
+          0
+        ]
+      },
+      {
+        "name": "sign_sgd",
+        "frozen_val_lr": 0.1,
+        "validation_fitness": 0.590921,
+        "ood_mean_fitness": 0.740901,
+        "champ_minus_baseline": -0.21609,
+        "ci95": [
+          -0.345911,
+          -0.10638
+        ],
+        "raw_p": 0.0078125,
+        "holm_adjusted_p": 0.0703125,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          0,
+          8,
+          0
+        ]
+      },
+      {
+        "name": "momentum",
+        "frozen_val_lr": 0.01,
+        "validation_fitness": 0.59282,
+        "ood_mean_fitness": 0.496156,
+        "champ_minus_baseline": -0.058902,
+        "ci95": [
+          -0.314578,
+          0.234234
+        ],
+        "raw_p": 0.765625,
+        "holm_adjusted_p": 1.0,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          2,
+          5,
+          1
+        ]
+      },
+      {
+        "name": "nesterov",
+        "frozen_val_lr": 0.003,
+        "validation_fitness": 0.53316,
+        "ood_mean_fitness": 0.403948,
+        "champ_minus_baseline": 0.049578,
+        "ci95": [
+          -0.221863,
+          0.365638
+        ],
+        "raw_p": 0.765625,
+        "holm_adjusted_p": 1.0,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          3,
+          4,
+          1
+        ]
+      },
+      {
+        "name": "sgd",
+        "frozen_val_lr": 0.1,
+        "validation_fitness": 0.30205,
+        "ood_mean_fitness": 0.330317,
+        "champ_minus_baseline": 0.05293,
+        "ci95": [
+          -0.230957,
+          0.337905
+        ],
+        "raw_p": 0.8125,
+        "holm_adjusted_p": 1.0,
+        "holm_significant": false,
+        "wins_losses_ties_for_champ": [
+          3,
+          4,
+          1
+        ]
+      }
+    ],
+    "adversarial_checks": {
+      "all_passed": true,
+      "checks": {
+        "differential_agreement": {
+          "passed": true,
+          "max_abs_diff": 0.0,
+          "tol": 1e-05
+        },
+        "zero_grad_finite": {
+          "passed": true,
+          "max_delta_norm": 0.0034999999999999996
+        },
+        "extreme_gradient_stability": {
+          "passed": true,
+          "error": null
+        },
+        "convex_quadratic_descent": {
+          "passed": true,
+          "init_loss": 0.755556,
+          "final_loss": 0.04274
+        },
+        "linear_dimension_scaling": {
+          "passed": true,
+          "timings_ms_10_steps": {
+            "10": 2.493,
+            "100": 2.554,
+            "1000": 3.939,
+            "5000": 5.905
+          }
+        },
+        "sandbox_execution": {
+          "passed": true,
+          "status": "completed",
+          "elapsed_s": 6.4952
+        }
+      }
+    },
+    "pytorch_mlp_verification": {
+      "breast_cancer": {
+        "discovered": {
+          "mean_test_acc": 0.964912,
+          "mean_test_loss": 0.896778,
+          "diverged_count": 0
+        },
+        "torch_adam": {
+          "mean_test_acc": 0.973684,
+          "mean_test_loss": 0.08615,
+          "diverged_count": 0
+        },
+        "torch_sgd_momentum": {
+          "mean_test_acc": 0.975438,
+          "mean_test_loss": 0.082333,
+          "diverged_count": 0
+        },
+        "lion_algir": {
+          "mean_test_acc": 0.970175,
+          "mean_test_loss": 0.167231,
+          "diverged_count": 0
+        }
+      },
+      "wine": {
+        "discovered": {
+          "mean_test_acc": 0.922222,
+          "mean_test_loss": 2.364969,
+          "diverged_count": 0
+        },
+        "torch_adam": {
+          "mean_test_acc": 0.983333,
+          "mean_test_loss": 0.048326,
+          "diverged_count": 0
+        },
+        "torch_sgd_momentum": {
+          "mean_test_acc": 0.988889,
+          "mean_test_loss": 0.042022,
+          "diverged_count": 0
+        },
+        "lion_algir": {
+          "mean_test_acc": 0.95,
+          "mean_test_loss": 0.383496,
+          "diverged_count": 0
+        }
+      }
+    }
+  },
+  "experiment3": {
+    "title": "Controlled Meta-Discovery & Safety Rollback Gate",
+    "meta_gate_status": "REJECTED_ROLLBACK",
+    "promoted": false,
+    "default_meta_val_score": 0.646995,
+    "candidate_meta_val_score": 0.646995,
+    "rollback_verification": {
+      "status": "REJECTED_ROLLBACK",
+      "rollback_triggered": true,
+      "tested_val_score": 0.646995
+    },
+    "heldout_confirmation": {
+      "default_mean": 0.564845,
+      "default_sd": 0.073069,
+      "meta_mean": 0.564845,
+      "meta_sd": 0.073069,
+      "paired_rows": [
+        {
+          "seed": 11,
+          "default_heldout_fitness": 0.476098,
+          "meta_heldout_fitness": 0.476098,
+          "delta": 0.0
+        },
+        {
+          "seed": 23,
+          "default_heldout_fitness": 0.514765,
+          "meta_heldout_fitness": 0.514765,
+          "delta": 0.0
+        },
+        {
+          "seed": 37,
+          "default_heldout_fitness": 0.590929,
+          "meta_heldout_fitness": 0.590929,
+          "delta": 0.0
+        },
+        {
+          "seed": 53,
+          "default_heldout_fitness": 0.665582,
+          "meta_heldout_fitness": 0.665582,
+          "delta": 0.0
+        },
+        {
+          "seed": 71,
+          "default_heldout_fitness": 0.57685,
+          "meta_heldout_fitness": 0.57685,
+          "delta": 0.0
+        }
+      ]
+    }
+  },
+  "synthetic_preview": {
+    "data_status": "PRECOMPUTED_BOUNDED_SAMPLE_NOT_BENCHMARK_PROOF",
+    "note": "Safe static browser preview of bounded CLI `amde-v6 demo` trace and AlgIR canonicalization examples. Runs zero remote Python on hosting servers.",
+    "sample_demos": [
+      {
+        "id": "demo_seed11_b8",
+        "label": "Verified Local CLI Demo Output (seed=11, budget=8)",
+        "seed": 11,
+        "budget": 8,
+        "evals_consumed": 8,
+        "discovery_fitness": 0.655111,
+        "best_lr": 0.1,
+        "program_pretty": "m_t     = add(max_abs(prev_g), sub(lr, prev_x))\nv_t     = 0\ndelta_t = clip_sym(div_pos(g, max(g, 2)), log1p_abs(mean_dot(prev_g, x)))",
+        "program_hash": "1723de5902b3b95f6a65931c4789471ecd721718f5710c687041938fa5ecc87b"
+      },
+      {
+        "id": "seed23_generalizer",
+        "label": "Campaign 2 Seed 23 Discovery Champion (Top-3 Validation Selected)",
+        "seed": 23,
+        "budget": 120,
+        "evals_consumed": 120,
+        "discovery_fitness": 0.632561,
+        "validation_fitness": 0.669669,
+        "ood_mean_fitness": 0.838316,
+        "best_lr": 0.03,
+        "program_pretty": "m_t     = v\nv_t     = log1p_abs(lerp(v, prev_g, 0.5))\ndelta_t = div_pos(g, rms_norm(g))",
+        "program_hash": "5522170478d94b4d4c1ad1b4b666166f9c5fe0a2d278e5492082d68cfb7faacf"
+      },
+      {
+        "id": "seed37_composite_champ",
+        "label": "Campaign 2 Selected Composite Champion (seed=37)",
+        "seed": 37,
+        "budget": 120,
+        "evals_consumed": 120,
+        "discovery_fitness": 0.690072,
+        "validation_fitness": 0.645595,
+        "ood_mean_fitness": 0.44609,
+        "best_lr": 0.1,
+        "program_pretty": "m_t     = lerp(clip_sym(clip_sym(m, x), softsign(m)), g, 0.05)\nv_t     = 0\ndelta_t = lerp(div_pos(sign(m), -0.471241), sub(min(0.1, lerp(x, prev_x, mean_dot(sqrt_abs(m), clip_unit(prev_g)))), lerp(prev_g, x, 0.9)), 0.01)",
+        "program_hash": "6c16bee9c41c7ed52904a8b845a7a644882513b18b576da386a06c55a8fdf125"
+      }
+    ]
+  }
+}

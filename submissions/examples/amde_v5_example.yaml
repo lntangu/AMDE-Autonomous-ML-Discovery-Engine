@@ -1,0 +1,20 @@
+schema_version: "1.0.0"
+entrant_id: amde_v5_classifier
+entrant_name: AMDE v5 Classifier
+championship: automl
+category: complete_automl_system
+source_repository: builtin://amde
+version: "6.0.0"
+commit_sha: "local-builtin"
+license: MIT
+compute_requirements:
+  cpu_cores: 1
+  ram_mb: 2048
+  gpu_required: false
+dependencies:
+  - "amde-automl==6.0.0"
+  - "scikit-learn>=1.5"
+external_api_disclosure:
+  uses_external_api: false
+reproduction_instructions: "amde-arena run automl --suite smoke --entrants amde_v5_classifier --seeds 11 23"
+known_limitations: "Supports binary and multiclass classification only; returns unsupported_task on regression."

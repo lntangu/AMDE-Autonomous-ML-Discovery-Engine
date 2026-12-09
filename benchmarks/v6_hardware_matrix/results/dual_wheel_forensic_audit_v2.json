@@ -1,0 +1,113 @@
+{
+  "generated_utc": "2026-12-07T10:10:18.880097Z",
+  "python": "3.14.4",
+  "cases": [
+    {
+      "case": "build_a_disable_native_env",
+      "twine_strict_passed": true,
+      "wheel": {
+        "filename": "amde_automl-6.0.0b1-py3-none-any.whl",
+        "size_bytes": 407208,
+        "root_is_purelib": "true",
+        "tags": [
+          "py3-none-any"
+        ],
+        "compiled_binaries": [],
+        "c_sources": [
+          "amde/v6/_native/algir_core.c",
+          "amde/v6/_native/algir_kernel.c"
+        ]
+      },
+      "isolated_venv_probe": {
+        "amde_file": "/tmp/amde_venv_audit_nfq17_7m/venv/lib/python3.14/site-packages/amde/__init__.py",
+        "inside_venv": true,
+        "native_backend_info": {
+          "available": false,
+          "provider": "none",
+          "instr_bytes": 32,
+          "gil_released": false
+        },
+        "gpu_available": false,
+        "torch_installed": true,
+        "native_c_available": false,
+        "max_diff_err": 0.0,
+        "adversarial_native_passed": null,
+        "engine_budget6_fitness": 0.655111,
+        "engine_backend": "pure_python",
+        "program_hash": "1723de5902b3b95f6a65931c4789471ecd721718f5710c687041938fa5ecc87b"
+      }
+    },
+    {
+      "case": "build_b_no_compiler_no_env_torch_blocked",
+      "twine_strict_passed": true,
+      "wheel": {
+        "filename": "amde_automl-6.0.0b1-py3-none-any.whl",
+        "size_bytes": 407208,
+        "root_is_purelib": "true",
+        "tags": [
+          "py3-none-any"
+        ],
+        "compiled_binaries": [],
+        "c_sources": [
+          "amde/v6/_native/algir_core.c",
+          "amde/v6/_native/algir_kernel.c"
+        ]
+      },
+      "isolated_venv_probe": {
+        "amde_file": "/tmp/amde_venv_audit_pb5mlzjg/venv/lib/python3.14/site-packages/amde/__init__.py",
+        "inside_venv": true,
+        "native_backend_info": {
+          "available": false,
+          "provider": "none",
+          "instr_bytes": 32,
+          "gil_released": false
+        },
+        "gpu_available": false,
+        "torch_installed": false,
+        "native_c_available": false,
+        "max_diff_err": 0.0,
+        "adversarial_native_passed": null,
+        "engine_budget6_fitness": 0.655111,
+        "engine_backend": "pure_python",
+        "program_hash": "1723de5902b3b95f6a65931c4789471ecd721718f5710c687041938fa5ecc87b"
+      }
+    },
+    {
+      "case": "build_c_native_c99_wheel",
+      "twine_strict_passed": true,
+      "wheel": {
+        "filename": "amde_automl-6.0.0b1-py3-none-linux_x86_64.whl",
+        "size_bytes": 420992,
+        "root_is_purelib": "false",
+        "tags": [
+          "py3-none-linux_x86_64"
+        ],
+        "compiled_binaries": [
+          "amde/v6/_native/_algir_core.so"
+        ],
+        "c_sources": [
+          "amde/v6/_native/algir_core.c",
+          "amde/v6/_native/algir_kernel.c"
+        ]
+      },
+      "isolated_venv_probe": {
+        "amde_file": "/tmp/amde_venv_audit_ncj_db85/venv/lib/python3.14/site-packages/amde/__init__.py",
+        "inside_venv": true,
+        "native_backend_info": {
+          "available": true,
+          "provider": "ctypes_cdll",
+          "instr_bytes": 32,
+          "gil_released": true
+        },
+        "gpu_available": false,
+        "torch_installed": true,
+        "native_c_available": true,
+        "max_diff_err": 5.551115123125783e-17,
+        "adversarial_native_passed": true,
+        "engine_budget6_fitness": 0.655111,
+        "engine_backend": "pure_python",
+        "program_hash": "1723de5902b3b95f6a65931c4789471ecd721718f5710c687041938fa5ecc87b"
+      }
+    }
+  ]
+}

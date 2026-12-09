@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "entrant_id": "cand_softsign_tanh_v1",
+  "entrant_name": "Softsign-Tanh Preconditioned Momentum",
+  "championship": "novelty",
+  "category": "algorithm_artifact",
+  "source_repository": "builtin://amde",
+  "version": "6.0.0",
+  "commit_sha": "local-builtin",
+  "license": "MIT",
+  "compute_requirements": {
+    "cpu_cores": 1,
+    "ram_mb": 1024,
+    "gpu_required": false
+  },
+  "dependencies": ["amde-automl==6.0.0", "numpy>=1.26"],
+  "external_api_disclosure": {"uses_external_api": false},
+  "reproduction_instructions": "amde-arena reproduce --artifact results/arena/community/smoke_novelty_v1 --artifact-id cand_softsign_tanh_v1 --seed 11",
+  "known_limitations": "Evaluated on CPU smoke tasks; awaits independent Layer 4 human review and cross-framework signoff.",
+  "artifact": {
+    "format": "algir_program",
+    "program": {
+      "name": "smoke_softsign_tanh_momentum",
+      "m_expr": {"op": "lerp", "args": [{"op": "var", "name": "m"}, {"op": "softsign", "args": [{"op": "var", "name": "g"}]}, {"op": "const", "value": 0.15}]},
+      "v_expr": {"op": "lerp", "args": [{"op": "var", "name": "v"}, {"op": "square", "args": [{"op": "var", "name": "g"}]}, {"op": "const", "value": 0.02}]},
+      "delta_expr": {
+        "op": "tanh",
+        "args": [
+          {
+            "op": "div_pos",
+            "args": [
+              {"op": "var", "name": "m"},
+              {"op": "add", "args": [{"op": "sqrt_abs", "args": [{"op": "var", "name": "v"}]}, {"op": "const", "value": 0.01}]}
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

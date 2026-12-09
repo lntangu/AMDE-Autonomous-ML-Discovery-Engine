@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">AMDE End-to-End Architecture Diagram</title>
+  <desc id="arch-desc">Data flows from input tabular or optimization tasks through search, deduplication, isolated evaluation, Pareto archive, SHA-256 EventLedger, stacking selection, and Championship Arena verification.</desc>
+  <defs>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="420" rx="14" fill="#070c17" stroke="#253657" stroke-width="2"/>
+
+  <!-- Track A Header -->
+  <text x="28" y="34" fill="#38bdf8" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">TRACK A · TABULAR AUTOML (AMDEClassifier / AMDE4Engine)</text>
+  <!-- Nodes Row 1 -->
+  <g font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">
+    <rect x="28" y="54" width="144" height="72" rx="10" fill="#111b2e" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="100" y="84" fill="#f1f5f9" font-size="13" font-weight="700">1. Input Data</text>
+    <text x="100" y="104" fill="#94a3b8" font-size="11">Dup-aware split &amp;</text>
+    <text x="100" y="118" fill="#94a3b8" font-size="11">train-only Prep</text>
+
+    <path d="M172 90 L196 90" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+
+    <rect x="198" y="54" width="160" height="72" rx="10" fill="#111b2e" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="278" y="84" fill="#f1f5f9" font-size="13" font-weight="700">2. Search / EGADA</text>
+    <text x="278" y="104" fill="#94a3b8" font-size="11">TPE, Evolution, Random</text>
+    <text x="278" y="118" fill="#94a3b8" font-size="11">+ Deduplicator cache</text>
+
+    <path d="M358 90 L382 90" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+
+    <rect x="384" y="54" width="168" height="72" rx="10" fill="#111b2e" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="468" y="84" fill="#f1f5f9" font-size="13" font-weight="700">3. Bounded Eval</text>
+    <text x="468" y="104" fill="#94a3b8" font-size="11">LGBM, XGB, CatBoost,</text>
+    <text x="468" y="118" fill="#94a3b8" font-size="11">Trees, MLP, Linear, SVC</text>
+
+    <path d="M552 90 L576 90" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+
+    <rect x="578" y="54" width="166" height="72" rx="10" fill="#111b2e" stroke="#10b981" stroke-width="1.5"/>
+    <text x="661" y="84" fill="#a7f3d0" font-size="13" font-weight="700">4. Pareto Archive</text>
+    <text x="661" y="104" fill="#94a3b8" font-size="11">Loss vs Latency (ms)</text>
+    <text x="661" y="118" fill="#94a3b8" font-size="11">vs Peak Memory (MB)</text>
+
+    <path d="M744 90 L768 90" stroke="#10b981" stroke-width="2" marker-end="url(#arrow-emerald)"/>
+
+    <rect x="770" y="54" width="156" height="72" rx="10" fill="#111b2e" stroke="#10b981" stroke-width="1.5"/>
+    <text x="848" y="84" fill="#a7f3d0" font-size="13" font-weight="700">5. Super Learner</text>
+    <text x="848" y="104" fill="#94a3b8" font-size="11">Top-K OOF L2</text>
+    <text x="848" y="118" fill="#94a3b8" font-size="11">Stacking &amp; Refit</text>
+
+    <path d="M926 90 L950 90" stroke="#10b981" stroke-width="2" marker-end="url(#arrow-emerald)"/>
+
+    <rect x="952" y="54" width="140" height="72" rx="10" fill="#16233b" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="1022" y="84" fill="#fde68a" font-size="13" font-weight="700">6. Sealed Output</text>
+    <text x="1022" y="104" fill="#94a3b8" font-size="11">Single-Use Holdout</text>
+    <text x="1022" y="118" fill="#94a3b8" font-size="11">+ WAL SHA-256 Chain</text>
+  </g>
+
+  <!-- Track B Header -->
+  <text x="28" y="176" fill="#38bdf8" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">TRACK B · EXPERIMENTAL SYMBOLIC DISCOVERY (amde.v6 SE-QDM over AlgIR)</text>
+  <g font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">
+    <rect x="28" y="194" width="200" height="70" rx="10" fill="#111b2e" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="128" y="222" fill="#f1f5f9" font-size="13" font-weight="700">Typed AlgIR AST</text>
+    <text x="128" y="242" fill="#94a3b8" font-size="11">m_t, v_t, delta_t (22 NumPy ops)</text>
+
+    <path d="M228 229 L258 229" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+
+    <rect x="260" y="194" width="200" height="70" rx="10" fill="#111b2e" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="360" y="222" fill="#f1f5f9" font-size="13" font-weight="700">E-Graph Saturation</text>
+    <text x="360" y="242" fill="#94a3b8" font-size="11">Canonical algebraic deduplication</text>
+
+    <path d="M460 229 L490 229" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+
+    <rect x="492" y="194" width="200" height="70" rx="10" fill="#111b2e" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="592" y="222" fill="#f1f5f9" font-size="13" font-weight="700">Behavioral Probe</text>
+    <text x="592" y="242" fill="#94a3b8" font-size="11">Reject zero-grad / non-descent</text>
+
+    <path d="M692 229 L722 229" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+
+    <rect x="724" y="194" width="180" height="70" rx="10" fill="#111b2e" stroke="#10b981" stroke-width="1.5"/>
+    <text x="814" y="222" fill="#a7f3d0" font-size="13" font-weight="700">4D MAP-Elites</text>
+    <text x="814" y="242" fill="#94a3b8" font-size="11">+ Wake-Sleep Motifs</text>
+
+    <path d="M904 229 L934 229" stroke="#10b981" stroke-width="2" marker-end="url(#arrow-emerald)"/>
+
+    <rect x="936" y="194" width="156" height="70" rx="10" fill="#16233b" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="1014" y="222" fill="#fde68a" font-size="13" font-weight="700">MetaGate &amp; Verify</text>
+    <text x="1014" y="242" fill="#94a3b8" font-size="11">Rollback + Adversarial</text>
+  </g>
+
+  <!-- Track C Footer Banner -->
+  <rect x="28" y="294" width="1064" height="98" rx="12" fill="#111b2e" stroke="#10b981" stroke-width="1.5"/>
+  <text x="52" y="324" fill="#a7f3d0" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">TRACK C · CHAMPIONSHIP ARENA &amp; CRYPTOGRAPHIC REPRODUCIBILITY (amde-arena · Protocol 1.0.0)</text>
+  <text x="52" y="350" fill="#cbd5e1" font-family="system-ui, -apple-system, sans-serif" font-size="13">1. Strictly separates AutoML systems vs model-only entrants vs discovery engines    2. Frozen task hashes + offline non-root Docker sandbox</text>
+  <text x="52" y="372" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="13">3. Dataset-clustered Holm-adjusted statistics (INCONCLUSIVE preserved)    4. Verify every artifact via `amde-arena verify` &amp; `SHA256SUMS.txt`</text>
+</svg>

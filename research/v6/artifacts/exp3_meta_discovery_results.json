@@ -1,0 +1,112 @@
+{
+  "meta_gate_status": "REJECTED_ROLLBACK",
+  "promoted": false,
+  "default_meta_val_score": 0.646995,
+  "candidate_meta_val_score": 0.646995,
+  "selected_policy": {
+    "version": "policy-v1",
+    "op_weights": [
+      0.24,
+      0.24,
+      0.18,
+      0.17,
+      0.17
+    ],
+    "curiosity_weight": 0.35,
+    "fitness_weight": 0.45,
+    "uniform_weight": 0.2,
+    "polish_prob": 0.2,
+    "polish_max_evals": 4,
+    "sleep_interval": 25,
+    "bandit_eta": 0.15,
+    "stagnation_window": 20
+  },
+  "selected_policy_hash": "00b95943e942bd0f",
+  "candidates_evaluated": [
+    {
+      "index": 0,
+      "policy_hash": "00b95943e942bd0f",
+      "is_default": true,
+      "meta_train_score": 0.633319
+    },
+    {
+      "index": 1,
+      "policy_hash": "6c457f3f97be83db",
+      "is_default": false,
+      "meta_train_score": 0.633209
+    },
+    {
+      "index": 2,
+      "policy_hash": "2ea317823c75a2ff",
+      "is_default": false,
+      "meta_train_score": 0.60885
+    },
+    {
+      "index": 3,
+      "policy_hash": "d9df2e79fbf56504",
+      "is_default": false,
+      "meta_train_score": 0.721718
+    },
+    {
+      "index": 4,
+      "policy_hash": "b80287969fe619af",
+      "is_default": false,
+      "meta_train_score": 0.645836
+    },
+    {
+      "index": 5,
+      "policy_hash": "a338f8d2670199b9",
+      "is_default": false,
+      "meta_train_score": 0.58737
+    },
+    {
+      "index": 6,
+      "policy_hash": "8fc5c608954b0975",
+      "is_default": false,
+      "meta_train_score": 0.636972
+    }
+  ],
+  "rollback_verification": {
+    "status": "REJECTED_ROLLBACK",
+    "rollback_triggered": true,
+    "tested_val_score": 0.646995
+  },
+  "heldout_confirmation": {
+    "default_mean": 0.564845,
+    "default_sd": 0.073069,
+    "meta_mean": 0.564845,
+    "meta_sd": 0.073069,
+    "paired_rows": [
+      {
+        "seed": 11,
+        "default_heldout_fitness": 0.476098,
+        "meta_heldout_fitness": 0.476098,
+        "delta": 0.0
+      },
+      {
+        "seed": 23,
+        "default_heldout_fitness": 0.514765,
+        "meta_heldout_fitness": 0.514765,
+        "delta": 0.0
+      },
+      {
+        "seed": 37,
+        "default_heldout_fitness": 0.590929,
+        "meta_heldout_fitness": 0.590929,
+        "delta": 0.0
+      },
+      {
+        "seed": 53,
+        "default_heldout_fitness": 0.665582,
+        "meta_heldout_fitness": 0.665582,
+        "delta": 0.0
+      },
+      {
+        "seed": 71,
+        "default_heldout_fitness": 0.57685,
+        "meta_heldout_fitness": 0.57685,
+        "delta": 0.0
+      }
+    ]
+  }
+}

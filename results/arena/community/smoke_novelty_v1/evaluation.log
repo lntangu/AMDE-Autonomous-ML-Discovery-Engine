@@ -1,0 +1,5 @@
+[2026-12-08T06:35:37.439655+00:00] AMDE Championship Arena — Novelty & Generalization Championship start (run_id=smoke_novelty_v1)
+suite=smoke candidates=3 seeds=[11]
+candidate=cand_softsign_tanh_v1 parent=amde_v6_full novelty_class=FUNCTIONAL_VARIANT ood_mean=0.733925 nearest=sophia_diagonal_clip_ref(0.73258)
+candidate=cand_sign_momentum_param_v1 parent=regularized_evolution_discovery novelty_class=PARAMETER_VARIANT ood_mean=0.593694 nearest=momentum(0.81889)
+candidate=cand_rediscovered_adam_v1 parent=random_search_discovery novelty_class=REDISCOVERY ood_mean=0.848448 nearest=adam(1.0)

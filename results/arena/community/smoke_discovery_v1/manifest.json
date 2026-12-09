@@ -1,0 +1,46 @@
+{
+  "artifact_checksums": {
+    "evaluation.log": "77fcc665b4f31fc5c87600a4183476dbdb19bab7abce04d649f033bf4cab25f5",
+    "hardware.json": "edc5fcf59a569cf58aff67c4a0bedb69c4436233ffdd1e37621e09bd29f9fe0d",
+    "results.csv": "6509fd55f9af91c96e0675cd1f9857569ada8091e45d7da3cc0c53169124e6da",
+    "results.json": "39197a0fbf57ff8120a317a04c65fdd8bb31e09cef8c6c659eecee781df5c918"
+  },
+  "budget_protocol": "sample_efficiency",
+  "championship": "discovery",
+  "dependency_versions": {
+    "amde-automl": "6.0.0b1",
+    "catboost": "1.2.10",
+    "flaml": "2.8.0",
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.4",
+    "openml": "0.15.1",
+    "optuna": "5.0.0",
+    "pandas": "3.1.0",
+    "psutil": "7.2.2",
+    "python": "3.14.4",
+    "pyyaml": "6.0.3",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "torch": "2.14.1+cpu",
+    "xgboost": "2.1.4"
+  },
+  "entrants": [
+    "amde_v6_full",
+    "amde_v6_no_motifs",
+    "regularized_evolution_discovery",
+    "standard_gp_discovery",
+    "random_search_discovery",
+    "optuna_tpe_discovery"
+  ],
+  "hardware_track": "cpu_only",
+  "officiality": "SMOKE_NON_OFFICIAL",
+  "protocol_version": "1.0.0",
+  "result_hash": "dada650a125a196bee60854d0cf17b6096910e9f872d7be78e90e1603dd47e3e",
+  "run_id": "smoke_discovery_v1",
+  "search_budget": 6,
+  "seeds": [
+    11,
+    23
+  ],
+  "suite": "smoke"
+}

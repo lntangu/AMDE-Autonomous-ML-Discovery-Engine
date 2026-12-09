@@ -1,0 +1,1448 @@
+{
+  "baseline_ood_scores": {
+    "adam": {
+      "OOD1_highdim_quad": 0.484818,
+      "OOD2_breast_cancer_mlp": 0.960928,
+      "OOD3_wine_mlp": 0.985963,
+      "OOD4_digits_mlp": 0.962083
+    },
+    "adamw": {
+      "OOD1_highdim_quad": 0.493391,
+      "OOD2_breast_cancer_mlp": 0.960728,
+      "OOD3_wine_mlp": 0.985954,
+      "OOD4_digits_mlp": 0.940853
+    },
+    "lion": {
+      "OOD1_highdim_quad": 0.280098,
+      "OOD2_breast_cancer_mlp": 0.96291,
+      "OOD3_wine_mlp": 0.984883,
+      "OOD4_digits_mlp": 0.883485
+    },
+    "momentum": {
+      "OOD1_highdim_quad": 0.0,
+      "OOD2_breast_cancer_mlp": 0.967194,
+      "OOD3_wine_mlp": 0.983707,
+      "OOD4_digits_mlp": 0.956897
+    },
+    "sgd": {
+      "OOD1_highdim_quad": 0.0,
+      "OOD2_breast_cancer_mlp": 0.911327,
+      "OOD3_wine_mlp": 0.943049,
+      "OOD4_digits_mlp": 0.819308
+    }
+  },
+  "budget_protocol": "evaluation_budget",
+  "championship": "novelty",
+  "emitted_artifacts": {
+    "cand_rediscovered_adam_v1": {
+      "algorithm_id": "cand_rediscovered_adam_v1",
+      "algorithm_name": "Rediscovered Adam Reference (Control Artifact)",
+      "candidate_structural_hash": "adff4694b363e2a7548ca829cfdb4f6e33597dfe1b0acc13d15a63a4bf6d3266",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {},
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(g, m, 0.9)\nv_t     = lerp(square(g), v, 0.999)\ndelta_t = mul(div_pos(m, sub(1, exp_neg(mul(0.105361, t)))), rsqrt_safe(div_pos(v, sub(1, exp_neg(mul(0.0010005, t))))))",
+      "parent_discovery_system": "random_search_discovery",
+      "parent_run_id": "smoke_seed11",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "args": [
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 1.0
+                    },
+                    {
+                      "args": [
+                        {
+                          "args": [
+                            {
+                              "op": "const",
+                              "type": "scalar",
+                              "value": 0.10536051565782628
+                            },
+                            {
+                              "name": "t",
+                              "op": "var",
+                              "type": "scalar"
+                            }
+                          ],
+                          "op": "mul",
+                          "type": "scalar"
+                        }
+                      ],
+                      "op": "exp_neg",
+                      "type": "scalar"
+                    }
+                  ],
+                  "op": "sub",
+                  "type": "scalar"
+                }
+              ],
+              "op": "div_pos",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "v",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "args": [
+                        {
+                          "op": "const",
+                          "type": "scalar",
+                          "value": 1.0
+                        },
+                        {
+                          "args": [
+                            {
+                              "args": [
+                                {
+                                  "op": "const",
+                                  "type": "scalar",
+                                  "value": 0.0010005003335835344
+                                },
+                                {
+                                  "name": "t",
+                                  "op": "var",
+                                  "type": "scalar"
+                                }
+                              ],
+                              "op": "mul",
+                              "type": "scalar"
+                            }
+                          ],
+                          "op": "exp_neg",
+                          "type": "scalar"
+                        }
+                      ],
+                      "op": "sub",
+                      "type": "scalar"
+                    }
+                  ],
+                  "op": "div_pos",
+                  "type": "vec"
+                }
+              ],
+              "op": "rsqrt_safe",
+              "type": "vec"
+            }
+          ],
+          "op": "mul",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "g",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "name": "m",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "op": "const",
+              "type": "scalar",
+              "value": 0.9
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "adam",
+        "v_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "square",
+              "type": "vec"
+            },
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "op": "const",
+              "type": "scalar",
+              "value": 0.999
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = lerp(g, m, 0.9)\nv_t     = lerp(square(g), v, 0.999)\ndelta_t = mul(div_pos(m, sub(1, exp_neg(mul(0.105361, t)))), rsqrt_safe(div_pos(v, sub(1, exp_neg(mul(0.0010005, t))))))",
+      "source_commit": "local-builtin"
+    },
+    "cand_sign_momentum_param_v1": {
+      "algorithm_id": "cand_sign_momentum_param_v1",
+      "algorithm_name": "Sign-Momentum Parameter Variant (Smoke Candidate)",
+      "candidate_structural_hash": "d468d2ded59ae097e0de803ff90f7f0bf5e700ad10702434c024c6aaeafc1c80",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {},
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = add(mul(0.5, m), g)\nv_t     = 0\ndelta_t = m",
+      "parent_discovery_system": "regularized_evolution_discovery",
+      "parent_run_id": "smoke_seed11",
+      "raw_program_payload": {
+        "delta_expr": {
+          "name": "m",
+          "op": "var",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "op": "const",
+                  "type": "scalar",
+                  "value": 0.5
+                },
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "mul",
+              "type": "vec"
+            },
+            {
+              "name": "g",
+              "op": "var",
+              "type": "vec"
+            }
+          ],
+          "op": "add",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "smoke_momentum_param_tweak",
+        "v_expr": {
+          "op": "const",
+          "type": "scalar",
+          "value": 0.0
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = add(mul(0.5, m), g)\nv_t     = 0\ndelta_t = m",
+      "source_commit": "local-builtin"
+    },
+    "cand_softsign_tanh_v1": {
+      "algorithm_id": "cand_softsign_tanh_v1",
+      "algorithm_name": "Softsign-Tanh Preconditioned Momentum (Smoke Candidate)",
+      "candidate_structural_hash": "8e0c2728809e77b414deff9f5beca93562b5b237f80be00d5f406a56f23de309",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {},
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(m, softsign(g), 0.15)\nv_t     = lerp(v, square(g), 0.02)\ndelta_t = tanh(div_pos(m, add(sqrt_abs(v), 0.01)))",
+      "parent_discovery_system": "amde_v6_full",
+      "parent_run_id": "smoke_seed11",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "args": [
+                    {
+                      "args": [
+                        {
+                          "name": "v",
+                          "op": "var",
+                          "type": "vec"
+                        }
+                      ],
+                      "op": "sqrt_abs",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.01
+                    }
+                  ],
+                  "op": "add",
+                  "type": "vec"
+                }
+              ],
+              "op": "div_pos",
+              "type": "vec"
+            }
+          ],
+          "op": "tanh",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "m",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "softsign",
+              "type": "vec"
+            },
+            {
+              "op": "const",
+              "type": "scalar",
+              "value": 0.15
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "smoke_softsign_tanh_momentum",
+        "v_expr": {
+          "args": [
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "square",
+              "type": "vec"
+            },
+            {
+              "op": "const",
+              "type": "scalar",
+              "value": 0.02
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = lerp(m, softsign(g), 0.15)\nv_t     = lerp(v, square(g), 0.02)\ndelta_t = tanh(div_pos(m, add(sqrt_abs(v), 0.01)))",
+      "source_commit": "local-builtin"
+    }
+  },
+  "finished_utc": "2026-12-08T06:35:45.332346+00:00",
+  "hardware_track": "cpu_only",
+  "novelty_assessments": {
+    "cand_rediscovered_adam_v1": {
+      "adversarial_checks": null,
+      "algorithm_id": "cand_rediscovered_adam_v1",
+      "behavioral_failure_reason": null,
+      "behavioral_hash": "adab4069fd08079ff65f51e48157f12ded303e9ac9b5bb0a5493a48d02d71040",
+      "behavioral_valid": true,
+      "best_lr": 0.1,
+      "canonical_pretty": "m_t     = lerp(g, m, 0.9)\nv_t     = lerp(square(g), v, 0.999)\ndelta_t = mul(div_pos(m, sub(1, exp_neg(mul(t, 0.105361)))), rsqrt_safe(div_pos(v, sub(1, exp_neg(mul(t, 0.0010005))))))",
+      "canonical_structural_hash": "2e8616f06d1d098dec40df30f3bd6fc9c4e7571f5873905437e0ed7d43e9040a",
+      "deterministic_replication": true,
+      "human_review_checklist": {
+        "algorithm_id": "cand_rediscovered_adam_v1",
+        "canonical_structural_hash": "2e8616f06d1d098dec40df30f3bd6fc9c4e7571f5873905437e0ed7d43e9040a",
+        "checklist_sha256": "8ae0cecaa99a53aea7c1024aa9f635e22462e099f4a21b513591dd84559c1de0",
+        "checks_required": [
+          "Confirm candidate update rule cannot be algebraically simplified to a known optimizer in prior-art checklist.",
+          "Confirm semantic difference is non-trivial across small, anisotropic, oscillatory, and real neural net trajectories.",
+          "Confirm OOD gain holds across multiple seeds and at least one independent training framework (PyTorch/NumPy isolation).",
+          "Attach signed reviewer identity and 64-char SHA-256 of independent replication report."
+        ],
+        "combined_similarity": 1.0,
+        "human_review_record": null,
+        "human_signoff_present": false,
+        "nearest_prior_art": "adam",
+        "ood_gain_summary": {
+          "adversarial_all_passed": null,
+          "best_lr": 0.1,
+          "mean_ood_score": 0.848448,
+          "stat_vs_adam": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "holm_adjusted_p": 1.0,
+            "holm_significant": false,
+            "losses": 0,
+            "mean_diff": 0.0,
+            "per_family_diff": {
+              "OOD1_highdim_quad": 0.0,
+              "OOD2_breast_cancer_mlp": 0.0,
+              "OOD3_wine_mlp": 0.0,
+              "OOD4_digits_mlp": 0.0
+            },
+            "raw_p": 1.0,
+            "ties": 4,
+            "wins": 0
+          },
+          "stat_vs_lion": {
+            "ci95": [
+              -0.000451,
+              0.15381
+            ],
+            "holm_adjusted_p": 1.0,
+            "holm_significant": false,
+            "losses": 1,
+            "mean_diff": 0.070604,
+            "per_family_diff": {
+              "OOD1_highdim_quad": 0.20472,
+              "OOD2_breast_cancer_mlp": -0.001982,
+              "OOD3_wine_mlp": 0.00108,
+              "OOD4_digits_mlp": 0.078598
+            },
+            "raw_p": 0.375,
+            "ties": 0,
+            "wins": 3
+          }
+        }
+      },
+      "independent_replication_verified": true,
+      "mean_ood_score": 0.848448,
+      "nearest_match": {
+        "ast_exact_similarity": 1.0,
+        "ast_skeleton_similarity": 1.0,
+        "behavioral_similarity": 1.0,
+        "combined_similarity": 1.0,
+        "exact_behavioral_hash_match": true,
+        "exact_canonical_hash_match": true,
+        "family_name": "adam",
+        "reference_id": "adam"
+      },
+      "novelty_class": "REDISCOVERY",
+      "parent_discovery_system": "random_search_discovery",
+      "parent_run_id": "smoke_seed11",
+      "rationale": "Matches prior art 'adam' via canonical AST or behavioral identity (combined_similarity=1.000).",
+      "raw_structural_hash": "adff4694b363e2a7548ca829cfdb4f6e33597dfe1b0acc13d15a63a4bf6d3266",
+      "statistical_ood_audit": {
+        "adam": {
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "holm_adjusted_p": 1.0,
+          "holm_significant": false,
+          "losses": 0,
+          "mean_diff": 0.0,
+          "per_family_diff": {
+            "OOD1_highdim_quad": 0.0,
+            "OOD2_breast_cancer_mlp": 0.0,
+            "OOD3_wine_mlp": 0.0,
+            "OOD4_digits_mlp": 0.0
+          },
+          "raw_p": 1.0,
+          "ties": 4,
+          "wins": 0
+        },
+        "adamw": {
+          "ci95": [
+            -0.00638,
+            0.015925
+          ],
+          "holm_adjusted_p": 1.0,
+          "holm_significant": false,
+          "losses": 1,
+          "mean_diff": 0.003216,
+          "per_family_diff": {
+            "OOD1_highdim_quad": -0.008573,
+            "OOD2_breast_cancer_mlp": 0.0002,
+            "OOD3_wine_mlp": 9e-06,
+            "OOD4_digits_mlp": 0.02123
+          },
+          "raw_p": 0.625,
+          "ties": 0,
+          "wins": 3
+        },
+        "lion": {
+          "ci95": [
+            -0.000451,
+            0.15381
+          ],
+          "holm_adjusted_p": 1.0,
+          "holm_significant": false,
+          "losses": 1,
+          "mean_diff": 0.070604,
+          "per_family_diff": {
+            "OOD1_highdim_quad": 0.20472,
+            "OOD2_breast_cancer_mlp": -0.001982,
+            "OOD3_wine_mlp": 0.00108,
+            "OOD4_digits_mlp": 0.078598
+          },
+          "raw_p": 0.375,
+          "ties": 0,
+          "wins": 3
+        },
+        "momentum": {
+          "ci95": [
+            -0.003403,
+            0.364178
+          ],
+          "holm_adjusted_p": 1.0,
+          "holm_significant": false,
+          "losses": 1,
+          "mean_diff": 0.121499,
+          "per_family_diff": {
+            "OOD1_highdim_quad": 0.484818,
+            "OOD2_breast_cancer_mlp": -0.006266,
+            "OOD3_wine_mlp": 0.002256,
+            "OOD4_digits_mlp": 0.005186
+          },
+          "raw_p": 0.5,
+          "ties": 0,
+          "wins": 3
+        },
+        "sgd": {
+          "ci95": [
+            0.046258,
+            0.376014
+          ],
+          "holm_adjusted_p": 0.625,
+          "holm_significant": false,
+          "losses": 0,
+          "mean_diff": 0.180027,
+          "per_family_diff": {
+            "OOD1_highdim_quad": 0.484818,
+            "OOD2_breast_cancer_mlp": 0.049601,
+            "OOD3_wine_mlp": 0.042914,
+            "OOD4_digits_mlp": 0.142775
+          },
+          "raw_p": 0.125,
+          "ties": 0,
+          "wins": 4
+        }
+      }
+    },
+    "cand_sign_momentum_param_v1": {
+      "adversarial_checks": null,
+      "algorithm_id": "cand_sign_momentum_param_v1",
+      "behavioral_failure_reason": null,
+      "behavioral_hash": "96e59c69aa510aba13f8bb8e3cd4f042f007c04d2ec548143fa2cd1f9b5c5b9a",
+      "behavioral_valid": true,
+      "best_lr": 0.1,
+      "canonical_pretty": "m_t     = add(g, mul(m, 0.5))\nv_t     = 0\ndelta_t = m",
+      "canonical_structural_hash": "d94047002119df3a6be5c874e97aa6fabc91f5765e97cc86f354bafcd4200c9f",
+      "deterministic_replication": true,
+      "human_review_checklist": {
+        "algorithm_id": "cand_sign_momentum_param_v1",
+        "canonical_structural_hash": "d94047002119df3a6be5c874e97aa6fabc91f5765e97cc86f354bafcd4200c9f",
+        "checklist_sha256": "fe8217ccb2bf6086d361152e5cdb2cf1d440a6df9e5dd5a13b9533e09319b3fd",
+        "checks_required": [
+          "Confirm candidate update rule cannot be algebraically simplified to a known optimizer in prior-art checklist.",
+          "Confirm semantic difference is non-trivial across small, anisotropic, oscillatory, and real neural net trajectories.",
+          "Confirm OOD gain holds across multiple seeds and at least one independent training framework (PyTorch/NumPy isolation).",
+          "Attach signed reviewer identity and 64-char SHA-256 of independent replication report."
+        ],
+        "combined_similarity": 0.81889,
+        "human_review_record": null,
+        "human_signoff_present": false,
+        "nearest_prior_art": "momentum",
+        "ood_gain_summary": {
+          "adversarial_all_passed": null,
+          "best_lr": 0.1,
+          "mean_ood_score": 0.593694,
+          "stat_vs_adam": {
+            "ci95": [
+              -0.370158,
+              -0.020209
+            ],
+            "holm_adjusted_p": 0.625,
+            "holm_significant": false,
+            "losses": 4,
+            "mean_diff": -0.149984,
+            "per_family_diff": {
+              "OOD1_highdim_quad": -0.484818,
+              "OOD2_breast_cancer_mlp": -0.026179,
+              "OOD3_wine_mlp": -0.014238,
+              "OOD4_digits_mlp": -0.074701
+            },
+            "raw_p": 0.125,
+            "ties": 0,
+            "wins": 0
+          },
+          "stat_vs_lion": {
+            "ci95": [
+              -0.213363,
+              -0.004117
+            ],
+            "holm_adjusted_p": 0.75,
+            "holm_significant": false,
+            "losses": 3,
+            "mean_diff": -0.07938,
+            "per_family_diff": {
+              "OOD1_highdim_quad": -0.280098,
+              "OOD2_breast_cancer_mlp": -0.028161,
+              "OOD3_wine_mlp": -0.013158,
+              "OOD4_digits_mlp": 0.003897
+            },
+            "raw_p": 0.25,
+            "ties": 0,
+            "wins": 1
+          }
+        }
+      },
+      "independent_replication_verified": true,
+      "mean_ood_score": 0.593694,
+      "nearest_match": {
+        "ast_exact_similarity": 0.75,
+        "ast_skeleton_similarity": 1.0,
+        "behavioral_similarity": 0.597534,
+        "combined_similarity": 0.81889,
+        "exact_behavioral_hash_match": false,
+        "exact_canonical_hash_match": false,
+        "family_name": "momentum",
+        "reference_id": "momentum"
+      },
+      "novelty_class": "PARAMETER_VARIANT",
+      "parent_discovery_system": "regularized_evolution_discovery",
+      "parent_run_id": "smoke_seed11",
+      "rationale": "Shares operator skeleton with 'momentum' (skeleton_sim=1.000, behavioral_sim=0.598).",
+      "raw_structural_hash": "d468d2ded59ae097e0de803ff90f7f0bf5e700ad10702434c024c6aaeafc1c80",
+      "statistical_ood_audit": {
+        "adam": {
+          "ci95": [
+            -0.370158,
+            -0.020209
+          ],
+          "holm_adjusted_p": 0.625,
+          "holm_significant": false,
+          "losses": 4,
+          "mean_diff": -0.149984,
+          "per_family_diff": {
+            "OOD1_highdim_quad": -0.484818,
+            "OOD2_breast_cancer_mlp": -0.026179,
+            "OOD3_wine_mlp": -0.014238,
+            "OOD4_digits_mlp": -0.074701
+          },
+          "raw_p": 0.125,
+          "ties": 0,
+          "wins": 0
+        },
+        "adamw": {
+          "ci95": [
+            -0.376538,
+            -0.020104
+          ],
+          "holm_adjusted_p": 0.625,
+          "holm_significant": false,
+          "losses": 4,
+          "mean_diff": -0.146768,
+          "per_family_diff": {
+            "OOD1_highdim_quad": -0.493391,
+            "OOD2_breast_cancer_mlp": -0.025979,
+            "OOD3_wine_mlp": -0.014229,
+            "OOD4_digits_mlp": -0.053471
+          },
+          "raw_p": 0.125,
+          "ties": 0,
+          "wins": 0
+        },
+        "lion": {
+          "ci95": [
+            -0.213363,
+            -0.004117
+          ],
+          "holm_adjusted_p": 0.75,
+          "holm_significant": false,
+          "losses": 3,
+          "mean_diff": -0.07938,
+          "per_family_diff": {
+            "OOD1_highdim_quad": -0.280098,
+            "OOD2_breast_cancer_mlp": -0.028161,
+            "OOD3_wine_mlp": -0.013158,
+            "OOD4_digits_mlp": 0.003897
+          },
+          "raw_p": 0.25,
+          "ties": 0,
+          "wins": 1
+        },
+        "momentum": {
+          "ci95": [
+            -0.055132,
+            -0.005991
+          ],
+          "holm_adjusted_p": 0.75,
+          "holm_significant": false,
+          "losses": 3,
+          "mean_diff": -0.028485,
+          "per_family_diff": {
+            "OOD1_highdim_quad": 0.0,
+            "OOD2_breast_cancer_mlp": -0.032445,
+            "OOD3_wine_mlp": -0.011982,
+            "OOD4_digits_mlp": -0.069515
+          },
+          "raw_p": 0.25,
+          "ties": 1,
+          "wins": 0
+        },
+        "sgd": {
+          "ci95": [
+            0.007169,
+            0.056911
+          ],
+          "holm_adjusted_p": 0.75,
+          "holm_significant": false,
+          "losses": 0,
+          "mean_diff": 0.030043,
+          "per_family_diff": {
+            "OOD1_highdim_quad": 0.0,
+            "OOD2_breast_cancer_mlp": 0.023422,
+            "OOD3_wine_mlp": 0.028676,
+            "OOD4_digits_mlp": 0.068074
+          },
+          "raw_p": 0.25,
+          "ties": 1,
+          "wins": 3
+        }
+      }
+    },
+    "cand_softsign_tanh_v1": {
+      "adversarial_checks": null,
+      "algorithm_id": "cand_softsign_tanh_v1",
+      "behavioral_failure_reason": null,
+      "behavioral_hash": "4d64087e82ae7593318313a02666e02823401fb7298f4f8a71470aa25d995513",
+      "behavioral_valid": true,
+      "best_lr": 0.1,
+      "canonical_pretty": "m_t     = lerp(m, softsign(g), 0.15)\nv_t     = lerp(v, square(g), 0.02)\ndelta_t = tanh(div_pos(m, add(0.01, sqrt_abs(v))))",
+      "canonical_structural_hash": "89081bd17e72b8f69c1f85c2c3f94b90a7a4869281c544ddc93672a975efc305",
+      "deterministic_replication": true,
+      "human_review_checklist": {
+        "algorithm_id": "cand_softsign_tanh_v1",
+        "canonical_structural_hash": "89081bd17e72b8f69c1f85c2c3f94b90a7a4869281c544ddc93672a975efc305",
+        "checklist_sha256": "452278516f500200fc4c4a663513b959750c3950b26bd3fee068614820b33520",
+        "checks_required": [
+          "Confirm candidate update rule cannot be algebraically simplified to a known optimizer in prior-art checklist.",
+          "Confirm semantic difference is non-trivial across small, anisotropic, oscillatory, and real neural net trajectories.",
+          "Confirm OOD gain holds across multiple seeds and at least one independent training framework (PyTorch/NumPy isolation).",
+          "Attach signed reviewer identity and 64-char SHA-256 of independent replication report."
+        ],
+        "combined_similarity": 0.73258,
+        "human_review_record": null,
+        "human_signoff_present": false,
+        "nearest_prior_art": "sophia_diagonal_clip_ref",
+        "ood_gain_summary": {
+          "adversarial_all_passed": null,
+          "best_lr": 0.1,
+          "mean_ood_score": 0.733925,
+          "stat_vs_adam": {
+            "ci95": [
+              -0.361207,
+              0.015106
+            ],
+            "holm_adjusted_p": 1.0,
+            "holm_significant": false,
+            "losses": 2,
+            "mean_diff": -0.114523,
+            "per_family_diff": {
+              "OOD1_highdim_quad": -0.483338,
+              "OOD2_breast_cancer_mlp": 0.020184,
+              "OOD3_wine_mlp": -0.000127,
+              "OOD4_digits_mlp": 0.005188
+            },
+            "raw_p": 0.875,
+            "ties": 0,
+            "wins": 2
+          },
+          "stat_vs_lion": {
+            "ci95": [
+              -0.204413,
+              0.063078
+            ],
+            "holm_adjusted_p": 1.0,
+            "holm_significant": false,
+            "losses": 1,
+            "mean_diff": -0.043919,
+            "per_family_diff": {
+              "OOD1_highdim_quad": -0.278618,
+              "OOD2_breast_cancer_mlp": 0.018202,
+              "OOD3_wine_mlp": 0.000953,
+              "OOD4_digits_mlp": 0.083786
+            },
+            "raw_p": 1.0,
+            "ties": 0,
+            "wins": 3
+          }
+        }
+      },
+      "independent_replication_verified": true,
+      "mean_ood_score": 0.733925,
+      "nearest_match": {
+        "ast_exact_similarity": 0.65,
+        "ast_skeleton_similarity": 0.833333,
+        "behavioral_similarity": 0.609436,
+        "combined_similarity": 0.73258,
+        "exact_behavioral_hash_match": false,
+        "exact_canonical_hash_match": false,
+        "family_name": "sophia_diagonal_clip_ref",
+        "reference_id": "sophia_diagonal_clip_ref"
+      },
+      "novelty_class": "FUNCTIONAL_VARIANT",
+      "parent_discovery_system": "amde_v6_full",
+      "parent_run_id": "smoke_seed11",
+      "rationale": "Substantially overlaps known prior-art motifs in 'sophia_diagonal_clip_ref' (combined_similarity=0.733).",
+      "raw_structural_hash": "8e0c2728809e77b414deff9f5beca93562b5b237f80be00d5f406a56f23de309",
+      "statistical_ood_audit": {
+        "adam": {
+          "ci95": [
+            -0.361207,
+            0.015106
+          ],
+          "holm_adjusted_p": 1.0,
+          "holm_significant": false,
+          "losses": 2,
+          "mean_diff": -0.114523,
+          "per_family_diff": {
+            "OOD1_highdim_quad": -0.483338,
+            "OOD2_breast_cancer_mlp": 0.020184,
+            "OOD3_wine_mlp": -0.000127,
+            "OOD4_digits_mlp": 0.005188
+          },
+          "raw_p": 0.875,
+          "ties": 0,
+          "wins": 2
+        },
+        "adamw": {
+          "ci95": [
+            -0.363837,
+            0.023401
+          ],
+          "holm_adjusted_p": 1.0,
+          "holm_significant": false,
+          "losses": 2,
+          "mean_diff": -0.111307,
+          "per_family_diff": {
+            "OOD1_highdim_quad": -0.491911,
+            "OOD2_breast_cancer_mlp": 0.020384,
+            "OOD3_wine_mlp": -0.000118,
+            "OOD4_digits_mlp": 0.026418
+          },
+          "raw_p": 0.875,
+          "ties": 0,
+          "wins": 2
+        },
+        "lion": {
+          "ci95": [
+            -0.204413,
+            0.063078
+          ],
+          "holm_adjusted_p": 1.0,
+          "holm_significant": false,
+          "losses": 1,
+          "mean_diff": -0.043919,
+          "per_family_diff": {
+            "OOD1_highdim_quad": -0.278618,
+            "OOD2_breast_cancer_mlp": 0.018202,
+            "OOD3_wine_mlp": 0.000953,
+            "OOD4_digits_mlp": 0.083786
+          },
+          "raw_p": 1.0,
+          "ties": 0,
+          "wins": 3
+        },
+        "momentum": {
+          "ci95": [
+            0.001805,
+            0.012146
+          ],
+          "holm_adjusted_p": 0.625,
+          "holm_significant": false,
+          "losses": 0,
+          "mean_diff": 0.006975,
+          "per_family_diff": {
+            "OOD1_highdim_quad": 0.00148,
+            "OOD2_breast_cancer_mlp": 0.013918,
+            "OOD3_wine_mlp": 0.002129,
+            "OOD4_digits_mlp": 0.010374
+          },
+          "raw_p": 0.125,
+          "ties": 0,
+          "wins": 4
+        },
+        "sgd": {
+          "ci95": [
+            0.018556,
+            0.121669
+          ],
+          "holm_adjusted_p": 0.625,
+          "holm_significant": false,
+          "losses": 0,
+          "mean_diff": 0.065504,
+          "per_family_diff": {
+            "OOD1_highdim_quad": 0.00148,
+            "OOD2_breast_cancer_mlp": 0.069785,
+            "OOD3_wine_mlp": 0.042787,
+            "OOD4_digits_mlp": 0.147963
+          },
+          "raw_p": 0.125,
+          "ties": 0,
+          "wins": 4
+        }
+      }
+    }
+  },
+  "officiality": "SMOKE_NON_OFFICIAL",
+  "protocol_version": "1.0.0",
+  "records": [
+    {
+      "display_name": "Baseline ADAM",
+      "entrant_id": "baseline_adam",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.484818,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD1_highdim_quad"
+    },
+    {
+      "display_name": "Baseline ADAM",
+      "entrant_id": "baseline_adam",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.960928,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD2_breast_cancer_mlp"
+    },
+    {
+      "display_name": "Baseline ADAM",
+      "entrant_id": "baseline_adam",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.985963,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD3_wine_mlp"
+    },
+    {
+      "display_name": "Baseline ADAM",
+      "entrant_id": "baseline_adam",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.962083,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD4_digits_mlp"
+    },
+    {
+      "display_name": "Baseline ADAMW",
+      "entrant_id": "baseline_adamw",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.493391,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD1_highdim_quad"
+    },
+    {
+      "display_name": "Baseline ADAMW",
+      "entrant_id": "baseline_adamw",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.960728,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD2_breast_cancer_mlp"
+    },
+    {
+      "display_name": "Baseline ADAMW",
+      "entrant_id": "baseline_adamw",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.985954,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD3_wine_mlp"
+    },
+    {
+      "display_name": "Baseline ADAMW",
+      "entrant_id": "baseline_adamw",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.940853,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD4_digits_mlp"
+    },
+    {
+      "display_name": "Baseline LION",
+      "entrant_id": "baseline_lion",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.280098,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD1_highdim_quad"
+    },
+    {
+      "display_name": "Baseline LION",
+      "entrant_id": "baseline_lion",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.96291,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD2_breast_cancer_mlp"
+    },
+    {
+      "display_name": "Baseline LION",
+      "entrant_id": "baseline_lion",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.984883,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD3_wine_mlp"
+    },
+    {
+      "display_name": "Baseline LION",
+      "entrant_id": "baseline_lion",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.883485,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD4_digits_mlp"
+    },
+    {
+      "display_name": "Baseline MOMENTUM",
+      "entrant_id": "baseline_momentum",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.0,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD1_highdim_quad"
+    },
+    {
+      "display_name": "Baseline MOMENTUM",
+      "entrant_id": "baseline_momentum",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.967194,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD2_breast_cancer_mlp"
+    },
+    {
+      "display_name": "Baseline MOMENTUM",
+      "entrant_id": "baseline_momentum",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.983707,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD3_wine_mlp"
+    },
+    {
+      "display_name": "Baseline MOMENTUM",
+      "entrant_id": "baseline_momentum",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.956897,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD4_digits_mlp"
+    },
+    {
+      "display_name": "Baseline SGD",
+      "entrant_id": "baseline_sgd",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.0,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD1_highdim_quad"
+    },
+    {
+      "display_name": "Baseline SGD",
+      "entrant_id": "baseline_sgd",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.911327,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD2_breast_cancer_mlp"
+    },
+    {
+      "display_name": "Baseline SGD",
+      "entrant_id": "baseline_sgd",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.943049,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD3_wine_mlp"
+    },
+    {
+      "display_name": "Baseline SGD",
+      "entrant_id": "baseline_sgd",
+      "novelty_class": "PRIOR_ART_BASELINE",
+      "role": "baseline",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.819308,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD4_digits_mlp"
+    },
+    {
+      "display_name": "Softsign-Tanh Preconditioned Momentum (Smoke Candidate)",
+      "entrant_id": "cand_softsign_tanh_v1",
+      "novelty_class": "FUNCTIONAL_VARIANT",
+      "parent_discovery_system": "amde_v6_full",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.00148,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD1_highdim_quad"
+    },
+    {
+      "display_name": "Softsign-Tanh Preconditioned Momentum (Smoke Candidate)",
+      "entrant_id": "cand_softsign_tanh_v1",
+      "novelty_class": "FUNCTIONAL_VARIANT",
+      "parent_discovery_system": "amde_v6_full",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.981112,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD2_breast_cancer_mlp"
+    },
+    {
+      "display_name": "Softsign-Tanh Preconditioned Momentum (Smoke Candidate)",
+      "entrant_id": "cand_softsign_tanh_v1",
+      "novelty_class": "FUNCTIONAL_VARIANT",
+      "parent_discovery_system": "amde_v6_full",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.985836,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD3_wine_mlp"
+    },
+    {
+      "display_name": "Softsign-Tanh Preconditioned Momentum (Smoke Candidate)",
+      "entrant_id": "cand_softsign_tanh_v1",
+      "novelty_class": "FUNCTIONAL_VARIANT",
+      "parent_discovery_system": "amde_v6_full",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.967271,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD4_digits_mlp"
+    },
+    {
+      "display_name": "Sign-Momentum Parameter Variant (Smoke Candidate)",
+      "entrant_id": "cand_sign_momentum_param_v1",
+      "novelty_class": "PARAMETER_VARIANT",
+      "parent_discovery_system": "regularized_evolution_discovery",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.0,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD1_highdim_quad"
+    },
+    {
+      "display_name": "Sign-Momentum Parameter Variant (Smoke Candidate)",
+      "entrant_id": "cand_sign_momentum_param_v1",
+      "novelty_class": "PARAMETER_VARIANT",
+      "parent_discovery_system": "regularized_evolution_discovery",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.934749,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD2_breast_cancer_mlp"
+    },
+    {
+      "display_name": "Sign-Momentum Parameter Variant (Smoke Candidate)",
+      "entrant_id": "cand_sign_momentum_param_v1",
+      "novelty_class": "PARAMETER_VARIANT",
+      "parent_discovery_system": "regularized_evolution_discovery",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.971725,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD3_wine_mlp"
+    },
+    {
+      "display_name": "Sign-Momentum Parameter Variant (Smoke Candidate)",
+      "entrant_id": "cand_sign_momentum_param_v1",
+      "novelty_class": "PARAMETER_VARIANT",
+      "parent_discovery_system": "regularized_evolution_discovery",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.887382,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD4_digits_mlp"
+    },
+    {
+      "display_name": "Rediscovered Adam Reference (Control Artifact)",
+      "entrant_id": "cand_rediscovered_adam_v1",
+      "novelty_class": "REDISCOVERY",
+      "parent_discovery_system": "random_search_discovery",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.484818,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD1_highdim_quad"
+    },
+    {
+      "display_name": "Rediscovered Adam Reference (Control Artifact)",
+      "entrant_id": "cand_rediscovered_adam_v1",
+      "novelty_class": "REDISCOVERY",
+      "parent_discovery_system": "random_search_discovery",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.960928,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD2_breast_cancer_mlp"
+    },
+    {
+      "display_name": "Rediscovered Adam Reference (Control Artifact)",
+      "entrant_id": "cand_rediscovered_adam_v1",
+      "novelty_class": "REDISCOVERY",
+      "parent_discovery_system": "random_search_discovery",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.985963,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD3_wine_mlp"
+    },
+    {
+      "display_name": "Rediscovered Adam Reference (Control Artifact)",
+      "entrant_id": "cand_rediscovered_adam_v1",
+      "novelty_class": "REDISCOVERY",
+      "parent_discovery_system": "random_search_discovery",
+      "role": "candidate",
+      "run_id": "smoke_novelty_v1",
+      "score": 0.962083,
+      "seed": 11,
+      "status": "ok",
+      "task_id": "OOD4_digits_mlp"
+    }
+  ],
+  "run_id": "smoke_novelty_v1",
+  "seeds": [
+    11
+  ],
+  "standings_overall": [
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1583.9,
+      "entrant_id": "baseline_adam",
+      "failures": 0,
+      "mean_rank": 2.75,
+      "median_rank": 2.5,
+      "n_units": 4,
+      "pairwise_win_rate": 0.75,
+      "pairwise_wlt": [
+        19,
+        5,
+        4
+      ],
+      "total_runs": 4
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1585.7,
+      "entrant_id": "cand_rediscovered_adam_v1",
+      "failures": 0,
+      "mean_rank": 2.75,
+      "median_rank": 2.5,
+      "n_units": 4,
+      "pairwise_win_rate": 0.75,
+      "pairwise_wlt": [
+        19,
+        5,
+        4
+      ],
+      "total_runs": 4
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1592.4,
+      "entrant_id": "cand_softsign_tanh_v1",
+      "failures": 0,
+      "mean_rank": 2.75,
+      "median_rank": 2.5,
+      "n_units": 4,
+      "pairwise_win_rate": 0.75,
+      "pairwise_wlt": [
+        21,
+        7,
+        0
+      ],
+      "total_runs": 4
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1525.7,
+      "entrant_id": "baseline_adamw",
+      "failures": 0,
+      "mean_rank": 3.75,
+      "median_rank": 4.0,
+      "n_units": 4,
+      "pairwise_win_rate": 0.6071,
+      "pairwise_wlt": [
+        17,
+        11,
+        0
+      ],
+      "total_runs": 4
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1475.5,
+      "entrant_id": "baseline_lion",
+      "failures": 0,
+      "mean_rank": 4.75,
+      "median_rank": 4.5,
+      "n_units": 4,
+      "pairwise_win_rate": 0.4643,
+      "pairwise_wlt": [
+        13,
+        15,
+        0
+      ],
+      "total_runs": 4
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1491.8,
+      "entrant_id": "baseline_momentum",
+      "failures": 0,
+      "mean_rank": 4.75,
+      "median_rank": 5.0,
+      "n_units": 4,
+      "pairwise_win_rate": 0.4643,
+      "pairwise_wlt": [
+        12,
+        14,
+        2
+      ],
+      "total_runs": 4
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1400.0,
+      "entrant_id": "cand_sign_momentum_param_v1",
+      "failures": 0,
+      "mean_rank": 6.75,
+      "median_rank": 7.0,
+      "n_units": 4,
+      "pairwise_win_rate": 0.1786,
+      "pairwise_wlt": [
+        4,
+        22,
+        2
+      ],
+      "total_runs": 4
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1345.0,
+      "entrant_id": "baseline_sgd",
+      "failures": 0,
+      "mean_rank": 7.75,
+      "median_rank": 8.0,
+      "n_units": 4,
+      "pairwise_win_rate": 0.0357,
+      "pairwise_wlt": [
+        0,
+        26,
+        2
+      ],
+      "total_runs": 4
+    }
+  ],
+  "started_utc": "2026-12-08T06:35:37.439655+00:00",
+  "suite": "smoke"
+}

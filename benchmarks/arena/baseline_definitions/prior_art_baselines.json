@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "prior_art_baselines": [
+    {"id": "sgd", "citation": "Robbins & Monro (1951)"},
+    {"id": "momentum", "citation": "Polyak (1964)"},
+    {"id": "nesterov", "citation": "Nesterov (1983)"},
+    {"id": "sign_sgd", "citation": "Bernstein et al. (2018)"},
+    {"id": "rmsprop", "citation": "Tieleman & Hinton (2012)"},
+    {"id": "adagrad", "citation": "Duchi et al. (2011)"},
+    {"id": "adam", "citation": "Kingma & Ba (2015)"},
+    {"id": "adamw", "citation": "Loshchilov & Hutter (2019)"},
+    {"id": "lion", "citation": "Chen et al. (2023)"},
+    {"id": "sophia_diagonal_clip_ref", "citation": "Liu et al. (2023) diagonal clipped proxy"},
+    {"id": "decoupled_sign_wd_ref", "citation": "Decoupled sign + weight decay reference"}
+  ]
+}

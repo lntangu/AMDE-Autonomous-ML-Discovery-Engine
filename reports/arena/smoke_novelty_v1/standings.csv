@@ -1,0 +1,9 @@
+completion_rate,elo_secondary,entrant_id,failures,mean_rank,median_rank,n_units,pairwise_win_rate,pairwise_wlt,total_runs
+1.0,1583.9,baseline_adam,0,2.75,2.5,4,0.75,"[19, 5, 4]",4
+1.0,1585.7,cand_rediscovered_adam_v1,0,2.75,2.5,4,0.75,"[19, 5, 4]",4
+1.0,1592.4,cand_softsign_tanh_v1,0,2.75,2.5,4,0.75,"[21, 7, 0]",4
+1.0,1525.7,baseline_adamw,0,3.75,4.0,4,0.6071,"[17, 11, 0]",4
+1.0,1475.5,baseline_lion,0,4.75,4.5,4,0.4643,"[13, 15, 0]",4
+1.0,1491.8,baseline_momentum,0,4.75,5.0,4,0.4643,"[12, 14, 2]",4
+1.0,1400.0,cand_sign_momentum_param_v1,0,6.75,7.0,4,0.1786,"[4, 22, 2]",4
+1.0,1345.0,baseline_sgd,0,7.75,8.0,4,0.0357,"[0, 26, 2]",4

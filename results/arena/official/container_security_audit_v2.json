@@ -1,0 +1,28 @@
+{
+  "all_passed": true,
+  "checks": {
+    "capabilities_dropped": {
+      "cap_eff": "0000000000000000",
+      "passed": true
+    },
+    "network_disabled": {
+      "detail": "[Errno 101] Network is unreachable",
+      "passed": true
+    },
+    "no_new_privs": {
+      "passed": true,
+      "value": "1"
+    },
+    "non_root_user": {
+      "gid": 10001,
+      "passed": true,
+      "uid": 10001,
+      "user": "arena"
+    },
+    "read_only_rootfs": {
+      "detail": "[Errno 30] Read-only file system: '/amde_ro_probe_should_fail'",
+      "passed": true
+    }
+  },
+  "schema_version": "1.0.0"
+}

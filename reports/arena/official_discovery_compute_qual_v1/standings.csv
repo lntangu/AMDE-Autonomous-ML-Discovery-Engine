@@ -1,0 +1,7 @@
+completion_rate,elo_secondary,entrant_id,failures,mean_rank,median_rank,n_units,pairwise_win_rate,pairwise_wlt,total_runs
+1.0,1529.2,amde_v6_full,0,3.0,3.0,5,0.6,"[5, 0, 20]",5
+1.0,1528.7,amde_v6_no_motifs,0,3.0,3.0,5,0.6,"[5, 0, 20]",5
+1.0,1530.7,random_search_discovery,0,3.0,3.0,5,0.6,"[5, 0, 20]",5
+1.0,1530.3,regularized_evolution_discovery,0,3.0,3.0,5,0.6,"[5, 0, 20]",5
+1.0,1529.8,standard_gp_discovery,0,3.0,3.0,5,0.6,"[5, 0, 20]",5
+1.0,1351.2,optuna_tpe_discovery,0,6.0,6.0,5,0.0,"[0, 25, 0]",5

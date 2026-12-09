@@ -1,0 +1,161 @@
+{
+  "schema": "amde-web-demo-runs-v1",
+  "version": "6.0.0",
+  "execution_disclosure": "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON",
+  "reproduce_command": "python examples/quickstart.py",
+  "tabular_quickstart_run": {
+    "dataset": "sklearn.datasets.load_breast_cancer",
+    "train_samples": 426,
+    "test_samples": 143,
+    "n_features": 30,
+    "config": {
+      "time_budget_s": 10,
+      "random_state": 42,
+      "use_stacking": true,
+      "metric": "balanced_accuracy"
+    },
+    "metrics": {
+      "test_accuracy": 0.965,
+      "test_f1": 0.9724,
+      "test_roc_auc": 0.9958,
+      "best_val_score": 0.9688,
+      "stacking_active": true,
+      "stacking_models_count": 5,
+      "pareto_size": 3
+    },
+    "runtime": {
+      "cpu_physical_cores": 3,
+      "cpu_logical_cores": 6,
+      "total_wallclock_duration_s": 7.3189,
+      "phases": {
+        "initialization": 0.0003,
+        "data_preparation": 0.1641,
+        "preprocessing": 0.0034,
+        "hyperparameter_search": 4.723,
+        "ensemble_stacking": 2.4264,
+        "model_fitting": 0.0,
+        "finalization": 0.0016
+      },
+      "evaluations_completed": 8
+    },
+    "provenance": {
+      "ledger_verified": true,
+      "ledger_message": "VALID_2_EVENTS",
+      "ledger_sha256": "e74fe7466808aa05226d5b3d1b16f60a2f2317bace1a828ec273bc1e27f2efbf"
+    },
+    "trials_preview": [
+      {
+        "trial_id": 1,
+        "family": "xgboost",
+        "strategy": "random_search",
+        "val_score": 0.9439,
+        "inf_latency_ms": 1.446,
+        "memory_mb": 308.48,
+        "status": "completed",
+        "candidate_hash": "80a2e046cf13"
+      },
+      {
+        "trial_id": 2,
+        "family": "xgboost",
+        "strategy": "evolutionary_elitist",
+        "val_score": 0.9439,
+        "inf_latency_ms": 2.353,
+        "memory_mb": 495.84,
+        "status": "completed",
+        "candidate_hash": "369f4fd0335d"
+      },
+      {
+        "trial_id": 3,
+        "family": "xgboost",
+        "strategy": "local_refinement",
+        "val_score": 0.9346,
+        "inf_latency_ms": 3.144,
+        "memory_mb": 495.87,
+        "status": "completed",
+        "candidate_hash": "7428c0150d05"
+      },
+      {
+        "trial_id": 4,
+        "family": "lgbm",
+        "strategy": "bayesian_tpe",
+        "val_score": 0.5,
+        "inf_latency_ms": 2.425,
+        "memory_mb": 507.54,
+        "status": "completed",
+        "candidate_hash": "939025631c40"
+      },
+      {
+        "trial_id": 5,
+        "family": "xgboost",
+        "strategy": "local_refinement",
+        "val_score": 0.9439,
+        "inf_latency_ms": 1.867,
+        "memory_mb": 507.61,
+        "status": "completed",
+        "candidate_hash": "38f5d5ce1186"
+      },
+      {
+        "trial_id": 6,
+        "family": "lgbm",
+        "strategy": "evolutionary_elitist",
+        "val_score": 0.5,
+        "inf_latency_ms": 3.557,
+        "memory_mb": 507.63,
+        "status": "completed",
+        "candidate_hash": "d8d15b7f34e7"
+      },
+      {
+        "trial_id": 7,
+        "family": "xgboost",
+        "strategy": "evolutionary_elitist",
+        "val_score": 0.9688,
+        "inf_latency_ms": 1.888,
+        "memory_mb": 507.63,
+        "status": "completed",
+        "candidate_hash": "daabdbb34617"
+      },
+      {
+        "trial_id": 8,
+        "family": "xgboost",
+        "strategy": "local_refinement",
+        "val_score": 0.9688,
+        "inf_latency_ms": 1.821,
+        "memory_mb": 507.65,
+        "status": "completed",
+        "candidate_hash": "7e77bd0df3a2"
+      }
+    ],
+    "pareto_frontier_preview": [
+      {
+        "family": "unknown",
+        "val_score": -0.0,
+        "latency_ms": 0.0,
+        "memory_mb": 0.0
+      },
+      {
+        "family": "unknown",
+        "val_score": -0.0,
+        "latency_ms": 0.0,
+        "memory_mb": 0.0
+      },
+      {
+        "family": "unknown",
+        "val_score": -0.0,
+        "latency_ms": 0.0,
+        "memory_mb": 0.0
+      }
+    ]
+  },
+  "symbolic_discovery_run": {
+    "engine": "SE_QDM_Engine",
+    "seed": 11,
+    "budget": 12,
+    "evals_consumed": 12,
+    "best_fitness": 0.809011,
+    "best_lr": 0.1,
+    "wall_time_s": 0.639,
+    "algir_sha256": "765386d9f44b038b9cf9310f702792d5a1dbdafe91bbf48c6ee7097c7161c9b0",
+    "program_pretty": "m_t     = add(max_abs(prev_g), sub(lr, prev_x))\nv_t     = 0\ndelta_t = clip_sym(div_pos(g, max(m, mean_abs(m))), log1p_abs(mean_dot(prev_g, x)))",
+    "cli_command": "amde-v6 demo --budget 12 --seed 11 --json"
+  }
+}

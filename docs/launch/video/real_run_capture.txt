@@ -1,0 +1,18 @@
+========================================================================
+  AMDE 6.0.0b1 — Reproducible 5-Minute Local Quickstart
+========================================================================
+[1/4] Host Hardware: 6 physical / 12 logical CPU cores, 32544 MiB RAM, CUDA=True
+[2/4] Dataset: Breast Cancer Wisconsin (train=426, test=143, features=30)
+[3/4] Tabular AutoML Result (AMDEClassifier):
+      Test Accuracy = 0.9650 | F1 = 0.9724 | ROC-AUC = 0.9954
+      Evaluations   = 1 completed (pareto=1, total_wall=6.11s)
+      Audit Ledger  = SHA-256 chain verified=True (VALID_2_EVENTS, root=d9f241f90b1b...)
+[4/4] Experimental Symbolic Optimizer Discovery (amde.v6 SE-QDM):
+      Evals=12/12 | Best Fitness=0.8090 | Best LR=0.1 | Wall=1.21s
+      AlgIR SHA-256=765386d9f44b038b...
+      Discovered Update Rule:
+        m_t     = add(max_abs(prev_g), sub(lr, prev_x))
+        v_t     = 0
+        delta_t = clip_sym(div_pos(g, max(m, mean_abs(m))), log1p_abs(mean_dot(prev_g, x)))
+------------------------------------------------------------------------
+DONE in 7.72s. Re-run with same seed (42 / 11) to reproduce.

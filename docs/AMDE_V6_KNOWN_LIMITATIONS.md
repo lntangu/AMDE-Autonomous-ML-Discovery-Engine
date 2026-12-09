@@ -1,0 +1,8 @@
+# AMDE v6.0.0b1 Known Limitations
+
+1. **No Universal Optimizer Dominance Proven:** In Campaign 2 Experiment 2 (`budget=120`, 5 seeds `[11, 23, 37, 53, 71]`), the pre-OOD selected composite champion (`seed=37`, frozen `lr=0.1`) achieved `0.4461` mean Sealed OOD fitness (diverging on `OOD1_highdim_quad`), trailing `RMSProp` (`0.8146`), `Adam` (`0.7999`), `AdamW` (`0.7982`), `Lion` (`0.7612`), `Adagrad` (`0.7439`), and `SignSGD` (`0.7409`).
+2. **Validation-to-OOD Selection Gap Across Seeds:** Seed 23 discovered a normalized optimizer (`OOD=0.8383`) above every human baseline, yet pre-OOD composite scoring picked seed 37 because benign Validation tasks did not penalize high-condition-number divergence heavily enough.
+3. **Budget-Constrained Ablation Parity:** At `budget=120`, `AMDE_V6_Full` outperformed `Random` (4/5 Discovery seeds; median `0.6434` vs `0.5972`) and `RegEvo_LionStyle` (median `0.6249`), while `StandardGP` (`0.6234`) and `SEQDM_NoMotifs` (`0.6095`) attained slightly higher mean Validation fitness than `AMDE_V6_Full` (`0.5696`).
+4. **No LLM Head-to-Head Run:** Comparisons against AlphaEvolve / AI Scientist / OpenEvolve / CodeEvolve / ShinkaEvolve are strictly literature/architectural analyses because AMDE v6 avoids external cloud LLM keys.
+5. **In-Process Token Gate Scope:** `SealedOODSuite` prevents accidental single-session leakage within a compliant script; OS-level process boundaries (`sandbox.py`) apply to candidate step verification.
+6. **Hardware/Device Testing Scope:** Automated CI verifies Ubuntu 22.04 and Windows Server 2022 (`3.10–3.12`) plus local Ubuntu/WSL2 Python `3.14.4`. Physical macOS, Android, and iOS devices remain part of Stage A beta testing rather than claimed already verified on physical hardware.

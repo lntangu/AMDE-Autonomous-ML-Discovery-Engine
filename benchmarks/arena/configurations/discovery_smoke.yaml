@@ -1,0 +1,22 @@
+championship: discovery
+suite: smoke
+budget_protocol: sample_efficiency
+max_evals: 6
+time_budget_s: 15.0
+max_workers: 1
+max_memory_mb: 2048.0
+timeout_per_task_s: 30.0
+hardware_track: cpu_only
+official: false
+use_docker: false
+protocol_version: "1.0.0"
+seeds:
+  - 11
+  - 23
+entrants:
+  - amde_v6_full
+  - amde_v6_no_motifs
+  - regularized_evolution_discovery
+  - standard_gp_discovery
+  - random_search_discovery
+  - optuna_tpe_discovery

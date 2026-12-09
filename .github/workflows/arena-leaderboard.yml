@@ -1,0 +1,45 @@
+name: AMDE Arena Leaderboard Integrity
+
+on:
+  pull_request:
+    paths:
+      - "results/arena/**"
+      - "web/**"
+      - "src/amde/arena/leaderboard/**"
+      - ".github/workflows/arena-leaderboard.yml"
+  push:
+    branches:
+      - "research/amde-championship-arena"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-leaderboard-and-pwa:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install AMDE
+        run: |
+          python -m pip install --no-deps -e .
+          python -m pip install numpy scipy scikit-learn pandas pyyaml psutil
+      - name: Verify leaderboard build preserves officiality separation and web PWA contract
+        run: |
+          amde-arena leaderboard build --championship all --results-root results/arena --out-json /tmp/arena_lb_check.json --out-csv /tmp/arena_lb_check.csv --json
+          python -c "
+          import json
+          with open('/tmp/arena_lb_check.json', 'r', encoding='utf-8') as f:
+              lb = json.load(f)
+          with open('web/data/arena_leaderboard.json', 'r', encoding='utf-8') as f:
+              web_lb = json.load(f)
+          assert lb['official_championships'].keys() == web_lb['official_championships'].keys()
+          for k, v in web_lb['official_championships'].items():
+              if v['official_run_count'] == 0:
+                  assert v['status'] == 'NO OFFICIAL CHAMPIONSHIP RESULTS YET', (k, v['status'])
+          print('Leaderboard integrity checks OK')
+          "
+          python scripts/v6/verify_web_pwa.py

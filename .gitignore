@@ -4,6 +4,9 @@ __pycache__/
 .pytest_cache/
 runs/
 artifacts/
+!research/v6/artifacts/
+!src/amde/arena/artifacts/
+!src/amde/arena/adapters/artifacts/
 reports/generated/
 data/arc/**/*.json
 !data/arc/README.md
@@ -21,6 +24,11 @@ build/
 dist/
 .ruff_cache/
 *.egg-info/
+src/amde/v6/_algir_native*.so
+src/amde/v6/_algir_native*.pyd
+src/amde/v6/_native/_algir_core*.so
+src/amde/v6/_native/_algir_core*.dll
+src/amde/v6/_native/_algir_core*.dylib
 amde_colab_demo_summary.csv
 amde_colab_evidence.json
 amde_colab_evidence.sha256
@@ -28,6 +36,9 @@ data/openml_cc18_cache/
 results/*
 !results/domination_benchmark_results.csv
 !results/domination_convergence_history.csv
+!results/arena/
+!results/arena/**
+!results/arena/**/evaluation.log
 *.zip
 !archive/amde_v4_legacy_archive.zip
 github-recovery-codes.txt

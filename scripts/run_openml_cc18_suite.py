@@ -93,14 +93,27 @@ def load_cached_openml_dataset(
     data_id: int,
     cache_dir: Path = DEFAULT_CACHE_DIR,
 ) -> Tuple[np.ndarray, np.ndarray, str]:
-    """Loads a dataset from local Parquet cache, fetching from OpenML if missing."""
+    """Loads a dataset from local Parquet/CSV cache, fetching from OpenML if missing."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     parquet_path = cache_dir / f"dataset_{data_id}.parquet"
+    csv_path = cache_dir / f"dataset_{data_id}.csv"
     meta_path = cache_dir / f"dataset_{data_id}_meta.json"
 
-    if parquet_path.exists() and meta_path.exists():
+    if meta_path.exists() and (parquet_path.exists() or csv_path.exists()):
         try:
-            df = pd.read_parquet(parquet_path)
+            df = None
+            if parquet_path.exists():
+                try:
+                    df = pd.read_parquet(parquet_path)
+                except ImportError:
+                    # Parquet engine (pyarrow/fastparquet) is optional in .[dev,tabular] installs;
+                    # fall back cleanly to the companion CSV fixture/cache when present.
+                    if not csv_path.exists():
+                        raise
+            if df is None and csv_path.exists():
+                df = pd.read_csv(csv_path)
+            if df is None:
+                raise FileNotFoundError(f"No readable cached table found for dataset {data_id}")
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             target_col = meta["target_name"]
             dataset_name = meta.get("dataset_name", f"openml_{data_id}")
@@ -113,6 +126,9 @@ def load_cached_openml_dataset(
             return np.ascontiguousarray(X), np.ascontiguousarray(y), dataset_name
         except Exception as read_err:
             print(f"[!] Cache read error for dataset {data_id} ({read_err}); refetching from OpenML...")
+
+    if os.environ.get("AMDE_OPENML_DISABLE_NETWORK", "").strip().lower() in {"1", "true", "yes"}:
+        raise RuntimeError(f"OpenML network fetch disabled by AMDE_OPENML_DISABLE_NETWORK for dataset {data_id}")
 
     from sklearn.datasets import fetch_openml
     print(f"[*] Fetching dataset {data_id} from OpenML API...")
@@ -130,11 +146,19 @@ def load_cached_openml_dataset(
     # Clean missing target values
     df = df.dropna(subset=[target_col])
 
-    # Save raw clean frame to cache
+    # Save raw clean frame to cache (parquet preferred, CSV fallback when parquet engine absent)
+    meta_payload = json.dumps({"target_name": target_col, "dataset_name": dataset_name}, indent=2)
     try:
         df.to_parquet(parquet_path, index=False)
-        meta_path.write_text(json.dumps({"target_name": target_col, "dataset_name": dataset_name}, indent=2), encoding="utf-8")
+        meta_path.write_text(meta_payload, encoding="utf-8")
         print(f"[+] Cached dataset {data_id} ({dataset_name}) to {parquet_path}")
+    except ImportError:
+        try:
+            df.to_csv(csv_path, index=False)
+            meta_path.write_text(meta_payload, encoding="utf-8")
+            print(f"[+] Cached dataset {data_id} ({dataset_name}) to {csv_path}")
+        except Exception as save_err:
+            print(f"[!] Warning: Could not write CSV cache for {data_id}: {save_err}")
     except Exception as save_err:
         print(f"[!] Warning: Could not write parquet cache for {data_id}: {save_err}")
 

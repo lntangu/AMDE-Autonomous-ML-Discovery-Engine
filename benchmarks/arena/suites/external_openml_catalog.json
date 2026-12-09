@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "suite_id": "external_openml_catalog",
+  "description": "Pinned OpenML / TabArena / AMLB curated task catalog with license metadata.",
+  "tasks": [
+    {"dataset_id": "openml_credit_g", "task_id": 31, "track_scope": "iid", "license_spdx": "CC-BY-4.0"},
+    {"dataset_id": "openml_blood_transfusion", "task_id": 10101, "track_scope": "iid", "license_spdx": "CC-BY-4.0"},
+    {"dataset_id": "openml_kc1", "task_id": 3917, "track_scope": "iid", "license_spdx": "CC-BY-4.0"},
+    {"dataset_id": "openml_phoneme", "task_id": 9952, "track_scope": "iid", "license_spdx": "CC-BY-4.0"},
+    {"dataset_id": "openml_electricity_temporal", "task_id": 219, "track_scope": "beyond_iid", "license_spdx": "CC-BY-4.0"},
+    {"dataset_id": "openml_california_housing", "task_id": 361089, "track_scope": "iid", "license_spdx": "BSD-3-Clause"}
+  ]
+}

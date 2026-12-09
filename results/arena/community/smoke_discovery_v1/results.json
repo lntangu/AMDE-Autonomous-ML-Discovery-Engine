@@ -1,0 +1,2466 @@
+{
+  "baseline_ood_reference": {
+    "adam": {
+      "best_lr": 0.1,
+      "mean_score": 0.848448,
+      "task_scores": {
+        "OOD1_highdim_quad": 0.484818,
+        "OOD2_breast_cancer_mlp": 0.960928,
+        "OOD3_wine_mlp": 0.985963,
+        "OOD4_digits_mlp": 0.962083
+      }
+    },
+    "adamw": {
+      "best_lr": 0.1,
+      "mean_score": 0.845232,
+      "task_scores": {
+        "OOD1_highdim_quad": 0.493391,
+        "OOD2_breast_cancer_mlp": 0.960728,
+        "OOD3_wine_mlp": 0.985954,
+        "OOD4_digits_mlp": 0.940853
+      }
+    },
+    "lion": {
+      "best_lr": 0.03,
+      "mean_score": 0.777844,
+      "task_scores": {
+        "OOD1_highdim_quad": 0.280098,
+        "OOD2_breast_cancer_mlp": 0.96291,
+        "OOD3_wine_mlp": 0.984883,
+        "OOD4_digits_mlp": 0.883485
+      }
+    },
+    "momentum": {
+      "best_lr": 0.1,
+      "mean_score": 0.617907,
+      "task_scores": {
+        "OOD1_highdim_quad": 0.0,
+        "OOD2_breast_cancer_mlp": 0.967194,
+        "OOD3_wine_mlp": 0.983707,
+        "OOD4_digits_mlp": 0.956897
+      }
+    },
+    "sgd": {
+      "best_lr": 0.1,
+      "mean_score": 0.568158,
+      "task_scores": {
+        "OOD1_highdim_quad": 0.0,
+        "OOD2_breast_cancer_mlp": 0.911327,
+        "OOD3_wine_mlp": 0.943049,
+        "OOD4_digits_mlp": 0.819308
+      }
+    }
+  },
+  "budget_protocol": "sample_efficiency",
+  "by_discovery_category": {
+    "model_free_non_llm": {
+      "pairwise_matrix": {
+        "amde_v6_full": {
+          "amde_v6_no_motifs": [
+            0,
+            0,
+            2
+          ],
+          "optuna_tpe_discovery": [
+            2,
+            0,
+            0
+          ],
+          "random_search_discovery": [
+            0,
+            0,
+            2
+          ],
+          "regularized_evolution_discovery": [
+            0,
+            0,
+            2
+          ],
+          "standard_gp_discovery": [
+            0,
+            0,
+            2
+          ]
+        },
+        "amde_v6_no_motifs": {
+          "amde_v6_full": [
+            0,
+            0,
+            2
+          ],
+          "optuna_tpe_discovery": [
+            2,
+            0,
+            0
+          ],
+          "random_search_discovery": [
+            0,
+            0,
+            2
+          ],
+          "regularized_evolution_discovery": [
+            0,
+            0,
+            2
+          ],
+          "standard_gp_discovery": [
+            0,
+            0,
+            2
+          ]
+        },
+        "optuna_tpe_discovery": {
+          "amde_v6_full": [
+            0,
+            2,
+            0
+          ],
+          "amde_v6_no_motifs": [
+            0,
+            2,
+            0
+          ],
+          "random_search_discovery": [
+            0,
+            2,
+            0
+          ],
+          "regularized_evolution_discovery": [
+            0,
+            2,
+            0
+          ],
+          "standard_gp_discovery": [
+            0,
+            2,
+            0
+          ]
+        },
+        "random_search_discovery": {
+          "amde_v6_full": [
+            0,
+            0,
+            2
+          ],
+          "amde_v6_no_motifs": [
+            0,
+            0,
+            2
+          ],
+          "optuna_tpe_discovery": [
+            2,
+            0,
+            0
+          ],
+          "regularized_evolution_discovery": [
+            0,
+            0,
+            2
+          ],
+          "standard_gp_discovery": [
+            0,
+            0,
+            2
+          ]
+        },
+        "regularized_evolution_discovery": {
+          "amde_v6_full": [
+            0,
+            0,
+            2
+          ],
+          "amde_v6_no_motifs": [
+            0,
+            0,
+            2
+          ],
+          "optuna_tpe_discovery": [
+            2,
+            0,
+            0
+          ],
+          "random_search_discovery": [
+            0,
+            0,
+            2
+          ],
+          "standard_gp_discovery": [
+            0,
+            0,
+            2
+          ]
+        },
+        "standard_gp_discovery": {
+          "amde_v6_full": [
+            0,
+            0,
+            2
+          ],
+          "amde_v6_no_motifs": [
+            0,
+            0,
+            2
+          ],
+          "optuna_tpe_discovery": [
+            2,
+            0,
+            0
+          ],
+          "random_search_discovery": [
+            0,
+            0,
+            2
+          ],
+          "regularized_evolution_discovery": [
+            0,
+            0,
+            2
+          ]
+        }
+      },
+      "ranking": [
+        {
+          "completion_rate": 1.0,
+          "elo_secondary": 1514.0,
+          "entrant_id": "amde_v6_full",
+          "failures": 0,
+          "mean_rank": 3.0,
+          "median_rank": 3.0,
+          "n_units": 2,
+          "pairwise_win_rate": 0.6,
+          "pairwise_wlt": [
+            2,
+            0,
+            8
+          ],
+          "total_runs": 2
+        },
+        {
+          "completion_rate": 1.0,
+          "elo_secondary": 1513.7,
+          "entrant_id": "amde_v6_no_motifs",
+          "failures": 0,
+          "mean_rank": 3.0,
+          "median_rank": 3.0,
+          "n_units": 2,
+          "pairwise_win_rate": 0.6,
+          "pairwise_wlt": [
+            2,
+            0,
+            8
+          ],
+          "total_runs": 2
+        },
+        {
+          "completion_rate": 1.0,
+          "elo_secondary": 1514.9,
+          "entrant_id": "random_search_discovery",
+          "failures": 0,
+          "mean_rank": 3.0,
+          "median_rank": 3.0,
+          "n_units": 2,
+          "pairwise_win_rate": 0.6,
+          "pairwise_wlt": [
+            2,
+            0,
+            8
+          ],
+          "total_runs": 2
+        },
+        {
+          "completion_rate": 1.0,
+          "elo_secondary": 1514.6,
+          "entrant_id": "regularized_evolution_discovery",
+          "failures": 0,
+          "mean_rank": 3.0,
+          "median_rank": 3.0,
+          "n_units": 2,
+          "pairwise_win_rate": 0.6,
+          "pairwise_wlt": [
+            2,
+            0,
+            8
+          ],
+          "total_runs": 2
+        },
+        {
+          "completion_rate": 1.0,
+          "elo_secondary": 1514.3,
+          "entrant_id": "standard_gp_discovery",
+          "failures": 0,
+          "mean_rank": 3.0,
+          "median_rank": 3.0,
+          "n_units": 2,
+          "pairwise_win_rate": 0.6,
+          "pairwise_wlt": [
+            2,
+            0,
+            8
+          ],
+          "total_runs": 2
+        },
+        {
+          "completion_rate": 1.0,
+          "elo_secondary": 1428.6,
+          "entrant_id": "optuna_tpe_discovery",
+          "failures": 0,
+          "mean_rank": 6.0,
+          "median_rank": 6.0,
+          "n_units": 2,
+          "pairwise_win_rate": 0.0,
+          "pairwise_wlt": [
+            0,
+            10,
+            0
+          ],
+          "total_runs": 2
+        }
+      ],
+      "unit_scores": {
+        "amde_v6_full": {
+          "smoke_seed11": 0.832715,
+          "smoke_seed23": 0.829512
+        },
+        "amde_v6_no_motifs": {
+          "smoke_seed11": 0.832715,
+          "smoke_seed23": 0.829512
+        },
+        "optuna_tpe_discovery": {
+          "smoke_seed11": 0.747259,
+          "smoke_seed23": 0.53328
+        },
+        "random_search_discovery": {
+          "smoke_seed11": 0.832715,
+          "smoke_seed23": 0.829512
+        },
+        "regularized_evolution_discovery": {
+          "smoke_seed11": 0.832715,
+          "smoke_seed23": 0.829512
+        },
+        "standard_gp_discovery": {
+          "smoke_seed11": 0.832715,
+          "smoke_seed23": 0.829512
+        }
+      }
+    }
+  },
+  "championship": "discovery",
+  "emitted_artifacts": {
+    "amde_v6_full_seed11_53a0ae4b50": {
+      "algorithm_id": "amde_v6_full_seed11_53a0ae4b50",
+      "algorithm_name": "AMDE v6 Full SE-QDM Candidate (seed=11)",
+      "candidate_structural_hash": "53a0ae4b50a306f796b2276751c04f5b0b00fc99d88bdc27ec40f307a8b7024c",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.832715
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(g, m))\nv_t     = x\ndelta_t = sign(g)",
+      "parent_discovery_system": "amde_v6_full",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "name": "g",
+              "op": "var",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "prev_x",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "v",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "lr",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "mean_dot",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "init_1",
+        "v_expr": {
+          "name": "x",
+          "op": "var",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(g, m))\nv_t     = x\ndelta_t = sign(g)",
+      "source_commit": "local-builtin"
+    },
+    "amde_v6_full_seed23_9d670a38db": {
+      "algorithm_id": "amde_v6_full_seed23_9d670a38db",
+      "algorithm_name": "AMDE v6 Full SE-QDM Candidate (seed=23)",
+      "candidate_structural_hash": "9d670a38dbd1a863f9d8a232789e9094609b10d5735cd6c285a789fcce9caba3",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.829512
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), prev_g, 0.01), min(gn, xn))",
+      "parent_discovery_system": "amde_v6_full",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "sign",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "m",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "prev_x",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.01
+                    }
+                  ],
+                  "op": "lerp",
+                  "type": "vec"
+                },
+                {
+                  "name": "prev_g",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "op": "const",
+                  "type": "scalar",
+                  "value": 0.01
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "gn",
+                  "op": "var",
+                  "type": "scalar"
+                },
+                {
+                  "name": "xn",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "min",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "init_27",
+        "v_expr": {
+          "op": "const",
+          "type": "scalar",
+          "value": 0.0
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 23",
+      "search_lineage": [],
+      "seed": 23,
+      "source_code": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), prev_g, 0.01), min(gn, xn))",
+      "source_commit": "local-builtin"
+    },
+    "amde_v6_no_motifs_seed11_53a0ae4b50": {
+      "algorithm_id": "amde_v6_no_motifs_seed11_53a0ae4b50",
+      "algorithm_name": "AMDE v6 Ablation (No Motifs) Candidate (seed=11)",
+      "candidate_structural_hash": "53a0ae4b50a306f796b2276751c04f5b0b00fc99d88bdc27ec40f307a8b7024c",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.832715
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(g, m))\nv_t     = x\ndelta_t = sign(g)",
+      "parent_discovery_system": "amde_v6_no_motifs",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "name": "g",
+              "op": "var",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "prev_x",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "v",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "lr",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "mean_dot",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "init_1",
+        "v_expr": {
+          "name": "x",
+          "op": "var",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(g, m))\nv_t     = x\ndelta_t = sign(g)",
+      "source_commit": "local-builtin"
+    },
+    "amde_v6_no_motifs_seed23_9d670a38db": {
+      "algorithm_id": "amde_v6_no_motifs_seed23_9d670a38db",
+      "algorithm_name": "AMDE v6 Ablation (No Motifs) Candidate (seed=23)",
+      "candidate_structural_hash": "9d670a38dbd1a863f9d8a232789e9094609b10d5735cd6c285a789fcce9caba3",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.829512
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), prev_g, 0.01), min(gn, xn))",
+      "parent_discovery_system": "amde_v6_no_motifs",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "sign",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "m",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "prev_x",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.01
+                    }
+                  ],
+                  "op": "lerp",
+                  "type": "vec"
+                },
+                {
+                  "name": "prev_g",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "op": "const",
+                  "type": "scalar",
+                  "value": 0.01
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "gn",
+                  "op": "var",
+                  "type": "scalar"
+                },
+                {
+                  "name": "xn",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "min",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "init_27",
+        "v_expr": {
+          "op": "const",
+          "type": "scalar",
+          "value": 0.0
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 23",
+      "search_lineage": [],
+      "seed": 23,
+      "source_code": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), prev_g, 0.01), min(gn, xn))",
+      "source_commit": "local-builtin"
+    },
+    "optuna_tpe_discovery_seed11_948f7a413e": {
+      "algorithm_id": "optuna_tpe_discovery_seed11_948f7a413e",
+      "algorithm_name": "Optuna TPE AlgIR Search Candidate (seed=11)",
+      "candidate_structural_hash": "948f7a413e0ec7287d4fbc328ce607c2cc6ba708aad64c33ff729b2a0829938b",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.747259
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(m, g, 0.9298)\nv_t     = lerp(v, square(g), 0.0386)\ndelta_t = clip_sym(tanh(prev_g), mul(max_abs(g), 1.2855))",
+      "parent_discovery_system": "optuna_tpe_discovery",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "prev_g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "tanh",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "g",
+                      "op": "var",
+                      "type": "vec"
+                    }
+                  ],
+                  "op": "max_abs",
+                  "type": "scalar"
+                },
+                {
+                  "op": "const",
+                  "type": "scalar",
+                  "value": 1.2855
+                }
+              ],
+              "op": "mul",
+              "type": "scalar"
+            }
+          ],
+          "op": "clip_sym",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "m",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "name": "g",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "op": "const",
+              "type": "scalar",
+              "value": 0.9298
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "optuna_tpe_10",
+        "v_expr": {
+          "args": [
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "square",
+              "type": "vec"
+            },
+            {
+              "op": "const",
+              "type": "scalar",
+              "value": 0.0386
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = lerp(m, g, 0.9298)\nv_t     = lerp(v, square(g), 0.0386)\ndelta_t = clip_sym(tanh(prev_g), mul(max_abs(g), 1.2855))",
+      "source_commit": "local-builtin"
+    },
+    "optuna_tpe_discovery_seed23_d340498c71": {
+      "algorithm_id": "optuna_tpe_discovery_seed23_d340498c71",
+      "algorithm_name": "Optuna TPE AlgIR Search Candidate (seed=23)",
+      "candidate_structural_hash": "d340498c71a7e3ab9e0755911f74c8128d1634991834872b5bb38ca3e8d7e7f9",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.53328
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(m, g, 0.7906)\nv_t     = lerp(v, square(g), 0.3838)\ndelta_t = mul(sign(g), mul(rms_norm(m), 0.8717))",
+      "parent_discovery_system": "optuna_tpe_discovery",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "sign",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "m",
+                      "op": "var",
+                      "type": "vec"
+                    }
+                  ],
+                  "op": "rms_norm",
+                  "type": "scalar"
+                },
+                {
+                  "op": "const",
+                  "type": "scalar",
+                  "value": 0.8717
+                }
+              ],
+              "op": "mul",
+              "type": "scalar"
+            }
+          ],
+          "op": "mul",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "m",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "name": "g",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "op": "const",
+              "type": "scalar",
+              "value": 0.7906
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "optuna_tpe_4",
+        "v_expr": {
+          "args": [
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "square",
+              "type": "vec"
+            },
+            {
+              "op": "const",
+              "type": "scalar",
+              "value": 0.3838
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 23",
+      "search_lineage": [],
+      "seed": 23,
+      "source_code": "m_t     = lerp(m, g, 0.7906)\nv_t     = lerp(v, square(g), 0.3838)\ndelta_t = mul(sign(g), mul(rms_norm(m), 0.8717))",
+      "source_commit": "local-builtin"
+    },
+    "random_search_discovery_seed11_bff45bc582": {
+      "algorithm_id": "random_search_discovery_seed11_bff45bc582",
+      "algorithm_name": "Random Search (Equal Budget) Candidate (seed=11)",
+      "candidate_structural_hash": "bff45bc582e4693af55f615f65c64898d448fbb01edb39f5511aa086aa3074ef",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.832715
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(m, g))\nv_t     = x\ndelta_t = sign(lerp(min(g, g), m, div_pos(0, 0.999)))",
+      "parent_discovery_system": "random_search_discovery",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "g",
+                      "op": "var",
+                      "type": "vec"
+                    }
+                  ],
+                  "op": "min",
+                  "type": "vec"
+                },
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "args": [
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.0
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.999
+                    }
+                  ],
+                  "op": "div_pos",
+                  "type": "scalar"
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "prev_x",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "v",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "lr",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "mean_dot",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "rs_1",
+        "v_expr": {
+          "name": "x",
+          "op": "var",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(m, g))\nv_t     = x\ndelta_t = sign(lerp(min(g, g), m, div_pos(0, 0.999)))",
+      "source_commit": "local-builtin"
+    },
+    "random_search_discovery_seed23_b7612b0ea6": {
+      "algorithm_id": "random_search_discovery_seed23_b7612b0ea6",
+      "algorithm_name": "Random Search (Equal Budget) Candidate (seed=23)",
+      "candidate_structural_hash": "b7612b0ea6299f17f6f3b69b7b6949e3f234e5f6bd6fcf9b3bc917d78e86cd71",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.829512
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), lerp(prev_g, prev_g, 0.05), 0.01), min(xn, gn))",
+      "parent_discovery_system": "random_search_discovery",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "sign",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "m",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "prev_x",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.01
+                    }
+                  ],
+                  "op": "lerp",
+                  "type": "vec"
+                },
+                {
+                  "args": [
+                    {
+                      "name": "prev_g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "prev_g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.05
+                    }
+                  ],
+                  "op": "lerp",
+                  "type": "vec"
+                },
+                {
+                  "op": "const",
+                  "type": "scalar",
+                  "value": 0.01
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "xn",
+                  "op": "var",
+                  "type": "scalar"
+                },
+                {
+                  "name": "gn",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "min",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "rs_27",
+        "v_expr": {
+          "op": "const",
+          "type": "scalar",
+          "value": 0.0
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 23",
+      "search_lineage": [],
+      "seed": 23,
+      "source_code": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), lerp(prev_g, prev_g, 0.05), 0.01), min(xn, gn))",
+      "source_commit": "local-builtin"
+    },
+    "regularized_evolution_discovery_seed11_bff45bc582": {
+      "algorithm_id": "regularized_evolution_discovery_seed11_bff45bc582",
+      "algorithm_name": "Regularized Evolution (Lion-Style) Candidate (seed=11)",
+      "candidate_structural_hash": "bff45bc582e4693af55f615f65c64898d448fbb01edb39f5511aa086aa3074ef",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.832715
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(m, g))\nv_t     = x\ndelta_t = sign(lerp(min(g, g), m, div_pos(0, 0.999)))",
+      "parent_discovery_system": "regularized_evolution_discovery",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "g",
+                      "op": "var",
+                      "type": "vec"
+                    }
+                  ],
+                  "op": "min",
+                  "type": "vec"
+                },
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "args": [
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.0
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.999
+                    }
+                  ],
+                  "op": "div_pos",
+                  "type": "scalar"
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "prev_x",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "v",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "lr",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "mean_dot",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "regevol_init_1",
+        "v_expr": {
+          "name": "x",
+          "op": "var",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(m, g))\nv_t     = x\ndelta_t = sign(lerp(min(g, g), m, div_pos(0, 0.999)))",
+      "source_commit": "local-builtin"
+    },
+    "regularized_evolution_discovery_seed23_b7612b0ea6": {
+      "algorithm_id": "regularized_evolution_discovery_seed23_b7612b0ea6",
+      "algorithm_name": "Regularized Evolution (Lion-Style) Candidate (seed=23)",
+      "candidate_structural_hash": "b7612b0ea6299f17f6f3b69b7b6949e3f234e5f6bd6fcf9b3bc917d78e86cd71",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.829512
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), lerp(prev_g, prev_g, 0.05), 0.01), min(xn, gn))",
+      "parent_discovery_system": "regularized_evolution_discovery",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "sign",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "m",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "prev_x",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.01
+                    }
+                  ],
+                  "op": "lerp",
+                  "type": "vec"
+                },
+                {
+                  "args": [
+                    {
+                      "name": "prev_g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "prev_g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.05
+                    }
+                  ],
+                  "op": "lerp",
+                  "type": "vec"
+                },
+                {
+                  "op": "const",
+                  "type": "scalar",
+                  "value": 0.01
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "xn",
+                  "op": "var",
+                  "type": "scalar"
+                },
+                {
+                  "name": "gn",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "min",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "regevol_init_27",
+        "v_expr": {
+          "op": "const",
+          "type": "scalar",
+          "value": 0.0
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 23",
+      "search_lineage": [],
+      "seed": 23,
+      "source_code": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), lerp(prev_g, prev_g, 0.05), 0.01), min(xn, gn))",
+      "source_commit": "local-builtin"
+    },
+    "standard_gp_discovery_seed11_bff45bc582": {
+      "algorithm_id": "standard_gp_discovery_seed11_bff45bc582",
+      "algorithm_name": "Standard Genetic Programming Candidate (seed=11)",
+      "candidate_structural_hash": "bff45bc582e4693af55f615f65c64898d448fbb01edb39f5511aa086aa3074ef",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.832715
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(m, g))\nv_t     = x\ndelta_t = sign(lerp(min(g, g), m, div_pos(0, 0.999)))",
+      "parent_discovery_system": "standard_gp_discovery",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "g",
+                      "op": "var",
+                      "type": "vec"
+                    }
+                  ],
+                  "op": "min",
+                  "type": "vec"
+                },
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "args": [
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.0
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.999
+                    }
+                  ],
+                  "op": "div_pos",
+                  "type": "scalar"
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "prev_x",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "v",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "lr",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "m",
+                  "op": "var",
+                  "type": "vec"
+                },
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "mean_dot",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "gp_init_1",
+        "v_expr": {
+          "name": "x",
+          "op": "var",
+          "type": "vec"
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 11",
+      "search_lineage": [],
+      "seed": 11,
+      "source_code": "m_t     = lerp(lerp(prev_x, v, lr), v, mean_dot(m, g))\nv_t     = x\ndelta_t = sign(lerp(min(g, g), m, div_pos(0, 0.999)))",
+      "source_commit": "local-builtin"
+    },
+    "standard_gp_discovery_seed23_b7612b0ea6": {
+      "algorithm_id": "standard_gp_discovery_seed23_b7612b0ea6",
+      "algorithm_name": "Standard Genetic Programming Candidate (seed=23)",
+      "candidate_structural_hash": "b7612b0ea6299f17f6f3b69b7b6949e3f234e5f6bd6fcf9b3bc917d78e86cd71",
+      "dependencies": [
+        "numpy>=1.24"
+      ],
+      "evaluation_budget": 6,
+      "generation_history": {},
+      "known_baseline_comparisons": {
+        "adam_ood_mean_score": 0.848448,
+        "ood_mean_score": 0.829512
+      },
+      "license_spdx": "MIT",
+      "mathematical_description": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), lerp(prev_g, prev_g, 0.05), 0.01), min(xn, gn))",
+      "parent_discovery_system": "standard_gp_discovery",
+      "parent_run_id": "smoke_discovery_v1",
+      "raw_program_payload": {
+        "delta_expr": {
+          "args": [
+            {
+              "args": [
+                {
+                  "name": "g",
+                  "op": "var",
+                  "type": "vec"
+                }
+              ],
+              "op": "sign",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "args": [
+                    {
+                      "name": "m",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "prev_x",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.01
+                    }
+                  ],
+                  "op": "lerp",
+                  "type": "vec"
+                },
+                {
+                  "args": [
+                    {
+                      "name": "prev_g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "name": "prev_g",
+                      "op": "var",
+                      "type": "vec"
+                    },
+                    {
+                      "op": "const",
+                      "type": "scalar",
+                      "value": 0.05
+                    }
+                  ],
+                  "op": "lerp",
+                  "type": "vec"
+                },
+                {
+                  "op": "const",
+                  "type": "scalar",
+                  "value": 0.01
+                }
+              ],
+              "op": "lerp",
+              "type": "vec"
+            },
+            {
+              "args": [
+                {
+                  "name": "xn",
+                  "op": "var",
+                  "type": "scalar"
+                },
+                {
+                  "name": "gn",
+                  "op": "var",
+                  "type": "scalar"
+                }
+              ],
+              "op": "min",
+              "type": "scalar"
+            }
+          ],
+          "op": "lerp",
+          "type": "vec"
+        },
+        "m_expr": {
+          "args": [
+            {
+              "name": "v",
+              "op": "var",
+              "type": "vec"
+            }
+          ],
+          "op": "sign",
+          "type": "vec"
+        },
+        "metadata": {},
+        "name": "gp_init_27",
+        "v_expr": {
+          "op": "const",
+          "type": "scalar",
+          "value": 0.0
+        }
+      },
+      "representation_format": "algir_program",
+      "reproduction_instructions": "amde-arena reproduce --artifact <bundle_or_artifact.json> --seed 23",
+      "search_lineage": [],
+      "seed": 23,
+      "source_code": "m_t     = sign(v)\nv_t     = 0\ndelta_t = lerp(sign(g), lerp(lerp(m, prev_x, 0.01), lerp(prev_g, prev_g, 0.05), 0.01), min(xn, gn))",
+      "source_commit": "local-builtin"
+    }
+  },
+  "finished_utc": "2026-12-08T06:35:32.052282+00:00",
+  "hardware_track": "cpu_only",
+  "officiality": "SMOKE_NON_OFFICIAL",
+  "protocol_version": "1.0.0",
+  "records": [
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.617408,
+      "display_name": "AMDE v6 Full SE-QDM",
+      "duplicate_filtered_count": 17,
+      "emitted_artifact_id": "amde_v6_full_seed11_53a0ae4b50",
+      "entrant_id": "amde_v6_full",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.03,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.44038,
+        "OOD2_breast_cancer_mlp": 0.948721,
+        "OOD3_wine_mlp": 0.986026,
+        "OOD4_digits_mlp": 0.955734
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.832715,
+      "sealed_ood_score": 0.832715,
+      "search_time_s": 0.7803,
+      "seed": 11,
+      "status": "ok",
+      "structural_hash": "53a0ae4b50a306f796b2276751c04f5b0b00fc99d88bdc27ec40f307a8b7024c",
+      "task_id": "smoke_seed11",
+      "valid_candidates_found": 6,
+      "validation_score": 0.771954
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.617408,
+      "display_name": "AMDE v6 Ablation (No Motifs)",
+      "duplicate_filtered_count": 17,
+      "emitted_artifact_id": "amde_v6_no_motifs_seed11_53a0ae4b50",
+      "entrant_id": "amde_v6_no_motifs",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.03,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.44038,
+        "OOD2_breast_cancer_mlp": 0.948721,
+        "OOD3_wine_mlp": 0.986026,
+        "OOD4_digits_mlp": 0.955734
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.832715,
+      "sealed_ood_score": 0.832715,
+      "search_time_s": 0.7042,
+      "seed": 11,
+      "status": "ok",
+      "structural_hash": "53a0ae4b50a306f796b2276751c04f5b0b00fc99d88bdc27ec40f307a8b7024c",
+      "task_id": "smoke_seed11",
+      "valid_candidates_found": 6,
+      "validation_score": 0.771954
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.617408,
+      "display_name": "Regularized Evolution (Lion-Style)",
+      "duplicate_filtered_count": 17,
+      "emitted_artifact_id": "regularized_evolution_discovery_seed11_bff45bc582",
+      "entrant_id": "regularized_evolution_discovery",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.03,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.44038,
+        "OOD2_breast_cancer_mlp": 0.948721,
+        "OOD3_wine_mlp": 0.986026,
+        "OOD4_digits_mlp": 0.955734
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.832715,
+      "sealed_ood_score": 0.832715,
+      "search_time_s": 0.887,
+      "seed": 11,
+      "status": "ok",
+      "structural_hash": "bff45bc582e4693af55f615f65c64898d448fbb01edb39f5511aa086aa3074ef",
+      "task_id": "smoke_seed11",
+      "valid_candidates_found": 6,
+      "validation_score": 0.771954
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.617408,
+      "display_name": "Standard Genetic Programming",
+      "duplicate_filtered_count": 17,
+      "emitted_artifact_id": "standard_gp_discovery_seed11_bff45bc582",
+      "entrant_id": "standard_gp_discovery",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.03,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.44038,
+        "OOD2_breast_cancer_mlp": 0.948721,
+        "OOD3_wine_mlp": 0.986026,
+        "OOD4_digits_mlp": 0.955734
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.832715,
+      "sealed_ood_score": 0.832715,
+      "search_time_s": 0.9496,
+      "seed": 11,
+      "status": "ok",
+      "structural_hash": "bff45bc582e4693af55f615f65c64898d448fbb01edb39f5511aa086aa3074ef",
+      "task_id": "smoke_seed11",
+      "valid_candidates_found": 6,
+      "validation_score": 0.771954
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.617408,
+      "display_name": "Random Search (Equal Budget)",
+      "duplicate_filtered_count": 17,
+      "emitted_artifact_id": "random_search_discovery_seed11_bff45bc582",
+      "entrant_id": "random_search_discovery",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.03,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.44038,
+        "OOD2_breast_cancer_mlp": 0.948721,
+        "OOD3_wine_mlp": 0.986026,
+        "OOD4_digits_mlp": 0.955734
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.832715,
+      "sealed_ood_score": 0.832715,
+      "search_time_s": 0.8766,
+      "seed": 11,
+      "status": "ok",
+      "structural_hash": "bff45bc582e4693af55f615f65c64898d448fbb01edb39f5511aa086aa3074ef",
+      "task_id": "smoke_seed11",
+      "valid_candidates_found": 6,
+      "validation_score": 0.771954
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.537982,
+      "display_name": "Optuna TPE AlgIR Search",
+      "duplicate_filtered_count": 5,
+      "emitted_artifact_id": "optuna_tpe_discovery_seed11_948f7a413e",
+      "entrant_id": "optuna_tpe_discovery",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.1,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.318829,
+        "OOD2_breast_cancer_mlp": 0.910498,
+        "OOD3_wine_mlp": 0.94287,
+        "OOD4_digits_mlp": 0.816841
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.747259,
+      "sealed_ood_score": 0.747259,
+      "search_time_s": 0.9415,
+      "seed": 11,
+      "status": "ok",
+      "structural_hash": "948f7a413e0ec7287d4fbc328ce607c2cc6ba708aad64c33ff729b2a0829938b",
+      "task_id": "smoke_seed11",
+      "valid_candidates_found": 6,
+      "validation_score": 0.690678
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.663779,
+      "display_name": "AMDE v6 Full SE-QDM",
+      "duplicate_filtered_count": 38,
+      "emitted_artifact_id": "amde_v6_full_seed23_9d670a38db",
+      "entrant_id": "amde_v6_full",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.01,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.430223,
+        "OOD2_breast_cancer_mlp": 0.948089,
+        "OOD3_wine_mlp": 0.985743,
+        "OOD4_digits_mlp": 0.953995
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.829512,
+      "sealed_ood_score": 0.829512,
+      "search_time_s": 0.838,
+      "seed": 23,
+      "status": "ok",
+      "structural_hash": "9d670a38dbd1a863f9d8a232789e9094609b10d5735cd6c285a789fcce9caba3",
+      "task_id": "smoke_seed23",
+      "valid_candidates_found": 6,
+      "validation_score": 0.350037
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.663779,
+      "display_name": "AMDE v6 Ablation (No Motifs)",
+      "duplicate_filtered_count": 38,
+      "emitted_artifact_id": "amde_v6_no_motifs_seed23_9d670a38db",
+      "entrant_id": "amde_v6_no_motifs",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.01,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.430223,
+        "OOD2_breast_cancer_mlp": 0.948089,
+        "OOD3_wine_mlp": 0.985743,
+        "OOD4_digits_mlp": 0.953995
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.829512,
+      "sealed_ood_score": 0.829512,
+      "search_time_s": 0.7971,
+      "seed": 23,
+      "status": "ok",
+      "structural_hash": "9d670a38dbd1a863f9d8a232789e9094609b10d5735cd6c285a789fcce9caba3",
+      "task_id": "smoke_seed23",
+      "valid_candidates_found": 6,
+      "validation_score": 0.350037
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.663779,
+      "display_name": "Regularized Evolution (Lion-Style)",
+      "duplicate_filtered_count": 38,
+      "emitted_artifact_id": "regularized_evolution_discovery_seed23_b7612b0ea6",
+      "entrant_id": "regularized_evolution_discovery",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.01,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.430223,
+        "OOD2_breast_cancer_mlp": 0.948089,
+        "OOD3_wine_mlp": 0.985743,
+        "OOD4_digits_mlp": 0.953995
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.829512,
+      "sealed_ood_score": 0.829512,
+      "search_time_s": 0.8833,
+      "seed": 23,
+      "status": "ok",
+      "structural_hash": "b7612b0ea6299f17f6f3b69b7b6949e3f234e5f6bd6fcf9b3bc917d78e86cd71",
+      "task_id": "smoke_seed23",
+      "valid_candidates_found": 6,
+      "validation_score": 0.350037
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.663779,
+      "display_name": "Standard Genetic Programming",
+      "duplicate_filtered_count": 38,
+      "emitted_artifact_id": "standard_gp_discovery_seed23_b7612b0ea6",
+      "entrant_id": "standard_gp_discovery",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.01,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.430223,
+        "OOD2_breast_cancer_mlp": 0.948089,
+        "OOD3_wine_mlp": 0.985743,
+        "OOD4_digits_mlp": 0.953995
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.829512,
+      "sealed_ood_score": 0.829512,
+      "search_time_s": 1.0452,
+      "seed": 23,
+      "status": "ok",
+      "structural_hash": "b7612b0ea6299f17f6f3b69b7b6949e3f234e5f6bd6fcf9b3bc917d78e86cd71",
+      "task_id": "smoke_seed23",
+      "valid_candidates_found": 6,
+      "validation_score": 0.350037
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.663779,
+      "display_name": "Random Search (Equal Budget)",
+      "duplicate_filtered_count": 38,
+      "emitted_artifact_id": "random_search_discovery_seed23_b7612b0ea6",
+      "entrant_id": "random_search_discovery",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.01,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.430223,
+        "OOD2_breast_cancer_mlp": 0.948089,
+        "OOD3_wine_mlp": 0.985743,
+        "OOD4_digits_mlp": 0.953995
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.829512,
+      "sealed_ood_score": 0.829512,
+      "search_time_s": 0.9446,
+      "seed": 23,
+      "status": "ok",
+      "structural_hash": "b7612b0ea6299f17f6f3b69b7b6949e3f234e5f6bd6fcf9b3bc917d78e86cd71",
+      "task_id": "smoke_seed23",
+      "valid_candidates_found": 6,
+      "validation_score": 0.350037
+    },
+    {
+      "candidate_evaluations_used": 6,
+      "category": "discovery_system",
+      "discovery_category": "model_free_non_llm",
+      "discovery_score": 0.55467,
+      "display_name": "Optuna TPE AlgIR Search",
+      "duplicate_filtered_count": 2,
+      "emitted_artifact_id": "optuna_tpe_discovery_seed23_d340498c71",
+      "entrant_id": "optuna_tpe_discovery",
+      "error": null,
+      "llm_cost": {
+        "completion_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "model_id": null,
+        "model_version": null,
+        "num_calls": 0,
+        "prompt_tokens": 0,
+        "provider": null,
+        "retries": 0,
+        "uses_llm": false
+      },
+      "ood_best_lr": 0.1,
+      "per_ood_task_scores": {
+        "OOD1_highdim_quad": 0.0,
+        "OOD2_breast_cancer_mlp": 0.881936,
+        "OOD3_wine_mlp": 0.905434,
+        "OOD4_digits_mlp": 0.722181
+      },
+      "run_id": "smoke_discovery_v1",
+      "score": 0.53328,
+      "sealed_ood_score": 0.53328,
+      "search_time_s": 0.8693,
+      "seed": 23,
+      "status": "ok",
+      "structural_hash": "d340498c71a7e3ab9e0755911f74c8128d1634991834872b5bb38ca3e8d7e7f9",
+      "task_id": "smoke_seed23",
+      "valid_candidates_found": 6,
+      "validation_score": 0.65698
+    }
+  ],
+  "run_id": "smoke_discovery_v1",
+  "search_budget": 6,
+  "seeds": [
+    11,
+    23
+  ],
+  "standings_overall": [
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1514.0,
+      "entrant_id": "amde_v6_full",
+      "failures": 0,
+      "mean_rank": 3.0,
+      "median_rank": 3.0,
+      "n_units": 2,
+      "pairwise_win_rate": 0.6,
+      "pairwise_wlt": [
+        2,
+        0,
+        8
+      ],
+      "total_runs": 2
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1513.7,
+      "entrant_id": "amde_v6_no_motifs",
+      "failures": 0,
+      "mean_rank": 3.0,
+      "median_rank": 3.0,
+      "n_units": 2,
+      "pairwise_win_rate": 0.6,
+      "pairwise_wlt": [
+        2,
+        0,
+        8
+      ],
+      "total_runs": 2
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1514.9,
+      "entrant_id": "random_search_discovery",
+      "failures": 0,
+      "mean_rank": 3.0,
+      "median_rank": 3.0,
+      "n_units": 2,
+      "pairwise_win_rate": 0.6,
+      "pairwise_wlt": [
+        2,
+        0,
+        8
+      ],
+      "total_runs": 2
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1514.6,
+      "entrant_id": "regularized_evolution_discovery",
+      "failures": 0,
+      "mean_rank": 3.0,
+      "median_rank": 3.0,
+      "n_units": 2,
+      "pairwise_win_rate": 0.6,
+      "pairwise_wlt": [
+        2,
+        0,
+        8
+      ],
+      "total_runs": 2
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1514.3,
+      "entrant_id": "standard_gp_discovery",
+      "failures": 0,
+      "mean_rank": 3.0,
+      "median_rank": 3.0,
+      "n_units": 2,
+      "pairwise_win_rate": 0.6,
+      "pairwise_wlt": [
+        2,
+        0,
+        8
+      ],
+      "total_runs": 2
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1428.6,
+      "entrant_id": "optuna_tpe_discovery",
+      "failures": 0,
+      "mean_rank": 6.0,
+      "median_rank": 6.0,
+      "n_units": 2,
+      "pairwise_win_rate": 0.0,
+      "pairwise_wlt": [
+        0,
+        10,
+        0
+      ],
+      "total_runs": 2
+    }
+  ],
+  "started_utc": "2026-12-08T06:35:08.950215+00:00",
+  "statistical_audit": {
+    "alpha": 0.05,
+    "clustered_bootstrap_cis": {
+      "amde_v6_full": {
+        "bootstrap_valid": true,
+        "ci_high": 0.968065,
+        "ci_low": 0.690191,
+        "confidence": 0.95,
+        "mean": 0.831114,
+        "n_clusters": 8,
+        "repetitions": 2000
+      },
+      "amde_v6_no_motifs": {
+        "bootstrap_valid": true,
+        "ci_high": 0.968065,
+        "ci_low": 0.690191,
+        "confidence": 0.95,
+        "mean": 0.831114,
+        "n_clusters": 8,
+        "repetitions": 2000
+      },
+      "optuna_tpe_discovery": {
+        "bootstrap_valid": true,
+        "ci_high": 0.882837,
+        "ci_low": 0.447476,
+        "confidence": 0.95,
+        "mean": 0.687324,
+        "n_clusters": 8,
+        "repetitions": 2000
+      },
+      "random_search_discovery": {
+        "bootstrap_valid": true,
+        "ci_high": 0.968065,
+        "ci_low": 0.690191,
+        "confidence": 0.95,
+        "mean": 0.831114,
+        "n_clusters": 8,
+        "repetitions": 2000
+      },
+      "regularized_evolution_discovery": {
+        "bootstrap_valid": true,
+        "ci_high": 0.968065,
+        "ci_low": 0.690191,
+        "confidence": 0.95,
+        "mean": 0.831114,
+        "n_clusters": 8,
+        "repetitions": 2000
+      },
+      "standard_gp_discovery": {
+        "bootstrap_valid": true,
+        "ci_high": 0.968065,
+        "ci_low": 0.690191,
+        "confidence": 0.95,
+        "mean": 0.831114,
+        "n_clusters": 8,
+        "repetitions": 2000
+      }
+    },
+    "n_seeds": 2,
+    "pairwise_vs_reference": {
+      "amde_v6_full": {
+        "mean_diff": 0.0,
+        "method": "exact_paired_sign_flip",
+        "n_seeds": 2,
+        "n_units": 8,
+        "p_adjusted": 1.0,
+        "p_value": 1.0,
+        "significance_valid": true,
+        "significant": false
+      },
+      "amde_v6_no_motifs": {
+        "mean_diff": 0.0,
+        "method": "exact_paired_sign_flip",
+        "n_seeds": 2,
+        "n_units": 8,
+        "p_adjusted": 1.0,
+        "p_value": 1.0,
+        "significance_valid": true,
+        "significant": false
+      },
+      "optuna_tpe_discovery": {
+        "mean_diff": -0.14379,
+        "method": "exact_paired_sign_flip",
+        "n_seeds": 2,
+        "n_units": 8,
+        "p_adjusted": 0.03906,
+        "p_value": 0.007812,
+        "significance_valid": true,
+        "significant": true
+      },
+      "regularized_evolution_discovery": {
+        "mean_diff": 0.0,
+        "method": "exact_paired_sign_flip",
+        "n_seeds": 2,
+        "n_units": 8,
+        "p_adjusted": 1.0,
+        "p_value": 1.0,
+        "significance_valid": true,
+        "significant": false
+      },
+      "standard_gp_discovery": {
+        "mean_diff": 0.0,
+        "method": "exact_paired_sign_flip",
+        "n_seeds": 2,
+        "n_units": 8,
+        "p_adjusted": 1.0,
+        "p_value": 1.0,
+        "significance_valid": true,
+        "significant": false
+      }
+    },
+    "reference_entrant": "random_search_discovery",
+    "significance_valid": true
+  },
+  "suite": "smoke"
+}

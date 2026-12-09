@@ -1,0 +1,4651 @@
+{
+  "budget_protocol": "evaluation_budget",
+  "by_track_scope": {
+    "beyond_iid": {
+      "by_category": {
+        "complete_automl_system": {
+          "pairwise_matrix": {
+            "amde_v5_classifier": {
+              "flaml_automl": [
+                2,
+                0,
+                0
+              ]
+            },
+            "flaml_automl": {
+              "amde_v5_classifier": [
+                0,
+                2,
+                0
+              ]
+            }
+          },
+          "ranking": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1515.6,
+              "entrant_id": "amde_v5_classifier",
+              "failures": 0,
+              "mean_rank": 1.0,
+              "median_rank": 1.0,
+              "n_units": 2,
+              "pairwise_win_rate": 1.0,
+              "pairwise_wlt": [
+                2,
+                0,
+                0
+              ],
+              "total_runs": 4
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1484.4,
+              "entrant_id": "flaml_automl",
+              "failures": 0,
+              "mean_rank": 2.0,
+              "median_rank": 2.0,
+              "n_units": 2,
+              "pairwise_win_rate": 0.0,
+              "pairwise_wlt": [
+                0,
+                2,
+                0
+              ],
+              "total_runs": 4
+            }
+          ],
+          "unit_scores": {
+            "amde_v5_classifier": {
+              "smoke_beyond_grouped_binary": 0.885808,
+              "smoke_beyond_temporal_binary": 0.5
+            },
+            "flaml_automl": {
+              "smoke_beyond_grouped_binary": 0.280416,
+              "smoke_beyond_temporal_binary": 0.43877
+            }
+          }
+        },
+        "model_only": {
+          "pairwise_matrix": {
+            "catboost_model": {
+              "hist_gbdt_model": [
+                0,
+                2,
+                0
+              ],
+              "lightgbm_model": [
+                0,
+                2,
+                0
+              ],
+              "mlp_sklearn_model": [
+                0,
+                2,
+                0
+              ],
+              "random_forest_model": [
+                1,
+                1,
+                0
+              ],
+              "xgboost_model": [
+                0,
+                2,
+                0
+              ]
+            },
+            "hist_gbdt_model": {
+              "catboost_model": [
+                2,
+                0,
+                0
+              ],
+              "lightgbm_model": [
+                0,
+                2,
+                0
+              ],
+              "mlp_sklearn_model": [
+                1,
+                1,
+                0
+              ],
+              "random_forest_model": [
+                2,
+                0,
+                0
+              ],
+              "xgboost_model": [
+                1,
+                1,
+                0
+              ]
+            },
+            "lightgbm_model": {
+              "catboost_model": [
+                2,
+                0,
+                0
+              ],
+              "hist_gbdt_model": [
+                2,
+                0,
+                0
+              ],
+              "mlp_sklearn_model": [
+                1,
+                1,
+                0
+              ],
+              "random_forest_model": [
+                2,
+                0,
+                0
+              ],
+              "xgboost_model": [
+                1,
+                1,
+                0
+              ]
+            },
+            "mlp_sklearn_model": {
+              "catboost_model": [
+                2,
+                0,
+                0
+              ],
+              "hist_gbdt_model": [
+                1,
+                1,
+                0
+              ],
+              "lightgbm_model": [
+                1,
+                1,
+                0
+              ],
+              "random_forest_model": [
+                2,
+                0,
+                0
+              ],
+              "xgboost_model": [
+                2,
+                0,
+                0
+              ]
+            },
+            "random_forest_model": {
+              "catboost_model": [
+                1,
+                1,
+                0
+              ],
+              "hist_gbdt_model": [
+                0,
+                2,
+                0
+              ],
+              "lightgbm_model": [
+                0,
+                2,
+                0
+              ],
+              "mlp_sklearn_model": [
+                0,
+                2,
+                0
+              ],
+              "xgboost_model": [
+                0,
+                2,
+                0
+              ]
+            },
+            "xgboost_model": {
+              "catboost_model": [
+                2,
+                0,
+                0
+              ],
+              "hist_gbdt_model": [
+                1,
+                1,
+                0
+              ],
+              "lightgbm_model": [
+                1,
+                1,
+                0
+              ],
+              "mlp_sklearn_model": [
+                0,
+                2,
+                0
+              ],
+              "random_forest_model": [
+                2,
+                0,
+                0
+              ]
+            }
+          },
+          "ranking": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1544.4,
+              "entrant_id": "lightgbm_model",
+              "failures": 0,
+              "mean_rank": 2.0,
+              "median_rank": 2.0,
+              "n_units": 2,
+              "pairwise_win_rate": 0.8,
+              "pairwise_wlt": [
+                8,
+                2,
+                0
+              ],
+              "total_runs": 4
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1540.9,
+              "entrant_id": "mlp_sklearn_model",
+              "failures": 0,
+              "mean_rank": 2.0,
+              "median_rank": 2.0,
+              "n_units": 2,
+              "pairwise_win_rate": 0.8,
+              "pairwise_wlt": [
+                8,
+                2,
+                0
+              ],
+              "total_runs": 4
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1517.2,
+              "entrant_id": "hist_gbdt_model",
+              "failures": 0,
+              "mean_rank": 3.0,
+              "median_rank": 3.0,
+              "n_units": 2,
+              "pairwise_win_rate": 0.6,
+              "pairwise_wlt": [
+                6,
+                4,
+                0
+              ],
+              "total_runs": 4
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1512.0,
+              "entrant_id": "xgboost_model",
+              "failures": 0,
+              "mean_rank": 3.0,
+              "median_rank": 3.0,
+              "n_units": 2,
+              "pairwise_win_rate": 0.6,
+              "pairwise_wlt": [
+                6,
+                4,
+                0
+              ],
+              "total_runs": 4
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1444.2,
+              "entrant_id": "catboost_model",
+              "failures": 0,
+              "mean_rank": 5.5,
+              "median_rank": 5.5,
+              "n_units": 2,
+              "pairwise_win_rate": 0.1,
+              "pairwise_wlt": [
+                1,
+                9,
+                0
+              ],
+              "total_runs": 4
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1441.3,
+              "entrant_id": "random_forest_model",
+              "failures": 0,
+              "mean_rank": 5.5,
+              "median_rank": 5.5,
+              "n_units": 2,
+              "pairwise_win_rate": 0.1,
+              "pairwise_wlt": [
+                1,
+                9,
+                0
+              ],
+              "total_runs": 4
+            }
+          ],
+          "unit_scores": {
+            "catboost_model": {
+              "smoke_beyond_grouped_binary": 0.52807,
+              "smoke_beyond_temporal_binary": 0.642853
+            },
+            "hist_gbdt_model": {
+              "smoke_beyond_grouped_binary": 0.558201,
+              "smoke_beyond_temporal_binary": 0.693871
+            },
+            "lightgbm_model": {
+              "smoke_beyond_grouped_binary": 0.582809,
+              "smoke_beyond_temporal_binary": 0.755101
+            },
+            "mlp_sklearn_model": {
+              "smoke_beyond_grouped_binary": 0.993186,
+              "smoke_beyond_temporal_binary": 0.683669
+            },
+            "random_forest_model": {
+              "smoke_beyond_grouped_binary": 0.534233,
+              "smoke_beyond_temporal_binary": 0.551018
+            },
+            "xgboost_model": {
+              "smoke_beyond_grouped_binary": 0.606132,
+              "smoke_beyond_temporal_binary": 0.673468
+            }
+          }
+        }
+      },
+      "overall_normalized": {
+        "pairwise_matrix": {
+          "amde_v5_classifier": {
+            "catboost_model": [
+              1,
+              1,
+              0
+            ],
+            "flaml_automl": [
+              2,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              1,
+              1,
+              0
+            ],
+            "lightgbm_model": [
+              1,
+              1,
+              0
+            ],
+            "mlp_sklearn_model": [
+              0,
+              2,
+              0
+            ],
+            "random_forest_model": [
+              1,
+              1,
+              0
+            ],
+            "xgboost_model": [
+              1,
+              1,
+              0
+            ]
+          },
+          "catboost_model": {
+            "amde_v5_classifier": [
+              1,
+              1,
+              0
+            ],
+            "flaml_automl": [
+              2,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              0,
+              2,
+              0
+            ],
+            "lightgbm_model": [
+              0,
+              2,
+              0
+            ],
+            "mlp_sklearn_model": [
+              0,
+              2,
+              0
+            ],
+            "random_forest_model": [
+              1,
+              1,
+              0
+            ],
+            "xgboost_model": [
+              0,
+              2,
+              0
+            ]
+          },
+          "flaml_automl": {
+            "amde_v5_classifier": [
+              0,
+              2,
+              0
+            ],
+            "catboost_model": [
+              0,
+              2,
+              0
+            ],
+            "hist_gbdt_model": [
+              0,
+              2,
+              0
+            ],
+            "lightgbm_model": [
+              0,
+              2,
+              0
+            ],
+            "mlp_sklearn_model": [
+              0,
+              2,
+              0
+            ],
+            "random_forest_model": [
+              0,
+              2,
+              0
+            ],
+            "xgboost_model": [
+              0,
+              2,
+              0
+            ]
+          },
+          "hist_gbdt_model": {
+            "amde_v5_classifier": [
+              1,
+              1,
+              0
+            ],
+            "catboost_model": [
+              2,
+              0,
+              0
+            ],
+            "flaml_automl": [
+              2,
+              0,
+              0
+            ],
+            "lightgbm_model": [
+              0,
+              2,
+              0
+            ],
+            "mlp_sklearn_model": [
+              1,
+              1,
+              0
+            ],
+            "random_forest_model": [
+              2,
+              0,
+              0
+            ],
+            "xgboost_model": [
+              1,
+              1,
+              0
+            ]
+          },
+          "lightgbm_model": {
+            "amde_v5_classifier": [
+              1,
+              1,
+              0
+            ],
+            "catboost_model": [
+              2,
+              0,
+              0
+            ],
+            "flaml_automl": [
+              2,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              2,
+              0,
+              0
+            ],
+            "mlp_sklearn_model": [
+              1,
+              1,
+              0
+            ],
+            "random_forest_model": [
+              2,
+              0,
+              0
+            ],
+            "xgboost_model": [
+              1,
+              1,
+              0
+            ]
+          },
+          "mlp_sklearn_model": {
+            "amde_v5_classifier": [
+              2,
+              0,
+              0
+            ],
+            "catboost_model": [
+              2,
+              0,
+              0
+            ],
+            "flaml_automl": [
+              2,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              1,
+              1,
+              0
+            ],
+            "lightgbm_model": [
+              1,
+              1,
+              0
+            ],
+            "random_forest_model": [
+              2,
+              0,
+              0
+            ],
+            "xgboost_model": [
+              2,
+              0,
+              0
+            ]
+          },
+          "random_forest_model": {
+            "amde_v5_classifier": [
+              1,
+              1,
+              0
+            ],
+            "catboost_model": [
+              1,
+              1,
+              0
+            ],
+            "flaml_automl": [
+              2,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              0,
+              2,
+              0
+            ],
+            "lightgbm_model": [
+              0,
+              2,
+              0
+            ],
+            "mlp_sklearn_model": [
+              0,
+              2,
+              0
+            ],
+            "xgboost_model": [
+              0,
+              2,
+              0
+            ]
+          },
+          "xgboost_model": {
+            "amde_v5_classifier": [
+              1,
+              1,
+              0
+            ],
+            "catboost_model": [
+              2,
+              0,
+              0
+            ],
+            "flaml_automl": [
+              2,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              1,
+              1,
+              0
+            ],
+            "lightgbm_model": [
+              1,
+              1,
+              0
+            ],
+            "mlp_sklearn_model": [
+              0,
+              2,
+              0
+            ],
+            "random_forest_model": [
+              2,
+              0,
+              0
+            ]
+          }
+        },
+        "ranking": [
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1565.9,
+            "entrant_id": "mlp_sklearn_model",
+            "failures": 0,
+            "mean_rank": 2.0,
+            "median_rank": 2.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.8571,
+            "pairwise_wlt": [
+              12,
+              2,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1559.5,
+            "entrant_id": "lightgbm_model",
+            "failures": 0,
+            "mean_rank": 2.5,
+            "median_rank": 2.5,
+            "n_units": 2,
+            "pairwise_win_rate": 0.7857,
+            "pairwise_wlt": [
+              11,
+              3,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1533.2,
+            "entrant_id": "hist_gbdt_model",
+            "failures": 0,
+            "mean_rank": 3.5,
+            "median_rank": 3.5,
+            "n_units": 2,
+            "pairwise_win_rate": 0.6429,
+            "pairwise_wlt": [
+              9,
+              5,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1525.6,
+            "entrant_id": "xgboost_model",
+            "failures": 0,
+            "mean_rank": 3.5,
+            "median_rank": 3.5,
+            "n_units": 2,
+            "pairwise_win_rate": 0.6429,
+            "pairwise_wlt": [
+              9,
+              5,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1492.8,
+            "entrant_id": "amde_v5_classifier",
+            "failures": 0,
+            "mean_rank": 4.5,
+            "median_rank": 4.5,
+            "n_units": 2,
+            "pairwise_win_rate": 0.5,
+            "pairwise_wlt": [
+              7,
+              7,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1460.2,
+            "entrant_id": "catboost_model",
+            "failures": 0,
+            "mean_rank": 6.0,
+            "median_rank": 6.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.2857,
+            "pairwise_wlt": [
+              4,
+              10,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1457.2,
+            "entrant_id": "random_forest_model",
+            "failures": 0,
+            "mean_rank": 6.0,
+            "median_rank": 6.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.2857,
+            "pairwise_wlt": [
+              4,
+              10,
+              0
+            ],
+            "total_runs": 4
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1405.6,
+            "entrant_id": "flaml_automl",
+            "failures": 0,
+            "mean_rank": 8.0,
+            "median_rank": 8.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.0,
+            "pairwise_wlt": [
+              0,
+              14,
+              0
+            ],
+            "total_runs": 4
+          }
+        ],
+        "unit_scores": {
+          "amde_v5_classifier": {
+            "smoke_beyond_grouped_binary": 0.885808,
+            "smoke_beyond_temporal_binary": 0.5
+          },
+          "catboost_model": {
+            "smoke_beyond_grouped_binary": 0.52807,
+            "smoke_beyond_temporal_binary": 0.642853
+          },
+          "flaml_automl": {
+            "smoke_beyond_grouped_binary": 0.280416,
+            "smoke_beyond_temporal_binary": 0.43877
+          },
+          "hist_gbdt_model": {
+            "smoke_beyond_grouped_binary": 0.558201,
+            "smoke_beyond_temporal_binary": 0.693871
+          },
+          "lightgbm_model": {
+            "smoke_beyond_grouped_binary": 0.582809,
+            "smoke_beyond_temporal_binary": 0.755101
+          },
+          "mlp_sklearn_model": {
+            "smoke_beyond_grouped_binary": 0.993186,
+            "smoke_beyond_temporal_binary": 0.683669
+          },
+          "random_forest_model": {
+            "smoke_beyond_grouped_binary": 0.534233,
+            "smoke_beyond_temporal_binary": 0.551018
+          },
+          "xgboost_model": {
+            "smoke_beyond_grouped_binary": 0.606132,
+            "smoke_beyond_temporal_binary": 0.673468
+          }
+        }
+      }
+    },
+    "iid": {
+      "by_category": {
+        "complete_automl_system": {
+          "pairwise_matrix": {
+            "amde_v5_classifier": {
+              "flaml_automl": [
+                1,
+                2,
+                0
+              ]
+            },
+            "flaml_automl": {
+              "amde_v5_classifier": [
+                2,
+                1,
+                0
+              ]
+            }
+          },
+          "ranking": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1508.4,
+              "entrant_id": "flaml_automl",
+              "failures": 0,
+              "mean_rank": 1.3333,
+              "median_rank": 1.0,
+              "n_units": 3,
+              "pairwise_win_rate": 0.6667,
+              "pairwise_wlt": [
+                2,
+                1,
+                0
+              ],
+              "total_runs": 6
+            },
+            {
+              "completion_rate": 0.6667,
+              "elo_secondary": 1491.6,
+              "entrant_id": "amde_v5_classifier",
+              "failures": 2,
+              "mean_rank": 1.6667,
+              "median_rank": 2.0,
+              "n_units": 3,
+              "pairwise_win_rate": 0.3333,
+              "pairwise_wlt": [
+                1,
+                2,
+                0
+              ],
+              "total_runs": 6
+            }
+          ],
+          "unit_scores": {
+            "amde_v5_classifier": {
+              "smoke_iid_binary": 0.662249,
+              "smoke_iid_multiclass": 0.475784
+            },
+            "flaml_automl": {
+              "smoke_iid_binary": 0.284767,
+              "smoke_iid_multiclass": 0.642455,
+              "smoke_iid_regression": 0.143409
+            }
+          }
+        },
+        "model_only": {
+          "pairwise_matrix": {
+            "catboost_model": {
+              "hist_gbdt_model": [
+                2,
+                1,
+                0
+              ],
+              "lightgbm_model": [
+                2,
+                1,
+                0
+              ],
+              "mlp_sklearn_model": [
+                2,
+                1,
+                0
+              ],
+              "random_forest_model": [
+                3,
+                0,
+                0
+              ],
+              "xgboost_model": [
+                3,
+                0,
+                0
+              ]
+            },
+            "hist_gbdt_model": {
+              "catboost_model": [
+                1,
+                2,
+                0
+              ],
+              "lightgbm_model": [
+                2,
+                1,
+                0
+              ],
+              "mlp_sklearn_model": [
+                1,
+                2,
+                0
+              ],
+              "random_forest_model": [
+                1,
+                2,
+                0
+              ],
+              "xgboost_model": [
+                3,
+                0,
+                0
+              ]
+            },
+            "lightgbm_model": {
+              "catboost_model": [
+                1,
+                2,
+                0
+              ],
+              "hist_gbdt_model": [
+                1,
+                2,
+                0
+              ],
+              "mlp_sklearn_model": [
+                1,
+                2,
+                0
+              ],
+              "random_forest_model": [
+                2,
+                1,
+                0
+              ],
+              "xgboost_model": [
+                3,
+                0,
+                0
+              ]
+            },
+            "mlp_sklearn_model": {
+              "catboost_model": [
+                1,
+                2,
+                0
+              ],
+              "hist_gbdt_model": [
+                2,
+                1,
+                0
+              ],
+              "lightgbm_model": [
+                2,
+                1,
+                0
+              ],
+              "random_forest_model": [
+                1,
+                1,
+                1
+              ],
+              "xgboost_model": [
+                2,
+                1,
+                0
+              ]
+            },
+            "random_forest_model": {
+              "catboost_model": [
+                0,
+                3,
+                0
+              ],
+              "hist_gbdt_model": [
+                2,
+                1,
+                0
+              ],
+              "lightgbm_model": [
+                1,
+                2,
+                0
+              ],
+              "mlp_sklearn_model": [
+                1,
+                1,
+                1
+              ],
+              "xgboost_model": [
+                2,
+                1,
+                0
+              ]
+            },
+            "xgboost_model": {
+              "catboost_model": [
+                0,
+                3,
+                0
+              ],
+              "hist_gbdt_model": [
+                0,
+                3,
+                0
+              ],
+              "lightgbm_model": [
+                0,
+                3,
+                0
+              ],
+              "mlp_sklearn_model": [
+                1,
+                2,
+                0
+              ],
+              "random_forest_model": [
+                1,
+                2,
+                0
+              ]
+            }
+          },
+          "ranking": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1557.6,
+              "entrant_id": "catboost_model",
+              "failures": 0,
+              "mean_rank": 2.0,
+              "median_rank": 2.0,
+              "n_units": 3,
+              "pairwise_win_rate": 0.8,
+              "pairwise_wlt": [
+                12,
+                3,
+                0
+              ],
+              "total_runs": 6
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1505.1,
+              "entrant_id": "mlp_sklearn_model",
+              "failures": 0,
+              "mean_rank": 3.1667,
+              "median_rank": 2.5,
+              "n_units": 3,
+              "pairwise_win_rate": 0.5667,
+              "pairwise_wlt": [
+                8,
+                6,
+                1
+              ],
+              "total_runs": 6
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1512.3,
+              "entrant_id": "hist_gbdt_model",
+              "failures": 0,
+              "mean_rank": 3.3333,
+              "median_rank": 4.0,
+              "n_units": 3,
+              "pairwise_win_rate": 0.5333,
+              "pairwise_wlt": [
+                8,
+                7,
+                0
+              ],
+              "total_runs": 6
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1512.4,
+              "entrant_id": "lightgbm_model",
+              "failures": 0,
+              "mean_rank": 3.3333,
+              "median_rank": 3.0,
+              "n_units": 3,
+              "pairwise_win_rate": 0.5333,
+              "pairwise_wlt": [
+                8,
+                7,
+                0
+              ],
+              "total_runs": 6
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1481.7,
+              "entrant_id": "random_forest_model",
+              "failures": 0,
+              "mean_rank": 3.8333,
+              "median_rank": 4.0,
+              "n_units": 3,
+              "pairwise_win_rate": 0.4333,
+              "pairwise_wlt": [
+                6,
+                8,
+                1
+              ],
+              "total_runs": 6
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1431.0,
+              "entrant_id": "xgboost_model",
+              "failures": 0,
+              "mean_rank": 5.3333,
+              "median_rank": 6.0,
+              "n_units": 3,
+              "pairwise_win_rate": 0.1333,
+              "pairwise_wlt": [
+                2,
+                13,
+                0
+              ],
+              "total_runs": 6
+            }
+          ],
+          "unit_scores": {
+            "catboost_model": {
+              "smoke_iid_binary": 0.910594,
+              "smoke_iid_multiclass": 0.945875,
+              "smoke_iid_regression": 0.840234
+            },
+            "hist_gbdt_model": {
+              "smoke_iid_binary": 0.771519,
+              "smoke_iid_multiclass": 0.829065,
+              "smoke_iid_regression": 0.913179
+            },
+            "lightgbm_model": {
+              "smoke_iid_binary": 0.764897,
+              "smoke_iid_multiclass": 0.868947,
+              "smoke_iid_regression": 0.898177
+            },
+            "mlp_sklearn_model": {
+              "smoke_iid_binary": 0.781458,
+              "smoke_iid_multiclass": 0.988608,
+              "smoke_iid_regression": 0.310204
+            },
+            "random_forest_model": {
+              "smoke_iid_binary": 0.781457,
+              "smoke_iid_multiclass": 0.863251,
+              "smoke_iid_regression": 0.629506
+            },
+            "xgboost_model": {
+              "smoke_iid_binary": 0.761588,
+              "smoke_iid_multiclass": 0.823365,
+              "smoke_iid_regression": 0.77224
+            }
+          }
+        }
+      },
+      "overall_normalized": {
+        "pairwise_matrix": {
+          "amde_v5_classifier": {
+            "catboost_model": [
+              0,
+              3,
+              0
+            ],
+            "flaml_automl": [
+              1,
+              2,
+              0
+            ],
+            "hist_gbdt_model": [
+              0,
+              3,
+              0
+            ],
+            "lightgbm_model": [
+              0,
+              3,
+              0
+            ],
+            "mlp_sklearn_model": [
+              0,
+              3,
+              0
+            ],
+            "random_forest_model": [
+              0,
+              3,
+              0
+            ],
+            "xgboost_model": [
+              0,
+              3,
+              0
+            ]
+          },
+          "catboost_model": {
+            "amde_v5_classifier": [
+              3,
+              0,
+              0
+            ],
+            "flaml_automl": [
+              3,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              2,
+              1,
+              0
+            ],
+            "lightgbm_model": [
+              2,
+              1,
+              0
+            ],
+            "mlp_sklearn_model": [
+              2,
+              1,
+              0
+            ],
+            "random_forest_model": [
+              3,
+              0,
+              0
+            ],
+            "xgboost_model": [
+              3,
+              0,
+              0
+            ]
+          },
+          "flaml_automl": {
+            "amde_v5_classifier": [
+              2,
+              1,
+              0
+            ],
+            "catboost_model": [
+              0,
+              3,
+              0
+            ],
+            "hist_gbdt_model": [
+              0,
+              3,
+              0
+            ],
+            "lightgbm_model": [
+              0,
+              3,
+              0
+            ],
+            "mlp_sklearn_model": [
+              0,
+              3,
+              0
+            ],
+            "random_forest_model": [
+              0,
+              3,
+              0
+            ],
+            "xgboost_model": [
+              0,
+              3,
+              0
+            ]
+          },
+          "hist_gbdt_model": {
+            "amde_v5_classifier": [
+              3,
+              0,
+              0
+            ],
+            "catboost_model": [
+              1,
+              2,
+              0
+            ],
+            "flaml_automl": [
+              3,
+              0,
+              0
+            ],
+            "lightgbm_model": [
+              2,
+              1,
+              0
+            ],
+            "mlp_sklearn_model": [
+              1,
+              2,
+              0
+            ],
+            "random_forest_model": [
+              1,
+              2,
+              0
+            ],
+            "xgboost_model": [
+              3,
+              0,
+              0
+            ]
+          },
+          "lightgbm_model": {
+            "amde_v5_classifier": [
+              3,
+              0,
+              0
+            ],
+            "catboost_model": [
+              1,
+              2,
+              0
+            ],
+            "flaml_automl": [
+              3,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              1,
+              2,
+              0
+            ],
+            "mlp_sklearn_model": [
+              1,
+              2,
+              0
+            ],
+            "random_forest_model": [
+              2,
+              1,
+              0
+            ],
+            "xgboost_model": [
+              3,
+              0,
+              0
+            ]
+          },
+          "mlp_sklearn_model": {
+            "amde_v5_classifier": [
+              3,
+              0,
+              0
+            ],
+            "catboost_model": [
+              1,
+              2,
+              0
+            ],
+            "flaml_automl": [
+              3,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              2,
+              1,
+              0
+            ],
+            "lightgbm_model": [
+              2,
+              1,
+              0
+            ],
+            "random_forest_model": [
+              1,
+              1,
+              1
+            ],
+            "xgboost_model": [
+              2,
+              1,
+              0
+            ]
+          },
+          "random_forest_model": {
+            "amde_v5_classifier": [
+              3,
+              0,
+              0
+            ],
+            "catboost_model": [
+              0,
+              3,
+              0
+            ],
+            "flaml_automl": [
+              3,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              2,
+              1,
+              0
+            ],
+            "lightgbm_model": [
+              1,
+              2,
+              0
+            ],
+            "mlp_sklearn_model": [
+              1,
+              1,
+              1
+            ],
+            "xgboost_model": [
+              2,
+              1,
+              0
+            ]
+          },
+          "xgboost_model": {
+            "amde_v5_classifier": [
+              3,
+              0,
+              0
+            ],
+            "catboost_model": [
+              0,
+              3,
+              0
+            ],
+            "flaml_automl": [
+              3,
+              0,
+              0
+            ],
+            "hist_gbdt_model": [
+              0,
+              3,
+              0
+            ],
+            "lightgbm_model": [
+              0,
+              3,
+              0
+            ],
+            "mlp_sklearn_model": [
+              1,
+              2,
+              0
+            ],
+            "random_forest_model": [
+              1,
+              2,
+              0
+            ]
+          }
+        },
+        "ranking": [
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1592.3,
+            "entrant_id": "catboost_model",
+            "failures": 0,
+            "mean_rank": 2.0,
+            "median_rank": 2.0,
+            "n_units": 3,
+            "pairwise_win_rate": 0.8571,
+            "pairwise_wlt": [
+              18,
+              3,
+              0
+            ],
+            "total_runs": 6
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1540.9,
+            "entrant_id": "mlp_sklearn_model",
+            "failures": 0,
+            "mean_rank": 3.1667,
+            "median_rank": 2.5,
+            "n_units": 3,
+            "pairwise_win_rate": 0.6905,
+            "pairwise_wlt": [
+              14,
+              6,
+              1
+            ],
+            "total_runs": 6
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1552.8,
+            "entrant_id": "hist_gbdt_model",
+            "failures": 0,
+            "mean_rank": 3.3333,
+            "median_rank": 4.0,
+            "n_units": 3,
+            "pairwise_win_rate": 0.6667,
+            "pairwise_wlt": [
+              14,
+              7,
+              0
+            ],
+            "total_runs": 6
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1552.1,
+            "entrant_id": "lightgbm_model",
+            "failures": 0,
+            "mean_rank": 3.3333,
+            "median_rank": 3.0,
+            "n_units": 3,
+            "pairwise_win_rate": 0.6667,
+            "pairwise_wlt": [
+              14,
+              7,
+              0
+            ],
+            "total_runs": 6
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1518.7,
+            "entrant_id": "random_forest_model",
+            "failures": 0,
+            "mean_rank": 3.8333,
+            "median_rank": 4.0,
+            "n_units": 3,
+            "pairwise_win_rate": 0.5952,
+            "pairwise_wlt": [
+              12,
+              8,
+              1
+            ],
+            "total_runs": 6
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1472.0,
+            "entrant_id": "xgboost_model",
+            "failures": 0,
+            "mean_rank": 5.3333,
+            "median_rank": 6.0,
+            "n_units": 3,
+            "pairwise_win_rate": 0.381,
+            "pairwise_wlt": [
+              8,
+              13,
+              0
+            ],
+            "total_runs": 6
+          },
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1394.0,
+            "entrant_id": "flaml_automl",
+            "failures": 0,
+            "mean_rank": 7.3333,
+            "median_rank": 7.0,
+            "n_units": 3,
+            "pairwise_win_rate": 0.0952,
+            "pairwise_wlt": [
+              2,
+              19,
+              0
+            ],
+            "total_runs": 6
+          },
+          {
+            "completion_rate": 0.6667,
+            "elo_secondary": 1377.2,
+            "entrant_id": "amde_v5_classifier",
+            "failures": 2,
+            "mean_rank": 7.6667,
+            "median_rank": 8.0,
+            "n_units": 3,
+            "pairwise_win_rate": 0.0476,
+            "pairwise_wlt": [
+              1,
+              20,
+              0
+            ],
+            "total_runs": 6
+          }
+        ],
+        "unit_scores": {
+          "amde_v5_classifier": {
+            "smoke_iid_binary": 0.662249,
+            "smoke_iid_multiclass": 0.475784
+          },
+          "catboost_model": {
+            "smoke_iid_binary": 0.910594,
+            "smoke_iid_multiclass": 0.945875,
+            "smoke_iid_regression": 0.840234
+          },
+          "flaml_automl": {
+            "smoke_iid_binary": 0.284767,
+            "smoke_iid_multiclass": 0.642455,
+            "smoke_iid_regression": 0.143409
+          },
+          "hist_gbdt_model": {
+            "smoke_iid_binary": 0.771519,
+            "smoke_iid_multiclass": 0.829065,
+            "smoke_iid_regression": 0.913179
+          },
+          "lightgbm_model": {
+            "smoke_iid_binary": 0.764897,
+            "smoke_iid_multiclass": 0.868947,
+            "smoke_iid_regression": 0.898177
+          },
+          "mlp_sklearn_model": {
+            "smoke_iid_binary": 0.781458,
+            "smoke_iid_multiclass": 0.988608,
+            "smoke_iid_regression": 0.310204
+          },
+          "random_forest_model": {
+            "smoke_iid_binary": 0.781457,
+            "smoke_iid_multiclass": 0.863251,
+            "smoke_iid_regression": 0.629506
+          },
+          "xgboost_model": {
+            "smoke_iid_binary": 0.761588,
+            "smoke_iid_multiclass": 0.823365,
+            "smoke_iid_regression": 0.77224
+          }
+        }
+      }
+    }
+  },
+  "championship": "automl",
+  "datasets": [
+    {
+      "dataset_id": "smoke_iid_binary",
+      "feature_sha256": "cc5fd551f7bc246451acae0bbf58f4cd7ac92af2de49af00dcbd8d066df49298",
+      "license_spdx": "MIT",
+      "manifest_sha256": "cfc1f2550d292ca9f9b538cfc79d370292d489d7774b35ddc7f682b41ea931c7",
+      "n_features": 16,
+      "n_samples": 320,
+      "pinned_version": "1.0.0",
+      "source": "synthetic_offline_smoke",
+      "target_sha256": "4067c4b5a0de5ac05acc15589bad2289cbe68bc246fa536ac3ae82bfdf0bb6d5",
+      "task_type": "binary",
+      "track_scope": "iid"
+    },
+    {
+      "dataset_id": "smoke_iid_multiclass",
+      "feature_sha256": "0386a08dccb88899ba6275f0a8c556d0c1f6dc83ed582302d2cf4860f087b008",
+      "license_spdx": "MIT",
+      "manifest_sha256": "7c392742d94a2faf184650c2da4df0bda80b8072be5ee32a3890ec1df4eab7a9",
+      "n_features": 18,
+      "n_samples": 360,
+      "pinned_version": "1.0.0",
+      "source": "synthetic_offline_smoke",
+      "target_sha256": "48cae67db7b82625678070be310006855e3efae99772603b7a0ea34c279f4f4b",
+      "task_type": "multiclass",
+      "track_scope": "iid"
+    },
+    {
+      "dataset_id": "smoke_iid_regression",
+      "feature_sha256": "c55402c2d48fef7a7ee3db34fe20f457cf4376b6d35f347c24cbd841c0d79b9c",
+      "license_spdx": "MIT",
+      "manifest_sha256": "a1107c52ed2314033c09d890f75a6c816881ac0c5b4006efadbacc9014d25215",
+      "n_features": 14,
+      "n_samples": 300,
+      "pinned_version": "1.0.0",
+      "source": "synthetic_offline_smoke",
+      "target_sha256": "ce38d62fb6bf3a6dc2d1efd079a644b854bc33449bceae5a5f65ef0b1e39e2cc",
+      "task_type": "regression",
+      "track_scope": "iid"
+    },
+    {
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "feature_sha256": "47962e8ffa0e34f09891405e8ad6f9f8ade1cd1e3f6a0a3dec0a257aaf3023ce",
+      "license_spdx": "MIT",
+      "manifest_sha256": "866668cd1f54d85e42bebcc7956ea004099ee5095023a69f0265077143b47ba7",
+      "n_features": 12,
+      "n_samples": 320,
+      "pinned_version": "1.0.0",
+      "source": "synthetic_offline_smoke",
+      "target_sha256": "1ca0fbd61a89989c60b089cfcff350ed737df291203f7247eea59378bbba519f",
+      "task_type": "binary",
+      "track_scope": "beyond_iid"
+    },
+    {
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "feature_sha256": "668f798118beb90503870bb4fad567d1ab3b5df6237bb8159906d98153710aa5",
+      "license_spdx": "MIT",
+      "manifest_sha256": "e394972f719b329b0dd19fdca1efec24a11496b92adaaa18fd2fab65e126118d",
+      "n_features": 12,
+      "n_samples": 320,
+      "pinned_version": "1.0.0",
+      "source": "synthetic_offline_smoke",
+      "target_sha256": "d6a29165e54ba9f08a9d3aff6d1899b3ed393e13bedb1dc2e3e7b98eae280f59",
+      "task_type": "binary",
+      "track_scope": "beyond_iid"
+    }
+  ],
+  "finished_utc": "2026-12-08T06:35:02.991101+00:00",
+  "hardware_track": "cpu_only",
+  "leakage_audit": {
+    "smoke_beyond_grouped_binary__seed11": {
+      "metrics": {
+        "n_test": 65,
+        "n_train": 190,
+        "n_val": 65,
+        "split_kind": "grouped"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_beyond_grouped_binary__seed23": {
+      "metrics": {
+        "n_test": 65,
+        "n_train": 190,
+        "n_val": 65,
+        "split_kind": "grouped"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_beyond_temporal_binary__seed11": {
+      "metrics": {
+        "n_test": 64,
+        "n_train": 192,
+        "n_val": 64,
+        "split_kind": "temporal"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_beyond_temporal_binary__seed23": {
+      "metrics": {
+        "n_test": 64,
+        "n_train": 192,
+        "n_val": 64,
+        "split_kind": "temporal"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_iid_binary__seed11": {
+      "metrics": {
+        "n_test": 64,
+        "n_train": 192,
+        "n_val": 64,
+        "split_kind": "iid"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_iid_binary__seed23": {
+      "metrics": {
+        "n_test": 64,
+        "n_train": 192,
+        "n_val": 64,
+        "split_kind": "iid"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_iid_multiclass__seed11": {
+      "metrics": {
+        "n_test": 72,
+        "n_train": 216,
+        "n_val": 72,
+        "split_kind": "iid"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_iid_multiclass__seed23": {
+      "metrics": {
+        "n_test": 72,
+        "n_train": 216,
+        "n_val": 72,
+        "split_kind": "iid"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_iid_regression__seed11": {
+      "metrics": {
+        "n_test": 60,
+        "n_train": 180,
+        "n_val": 60,
+        "split_kind": "iid"
+      },
+      "passed": true,
+      "violations": []
+    },
+    "smoke_iid_regression__seed23": {
+      "metrics": {
+        "n_test": 60,
+        "n_train": 180,
+        "n_val": 60,
+        "split_kind": "iid"
+      },
+      "passed": true,
+      "violations": []
+    }
+  },
+  "max_evals": 4,
+  "officiality": "SMOKE_NON_OFFICIAL",
+  "protocol_version": "1.0.0",
+  "records": [
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.01316,
+      "metrics": {
+        "accuracy": 0.907692,
+        "balanced_accuracy": 0.883638,
+        "f1_macro": 0.896934,
+        "log_loss": 0.597531,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.986789,
+        "roc_auc": 0.986789
+      },
+      "normalized_regret": 0.012726,
+      "normalized_score": 0.987274,
+      "peak_rss_mb": 571.715,
+      "run_id": "smoke_automl_v1",
+      "score": 0.986789,
+      "seed": 11,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.4081
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00264,
+      "metrics": {
+        "accuracy": 0.769231,
+        "balanced_accuracy": 0.817073,
+        "f1_macro": 0.769012,
+        "log_loss": 0.538608,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.952744,
+        "roc_auc": 0.952744
+      },
+      "normalized_regret": 0.439168,
+      "normalized_score": 0.560832,
+      "peak_rss_mb": 571.715,
+      "run_id": "smoke_automl_v1",
+      "score": 0.952744,
+      "seed": 11,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.0464
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00263,
+      "metrics": {
+        "accuracy": 0.830769,
+        "balanced_accuracy": 0.857215,
+        "f1_macro": 0.828166,
+        "log_loss": 0.354813,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.958333,
+        "roc_auc": 0.958333
+      },
+      "normalized_regret": 0.369161,
+      "normalized_score": 0.630839,
+      "peak_rss_mb": 571.715,
+      "run_id": "smoke_automl_v1",
+      "score": 0.958333,
+      "seed": 11,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.1005
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00187,
+      "metrics": {
+        "accuracy": 0.846154,
+        "balanced_accuracy": 0.878049,
+        "f1_macro": 0.844349,
+        "log_loss": 0.367908,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.971545,
+        "roc_auc": 0.971545
+      },
+      "normalized_regret": 0.20367,
+      "normalized_score": 0.79633,
+      "peak_rss_mb": 571.715,
+      "run_id": "smoke_automl_v1",
+      "score": 0.971545,
+      "seed": 11,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.2178
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00186,
+      "metrics": {
+        "accuracy": 0.830769,
+        "balanced_accuracy": 0.865854,
+        "f1_macro": 0.829315,
+        "log_loss": 0.38639,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.955285,
+        "roc_auc": 0.955285
+      },
+      "normalized_regret": 0.40734,
+      "normalized_score": 0.59266,
+      "peak_rss_mb": 572.168,
+      "run_id": "smoke_automl_v1",
+      "score": 0.955285,
+      "seed": 11,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 1.2967
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.02131,
+      "metrics": {
+        "accuracy": 0.846154,
+        "balanced_accuracy": 0.878049,
+        "f1_macro": 0.844349,
+        "log_loss": 0.432105,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.948679,
+        "roc_auc": 0.948679
+      },
+      "normalized_regret": 0.490086,
+      "normalized_score": 0.509914,
+      "peak_rss_mb": 572.102,
+      "run_id": "smoke_automl_v1",
+      "score": 0.948679,
+      "seed": 11,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.6114
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00422,
+      "metrics": {
+        "accuracy": 0.846154,
+        "balanced_accuracy": 0.878049,
+        "f1_macro": 0.844349,
+        "log_loss": 0.367775,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.956301,
+        "roc_auc": 0.956301
+      },
+      "normalized_regret": 0.394614,
+      "normalized_score": 0.605386,
+      "peak_rss_mb": 572.117,
+      "run_id": "smoke_automl_v1",
+      "score": 0.956301,
+      "seed": 11,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.197
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00204,
+      "metrics": {
+        "accuracy": 0.861538,
+        "balanced_accuracy": 0.881606,
+        "f1_macro": 0.858182,
+        "log_loss": 0.283187,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.987805,
+        "roc_auc": 0.987805
+      },
+      "normalized_regret": 0.0,
+      "normalized_score": 1.0,
+      "peak_rss_mb": 572.117,
+      "run_id": "smoke_automl_v1",
+      "score": 0.987805,
+      "seed": 11,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.3925
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00742,
+      "metrics": {
+        "accuracy": 0.907692,
+        "balanced_accuracy": 0.908918,
+        "f1_macro": 0.90767,
+        "log_loss": 0.283764,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.970588,
+        "roc_auc": 0.970588
+      },
+      "normalized_regret": 0.215657,
+      "normalized_score": 0.784343,
+      "peak_rss_mb": 578.652,
+      "run_id": "smoke_automl_v1",
+      "score": 0.970588,
+      "seed": 23,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 7.4713
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00162,
+      "metrics": {
+        "accuracy": 0.8,
+        "balanced_accuracy": 0.800285,
+        "f1_macro": 0.79981,
+        "log_loss": 0.552184,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.90797,
+        "roc_auc": 0.90797
+      },
+      "normalized_regret": 1.0,
+      "normalized_score": 0.0,
+      "peak_rss_mb": 578.652,
+      "run_id": "smoke_automl_v1",
+      "score": 0.90797,
+      "seed": 23,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.05
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00271,
+      "metrics": {
+        "accuracy": 0.830769,
+        "balanced_accuracy": 0.833966,
+        "f1_macro": 0.830609,
+        "log_loss": 0.294449,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.950664,
+        "roc_auc": 0.950664
+      },
+      "normalized_regret": 0.465222,
+      "normalized_score": 0.534778,
+      "peak_rss_mb": 578.652,
+      "run_id": "smoke_automl_v1",
+      "score": 0.950664,
+      "seed": 23,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.1004
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00152,
+      "metrics": {
+        "accuracy": 0.892308,
+        "balanced_accuracy": 0.892789,
+        "f1_macro": 0.892206,
+        "log_loss": 0.325705,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.941176,
+        "roc_auc": 0.941176
+      },
+      "normalized_regret": 0.584067,
+      "normalized_score": 0.415933,
+      "peak_rss_mb": 578.652,
+      "run_id": "smoke_automl_v1",
+      "score": 0.941176,
+      "seed": 23,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.2178
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00224,
+      "metrics": {
+        "accuracy": 0.830769,
+        "balanced_accuracy": 0.832543,
+        "f1_macro": 0.830769,
+        "log_loss": 0.337757,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.944972,
+        "roc_auc": 0.944972
+      },
+      "normalized_regret": 0.536519,
+      "normalized_score": 0.463481,
+      "peak_rss_mb": 578.625,
+      "run_id": "smoke_automl_v1",
+      "score": 0.944972,
+      "seed": 23,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 1.3674
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.02128,
+      "metrics": {
+        "accuracy": 0.846154,
+        "balanced_accuracy": 0.845825,
+        "f1_macro": 0.845825,
+        "log_loss": 0.364538,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.952562,
+        "roc_auc": 0.952562
+      },
+      "normalized_regret": 0.441448,
+      "normalized_score": 0.558552,
+      "peak_rss_mb": 578.562,
+      "run_id": "smoke_automl_v1",
+      "score": 0.952562,
+      "seed": 23,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.5624
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00305,
+      "metrics": {
+        "accuracy": 0.876923,
+        "balanced_accuracy": 0.878083,
+        "f1_macro": 0.876894,
+        "log_loss": 0.316359,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.948767,
+        "roc_auc": 0.948767
+      },
+      "normalized_regret": 0.488984,
+      "normalized_score": 0.511016,
+      "peak_rss_mb": 578.566,
+      "run_id": "smoke_automl_v1",
+      "score": 0.948767,
+      "seed": 23,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.1986
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_grouped_binary",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00195,
+      "metrics": {
+        "accuracy": 0.923077,
+        "balanced_accuracy": 0.922201,
+        "f1_macro": 0.922785,
+        "log_loss": 0.153582,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.986717,
+        "roc_auc": 0.986717
+      },
+      "normalized_regret": 0.013628,
+      "normalized_score": 0.986372,
+      "peak_rss_mb": 578.566,
+      "run_id": "smoke_automl_v1",
+      "score": 0.986717,
+      "seed": 23,
+      "split_kind": "grouped",
+      "status": "ok",
+      "task_id": "smoke_beyond_grouped_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.408
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.01622,
+      "metrics": {
+        "accuracy": 0.8125,
+        "balanced_accuracy": 0.727273,
+        "f1_macro": 0.75,
+        "log_loss": 0.633122,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.995671,
+        "roc_auc": 0.995671
+      },
+      "normalized_regret": 0.0,
+      "normalized_score": 1.0,
+      "peak_rss_mb": 578.574,
+      "run_id": "smoke_automl_v1",
+      "score": 0.995671,
+      "seed": 11,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.3787
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00195,
+      "metrics": {
+        "accuracy": 0.890625,
+        "balanced_accuracy": 0.895022,
+        "f1_macro": 0.882322,
+        "log_loss": 0.548263,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.96158,
+        "roc_auc": 0.96158
+      },
+      "normalized_regret": 0.642863,
+      "normalized_score": 0.357137,
+      "peak_rss_mb": 578.574,
+      "run_id": "smoke_automl_v1",
+      "score": 0.96158,
+      "seed": 11,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.0496
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00297,
+      "metrics": {
+        "accuracy": 0.828125,
+        "balanced_accuracy": 0.869048,
+        "f1_macro": 0.824658,
+        "log_loss": 0.366084,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.982684,
+        "roc_auc": 0.982684
+      },
+      "normalized_regret": 0.244899,
+      "normalized_score": 0.755101,
+      "peak_rss_mb": 578.574,
+      "run_id": "smoke_automl_v1",
+      "score": 0.982684,
+      "seed": 11,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.1028
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00192,
+      "metrics": {
+        "accuracy": 0.78125,
+        "balanced_accuracy": 0.822511,
+        "f1_macro": 0.777778,
+        "log_loss": 0.329115,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.978355,
+        "roc_auc": 0.978355
+      },
+      "normalized_regret": 0.326532,
+      "normalized_score": 0.673468,
+      "peak_rss_mb": 578.578,
+      "run_id": "smoke_automl_v1",
+      "score": 0.978355,
+      "seed": 11,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.2097
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00144,
+      "metrics": {
+        "accuracy": 0.8125,
+        "balanced_accuracy": 0.857143,
+        "f1_macro": 0.809524,
+        "log_loss": 0.362083,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.978355,
+        "roc_auc": 0.978355
+      },
+      "normalized_regret": 0.326532,
+      "normalized_score": 0.673468,
+      "peak_rss_mb": 578.656,
+      "run_id": "smoke_automl_v1",
+      "score": 0.978355,
+      "seed": 11,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 1.2901
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.0305,
+      "metrics": {
+        "accuracy": 0.84375,
+        "balanced_accuracy": 0.880952,
+        "f1_macro": 0.83984,
+        "log_loss": 0.389953,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.960498,
+        "roc_auc": 0.960498
+      },
+      "normalized_regret": 0.663266,
+      "normalized_score": 0.336734,
+      "peak_rss_mb": 578.598,
+      "run_id": "smoke_automl_v1",
+      "score": 0.960498,
+      "seed": 11,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.6643
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00422,
+      "metrics": {
+        "accuracy": 0.828125,
+        "balanced_accuracy": 0.869048,
+        "f1_macro": 0.824658,
+        "log_loss": 0.368195,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.979437,
+        "roc_auc": 0.979437
+      },
+      "normalized_regret": 0.306129,
+      "normalized_score": 0.693871,
+      "peak_rss_mb": 578.664,
+      "run_id": "smoke_automl_v1",
+      "score": 0.979437,
+      "seed": 11,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.2397
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00201,
+      "metrics": {
+        "accuracy": 0.9375,
+        "balanced_accuracy": 0.952381,
+        "f1_macro": 0.933333,
+        "log_loss": 0.244259,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.980519,
+        "roc_auc": 0.980519
+      },
+      "normalized_regret": 0.285725,
+      "normalized_score": 0.714275,
+      "peak_rss_mb": 578.664,
+      "run_id": "smoke_automl_v1",
+      "score": 0.980519,
+      "seed": 11,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.3844
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00551,
+      "metrics": {
+        "accuracy": 0.8125,
+        "balanced_accuracy": 0.857143,
+        "f1_macro": 0.809524,
+        "log_loss": 0.537987,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.942641,
+        "roc_auc": 0.942641
+      },
+      "normalized_regret": 1.0,
+      "normalized_score": 0.0,
+      "peak_rss_mb": 600.52,
+      "run_id": "smoke_automl_v1",
+      "score": 0.942641,
+      "seed": 23,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 9.6867
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.0028,
+      "metrics": {
+        "accuracy": 0.90625,
+        "balanced_accuracy": 0.874459,
+        "f1_macro": 0.890909,
+        "log_loss": 0.559141,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.970238,
+        "roc_auc": 0.970238
+      },
+      "normalized_regret": 0.479596,
+      "normalized_score": 0.520404,
+      "peak_rss_mb": 598.336,
+      "run_id": "smoke_automl_v1",
+      "score": 0.970238,
+      "seed": 23,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.0481
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00286,
+      "metrics": {
+        "accuracy": 0.828125,
+        "balanced_accuracy": 0.869048,
+        "f1_macro": 0.824658,
+        "log_loss": 0.366084,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.982684,
+        "roc_auc": 0.982684
+      },
+      "normalized_regret": 0.244899,
+      "normalized_score": 0.755101,
+      "peak_rss_mb": 598.336,
+      "run_id": "smoke_automl_v1",
+      "score": 0.982684,
+      "seed": 23,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.1205
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00281,
+      "metrics": {
+        "accuracy": 0.78125,
+        "balanced_accuracy": 0.822511,
+        "f1_macro": 0.777778,
+        "log_loss": 0.329115,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.978355,
+        "roc_auc": 0.978355
+      },
+      "normalized_regret": 0.326532,
+      "normalized_score": 0.673468,
+      "peak_rss_mb": 598.336,
+      "run_id": "smoke_automl_v1",
+      "score": 0.978355,
+      "seed": 23,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.27
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00234,
+      "metrics": {
+        "accuracy": 0.8125,
+        "balanced_accuracy": 0.857143,
+        "f1_macro": 0.809524,
+        "log_loss": 0.367349,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.975108,
+        "roc_auc": 0.975108
+      },
+      "normalized_regret": 0.387762,
+      "normalized_score": 0.612238,
+      "peak_rss_mb": 598.641,
+      "run_id": "smoke_automl_v1",
+      "score": 0.975108,
+      "seed": 23,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 1.2852
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.03641,
+      "metrics": {
+        "accuracy": 0.8125,
+        "balanced_accuracy": 0.857143,
+        "f1_macro": 0.809524,
+        "log_loss": 0.376547,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.983225,
+        "roc_auc": 0.983225
+      },
+      "normalized_regret": 0.234697,
+      "normalized_score": 0.765303,
+      "peak_rss_mb": 598.602,
+      "run_id": "smoke_automl_v1",
+      "score": 0.983225,
+      "seed": 23,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.6295
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00638,
+      "metrics": {
+        "accuracy": 0.828125,
+        "balanced_accuracy": 0.869048,
+        "f1_macro": 0.824658,
+        "log_loss": 0.368195,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.979437,
+        "roc_auc": 0.979437
+      },
+      "normalized_regret": 0.306129,
+      "normalized_score": 0.693871,
+      "peak_rss_mb": 598.688,
+      "run_id": "smoke_automl_v1",
+      "score": 0.979437,
+      "seed": 23,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.2234
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_beyond_temporal_binary",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00232,
+      "metrics": {
+        "accuracy": 0.90625,
+        "balanced_accuracy": 0.928571,
+        "f1_macro": 0.901538,
+        "log_loss": 0.378436,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.977273,
+        "roc_auc": 0.977273
+      },
+      "normalized_regret": 0.346936,
+      "normalized_score": 0.653064,
+      "peak_rss_mb": 598.688,
+      "run_id": "smoke_automl_v1",
+      "score": 0.977273,
+      "seed": 23,
+      "split_kind": "temporal",
+      "status": "ok",
+      "task_id": "smoke_beyond_temporal_binary",
+      "task_type": "binary",
+      "track_scope": "beyond_iid",
+      "train_time_s": 0.4395
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00587,
+      "metrics": {
+        "accuracy": 0.875,
+        "balanced_accuracy": 0.875,
+        "f1_macro": 0.873892,
+        "log_loss": 0.651389,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.895508,
+        "roc_auc": 0.895508
+      },
+      "normalized_regret": 0.470199,
+      "normalized_score": 0.529801,
+      "peak_rss_mb": 400.203,
+      "run_id": "smoke_automl_v1",
+      "score": 0.895508,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 4.0108
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00272,
+      "metrics": {
+        "accuracy": 0.84375,
+        "balanced_accuracy": 0.84375,
+        "f1_macro": 0.843137,
+        "log_loss": 0.430276,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.901367,
+        "roc_auc": 0.901367
+      },
+      "normalized_regret": 0.430466,
+      "normalized_score": 0.569534,
+      "peak_rss_mb": 429.723,
+      "run_id": "smoke_automl_v1",
+      "score": 0.901367,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.0613
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00264,
+      "metrics": {
+        "accuracy": 0.890625,
+        "balanced_accuracy": 0.890625,
+        "f1_macro": 0.890384,
+        "log_loss": 0.325083,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.93457,
+        "roc_auc": 0.93457
+      },
+      "normalized_regret": 0.205302,
+      "normalized_score": 0.794698,
+      "peak_rss_mb": 430.898,
+      "run_id": "smoke_automl_v1",
+      "score": 0.93457,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.1102
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00208,
+      "metrics": {
+        "accuracy": 0.890625,
+        "balanced_accuracy": 0.890625,
+        "f1_macro": 0.890384,
+        "log_loss": 0.320404,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.933594,
+        "roc_auc": 0.933594
+      },
+      "normalized_regret": 0.21192,
+      "normalized_score": 0.78808,
+      "peak_rss_mb": 508.066,
+      "run_id": "smoke_automl_v1",
+      "score": 0.933594,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.6594
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00161,
+      "metrics": {
+        "accuracy": 0.921875,
+        "balanced_accuracy": 0.921875,
+        "f1_macro": 0.921703,
+        "log_loss": 0.407461,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.963867,
+        "roc_auc": 0.963867
+      },
+      "normalized_regret": 0.006625,
+      "normalized_score": 0.993375,
+      "peak_rss_mb": 540.488,
+      "run_id": "smoke_automl_v1",
+      "score": 0.963867,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 1.6197
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.02137,
+      "metrics": {
+        "accuracy": 0.890625,
+        "balanced_accuracy": 0.890625,
+        "f1_macro": 0.890598,
+        "log_loss": 0.382163,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.943848,
+        "roc_auc": 0.943848
+      },
+      "normalized_regret": 0.142383,
+      "normalized_score": 0.857617,
+      "peak_rss_mb": 540.863,
+      "run_id": "smoke_automl_v1",
+      "score": 0.943848,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.6718
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00447,
+      "metrics": {
+        "accuracy": 0.875,
+        "balanced_accuracy": 0.875,
+        "f1_macro": 0.874878,
+        "log_loss": 0.314186,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.941406,
+        "roc_auc": 0.941406
+      },
+      "normalized_regret": 0.158944,
+      "normalized_score": 0.841056,
+      "peak_rss_mb": 541.133,
+      "run_id": "smoke_automl_v1",
+      "score": 0.941406,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.2426
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00201,
+      "metrics": {
+        "accuracy": 0.890625,
+        "balanced_accuracy": 0.890625,
+        "f1_macro": 0.889953,
+        "log_loss": 0.274594,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.964844,
+        "roc_auc": 0.964844
+      },
+      "normalized_regret": 0.0,
+      "normalized_score": 1.0,
+      "peak_rss_mb": 541.34,
+      "run_id": "smoke_automl_v1",
+      "score": 0.964844,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.3998
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.02189,
+      "metrics": {
+        "accuracy": 0.8125,
+        "balanced_accuracy": 0.8125,
+        "f1_macro": 0.8125,
+        "log_loss": 0.400071,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.93457,
+        "roc_auc": 0.93457
+      },
+      "normalized_regret": 0.205302,
+      "normalized_score": 0.794698,
+      "peak_rss_mb": 560.953,
+      "run_id": "smoke_automl_v1",
+      "score": 0.93457,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 5.0521
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00255,
+      "metrics": {
+        "accuracy": 0.8125,
+        "balanced_accuracy": 0.8125,
+        "f1_macro": 0.807808,
+        "log_loss": 0.630662,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.817383,
+        "roc_auc": 0.817383
+      },
+      "normalized_regret": 1.0,
+      "normalized_score": 0.0,
+      "peak_rss_mb": 560.961,
+      "run_id": "smoke_automl_v1",
+      "score": 0.817383,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.0501
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00259,
+      "metrics": {
+        "accuracy": 0.90625,
+        "balanced_accuracy": 0.90625,
+        "f1_macro": 0.906158,
+        "log_loss": 0.335409,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.925781,
+        "roc_auc": 0.925781
+      },
+      "normalized_regret": 0.264904,
+      "normalized_score": 0.735096,
+      "peak_rss_mb": 560.961,
+      "run_id": "smoke_automl_v1",
+      "score": 0.925781,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.1234
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00177,
+      "metrics": {
+        "accuracy": 0.859375,
+        "balanced_accuracy": 0.859375,
+        "f1_macro": 0.859341,
+        "log_loss": 0.355279,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.925781,
+        "roc_auc": 0.925781
+      },
+      "normalized_regret": 0.264904,
+      "normalized_score": 0.735096,
+      "peak_rss_mb": 560.973,
+      "run_id": "smoke_automl_v1",
+      "score": 0.925781,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.3087
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.0023,
+      "metrics": {
+        "accuracy": 0.875,
+        "balanced_accuracy": 0.875,
+        "f1_macro": 0.875,
+        "log_loss": 0.40623,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.939453,
+        "roc_auc": 0.939453
+      },
+      "normalized_regret": 0.172188,
+      "normalized_score": 0.827812,
+      "peak_rss_mb": 548.023,
+      "run_id": "smoke_automl_v1",
+      "score": 0.939453,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 1.8367
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.02152,
+      "metrics": {
+        "accuracy": 0.84375,
+        "balanced_accuracy": 0.84375,
+        "f1_macro": 0.843137,
+        "log_loss": 0.428003,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.921387,
+        "roc_auc": 0.921387
+      },
+      "normalized_regret": 0.294702,
+      "normalized_score": 0.705298,
+      "peak_rss_mb": 547.953,
+      "run_id": "smoke_automl_v1",
+      "score": 0.921387,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.6188
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00363,
+      "metrics": {
+        "accuracy": 0.875,
+        "balanced_accuracy": 0.875,
+        "f1_macro": 0.874878,
+        "log_loss": 0.342695,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.920898,
+        "roc_auc": 0.920898
+      },
+      "normalized_regret": 0.298018,
+      "normalized_score": 0.701982,
+      "peak_rss_mb": 547.953,
+      "run_id": "smoke_automl_v1",
+      "score": 0.920898,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.2793
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_binary",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00204,
+      "metrics": {
+        "accuracy": 0.796875,
+        "balanced_accuracy": 0.796875,
+        "f1_macro": 0.796428,
+        "log_loss": 0.474042,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.900391,
+        "roc_auc": 0.900391
+      },
+      "normalized_regret": 0.437085,
+      "normalized_score": 0.562915,
+      "peak_rss_mb": 547.953,
+      "run_id": "smoke_automl_v1",
+      "score": 0.900391,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_binary",
+      "task_type": "binary",
+      "track_scope": "iid",
+      "train_time_s": 0.4749
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.01712,
+      "metrics": {
+        "accuracy": 0.666667,
+        "balanced_accuracy": 0.666667,
+        "f1_macro": 0.624561,
+        "log_loss": 0.733151,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.888021,
+        "roc_auc": 0.888021
+      },
+      "normalized_regret": 1.0,
+      "normalized_score": 0.0,
+      "peak_rss_mb": 548.23,
+      "run_id": "smoke_automl_v1",
+      "score": 0.888021,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.5377
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00237,
+      "metrics": {
+        "accuracy": 0.847222,
+        "balanced_accuracy": 0.847222,
+        "f1_macro": 0.84605,
+        "log_loss": 0.52147,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.96441,
+        "roc_auc": 0.96441
+      },
+      "normalized_regret": 0.247858,
+      "normalized_score": 0.752142,
+      "peak_rss_mb": 548.23,
+      "run_id": "smoke_automl_v1",
+      "score": 0.96441,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.0588
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00432,
+      "metrics": {
+        "accuracy": 0.875,
+        "balanced_accuracy": 0.875,
+        "f1_macro": 0.874674,
+        "log_loss": 0.281763,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.981481,
+        "roc_auc": 0.981481
+      },
+      "normalized_regret": 0.079774,
+      "normalized_score": 0.920226,
+      "peak_rss_mb": 548.23,
+      "run_id": "smoke_automl_v1",
+      "score": 0.981481,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.2978
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00172,
+      "metrics": {
+        "accuracy": 0.902778,
+        "balanced_accuracy": 0.902778,
+        "f1_macro": 0.902464,
+        "log_loss": 0.290871,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.97772,
+        "roc_auc": 0.97772
+      },
+      "normalized_regret": 0.116805,
+      "normalized_score": 0.883195,
+      "peak_rss_mb": 548.625,
+      "run_id": "smoke_automl_v1",
+      "score": 0.97772,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.9139
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00255,
+      "metrics": {
+        "accuracy": 0.930556,
+        "balanced_accuracy": 0.930556,
+        "f1_macro": 0.930392,
+        "log_loss": 0.511435,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.984954,
+        "roc_auc": 0.984954
+      },
+      "normalized_regret": 0.045578,
+      "normalized_score": 0.954422,
+      "peak_rss_mb": 545.301,
+      "run_id": "smoke_automl_v1",
+      "score": 0.984954,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 2.7304
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.03419,
+      "metrics": {
+        "accuracy": 0.930556,
+        "balanced_accuracy": 0.930556,
+        "f1_macro": 0.930821,
+        "log_loss": 0.474563,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.983652,
+        "roc_auc": 0.983652
+      },
+      "normalized_regret": 0.058398,
+      "normalized_score": 0.941602,
+      "peak_rss_mb": 545.328,
+      "run_id": "smoke_automl_v1",
+      "score": 0.983652,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.7126
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.01257,
+      "metrics": {
+        "accuracy": 0.902778,
+        "balanced_accuracy": 0.902778,
+        "f1_macro": 0.902778,
+        "log_loss": 0.294292,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.974248,
+        "roc_auc": 0.974248
+      },
+      "normalized_regret": 0.150992,
+      "normalized_score": 0.849008,
+      "peak_rss_mb": 545.688,
+      "run_id": "smoke_automl_v1",
+      "score": 0.974248,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.6596
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00231,
+      "metrics": {
+        "accuracy": 0.958333,
+        "balanced_accuracy": 0.958333,
+        "f1_macro": 0.958032,
+        "log_loss": 0.229582,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.989583,
+        "roc_auc": 0.989583
+      },
+      "normalized_regret": 0.0,
+      "normalized_score": 1.0,
+      "peak_rss_mb": 545.699,
+      "run_id": "smoke_automl_v1",
+      "score": 0.989583,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.6099
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00393,
+      "metrics": {
+        "accuracy": 0.916667,
+        "balanced_accuracy": 0.916667,
+        "f1_macro": 0.917367,
+        "log_loss": 0.752088,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.984664,
+        "roc_auc": 0.984664
+      },
+      "normalized_regret": 0.048433,
+      "normalized_score": 0.951567,
+      "peak_rss_mb": 558.641,
+      "run_id": "smoke_automl_v1",
+      "score": 0.984664,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 14.0196
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00337,
+      "metrics": {
+        "accuracy": 0.819444,
+        "balanced_accuracy": 0.819444,
+        "f1_macro": 0.819807,
+        "log_loss": 0.59994,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.94213,
+        "roc_auc": 0.94213
+      },
+      "normalized_regret": 0.467232,
+      "normalized_score": 0.532768,
+      "peak_rss_mb": 555.719,
+      "run_id": "smoke_automl_v1",
+      "score": 0.94213,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.0533
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00542,
+      "metrics": {
+        "accuracy": 0.875,
+        "balanced_accuracy": 0.875,
+        "f1_macro": 0.876326,
+        "log_loss": 0.349214,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.971065,
+        "roc_auc": 0.971065
+      },
+      "normalized_regret": 0.182332,
+      "normalized_score": 0.817668,
+      "peak_rss_mb": 555.719,
+      "run_id": "smoke_automl_v1",
+      "score": 0.971065,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.2917
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00218,
+      "metrics": {
+        "accuracy": 0.791667,
+        "balanced_accuracy": 0.791667,
+        "f1_macro": 0.793318,
+        "log_loss": 0.393909,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.965567,
+        "roc_auc": 0.965567
+      },
+      "normalized_regret": 0.236466,
+      "normalized_score": 0.763534,
+      "peak_rss_mb": 555.719,
+      "run_id": "smoke_automl_v1",
+      "score": 0.965567,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.9251
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00169,
+      "metrics": {
+        "accuracy": 0.902778,
+        "balanced_accuracy": 0.902778,
+        "f1_macro": 0.903567,
+        "log_loss": 0.400391,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.983218,
+        "roc_auc": 0.983218
+      },
+      "normalized_regret": 0.062671,
+      "normalized_score": 0.937329,
+      "peak_rss_mb": 569.715,
+      "run_id": "smoke_automl_v1",
+      "score": 0.983218,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 2.603
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.0273,
+      "metrics": {
+        "accuracy": 0.861111,
+        "balanced_accuracy": 0.861111,
+        "f1_macro": 0.862721,
+        "log_loss": 0.494106,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.967737,
+        "roc_auc": 0.967737
+      },
+      "normalized_regret": 0.2151,
+      "normalized_score": 0.7849,
+      "peak_rss_mb": 569.715,
+      "run_id": "smoke_automl_v1",
+      "score": 0.967737,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.6413
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00875,
+      "metrics": {
+        "accuracy": 0.833333,
+        "balanced_accuracy": 0.833333,
+        "f1_macro": 0.835913,
+        "log_loss": 0.463333,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.970197,
+        "roc_auc": 0.970197
+      },
+      "normalized_regret": 0.190878,
+      "normalized_score": 0.809122,
+      "peak_rss_mb": 569.82,
+      "run_id": "smoke_automl_v1",
+      "score": 0.970197,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.6391
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_multiclass",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00247,
+      "metrics": {
+        "accuracy": 0.888889,
+        "balanced_accuracy": 0.888889,
+        "f1_macro": 0.891035,
+        "log_loss": 0.254975,
+        "primary_metric_name": "roc_auc",
+        "primary_score": 0.987269,
+        "roc_auc": 0.987269
+      },
+      "normalized_regret": 0.022784,
+      "normalized_score": 0.977216,
+      "peak_rss_mb": 569.82,
+      "run_id": "smoke_automl_v1",
+      "score": 0.987269,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_multiclass",
+      "task_type": "multiclass",
+      "track_scope": "iid",
+      "train_time_s": 0.6379
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": "AMDEClassifier supports classification tasks only; regression is not supported.",
+      "eval_trials": 0,
+      "inference_time_s": 0.0,
+      "metrics": {},
+      "normalized_regret": 1.0,
+      "normalized_score": 0.0,
+      "peak_rss_mb": 569.82,
+      "run_id": "smoke_automl_v1",
+      "score": null,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "unsupported_task",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.0
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00071,
+      "metrics": {
+        "mae": 39.477135,
+        "normalized_skill": 0.426001,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -54.39866758396967,
+        "r2": 0.670525,
+        "rmse": 54.398668
+      },
+      "normalized_regret": 0.713182,
+      "normalized_score": 0.286818,
+      "peak_rss_mb": 569.82,
+      "run_id": "smoke_automl_v1",
+      "score": -54.39866758396967,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.0377
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00106,
+      "metrics": {
+        "mae": 27.239451,
+        "normalized_skill": 0.617355,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -36.26378105291616,
+        "r2": 0.853583,
+        "rmse": 36.263781
+      },
+      "normalized_regret": 0.181513,
+      "normalized_score": 0.818487,
+      "peak_rss_mb": 569.82,
+      "run_id": "smoke_automl_v1",
+      "score": -36.26378105291616,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.069
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00061,
+      "metrics": {
+        "mae": 30.63784,
+        "normalized_skill": 0.567462,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -40.99218949375691,
+        "r2": 0.812911,
+        "rmse": 40.992189
+      },
+      "normalized_regret": 0.320138,
+      "normalized_score": 0.679862,
+      "peak_rss_mb": 569.938,
+      "run_id": "smoke_automl_v1",
+      "score": -40.99218949375691,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.5055
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00092,
+      "metrics": {
+        "mae": 25.842611,
+        "normalized_skill": 0.62691,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -35.35825175048127,
+        "r2": 0.860804,
+        "rmse": 35.358252
+      },
+      "normalized_regret": 0.154965,
+      "normalized_score": 0.845035,
+      "peak_rss_mb": 570.973,
+      "run_id": "smoke_automl_v1",
+      "score": -35.35825175048127,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 1.333
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.01101,
+      "metrics": {
+        "mae": 34.456098,
+        "normalized_skill": 0.50576,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -46.839757144592895,
+        "r2": 0.755727,
+        "rmse": 46.839757
+      },
+      "normalized_regret": 0.491574,
+      "normalized_score": 0.508426,
+      "peak_rss_mb": 570.934,
+      "run_id": "smoke_automl_v1",
+      "score": -46.839757144592895,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.5793
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00149,
+      "metrics": {
+        "mae": 27.942413,
+        "normalized_skill": 0.620188,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -35.995314879277,
+        "r2": 0.855743,
+        "rmse": 35.995315
+      },
+      "normalized_regret": 0.173642,
+      "normalized_score": 0.826358,
+      "peak_rss_mb": 571.062,
+      "run_id": "smoke_automl_v1",
+      "score": -35.995314879277,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.175
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00094,
+      "metrics": {
+        "mae": 40.001825,
+        "normalized_skill": 0.439005,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -53.16627439229458,
+        "r2": 0.685284,
+        "rmse": 53.166274
+      },
+      "normalized_regret": 0.677052,
+      "normalized_score": 0.322948,
+      "peak_rss_mb": 571.062,
+      "run_id": "smoke_automl_v1",
+      "score": -53.16627439229458,
+      "seed": 11,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.3444
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "AMDE v5.x (AMDEClassifier / Super Learner)",
+      "entrant_id": "amde_v5_classifier",
+      "error": "AMDEClassifier supports classification tasks only; regression is not supported.",
+      "eval_trials": 0,
+      "inference_time_s": 0.0,
+      "metrics": {},
+      "normalized_regret": 1.0,
+      "normalized_score": 0.0,
+      "peak_rss_mb": 571.062,
+      "run_id": "smoke_automl_v1",
+      "score": null,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "unsupported_task",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.0
+    },
+    {
+      "category": "complete_automl_system",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "FLAML AutoML",
+      "entrant_id": "flaml_automl",
+      "error": null,
+      "eval_trials": 4,
+      "inference_time_s": 0.00072,
+      "metrics": {
+        "mae": 51.316864,
+        "normalized_skill": 0.322278,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -64.18181802243738,
+        "r2": 0.540693,
+        "rmse": 64.181818
+      },
+      "normalized_regret": 1.0,
+      "normalized_score": 0.0,
+      "peak_rss_mb": 571.062,
+      "run_id": "smoke_automl_v1",
+      "score": -64.18181802243738,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.0377
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "LightGBM",
+      "entrant_id": "lightgbm_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.00097,
+      "metrics": {
+        "mae": 24.303231,
+        "normalized_skill": 0.67448,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -30.8274588633023,
+        "r2": 0.894037,
+        "rmse": 30.827459
+      },
+      "normalized_regret": 0.022133,
+      "normalized_score": 0.977867,
+      "peak_rss_mb": 571.062,
+      "run_id": "smoke_automl_v1",
+      "score": -30.8274588633023,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.0686
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "XGBoost",
+      "entrant_id": "xgboost_model",
+      "error": null,
+      "eval_trials": 3,
+      "inference_time_s": 0.001,
+      "metrics": {
+        "mae": 27.879656,
+        "normalized_skill": 0.633691,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -34.690258756365544,
+        "r2": 0.865818,
+        "rmse": 34.690259
+      },
+      "normalized_regret": 0.135381,
+      "normalized_score": 0.864619,
+      "peak_rss_mb": 571.141,
+      "run_id": "smoke_automl_v1",
+      "score": -34.690258756365544,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.6457
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "CatBoost",
+      "entrant_id": "catboost_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00146,
+      "metrics": {
+        "mae": 25.623704,
+        "normalized_skill": 0.623179,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -35.68578122848824,
+        "r2": 0.858006,
+        "rmse": 35.685781
+      },
+      "normalized_regret": 0.164567,
+      "normalized_score": 0.835433,
+      "peak_rss_mb": 571.695,
+      "run_id": "smoke_automl_v1",
+      "score": -35.68578122848824,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 1.5316
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "Random Forest (scikit-learn)",
+      "entrant_id": "random_forest_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.01141,
+      "metrics": {
+        "mae": 30.011252,
+        "normalized_skill": 0.592619,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -38.57985648961368,
+        "r2": 0.834041,
+        "rmse": 38.579856
+      },
+      "normalized_regret": 0.249414,
+      "normalized_score": 0.750586,
+      "peak_rss_mb": 571.695,
+      "run_id": "smoke_automl_v1",
+      "score": -38.57985648961368,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.5666
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "HistGradientBoosting (scikit-learn)",
+      "entrant_id": "hist_gbdt_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00209,
+      "metrics": {
+        "mae": 22.678658,
+        "normalized_skill": 0.682452,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -30.07251462215349,
+        "r2": 0.899163,
+        "rmse": 30.072515
+      },
+      "normalized_regret": 0.0,
+      "normalized_score": 1.0,
+      "peak_rss_mb": 571.695,
+      "run_id": "smoke_automl_v1",
+      "score": -30.07251462215349,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.1948
+    },
+    {
+      "category": "model_only",
+      "dataset_id": "smoke_iid_regression",
+      "display_name": "Neural MLP (scikit-learn)",
+      "entrant_id": "mlp_sklearn_model",
+      "error": null,
+      "eval_trials": 2,
+      "inference_time_s": 0.00087,
+      "metrics": {
+        "mae": 39.872146,
+        "normalized_skill": 0.429416,
+        "primary_metric_name": "r2_bounded_or_neg_rmse",
+        "primary_score": -54.03563462792987,
+        "r2": 0.674433,
+        "rmse": 54.035635
+      },
+      "normalized_regret": 0.702539,
+      "normalized_score": 0.297461,
+      "peak_rss_mb": 571.695,
+      "run_id": "smoke_automl_v1",
+      "score": -54.03563462792987,
+      "seed": 23,
+      "split_kind": "iid",
+      "status": "ok",
+      "task_id": "smoke_iid_regression",
+      "task_type": "regression",
+      "track_scope": "iid",
+      "train_time_s": 0.3987
+    }
+  ],
+  "run_id": "smoke_automl_v1",
+  "seeds": [
+    11,
+    23
+  ],
+  "standings_overall": [
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1580.7,
+      "entrant_id": "mlp_sklearn_model",
+      "failures": 0,
+      "mean_rank": 2.7,
+      "median_rank": 2.5,
+      "n_units": 5,
+      "pairwise_win_rate": 0.7571,
+      "pairwise_wlt": [
+        26,
+        8,
+        1
+      ],
+      "total_runs": 10
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1586.9,
+      "entrant_id": "lightgbm_model",
+      "failures": 0,
+      "mean_rank": 3.0,
+      "median_rank": 3.0,
+      "n_units": 5,
+      "pairwise_win_rate": 0.7143,
+      "pairwise_wlt": [
+        25,
+        10,
+        0
+      ],
+      "total_runs": 10
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1571.8,
+      "entrant_id": "hist_gbdt_model",
+      "failures": 0,
+      "mean_rank": 3.4,
+      "median_rank": 4.0,
+      "n_units": 5,
+      "pairwise_win_rate": 0.6571,
+      "pairwise_wlt": [
+        23,
+        12,
+        0
+      ],
+      "total_runs": 10
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1569.7,
+      "entrant_id": "catboost_model",
+      "failures": 0,
+      "mean_rank": 3.6,
+      "median_rank": 3.0,
+      "n_units": 5,
+      "pairwise_win_rate": 0.6286,
+      "pairwise_wlt": [
+        22,
+        13,
+        0
+      ],
+      "total_runs": 10
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1487.1,
+      "entrant_id": "xgboost_model",
+      "failures": 0,
+      "mean_rank": 4.6,
+      "median_rank": 4.0,
+      "n_units": 5,
+      "pairwise_win_rate": 0.4857,
+      "pairwise_wlt": [
+        17,
+        18,
+        0
+      ],
+      "total_runs": 10
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1494.5,
+      "entrant_id": "random_forest_model",
+      "failures": 0,
+      "mean_rank": 4.7,
+      "median_rank": 5.0,
+      "n_units": 5,
+      "pairwise_win_rate": 0.4714,
+      "pairwise_wlt": [
+        16,
+        18,
+        1
+      ],
+      "total_runs": 10
+    },
+    {
+      "completion_rate": 0.8,
+      "elo_secondary": 1372.9,
+      "entrant_id": "amde_v5_classifier",
+      "failures": 2,
+      "mean_rank": 6.4,
+      "median_rank": 7.0,
+      "n_units": 5,
+      "pairwise_win_rate": 0.2286,
+      "pairwise_wlt": [
+        8,
+        27,
+        0
+      ],
+      "total_runs": 10
+    },
+    {
+      "completion_rate": 1.0,
+      "elo_secondary": 1336.4,
+      "entrant_id": "flaml_automl",
+      "failures": 0,
+      "mean_rank": 7.6,
+      "median_rank": 8.0,
+      "n_units": 5,
+      "pairwise_win_rate": 0.0571,
+      "pairwise_wlt": [
+        2,
+        33,
+        0
+      ],
+      "total_runs": 10
+    }
+  ],
+  "started_utc": "2026-12-08T06:33:42.267127+00:00",
+  "statistical_audit": {
+    "beyond_iid": {
+      "alpha": 0.05,
+      "clustered_bootstrap_cis": {
+        "amde_v5_classifier": {
+          "bootstrap_valid": true,
+          "ci_high": 0.885808,
+          "ci_low": 0.5,
+          "confidence": 0.95,
+          "mean": 0.692904,
+          "n_clusters": 2,
+          "repetitions": 2000
+        },
+        "catboost_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.642853,
+          "ci_low": 0.52807,
+          "confidence": 0.95,
+          "mean": 0.585462,
+          "n_clusters": 2,
+          "repetitions": 2000
+        },
+        "flaml_automl": {
+          "bootstrap_valid": true,
+          "ci_high": 0.43877,
+          "ci_low": 0.280416,
+          "confidence": 0.95,
+          "mean": 0.359593,
+          "n_clusters": 2,
+          "repetitions": 2000
+        },
+        "hist_gbdt_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.693871,
+          "ci_low": 0.558201,
+          "confidence": 0.95,
+          "mean": 0.626036,
+          "n_clusters": 2,
+          "repetitions": 2000
+        },
+        "lightgbm_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.755101,
+          "ci_low": 0.582809,
+          "confidence": 0.95,
+          "mean": 0.668955,
+          "n_clusters": 2,
+          "repetitions": 2000
+        },
+        "mlp_sklearn_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.993186,
+          "ci_low": 0.683669,
+          "confidence": 0.95,
+          "mean": 0.838428,
+          "n_clusters": 2,
+          "repetitions": 2000
+        },
+        "random_forest_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.551018,
+          "ci_low": 0.534233,
+          "confidence": 0.95,
+          "mean": 0.542626,
+          "n_clusters": 2,
+          "repetitions": 2000
+        },
+        "xgboost_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.673468,
+          "ci_low": 0.606132,
+          "confidence": 0.95,
+          "mean": 0.6398,
+          "n_clusters": 2,
+          "repetitions": 2000
+        }
+      },
+      "n_seeds": 2,
+      "pairwise_vs_reference": {
+        "amde_v5_classifier": {
+          "mean_diff": 0.023949,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 2,
+          "p_adjusted": 1.0,
+          "p_value": 1.0,
+          "significance_valid": true,
+          "significant": false
+        },
+        "catboost_model": {
+          "mean_diff": -0.083493,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 2,
+          "p_adjusted": 1.0,
+          "p_value": 0.5,
+          "significance_valid": true,
+          "significant": false
+        },
+        "flaml_automl": {
+          "mean_diff": -0.309362,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 2,
+          "p_adjusted": 1.0,
+          "p_value": 0.5,
+          "significance_valid": true,
+          "significant": false
+        },
+        "hist_gbdt_model": {
+          "mean_diff": -0.042919,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 2,
+          "p_adjusted": 1.0,
+          "p_value": 0.5,
+          "significance_valid": true,
+          "significant": false
+        },
+        "mlp_sklearn_model": {
+          "mean_diff": 0.169473,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 2,
+          "p_adjusted": 1.0,
+          "p_value": 1.0,
+          "significance_valid": true,
+          "significant": false
+        },
+        "random_forest_model": {
+          "mean_diff": -0.126329,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 2,
+          "p_adjusted": 1.0,
+          "p_value": 0.5,
+          "significance_valid": true,
+          "significant": false
+        },
+        "xgboost_model": {
+          "mean_diff": -0.029155,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 2,
+          "p_adjusted": 1.0,
+          "p_value": 1.0,
+          "significance_valid": true,
+          "significant": false
+        }
+      },
+      "reference_entrant": "lightgbm_model",
+      "significance_valid": true
+    },
+    "iid": {
+      "alpha": 0.05,
+      "clustered_bootstrap_cis": {
+        "amde_v5_classifier": {
+          "bootstrap_valid": true,
+          "ci_high": 0.662249,
+          "ci_low": 0.475784,
+          "confidence": 0.95,
+          "mean": 0.569017,
+          "n_clusters": 2,
+          "repetitions": 2000
+        },
+        "catboost_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.945875,
+          "ci_low": 0.840234,
+          "confidence": 0.95,
+          "mean": 0.898901,
+          "n_clusters": 3,
+          "repetitions": 2000
+        },
+        "flaml_automl": {
+          "bootstrap_valid": true,
+          "ci_high": 0.642455,
+          "ci_low": 0.143409,
+          "confidence": 0.95,
+          "mean": 0.356877,
+          "n_clusters": 3,
+          "repetitions": 2000
+        },
+        "hist_gbdt_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.913179,
+          "ci_low": 0.771519,
+          "confidence": 0.95,
+          "mean": 0.837921,
+          "n_clusters": 3,
+          "repetitions": 2000
+        },
+        "lightgbm_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.898177,
+          "ci_low": 0.764897,
+          "confidence": 0.95,
+          "mean": 0.844007,
+          "n_clusters": 3,
+          "repetitions": 2000
+        },
+        "mlp_sklearn_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.988608,
+          "ci_low": 0.310204,
+          "confidence": 0.95,
+          "mean": 0.693423,
+          "n_clusters": 3,
+          "repetitions": 2000
+        },
+        "random_forest_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.863251,
+          "ci_low": 0.629506,
+          "confidence": 0.95,
+          "mean": 0.758071,
+          "n_clusters": 3,
+          "repetitions": 2000
+        },
+        "xgboost_model": {
+          "bootstrap_valid": true,
+          "ci_high": 0.823364,
+          "ci_low": 0.761588,
+          "confidence": 0.95,
+          "mean": 0.785731,
+          "n_clusters": 3,
+          "repetitions": 2000
+        }
+      },
+      "n_seeds": 2,
+      "pairwise_vs_reference": {
+        "amde_v5_classifier": {
+          "mean_diff": -0.247905,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 2,
+          "p_adjusted": 1.0,
+          "p_value": 0.5,
+          "significance_valid": true,
+          "significant": false
+        },
+        "catboost_model": {
+          "mean_diff": 0.054894,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 3,
+          "p_adjusted": 1.0,
+          "p_value": 0.5,
+          "significance_valid": true,
+          "significant": false
+        },
+        "flaml_automl": {
+          "mean_diff": -0.48713,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 3,
+          "p_adjusted": 1.0,
+          "p_value": 0.25,
+          "significance_valid": true,
+          "significant": false
+        },
+        "hist_gbdt_model": {
+          "mean_diff": -0.006086,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 3,
+          "p_adjusted": 1.0,
+          "p_value": 1.0,
+          "significance_valid": true,
+          "significant": false
+        },
+        "mlp_sklearn_model": {
+          "mean_diff": -0.150584,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 3,
+          "p_adjusted": 1.0,
+          "p_value": 1.0,
+          "significance_valid": true,
+          "significant": false
+        },
+        "random_forest_model": {
+          "mean_diff": -0.085935,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 3,
+          "p_adjusted": 1.0,
+          "p_value": 0.75,
+          "significance_valid": true,
+          "significant": false
+        },
+        "xgboost_model": {
+          "mean_diff": -0.058276,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 2,
+          "n_units": 3,
+          "p_adjusted": 1.0,
+          "p_value": 0.25,
+          "significance_valid": true,
+          "significant": false
+        }
+      },
+      "reference_entrant": "lightgbm_model",
+      "significance_valid": true
+    }
+  },
+  "suite": "smoke",
+  "time_budget_s": 8.0,
+  "track_scope": "all"
+}

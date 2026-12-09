@@ -1,330 +1,97 @@
-# AMDE — Autonomous Machine Learning Discovery Engine (v5.1.1 Super Learner)
+# AMDE — Reproducible Tabular AutoML & Auditable Method Discovery
 
 [![CI Matrix](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml/badge.svg?branch=release-amde-automl)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v5.1.1-brightgreen.svg)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v5.1.1)
 [![PyPI](https://img.shields.io/badge/pypi-amde--automl-blue.svg)](https://pypi.org/project/amde-automl/)
 [![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](pyproject.toml)
 [![Platforms](https://img.shields.io/badge/platforms-Ubuntu%20%7C%20Windows-lightgrey.svg)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Author: LNTA](https://img.shields.io/badge/Author-LNTA-purple.svg)](https://github.com/lntangu)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-final/notebooks/AMDE_Real_World_Demo.ipynb)
 
-**AMDE (Autonomous Machine Learning Discovery Engine)** is an enterprise-grade research and production AutoML platform authored by **LNTA** (<dutubelnta@gmail.com>, Architect & Lead Maintainer) for reproducible, multi-objective exploration, dynamic stacking ensemble learning, and forensic evaluation of tabular machine learning pipelines.
+**AMDE (`amde-automl`)** is an open-source, MIT-licensed Python toolkit for **reproducible tabular AutoML**, **experimental symbolic optimizer discovery**, and **category-separated AutoML benchmarking**. It runs on standard CPUs (Linux & Windows, Python 3.10–3.14), requires zero external API keys, and logs every search evaluation into a SHA-256 hash-chained SQLite ledger.
 
-AMDE v5.0 introduces the **Dynamic Stacking Ensemble ("Super Learner")**, unifying the Holy Trinity of gradient boosted trees (**LightGBM + XGBoost + CatBoost**) alongside Deep MLPs, Tree Ensembles (Random Forests/ExtraTrees), and Regularized Linear Classifiers under a calibrated meta-learner.
-
----
-
-## 1. What AMDE Does
-
-AMDE automates the search, evaluation, and selection of machine learning pipelines for tabular datasets:
-- **Dynamic Stacking Ensemble (Super Learner):** In AMDE 5.0, rather than returning a single model, AMDE extracts Top-$K$ ($K=5$) diverse Pareto candidates across distinct model families, computes zero-leakage probability distributions, and trains an L2-penalized meta-learner before full refit.
-- **The Holy Trinity of Gradient Boosting:** Natively integrates LightGBM, XGBoost, and CatBoost with high-speed histogram tree methods.
-- **Multi-Objective Pareto Optimization:** Simultaneously optimizes predictive accuracy, inference latency (milliseconds), and peak resident memory (MB) to construct a non-dominated Pareto trade-off frontier.
-- **Token-Gated Sealed Holdout:** Protects the 20% holdout test partition behind a single-use token-gated workflow barrier to prevent accidental test-set snooping during search.
-- **Cryptographic Provenance Ledger:** Logs every proposal, mutation, fit, and metric in an append-only, tamper-evident SQLite Write-Ahead Logging (WAL) event ledger with SHA-256 block hashing.
-- **Zero Duplicate Proposals:** Caches and deduplicates candidate genomes with hash-based filtering to eliminate redundant model training.
-- **Scikit-Learn Standard API:** 100% Scikit-Learn estimator & classifier compliance via `AMDEClassifier` (`is_classifier(clf) == True`).
-
-> **Scope Boundary & Boundary Disclosures:** AMDE is designed for classical tabular datasets and standard CPU environments. It is **not** an AGI system, not a deep learning foundation model generator, not an OS/VM sandbox, and not a distributed blockchain. The sealed holdout gate is an **in-process Python workflow check** sharing memory space with the search runner; it does not provide OS-level or hardware-enclave process isolation, and cannot prevent information leakage if the user runs multiple independent search sessions against the same test partition.
+- **5-Minute Quickstart:** [`examples/quickstart.py`](examples/quickstart.py) · [Getting Started (EN)](docs/GETTING_STARTED.md) · [Hướng dẫn Tiếng Việt](docs/GETTING_STARTED_VI.md)
+- **Web Portal & Saved Demo Explorer:** [`web/README.md`](web/README.md) · [Documentation Index](docs/USER_GUIDE.md)
+- **Honest Benchmarks & Arena Results:** [Benchmark Transparency Audit](docs/launch/BENCHMARK_TRANSPARENCY.md) · [Arena V2/V2.1 Results](docs/championship/RESULTS_INTERPRETATION.md)
+- **Install & Troubleshooting:** [Installation Guide](docs/INSTALLATION.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md)
 
 ---
 
-## 2. How the Discovery Loop Works
-
-AMDE operates an iterative, state-tracked discovery loop:
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                           AMDE Discovery Loop                           │
-└─────────────────────────────────────────────────────────────────────────┘
-                                     │
-                                     ▼
-                      ┌─────────────────────────────┐
-                      │    Candidate Generation     │
-                      │  (Random, TPE, Evolutionary)│
-                      └─────────────────────────────┘
-                                     │
-                                     ▼
-                      ┌─────────────────────────────┐
-                      │   Candidate Deduplication   │
-                      │   (Genome Hash Cache Filter)│
-                      └─────────────────────────────┘
-                                     │
-                                     ▼
-                      ┌─────────────────────────────┐
-                      │    Isolated Evaluation      │
-                      │  (Train Fit -> Val Scoring) │
-                      │  (Isolated Preprocess)      │
-                      └─────────────────────────────┘
-                                     │
-                                     ▼
-                      ┌─────────────────────────────┐
-                      │    Multi-Objective Update   │
-                      │   (Pareto Frontier Archive) │
-                      └─────────────────────────────┘
-                                     │
-                                     ▼
-                      ┌─────────────────────────────┐
-                      │    Evidence Ledger Record   │
-                      │  (SQLite WAL SHA-256 Chain) │
-                      └─────────────────────────────┘
-                                     │
-                                     ▼
-                      ┌─────────────────────────────┐
-                      │    Adaptive Meta-Control    │
-                      │  (Strategy Reward Feedback) │
-                      └─────────────────────────────┘
-                                     │
-                       (Repeat until budget exhausted)
-                                     │
-                                     ▼
-                      ┌─────────────────────────────┐
-                      │   Sealed Holdout Gate Test  │
-                      │  (Single-Use Token Access)  │
-                      └─────────────────────────────┘
-```
-
----
-
-## 3. Core Architecture
-
-AMDE decouples the pipeline discovery lifecycle into modular components:
-
-1. **`amde.space.search_space.SearchSpace`:** Defines typed hierarchical genomes spanning 7 distinct model families:
-   - **LightGBM (`lgbm`):** `lightgbm.LGBMClassifier` with `n_estimators`, `max_depth`, `learning_rate`, `num_leaves`, and `subsample`.
-   - **XGBoost (`xgboost`):** `xgboost.XGBClassifier` (`hist` tree method) with `n_estimators`, `max_depth`, `learning_rate`, `subsample`, and `colsample_bytree`.
-   - **CatBoost (`catboost`):** `catboost.CatBoostClassifier` with `iterations`, `depth`, `learning_rate`, and `l2_leaf_reg`.
-   - **Tree Ensembles (`tree_ensemble`):** `RandomForestClassifier`, `GradientBoostingClassifier`, and `HistGradientBoostingClassifier`.
-   - **Multi-Layer Perceptrons (`mlp`):** `MLPClassifier` with hidden dimensions, activations, regularization, and optimizers.
-   - **Linear Models (`linear`):** `LogisticRegression` with L2 or unregularized/none penalty mapped via `solver="lbfgs"`.
-   - **Kernel Support Vector Classifiers (`kernel_svc`):** mapped to `sklearn.svm.SVC(C=1/alpha)`; `kernel_ridge` is retained as a deprecated alias.
-   - **Preprocessing stages:** (imputers, scalers, feature selectors) calibrated strictly on `X_train`.
-2. **`amde.wrapper.AMDEClassifier`:** Full Scikit-Learn Estimator & Classifier wrapper (`is_classifier(clf) == True`) for standard `fit`/`predict`/`predict_proba` workflows.
-3. **`amde.evaluation.pipeline.StandardEvaluationPipeline`:** Executes pipeline fitting and validation under timeout controls and memory monitoring with strict data isolation.
-4. **`amde.evaluation.sealed.SealedHoldoutTest`:** Single-use in-process holdout workflow gate encapsulating the holdout test partition behind a cryptographic token, raising an exception if accessed more than once in the same session.
-5. **`amde.archive.pareto.ParetoArchive`:** Maintains non-dominated Pareto candidates across validation loss, batch inference latency, and memory footprints. `AMDE4Engine` defaults to `capacity=64` with NSGA-II crowding-distance pruning; `capacity=None` maintains an exact unconstrained frontier.
-6. **`amde.ledger.event_ledger.EventLedger`:** An asynchronous SQLite WAL database recording every mutation, evaluation request, and reward with chained SHA-256 hashes incorporating `experiment_id`.
-
----
-
-## 4. Main Capabilities & Verification Status
-
-To ensure scientific clarity, capabilities are categorized by verification status:
-
-| Capability Tier | Description | Status |
-| :--- | :--- | :---: |
-| **Verified by Automated Tests** | Multi-model family pipeline construction (`tree_ensemble`, `mlp`, `linear`, `kernel_svc`, `lgbm`) | **VERIFIED** |
-| **Verified by Automated Tests** | Scikit-Learn `BaseEstimator` & `ClassifierMixin` compliance (`AMDEClassifier`) | **VERIFIED** |
-| **Verified by Automated Tests** | Single-use in-process token gating on holdout test partition | **VERIFIED** |
-| **Verified by Automated Tests** | Tamper-evident SHA-256 SQLite WAL event ledger integrity | **VERIFIED** |
-| **Verified by Automated Tests** | Non-dominated Pareto frontier tracking and 2D hypervolume calculation | **VERIFIED** |
-| **Verified by Automated Tests** | Cross-platform compatibility on Ubuntu Linux and Windows across Python 3.10–3.14 | **VERIFIED** |
-| **Demonstrated Experimentally** | Diverse-scale empirical evaluation on 5 OpenML-CC18 benchmarks against FLAML & Optuna | **DEMONSTRATED** |
-| **Demonstrated Experimentally** | Controlled repeated inference latency measurement (10 warm-ups, 30 repetitions) | **DEMONSTRATED** |
-| **Demonstrated Experimentally** | Zero-duplicate candidate proposal filtering with hash cache | **DEMONSTRATED** |
-| **Not Established / Retracted** | Enterprise multi-tenant isolation (token gating is an in-process barrier, not a VM sandbox) | **NOT CLAIMED** |
-| **Not Established / Retracted** | Out-of-the-box generalization to massive billion-parameter foundation models | **NOT CLAIMED** |
-
----
-
-## 5. Installation
-
-AMDE requires **Python 3.10 or newer** (tested through Python 3.14 on Linux and Windows). Zero GPU or specialized hardware is required.
-
-### From PyPI
+## 30-Second Quickstart
 
 ```bash
 pip install amde-automl
-```
-
-### From Source (Development)
-
-```bash
-# Clone the repository
+# Or install directly from this repository for latest development features:
 git clone https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git
-cd AMDE-Autonomous-ML-Discovery-Engine
-
-# Install in editable mode with tabular and baseline dependencies
-pip install -e ".[tabular,benchmark]"
+cd AMDE-Autonomous-ML-Discovery-Engine && pip install -e ".[dev]"
 ```
 
----
-
-## 6. Quickstart
-
-### Standard Scikit-Learn API (3 Lines of Code — AMDE 5.0 Super Learner)
-
 ```python
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
 from amde import AMDEClassifier
-from sklearn.datasets import load_breast_cancer
-from sklearn.model_selection import train_test_split
 
 X, y = load_breast_cancer(return_X_y=True)
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=42)
 
-# 3-Line Scikit-Learn API: 300s budget, 5-model dynamic stacking ensemble
-clf = AMDEClassifier(time_budget_s=300, stacking_k=5, random_state=42)
+clf = AMDEClassifier(time_budget=10, random_state=42, ledger_path="amde_ledger.sqlite3")
 clf.fit(X_train, y_train)
-y_pred = clf.predict(X_test)
-
-# Evaluate predictions & inspect discovered ensemble
-print(f"Test Accuracy:             {clf.score(X_test, y_test):.4f}")
-print(f"Dynamic Ensemble Learners: {clf.stacking_k} models (Super Learner)")
-print(f"Pareto Frontier Size:      {len(clf.pareto_frontier_)} non-dominated architectures")
-print(f"Cryptographic Ledger Hash: {clf.ledger_hash_[:16]}...")
+print(f"Test Accuracy: {clf.score(X_test, y_test):.4f} | Pareto models: {len(clf.pareto_frontier_)}")
 ```
 
-### Advanced Engine with Cryptographic Token-Gated Holdout
-
-```python
-from sklearn.datasets import load_breast_cancer
-from sklearn.model_selection import train_test_split
-from amde import AMDE4Engine, create_sealed_holdout
-
-# 1. Partition data (60% Train, 20% Val, 20% Sealed Test)
-X, y = load_breast_cancer(return_X_y=True)
-X_dev, X_test, y_dev, y_test = train_test_split(X, y, test_size=0.20, random_state=42)
-X_train, X_val, y_train, y_val = train_test_split(X_dev, y_dev, test_size=0.25, random_state=42)
-
-# 2. Seal the holdout test set behind a cryptographic token
-holdout, token = create_sealed_holdout(X_test, y_test, dataset_name="breast_cancer")
-
-# 3. Initialize engine and run multi-objective search (budget: 20 evaluations)
-engine = AMDE4Engine(n_features=X.shape[1], is_classification=True, seed=42)
-results = engine.search(X_train, y_train, X_val, y_val, dataset_name="breast_cancer", budget=20)
-
-# 4. Evaluate the best model on the sealed holdout set exactly once
-test_score = engine.evaluate_sealed_holdout(X_train, y_train, holdout, token=token)
-
-print(f"Validation Score:     {results['incumbent_score']:.4f}")
-print(f"Holdout Test Score:   {test_score:.4f}")
-print(f"Pareto Frontier Size: {results['pareto_size']}")
-print(f"Ledger SHA-256 Hash:  {results['ledger_sha256'][:16]}...")
-```
-
----
-
-## 7. Reproducible Demonstration
-
-A self-contained, reproducible benchmark demonstration comparing AMDE 4.0 against **Random Search**, **Native Bayesian TPE**, and **Optuna TPESampler** is included in the repository:
-
-- **Script:** `python -m amde.examples.real_world_demo --trials 30 --seeds 5` (or `--quick` for a rapid 10-trial single-seed run)
-- **Jupyter Notebook:** [`notebooks/AMDE_Real_World_Demo.ipynb`](notebooks/AMDE_Real_World_Demo.ipynb)
-- **Controlled Latency Profiler:** `python scripts/measure_controlled_latency.py`
-
-### Headless Local Verification
-
-To run headless verification of the complete interactive demonstration notebook in under 2 minutes:
+Run the full 10-second verification script (covers Tabular AutoML + `EventLedger` SHA-256 verification + `amde.v6` Symbolic Discovery):
 
 ```bash
-python scripts/test_execute_notebook.py
+python examples/quickstart.py
 ```
 
 ---
 
-## 8. Benchmark Results & Scientific Audit
+## Three Modular Subsystems
 
-AMDE undergoes strict, zero-hallucination empirical verification where every metric stems directly from actual CPU compute cycles logged to SQLite WAL ledgers.
-
-### 8.1 Long-Horizon Domination Benchmark (AMDE 5.0 Super Learner vs FLAML vs Optuna)
-
-To evaluate empirical long-horizon convergence on real-world massive tabular datasets, AMDE 5.0 was benchmarked against Microsoft's **FLAML** and **Optuna TPESampler** across 27 independent runs under extended time budgets ($T \in [300\text{s}, 600\text{s}, 1200\text{s}]$) on physical workstation cores using genuine 80/20 stratified splits:
-
-| Framework | Avg.\ Rank ($\downarrow$) | Mean Test Accuracy ($\uparrow$) | Median Test Acc | AMDE Record (W / T / L) | Mean Wall-clock |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **AMDE 5.0 (Ours)** | **1.67** | 82.76% $\pm$ 11.17% | **87.48%** | --- | 798.3s |
-| **Optuna TPE** | 2.00 | 82.90% $\pm$ 10.71% | 87.47% | 1 / 1 / 1 | 706.5s |
-| **FLAML (Microsoft)** | 2.33 | **83.40% $\pm$ 9.55%** | 87.42% | **2 / 0 / 1 (66.7% Win Rate)** | 727.2s |
-
-#### Massive Dataset Domination:
-- **`adult` (ID: 1590, $N=48,842$, 97 features, census income prediction):**
-  - **AMDE 5.0 takes #1 Rank overall (Mean 87.48%)**, outperforming Optuna (87.47%) and FLAML (87.42%). At $T=600\text{s}$, AMDE achieved **87.66% test accuracy**, beating both Optuna (87.42%) and FLAML (87.36%).
-- **`bank-marketing` (ID: 1461, $N=45,211$, 42 features, direct marketing):**
-  - **AMDE 5.0 takes #1 Rank overall (Mean 90.80%)**, crushing FLAML (90.28%) and Optuna (90.57%). At $T=1200\text{s}$, AMDE achieved **90.97% test accuracy** using its 5-model dynamic stacking ensemble.
-- **`credit-g` (ID: 31, $N=1,000$, 48 features, cost-sensitive German credit):**
-  - FLAML: 72.50% | Optuna: 70.67% | **AMDE 5.0: 70.00%**.
-
-*Artifacts: Full camera-ready LaTeX table in [`reports/domination_results_table.tex`](reports/domination_results_table.tex); machine-readable JSON in [`reports/domination_benchmark_summary.json`](reports/domination_benchmark_summary.json); vector convergence plot in [`reports/domination_convergence_adult.pdf`](reports/domination_convergence_adult.pdf); raw execution logs in [`results/domination_benchmark_results.csv`](results/domination_benchmark_results.csv).*
-
-### 8.2 Historical Controlled Multi-Objective Benchmark (Digits)
-
-Across 20 independent campaigns (5 preregistered seeds $\times$ 4 methods, 30 candidate evaluation budget per campaign) on the Optical Recognition of Handwritten Digits dataset ($N=1,797, 64$ integer pixel features in $\{0, \dots, 16\}$):
-
-#### Quantitative Summary (Across 5 Preregistered Seeds):
-
-| Optimization Method | Mean Best Val Acc ($\pm \sigma$) | Mean Sealed Test Acc ($\pm \sigma$) | Mean Wall-Clock Duration (s) | Duplicate Proposal Rate | Controlled Pareto Size | Controlled 2D Hypervolume ($r=50\text{ms}$) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Random Search (Method A)** | $0.9972 \pm 0.0034$ | $0.9828 \pm 0.0080$ | $28.91 \pm 15.22$ s | $0.0\%$ | $7.80 \pm 2.28$ | **$49.7085 \pm 0.1584$** |
-| **AMDE Native TPE (Method B1)** | $0.9800 \pm 0.0114$ | $0.9661 \pm 0.0097$ | $55.56 \pm 67.68$ s | $48.7\%$ | $5.80 \pm 0.84$ | $48.8321 \pm 0.5722$ |
-| **Optuna TPESampler (Method B2)** | $0.9933 \pm 0.0037$ | $0.9783 \pm 0.0057$ | $27.18 \pm 23.69$ s | $0.7\%$ | $5.00 \pm 2.00$ | $49.4977 \pm 0.1691$ |
-| **AMDE 4.0 Engine (Method C)** | $0.9956 \pm 0.0037$ | **$0.9811 \pm 0.0023$** | $35.46 \pm 9.90$ s | $21.8\%$ | $5.60 \pm 1.67$ | $49.6074 \pm 0.1719$ |
-
-### Core Scientific Findings:
-1. **No Statistically Significant Difference:** Exact sign-flip permutation Wilcoxon signed-rank tests confirm no statistically significant difference in generalization accuracy between AMDE 4.0 and Random Search (adjusted $p = 1.0000$), Optuna (adjusted $p = 1.0000$), or Native TPE (adjusted $p = 0.1875$).
-2. **No Superiority Claims:** AMDE does **not** claim higher predictive accuracy or higher 2D hypervolume than Random Search or Optuna on this benchmark.
-3. **Single-Sample vs Batch Latency:** Single-sample inference ($B=1$, median $\approx 0.32$ ms) is **$67\times$ to $191\times$ slower per sample** than batch inference ($B=100$, median $\approx 0.24$–$1.64$ ms per 100 samples) due to Python/C dispatch overhead. Dividing batch latency by $N$ is invalid.
-4. **Reference Point Validity:** Bounding thresholds $r_{\text{lat}} \in \{5, 10, 20\}$ ms were invalid for the historical one-shot candidate space because candidate latencies reached up to $20.001$ ms per 100 samples. In controlled repeated profiling, all measured frontier candidates had latency $\le 4.5231$ ms, making 5, 10, 20, 50, and 100 ms all mathematically valid reference points for that profiled frontier; $r = (0.0, 50.0)$ ms remains the primary pre-specified reference point guaranteeing a strict bound across all prospective candidates.
-5. **Deduplication Reality:** AMDE sampled $\approx 38.4$ proposals to fit 30 distinct configurations, filtering $8.4$ duplicate proposals ($21.8\%$). While this avoided redundant fitting compared to Native TPE (which suffered 48.7% duplicates), AMDE does not save compute compared to Optuna or Random Search (which naturally explored $\approx 30$ unique configurations).
-
-<p align="center">
-  <img src="assets/real_world_demo/pareto_frontier_tradeoff.png" alt="Controlled Pareto Frontier Trade-Off" width="90%"/>
-</p>
+| Subsystem | Package / CLI | Status | What It Does |
+|---|---|---|---|
+| **Tabular AutoML (Super Learner)** | `amde.AMDEClassifier`, `amde.AMDE4Engine`, `amde` / `amde2` | **Production Track** | Dynamic Stacking Ensemble across `LightGBM`, `XGBoost`, `CatBoost`, `RandomForest`, `HistGradientBoosting`/`GradientBoosting`, `MLP`, `Linear`, and `KernelSVC`, with training-only preprocessing, duplicate-aware splits, single-use `SealedHoldoutTest`, multi-objective `ParetoArchive` (loss, latency, RAM), and SQLite WAL `EventLedger`. |
+| **Symbolic Method Discovery** | `amde.v6` (`SE_QDM_Engine`, `AlgIR`), `amde-v6` | **Experimental Research** | Pure-NumPy symbolic optimizer discovery using congruence-closure `EGraph` canonicalization, 3-trajectory `BehavioralProbe` filtering, 4D `BehavioralMAPElites`, wake-sleep `MotifLibrary`, and `ControlledMetaDiscovery` rollback gates. |
+| **Championship Arena** | `amde.arena`, `amde-arena` | **Reproducible Harness** | Offline-containerizable (`Protocol 1.0.0`) competition platform with strict category separation (`complete_automl_system` vs `model_only`), frozen task hashes, Holm-adjusted paired tests, and SHA-256 verified result bundles. |
 
 ---
 
-## 9. Google Colab Demonstration Notebook
+## Honest Empirical Standing & Known Limitations
 
-The interactive demonstration is available to open directly in Google Colab:
+We publish losing and inconclusive comparisons alongside wins ([full audit](docs/launch/BENCHMARK_TRANSPARENCY.md)):
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-final/notebooks/AMDE_Real_World_Demo.ipynb)
-
-> **Execution Note:** The notebook [`notebooks/AMDE_Real_World_Demo.ipynb`](notebooks/AMDE_Real_World_Demo.ipynb) is verified to execute headlessly without error in local clean virtual environments via [`scripts/test_execute_notebook.py`](scripts/test_execute_notebook.py). Live execution on remote Google Colab cloud infrastructure has not been independently verified by external cloud automation; running the badge launches a standard Colab CPU instance.
-
----
-
-## 10. Research Documentation Library
-
-| Document | Purpose |
-| :--- | :--- |
-| **[`docs/REAL_WORLD_DEMO.md`](docs/REAL_WORLD_DEMO.md)** | Overview of the real-world ML benchmark and Colab package. |
-| **[`docs/BENCHMARK_METHODOLOGY.md`](docs/BENCHMARK_METHODOLOGY.md)** | Controlled experimental setup, search space specification, and protocol. |
-| **[`docs/RESULTS_AND_LIMITATIONS.md`](docs/RESULTS_AND_LIMITATIONS.md)** | Full statistical audit, exact permutation tests, and empirical metrics. |
-| **[`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md)** | Step-by-step reproduction instructions and command reference. |
-| **[`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md)** | Transparent catalog of algorithmic, statistical, and security boundaries. |
-| **[`docs/CLAIMS_LEDGER.md`](docs/CLAIMS_LEDGER.md)** | Machine-audited ledger mapping every claim to empirical verification status. |
-| **[`docs/VIDEO_DEMONSTRATION_PLAN.md`](docs/VIDEO_DEMONSTRATION_PLAN.md)** | Walkthrough video script and visual assets demonstration plan. |
-| **[`docs/PROJECT_CLOSURE.md`](docs/PROJECT_CLOSURE.md)** | Formal project status, development closure, and release references. |
-| **[`docs/releases/AMDE_5.0.1_RELEASE_NOTES.md`](docs/releases/AMDE_5.0.1_RELEASE_NOTES.md)** | Complete release notes for version 5.0.1 (Categorical Preprocessing Remediation & Reliability). |
-| **[`docs/releases/AMDE_5.0.0_RELEASE_NOTES.md`](docs/releases/AMDE_5.0.0_RELEASE_NOTES.md)** | Complete release notes for version 5.0.0 (Super Learner Stacking & Domination). |
-| **[`docs/architecture/AMDE_5.0_Super_Learner_Architecture.md`](docs/architecture/AMDE_5.0_Super_Learner_Architecture.md)** | Technical specification for Dynamic Stacking Ensemble & Holy Trinity. |
+- **AutoML Championship V2 (`official_automl_qual_v2`, 8 OpenML tasks, 5 seeds, 20s CPU sandbox):**  
+  - *Complete AutoML Systems:* `autogluon_tabular` (`mean_rank=1.5714`, `40/40` ok) ranked #1, `flaml_automl` (`2.1429`, `40/40` ok) #2, `amde_v5_classifier` (`2.2857`, `30/40` ok — **25% failure rate on the 2 regression tasks because `AMDEClassifier` currently supports classification only**) #3. Paired IID verdict is **`INCONCLUSIVE`** (`p=0.1406`).  
+  - *Model-Only Track (strictly separated):* `xgboost_model` (`2.4286`) led `catboost_model` (`3.2857`), **`INCONCLUSIVE`** (`p=0.9219`).
+- **Discovery & Novelty V2 / V2.1 (`official_discovery_*_v2`, `official_novelty_qual_v2_1`):**  
+  - `amde_v6_full` improved discovery median over `Random` at `budget=120` in local Campaign 2 (`0.6434` vs `0.5972`), but trailed `random_search_discovery` on Arena V2 `budget=32` / `15s` runs (**`INCONCLUSIVE`**, `p=0.8984` / `p=0.3906`).  
+  - On the fresh unseen `fresh_referee_ood_v2` suite (8 tasks × 5 seeds), human baselines `baseline_adamw` (`0.7187`) and `baseline_adam` (`0.7177`) outperformed the top discovered candidate (`0.6769`, `CANDIDATE_NOVEL`). **`0/105`** candidates have third-party independent runner verification or signed human novelty certification (`INDEPENDENTLY_VALIDATED_NOVEL`).
+- **Operational Scope:** `AMDEClassifier` currently handles **classification** (not regression). `SealedHoldoutTest` is an in-process workflow guard (not a VM sandbox), and local SQLite `EventLedger` files are tamper-evident rather than externally immutable.
 
 ---
 
-## 11. Citation
+## Documentation Map
 
-If you use AMDE in your experimental research, please cite this work as follows:
+| Guide | Purpose | Link |
+|---|---|---|
+| **Getting Started (5 Min)** | End-to-end walkthrough of Tabular AutoML, `EventLedger`, and `amde-v6` | [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) |
+| **Hướng dẫn Bắt đầu (Tiếng Việt)** | Tài liệu khởi chạy nhanh 5 phút bằng tiếng Việt | [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md) |
+| **Installation Guide** | Python 3.10–3.14, Linux/Windows, extras (`tabular`, `arena`, `v6-torch`), upgrades | [`docs/INSTALLATION.md`](docs/INSTALLATION.md) |
+| **User Guide** | `AMDEClassifier`, `AMDE4Engine`, `SealedHoldoutTest`, `amde-v6`, `amde-arena` CLI | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) |
+| **Architecture Overview** | Unified map of V5 AutoML, V6 SE-QDM Discovery, Hardware Profile, and Arena | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| **Benchmark Transparency** | Audited ledger of all v4/v5/v6/Arena V1/V2/V2.1 results & reproduction steps | [`docs/launch/BENCHMARK_TRANSPARENCY.md`](docs/launch/BENCHMARK_TRANSPARENCY.md) |
+| **Performance Profile** | Measured startup, hardware-detection optimization, and runtime profiling | [`docs/launch/PERFORMANCE_PROFILE.md`](docs/launch/PERFORMANCE_PROFILE.md) |
+| **FAQ & Contributing** | Honest answers on comparisons/limits + dev & verification workflow | [`docs/FAQ.md`](docs/FAQ.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+
+---
+
+## Citation
 
 ```bibtex
-@software{amde2026_lnta,
-  author = {LNTA and AMDE Contributors},
-  title = {AMDE: Autonomous Machine Learning Discovery Engine (Version 5.1.0 Super Learner)},
+@software{lnta2026amde,
+  author = {LNTA},
+  title = {AMDE: Autonomous Machine Learning and Method Discovery Engine},
   year = {2026},
-  publisher = {GitHub},
-  howpublished = {\url{https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine}}
+  url = {https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine},
+  license = {MIT}
 }
 ```
-
----
-
-## 12. License
-
-This project is licensed under the terms of the [MIT License](LICENSE).
-
----
-
-## 13. Project Status
-
-**Final research demonstration release — active feature development concluded; maintenance and corrections may continue if required.**
-
-AMDE has completed its planned research lifecycle. All core architectural components, statistical evaluations, and reproducibility artifacts are frozen and published. Community issue reports and bug fixes are welcome via GitHub Issues.

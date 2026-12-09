@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://amde-autonomous-ml-discovery-engine.pages.dev/sitemap.xml
