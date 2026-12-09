@@ -15,33 +15,33 @@
       "metric": "balanced_accuracy"
     },
     "metrics": {
-      "test_accuracy": 0.965,
-      "test_f1": 0.9724,
-      "test_roc_auc": 0.9958,
+      "test_accuracy": 0.972,
+      "test_f1": 0.978,
+      "test_roc_auc": 0.9956,
       "best_val_score": 0.9688,
       "stacking_active": true,
       "stacking_models_count": 5,
-      "pareto_size": 3
+      "pareto_size": 5
     },
     "runtime": {
       "cpu_physical_cores": 3,
       "cpu_logical_cores": 6,
-      "total_wallclock_duration_s": 7.3189,
+      "total_wallclock_duration_s": 7.1648,
       "phases": {
         "initialization": 0.0003,
-        "data_preparation": 0.1641,
-        "preprocessing": 0.0034,
-        "hyperparameter_search": 4.723,
-        "ensemble_stacking": 2.4264,
+        "data_preparation": 0.1478,
+        "preprocessing": 0.0031,
+        "hyperparameter_search": 4.7301,
+        "ensemble_stacking": 2.2825,
         "model_fitting": 0.0,
-        "finalization": 0.0016
+        "finalization": 0.001
       },
-      "evaluations_completed": 8
+      "evaluations_completed": 9
     },
     "provenance": {
       "ledger_verified": true,
       "ledger_message": "VALID_2_EVENTS",
-      "ledger_sha256": "e74fe7466808aa05226d5b3d1b16f60a2f2317bace1a828ec273bc1e27f2efbf"
+      "ledger_sha256": "5126330912cb0baed14f4cf9e3e11e0585da12c9c4a0aead5db7826f6ed1bfc2"
     },
     "trials_preview": [
       {
@@ -49,8 +49,8 @@
         "family": "xgboost",
         "strategy": "random_search",
         "val_score": 0.9439,
-        "inf_latency_ms": 1.446,
-        "memory_mb": 308.48,
+        "inf_latency_ms": 2.168,
+        "memory_mb": 305.14,
         "status": "completed",
         "candidate_hash": "80a2e046cf13"
       },
@@ -59,8 +59,8 @@
         "family": "xgboost",
         "strategy": "evolutionary_elitist",
         "val_score": 0.9439,
-        "inf_latency_ms": 2.353,
-        "memory_mb": 495.84,
+        "inf_latency_ms": 2.494,
+        "memory_mb": 492.39,
         "status": "completed",
         "candidate_hash": "369f4fd0335d"
       },
@@ -69,8 +69,8 @@
         "family": "xgboost",
         "strategy": "local_refinement",
         "val_score": 0.9346,
-        "inf_latency_ms": 3.144,
-        "memory_mb": 495.87,
+        "inf_latency_ms": 1.731,
+        "memory_mb": 492.41,
         "status": "completed",
         "candidate_hash": "7428c0150d05"
       },
@@ -79,8 +79,8 @@
         "family": "lgbm",
         "strategy": "bayesian_tpe",
         "val_score": 0.5,
-        "inf_latency_ms": 2.425,
-        "memory_mb": 507.54,
+        "inf_latency_ms": 2.33,
+        "memory_mb": 504.11,
         "status": "completed",
         "candidate_hash": "939025631c40"
       },
@@ -89,8 +89,8 @@
         "family": "xgboost",
         "strategy": "local_refinement",
         "val_score": 0.9439,
-        "inf_latency_ms": 1.867,
-        "memory_mb": 507.61,
+        "inf_latency_ms": 1.299,
+        "memory_mb": 504.18,
         "status": "completed",
         "candidate_hash": "38f5d5ce1186"
       },
@@ -99,8 +99,8 @@
         "family": "lgbm",
         "strategy": "evolutionary_elitist",
         "val_score": 0.5,
-        "inf_latency_ms": 3.557,
-        "memory_mb": 507.63,
+        "inf_latency_ms": 2.194,
+        "memory_mb": 504.2,
         "status": "completed",
         "candidate_hash": "d8d15b7f34e7"
       },
@@ -109,8 +109,8 @@
         "family": "xgboost",
         "strategy": "evolutionary_elitist",
         "val_score": 0.9688,
-        "inf_latency_ms": 1.888,
-        "memory_mb": 507.63,
+        "inf_latency_ms": 2.571,
+        "memory_mb": 504.2,
         "status": "completed",
         "candidate_hash": "daabdbb34617"
       },
@@ -119,30 +119,57 @@
         "family": "xgboost",
         "strategy": "local_refinement",
         "val_score": 0.9688,
-        "inf_latency_ms": 1.821,
-        "memory_mb": 507.65,
+        "inf_latency_ms": 2.402,
+        "memory_mb": 504.22,
         "status": "completed",
         "candidate_hash": "7e77bd0df3a2"
+      },
+      {
+        "trial_id": 9,
+        "family": "lgbm",
+        "strategy": "random_search",
+        "val_score": 0.9688,
+        "inf_latency_ms": 4.562,
+        "memory_mb": 504.5,
+        "status": "completed",
+        "candidate_hash": "018e505985eb"
       }
     ],
     "pareto_frontier_preview": [
       {
-        "family": "unknown",
-        "val_score": -0.0,
-        "latency_ms": 0.0,
-        "memory_mb": 0.0
+        "family": "xgboost",
+        "val_score": 0.9439,
+        "latency_ms": 2.168,
+        "memory_mb": 305.14,
+        "candidate_hash": "80a2e046cf13"
       },
       {
-        "family": "unknown",
-        "val_score": -0.0,
-        "latency_ms": 0.0,
-        "memory_mb": 0.0
+        "family": "xgboost",
+        "val_score": 0.9346,
+        "latency_ms": 1.731,
+        "memory_mb": 492.41,
+        "candidate_hash": "7428c0150d05"
       },
       {
-        "family": "unknown",
-        "val_score": -0.0,
-        "latency_ms": 0.0,
-        "memory_mb": 0.0
+        "family": "xgboost",
+        "val_score": 0.9439,
+        "latency_ms": 1.299,
+        "memory_mb": 504.18,
+        "candidate_hash": "38f5d5ce1186"
+      },
+      {
+        "family": "xgboost",
+        "val_score": 0.9688,
+        "latency_ms": 2.571,
+        "memory_mb": 504.2,
+        "candidate_hash": "daabdbb34617"
+      },
+      {
+        "family": "xgboost",
+        "val_score": 0.9688,
+        "latency_ms": 2.402,
+        "memory_mb": 504.22,
+        "candidate_hash": "7e77bd0df3a2"
       }
     ]
   },
@@ -153,7 +180,7 @@
     "evals_consumed": 12,
     "best_fitness": 0.809011,
     "best_lr": 0.1,
-    "wall_time_s": 0.639,
+    "wall_time_s": 0.792,
     "algir_sha256": "765386d9f44b038b9cf9310f702792d5a1dbdafe91bbf48c6ee7097c7161c9b0",
     "program_pretty": "m_t     = add(max_abs(prev_g), sub(lr, prev_x))\nv_t     = 0\ndelta_t = clip_sym(div_pos(g, max(m, mean_abs(m))), log1p_abs(mean_dot(prev_g, x)))",
     "cli_command": "amde-v6 demo --budget 12 --seed 11 --json"

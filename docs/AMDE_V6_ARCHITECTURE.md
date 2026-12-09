@@ -1,4 +1,4 @@
-# AMDE v6.0.0b1 Technical Architecture (`src/amde/v6/`)
+# AMDE v6.0.0 Technical Architecture (`src/amde/v6/`)
 
 AMDE v6 sits cleanly beside the stable v5.x tabular AutoML stack (`amde.wrapper`, `amde.engine`) without altering v5 training or inference behavior.
 

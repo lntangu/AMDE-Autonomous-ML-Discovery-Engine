@@ -1,4 +1,4 @@
-# AMDE v6.0.0b1 Security & Privacy Architecture
+# AMDE v6.0.0 Security & Privacy Architecture
 
 ## 1. Execution Threat Model (`AlgIR` vs Public Web)
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "amde-v6-stable-v8";
+const CACHE_NAME = "amde-v6-stable-v9";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -14,7 +14,7 @@ const SHELL_ASSETS = [
   "./assets/architecture.svg",
   "./assets/og-card.png",
   "./data/research_results.json",
-  "./data/arena_leaderboard.json",
+  "./data/arena_display.json",
   "./data/demo_runs.json"
 ];
 
@@ -53,7 +53,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname === "/" ||
     url.pathname.endsWith("/index.html") ||
     url.pathname.endsWith("/research_results.json") ||
-    url.pathname.endsWith("/arena_leaderboard.json") ||
+    url.pathname.endsWith("/arena_display.json") ||
     url.pathname.endsWith("/demo_runs.json");
 
   if (isNetworkFirst) {

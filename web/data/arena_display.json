@@ -1,0 +1,2372 @@
+{
+  "schema": "amde-arena-display-v1",
+  "version": "6.0.0",
+  "protocol_version": "1.0.0",
+  "generated_utc": "2026-12-08T12:37:00.402291+00:00",
+  "official_notice": "Official standings only include cryptographically verified OFFICIAL_SANDBOXED runs stored under results/arena/official/. Local smoke and community runs are displayed separately.",
+  "verification_audit": {
+    "rejected_count": 0,
+    "rejected_runs": [],
+    "total_discovered": 12,
+    "verified_count": 12
+  },
+  "source_provenance": {
+    "arena_leaderboard_path": "web/data/arena_leaderboard.json",
+    "arena_leaderboard_sha256": "c90d772540cf088bc613ee7b63fc5c8928ad28422fe6022937663fdccb1dc761",
+    "arena_leaderboard_bytes": 9076358,
+    "official_bundles": [
+      {
+        "run_id": "official_automl_qual_v1",
+        "championship": "automl",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "68011aa3d258871f98451e29ebbbdd84eff36ad546f1296b55257c8992731159",
+        "manifest_sha256": "188880179d6ed30b62c5c824f754ea81920a72e3bf1d2a8af30d8d46de10e469"
+      },
+      {
+        "run_id": "official_automl_qual_v2",
+        "championship": "automl",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "9eaa1cda9c40a31f55ca8e3dcce8e553ce8d523984e61f9634f6e9d8db19dbd6",
+        "manifest_sha256": "c8cf6ffb9d4b3d8de0e226a69596e7dab213599a8c048486ca2f6a745679c3af"
+      },
+      {
+        "run_id": "official_discovery_compute_qual_v1",
+        "championship": "discovery",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "072d94dbd92d89e67ad024e157fc47d69625b45105a2b381e7ba2b6096de866c",
+        "manifest_sha256": "a43f7af06f2556710086e2660e1ed994d2ab389d0cf8a84444218b3b96750968"
+      },
+      {
+        "run_id": "official_discovery_compute_qual_v2",
+        "championship": "discovery",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "e5d2cf875259dfe71f2aed8cd35c0db7a8586ba534f07df78d503ba5924cdaa8",
+        "manifest_sha256": "85556f3f8d5bb3dfc6c74c582c9f6628ed3ed9520d5740159d70b7e035c71695"
+      },
+      {
+        "run_id": "official_discovery_sample_qual_v1",
+        "championship": "discovery",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "a8f00d6c1597e42b714f89df8f6ac3028060512c2303a9e3f016da06e0a1fd1b",
+        "manifest_sha256": "bdd9944567e180bd01fc2bd65cbd2365b81a6809a2c02155a829e9a62579ea1f"
+      },
+      {
+        "run_id": "official_discovery_sample_qual_v2",
+        "championship": "discovery",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "b12c488e2e412f544618b4941057510415abe9919a730abd716a43106f5c3a85",
+        "manifest_sha256": "b4972e7bf0e4645caacce381f6e89579d40dae0c733fa0e4049a553bcfde44dc"
+      },
+      {
+        "run_id": "official_novelty_qual_v1",
+        "championship": "novelty",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "cfff494a877589584c0a4155d79d32a84cdc9e31d3d5260ba056e6c080fe6a8d",
+        "manifest_sha256": "210acf3a823838b30afeb9b3d4125ada6ccd612df5ded9cebfce84d244d36af1"
+      },
+      {
+        "run_id": "official_novelty_qual_v2",
+        "championship": "novelty",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "cc62e6431fd6b644b68092a447bd912bbf8c70a920a10172fe27615a982395d6",
+        "manifest_sha256": "5928381eb661ac1d3e358212c084dc0b174610745e2aa63f66237fce5a0b9514"
+      },
+      {
+        "run_id": "official_novelty_qual_v2_1",
+        "championship": "novelty",
+        "officiality": "OFFICIAL_SANDBOXED",
+        "result_hash": "f4d611b461ccc5a8387ee58222046e41c7ca7577948dbcd0ab4d7720918e33ca",
+        "manifest_sha256": "6e86778e421198ac73697eaab63bdc46859ba90b6d41a4208732162a3cfffb5c"
+      }
+    ],
+    "verify_command": "amde-arena verify --run-dir results/arena/official/official_automl_qual_v2 --json"
+  },
+  "official_championships": {
+    "automl": {
+      "championship": "automl",
+      "status": "OFFICIAL_SANDBOXED_VERIFIED",
+      "verdict": "INCONCLUSIVE",
+      "verdict_detail": {
+        "leader": "autogluon_tabular",
+        "reason": "autogluon_tabular has lower mean rank than flaml_automl, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.1857, p=0.1406, n_units=7).",
+        "runner_up": "flaml_automl",
+        "top_vs_second": {
+          "mean_diff": 0.185714,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 5,
+          "n_units": 7,
+          "p_value": 0.140625,
+          "significance_valid": true
+        },
+        "verdict": "INCONCLUSIVE"
+      },
+      "verdicts_by_category": {
+        "complete_automl_system": {
+          "all_scopes": {
+            "leader": "autogluon_tabular",
+            "reason": "autogluon_tabular has lower mean rank than flaml_automl, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.1285, p=0.3203, n_units=8).",
+            "runner_up": "flaml_automl",
+            "top_vs_second": {
+              "mean_diff": 0.128482,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 8,
+              "p_value": 0.320312,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "beyond_iid": {
+            "leader": "flaml_automl",
+            "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+            "runner_up": "amde_v5_classifier",
+            "top_vs_second": {
+              "mean_diff": 0.208534,
+              "n_seeds": 5,
+              "n_units": 1,
+              "p_value": 1.0,
+              "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+              "significance_valid": false
+            },
+            "verdict": "INCOMPLETE"
+          },
+          "iid": {
+            "leader": "autogluon_tabular",
+            "reason": "autogluon_tabular has lower mean rank than flaml_automl, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.1857, p=0.1406, n_units=7).",
+            "runner_up": "flaml_automl",
+            "top_vs_second": {
+              "mean_diff": 0.185714,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 7,
+              "p_value": 0.140625,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          }
+        },
+        "model_only": {
+          "all_scopes": {
+            "leader": "xgboost_model",
+            "reason": "xgboost_model has lower mean rank than catboost_model, but difference is not statistically significant at alpha=0.05 (mean_diff=-0.0659, p=0.5469, n_units=8).",
+            "runner_up": "catboost_model",
+            "top_vs_second": {
+              "mean_diff": -0.065908,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 8,
+              "p_value": 0.546875,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "beyond_iid": {
+            "leader": "catboost_model",
+            "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+            "runner_up": "lightgbm_model",
+            "top_vs_second": {
+              "mean_diff": 0.232335,
+              "n_seeds": 5,
+              "n_units": 1,
+              "p_value": 1.0,
+              "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+              "significance_valid": false
+            },
+            "verdict": "INCOMPLETE"
+          },
+          "iid": {
+            "leader": "xgboost_model",
+            "reason": "xgboost_model has lower mean rank than catboost_model, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0106, p=0.9219, n_units=7).",
+            "runner_up": "catboost_model",
+            "top_vs_second": {
+              "mean_diff": 0.010604,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 7,
+              "p_value": 0.921875,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          }
+        }
+      },
+      "official_run_count": 2,
+      "v2_run_count": 1,
+      "v1_historical_count": 1,
+      "latest_run_id": "official_automl_qual_v2",
+      "category_separated": true,
+      "v2_runs": [
+        {
+          "run_id": "official_automl_qual_v2",
+          "version_tier": "v2_current",
+          "officiality": "OFFICIAL_SANDBOXED",
+          "suite": "staged",
+          "budget_protocol": "compute_budget",
+          "hardware_track": "cpu_only",
+          "time_budget_s": 20.0,
+          "max_evals": 200,
+          "seeds": [
+            11,
+            23,
+            37,
+            53,
+            71
+          ],
+          "n_seeds": 5,
+          "finished_utc": "2026-12-08T11:52:48.100000+00:00",
+          "category_separated": true,
+          "verdict": {
+            "leader": "autogluon_tabular",
+            "reason": "autogluon_tabular has lower mean rank than flaml_automl, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.1857, p=0.1406, n_units=7).",
+            "runner_up": "flaml_automl",
+            "top_vs_second": {
+              "mean_diff": 0.185714,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 7,
+              "p_value": 0.140625,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "verdicts_by_category": {
+            "complete_automl_system": {
+              "all_scopes": {
+                "leader": "autogluon_tabular",
+                "reason": "autogluon_tabular has lower mean rank than flaml_automl, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.1285, p=0.3203, n_units=8).",
+                "runner_up": "flaml_automl",
+                "top_vs_second": {
+                  "mean_diff": 0.128482,
+                  "method": "exact_paired_sign_flip",
+                  "n_seeds": 5,
+                  "n_units": 8,
+                  "p_value": 0.320312,
+                  "significance_valid": true
+                },
+                "verdict": "INCONCLUSIVE"
+              },
+              "beyond_iid": {
+                "leader": "flaml_automl",
+                "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+                "runner_up": "amde_v5_classifier",
+                "top_vs_second": {
+                  "mean_diff": 0.208534,
+                  "n_seeds": 5,
+                  "n_units": 1,
+                  "p_value": 1.0,
+                  "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+                  "significance_valid": false
+                },
+                "verdict": "INCOMPLETE"
+              },
+              "iid": {
+                "leader": "autogluon_tabular",
+                "reason": "autogluon_tabular has lower mean rank than flaml_automl, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.1857, p=0.1406, n_units=7).",
+                "runner_up": "flaml_automl",
+                "top_vs_second": {
+                  "mean_diff": 0.185714,
+                  "method": "exact_paired_sign_flip",
+                  "n_seeds": 5,
+                  "n_units": 7,
+                  "p_value": 0.140625,
+                  "significance_valid": true
+                },
+                "verdict": "INCONCLUSIVE"
+              }
+            },
+            "model_only": {
+              "all_scopes": {
+                "leader": "xgboost_model",
+                "reason": "xgboost_model has lower mean rank than catboost_model, but difference is not statistically significant at alpha=0.05 (mean_diff=-0.0659, p=0.5469, n_units=8).",
+                "runner_up": "catboost_model",
+                "top_vs_second": {
+                  "mean_diff": -0.065908,
+                  "method": "exact_paired_sign_flip",
+                  "n_seeds": 5,
+                  "n_units": 8,
+                  "p_value": 0.546875,
+                  "significance_valid": true
+                },
+                "verdict": "INCONCLUSIVE"
+              },
+              "beyond_iid": {
+                "leader": "catboost_model",
+                "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+                "runner_up": "lightgbm_model",
+                "top_vs_second": {
+                  "mean_diff": 0.232335,
+                  "n_seeds": 5,
+                  "n_units": 1,
+                  "p_value": 1.0,
+                  "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+                  "significance_valid": false
+                },
+                "verdict": "INCOMPLETE"
+              },
+              "iid": {
+                "leader": "xgboost_model",
+                "reason": "xgboost_model has lower mean rank than catboost_model, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0106, p=0.9219, n_units=7).",
+                "runner_up": "catboost_model",
+                "top_vs_second": {
+                  "mean_diff": 0.010604,
+                  "method": "exact_paired_sign_flip",
+                  "n_seeds": 5,
+                  "n_units": 7,
+                  "p_value": 0.921875,
+                  "significance_valid": true
+                },
+                "verdict": "INCONCLUSIVE"
+              }
+            }
+          },
+          "verdicts_by_scope": {
+            "beyond_iid": {
+              "leader": "flaml_automl",
+              "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+              "runner_up": "amde_v5_classifier",
+              "top_vs_second": {
+                "mean_diff": 0.208534,
+                "n_seeds": 5,
+                "n_units": 1,
+                "p_value": 1.0,
+                "reason": "Statistical significance requires >= 2 seeds and >= 2 independent units (got n_seeds=5, n_units=1).",
+                "significance_valid": false
+              },
+              "verdict": "INCOMPLETE"
+            },
+            "iid": {
+              "leader": "autogluon_tabular",
+              "reason": "autogluon_tabular has lower mean rank than flaml_automl, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.1857, p=0.1406, n_units=7).",
+              "runner_up": "flaml_automl",
+              "top_vs_second": {
+                "mean_diff": 0.185714,
+                "method": "exact_paired_sign_flip",
+                "n_seeds": 5,
+                "n_units": 7,
+                "p_value": 0.140625,
+                "significance_valid": true
+              },
+              "verdict": "INCONCLUSIVE"
+            }
+          },
+          "by_track_scope": {
+            "beyond_iid": {
+              "by_category": {
+                "complete_automl_system": {
+                  "ranking": [
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1515.8,
+                      "entrant_id": "flaml_automl",
+                      "failures": 0,
+                      "mean_rank": 1.0,
+                      "median_rank": 1.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 1.0,
+                      "pairwise_wlt": [
+                        2,
+                        0,
+                        0
+                      ],
+                      "total_runs": 5
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1499.8,
+                      "entrant_id": "amde_v5_classifier",
+                      "failures": 0,
+                      "mean_rank": 2.0,
+                      "median_rank": 2.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 0.5,
+                      "pairwise_wlt": [
+                        1,
+                        1,
+                        0
+                      ],
+                      "total_runs": 5
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1484.4,
+                      "entrant_id": "autogluon_tabular",
+                      "failures": 0,
+                      "mean_rank": 3.0,
+                      "median_rank": 3.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 0.0,
+                      "pairwise_wlt": [
+                        0,
+                        2,
+                        0
+                      ],
+                      "total_runs": 5
+                    }
+                  ]
+                },
+                "model_only": {
+                  "ranking": [
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1545.3,
+                      "entrant_id": "catboost_model",
+                      "failures": 0,
+                      "mean_rank": 1.0,
+                      "median_rank": 1.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 1.0,
+                      "pairwise_wlt": [
+                        6,
+                        0,
+                        0
+                      ],
+                      "total_runs": 5
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1530.2,
+                      "entrant_id": "lightgbm_model",
+                      "failures": 0,
+                      "mean_rank": 2.0,
+                      "median_rank": 2.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 0.8333,
+                      "pairwise_wlt": [
+                        5,
+                        1,
+                        0
+                      ],
+                      "total_runs": 5
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1515.8,
+                      "entrant_id": "hist_gbdt_model",
+                      "failures": 0,
+                      "mean_rank": 3.0,
+                      "median_rank": 3.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 0.6667,
+                      "pairwise_wlt": [
+                        4,
+                        2,
+                        0
+                      ],
+                      "total_runs": 5
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1500.8,
+                      "entrant_id": "xgboost_model",
+                      "failures": 0,
+                      "mean_rank": 4.0,
+                      "median_rank": 4.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 0.5,
+                      "pairwise_wlt": [
+                        3,
+                        3,
+                        0
+                      ],
+                      "total_runs": 5
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1483.9,
+                      "entrant_id": "mlp_sklearn_model",
+                      "failures": 0,
+                      "mean_rank": 5.0,
+                      "median_rank": 5.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 0.3333,
+                      "pairwise_wlt": [
+                        2,
+                        4,
+                        0
+                      ],
+                      "total_runs": 5
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1469.5,
+                      "entrant_id": "extra_trees_model",
+                      "failures": 0,
+                      "mean_rank": 6.0,
+                      "median_rank": 6.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 0.1667,
+                      "pairwise_wlt": [
+                        1,
+                        5,
+                        0
+                      ],
+                      "total_runs": 5
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1454.5,
+                      "entrant_id": "random_forest_model",
+                      "failures": 0,
+                      "mean_rank": 7.0,
+                      "median_rank": 7.0,
+                      "n_units": 1,
+                      "pairwise_win_rate": 0.0,
+                      "pairwise_wlt": [
+                        0,
+                        6,
+                        0
+                      ],
+                      "total_runs": 5
+                    }
+                  ]
+                }
+              }
+            },
+            "iid": {
+              "by_category": {
+                "complete_automl_system": {
+                  "ranking": [
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1539.4,
+                      "entrant_id": "autogluon_tabular",
+                      "failures": 0,
+                      "mean_rank": 1.5714,
+                      "median_rank": 1.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.7143,
+                      "pairwise_wlt": [
+                        10,
+                        4,
+                        0
+                      ],
+                      "total_runs": 35
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1486.4,
+                      "entrant_id": "flaml_automl",
+                      "failures": 0,
+                      "mean_rank": 2.1429,
+                      "median_rank": 2.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.4286,
+                      "pairwise_wlt": [
+                        6,
+                        8,
+                        0
+                      ],
+                      "total_runs": 35
+                    },
+                    {
+                      "completion_rate": 0.7143,
+                      "elo_secondary": 1474.2,
+                      "entrant_id": "amde_v5_classifier",
+                      "failures": 10,
+                      "mean_rank": 2.2857,
+                      "median_rank": 2.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.3571,
+                      "pairwise_wlt": [
+                        5,
+                        9,
+                        0
+                      ],
+                      "total_runs": 35
+                    }
+                  ]
+                },
+                "model_only": {
+                  "ranking": [
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1593.5,
+                      "entrant_id": "xgboost_model",
+                      "failures": 0,
+                      "mean_rank": 2.4286,
+                      "median_rank": 2.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.7619,
+                      "pairwise_wlt": [
+                        32,
+                        10,
+                        0
+                      ],
+                      "total_runs": 35
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1572.9,
+                      "entrant_id": "catboost_model",
+                      "failures": 0,
+                      "mean_rank": 3.2857,
+                      "median_rank": 2.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.619,
+                      "pairwise_wlt": [
+                        26,
+                        16,
+                        0
+                      ],
+                      "total_runs": 35
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1513.5,
+                      "entrant_id": "mlp_sklearn_model",
+                      "failures": 0,
+                      "mean_rank": 3.7143,
+                      "median_rank": 4.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.5476,
+                      "pairwise_wlt": [
+                        23,
+                        19,
+                        0
+                      ],
+                      "total_runs": 35
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1526.0,
+                      "entrant_id": "extra_trees_model",
+                      "failures": 0,
+                      "mean_rank": 4.1429,
+                      "median_rank": 4.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.4762,
+                      "pairwise_wlt": [
+                        20,
+                        22,
+                        0
+                      ],
+                      "total_runs": 35
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1497.5,
+                      "entrant_id": "random_forest_model",
+                      "failures": 0,
+                      "mean_rank": 4.2857,
+                      "median_rank": 4.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.4524,
+                      "pairwise_wlt": [
+                        19,
+                        23,
+                        0
+                      ],
+                      "total_runs": 35
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1437.3,
+                      "entrant_id": "lightgbm_model",
+                      "failures": 0,
+                      "mean_rank": 4.5714,
+                      "median_rank": 5.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.4048,
+                      "pairwise_wlt": [
+                        17,
+                        25,
+                        0
+                      ],
+                      "total_runs": 35
+                    },
+                    {
+                      "completion_rate": 1.0,
+                      "elo_secondary": 1359.3,
+                      "entrant_id": "hist_gbdt_model",
+                      "failures": 0,
+                      "mean_rank": 5.5714,
+                      "median_rank": 6.0,
+                      "n_units": 7,
+                      "pairwise_win_rate": 0.2381,
+                      "pairwise_wlt": [
+                        10,
+                        32,
+                        0
+                      ],
+                      "total_runs": 35
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "failure_summary": {
+            "amde_v5_classifier": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.25,
+              "not_installed": 0,
+              "ok": 30,
+              "total": 40,
+              "unsupported": 10
+            },
+            "autogluon_tabular": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            },
+            "catboost_model": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            },
+            "extra_trees_model": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            },
+            "flaml_automl": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            },
+            "hist_gbdt_model": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            },
+            "lightgbm_model": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            },
+            "mlp_sklearn_model": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            },
+            "random_forest_model": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            },
+            "xgboost_model": {
+              "failed_or_timeout": 0,
+              "failure_rate": 0.0,
+              "not_installed": 0,
+              "ok": 40,
+              "total": 40,
+              "unsupported": 0
+            }
+          }
+        }
+      ],
+      "v1_historical_runs": [
+        {
+          "run_id": "official_automl_qual_v1",
+          "version_tier": "v1_superseded_historical",
+          "suite": "staged",
+          "budget_protocol": "compute_budget",
+          "track_scope": "all",
+          "seeds": [
+            11,
+            23,
+            37,
+            53,
+            71
+          ],
+          "n_independent_units": null,
+          "verdict": {
+            "leader": "autogluon_tabular",
+            "reason": "autogluon_tabular has lower mean rank than catboost_model, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0260, p=0.7344, n_units=8).",
+            "runner_up": "catboost_model",
+            "top_vs_second": {
+              "mean_diff": 0.026028,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 8,
+              "p_value": 0.734375,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "standings_overall": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1703.1,
+              "entrant_id": "autogluon_tabular",
+              "failures": 0,
+              "mean_rank": 2.5,
+              "median_rank": 2.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.8333,
+              "pairwise_wlt": [
+                60,
+                12,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1641.0,
+              "entrant_id": "catboost_model",
+              "failures": 0,
+              "mean_rank": 3.5,
+              "median_rank": 2.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.7222,
+              "pairwise_wlt": [
+                52,
+                20,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1546.0,
+              "entrant_id": "xgboost_model",
+              "failures": 0,
+              "mean_rank": 4.375,
+              "median_rank": 4.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.625,
+              "pairwise_wlt": [
+                45,
+                27,
+                0
+              ],
+              "total_runs": 40
+            }
+          ]
+        }
+      ]
+    },
+    "discovery": {
+      "championship": "discovery",
+      "status": "OFFICIAL_SANDBOXED_VERIFIED",
+      "verdict": "INCONCLUSIVE",
+      "verdict_detail": {
+        "leader": "random_search_discovery",
+        "reason": "random_search_discovery has lower mean rank than amde_v6_full, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0180, p=0.3906, n_units=8).",
+        "runner_up": "amde_v6_full",
+        "top_vs_second": {
+          "mean_diff": 0.017994,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 5,
+          "n_units": 8,
+          "p_value": 0.390625,
+          "significance_valid": true
+        },
+        "verdict": "INCONCLUSIVE"
+      },
+      "official_run_count": 4,
+      "v2_run_count": 2,
+      "v1_historical_count": 2,
+      "latest_run_id": "official_discovery_compute_qual_v2",
+      "v2_runs": [
+        {
+          "run_id": "official_discovery_compute_qual_v2",
+          "version_tier": "v2_current",
+          "officiality": "OFFICIAL_SANDBOXED",
+          "suite": "full_v6",
+          "budget_protocol": "compute_efficiency",
+          "hardware_track": "cpu_only",
+          "search_budget": 2000,
+          "time_budget_s": 15.0,
+          "seeds": [
+            11,
+            23,
+            37,
+            53,
+            71
+          ],
+          "n_independent_units": 8,
+          "total_task_seed_observations": 40,
+          "finished_utc": "2026-12-08T11:57:54.616268+00:00",
+          "verdict": {
+            "leader": "random_search_discovery",
+            "reason": "random_search_discovery has lower mean rank than amde_v6_full, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0180, p=0.3906, n_units=8).",
+            "runner_up": "amde_v6_full",
+            "top_vs_second": {
+              "mean_diff": 0.017994,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 8,
+              "p_value": 0.390625,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "standings_overall": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1627.6,
+              "entrant_id": "random_search_discovery",
+              "failures": 0,
+              "mean_rank": 2.0,
+              "median_rank": 2.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.8,
+              "pairwise_wlt": [
+                32,
+                8,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1563.5,
+              "entrant_id": "amde_v6_full",
+              "failures": 0,
+              "mean_rank": 2.875,
+              "median_rank": 2.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.625,
+              "pairwise_wlt": [
+                25,
+                15,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1523.8,
+              "entrant_id": "standard_gp_discovery",
+              "failures": 0,
+              "mean_rank": 3.0,
+              "median_rank": 2.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.6,
+              "pairwise_wlt": [
+                24,
+                16,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1501.7,
+              "entrant_id": "amde_v6_no_motifs",
+              "failures": 0,
+              "mean_rank": 3.5,
+              "median_rank": 3.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.5,
+              "pairwise_wlt": [
+                20,
+                20,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1435.8,
+              "entrant_id": "optuna_tpe_discovery",
+              "failures": 0,
+              "mean_rank": 4.125,
+              "median_rank": 5.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.375,
+              "pairwise_wlt": [
+                15,
+                25,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1347.6,
+              "entrant_id": "regularized_evolution_discovery",
+              "failures": 0,
+              "mean_rank": 5.5,
+              "median_rank": 6.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.1,
+              "pairwise_wlt": [
+                4,
+                36,
+                0
+              ],
+              "total_runs": 40
+            }
+          ],
+          "reproduction_rates": {
+            "amde_v6_full": 1.0,
+            "amde_v6_no_motifs": 1.0,
+            "optuna_tpe_discovery": 1.0,
+            "random_search_discovery": 1.0,
+            "regularized_evolution_discovery": 1.0,
+            "standard_gp_discovery": 1.0
+          },
+          "search_telemetry_summary": {
+            "amde_v6_full": {
+              "mean_evolutionary_generations": 320.4,
+              "mean_initial_population_size": 24.0,
+              "mean_unique_evaluated": 162.4,
+              "mean_wall_time_s": 15.059,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 283,
+              "total_duplicate_proposals": 621,
+              "total_mutation_count": 1319,
+              "total_random_proposals": 478
+            },
+            "amde_v6_no_motifs": {
+              "mean_evolutionary_generations": 315.2,
+              "mean_initial_population_size": 24.0,
+              "mean_unique_evaluated": 160.2,
+              "mean_wall_time_s": 15.05,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 299,
+              "total_duplicate_proposals": 633,
+              "total_mutation_count": 1277,
+              "total_random_proposals": 478
+            },
+            "optuna_tpe_discovery": {
+              "mean_evolutionary_generations": 147.0,
+              "mean_initial_population_size": 0.0,
+              "mean_unique_evaluated": 147.0,
+              "mean_wall_time_s": 15.045,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 0,
+              "total_duplicate_proposals": 20,
+              "total_mutation_count": 0,
+              "total_random_proposals": 755
+            },
+            "random_search_discovery": {
+              "mean_evolutionary_generations": 0.0,
+              "mean_initial_population_size": 0.0,
+              "mean_unique_evaluated": 176.4,
+              "mean_wall_time_s": 15.031,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 0,
+              "total_duplicate_proposals": 3,
+              "total_mutation_count": 0,
+              "total_random_proposals": 3321
+            },
+            "regularized_evolution_discovery": {
+              "mean_evolutionary_generations": 97.2,
+              "mean_initial_population_size": 8.0,
+              "mean_unique_evaluated": 105.2,
+              "mean_wall_time_s": 15.093,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 486,
+              "total_crossover_count": 0,
+              "total_duplicate_proposals": 34,
+              "total_mutation_count": 585,
+              "total_random_proposals": 161
+            },
+            "standard_gp_discovery": {
+              "mean_evolutionary_generations": 121.6,
+              "mean_initial_population_size": 12.0,
+              "mean_unique_evaluated": 133.6,
+              "mean_wall_time_s": 15.048,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 199,
+              "total_duplicate_proposals": 80,
+              "total_mutation_count": 618,
+              "total_random_proposals": 227
+            }
+          }
+        },
+        {
+          "run_id": "official_discovery_sample_qual_v2",
+          "version_tier": "v2_current",
+          "officiality": "OFFICIAL_SANDBOXED",
+          "suite": "full_v6",
+          "budget_protocol": "sample_efficiency",
+          "hardware_track": "cpu_only",
+          "search_budget": 32,
+          "time_budget_s": 180.0,
+          "seeds": [
+            11,
+            23,
+            37,
+            53,
+            71
+          ],
+          "n_independent_units": 8,
+          "total_task_seed_observations": 40,
+          "finished_utc": "2026-12-08T11:49:14.464508+00:00",
+          "verdict": {
+            "leader": "random_search_discovery",
+            "reason": "random_search_discovery has lower mean rank than amde_v6_full, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0040, p=0.8984, n_units=8).",
+            "runner_up": "amde_v6_full",
+            "top_vs_second": {
+              "mean_diff": 0.003985,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 8,
+              "p_value": 0.898438,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "standings_overall": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1647.4,
+              "entrant_id": "random_search_discovery",
+              "failures": 0,
+              "mean_rank": 2.25,
+              "median_rank": 1.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.8214,
+              "pairwise_wlt": [
+                46,
+                10,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1637.9,
+              "entrant_id": "amde_v6_full",
+              "failures": 0,
+              "mean_rank": 2.625,
+              "median_rank": 2.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.7679,
+              "pairwise_wlt": [
+                39,
+                9,
+                8
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1638.0,
+              "entrant_id": "amde_v6_no_motifs",
+              "failures": 0,
+              "mean_rank": 2.625,
+              "median_rank": 2.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.7679,
+              "pairwise_wlt": [
+                39,
+                9,
+                8
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1509.4,
+              "entrant_id": "standard_gp_discovery",
+              "failures": 0,
+              "mean_rank": 4.375,
+              "median_rank": 4.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.5179,
+              "pairwise_wlt": [
+                29,
+                27,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1514.4,
+              "entrant_id": "amde_v6_no_egraph",
+              "failures": 0,
+              "mean_rank": 4.75,
+              "median_rank": 4.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.4643,
+              "pairwise_wlt": [
+                26,
+                30,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1426.5,
+              "entrant_id": "optuna_tpe_discovery",
+              "failures": 0,
+              "mean_rank": 5.125,
+              "median_rank": 6.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.4107,
+              "pairwise_wlt": [
+                23,
+                33,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1318.7,
+              "entrant_id": "amde_v6_no_behavioral_dedup",
+              "failures": 0,
+              "mean_rank": 7.0,
+              "median_rank": 7.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.1429,
+              "pairwise_wlt": [
+                8,
+                48,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1307.9,
+              "entrant_id": "regularized_evolution_discovery",
+              "failures": 0,
+              "mean_rank": 7.25,
+              "median_rank": 8.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.1071,
+              "pairwise_wlt": [
+                6,
+                50,
+                0
+              ],
+              "total_runs": 40
+            }
+          ],
+          "reproduction_rates": {
+            "amde_v6_full": 1.0,
+            "amde_v6_no_behavioral_dedup": 1.0,
+            "amde_v6_no_egraph": 1.0,
+            "amde_v6_no_motifs": 1.0,
+            "optuna_tpe_discovery": 1.0,
+            "random_search_discovery": 1.0,
+            "regularized_evolution_discovery": 1.0,
+            "standard_gp_discovery": 1.0
+          },
+          "search_telemetry_summary": {
+            "amde_v6_full": {
+              "mean_evolutionary_generations": 65.8,
+              "mean_initial_population_size": 6.0,
+              "mean_unique_evaluated": 32.0,
+              "mean_wall_time_s": 2.641,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 55,
+              "total_duplicate_proposals": 147,
+              "total_mutation_count": 274,
+              "total_random_proposals": 134
+            },
+            "amde_v6_no_behavioral_dedup": {
+              "mean_evolutionary_generations": 36.2,
+              "mean_initial_population_size": 6.0,
+              "mean_unique_evaluated": 32.0,
+              "mean_wall_time_s": 2.544,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 39,
+              "total_duplicate_proposals": 12,
+              "total_mutation_count": 142,
+              "total_random_proposals": 134
+            },
+            "amde_v6_no_egraph": {
+              "mean_evolutionary_generations": 65.0,
+              "mean_initial_population_size": 6.0,
+              "mean_unique_evaluated": 32.0,
+              "mean_wall_time_s": 2.592,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 54,
+              "total_duplicate_proposals": 148,
+              "total_mutation_count": 271,
+              "total_random_proposals": 134
+            },
+            "amde_v6_no_motifs": {
+              "mean_evolutionary_generations": 65.6,
+              "mean_initial_population_size": 6.0,
+              "mean_unique_evaluated": 32.0,
+              "mean_wall_time_s": 2.622,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 63,
+              "total_duplicate_proposals": 144,
+              "total_mutation_count": 265,
+              "total_random_proposals": 134
+            },
+            "optuna_tpe_discovery": {
+              "mean_evolutionary_generations": 32.0,
+              "mean_initial_population_size": 0.0,
+              "mean_unique_evaluated": 32.0,
+              "mean_wall_time_s": 3.072,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 0,
+              "total_duplicate_proposals": 16,
+              "total_mutation_count": 0,
+              "total_random_proposals": 176
+            },
+            "random_search_discovery": {
+              "mean_evolutionary_generations": 0.0,
+              "mean_initial_population_size": 0.0,
+              "mean_unique_evaluated": 32.0,
+              "mean_wall_time_s": 2.737,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 0,
+              "total_duplicate_proposals": 0,
+              "total_mutation_count": 0,
+              "total_random_proposals": 577
+            },
+            "regularized_evolution_discovery": {
+              "mean_evolutionary_generations": 24.0,
+              "mean_initial_population_size": 8.0,
+              "mean_unique_evaluated": 32.0,
+              "mean_wall_time_s": 3.309,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 80,
+              "total_crossover_count": 0,
+              "total_duplicate_proposals": 7,
+              "total_mutation_count": 158,
+              "total_random_proposals": 161
+            },
+            "standard_gp_discovery": {
+              "mean_evolutionary_generations": 24.0,
+              "mean_initial_population_size": 8.0,
+              "mean_unique_evaluated": 32.0,
+              "mean_wall_time_s": 3.156,
+              "ok_runs": 5,
+              "overrun_runs": 0,
+              "runs": 5,
+              "total_aging_eviction_count": 0,
+              "total_crossover_count": 33,
+              "total_duplicate_proposals": 16,
+              "total_mutation_count": 132,
+              "total_random_proposals": 161
+            }
+          }
+        }
+      ],
+      "v1_historical_runs": [
+        {
+          "run_id": "official_discovery_compute_qual_v1",
+          "version_tier": "v1_superseded_historical",
+          "suite": "full_v6",
+          "budget_protocol": "compute_efficiency",
+          "track_scope": "",
+          "seeds": [
+            11,
+            23,
+            37,
+            53,
+            71
+          ],
+          "n_independent_units": null,
+          "verdict": {
+            "leader": "amde_v6_full",
+            "reason": "amde_v6_full and amde_v6_no_motifs are statistically tied (rank_gap=0.0000, mean_diff=+0.0000, p=1.0000).",
+            "runner_up": "amde_v6_no_motifs",
+            "top_vs_second": {
+              "mean_diff": 0.0,
+              "method": "monte_carlo_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 40,
+              "p_value": 1.0,
+              "significance_valid": true
+            },
+            "verdict": "VERIFIED_TIE"
+          },
+          "standings_overall": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1529.2,
+              "entrant_id": "amde_v6_full",
+              "failures": 0,
+              "mean_rank": 3.0,
+              "median_rank": 3.0,
+              "n_units": 5,
+              "pairwise_win_rate": 0.6,
+              "pairwise_wlt": [
+                5,
+                0,
+                20
+              ],
+              "total_runs": 5
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1528.7,
+              "entrant_id": "amde_v6_no_motifs",
+              "failures": 0,
+              "mean_rank": 3.0,
+              "median_rank": 3.0,
+              "n_units": 5,
+              "pairwise_win_rate": 0.6,
+              "pairwise_wlt": [
+                5,
+                0,
+                20
+              ],
+              "total_runs": 5
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1530.7,
+              "entrant_id": "random_search_discovery",
+              "failures": 0,
+              "mean_rank": 3.0,
+              "median_rank": 3.0,
+              "n_units": 5,
+              "pairwise_win_rate": 0.6,
+              "pairwise_wlt": [
+                5,
+                0,
+                20
+              ],
+              "total_runs": 5
+            }
+          ]
+        },
+        {
+          "run_id": "official_discovery_sample_qual_v1",
+          "version_tier": "v1_superseded_historical",
+          "suite": "full_v6",
+          "budget_protocol": "sample_efficiency",
+          "track_scope": "",
+          "seeds": [
+            11,
+            23,
+            37,
+            53,
+            71
+          ],
+          "n_independent_units": null,
+          "verdict": {
+            "leader": "random_search_discovery",
+            "reason": "random_search_discovery has lower mean rank than amde_v6_no_egraph, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0525, p=0.0833, n_units=40).",
+            "runner_up": "amde_v6_no_egraph",
+            "top_vs_second": {
+              "mean_diff": 0.052458,
+              "method": "monte_carlo_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 40,
+              "p_value": 0.083349,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "standings_overall": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1594.7,
+              "entrant_id": "random_search_discovery",
+              "failures": 0,
+              "mean_rank": 2.9,
+              "median_rank": 3.0,
+              "n_units": 5,
+              "pairwise_win_rate": 0.7286,
+              "pairwise_wlt": [
+                19,
+                3,
+                13
+              ],
+              "total_runs": 5
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1554.8,
+              "entrant_id": "amde_v6_no_egraph",
+              "failures": 0,
+              "mean_rank": 3.5,
+              "median_rank": 4.0,
+              "n_units": 5,
+              "pairwise_win_rate": 0.6429,
+              "pairwise_wlt": [
+                15,
+                5,
+                15
+              ],
+              "total_runs": 5
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1550.4,
+              "entrant_id": "amde_v6_full",
+              "failures": 0,
+              "mean_rank": 3.7,
+              "median_rank": 4.0,
+              "n_units": 5,
+              "pairwise_win_rate": 0.6143,
+              "pairwise_wlt": [
+                14,
+                6,
+                15
+              ],
+              "total_runs": 5
+            }
+          ]
+        }
+      ]
+    },
+    "novelty": {
+      "championship": "novelty",
+      "status": "OFFICIAL_SANDBOXED_VERIFIED",
+      "verdict": "INCONCLUSIVE",
+      "verdict_detail": {
+        "leader": "baseline_adamw",
+        "reason": "baseline_adamw has lower mean rank than baseline_adam, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0010, p=0.4219, n_units=8).",
+        "runner_up": "baseline_adam",
+        "top_vs_second": {
+          "mean_diff": 0.000979,
+          "method": "exact_paired_sign_flip",
+          "n_seeds": 5,
+          "n_units": 8,
+          "p_value": 0.421875,
+          "significance_valid": true
+        },
+        "verdict": "INCONCLUSIVE"
+      },
+      "official_run_count": 3,
+      "v2_run_count": 2,
+      "v1_historical_count": 1,
+      "latest_run_id": "official_novelty_qual_v2_1",
+      "v2_runs": [
+        {
+          "run_id": "official_novelty_qual_v2_1",
+          "version_tier": "v2_1_current",
+          "officiality": "OFFICIAL_SANDBOXED",
+          "ood_suite_id": "fresh_referee_ood_v2",
+          "seeds": [
+            11,
+            23,
+            37,
+            53,
+            71
+          ],
+          "n_independent_units": 8,
+          "total_task_seed_observations": 40,
+          "finished_utc": "2026-12-08T12:34:26.693827+00:00",
+          "verdict": {
+            "leader": "baseline_adamw",
+            "reason": "baseline_adamw has lower mean rank than baseline_adam, but difference is not statistically significant at alpha=0.05 (mean_diff=+0.0010, p=0.4219, n_units=8).",
+            "runner_up": "baseline_adam",
+            "top_vs_second": {
+              "mean_diff": 0.000979,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 8,
+              "p_value": 0.421875,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "replication_evidence_summary": {
+            "deterministic_repeat_verified_count": 105,
+            "evidence_definitions": {
+              "INDEPENDENTLY_VALIDATED_NOVEL": "Requires candidate_novelty + independent_runner_verified=True + valid signed HumanReviewRecord.",
+              "deterministic_repeat_verified": "Same-process seed-0 repeat evaluation within 1e-9.",
+              "independent_process_reproduced": "Fresh clean Python subprocess starting from zero memory matched main fitness within 1e-7.",
+              "independent_replication_verified": "Strictly true ONLY when independent_runner_verified is True.",
+              "independent_runner_verified": "External non-author runner attestation verified matching structural hash and reproduced fitness.",
+              "multi_seed_reproduced": "Executed with >= 2 seeds yielding finite positive fitness across all seeds.",
+              "subprocess_reproduction_attempted": "Fresh clean Python subprocess re-evaluation was executed for this candidate."
+            },
+            "independent_process_reproduced_count": 3,
+            "independent_replication_verified_count": 0,
+            "independent_runner_verified_count": 0,
+            "independently_validated_novel_count": 0,
+            "multi_seed_reproduced_count": 105,
+            "subprocess_reproduction_attempted_count": 3,
+            "total_candidates": 105
+          },
+          "novelty_class_counts": {
+            "REDISCOVERY": 20,
+            "CANDIDATE_NOVEL": 85
+          },
+          "human_baselines_standings": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 2279.0,
+              "entrant_id": "baseline_adamw",
+              "failures": 0,
+              "mean_rank": 4.625,
+              "median_rank": 2.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.9667,
+              "pairwise_wlt": [
+                843,
+                29,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 2271.0,
+              "entrant_id": "baseline_adam",
+              "failures": 0,
+              "mean_rank": 5.0,
+              "median_rank": 2.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.9633,
+              "pairwise_wlt": [
+                840,
+                32,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1602.2,
+              "entrant_id": "baseline_lion",
+              "failures": 0,
+              "mean_rank": 39.375,
+              "median_rank": 45.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.6479,
+              "pairwise_wlt": [
+                565,
+                307,
+                0
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1492.7,
+              "entrant_id": "baseline_sgd",
+              "failures": 0,
+              "mean_rank": 59.3125,
+              "median_rank": 53.0,
+              "n_units": 8,
+              "pairwise_win_rate": 0.465,
+              "pairwise_wlt": [
+                399,
+                460,
+                13
+              ],
+              "total_runs": 40
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1175.5,
+              "entrant_id": "baseline_momentum",
+              "failures": 0,
+              "mean_rank": 69.875,
+              "median_rank": 85.5,
+              "n_units": 8,
+              "pairwise_win_rate": 0.3681,
+              "pairwise_wlt": [
+                321,
+                551,
+                0
+              ],
+              "total_runs": 40
+            }
+          ],
+          "top_candidates": [
+            {
+              "algorithm_id": "amde_v6_no_egraph_seed23_3306b57868",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.676853,
+              "reused_discovery_sealed_ood_mean": 0.818785,
+              "generalization_gap": 0.141932,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 0.405208
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": true,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "random_search_discovery_seed37_131a5cd18a",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.671711,
+              "reused_discovery_sealed_ood_mean": 0.778419,
+              "generalization_gap": 0.106708,
+              "nearest_match": {
+                "reference_id": "decoupled_sign_wd_ref",
+                "combined_similarity": 0.414487
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": true,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_no_motifs_seed23_c39259eef4",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.671661,
+              "reused_discovery_sealed_ood_mean": 0.826263,
+              "generalization_gap": 0.154602,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 0.314471
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": true,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_no_egraph_seed53_3afde32156",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.669312,
+              "reused_discovery_sealed_ood_mean": 0.629785,
+              "generalization_gap": -0.039527,
+              "nearest_match": {
+                "reference_id": "sophia_diagonal_clip_ref",
+                "combined_similarity": 0.301206
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "standard_gp_discovery_seed23_2f49b4ec6d",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.669092,
+              "reused_discovery_sealed_ood_mean": 0.724512,
+              "generalization_gap": 0.05542,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 0.379035
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "standard_gp_discovery_seed23_adaaabd712",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.669092,
+              "reused_discovery_sealed_ood_mean": 0.724512,
+              "generalization_gap": 0.05542,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 0.383619
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "standard_gp_discovery_seed23_726e81d46e",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.668669,
+              "reused_discovery_sealed_ood_mean": 0.722677,
+              "generalization_gap": 0.054008,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 0.326274
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_no_egraph_seed23_86c22ec7a8",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.667088,
+              "reused_discovery_sealed_ood_mean": 0.827495,
+              "generalization_gap": 0.160407,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 0.349618
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_no_behavioral_dedup_seed23_2f023353f2",
+              "novelty_class": "CANDIDATE_NOVEL",
+              "fresh_referee_ood_mean": 0.660313,
+              "reused_discovery_sealed_ood_mean": 0.828446,
+              "generalization_gap": 0.168133,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 0.371329
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_full_seed37_ea7e19a061",
+              "novelty_class": "REDISCOVERY",
+              "fresh_referee_ood_mean": 0.659791,
+              "reused_discovery_sealed_ood_mean": 0.822006,
+              "generalization_gap": 0.162215,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 1.0
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_full_seed11_53a0ae4b50",
+              "novelty_class": "REDISCOVERY",
+              "fresh_referee_ood_mean": 0.659772,
+              "reused_discovery_sealed_ood_mean": 0.821393,
+              "generalization_gap": 0.161621,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 1.0
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_full_seed53_0b05ae57f9",
+              "novelty_class": "REDISCOVERY",
+              "fresh_referee_ood_mean": 0.659772,
+              "reused_discovery_sealed_ood_mean": 0.821393,
+              "generalization_gap": 0.161621,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 1.0
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_no_behavioral_dedup_seed11_1b2bf1f55a",
+              "novelty_class": "REDISCOVERY",
+              "fresh_referee_ood_mean": 0.659772,
+              "reused_discovery_sealed_ood_mean": 0.821393,
+              "generalization_gap": 0.161621,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 1.0
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_no_behavioral_dedup_seed11_6ed30cd94f",
+              "novelty_class": "REDISCOVERY",
+              "fresh_referee_ood_mean": 0.659772,
+              "reused_discovery_sealed_ood_mean": 0.821393,
+              "generalization_gap": 0.161621,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 1.0
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            },
+            {
+              "algorithm_id": "amde_v6_no_behavioral_dedup_seed11_a8bb5a41ad",
+              "novelty_class": "REDISCOVERY",
+              "fresh_referee_ood_mean": 0.659772,
+              "reused_discovery_sealed_ood_mean": 0.821393,
+              "generalization_gap": 0.161621,
+              "nearest_match": {
+                "reference_id": "sign_sgd",
+                "combined_similarity": 1.0
+              },
+              "replication_statuses": {
+                "DETERMINISTIC_REPEAT_VERIFIED": true,
+                "MULTI_SEED_REPRODUCED": true,
+                "INDEPENDENT_PROCESS_REPRODUCED": false,
+                "INDEPENDENT_RUNNER_REPRODUCED": false
+              },
+              "independent_replication_verified": false
+            }
+          ]
+        }
+      ],
+      "v2_superseded_runs": [
+        {
+          "run_id": "official_novelty_qual_v2",
+          "version_tier": "v2_current",
+          "note": "Superseded by official_novelty_qual_v2_1 erratum (corrected independent_replication_verified semantics)."
+        }
+      ],
+      "v1_historical_runs": [
+        {
+          "run_id": "official_novelty_qual_v1",
+          "version_tier": "v1_superseded_historical",
+          "suite": "full_v6",
+          "budget_protocol": "evaluation_budget",
+          "track_scope": "",
+          "seeds": [
+            11,
+            23,
+            37,
+            53,
+            71
+          ],
+          "n_independent_units": null,
+          "verdict": {
+            "leader": "baseline_adam",
+            "reason": "baseline_adam has lower mean rank than amde_v6_full_seed11_53a0ae4b50, but difference is not statistically significant at alpha=0.05 (mean_diff=-0.0179, p=0.4839, n_units=12).",
+            "runner_up": "amde_v6_full_seed11_53a0ae4b50",
+            "top_vs_second": {
+              "mean_diff": -0.017879,
+              "method": "exact_paired_sign_flip",
+              "n_seeds": 5,
+              "n_units": 12,
+              "p_value": 0.483887,
+              "significance_valid": true
+            },
+            "verdict": "INCONCLUSIVE"
+          },
+          "standings_overall": [
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1947.0,
+              "entrant_id": "baseline_adam",
+              "failures": 0,
+              "mean_rank": 11.0833,
+              "median_rank": 2.0,
+              "n_units": 12,
+              "pairwise_win_rate": 0.8424,
+              "pairwise_wlt": [
+                647,
+                121,
+                0
+              ],
+              "total_runs": 12
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1848.2,
+              "entrant_id": "amde_v6_full_seed11_53a0ae4b50",
+              "failures": 0,
+              "mean_rank": 11.375,
+              "median_rank": 8.75,
+              "n_units": 12,
+              "pairwise_win_rate": 0.8379,
+              "pairwise_wlt": [
+                598,
+                79,
+                91
+              ],
+              "total_runs": 12
+            },
+            {
+              "completion_rate": 1.0,
+              "elo_secondary": 1836.5,
+              "entrant_id": "amde_v6_full_seed53_0b05ae57f9",
+              "failures": 0,
+              "mean_rank": 11.375,
+              "median_rank": 8.75,
+              "n_units": 12,
+              "pairwise_win_rate": 0.8379,
+              "pairwise_wlt": [
+                598,
+                79,
+                91
+              ],
+              "total_runs": 12
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unofficial_community_runs": {
+    "automl": [
+      {
+        "run_id": "smoke_automl_v1",
+        "officiality": "SMOKE_NON_OFFICIAL",
+        "suite": "smoke",
+        "track_scope": "all",
+        "seeds": [
+          11,
+          23
+        ],
+        "standings_overall": [
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1580.7,
+            "entrant_id": "mlp_sklearn_model",
+            "failures": 0,
+            "mean_rank": 2.7,
+            "median_rank": 2.5,
+            "n_units": 5,
+            "pairwise_win_rate": 0.7571,
+            "pairwise_wlt": [
+              26,
+              8,
+              1
+            ],
+            "total_runs": 10
+          }
+        ]
+      }
+    ],
+    "discovery": [
+      {
+        "run_id": "smoke_discovery_v1",
+        "officiality": "SMOKE_NON_OFFICIAL",
+        "suite": "smoke",
+        "track_scope": "",
+        "seeds": [
+          11,
+          23
+        ],
+        "standings_overall": [
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1514.0,
+            "entrant_id": "amde_v6_full",
+            "failures": 0,
+            "mean_rank": 3.0,
+            "median_rank": 3.0,
+            "n_units": 2,
+            "pairwise_win_rate": 0.6,
+            "pairwise_wlt": [
+              2,
+              0,
+              8
+            ],
+            "total_runs": 2
+          }
+        ]
+      }
+    ],
+    "novelty": [
+      {
+        "run_id": "smoke_novelty_v1",
+        "officiality": "SMOKE_NON_OFFICIAL",
+        "suite": "smoke",
+        "track_scope": "",
+        "seeds": [
+          11
+        ],
+        "standings_overall": [
+          {
+            "completion_rate": 1.0,
+            "elo_secondary": 1583.9,
+            "entrant_id": "baseline_adam",
+            "failures": 0,
+            "mean_rank": 2.75,
+            "median_rank": 2.5,
+            "n_units": 4,
+            "pairwise_win_rate": 0.75,
+            "pairwise_wlt": [
+              19,
+              5,
+              4
+            ],
+            "total_runs": 4
+          }
+        ]
+      }
+    ]
+  },
+  "entrants_summary": {
+    "total": 31,
+    "counts_by_status": {
+      "VERIFIED_LOCAL": 15,
+      "INCOMPATIBLE": 2,
+      "NOT_INSTALLED": 12,
+      "PAPER_REFERENCE_ONLY": 2
+    },
+    "entrants": [
+      {
+        "entrant_id": "amde_v5_classifier",
+        "category": "complete_automl_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "6.0.0b1"
+      },
+      {
+        "entrant_id": "flaml_automl",
+        "category": "complete_automl_system",
+        "status": "INCOMPATIBLE",
+        "installed_version": "2.8.0"
+      },
+      {
+        "entrant_id": "autogluon_tabular",
+        "category": "complete_automl_system",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "auto_sklearn",
+        "category": "complete_automl_system",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "h2o_automl",
+        "category": "complete_automl_system",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "tpot_automl",
+        "category": "complete_automl_system",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "lightgbm_model",
+        "category": "model_only",
+        "status": "INCOMPATIBLE",
+        "installed_version": "4.7.0"
+      },
+      {
+        "entrant_id": "xgboost_model",
+        "category": "model_only",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "2.1.4"
+      },
+      {
+        "entrant_id": "catboost_model",
+        "category": "model_only",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "1.2.10"
+      },
+      {
+        "entrant_id": "random_forest_model",
+        "category": "model_only",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "1.9.1"
+      },
+      {
+        "entrant_id": "extra_trees_model",
+        "category": "model_only",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "1.9.1"
+      },
+      {
+        "entrant_id": "hist_gbdt_model",
+        "category": "model_only",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "1.9.1"
+      },
+      {
+        "entrant_id": "mlp_sklearn_model",
+        "category": "model_only",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "1.9.1"
+      },
+      {
+        "entrant_id": "tabm_model",
+        "category": "model_only",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "realmlp_pytabkit",
+        "category": "model_only",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "tabpfn_fm",
+        "category": "tabular_foundation_model",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "tabicl_fm",
+        "category": "tabular_foundation_model",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "amde_v6_full",
+        "category": "discovery_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "6.0.0b1"
+      },
+      {
+        "entrant_id": "amde_v6_no_motifs",
+        "category": "discovery_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "6.0.0b1"
+      },
+      {
+        "entrant_id": "amde_v6_no_egraph",
+        "category": "discovery_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "6.0.0b1"
+      },
+      {
+        "entrant_id": "amde_v6_no_behavioral_dedup",
+        "category": "discovery_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "6.0.0b1"
+      },
+      {
+        "entrant_id": "random_search_discovery",
+        "category": "discovery_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "6.0.0b1"
+      },
+      {
+        "entrant_id": "standard_gp_discovery",
+        "category": "discovery_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "6.0.0b1"
+      },
+      {
+        "entrant_id": "regularized_evolution_discovery",
+        "category": "discovery_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "6.0.0b1"
+      },
+      {
+        "entrant_id": "optuna_tpe_discovery",
+        "category": "discovery_system",
+        "status": "VERIFIED_LOCAL",
+        "installed_version": "5.0.0"
+      },
+      {
+        "entrant_id": "openevolve",
+        "category": "discovery_system",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "shinkaevolve",
+        "category": "discovery_system",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "codeevolve",
+        "category": "discovery_system",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "eoh",
+        "category": "discovery_system",
+        "status": "NOT_INSTALLED",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "funsearch",
+        "category": "discovery_system",
+        "status": "PAPER_REFERENCE_ONLY",
+        "installed_version": null
+      },
+      {
+        "entrant_id": "alphaevolve_ref",
+        "category": "discovery_system",
+        "status": "PAPER_REFERENCE_ONLY",
+        "installed_version": null
+      }
+    ]
+  }
+}

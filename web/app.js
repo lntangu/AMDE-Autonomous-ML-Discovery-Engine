@@ -263,6 +263,16 @@
     const smokeBody = document.getElementById("arena-smoke-tbody");
     const entEl = document.getElementById("arena-entrants-summary");
 
+    const provMeta = document.getElementById("arena-provenance-meta");
+    if (provMeta && lb.source_provenance) {
+      const sp = lb.source_provenance;
+      const bCount = Array.isArray(sp.official_bundles) ? sp.official_bundles.length : 0;
+      const shaPrefix = String(sp.arena_leaderboard_sha256 || "").slice(0, 12);
+      provMeta.textContent =
+        "Derived display bundle (SHA-256 of arena_leaderboard.json: " + shaPrefix +
+        "... · " + bCount + " verified official bundles).";
+    }
+
     if (statusEl) {
       const audit = lb.verification_audit || {};
       statusEl.textContent =
@@ -435,20 +445,40 @@
     }
 
     const novBody = document.getElementById("arena-official-novelty-tbody");
+    const novSummary = document.getElementById("arena-novelty-summary");
     const novSec = lb.official_championships && lb.official_championships.novelty;
     const novV2 = (novSec && Array.isArray(novSec.v2_runs) && novSec.v2_runs) || [];
     const novRun = novV2.length
       ? novV2[0]
       : (novSec && Array.isArray(novSec.official_runs) && novSec.official_runs.length ? novSec.official_runs[0] : null);
+    if (novSummary && novRun) {
+      const cc = novRun.novelty_class_counts || {};
+      const ev = novRun.replication_evidence_summary || {};
+      const hb = Array.isArray(novRun.human_baselines_standings) ? novRun.human_baselines_standings : [];
+      const topHb = hb.length ? (hb[0].entrant_id + " rank=" + hb[0].mean_rank) : "baseline_adamw #1";
+      novSummary.textContent =
+        "Novelty V2.1 (105 candidates): " +
+        (cc.REDISCOVERY || 0) + " REDISCOVERY · " +
+        (cc.CANDIDATE_NOVEL || 0) + " CANDIDATE_NOVEL · " +
+        (ev.independently_validated_novel_count || 0) + " INDEPENDENTLY_VALIDATED_NOVEL · " +
+        "Process repro: " + (ev.independent_process_reproduced_count || 0) + "/105 · " +
+        "External runner verified: " + (ev.independent_runner_verified_count || 0) + "/105 · " +
+        "Human baseline leader: " + topHb + ".";
+    }
     if (novBody) {
       novBody.replaceChildren();
-      const assessments = (novRun && novRun.novelty_assessments) || {};
-      const entries = Object.keys(assessments).map(function (cid) {
-        return assessments[cid];
-      }).sort(function (a, b) {
-        return Number((b.fresh_referee_ood_mean !== undefined ? b.fresh_referee_ood_mean : b.mean_ood_score) || 0) -
-          Number((a.fresh_referee_ood_mean !== undefined ? a.fresh_referee_ood_mean : a.mean_ood_score) || 0);
-      }).slice(0, 12);
+      let entries = [];
+      if (novRun && Array.isArray(novRun.top_candidates)) {
+        entries = novRun.top_candidates.slice(0, 12);
+      } else {
+        const assessments = (novRun && novRun.novelty_assessments) || {};
+        entries = Object.keys(assessments).map(function (cid) {
+          return assessments[cid];
+        }).sort(function (a, b) {
+          return Number((b.fresh_referee_ood_mean !== undefined ? b.fresh_referee_ood_mean : b.mean_ood_score) || 0) -
+            Number((a.fresh_referee_ood_mean !== undefined ? a.fresh_referee_ood_mean : a.mean_ood_score) || 0);
+        }).slice(0, 12);
+      }
       entries.forEach(function (info) {
         const nm = info.nearest_match || {};
         const rep = info.replication_statuses || {};
@@ -546,7 +576,16 @@
       }
     }
 
-    if (entEl && Array.isArray(lb.entrants_inventory)) {
+    if (entEl && lb.entrants_summary) {
+      const es = lb.entrants_summary;
+      const counts = es.counts_by_status || {};
+      const summaryParts = Object.keys(counts).sort().map(function (k) {
+        return k + ": " + counts[k];
+      });
+      entEl.textContent =
+        "Total registered entrants: " + es.total +
+        " (" + summaryParts.join(" · ") + "). Run `amde-arena entrants list --json` for host-specific details.";
+    } else if (entEl && Array.isArray(lb.entrants_inventory)) {
       const counts = {};
       lb.entrants_inventory.forEach(function (e) {
         const st = e.status || "UNKNOWN";
@@ -574,7 +613,7 @@
       }
     });
 
-  fetch("./data/arena_leaderboard.json")
+  fetch("./data/arena_display.json")
     .then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
@@ -583,7 +622,7 @@
     .catch(function (err) {
       const arenaEl = document.getElementById("arena-status");
       if (arenaEl) {
-        arenaEl.textContent = "Failed to load Championship Arena JSON (" + err.message + ").";
+        arenaEl.textContent = "Failed to load Championship Arena display JSON (" + err.message + ").";
       }
     });
 
@@ -672,13 +711,23 @@
     const paretoBody = document.getElementById("demo-pareto-tbody");
     if (paretoBody) {
       paretoBody.replaceChildren();
-      const pRows = tRun.pareto_frontier_preview || [];
+      const rawPareto = Array.isArray(tRun.pareto_frontier_preview) ? tRun.pareto_frontier_preview : [];
+      const pRows = rawPareto.filter(function (p) {
+        if (!p || typeof p !== "object") return false;
+        const fam = String(p.family || "").trim().toLowerCase();
+        const vs = Number(p.val_score);
+        const lat = Number(p.latency_ms);
+        const mem = Number(p.memory_mb);
+        return Boolean(fam) && fam !== "unknown" && fam !== "none" &&
+          Number.isFinite(vs) && Number.isFinite(lat) && Number.isFinite(mem) &&
+          lat > 0 && mem > 0;
+      });
       if (!pRows.length) {
         const tr = document.createElement("tr");
         const td = document.createElement("td");
         td.colSpan = 4;
         td.className = "muted";
-        td.textContent = "No Pareto frontier candidates available.";
+        td.textContent = "No validated Pareto frontier measurements available for this run.";
         tr.appendChild(td);
         paretoBody.appendChild(tr);
       } else {
@@ -686,9 +735,9 @@
           paretoBody.appendChild(
             makeRow([
               p.family,
-              Number(p.val_score || 0).toFixed(4),
-              Number(p.latency_ms || 0).toFixed(2),
-              Number(p.memory_mb || 0).toFixed(1)
+              Number(p.val_score).toFixed(4),
+              Number(p.latency_ms).toFixed(2),
+              Number(p.memory_mb).toFixed(1)
             ])
           );
         });

@@ -251,7 +251,283 @@ def export_all() -> Path:
     _write_png_icon(WEB / "icons" / "icon-192.png", 192)
     _write_png_icon(WEB / "icons" / "icon-512.png", 512)
     print(f"Exported {out_path} ({out_path.stat().st_size} bytes, sha256={hashlib.sha256(out_path.read_bytes()).hexdigest()[:12]})")
+    export_arena_display()
     return out_path
+
+
+def _compact_v1_run(run: dict[str, Any]) -> dict[str, Any]:
+    standings = run.get("standings_overall") or []
+    return {
+        "run_id": run.get("run_id"),
+        "version_tier": run.get("version_tier", "v1_superseded_historical"),
+        "suite": run.get("suite"),
+        "budget_protocol": run.get("budget_protocol"),
+        "track_scope": run.get("track_scope"),
+        "seeds": run.get("seeds") or [],
+        "n_independent_units": run.get("n_independent_units"),
+        "verdict": run.get("verdict") or {},
+        "standings_overall": standings[:3],
+    }
+
+
+def _collect_official_bundle_provenance() -> list[dict[str, str]]:
+    official_root = ROOT / "results" / "arena" / "official"
+    bundles: list[dict[str, str]] = []
+    if not official_root.is_dir():
+        return bundles
+    for d in sorted(official_root.iterdir()):
+        manifest_path = d / "manifest.json"
+        if not d.is_dir() or not manifest_path.is_file():
+            continue
+        raw = manifest_path.read_bytes()
+        mdata = json.loads(raw.decode("utf-8"))
+        bundles.append(
+            {
+                "run_id": str(mdata.get("run_id") or d.name),
+                "championship": str(mdata.get("championship") or ""),
+                "officiality": str(mdata.get("officiality") or ""),
+                "result_hash": str(mdata.get("result_hash") or ""),
+                "manifest_sha256": hashlib.sha256(raw).hexdigest(),
+            }
+        )
+    return bundles
+
+
+def export_arena_display(
+    source_path: Path | None = None,
+    out_path: Path | None = None,
+) -> Path:
+    """Create compact browser-safe Arena display JSON derived from arena_leaderboard.json."""
+    src = source_path or (WEB / "data" / "arena_leaderboard.json")
+    dst = out_path or (WEB / "data" / "arena_display.json")
+    raw_bytes = src.read_bytes()
+    lb = json.loads(raw_bytes.decode("utf-8"))
+
+    official_src = lb.get("official_championships") or {}
+
+    # 1. AutoML Championship (strictly category-separated)
+    auto_src = official_src.get("automl") or {}
+    auto_v2 = []
+    for run in auto_src.get("v2_runs") or []:
+        by_scope = {}
+        for scope_name, scope_val in (run.get("by_track_scope") or {}).items():
+            cats_compact = {}
+            for cat_name, cat_val in (scope_val.get("by_category") or {}).items():
+                cats_compact[cat_name] = {"ranking": cat_val.get("ranking") or []}
+            by_scope[scope_name] = {"by_category": cats_compact}
+        auto_v2.append(
+            {
+                "run_id": run.get("run_id"),
+                "version_tier": run.get("version_tier"),
+                "officiality": run.get("officiality"),
+                "suite": run.get("suite"),
+                "budget_protocol": run.get("budget_protocol"),
+                "hardware_track": run.get("hardware_track"),
+                "time_budget_s": run.get("time_budget_s"),
+                "max_evals": run.get("max_evals"),
+                "seeds": run.get("seeds") or [],
+                "n_seeds": run.get("n_seeds"),
+                "finished_utc": run.get("finished_utc"),
+                "category_separated": bool(run.get("category_separated", True)),
+                "verdict": run.get("verdict") or {},
+                "verdicts_by_category": run.get("verdicts_by_category") or {},
+                "verdicts_by_scope": run.get("verdicts_by_scope") or {},
+                "by_track_scope": by_scope,
+                "failure_summary": run.get("failure_summary") or {},
+            }
+        )
+
+    # 2. Discovery Championship (sample & compute budget divisions)
+    disc_src = official_src.get("discovery") or {}
+    disc_v2 = []
+    for run in disc_src.get("v2_runs") or []:
+        disc_v2.append(
+            {
+                "run_id": run.get("run_id"),
+                "version_tier": run.get("version_tier"),
+                "officiality": run.get("officiality"),
+                "suite": run.get("suite"),
+                "budget_protocol": run.get("budget_protocol"),
+                "hardware_track": run.get("hardware_track"),
+                "search_budget": run.get("search_budget"),
+                "time_budget_s": run.get("time_budget_s"),
+                "seeds": run.get("seeds") or [],
+                "n_independent_units": run.get("n_independent_units"),
+                "total_task_seed_observations": run.get("total_task_seed_observations"),
+                "finished_utc": run.get("finished_utc"),
+                "verdict": run.get("verdict") or {},
+                "standings_overall": run.get("standings_overall") or [],
+                "reproduction_rates": run.get("reproduction_rates") or {},
+                "search_telemetry_summary": run.get("search_telemetry_summary") or {},
+            }
+        )
+
+    # 3. Novelty & Generalization (keep V2.1 erratum authoritative, preserve V2 erratum note + V1 archive)
+    nov_src = official_src.get("novelty") or {}
+    nov_v2_runs = []
+    nov_v2_superseded = []
+    for run in nov_src.get("v2_runs") or []:
+        if run.get("run_id") == "official_novelty_qual_v2_1" or run.get("version_tier") == "v2_1_current":
+            assessments = run.get("novelty_assessments") or {}
+            class_counts: dict[str, int] = {}
+            ranked_items = []
+            for cid, info in assessments.items():
+                ncls = str(info.get("novelty_class") or "UNKNOWN")
+                class_counts[ncls] = class_counts.get(ncls, 0) + 1
+                nm = info.get("nearest_match") or {}
+                rep = info.get("replication_statuses") or {}
+                ranked_items.append(
+                    {
+                        "algorithm_id": info.get("algorithm_id") or cid,
+                        "novelty_class": ncls,
+                        "fresh_referee_ood_mean": info.get("fresh_referee_ood_mean"),
+                        "reused_discovery_sealed_ood_mean": info.get("reused_discovery_sealed_ood_mean"),
+                        "generalization_gap": info.get("generalization_gap"),
+                        "nearest_match": {
+                            "reference_id": nm.get("reference_id"),
+                            "combined_similarity": nm.get("combined_similarity"),
+                        },
+                        "replication_statuses": {
+                            "DETERMINISTIC_REPEAT_VERIFIED": bool(rep.get("DETERMINISTIC_REPEAT_VERIFIED")),
+                            "MULTI_SEED_REPRODUCED": bool(rep.get("MULTI_SEED_REPRODUCED")),
+                            "INDEPENDENT_PROCESS_REPRODUCED": bool(rep.get("INDEPENDENT_PROCESS_REPRODUCED")),
+                            "INDEPENDENT_RUNNER_REPRODUCED": bool(rep.get("INDEPENDENT_RUNNER_REPRODUCED")),
+                        },
+                        "independent_replication_verified": bool(info.get("independent_replication_verified")),
+                    }
+                )
+            ranked_items.sort(
+                key=lambda x: float(x.get("fresh_referee_ood_mean") or 0.0),
+                reverse=True,
+            )
+            human_baselines = [
+                row
+                for row in (run.get("standings_overall") or [])
+                if str(row.get("entrant_id") or "").startswith("baseline_")
+            ]
+            nov_v2_runs.append(
+                {
+                    "run_id": run.get("run_id"),
+                    "version_tier": run.get("version_tier"),
+                    "officiality": run.get("officiality"),
+                    "ood_suite_id": run.get("ood_suite_id"),
+                    "seeds": run.get("seeds") or [],
+                    "n_independent_units": run.get("n_independent_units"),
+                    "total_task_seed_observations": run.get("total_task_seed_observations"),
+                    "finished_utc": run.get("finished_utc"),
+                    "verdict": run.get("verdict") or {},
+                    "replication_evidence_summary": run.get("replication_evidence_summary") or {},
+                    "novelty_class_counts": class_counts,
+                    "human_baselines_standings": human_baselines,
+                    "top_candidates": ranked_items[:15],
+                }
+            )
+        else:
+            nov_v2_superseded.append(
+                {
+                    "run_id": run.get("run_id"),
+                    "version_tier": run.get("version_tier"),
+                    "note": "Superseded by official_novelty_qual_v2_1 erratum (corrected independent_replication_verified semantics).",
+                }
+            )
+
+    unofficial_compact = {}
+    for champ, runs in (lb.get("unofficial_community_runs") or {}).items():
+        unofficial_compact[champ] = [
+            {
+                "run_id": r.get("run_id"),
+                "officiality": r.get("officiality"),
+                "suite": r.get("suite"),
+                "track_scope": r.get("track_scope"),
+                "seeds": r.get("seeds") or [],
+                "standings_overall": (r.get("standings_overall") or [])[:1],
+            }
+            for r in (runs or [])
+        ]
+
+    entrants = lb.get("entrants_inventory") or []
+    counts_by_status: dict[str, int] = {}
+    for ent in entrants:
+        st = str(ent.get("status") or "UNKNOWN")
+        counts_by_status[st] = counts_by_status.get(st, 0) + 1
+
+    display_payload = {
+        "schema": "amde-arena-display-v1",
+        "version": "6.0.0",
+        "protocol_version": lb.get("protocol_version", "1.0.0"),
+        "generated_utc": lb.get("generated_utc"),
+        "official_notice": lb.get("official_notice"),
+        "verification_audit": lb.get("verification_audit") or {},
+        "source_provenance": {
+            "arena_leaderboard_path": "web/data/arena_leaderboard.json",
+            "arena_leaderboard_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+            "arena_leaderboard_bytes": len(raw_bytes),
+            "official_bundles": _collect_official_bundle_provenance(),
+            "verify_command": "amde-arena verify --run-dir results/arena/official/official_automl_qual_v2 --json",
+        },
+        "official_championships": {
+            "automl": {
+                "championship": "automl",
+                "status": auto_src.get("status"),
+                "verdict": auto_src.get("verdict"),
+                "verdict_detail": auto_src.get("verdict_detail") or {},
+                "verdicts_by_category": auto_src.get("verdicts_by_category") or {},
+                "official_run_count": auto_src.get("official_run_count", 0),
+                "v2_run_count": auto_src.get("v2_run_count", 0),
+                "v1_historical_count": auto_src.get("v1_historical_count", 0),
+                "latest_run_id": auto_src.get("latest_run_id"),
+                "category_separated": bool(auto_src.get("category_separated", True)),
+                "v2_runs": auto_v2,
+                "v1_historical_runs": [_compact_v1_run(r) for r in (auto_src.get("v1_historical_runs") or [])],
+            },
+            "discovery": {
+                "championship": "discovery",
+                "status": disc_src.get("status"),
+                "verdict": disc_src.get("verdict"),
+                "verdict_detail": disc_src.get("verdict_detail") or {},
+                "official_run_count": disc_src.get("official_run_count", 0),
+                "v2_run_count": disc_src.get("v2_run_count", 0),
+                "v1_historical_count": disc_src.get("v1_historical_count", 0),
+                "latest_run_id": disc_src.get("latest_run_id"),
+                "v2_runs": disc_v2,
+                "v1_historical_runs": [_compact_v1_run(r) for r in (disc_src.get("v1_historical_runs") or [])],
+            },
+            "novelty": {
+                "championship": "novelty",
+                "status": nov_src.get("status"),
+                "verdict": nov_src.get("verdict"),
+                "verdict_detail": nov_src.get("verdict_detail") or {},
+                "official_run_count": nov_src.get("official_run_count", 0),
+                "v2_run_count": nov_src.get("v2_run_count", 0),
+                "v1_historical_count": nov_src.get("v1_historical_count", 0),
+                "latest_run_id": nov_src.get("latest_run_id"),
+                "v2_runs": nov_v2_runs,
+                "v2_superseded_runs": nov_v2_superseded,
+                "v1_historical_runs": [_compact_v1_run(r) for r in (nov_src.get("v1_historical_runs") or [])],
+            },
+        },
+        "unofficial_community_runs": unofficial_compact,
+        "entrants_summary": {
+            "total": len(entrants),
+            "counts_by_status": counts_by_status,
+            "entrants": [
+                {
+                    "entrant_id": ent.get("entrant_id"),
+                    "category": ent.get("category"),
+                    "status": ent.get("status"),
+                    "installed_version": ent.get("installed_version"),
+                }
+                for ent in entrants
+            ],
+        },
+    }
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    clean = _sanitize_rfc8259(display_payload)
+    dst.write_text(json.dumps(clean, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    digest = hashlib.sha256(dst.read_bytes()).hexdigest()[:12]
+    print(f"Exported {dst} ({dst.stat().st_size} bytes, sha256={digest})")
+    return dst
 
 
 if __name__ == "__main__":

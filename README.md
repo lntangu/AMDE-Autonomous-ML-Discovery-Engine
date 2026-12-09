@@ -1,24 +1,26 @@
 # AMDE — Reproducible Tabular AutoML & Auditable Method Discovery
 
 [![CI Matrix](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml/badge.svg?branch=release-amde-automl)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/badge/pypi-amde--automl-blue.svg)](https://pypi.org/project/amde-automl/)
+[![Release v6.0.0](https://img.shields.io/badge/release-v6.0.0%20Stable-10b981.svg)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v6.0.0)
+[![PyPI](https://img.shields.io/badge/pypi-amde--automl%206.0.0-blue.svg)](https://pypi.org/project/amde-automl/)
 [![Python Versions](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue.svg)](pyproject.toml)
 [![Platforms](https://img.shields.io/badge/platforms-Ubuntu%20%7C%20Windows-lightgrey.svg)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**AMDE (`amde-automl`)** is an open-source, MIT-licensed Python toolkit for **reproducible tabular AutoML**, **experimental symbolic optimizer discovery**, and **category-separated AutoML benchmarking**. It runs on standard CPUs (Linux & Windows, Python 3.10–3.14), requires zero external API keys, and logs every search evaluation into a SHA-256 hash-chained SQLite ledger.
+**AMDE (`amde-automl==6.0.0`)** is an open-source, MIT-licensed Python toolkit for **reproducible tabular AutoML** (`AMDEClassifier`, Production track), **symbolic optimizer discovery** (`amde.v6`, Experimental research track), and **category-separated AutoML benchmarking** (`amde-arena`). It runs on standard CPUs (Linux & Windows, Python 3.10–3.14), requires zero external API keys, and logs every search evaluation into a SHA-256 hash-chained SQLite ledger.
 
+- **Public Web Portal (Cloudflare Pages PWA):** [amde-autonomous-ml-discovery-engine.pages.dev](https://amde-autonomous-ml-discovery-engine.pages.dev/) · [`web/README.md`](web/README.md)
+- **GitHub Release & PyPI:** [Release `v6.0.0`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v6.0.0) · [PyPI `amde-automl`](https://pypi.org/project/amde-automl/)
 - **5-Minute Quickstart:** [`examples/quickstart.py`](examples/quickstart.py) · [Getting Started (EN)](docs/GETTING_STARTED.md) · [Hướng dẫn Tiếng Việt](docs/GETTING_STARTED_VI.md)
-- **Web Portal & Saved Demo Explorer:** [`web/README.md`](web/README.md) · [Documentation Index](docs/USER_GUIDE.md)
 - **Honest Benchmarks & Arena Results:** [Benchmark Transparency Audit](docs/launch/BENCHMARK_TRANSPARENCY.md) · [Arena V2/V2.1 Results](docs/championship/RESULTS_INTERPRETATION.md)
-- **Install & Troubleshooting:** [Installation Guide](docs/INSTALLATION.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md)
+- **Install & Troubleshooting:** [Installation Guide](docs/INSTALLATION.md) · [Documentation Index](docs/USER_GUIDE.md) · [FAQ](docs/FAQ.md) · [Contributing](CONTRIBUTING.md)
 
 ---
 
 ## 30-Second Quickstart
 
 ```bash
-pip install amde-automl
+pip install amde-automl==6.0.0
 # Or install directly from this repository for latest development features:
 git clone https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git
 cd AMDE-Autonomous-ML-Discovery-Engine && pip install -e ".[dev]"
