@@ -1,6 +1,6 @@
 # AMDE v6 Research Vision
 
-**Target Version:** `6.0.0b1` (Public Beta)  
+**Current Package Release:** `6.0.0` Stable (experimental `amde.v6` track; originally introduced in `6.0.0b1`)
 **Focus:** Sample-efficient symbolic optimization discovery without mandatory cloud LLM or GPU lock-in.
 
 ## Core Thesis

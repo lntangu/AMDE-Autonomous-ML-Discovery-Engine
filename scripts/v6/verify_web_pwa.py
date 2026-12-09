@@ -1,8 +1,9 @@
-"""Verify the static AMDE v6 Public Beta PWA bundle over local HTTP."""
+"""Verify the static AMDE v6.0.0 PWA bundle over local HTTP."""
 
 from __future__ import annotations
 
 import functools
+import hashlib
 import http.server
 import json
 import re
@@ -48,6 +49,7 @@ def main() -> int:
                 "/assets/architecture.svg",
                 "/assets/og-card.png",
                 "/data/research_results.json",
+                "/data/arena_display.json",
                 "/data/arena_leaderboard.json",
                 "/data/demo_runs.json",
             ]
@@ -61,6 +63,8 @@ def main() -> int:
             html = fetched["/index.html"].decode("utf-8")
             html_404 = fetched["/404.html"].decode("utf-8")
             css = fetched["/styles.css"].decode("utf-8")
+            js_txt = fetched["/app.js"].decode("utf-8")
+            sw_txt = fetched["/sw.js"].decode("utf-8")
             headers_txt = fetched["/_headers"].decode("utf-8")
             manifest = json.loads(
                 fetched["/manifest.webmanifest"].decode("utf-8"),
@@ -68,6 +72,10 @@ def main() -> int:
             )
             data = json.loads(
                 fetched["/data/research_results.json"].decode("utf-8"),
+                parse_constant=_reject_nonfinite_json,
+            )
+            arena_display = json.loads(
+                fetched["/data/arena_display.json"].decode("utf-8"),
                 parse_constant=_reject_nonfinite_json,
             )
             arena_data = json.loads(
@@ -85,6 +93,20 @@ def main() -> int:
             assert fetched["/assets/og-card.png"][:8] == b"\x89PNG\r\n\x1a\n"
             assert "<svg" in fetched["/assets/architecture.svg"].decode("utf-8")
             assert demo_data["execution_disclosure"] == "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON"
+            assert demo_data["version"] == "6.0.0", f"Unexpected demo_runs version: {demo_data['version']}"
+            pareto_preview = demo_data["tabular_quickstart_run"]["pareto_frontier_preview"]
+            assert isinstance(pareto_preview, list) and len(pareto_preview) >= 1, "Expected valid non-empty Pareto preview"
+            for idx, p in enumerate(pareto_preview):
+                fam = str(p.get("family") or "").strip().lower()
+                assert fam and fam not in {"unknown", "none", "null"}, f"Placeholder Pareto family at {idx}: {p}"
+                assert float(p["latency_ms"]) > 0.0 and float(p["memory_mb"]) > 0.0, f"Invalid zero Pareto row at {idx}: {p}"
+
+            # Verify compact browser Arena display dataset and zero 8.7 MiB precache bloat
+            assert len(fetched["/data/arena_display.json"]) < 150_000, "arena_display.json exceeded 150 KB compact cap"
+            expected_lb_sha = hashlib.sha256(fetched["/data/arena_leaderboard.json"]).hexdigest()
+            assert arena_display["source_provenance"]["arena_leaderboard_sha256"] == expected_lb_sha
+            assert "./data/arena_display.json" in sw_txt and "arena_leaderboard.json" not in sw_txt
+            assert 'fetch("./data/arena_display.json")' in js_txt and 'fetch("./data/arena_leaderboard.json")' not in js_txt
 
             # Verify manifest fields
             assert manifest["display"] == "standalone"
@@ -114,6 +136,7 @@ def main() -> int:
                 'id="architecture"',
                 'id="docs"',
                 'id="install"',
+                'id="assistant"',
                 'id="devices"',
                 'id="limitations"',
                 'id="privacy"',
@@ -153,9 +176,13 @@ def main() -> int:
                         "INCOMPLETE",
                     ), (champ, sec.get("verdict"))
 
+            display_kb = (
+                sum(len(v) for k, v in fetched.items() if k != "/data/arena_leaderboard.json") / 1024
+            )
             print(
                 f"WEB_PWA_VERIFY PASS: {len(routes)} routes HTTP 200, "
-                f"total_bundle_kb={sum(len(v) for v in fetched.values()) / 1024:.1f} KiB"
+                f"browser_display_bundle_kb={display_kb:.1f} KiB, "
+                f"total_repo_web_kb={sum(len(v) for v in fetched.values()) / 1024:.1f} KiB"
             )
         finally:
             httpd.shutdown()

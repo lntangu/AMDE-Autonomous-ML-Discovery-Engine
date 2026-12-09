@@ -1,4 +1,6 @@
-# AMDE v6.0.0b1 Public Beta Guide
+# Historical Record — AMDE v6.0.0b1 Public Beta Guide
+
+> **Superseded Release Notice:** AMDE **`v6.0.0` Stable** is now released on [PyPI (`amde-automl==6.0.0`)](https://pypi.org/project/amde-automl/) and [GitHub Releases (`v6.0.0`)](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v6.0.0). Install with `pip install amde-automl==6.0.0` and follow [Getting Started](GETTING_STARTED.md). The instructions below are preserved as historical documentation for the `6.0.0b1` prerelease cycle.
 
 **Release:** `6.0.0b1` (PEP 440 prerelease; experimental research beta)  
 **PyPI Project:** `amde-automl` (install with `--pre`; stable `5.x` users are unaffected by default `pip install amde-automl`)

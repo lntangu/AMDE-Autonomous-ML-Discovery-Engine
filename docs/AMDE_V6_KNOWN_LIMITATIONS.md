@@ -1,4 +1,4 @@
-# AMDE v6.0.0b1 Known Limitations
+# AMDE v6.0.0 Known Limitations
 
 1. **No Universal Optimizer Dominance Proven:** In Campaign 2 Experiment 2 (`budget=120`, 5 seeds `[11, 23, 37, 53, 71]`), the pre-OOD selected composite champion (`seed=37`, frozen `lr=0.1`) achieved `0.4461` mean Sealed OOD fitness (diverging on `OOD1_highdim_quad`), trailing `RMSProp` (`0.8146`), `Adam` (`0.7999`), `AdamW` (`0.7982`), `Lion` (`0.7612`), `Adagrad` (`0.7439`), and `SignSGD` (`0.7409`).
 2. **Validation-to-OOD Selection Gap Across Seeds:** Seed 23 discovered a normalized optimizer (`OOD=0.8383`) above every human baseline, yet pre-OOD composite scoring picked seed 37 because benign Validation tasks did not penalize high-condition-number divergence heavily enough.

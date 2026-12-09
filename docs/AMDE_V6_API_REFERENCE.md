@@ -1,4 +1,6 @@
-# AMDE v6.0.0b1 API & CLI Reference
+# AMDE v6.0.0 API & CLI Reference (`amde.v6`)
+
+> **Release Status (`6.0.0` Stable Package · Experimental `amde.v6` Module):** Distributed as part of `pip install amde-automl==6.0.0`. While the package release is `6.0.0` Stable, the symbolic discovery module `amde.v6` itself remains an experimental research track alongside Production `AMDEClassifier`.
 
 ## 1. Python SDK (`amde.v6`)
 
@@ -16,8 +18,8 @@
 
 ## 2. CLI (`amde-v6`)
 
-- `amde-v6 --version`: prints `amde-v6 6.0.0b1`.
-- `amde-v6 info [--json]`: prints beta metadata and `AlgIR` operators.
+- `amde-v6 --version`: prints `amde-v6 6.0.0`.
+- `amde-v6 info [--json]`: prints `amde.v6` research track metadata (`version`, `status`), `AlgIR` operators, and sandbox security notice.
 - `amde-v6 baselines [--json]`: prints all 9 native `AlgIR` baselines and structural hashes.
 - `amde-v6 verify [--baseline adam|lion|...] [--lr 0.03] [--json]`: runs differential + adversarial checks.
 - `amde-v6 demo [--budget 12] [--seed 11] [--json]`: bounded local discovery run (`4 <= budget <= 60`).
