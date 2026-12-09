@@ -1,0 +1,12 @@
+[package]
+name = "amde_algir"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AMDE 7.0 CUDA-free native AlgIR register VM, AVX2 SIMD kernels, fused task rollout, and behavioral probing"
+
+[dependencies]
+rayon = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"

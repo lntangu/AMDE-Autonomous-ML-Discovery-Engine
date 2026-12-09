@@ -1,0 +1,15 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "amde-v7-native"
+version = "0.7.0.dev0"
+description = "CUDA-free Rust native extension (`_amde_v7_native`) for AMDE 7.0"
+requires-python = ">=3.10"
+license = "MIT"
+
+[tool.maturin]
+bindings = "pyo3"
+manifest-path = "Cargo.toml"
+module-name = "_amde_v7_native"
