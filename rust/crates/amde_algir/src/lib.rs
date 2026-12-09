@@ -1926,20 +1926,25 @@ pub fn behavioral_probe_native(
             m.copy_from_slice(&nm);
             v.copy_from_slice(&nv);
 
-            let mags: Vec<f64> = delta
+            let mags_str = delta
                 .iter()
                 .map(|&d| {
                     let s = if d > 0.0 { 1.0 } else if d < 0.0 { -1.0 } else { 0.0 };
                     let raw = s * d.abs().ln_1p();
-                    let r = (raw * 1000.0).round() / 1000.0;
-                    if r == 0.0 { 0.0 } else { r }
+                    let r = (raw * 1000.0).round_ties_even() / 1000.0;
+                    if r == 0.0 {
+                        if r.is_sign_negative() { "-0.0".to_string() } else { "0.0".to_string() }
+                    } else {
+                        let txt = format!("{r}");
+                        if txt.contains('.') || txt.contains('e') || txt.contains('E') {
+                            txt
+                        } else {
+                            format!("{txt}.0")
+                        }
+                    }
                 })
-                .collect();
-            let mags_str = mags
-                .iter()
-                .map(|v| format!("{v:.3}"))
                 .collect::<Vec<_>>()
-                .join(",");
+                .join(", ");
             signatures.push(format!("{label}:{step_i}:[{mags_str}]"));
 
             if label == "small" {
