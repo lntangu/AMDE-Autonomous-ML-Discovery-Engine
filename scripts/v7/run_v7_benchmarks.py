@@ -483,6 +483,7 @@ def _select_validation_candidate(
     *,
     use_stability: bool,
     top_k: int = 3,
+    complexity_penalty: float = 0.002,
 ) -> tuple[AlgIRProgram, dict[str, Any]]:
     unique: list[AlgIRProgram] = []
     seen: set[str] = set()
@@ -498,7 +499,7 @@ def _select_validation_candidate(
     best_i = 0
     best_key = (-1.0, -1.0)
     for i, (p, vr) in enumerate(zip(unique, val_res_list)):
-        stab = compute_stability_score(vr, p.total_nodes())
+        stab = compute_stability_score(vr, p.total_nodes(), complexity_penalty=complexity_penalty)
         key = (stab["stability_score"], stab["raw_fitness"]) if use_stability else (stab["raw_fitness"], stab["raw_fitness"])
         if key > best_key:
             best_key = key
@@ -684,7 +685,11 @@ def run_discovery_benchmark(
         v7_out = AMDEV7DiscoveryEngine(v7_cfg).discover(disc_tasks)
         v7_wall = time.perf_counter() - t_s
         sel_p, sel_v = _select_validation_candidate(
-            v7_out["top_programs"], val_tasks, use_stability=True, top_k=validation_top_k
+            v7_out["top_programs"],
+            val_tasks,
+            use_stability=True,
+            top_k=validation_top_k,
+            complexity_penalty=v7_cfg.effective_complexity_penalty,
         )
         seed_winners["AMDE_V7"] = (sel_p, {"raw": v7_out, "val": sel_v, "wall_s": v7_wall})
 
@@ -805,7 +810,11 @@ def run_discovery_benchmark(
         out = AMDEV7DiscoveryEngine(cfg).discover(disc_tasks)
         wall_s = time.perf_counter() - t_s
         sel_p, sel_v = _select_validation_candidate(
-            out["top_programs"], val_tasks, use_stability=True, top_k=validation_top_k
+            out["top_programs"],
+            val_tasks,
+            use_stability=True,
+            top_k=validation_top_k,
+            complexity_penalty=cfg.effective_complexity_penalty,
         )
         seed_winners_b["AMDE_V7_Compute"] = (sel_p, {"raw": out, "val": sel_v, "wall_s": wall_s})
 

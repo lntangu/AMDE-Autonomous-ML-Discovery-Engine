@@ -74,6 +74,11 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         }
         stab = compute_stability_score(zero_res, total_nodes=10)
         self.assertEqual(stab["stability_score"], 0.0)
+        # Verify budget-scaled MDL complexity penalty defaults
+        cfg_ev = V7DiscoveryConfig(protocol="eval_budget", eval_budget=60)
+        cfg_cp = V7DiscoveryConfig(protocol="compute_budget", time_budget_s=2.0)
+        self.assertAlmostEqual(cfg_ev.effective_complexity_penalty, 0.002)
+        self.assertAlmostEqual(cfg_cp.effective_complexity_penalty, 0.025)
 
     def test_pure_python_fallback_discovery_smoke(self) -> None:
         orig_mod = v7_native._NATIVE_MOD

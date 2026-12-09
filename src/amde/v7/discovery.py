@@ -123,6 +123,7 @@ class V7DiscoveryConfig:
     use_coupled_state_mutation: bool = True
     use_memetic_polish: bool = True
     use_constant_polish: bool = True
+    complexity_penalty: Optional[float] = None
     use_simd: bool = True
     lr_grid: tuple[float, ...] = (0.003, 0.01, 0.03, 0.1)
 
@@ -139,11 +140,29 @@ class V7DiscoveryConfig:
         if self.workers < 1:
             raise ValueError("workers must be >= 1")
 
+    @property
+    def effective_complexity_penalty(self) -> float:
+        """MDL/BIC complexity regularization scaled to hypothesis-search regime.
+
+        Low-budget symbolic search (`eval_budget`) uses mild regularization (0.002)
+        so 2-register coupled-state structures are not prematurely suppressed;
+        high-throughput search (`compute_budget`, ~600 hypotheses) applies stronger
+        Occam parsimony (0.025) to prevent bloat overfitting across Validation -> OOD.
+        """
+        if self.complexity_penalty is not None:
+            return float(self.complexity_penalty)
+        return 0.025 if self.protocol == "compute_budget" else 0.002
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-def compute_stability_score(eval_res: dict[str, Any], total_nodes: int) -> dict[str, float]:
+def compute_stability_score(
+    eval_res: dict[str, Any],
+    total_nodes: int,
+    *,
+    complexity_penalty: float = 0.002,
+) -> dict[str, float]:
     """Compute stability-regularized selection objective at zero extra evaluation cost."""
     raw_fitness = max(0.0, float(eval_res.get("fitness", 0.0)))
     if eval_res.get("diverged_all", False) or raw_fitness <= 0.0:
@@ -179,13 +198,11 @@ def compute_stability_score(eval_res: dict[str, Any], total_nodes: int) -> dict[
         lr_robustness = 1.0
 
     complexity_norm = min(1.0, max(0.0, (total_nodes - 3) / 45.0))
-    # MDL/Occam parsimony (-0.030 * complexity_norm) penalizes symbolic bloat (>30 nodes)
-    # that overfits small Discovery/Validation tasks without earning genuine robustness gains.
     stability_score = (
         0.65 * raw_fitness
         + 0.20 * worst_quartile
         + 0.15 * (raw_fitness * lr_robustness)
-        - 0.030 * complexity_norm
+        - float(complexity_penalty) * complexity_norm
     )
     return {
         "raw_fitness": round(raw_fitness, 6),
@@ -690,7 +707,9 @@ class AMDEV7DiscoveryEngine:
         best_key = (-1.0, -1.0)
         scored_records: list[dict[str, Any]] = []
         for idx, (prog, vres) in enumerate(zip(cands, val_results)):
-            stab = compute_stability_score(vres, prog.total_nodes())
+            stab = compute_stability_score(
+                vres, prog.total_nodes(), complexity_penalty=self.config.effective_complexity_penalty
+            )
             primary = stab["stability_score"] if self.config.use_stability_regularization else stab["raw_fitness"]
             key = (primary, stab["raw_fitness"])
             scored_records.append(
@@ -792,7 +811,9 @@ class AMDEV7DiscoveryEngine:
         ) -> tuple[bool, bool, AlgIRProgram]:
             nonlocal best_program, best_eval, best_objective, best_raw_fitness, stagnation_steps
             prog = _materialize_program(surv)
-            stab = compute_stability_score(res, int(surv["total_nodes"]))
+            stab = compute_stability_score(
+                res, int(surv["total_nodes"]), complexity_penalty=cfg.effective_complexity_penalty
+            )
             obj_score = stab["stability_score"] if cfg.use_stability_regularization else stab["raw_fitness"]
             raw_fit = stab["raw_fitness"]
             feats = np.asarray(surv["features"], dtype=np.float64)
