@@ -45,6 +45,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             "Autonomous ML Discovery Engine: bounded local search over safe ML "
             "recipes with a persistent ledger and sealed challenge boundary."
         ),
+        epilog="Quickstart: `amde doctor`, `amde smoke`, or Python `from amde import AMDEClassifier`",
     )
     parser.add_argument("--version", action="version", version=f"amde {__version__}")
     parser.add_argument(

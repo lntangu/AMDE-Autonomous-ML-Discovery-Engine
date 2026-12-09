@@ -1,0 +1,5 @@
+prune dist
+prune clean_env
+prune docs/launch/video
+prune docs/launch/screenshots
+global-exclude *.mp4 *.webm *.mkv *.avi *.mov *.wav *.pyc __pycache__

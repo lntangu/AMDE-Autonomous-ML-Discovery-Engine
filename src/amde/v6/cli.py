@@ -32,9 +32,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="amde-v6",
         description=(
-            "AMDE v6 Public Beta CLI: SE-QDM symbolic optimizer discovery, "
+            "AMDE v6 Symbolic Discovery CLI: SE-QDM symbolic optimizer discovery, "
             "AlgIR verification, and baseline inspection."
         ),
+        epilog="Quickstart: `amde-v6 info --json`, `amde-v6 baselines`, `amde-v6 demo --budget 12 --seed 11`",
     )
     parser.add_argument("--version", action="version", version=f"amde-v6 {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)

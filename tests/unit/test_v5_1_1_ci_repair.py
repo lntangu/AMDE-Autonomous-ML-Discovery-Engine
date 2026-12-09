@@ -39,7 +39,13 @@ def _build_controlled_candidates(n_features: int) -> list[Candidate]:
     for seed in range(501):
         cand = ss.sample_random(random.Random(seed))
         fam = cand.genome.get("model", {}).get("family")
-        if fam == "linear" and len(linear_cands) < 2 and cand.canonical_hash not in seen_hashes:
+        if (
+            fam == "linear"
+            and cand.genome.get("model", {}).get("penalty") == "l2"
+            and cand.genome.get("preprocessing", {}).get("scaler") == "standard"
+            and len(linear_cands) < 2
+            and cand.canonical_hash not in seen_hashes
+        ):
             seen_hashes.add(cand.canonical_hash)
             linear_cands.append(cand)
         elif fam == "tree_ensemble" and cand.genome.get("model", {}).get("ensemble_type") == "random_forest" and rf_cand is None:
@@ -113,8 +119,21 @@ class V511CIRepairTests(unittest.TestCase):
             use_stacking=True,
             stacking_k=3,
         )
-        with mock.patch.object(wrapper_mod, "select_top_diverse_candidates", return_value=controlled_cands):
+        from sklearn.exceptions import ConvergenceWarning
+
+        with (
+            mock.patch.object(wrapper_mod, "select_top_diverse_candidates", return_value=controlled_cands),
+            warnings.catch_warnings(record=True) as captured_warnings,
+        ):
+            warnings.simplefilter("always", ConvergenceWarning)
             clf.fit(X, y)
+
+        conv_warnings = [w for w in captured_warnings if issubclass(w.category, ConvergenceWarning)]
+        self.assertEqual(
+            conv_warnings,
+            [],
+            f"Unexpected ConvergenceWarning(s) during stacking fit: {[str(w.message) for w in conv_warnings]}",
+        )
 
         self.assertTrue(clf.is_fitted_)
         self.assertTrue(clf.is_stacking_active_, f"Expected STACKING_SUCCESS; ledger={clf.budget_ledger_}")

@@ -39,6 +39,7 @@ from .reporting.markdown import render_run_markdown_report
 from .reporting.tables import write_standings_csv
 from .runners.calibration import WINDOWS_P2000_LOCAL_REFERENCE, calibrate_planner_thresholds
 from .runners.container_runner import run_container_security_self_test
+from .. import __version__
 
 
 def _emit(payload: Any, *, as_json: bool) -> None:
@@ -68,7 +69,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="amde-arena",
         description=f"AMDE Championship Arena CLI (Protocol {ARENA_PROTOCOL_VERSION})",
+        epilog="Quickstart: `amde-arena doctor --json`, `amde-arena entrants list`, `amde-arena run automl --suite smoke`",
     )
+    parser.add_argument("--version", action="version", version=f"amde-arena {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     # doctor

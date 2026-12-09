@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "SHA256SUMS.txt"
 
 
-BINARY_EXTENSIONS = {".zip", ".png", ".pdf", ".whl", ".gz", ".tar.gz", ".db", ".sqlite3"}
+BINARY_EXTENSIONS = {".zip", ".png", ".pdf", ".whl", ".gz", ".tar.gz", ".db", ".sqlite3", ".mp4", ".webm", ".wav"}
 
 
 def sha256(path: Path) -> str:

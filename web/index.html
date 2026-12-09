@@ -3,9 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="AMDE v6.0.0b1 Public Beta: Experimental Autonomous Method Discovery with SE-QDM over AlgIR, verified Campaign 2 research results, local CLI/SDK installation, and safety disclosures." />
-  <title>AMDE v6.0.0b1 Public Beta — Autonomous Method Discovery Engine</title>
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="description" content="AMDE: Reproducible tabular AutoML (Super Learner, SHA-256 EventLedger, Pareto frontier), experimental symbolic optimizer discovery (SE-QDM), and Championship Arena." />
+  <link rel="canonical" href="https://amde-autonomous-ml-discovery-engine.pages.dev/" />
+  <meta property="og:title" content="AMDE — Reproducible Tabular AutoML & Auditable Method Discovery" />
+  <meta property="og:description" content="MIT-licensed Python AutoML classifier with SHA-256 SQLite audit ledger, multi-objective Pareto archive, SE-QDM symbolic discovery, and verified Arena V2/V2.1 results." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://amde-autonomous-ml-discovery-engine.pages.dev/" />
+  <meta property="og:image" content="https://amde-autonomous-ml-discovery-engine.pages.dev/assets/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AMDE — Reproducible Tabular AutoML & Method Discovery" />
+  <meta name="twitter:description" content="Explore saved AMDE quickstart runs, Championship Arena V2/V2.1 standings, architecture, and local CLI installation." />
+  <meta name="twitter:image" content="https://amde-autonomous-ml-discovery-engine.pages.dev/assets/og-card.png" />
+  <title>AMDE v6.0.0b1 Public Beta — Reproducible AutoML & Method Discovery</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -18,300 +28,210 @@
     <div class="container topbar-inner">
       <a class="brand" href="#landing">
         <img src="./icons/icon.svg" alt="" width="32" height="32" />
-        <span>AMDE v6.0.0b1 Public Beta</span>
+        <span>AMDE · AutoML &amp; Discovery</span>
       </a>
       <nav class="nav" aria-label="Primary Navigation">
         <a href="#overview">Overview</a>
-        <a href="#dashboard">Results</a>
-        <a href="#experiments">Experiments</a>
+        <a href="#sample-explorer">Demo</a>
+        <a href="#architecture">How It Works</a>
         <a href="#arena">Arena</a>
-        <a href="#sample-explorer">Safe Explorer</a>
-        <a href="#install">Install &amp; CLI</a>
-        <a href="#devices">Devices</a>
-        <a href="#limitations">Limitations</a>
-        <a href="#privacy">Security &amp; Privacy</a>
+        <a href="#dashboard">Benchmarks</a>
+        <a href="#docs">Documentation</a>
+        <a href="#install">Get Started</a>
       </nav>
     </div>
   </header>
 
   <main id="main-content" class="container">
-    <!-- 1. Landing -->
+    <!-- 1. Hero Landing -->
     <section id="landing" class="hero" aria-labelledby="hero-title">
       <div class="badges">
-        <span class="badge badge-warn">Public Beta (6.0.0b1 · PEP 440 Prerelease)</span>
-        <span class="badge badge-ok">Static Zero-Cost PWA · Zero Remote Code Execution</span>
-        <span class="badge">v5.x Tabular AutoML Preserved</span>
+        <span class="badge badge-warn">Current Source: 6.0.0b1 (Public Beta · PyPI Stable: 5.0.1)</span>
+        <span class="badge badge-ok">MIT License · Python 3.10–3.14 · CPU-Friendly</span>
+        <span class="badge">Static Cloudflare Pages PWA · Zero Server Tracking</span>
       </div>
-      <h1 id="hero-title">AMDE v6 Public Beta: Reproducible Autonomous Method Discovery</h1>
+      <h1 id="hero-title">Reproducible Tabular AutoML &amp; Auditable Method Discovery</h1>
       <p class="lead">
-        AMDE evolves from tabular AutoML (v5.x) to experimental algorithm discovery (v6.0.0b1) using
-        <strong>SE-QDM</strong> (Saturation-Guided E-Graph + Behavioral MAP-Elites + Wake-Sleep Motifs + Reversible Meta-Discovery) over typed stateful <code>AlgIR</code> graphs.
-        Explore audited Campaign 2 benchmarks here and run discovery safely on your own machine via Python SDK or <code>amde-v6</code> CLI.
+        Most AutoML tools hide what was tried or lock audits behind proprietary stacks.
+        <strong>AMDE</strong> combines a scikit-learn-compatible <strong>Super Learner classifier</strong> (<code>AMDEClassifier</code>) with a SHA-256 SQLite WAL <code>EventLedger</code>, latency-vs-accuracy Pareto frontier, an experimental symbolic optimizer lab (<strong>SE-QDM</strong> over <code>AlgIR</code>), and a category-separated benchmarking harness (<strong>Championship Arena</strong>).
       </p>
       <div class="actions">
-        <a class="btn btn-primary" href="#install">Install Python Beta SDK</a>
-        <a class="btn" href="#dashboard">Inspect Verified Results</a>
+        <a class="btn btn-primary" href="#sample-explorer">Inspect Real Saved Demo</a>
+        <a class="btn" href="#arena">Arena V2/V2.1 Standings</a>
+        <a class="btn" href="#install">5-Minute Quickstart</a>
         <button id="pwa-install-btn" class="btn" type="button" hidden>Install App (PWA)</button>
         <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine" rel="noopener noreferrer" target="_blank">GitHub Repository</a>
-        <a class="btn" href="https://pypi.org/project/amde-automl/" rel="noopener noreferrer" target="_blank">PyPI Distribution</a>
+        <a class="btn" href="https://pypi.org/project/amde-automl/" rel="noopener noreferrer" target="_blank">PyPI Package</a>
       </div>
       <div id="sw-update-banner" class="status-banner mt-1" hidden>
-        <span>A newer cached version of the beta portal is available.</span>
+        <span>A newer cached version of the portal is available.</span>
         <button id="sw-reload-btn" class="btn ml-sm" type="button">Reload</button>
       </div>
     </section>
 
-    <!-- 2. Explanation of AMDE -->
+    <!-- 2. Overview -->
     <section id="overview" class="section" aria-labelledby="overview-title">
-      <h2 id="overview-title">What Is AMDE (v5.x + v6.0.0b1)?</h2>
-      <div class="grid grid-2">
-        <article class="card">
-          <h3>AMDE v5.x — Stable Maintenance AutoML</h3>
-          <p class="muted">
-            Production tabular Super Learner (<code>AMDE4Engine</code>, <code>AMDEClassifier</code>, <code>DynamicStackingEnsemble</code>),
-            leakage-safe preprocessing, hash-chained <code>EventLedger</code>, and AMDE 2.0 campaign supervision (including Windows Task Scheduler recovery hardening).
-          </p>
-        </article>
-        <article class="card">
-          <h3>AMDE v6.0.0b1 — Experimental Method Discovery</h3>
-          <p class="muted">
-            Pure-NumPy typed optimizer AST discovery (<code>amde.v6</code>): canonicalizes algebraic duplicates via equality saturation, filters gradient-blind rules with <code>BehavioralProbe</code>, archives diverse niches via 4D MAP-Elites, and gates meta-policy promotion via strict rollback checks.
-          </p>
-        </article>
-      </div>
-    </section>
-
-    <!-- 3. Research Results Dashboard -->
-    <section id="dashboard" class="section" aria-labelledby="dashboard-title">
-      <h2 id="dashboard-title">Audited Research Results Dashboard (Campaign 2)</h2>
-      <div id="data-status" class="status-banner" role="status" aria-live="polite">
-        Loading verified Campaign 2 artifacts (<code>budget=120</code>, <code>seeds=[11, 23, 37, 53, 71]</code>)...
-      </div>
-      <div class="grid grid-3" id="kpi-grid">
-        <article class="card">
-          <div class="muted">Verified Runs &amp; Ledger</div>
-          <div class="kpi-value" id="kpi-runs">—</div>
-          <div class="muted" id="kpi-ledger">SHA-256 manifest loading...</div>
-        </article>
-        <article class="card">
-          <div class="muted">Full Ablation Median Discovery</div>
-          <div class="kpi-value" id="kpi-disc">—</div>
-          <div class="muted" id="kpi-disc-sub">vs Random &amp; Evolution baselines</div>
-        </article>
-        <article class="card">
-          <div class="muted">Sealed OOD Generalization (Selected vs Best Seed)</div>
-          <div class="kpi-value" id="kpi-ood">—</div>
-          <div class="muted" id="kpi-ood-sub">8 OOD families, frozen Validation LR</div>
-        </article>
-      </div>
-
-      <h3 class="mt-lg">Experiment 1: 8-Method Ablation Table (Median, IQR, Mean &plusmn; SD, Variance, W/L/T)</h3>
-      <div class="table-wrap" tabindex="0">
-        <table aria-label="Campaign 2 Experiment 1 Ablation Results">
-          <thead>
-            <tr>
-              <th>Method</th>
-              <th>Disc Median (IQR)</th>
-              <th>Disc Mean &plusmn; SD</th>
-              <th>Val Median (IQR)</th>
-              <th>Val Mean &plusmn; SD</th>
-              <th>Evals</th>
-              <th>Full W/L/T (Disc)</th>
-              <th>Mean Wall (s)</th>
-            </tr>
-          </thead>
-          <tbody id="exp1-tbody">
-            <tr><td colspan="8" class="muted">Loading real Campaign 2 CSV/JSON rows...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 4. Three Experiment Summaries -->
-    <section id="experiments" class="section" aria-labelledby="experiments-title">
-      <h2 id="experiments-title">Three Preregistered Experiment Summaries</h2>
+      <h2 id="overview-title">Three Cleanly Separated Subsystems</h2>
       <div class="grid grid-3">
         <article class="card">
-          <h3>Experiment 1 · Search Ablation</h3>
-          <p id="exp1-summary-text" class="muted">
-            8 methods &times; 5 seeds = 40 runs at exact budget 120. <code>AMDE_V6_Full</code> (median 0.6434) beat <code>Random</code> (4/1/0 Discovery, 3/2/0 Validation) and outperformed <code>RegEvo_LionStyle</code> &amp; <code>StandardGP</code> medians on Discovery, while <code>StandardGP</code> (0.6234) and <code>SEQDM_NoMotifs</code> (0.6095) achieved higher mean Validation fitness.
+          <h3>Tabular AutoML (Production)</h3>
+          <p class="muted">
+            <code>AMDEClassifier</code> &amp; <code>AMDE4Engine</code> build a Top-K <code>DynamicStackingEnsemble</code> across LightGBM, XGBoost, CatBoost, RandomForest, HistGradientBoosting, MLP, Linear, and KernelSVC with training-only preprocessing, duplicate-aware splits, and SQLite WAL SHA-256 auditing.
           </p>
         </article>
         <article class="card">
-          <h3>Experiment 2 · Sealed OOD &amp; PyTorch MLP</h3>
-          <p id="exp2-summary-text" class="muted">
-            Strict single-use sealed OOD suite across 8 problem families + 5-seed PyTorch MLP cross-check. Selected composite champion (seed 37, frozen <code>lr=0.1</code>) scored <code>0.4461</code> OOD due to divergence on <code>OOD1_highdim_quad</code> (all 6 adversarial checks still passed), while seed 23 discovered normalized RMS momentum reaching <code>0.8383</code> OOD (exceeding RMSProp <code>0.8146</code> &amp; Adam <code>0.7999</code>). Does not prove universal superiority.
+          <h3>Method Discovery (Experimental)</h3>
+          <p class="muted">
+            Pure-NumPy symbolic optimizer discovery (<code>amde.v6</code>): canonicalizes algebraic duplicates via <code>EGraph</code>, filters non-descent rules with <code>BehavioralProbe</code>, archives niches in 4D <code>BehavioralMAPElites</code>, and enforces meta-policy rollback checks.
           </p>
         </article>
         <article class="card">
-          <h3>Experiment 3 · Controlled Meta-Discovery &amp; Rollback</h3>
-          <p id="exp3-summary-text" class="muted">
-            MetaGate evaluated 7 search-policy genomes, confirmed zero genuine validation improvement over default (<code>0.6470 -> 0.6470</code>), and executed <code>REJECTED_ROLLBACK</code> cleanly. Held-out tasks stayed uncontaminated (<code>0.5648 &plusmn; 0.0731</code> default vs meta).
+          <h3>Championship Arena (Audit)</h3>
+          <p class="muted">
+            <code>amde-arena</code> enforces strict separation between complete AutoML systems, model-only algorithms, and discovery engines using frozen task hashes, offline Docker sandboxing, and Holm-adjusted paired inference.
           </p>
         </article>
-      </div>
-
-      <h3 class="mt-lg">Experiment 2: Sealed OOD Family &amp; Baseline Audit</h3>
-      <div class="table-wrap" tabindex="0">
-        <table aria-label="Experiment 2 Baselines vs Selected Champion on 8 Sealed OOD Families">
-          <thead>
-            <tr>
-              <th>Baseline</th>
-              <th>Val Mean (Frozen LR)</th>
-              <th>Sealed OOD Mean</th>
-              <th>Champ &minus; Base (95% CI)</th>
-              <th>Holm Adjusted p</th>
-              <th>Champ W/L/T (8 Families)</th>
-            </tr>
-          </thead>
-          <tbody id="exp2-tbody">
-            <tr><td colspan="6" class="muted">Loading real OOD audit...</td></tr>
-          </tbody>
-        </table>
       </div>
     </section>
 
-    <!-- 5. Safe Precomputed Discovery Workflow Explorer -->
+    <!-- 3. Honest Interactive Demonstration Explorer -->
     <section id="sample-explorer" class="section" aria-labelledby="explorer-title">
       <div class="warn-banner">
-        <strong>Clear Data Distinction:</strong> This interactive explorer inspects
-        <strong>precomputed bounded examples</strong> (including local CLI demo runs and verified seed artifacts) safely in your browser.
-        It does <em>not</em> run untrusted Python on any Cloudflare Worker or local PC.
+        <strong>Honest Static Demo Disclosure:</strong> Everything below renders <strong>precomputed outputs saved from real local AMDE executions</strong> (<code>examples/quickstart.py</code> and bounded <code>amde-v6</code> runs). No Python executes on Cloudflare servers. Run <code>python examples/quickstart.py</code> locally to reproduce live in ~10s on CPU.
       </div>
-      <h2 id="explorer-title">Safe Precomputed Discovery Workflow Explorer</h2>
-      <div class="control-row">
-        <label for="sample-select"><strong>Select verified trace:</strong></label>
-        <select id="sample-select" aria-label="Select precomputed discovery example">
-          <option value="0">Loading samples...</option>
-        </select>
+      <h2 id="explorer-title">Interactive Explorer · Precomputed Real AMDE Runs</h2>
+
+      <div class="tab-row" role="tablist" aria-label="Demo track selector">
+        <button id="demo-tab-tabular" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="demo-panel-tabular">Tabular AutoML Quickstart (breast_cancer)</button>
+        <button id="demo-tab-symbolic" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="demo-panel-symbolic">Symbolic Discovery Traces (SE-QDM / AlgIR)</button>
       </div>
-      <div class="card">
-        <div class="badges" id="sample-badges"></div>
-        <pre id="sample-formula">Select an example above to inspect its canonical AlgIR update rules.</pre>
-        <p class="muted" id="sample-meta"></p>
+
+      <div id="demo-panel-tabular" role="tabpanel" aria-labelledby="demo-tab-tabular">
+        <div id="demo-tabular-status" class="status-banner" role="status" aria-live="polite">
+          Loading saved <code>AMDEClassifier</code> Breast Cancer quickstart run (<code>./data/demo_runs.json</code>)...
+        </div>
+        <div class="grid grid-4" id="demo-tabular-kpis">
+          <article class="card">
+            <div class="muted">Dataset &amp; Budget</div>
+            <div class="kpi-value" id="demo-tab-dataset">—</div>
+            <div class="muted" id="demo-tab-config">—</div>
+          </article>
+          <article class="card">
+            <div class="muted">Held-Out Test Accuracy / AUC</div>
+            <div class="kpi-value" id="demo-tab-acc">—</div>
+            <div class="muted" id="demo-tab-f1">—</div>
+          </article>
+          <article class="card">
+            <div class="muted">Runtime &amp; Stacking</div>
+            <div class="kpi-value" id="demo-tab-wall">—</div>
+            <div class="muted" id="demo-tab-stack">—</div>
+          </article>
+          <article class="card">
+            <div class="muted">EventLedger SHA-256</div>
+            <div class="kpi-value" id="demo-tab-ledger-status">—</div>
+            <div class="muted" id="demo-tab-ledger-hash">—</div>
+          </article>
+        </div>
+
+        <h3 class="mt-lg">Evaluated Candidate Trials &amp; Pareto Frontier (Precomputed Run Snapshot)</h3>
+        <div class="grid grid-2">
+          <div class="table-wrap" tabindex="0">
+            <table aria-label="Saved AMDEClassifier Trial Log">
+              <thead>
+                <tr>
+                  <th>Trial</th>
+                  <th>Family</th>
+                  <th>Strategy</th>
+                  <th>Val Score</th>
+                  <th>Latency (ms)</th>
+                  <th>Hash</th>
+                </tr>
+              </thead>
+              <tbody id="demo-trials-tbody">
+                <tr><td colspan="6" class="muted">Loading saved trial rows...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap" tabindex="0">
+            <table aria-label="Saved Non-Dominated Pareto Frontier">
+              <thead>
+                <tr>
+                  <th>Model Family</th>
+                  <th>Val Score</th>
+                  <th>Latency (ms)</th>
+                  <th>Peak RAM (MB)</th>
+                </tr>
+              </thead>
+              <tbody id="demo-pareto-tbody">
+                <tr><td colspan="4" class="muted">Loading saved Pareto frontier...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="actions section-actions">
+          <button class="btn copy-btn" type="button" data-copy="python examples/quickstart.py">Copy Reproduce Command (`python examples/quickstart.py`)</button>
+        </div>
+      </div>
+
+      <div id="demo-panel-symbolic" role="tabpanel" aria-labelledby="demo-tab-symbolic" hidden>
+        <div class="control-row">
+          <label for="sample-select"><strong>Select verified SE-QDM / AlgIR trace:</strong></label>
+          <select id="sample-select" aria-label="Select precomputed discovery example">
+            <option value="0">Loading samples...</option>
+          </select>
+        </div>
+        <div class="card">
+          <div class="badges" id="sample-badges"></div>
+          <pre id="sample-formula">Select an example above to inspect its canonical AlgIR update rules.</pre>
+          <p class="muted" id="sample-meta"></p>
+        </div>
+        <div class="actions section-actions">
+          <button class="btn copy-btn" type="button" data-copy="amde-v6 demo --budget 12 --seed 11 --json">Copy Live CLI (`amde-v6 demo --budget 12 --seed 11`)</button>
+        </div>
       </div>
     </section>
 
-    <!-- 6, 7, 8. Installation, Python SDK, CLI Guide -->
-    <section id="install" class="section" aria-labelledby="install-title">
-      <h2 id="install-title">Installation, Python SDK &amp; CLI Guide</h2>
+    <!-- 4. Architecture Visualization -->
+    <section id="architecture" class="section" aria-labelledby="architecture-title">
+      <h2 id="architecture-title">How AMDE Works</h2>
       <p class="muted">
-        AMDE v6.0.0b1 uses PEP 440 prerelease versioning so <code>pip install amde-automl</code> continues installing stable v5.x unless you explicitly opt into the beta.
+        Both tracks prioritize leakage prevention, budget accountability, and post-run auditability: preprocessing statistics and encoders fit strictly on training folds, duplicate configurations are skipped via canonical genome hashing, and every search state transition can be inspected in an offline SQLite ledger.
       </p>
-      <div class="grid grid-3">
-        <article class="card">
-          <h3>6. Installation (PEP 440 Prerelease)</h3>
-          <pre><code>pip install --pre "amde-automl==6.0.0b1"
-# Optional v6 + PyTorch verifier:
-pip install --pre "amde-automl[v6-torch]==6.0.0b1"</code></pre>
-          <button class="btn copy-btn" type="button" data-copy='pip install --pre "amde-automl==6.0.0b1"'>Copy Install Command</button>
-        </article>
-        <article class="card">
-          <h3>7. Python SDK Example</h3>
-          <pre><code>from amde.v6 import (
-    SE_QDM_Engine,
-    build_discovery_tasks,
-)
-
-tasks = build_discovery_tasks()[:2]
-res = SE_QDM_Engine().run(tasks, budget=12, seed=11)
-print(res["best_fitness"])
-print(res["best_program"].describe())</code></pre>
-        </article>
-        <article class="card">
-          <h3>8. Bounded CLI (<code>amde-v6</code>)</h3>
-          <pre><code>amde-v6 info --json
-amde-v6 baselines
-amde-v6 verify --baseline adam
-amde-v6 demo --budget 12 --seed 11</code></pre>
-          <p class="muted">Stable v5 CLI (<code>amde</code>, <code>amde2</code>) remains untouched.</p>
-        </article>
-      </div>
+      <figure class="arch-figure">
+        <img class="arch-img" src="./assets/architecture.svg" width="1120" height="420" alt="AMDE Architecture showing Track A Tabular AutoML (Split/Prep, EGADA Search, Bounded Eval, Pareto Archive, Super Learner, Sealed Output + WAL Chain), Track B SE-QDM Symbolic Discovery (AlgIR AST, E-Graph Saturation, Behavioral Probe, 4D MAP-Elites, MetaGate Rollback), and Track C Championship Arena verification." loading="lazy" />
+      </figure>
     </section>
 
-    <!-- 9. Device Compatibility -->
-    <section id="devices" class="section" aria-labelledby="devices-title">
-      <h2 id="devices-title">Device &amp; Browser Compatibility</h2>
-      <div class="table-wrap" tabindex="0">
-        <table aria-label="Device Compatibility Matrix">
-          <thead>
-            <tr>
-              <th>Platform</th>
-              <th>Web PWA Portal</th>
-              <th>Local Python SDK &amp; CLI</th>
-              <th>Verification Basis</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Windows 10/11 &amp; Server 2022</td>
-              <td>Supported (Edge/Chrome/Firefox)</td>
-              <td>Python 3.10&ndash;3.14 (CPU; v5.1.1 scheduler fix included)</td>
-              <td>GitHub Actions Windows matrix + local build</td>
-            </tr>
-            <tr>
-              <td>Linux (Ubuntu 22.04 / WSL2)</td>
-              <td>Supported (Chrome/Firefox)</td>
-              <td>Python 3.10&ndash;3.14 verified locally (3.14) &amp; CI (3.10&ndash;3.12)</td>
-              <td>Executed locally + CI matrix</td>
-            </tr>
-            <tr>
-              <td>macOS</td>
-              <td>Supported (Safari/Chrome)</td>
-              <td>Supported conceptually via pure-Python/NumPy</td>
-              <td>Not directly benchmarked on macOS hardware in this release</td>
-            </tr>
-            <tr>
-              <td>Android</td>
-              <td>Installable PWA ("Add to Home screen")</td>
-              <td>Browse docs &amp; artifacts only (local Python SDK not targeted)</td>
-              <td>Responsive CSS verified (&ge;44px touch targets)</td>
-            </tr>
-            <tr>
-              <td>iPhone / iPad (iOS/iPadOS)</td>
-              <td>Safari "Share &rarr; Add to Home Screen"</td>
-              <td>Browse docs &amp; artifacts only</td>
-              <td>Safari PWA metadata provided; physical iOS device testing remains Stage A community gate</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 10. Known Limitations -->
-    <section id="limitations" class="section" aria-labelledby="limitations-title">
-      <h2 id="limitations-title">Known Limitations &amp; Honest Scientific Disclosures</h2>
-      <article class="card">
-        <ul>
-          <li><strong>No Universal Superiority Claim:</strong> Selected Campaign 2 composite champion (<code>seed=37</code>) did <em>not</em> beat <code>RMSProp</code> (<code>0.8146</code>), <code>Adam</code> (<code>0.7999</code>), <code>AdamW</code> (<code>0.7982</code>), or <code>Lion</code> (<code>0.7612</code>) on mean Sealed OOD score (<code>0.4461</code>, pulled down by <code>OOD1_highdim_quad</code> divergence despite passing 6 adversarial checks).</li>
-          <li><strong>High Variance Across Seeds:</strong> Per-seed OOD generalization spans <code>0.4461</code> (seed 37) to <code>0.8383</code> (seed 23), indicating surrogate validation-to-OOD transfer remains noisy at <code>budget=120</code>.</li>
-          <li><strong>Search Component Ablation Nuance:</strong> At low evaluation budgets (<code>120</code>), <code>AMDE_V6_Full</code> improves Discovery median over <code>Random</code> and <code>RegEvo_LionStyle</code>, yet <code>StandardGP</code> (<code>0.6234</code>) and <code>SEQDM_NoMotifs</code> (<code>0.6095</code>) scored slightly higher mean Validation fitness.</li>
-          <li><strong>Meta-Discovery Zero Gain Triggered Rollback:</strong> As designed by the safety gate, Campaign 2 rejected meta-policy promotion cleanly (<code>REJECTED_ROLLBACK</code>).</li>
-          <li><strong>Hosted Web Portal Scope:</strong> Purely static for $0 security; does not run remote GPU/Python workloads.</li>
-        </ul>
-      </article>
-    </section>
-
-    <!-- 11, 12, 13, 14, 15. Bug Reporting, Feedback, Privacy, Release Info, Links -->
+    <!-- 5. Championship Arena -->
     <section id="arena" class="section" aria-labelledby="arena-title">
       <h2 id="arena-title">AMDE Championship Arena (Protocol 1.0.0)</h2>
-      <div id="arena-status" class="status-banner" role="status" aria-live="polite">
+      <article class="card">
+        <h3>How the Arena Works (Newcomer Guide)</h3>
+        <p class="muted">
+          The Arena tests competing AutoML frameworks, standalone models, and discovery engines under equal frozen datasets and offline container constraints (<code>--network=none</code>, <code>--read-only</code>, CPU affinity, 0 budget overruns). Complete systems and single models are <strong>never mixed in one ranking</strong>, statistical tests cluster by independent dataset/task family with Holm correction, and inconclusive results are published transparently rather than filtered out.
+        </p>
+        <p class="muted">
+          <strong>Verify locally:</strong> <code>amde-arena verify --run-dir results/arena/official/official_automl_qual_v2 --json</code>
+        </p>
+      </article>
+
+      <div id="arena-status" class="status-banner mt-1" role="status" aria-live="polite">
         Loading verified Championship Arena leaderboard (<code>./data/arena_leaderboard.json</code>)...
       </div>
       <div class="grid grid-3 mt-1" id="arena-official-grid">
         <article class="card">
           <h3>01. AutoML Championship</h3>
-          <div class="badges"><span class="badge badge-warn">NO OFFICIAL CHAMPIONSHIP RESULTS YET</span></div>
+          <div class="badges"><span class="badge badge-warn">Loading...</span></div>
           <p class="muted">Separates model-only, complete AutoML systems, tabular foundation models, CPU/GPU, and IID vs Beyond-IID.</p>
         </article>
         <article class="card">
           <h3>02. Discovery Championship</h3>
-          <div class="badges"><span class="badge badge-warn">NO OFFICIAL CHAMPIONSHIP RESULTS YET</span></div>
+          <div class="badges"><span class="badge badge-warn">Loading...</span></div>
           <p class="muted">Evaluates search engines separately from emitted algorithm artifacts over disjoint Discovery, Validation &amp; Sealed OOD tiers.</p>
         </article>
         <article class="card">
           <h3>03. Novelty &amp; Generalization</h3>
-          <div class="badges"><span class="badge badge-warn">NO OFFICIAL CHAMPIONSHIP RESULTS YET</span></div>
+          <div class="badges"><span class="badge badge-warn">Loading...</span></div>
           <p class="muted">Four-layer structural, behavioral, prior-art, and mandatory Layer 4 human-review novelty verification.</p>
         </article>
       </div>
@@ -435,31 +355,251 @@ amde-v6 demo --budget 12 --seed 11</code></pre>
       </article>
     </section>
 
+    <!-- 6. Benchmarks Dashboard (Campaign 2) -->
+    <section id="dashboard" class="section" aria-labelledby="dashboard-title">
+      <h2 id="dashboard-title">Audited Research Results Dashboard (v6 Campaign 2)</h2>
+      <div id="data-status" class="status-banner" role="status" aria-live="polite">
+        Loading verified Campaign 2 artifacts (<code>budget=120</code>, <code>seeds=[11, 23, 37, 53, 71]</code>)...
+      </div>
+      <div class="grid grid-3" id="kpi-grid">
+        <article class="card">
+          <div class="muted">Verified Runs &amp; Ledger</div>
+          <div class="kpi-value" id="kpi-runs">—</div>
+          <div class="muted" id="kpi-ledger">SHA-256 manifest loading...</div>
+        </article>
+        <article class="card">
+          <div class="muted">Full Ablation Median Discovery</div>
+          <div class="kpi-value" id="kpi-disc">—</div>
+          <div class="muted" id="kpi-disc-sub">vs Random &amp; Evolution baselines</div>
+        </article>
+        <article class="card">
+          <div class="muted">Sealed OOD Generalization (Selected vs Best Seed)</div>
+          <div class="kpi-value" id="kpi-ood">—</div>
+          <div class="muted" id="kpi-ood-sub">8 OOD families, frozen Validation LR</div>
+        </article>
+      </div>
+
+      <h3 class="mt-lg">Experiment 1: 8-Method Ablation Table (Median, IQR, Mean &plusmn; SD, Variance, W/L/T)</h3>
+      <div class="table-wrap" tabindex="0">
+        <table aria-label="Campaign 2 Experiment 1 Ablation Results">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Disc Median (IQR)</th>
+              <th>Disc Mean &plusmn; SD</th>
+              <th>Val Median (IQR)</th>
+              <th>Val Mean &plusmn; SD</th>
+              <th>Evals</th>
+              <th>Full W/L/T (Disc)</th>
+              <th>Mean Wall (s)</th>
+            </tr>
+          </thead>
+          <tbody id="exp1-tbody">
+            <tr><td colspan="8" class="muted">Loading real Campaign 2 CSV/JSON rows...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="experiments" class="section" aria-labelledby="experiments-title">
+      <h2 id="experiments-title">Three Preregistered Campaign 2 Experiment Summaries</h2>
+      <div class="grid grid-3">
+        <article class="card">
+          <h3>Experiment 1 · Search Ablation</h3>
+          <p id="exp1-summary-text" class="muted">
+            8 methods &times; 5 seeds = 40 runs at exact budget 120. <code>AMDE_V6_Full</code> (median 0.6434) beat <code>Random</code> (4/1/0 Discovery, 3/2/0 Validation) and outperformed <code>RegEvo_LionStyle</code> &amp; <code>StandardGP</code> medians on Discovery, while <code>StandardGP</code> (0.6234) and <code>SEQDM_NoMotifs</code> (0.6095) achieved higher mean Validation fitness.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Experiment 2 · Sealed OOD &amp; PyTorch MLP</h3>
+          <p id="exp2-summary-text" class="muted">
+            Strict single-use sealed OOD suite across 8 problem families + 5-seed PyTorch MLP cross-check. Selected composite champion (seed 37, frozen <code>lr=0.1</code>) scored <code>0.4461</code> OOD due to divergence on <code>OOD1_highdim_quad</code> (all 6 adversarial checks still passed), while seed 23 discovered normalized RMS momentum reaching <code>0.8383</code> OOD (exceeding RMSProp <code>0.8146</code> &amp; Adam <code>0.7999</code>). Does not prove universal superiority.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Experiment 3 · Controlled Meta-Discovery &amp; Rollback</h3>
+          <p id="exp3-summary-text" class="muted">
+            MetaGate evaluated 7 search-policy genomes, confirmed zero genuine validation improvement over default (<code>0.6470 -> 0.6470</code>), and executed <code>REJECTED_ROLLBACK</code> cleanly. Held-out tasks stayed uncontaminated (<code>0.5648 &plusmn; 0.0731</code> default vs meta).
+          </p>
+        </article>
+      </div>
+
+      <h3 class="mt-lg">Experiment 2: Sealed OOD Family &amp; Baseline Audit</h3>
+      <div class="table-wrap" tabindex="0">
+        <table aria-label="Experiment 2 Baselines vs Selected Champion on 8 Sealed OOD Families">
+          <thead>
+            <tr>
+              <th>Baseline</th>
+              <th>Val Mean (Frozen LR)</th>
+              <th>Sealed OOD Mean</th>
+              <th>Champ &minus; Base (95% CI)</th>
+              <th>Holm Adjusted p</th>
+              <th>Champ W/L/T (8 Families)</th>
+            </tr>
+          </thead>
+          <tbody id="exp2-tbody">
+            <tr><td colspan="6" class="muted">Loading real OOD audit...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7. Documentation Hub -->
+    <section id="docs" class="section" aria-labelledby="docs-title">
+      <h2 id="docs-title">Documentation &amp; Benchmark Audit Guides</h2>
+      <div class="grid grid-3">
+        <article class="card">
+          <h3>Onboarding &amp; Install</h3>
+          <p class="muted">5-minute quickstart (English &amp; Vietnamese) and platform setup for Python 3.10–3.14.</p>
+          <p>
+            <a href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/docs/GETTING_STARTED.md" rel="noopener noreferrer" target="_blank">Getting Started</a> ·
+            <a href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/docs/GETTING_STARTED_VI.md" rel="noopener noreferrer" target="_blank">Tiếng Việt</a> ·
+            <a href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/docs/INSTALLATION.md" rel="noopener noreferrer" target="_blank">Installation</a>
+          </p>
+        </article>
+        <article class="card">
+          <h3>SDK, CLI &amp; Architecture</h3>
+          <p class="muted">Usage examples for <code>AMDEClassifier</code>, <code>AMDE4Engine</code>, <code>SE_QDM_Engine</code>, and <code>amde-arena</code>.</p>
+          <p>
+            <a href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/docs/USER_GUIDE.md" rel="noopener noreferrer" target="_blank">User Guide</a> ·
+            <a href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/docs/ARCHITECTURE.md" rel="noopener noreferrer" target="_blank">Architecture</a> ·
+            <a href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/docs/FAQ.md" rel="noopener noreferrer" target="_blank">FAQ</a>
+          </p>
+        </article>
+        <article class="card">
+          <h3>Evidence &amp; Positioning</h3>
+          <p class="muted">Audited benchmark table, performance profiling, competitive comparison, and contributor rules.</p>
+          <p>
+            <a href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/docs/launch/BENCHMARK_TRANSPARENCY.md" rel="noopener noreferrer" target="_blank">Benchmark Transparency</a> ·
+            <a href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/CONTRIBUTING.md" rel="noopener noreferrer" target="_blank">Contributing</a>
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 8. Get Started: Install, Python SDK, CLI Guide -->
+    <section id="install" class="section" aria-labelledby="install-title">
+      <h2 id="install-title">Get Started: Install, Python SDK &amp; CLI</h2>
+      <p class="muted">
+        Install the latest stable PyPI package (<code>amde-automl</code>) or clone the repository for the newest V6 + Arena features.
+      </p>
+      <div class="grid grid-3">
+        <article class="card">
+          <h3>1. Install (Clean Venv)</h3>
+          <pre><code>pip install amde-automl
+# Source install for full V6 + Arena tools:
+pip install -e ".[dev,arena]"</code></pre>
+          <button class="btn copy-btn" type="button" data-copy="pip install amde-automl">Copy Install Command</button>
+        </article>
+        <article class="card">
+          <h3>2. Python SDK Quickstart</h3>
+          <pre><code>from sklearn.datasets import load_breast_cancer
+from amde import AMDEClassifier
+
+X, y = load_breast_cancer(return_X_y=True)
+clf = AMDEClassifier(time_budget=10, random_state=42)
+clf.fit(X[:400], y[:400])
+print(clf.score(X[400:], y[400:]))</code></pre>
+        </article>
+        <article class="card">
+          <h3>3. Local CLIs</h3>
+          <pre><code>python examples/quickstart.py
+amde-v6 info --json
+amde-v6 demo --budget 12 --seed 11
+amde-arena doctor --json</code></pre>
+          <p class="muted">No GPU or external API keys required.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 9. Device Compatibility -->
+    <section id="devices" class="section" aria-labelledby="devices-title">
+      <h2 id="devices-title">Device &amp; Browser Compatibility</h2>
+      <div class="table-wrap" tabindex="0">
+        <table aria-label="Device Compatibility Matrix">
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>Web PWA Portal</th>
+              <th>Local Python SDK &amp; CLI</th>
+              <th>Verification Basis</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Windows 10/11 &amp; Server 2022</td>
+              <td>Supported (Edge/Chrome/Firefox)</td>
+              <td>Python 3.10&ndash;3.14 (CPU; v5.1.1 scheduler fix included)</td>
+              <td>GitHub Actions Windows matrix + local build</td>
+            </tr>
+            <tr>
+              <td>Linux (Ubuntu 22.04 / WSL2)</td>
+              <td>Supported (Chrome/Firefox)</td>
+              <td>Python 3.10&ndash;3.14 verified locally (3.14) &amp; CI (3.10&ndash;3.12)</td>
+              <td>Executed locally + CI matrix</td>
+            </tr>
+            <tr>
+              <td>macOS</td>
+              <td>Supported (Safari/Chrome)</td>
+              <td>Supported conceptually via pure-Python/NumPy</td>
+              <td>Not directly benchmarked on macOS hardware in this release</td>
+            </tr>
+            <tr>
+              <td>Android</td>
+              <td>Installable PWA ("Add to Home screen")</td>
+              <td>Browse docs &amp; artifacts only (local Python SDK not targeted)</td>
+              <td>Responsive CSS verified (&ge;44px touch targets)</td>
+            </tr>
+            <tr>
+              <td>iPhone / iPad (iOS/iPadOS)</td>
+              <td>Safari "Share &rarr; Add to Home Screen"</td>
+              <td>Browse docs &amp; artifacts only</td>
+              <td>Safari PWA metadata provided</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 10. Known Limitations -->
+    <section id="limitations" class="section" aria-labelledby="limitations-title">
+      <h2 id="limitations-title">Known Limitations &amp; Honest Scientific Disclosures</h2>
+      <article class="card">
+        <ul>
+          <li><strong>Classification Only (`AMDEClassifier`):</strong> V5 tabular AutoML currently supports binary and multiclass classification only (`25%` unsupported rate on the 2 regression datasets in Arena V2).</li>
+          <li><strong>No Universal Superiority Claim:</strong> In Arena V2, `autogluon_tabular` and `flaml_automl` ranked ahead of `amde_v5_classifier` (`INCONCLUSIVE`), and `random_search_discovery` ranked #1 in Discovery V2 (`INCONCLUSIVE`). In Campaign 2 Exp 2, selected `seed=37` scored `0.4461` OOD vs `RMSProp` (`0.8146`), while `seed=23` reached `0.8383`.</li>
+          <li><strong>External Comparisons Boundary:</strong> `AlphaEvolve`, `FunSearch`, `OpenEvolve`, `ShinkaEvolve`, `CodeEvolve`, `TPOT`, `H2O`, and `TabPFN` were not evaluated head-to-head and remain `PAPER_REFERENCE_ONLY` or `NOT_INSTALLED`.</li>
+          <li><strong>Security &amp; Holdout Scope:</strong> `SealedHoldoutTest` is an in-process workflow guard, and local SQLite `EventLedger` files are tamper-evident rather than hardware-immutable.</li>
+          <li><strong>Static Web Portal:</strong> Hosted purely on Cloudflare Pages Free for $0 with zero server-side Python execution.</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- 11. Security, Privacy & Release Metadata -->
     <section id="privacy" class="section" aria-labelledby="privacy-title">
-      <h2 id="privacy-title">Security, Privacy, Bug Reporting &amp; Beta Release Metadata</h2>
+      <h2 id="privacy-title">Security, Privacy, Bug Reporting &amp; Release Metadata</h2>
       <div class="grid grid-2">
         <article class="card">
-          <h3>11 &amp; 12. Bug Reports &amp; Community Feedback</h3>
+          <h3>Bug Reports &amp; Community Feedback</h3>
           <p class="muted">
-            Public beta rolls out in three gated stages: Stage A (Smoke devices), Stage B (Community bug reports), Stage C (Expanded access).
             Submit reproducible environment info, Python version, seed, and traceback via GitHub Issues:
           </p>
           <p><a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues/new" rel="noopener noreferrer" target="_blank">Open GitHub Bug Report</a></p>
         </article>
         <article class="card">
-          <h3>13. Privacy &amp; Zero-Data Policy</h3>
+          <h3>Privacy &amp; Zero-Data Policy</h3>
           <ul>
             <li>No cookies, analytics trackers, telemetry scripts, location prompts, or personal forms.</li>
-            <li>Service worker caches only static public documentation &amp; verified JSON artifacts locally in your browser; clearing site data removes everything immediately.</li>
+            <li>Service worker caches only static public documentation &amp; verified JSON artifacts locally in your browser.</li>
             <li>No local PC, WSL host, or private endpoints are connected to this static site.</li>
           </ul>
         </article>
       </div>
 
       <article class="card mt-1">
-        <h3>14 &amp; 15. Release Metadata, Free-Tier Hosting &amp; Official Links</h3>
+        <h3>Release Metadata, Free-Tier Hosting &amp; Official Links</h3>
         <p class="muted" id="release-meta">
-          Version: <code>6.0.0b1</code> (Experimental Public Beta) · Hosting target: <strong>Cloudflare Pages Free ($0/month)</strong>
+          Version: <code>6.0.0b1</code> (Experimental Public Beta · PyPI Stable: <code>5.0.1</code>) · Hosting target: <strong>Cloudflare Pages Free ($0/month)</strong>
           (unlimited static bandwidth &amp; requests, 500 builds/month, 0 Workers compute).
         </p>
         <div class="actions">
@@ -473,13 +613,13 @@ amde-v6 demo --budget 12 --seed 11</code></pre>
 
   <footer class="container footer">
     <p>
-      AMDE v6.0.0b1 Public Beta · MIT License · Cost incurred: $0.00 · Real research numbers loaded directly from Campaign 2 SHA-256 verified artifacts.
+      AMDE v6.0.0b1 Public Beta · MIT License · Cost incurred: $0.00 · Real numbers loaded from verified Campaign 2, quickstart, and Arena V2/V2.1 artifacts.
     </p>
   </footer>
 
   <noscript>
     <div class="container warn-banner">
-      JavaScript is disabled. Core installation instructions and compatibility documentation remain visible; enable JavaScript to render interactive Campaign 2 tables and sample explorer.
+      JavaScript is disabled. Core installation instructions and compatibility documentation remain visible; enable JavaScript to render interactive demo tables, Campaign 2 tables, and Arena standings.
     </div>
   </noscript>
   <script src="./app.js" defer></script>

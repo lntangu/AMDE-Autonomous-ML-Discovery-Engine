@@ -1,4 +1,4 @@
-const CACHE_NAME = "amde-v6-beta-v6";
+const CACHE_NAME = "amde-v6-beta-v7";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -6,11 +6,16 @@ const SHELL_ASSETS = [
   "./styles.css",
   "./app.js",
   "./manifest.webmanifest",
+  "./robots.txt",
+  "./sitemap.xml",
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./assets/architecture.svg",
+  "./assets/og-card.png",
   "./data/research_results.json",
-  "./data/arena_leaderboard.json"
+  "./data/arena_leaderboard.json",
+  "./data/demo_runs.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -47,7 +52,9 @@ self.addEventListener("fetch", (event) => {
     isNavigation ||
     url.pathname === "/" ||
     url.pathname.endsWith("/index.html") ||
-    url.pathname.endsWith("/research_results.json");
+    url.pathname.endsWith("/research_results.json") ||
+    url.pathname.endsWith("/arena_leaderboard.json") ||
+    url.pathname.endsWith("/demo_runs.json");
 
   if (isNetworkFirst) {
     event.respondWith(

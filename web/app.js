@@ -586,4 +586,126 @@
         arenaEl.textContent = "Failed to load Championship Arena JSON (" + err.message + ").";
       }
     });
+
+  // Demo track tabs & saved AMDEClassifier quickstart run renderer
+  const tabTabular = document.getElementById("demo-tab-tabular");
+  const tabSymbolic = document.getElementById("demo-tab-symbolic");
+  const panelTabular = document.getElementById("demo-panel-tabular");
+  const panelSymbolic = document.getElementById("demo-panel-symbolic");
+
+  function activateDemoTab(mode) {
+    const isTab = mode === "tabular";
+    if (tabTabular) tabTabular.setAttribute("aria-selected", isTab ? "true" : "false");
+    if (tabSymbolic) tabSymbolic.setAttribute("aria-selected", isTab ? "false" : "true");
+    if (panelTabular) panelTabular.hidden = !isTab;
+    if (panelSymbolic) panelSymbolic.hidden = isTab;
+  }
+
+  if (tabTabular) {
+    tabTabular.addEventListener("click", function () {
+      activateDemoTab("tabular");
+    });
+  }
+  if (tabSymbolic) {
+    tabSymbolic.addEventListener("click", function () {
+      activateDemoTab("symbolic");
+    });
+  }
+
+  function renderDemoRuns(demo) {
+    const tRun = demo.tabular_quickstart_run || {};
+    const cfg = tRun.config || {};
+    const m = tRun.metrics || {};
+    const rt = tRun.runtime || {};
+    const prov = tRun.provenance || {};
+
+    const dsStatus = document.getElementById("demo-tabular-status");
+    if (dsStatus) {
+      dsStatus.textContent =
+        "Loaded precomputed local quickstart run (" +
+        (demo.execution_disclosure || "STATIC_PRECOMPUTED") +
+        ") · Reproduce via: " +
+        (demo.reproduce_command || "python examples/quickstart.py");
+    }
+
+    const setEl = function (id, txt) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(txt);
+    };
+    setEl("demo-tab-dataset", (tRun.train_samples || 0) + "+" + (tRun.test_samples || 0) + " rows");
+    setEl("demo-tab-config", "breast_cancer (" + (tRun.n_features || 30) + " feats) · budget=" + (cfg.time_budget_s || 10) + "s");
+    setEl("demo-tab-acc", Number(m.test_accuracy || 0).toFixed(4) + " / " + Number(m.test_roc_auc || 0).toFixed(4));
+    setEl("demo-tab-f1", "F1=" + Number(m.test_f1 || 0).toFixed(4) + " · Val=" + Number(m.best_val_score || 0).toFixed(4));
+    setEl("demo-tab-wall", Number(rt.total_wallclock_duration_s || 0).toFixed(2) + "s wall");
+    setEl("demo-tab-stack", "Stacking=" + (m.stacking_active ? "active" : "single") + " (" + (m.stacking_models_count || 1) + ") · evals=" + (rt.evaluations_completed || 0));
+    setEl("demo-tab-ledger-status", prov.ledger_verified ? "VERIFIED" : "UNVERIFIED");
+    setEl("demo-tab-ledger-hash", String(prov.ledger_sha256 || "").slice(0, 14) + "... (" + (prov.ledger_message || "") + ")");
+
+    const trialsBody = document.getElementById("demo-trials-tbody");
+    if (trialsBody) {
+      trialsBody.replaceChildren();
+      const rows = tRun.trials_preview || [];
+      if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.className = "muted";
+        td.textContent = "No saved trial rows available.";
+        tr.appendChild(td);
+        trialsBody.appendChild(tr);
+      } else {
+        rows.forEach(function (r) {
+          trialsBody.appendChild(
+            makeRow([
+              r.trial_id,
+              r.family,
+              r.strategy,
+              Number(r.val_score || 0).toFixed(4),
+              Number(r.inf_latency_ms || 0).toFixed(2),
+              r.candidate_hash || ""
+            ])
+          );
+        });
+      }
+    }
+
+    const paretoBody = document.getElementById("demo-pareto-tbody");
+    if (paretoBody) {
+      paretoBody.replaceChildren();
+      const pRows = tRun.pareto_frontier_preview || [];
+      if (!pRows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.className = "muted";
+        td.textContent = "No Pareto frontier candidates available.";
+        tr.appendChild(td);
+        paretoBody.appendChild(tr);
+      } else {
+        pRows.forEach(function (p) {
+          paretoBody.appendChild(
+            makeRow([
+              p.family,
+              Number(p.val_score || 0).toFixed(4),
+              Number(p.latency_ms || 0).toFixed(2),
+              Number(p.memory_mb || 0).toFixed(1)
+            ])
+          );
+        });
+      }
+    }
+  }
+
+  fetch("./data/demo_runs.json")
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(renderDemoRuns)
+    .catch(function (err) {
+      const dsStatus = document.getElementById("demo-tabular-status");
+      if (dsStatus) {
+        dsStatus.textContent = "Failed to load saved demo runs JSON (" + err.message + ").";
+      }
+    });
 })();
