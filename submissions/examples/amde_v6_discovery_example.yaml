@@ -5,7 +5,7 @@ championship: discovery
 category: discovery_system
 discovery_category: model_free_non_llm
 source_repository: builtin://amde
-version: "6.0.0b1"
+version: "6.0.0"
 commit_sha: "local-builtin"
 license: MIT
 compute_requirements:
@@ -13,7 +13,7 @@ compute_requirements:
   ram_mb: 2048
   gpu_required: false
 dependencies:
-  - "amde-automl==6.0.0b1"
+  - "amde-automl==6.0.0"
   - "numpy>=1.26"
 external_api_disclosure:
   uses_external_api: false

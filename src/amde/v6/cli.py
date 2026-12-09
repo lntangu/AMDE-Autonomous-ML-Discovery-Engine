@@ -1,4 +1,4 @@
-"""Safe bounded CLI entrypoint (`amde-v6`) for AMDE v6.0.0b1 Public Beta.
+"""Safe bounded CLI entrypoint (`amde-v6`) for AMDE v6.0.0.
 
 Runs strictly local, deterministic AlgIR inspection, adversarial verification,
 and bounded demo discovery over fixed in-memory tasks. Never executes arbitrary
@@ -87,7 +87,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "info":
         payload = {
             "version": __version__,
-            "status": "public_beta_experimental",
+            "status": "experimental_research_track",
             "discovery_engine": "SE-QDM (Saturation-Guided E-Graph + Behavioral MAP-Elites + Motifs)",
             "algir_ops": {
                 "unary_elementwise": sorted(UNARY_ELEMENTWISE_OPS),

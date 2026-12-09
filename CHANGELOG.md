@@ -1,4 +1,4 @@
-## [Unreleased] — V6 Engineering, Arena V2/V2.1 & Launch Preparation
+## 6.0.0 — 2026-12-09 (Stable Release)
 
 ### Engineering & Onboarding
 - **Fast Startup & Non-Blocking Hardware Probe (`src/amde/__init__.py`, `src/amde/hardware/profile.py`):** Added PEP 562 lazy root attribute resolution (`>30x` faster cold `import amde`) and process-cached `nvidia-smi` fast-path GPU probing (`>20x` faster cold `HardwareProfile.detect()`), eliminating unnecessary `4.15s` Windows / `2.83s` Linux cold `torch` imports during short CPU fits.

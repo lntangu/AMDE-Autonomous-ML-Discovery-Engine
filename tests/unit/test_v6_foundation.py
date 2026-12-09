@@ -429,7 +429,7 @@ class V6FoundationTests(unittest.TestCase):
             rc_info = cli.main(["info", "--json"])
         self.assertEqual(rc_info, 0)
         info_data = json.loads(buf.getvalue())
-        self.assertEqual(info_data["version"], "6.0.0b1")
+        self.assertEqual(info_data["version"], "6.0.0")
 
         buf2 = io.StringIO()
         with redirect_stdout(buf2):

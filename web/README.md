@@ -1,6 +1,6 @@
-# AMDE v6.0.0b1 Public Beta Static PWA (`web/`)
+# AMDE v6.0.0 Static PWA (`web/`)
 
-This directory contains the 100% static, zero-backend-execution Progressive Web App (PWA) for AMDE `6.0.0b1` designed for **Cloudflare Pages Free** (or GitHub Pages Free).
+This directory contains the 100% static, zero-backend-execution Progressive Web App (PWA) for AMDE `6.0.0` designed for **Cloudflare Pages Free** (or GitHub Pages Free).
 
 ## Cloudflare Pages Free Tier Limits & Architecture Choice
 

@@ -4,7 +4,7 @@ entrant_name: AMDE v5 Classifier
 championship: automl
 category: complete_automl_system
 source_repository: builtin://amde
-version: "6.0.0b1"
+version: "6.0.0"
 commit_sha: "local-builtin"
 license: MIT
 compute_requirements:
@@ -12,7 +12,7 @@ compute_requirements:
   ram_mb: 2048
   gpu_required: false
 dependencies:
-  - "amde-automl==6.0.0b1"
+  - "amde-automl==6.0.0"
   - "scikit-learn>=1.5"
 external_api_disclosure:
   uses_external_api: false

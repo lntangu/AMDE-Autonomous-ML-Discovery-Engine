@@ -36,7 +36,7 @@ class EntrantSpec:
         """Inspect actual runtime availability without fabricating capabilities."""
         if self.builtin:
             status = EntrantStatus.VERIFIED_LOCAL
-            version = _pkg_version("amde-automl") or "6.0.0b1"
+            version = _pkg_version("amde-automl") or "6.0.0"
             detail = "Built into local AMDE repository."
             return {
                 "entrant_id": self.entrant_id,

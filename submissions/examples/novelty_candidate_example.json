@@ -5,7 +5,7 @@
   "championship": "novelty",
   "category": "algorithm_artifact",
   "source_repository": "builtin://amde",
-  "version": "6.0.0b1",
+  "version": "6.0.0",
   "commit_sha": "local-builtin",
   "license": "MIT",
   "compute_requirements": {
@@ -13,7 +13,7 @@
     "ram_mb": 1024,
     "gpu_required": false
   },
-  "dependencies": ["amde-automl==6.0.0b1", "numpy>=1.26"],
+  "dependencies": ["amde-automl==6.0.0", "numpy>=1.26"],
   "external_api_disclosure": {"uses_external_api": false},
   "reproduction_instructions": "amde-arena reproduce --artifact results/arena/community/smoke_novelty_v1 --artifact-id cand_softsign_tanh_v1 --seed 11",
   "known_limitations": "Evaluated on CPU smoke tasks; awaits independent Layer 4 human review and cross-framework signoff.",

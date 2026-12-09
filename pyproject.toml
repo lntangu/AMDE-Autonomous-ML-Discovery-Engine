@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amde-automl"
-version = "6.0.0b1"
-description = "AMDE: Autonomous Method & Machine Learning Discovery Engine (v5 AutoML + v6 Experimental Discovery Beta)"
+version = "6.0.0"
+description = "AMDE: Reproducible Tabular AutoML Classifier & Auditable Method Discovery Engine"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -29,7 +29,7 @@ keywords = [
     "openml",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",

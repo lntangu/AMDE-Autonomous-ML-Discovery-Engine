@@ -1,4 +1,4 @@
-"""AMDE v6 Experimental Autonomous Method Discovery Package (`6.0.0b1` Public Beta).
+"""AMDE v6 Experimental Autonomous Method Discovery Package (`6.0.0`).
 
 Strictly isolated from AMDE v5.x production tabular AutoML (`amde.wrapper`, `amde.engine`).
 """

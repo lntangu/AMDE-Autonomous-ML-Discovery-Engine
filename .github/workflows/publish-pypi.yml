@@ -47,8 +47,11 @@ jobs:
           python scripts/verify_manifest.py
 
       - name: Build wheel and sdist
+        env:
+          AMDE_DISABLE_NATIVE_BUILD: "1"
         run: |
           python -m build
+          python -c "import pathlib; whls = list(pathlib.Path('dist').glob('*.whl')); assert len(whls) == 1 and 'py3-none-any' in whls[0].name, whls"
 
       - name: Verify package distributions with twine
         run: |

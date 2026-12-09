@@ -154,8 +154,8 @@ def export_all() -> Path:
     baselines_ood.sort(key=lambda item: item["ood_mean_fitness"], reverse=True)
 
     payload = {
-        "schema": "amde-v6-public-beta-results-v1",
-        "version": "6.0.0b1",
+        "schema": "amde-v6-results-v1",
+        "version": "6.0.0",
         "data_provenance": {
             "source_manifest": "research/v6/artifacts/campaign_manifest.json",
             "campaign_wall_time_s": manifest["total_wall_time_s"],

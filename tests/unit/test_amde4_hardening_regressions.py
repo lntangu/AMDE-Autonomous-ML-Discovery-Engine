@@ -213,7 +213,7 @@ class TestAMDE4HardeningRegressions(unittest.TestCase):
             import tomli as tomllib
         pyproject = tomllib.loads((Path(__file__).resolve().parents[2] / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(amde.__version__, pyproject["project"]["version"])
-        self.assertEqual(amde.__version__, "6.0.0b1")
+        self.assertEqual(amde.__version__, "6.0.0")
 
 
 if __name__ == "__main__":

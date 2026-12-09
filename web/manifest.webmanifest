@@ -1,7 +1,7 @@
 {
-  "name": "AMDE v6.0.0b1 Public Beta",
-  "short_name": "AMDE v6 Beta",
-  "description": "Autonomous Method Discovery Engine v6.0.0b1 public beta research explorer, installation guide, and safety documentation.",
+  "name": "AMDE v6.0.0",
+  "short_name": "AMDE v6",
+  "description": "Autonomous ML & Method Discovery Engine v6.0.0 explorer, installation guide, and Championship Arena.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

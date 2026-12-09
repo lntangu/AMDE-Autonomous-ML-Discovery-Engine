@@ -1,6 +1,6 @@
 {
   "schema": "amde-web-demo-runs-v1",
-  "version": "6.0.0b1",
+  "version": "6.0.0",
   "execution_disclosure": "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON",
   "reproduce_command": "python examples/quickstart.py",
   "tabular_quickstart_run": {
