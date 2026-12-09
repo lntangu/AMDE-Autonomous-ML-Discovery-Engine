@@ -36,14 +36,24 @@ from typing import Any, Optional, Sequence
 import numpy as np
 
 from amde.v6.benchmarks import OptimizationTask, SealedOODSuite
-from amde.v6.ir import AlgIRProgram, IRNode
+from amde.v6.ir import (
+    AlgIRProgram,
+    IRNode,
+    IRType,
+    IRValidationError,
+    const_node,
+    make_op_node,
+    program_extract_constants,
+    program_with_constants,
+    var_node,
+)
 from amde.v6.meta_policy import OnlineOperatorBandit, SearchPolicyGenome
 from amde.v6.operators import (
     crossover,
     motif_inject,
     mutate_point,
     mutate_subtree,
-    polish_constants,
+    random_expr,
     random_program,
 )
 from amde.v6.qd_archive import BehavioralMAPElites, BehavioralProbe, MotifLibrary, MotifRecord, _iter_subtrees
@@ -110,6 +120,8 @@ class V7DiscoveryConfig:
     use_stability_regularization: bool = True
     use_surrogate_pool: bool = True
     use_diverse_init: bool = True
+    use_coupled_state_mutation: bool = True
+    use_memetic_polish: bool = True
     use_constant_polish: bool = True
     use_simd: bool = True
     lr_grid: tuple[float, ...] = (0.003, 0.01, 0.03, 0.1)
@@ -436,6 +448,85 @@ def _fast_sleep_extract(
     return len(motif_lib.motifs)
 
 
+def _mutate_coupled_state(parent: AlgIRProgram, rng: random.Random) -> AlgIRProgram:
+    """Zero-prior co-evolutionary operator: simultaneously updates a state register (m or v)
+    and couples that register into delta_expr in ONE step.
+
+    Solves the 2-step dead-register evolutionary valley where mutating an unused state
+    register alone produces a behavioral duplicate, while wiring an uninitialized register
+    into delta_expr alone fails immediately. Uses general AlgIR primitives only.
+    """
+    state_name = rng.choice(["m", "v"])
+    s_var = var_node(state_name)
+    # General first-order recurrence on the chosen state register: lerp(u, s, c)
+    # where u is a general typed expression (e.g. unary/binary transform of existing vars)
+    ema_c = const_node(round(rng.uniform(0.5, 0.995), 4))
+    u_expr = random_expr(rng, target_type=IRType.VEC, max_depth=rng.randint(2, 3))
+    new_state_expr = make_op_node("lerp", [u_expr, s_var, ema_c])
+
+    # General consumer transform of the updated state register coupled into delta_expr
+    unary_op = rng.choice(["rsqrt_safe", "sqrt_abs", "abs", "tanh", "softsign", "sign", "clip_unit", "identity"])
+    s_feat = s_var if unary_op == "identity" else make_op_node(unary_op, [s_var])
+    comb_op = rng.choice(["mul", "div_pos", "lerp", "add", "sub", "clip_sym"])
+    base_d = parent.delta_expr
+    # Keep AST compact within MAX_NODES_PER_EXPR=32
+    if base_d.node_count() > 22:
+        base_d = random_expr(rng, target_type=IRType.VEC, max_depth=2)
+    try:
+        if comb_op == "lerp":
+            w_c = const_node(round(rng.uniform(0.05, 0.95), 4))
+            new_d = make_op_node("lerp", [base_d, s_feat, w_c])
+        elif comb_op == "clip_sym":
+            c_lim = const_node(round(rng.uniform(0.5, 6.0), 4))
+            new_d = make_op_node("clip_sym", [make_op_node("mul", [base_d, s_feat]), c_lim])
+        else:
+            new_d = make_op_node(comb_op, [base_d, s_feat])
+
+        m_e = new_state_expr if state_name == "m" else parent.m_expr
+        v_e = new_state_expr if state_name == "v" else parent.v_expr
+        return AlgIRProgram(m_expr=m_e, v_expr=v_e, delta_expr=new_d, name=f"{parent.name}_cp")
+    except IRValidationError:
+        return mutate_subtree(parent, rng)
+
+
+def _propose_constant_perturbations(
+    program: AlgIRProgram,
+    rng: random.Random,
+    n_variants: int = 8,
+) -> list[AlgIRProgram]:
+    """Generate continuous multi-constant perturbations around an elite program's scalar leaves."""
+    consts = program_extract_constants(program)
+    if not consts:
+        return []
+    variants: list[AlgIRProgram] = []
+    for k in range(n_variants):
+        new_c = list(consts)
+        # Alternate single-coordinate refinement and joint vector perturbation
+        indices = [rng.randrange(len(new_c))] if (k % 2 == 0 and len(new_c) > 1) else list(range(len(new_c)))
+        for idx in indices:
+            val = float(new_c[idx])
+            if 0.0 < val < 1.0:
+                # Logit-space perturbation smoothly explores [0.01, 0.999] EMA/blend regimes
+                p = min(0.9995, max(0.0005, val))
+                logit = math.log(p / (1.0 - p)) + rng.gauss(0.0, 0.85)
+                nv = 1.0 / (1.0 + math.exp(-max(-8.0, min(8.0, logit))))
+            elif abs(val) < 1e-6:
+                nv = rng.choice([0.01, 0.1, 0.5, 0.9, 0.99]) * (1.0 if rng.random() < 0.8 else -1.0)
+            else:
+                # Multiplicative + additive step; occasionally jump into (0.5, 0.99) if out of range
+                if rng.random() < 0.25:
+                    nv = rng.uniform(0.5, 0.995)
+                else:
+                    nv = val * math.exp(rng.gauss(0.0, 0.35)) + rng.gauss(0.0, 0.05)
+            new_c[idx] = round(max(-1e4, min(1e4, nv)), 5)
+        try:
+            cand = program_with_constants(program, new_c)
+            variants.append(cand)
+        except IRValidationError:
+            continue
+    return variants
+
+
 def _extract_task_vector(eval_res: dict[str, Any], task_ids: Sequence[str]) -> list[float]:
     per_task = eval_res.get("per_task", {})
     return [float(per_task.get(tid, {}).get("score", 0.0)) for tid in task_ids]
@@ -490,6 +581,15 @@ class AMDEV7DiscoveryEngine:
                 continue
 
             allow_m = bool(motif_lib.motifs)
+            if self.config.use_coupled_state_mutation and rng.random() < 0.28:
+                cand = _mutate_coupled_state(parent_entry.program, rng)
+                op_name = "coupled_state"
+                p_hashes = (parent_entry.egraph_hash,)
+                parent_eh = parent_entry.egraph_hash
+                counters["mutation_count"] += 1
+                out.append((cand, op_name, p_hashes, parent_eh))
+                continue
+
             op_name = bandit.select(rng, allow_motif=allow_m)
             p1 = parent_entry.program
             p_hashes: tuple[str, ...] = (parent_entry.egraph_hash,)
@@ -870,9 +970,10 @@ class AMDEV7DiscoveryEngine:
                 if parent_eh is not None:
                     archive.update_curiosity(parent_eh, 0.25 if inserted else -0.05)
 
-                # Budget-accounted memetic constant polishing on late global improvements
+                # Budget-accounted memetic logit-space constant refinement on late global improvements
                 if (
                     cfg.use_constant_polish
+                    and cfg.use_memetic_polish
                     and self.policy.polish_max_evals > 0
                     and evals_consumed < cfg.eval_budget
                     and evals_consumed >= max(20, cfg.eval_budget // 3)
@@ -881,38 +982,31 @@ class AMDEV7DiscoveryEngine:
                     and (cfg.time_budget_s is None or (time.monotonic() - t0) < cfg.time_budget_s)
                 ):
                     p_budget = min(self.policy.polish_max_evals, cfg.eval_budget - evals_consumed)
-                    polished_prog, polished_res, polish_used = polish_constants(
-                        chosen_prog,
-                        lambda p_: native_eval_task_suite(p_, tasks, lr_grid=cfg.lr_grid, use_simd=cfg.use_simd),
-                        rng,
-                        current_eval=res,
-                        max_evals=p_budget,
-                    )
-                    evals_consumed += polish_used
-                    if polish_used > 0 and polished_prog.structural_hash() != chosen_prog.structural_hash():
-                        p_canon, p_eh = native_egraph_canonicalize(polished_prog)
-                        p_pr = native_behavioral_probe(
-                            p_canon,
+                    p_variants = _propose_constant_perturbations(chosen_prog, rng, n_variants=p_budget * 2)
+                    if p_variants:
+                        p_scr = native_screen_candidates_batch(
+                            p_variants,
                             probe,
+                            seen_egraph_hashes,
+                            seen_behavioral_hashes,
                             check_scale_invariance=cfg.use_scale_invariance_probe,
+                            workers=cfg.workers,
                         )
-                        if p_pr.get("valid", False):
-                            seen_egraph_hashes.add(p_eh)
-                            seen_behavioral_hashes.add(str(p_pr["behavioral_hash"]))
-                            p_surv = {
-                                "orig_idx": 0,
-                                "canonical_json": json.dumps(p_canon.to_dict(), separators=(",", ":")),
-                                "egraph_hash": p_eh,
-                                "behavioral_hash": str(p_pr["behavioral_hash"]),
-                                "descriptor": list(p_pr["descriptor"]),
-                                "scale_stability": float(p_pr.get("scale_stability", 1.0)),
-                                "horizon_stability": float(p_pr.get("horizon_stability", 1.0)),
-                                "aniso_equalization": float(p_pr.get("aniso_equalization", 0.5)),
-                                "features": extract_behavioral_features(p_canon, p_pr).tolist(),
-                                "total_nodes": p_canon.total_nodes(),
-                                "_program": p_canon,
-                            }
-                            _record_eval(p_surv, polished_res, f"{op_name}+polish", (str(chosen["egraph_hash"]),))
+                        p_survs = p_scr["survivors"][:p_budget]
+                        for ps in p_survs:
+                            seen_egraph_hashes.add(str(ps["egraph_hash"]))
+                            seen_behavioral_hashes.add(str(ps["behavioral_hash"]))
+                        if p_survs:
+                            p_results = native_eval_programs_json_batch(
+                                [ps["canonical_json"] for ps in p_survs],
+                                tasks,
+                                lr_grid=cfg.lr_grid,
+                                workers=1,
+                                use_simd=cfg.use_simd,
+                            )
+                            for ps, pres in zip(p_survs, p_results):
+                                evals_consumed += 1
+                                _record_eval(ps, pres, f"{op_name}+memetic", (str(chosen["egraph_hash"]),))
         else:
             # compute_budget mode: fused Rust Rayon screen + Rayon batch eval (ASHA off by default!)
             assert cfg.time_budget_s is not None
@@ -1012,6 +1106,50 @@ class AMDEV7DiscoveryEngine:
                         bandit.update(op_name, reward)
                     if parent_eh is not None:
                         archive.update_curiosity(parent_eh, 0.25 if inserted else -0.05)
+
+                # Budget-accounted Rust-batched memetic continuous constant refinement
+                if (
+                    cfg.use_memetic_polish
+                    and cfg.protocol == "compute_budget"
+                    and (generation % 4 == 0)
+                    and archive.best_entry is not None
+                    and evals_consumed + 2 < cfg.eval_budget
+                    and (time.monotonic() - t0) < cfg.time_budget_s * 0.92
+                ):
+                    elite_entries = archive.top_k(2)
+                    p_variants: list[AlgIRProgram] = []
+                    p_parents: list[str] = []
+                    per_e = max(2, cfg.batch_size // max(1, len(elite_entries)))
+                    for el in elite_entries:
+                        vs = _propose_constant_perturbations(el.program, rng, n_variants=per_e)
+                        for vprog in vs:
+                            p_variants.append(vprog)
+                            p_parents.append(el.egraph_hash)
+                    if p_variants and (time.monotonic() - t0) < cfg.time_budget_s:
+                        p_scr = native_screen_candidates_batch(
+                            p_variants,
+                            probe,
+                            seen_egraph_hashes,
+                            seen_behavioral_hashes,
+                            check_scale_invariance=cfg.use_scale_invariance_probe,
+                            workers=cfg.workers,
+                        )
+                        p_survs = p_scr["survivors"][: min(cfg.batch_size, cfg.eval_budget - evals_consumed)]
+                        for ps in p_survs:
+                            seen_egraph_hashes.add(str(ps["egraph_hash"]))
+                            seen_behavioral_hashes.add(str(ps["behavioral_hash"]))
+                        if p_survs and (time.monotonic() - t0) < cfg.time_budget_s:
+                            p_results = native_eval_programs_json_batch(
+                                [ps["canonical_json"] for ps in p_survs],
+                                tasks,
+                                lr_grid=cfg.lr_grid,
+                                workers=cfg.workers,
+                                use_simd=cfg.use_simd,
+                            )
+                            for ps, pres in zip(p_survs, p_results):
+                                evals_consumed += 1
+                                peh = p_parents[int(ps["orig_idx"])]
+                                _record_eval(ps, pres, "memetic_const", (peh,))
 
         elapsed = time.monotonic() - t0
         assert best_program is not None and best_eval is not None

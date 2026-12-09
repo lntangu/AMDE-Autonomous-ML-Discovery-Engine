@@ -529,18 +529,18 @@ def _build_optuna_parametric_program(params: dict[str, Any], name: str) -> AlgIR
     elif v_mode == "abs":
         v_in = IRNode("abs", IRType.VEC, args=(g,))
     else:
-        v_in = IRNode("square", IRType.VEC, args=(m_expr,))
+        v_in = IRNode("square", IRType.VEC, args=(m,))
     v_expr = IRNode("lerp", IRType.VEC, args=(v_in, v, b2))
 
-    # Candidate direction: interpolate momentum vs gradient (Nesterov/Lion style)
+    # Candidate direction uses updated state register `m` directly (matches AlgIR triad semantics)
     alpha_m = IRNode("const", IRType.SCALAR, value=round(float(params["alpha_mom"]), 4))
-    dir_raw = IRNode("lerp", IRType.VEC, args=(g, m_expr, alpha_m))
+    dir_raw = IRNode("lerp", IRType.VEC, args=(g, m, alpha_m))
 
     norm_mode = str(params["norm_mode"])
     if norm_mode == "rsqrt_v":
-        core = IRNode("mul", IRType.VEC, args=(dir_raw, IRNode("rsqrt_safe", IRType.VEC, args=(v_expr,))))
+        core = IRNode("mul", IRType.VEC, args=(dir_raw, IRNode("rsqrt_safe", IRType.VEC, args=(v,))))
     elif norm_mode == "div_sqrt_v":
-        core = IRNode("div_pos", IRType.VEC, args=(dir_raw, IRNode("sqrt_abs", IRType.VEC, args=(v_expr,))))
+        core = IRNode("div_pos", IRType.VEC, args=(dir_raw, IRNode("sqrt_abs", IRType.VEC, args=(v,))))
     elif norm_mode == "sign":
         core = IRNode("sign", IRType.VEC, args=(dir_raw,))
     elif norm_mode == "tanh":
