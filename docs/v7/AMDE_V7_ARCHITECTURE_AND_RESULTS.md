@@ -2,9 +2,11 @@
 
 **Status:** Experimental Development Milestone (Draft PR #21 — **NOT merged**, **NOT published to PyPI**, **V6.0.0 immutable**)
 **Branch:** `research/amde-v7-rust-native-acr`
-**Verified Base (`origin/release-amde-automl`):** `7a56eec699f39df98411dfa1992f1a80899d0e91` (PR #20 merged)
+**Pushed Origin Baseline:** `ff4c195cfce259bd927935ac8b1d16d0d1ae02ce` (`origin/research/amde-v7-rust-native-acr`)
+**Local Omega Chain:** `ff4c195` -> `8a171b3` -> `0573d01` -> `2ea5f64` -> *(local forensic reconciliation commit)*
+**Verified Base (`origin/release-amde-automl`):** `7a56eec699f39df98411dfa1992f1a80899d0e91` (PR #20 merged; untouched)
 **Immutable V6.0.0 Tag (`v6.0.0^{}`):** `1d983e171d9c0ae370c55b45e099750871221e23` (untouched)
-**Date:** 2026-12-09 (Asia/Ho_Chi_Minh)
+**Updated Date:** 2026-12-10 (Asia/Ho_Chi_Minh)
 
 ---
 
@@ -97,7 +99,9 @@ flowchart TD
 
 ---
 
-## 4. Five-Round Experimental Progression (Preserved Side-by-Side)
+## 4. Historical Pre-Omega Five-Round Progression (`OOD1..OOD8` — Development-Exposed)
+
+> **Historical Qualification Note:** Sections 4 and 5 preserve the pre-Omega 10-seed progression culminating in `reports/v7/discovery_benchmark_final.json` (Round 5, 2026-12-09). Because Rounds 1–5 iterated against `SealedOODSuite` (`OOD1..OOD8`), those results are **development-exposed** historical baselines. The pristine Omega confirmatory evaluation (`C1..C8`, zero development exposure prior to run) is summarized in **Section 6** and detailed in [`OMEGA_BENCHMARK_AND_PRIOR_ART_REPORT.md`](OMEGA_BENCHMARK_AND_PRIOR_ART_REPORT.md).
 
 | Round | Artifact | Engineering / Scientific Hypothesis Tested | Protocol A (`eval=60`, 10-seed Sealed OOD) | Protocol B (`2.0s` compute, evals/s & Sealed OOD) | Outcome |
 |---|---|---|---|---|---|
@@ -133,19 +137,40 @@ flowchart TD
 
 ---
 
-## 6. Verification Matrix, Packaging & Security Summary
+## 6. AMDE V7 Omega Upgrades & Pristine Phase 6 Confirmatory Results (`C1..C8`)
 
-- **Rust Unit Tests:** Linux `cargo test`: **5/5 PASSED**; Windows `x86_64-pc-windows-gnu` `cargo test`: **5/5 PASSED**; CPU-only `--no-default-features`: **PASS**; `cargo tree` zero-CUDA gate: **PASS**.
-- **Python V7 Unit Tests (`test_v7_rust_parity`, `test_v7_acr_and_cuda_free`, `test_v7_discovery_and_packaging`):** Linux native Rust **16/16 PASSED**; Windows `python.exe` pure-Python fallback **16/16 PASSED**.
-- **V6 & Web Integrity Regressions:** `test_v6_*.py`: **40 tests `OK (skipped=1)`**; `test_web_data_integrity.py`: **5/5 `OK`**.
-- **Packaging & Multi-OS CI:** `amde_automl-6.0.0-py3-none-any.whl` (`532,335` bytes, `AMDE_DISABLE_NATIVE_BUILD=1`) + `amde_v7_native-0.7.0.dev0-cp310-abi3-linux_x86_64.whl` clean isolated installs verified; `.github/workflows/v7-rust-acr.yml` added for `ubuntu-latest`, `windows-latest`, `macos-latest`.
-- **Security & Panic Isolation:** All 13 PyO3 entrypoints wrap Rust in `std::panic::catch_unwind` + `py.detach`, failing closed to `CandidateDivergenceError` / `ValueError`. Zero `unsafe` outside runtime-guarded `is_x86_feature_detected!("avx2"/"fma")` SIMD loops.
+Following the pre-Omega `ff4c195` baseline, commits `8a171b3`, `0573d01`, and `2ea5f64` delivered four verified architectural upgrades, reconciled here against exact artifact evidence:
+
+1. **Multi-ISA SIMD, Zero-Copy `PyByteArray`, & Cached Rayon Scaling (`reports/v7/polyglot_and_scaling_benchmark.json`):**
+   - `NativeAlgirProgram.step_bytearray_into` (`abi3-py310` zero-copy with alignment fallback) reaches `max_abs_diff <= 4.44e-16` vs scalar reference, `1.40 us` vs `160.10 us` (`compiled_numpy`, `114.4x` at `dim=10`), and **`2681.20 us` vs `7657.30 us` (`2.856x` vs NumPy; `2.159x` vs copying Rust `5788.00 us`)** at `dim=65536`.
+   - `SSE4.2` and `AVX2+FMA` were physically verified on Intel i7-8850H; `AVX-512F` and `AArch64 NEON` guards were added in `rust/crates/amde_algir/src/lib.rs` and remain **`UNVERIFIED` on target silicon**.
+   - Cached Rayon pools (`get_or_create_rayon_pool`) + `ThreadBudgetPolicy` scale 32 programs × 6 tasks × 4 LRs from `215.482 ms` (`1` worker) to `54.765 ms` (`6` workers) — **`3.935x` multicore scaling speedup** (`0.656` parallel efficiency).
+2. **Concurrent CPU+GPU `wgpu` ACR (`reports/v7/windows_concurrent_cpu_gpu_bench.json`, `gpu_cuda_vs_portable_benchmark.json`):**
+   - Verified strictly CUDA-free (`cuda_used: false`) on Windows 11 physical hardware (`Intel UHD 630` + `NVIDIA Quadro P2000`; host CUDA `12.6 NVRTC` used strictly for external comparison).
+   - **Single-Trial Caveat:** `run_concurrent_cpu_gpu` performs 1 warmup + 1 timed trial per sweep point without repeat variance/CIs. On `Quadro P2000 Dx12` (`gpu_fraction=0.95`), `11.670 ms` vs `gpu_only = 11.6525 ms` is strict parity (`0.9985x`, no concurrency speedup); on `Intel UHD 630 Vulkan` (`0.70`), one trial took `32.348 ms` vs `gpu_only = 45.389 ms` (`1.403x`), while `0.50` spiked to `109.973 ms`.
+3. **Five Research Tracks (`src/amde/v7/{adaptive_selection,behavioral_fingerprint,adversarial,compositional,meta_strategy}.py`):**
+   - `V7DiscoveryConfig.omega_default()` activates Tracks **7.1** (VoI), **7.3** (isolated `ADV_*` co-evolution), and **7.4** (dependency-aware composition). **Track 7.2 (LSH semantic fingerprint) is DISABLED in `omega_default()`** after validation ablation lowered mean fitness (`0.582803` vs `0.589790`), and Track **7.5** (SHA-256 meta-policy JSONL ledger) is opt-in (`meta_policy_history_path=None`, unexercised in `omega_confirmatory_v1.json`).
+4. **Core AutoML Regression & Ledger Governance (`src/amde/wrapper.py`, `engine.py`, `ledger/event_ledger.py`):**
+   - Added `AMDERegressor`, `DynamicStackingRegressor`, `AMDE4Engine` genuine regression execution (`r2`/`neg_rmse`/`neg_mae`), `export_audit_bundle`/`verify_jsonl_chain`/`verify_audit_bundle` (JSONL + HMAC-SHA256), and honest in-process workflow-guard wording on `SealedHoldoutTest` / `ConfirmatoryOODGuard`.
+5. **Single Pristine Phase 6 Confirmatory OOD Evaluation (`C1..C8`, `reports/v7/omega_confirmatory_v1.json`, `5` seeds):**
+   - Suite SHA-256 `1c937f30a31fcd907d3067503df40a9a21b7bb0f134f9bee13a890ba3c4eccff`, `guard_opened_once: true`.
+   - **Protocol B (`2.0 s`):** `V7_Omega_Compute` achieved `495.0` mean evals in `2.0117 s` (`246.063 evals/s` vs `AMDE_V6_Full` `4.982 evals/s` -> **`49.39x` throughput**, **NOT** `49.39x` better quality; frozen `V7_Baseline_Compute` reached `262.709 evals/s`). `AMDE_V6_Full` (`10.6` evals) and `Random` (`9.6` evals) both stalled in initial warmup (`0.602201` identical `C1..C8` mean).
+   - **Protocol A (`60` evals) & B Quality Verdicts:** `V7_Omega` reached `0.691043 ± 0.012644` (`13.8` AST nodes, Prot-A) and `0.690549 ± 0.046830` (Prot-B), trailing `Optuna_TPE_Parametric` (`0.712690` / `0.713285`) and human `adam` (`0.721323`). All paired comparisons at `n = 5` yield Holm $p \ge 0.3125$ (`INCONCLUSIVE_NO_SIGNIFICANT_DIFF`). SHA-256 hashing confirms suite identity/disjointness, **not** cryptographic proof of holdout non-access.
 
 ---
 
-## 7. Explicit Limitations & Non-Claims
+## 7. Verification Matrix, Packaging & Security Summary
 
-1. **No External LLM / Closed-System Superiority Claims:** `AMDE_V7` has NOT been benchmarked head-to-head against closed/LLM systems (`AlphaEvolve`, `FunSearch`, `OpenEvolve`, `ShinkaEvolve`). Against external open-source Optuna 5.0 TPE (human-templated, running on AMDE's Rust evaluator), V7 achieves statistical parity (5/5 on Sealed OOD in both protocols) rather than statistically confirmed superiority.
-2. **macOS Metal & Windows PyO3 `.pyd` Wheels:** Configured in `.github/workflows/v7-rust-acr.yml`; not locally built on macOS hardware (Windows verified via native `cargo test` 5/5 + physical GPU `acr_bench.exe` + Python fallback tests 16/16).
-3. **100-Step `OOD4_digits_mlp` Non-Convex Sensitivity:** Exact 1/5/20-step parity (`<1e-6`) confirmed; step-100 `rmsprop` argmax test accuracy can shift by 1–2 of 360 digits (`~4e-4`) due to OpenBLAS DGEMM vs AVX2 FMA summation order.
-4. **Experimental Dev Status:** PR #21 remains a **Draft PR** (`OPEN`, unmerged). AMDE 7.0 is **not** released, tagged, or published to PyPI.
+- **Rust Unit Tests:** Local Linux `cargo test` (`amde_algir`, `amde_egraph`, `amde_acr`): PASSED (`amde_algir` 5 tests + `amde_egraph`/`amde_acr`); CPU-only `--no-default-features` PASS; `cargo tree` zero-CUDA gate PASS. (Pre-Omega `ff4c195` passed Windows GNU `cargo test` 5/5 and CI on `ubuntu`/`windows`/`macos` py3.10; post-`ff4c195` commits await external GitHub Actions CI.)
+- **Python V7 & AutoML Regressions:** Local V7 parity/ACR/discovery/zero-copy/concurrent/Omega-tracks/confirmatory/regressor/ledger/manifest suites PASS; Colab (`14.37s`) & Kaggle (`9.60s`) notebooks PASS locally on Linux Python 3.14.4 (`PENDING` on hosted cloud runtimes).
+- **Packaging & Account 3 Cross-Audit Status:** `amde_automl` keeps `version = "6.0.0"` in `pyproject.toml`; pure-Python & Linux x86_64 `amde-v7-native==0.7.0.dev0` wheels verified locally. Account 3 cross-audit confirmed `AMDE4Engine` regression resolved while documenting open issues in [`OMEGA_SKEPTICAL_AUDIT_AND_FINAL_REPORT.md`](OMEGA_SKEPTICAL_AUDIT_AND_FINAL_REPORT.md) (`AMDEClassifier.set_params()` aliasing, `TabularPreprocessor` mixed/cat DataFrame->float `ndarray` gaps, C99 `Py_buffer` format check, Rust `NativeTaskSpec` upfront slice validation, and CLI/config packaging gaps).
+- **Security & Panic Isolation:** PyO3 entrypoints wrap Rust in `std::panic::catch_unwind` + `py.detach`, failing closed to `RuntimeError` / `ValueError`. Zero `unsafe` outside runtime-guarded SIMD loops & aligned `PyByteArray` slice borrows.
+
+---
+
+## 8. Explicit Limitations & Non-Claims
+
+1. **Statistical Inconclusiveness & Parametric Lead:** `n = 5` confirmatory comparisons on `C1..C8` all yield Holm $p \ge 0.3125$ (`INCONCLUSIVE_NO_SIGNIFICANT_DIFF`), and `Optuna_TPE_Parametric` (`0.713`) + `adam` (`0.721`) outperform zero-prior `V7_Omega` (`0.691`). Historical 10-seed `OOD1..OOD8` gains in Section 5 remain development-exposed.
+2. **No External LLM / Closed-System Claims:** `AMDE_V7` has NOT been benchmarked head-to-head against `AlphaEvolve`, `FunSearch`, `OpenEvolve`, or `ShinkaEvolve`. `AMDERegressor` has not yet run inside a new `official_automl_qual_v3` Docker Arena.
+3. **Platform, Silicon & CI Gaps:** `AVX-512F`, `AArch64 NEON`, `macOS Metal`, hosted Colab/Kaggle runs, and external GitHub Actions runs on post-`ff4c195` commits (`8a171b3`+) remain **`UNVERIFIED` / `PENDING`**.
+4. **Experimental Dev Status:** PR #21 remains an unmerged **Draft PR**. AMDE 7.0 is **not** released, tagged, or published to PyPI.
