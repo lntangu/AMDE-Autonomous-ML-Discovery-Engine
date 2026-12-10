@@ -21,8 +21,8 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
 from sklearn.exceptions import NotFittedError
-from sklearn.model_selection import train_test_split
-from sklearn.utils.multiclass import unique_labels
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
+from sklearn.utils.multiclass import type_of_target, unique_labels
 from sklearn.utils.validation import check_array, check_is_fitted, check_X_y
 
 from amde.core.contracts import Candidate, EvaluationRequest, FidelityLevel, ResourceBudget, utc_now_iso
@@ -30,7 +30,7 @@ from amde.core.identity import compute_candidate_hash, compute_data_split_hash
 from amde.engine import AMDE4Engine
 from amde.evaluation.pipeline import StandardEvaluationPipeline
 from amde.preprocessing.tabular import TabularPreprocessor
-from amde.validation.split import duplicate_aware_train_val_split
+from amde.validation.split import compute_duplicate_groups, duplicate_aware_train_val_split
 
 logger = logging.getLogger(__name__)
 
@@ -213,6 +213,40 @@ def _safe_train_test_split(
 
     strat = y if can_stratify else None
     return train_test_split(X, y, test_size=test_size, random_state=random_state, stratify=strat)
+
+
+def _duplicate_aware_holdout_split(
+    X: Any, y: Any, test_size: float | int, random_state: int = 42
+) -> tuple[Any, Any, Any, Any]:
+    """Splits off a sealed holdout while keeping identical feature rows in one partition.
+
+    Exact duplicate rows receive the same group id, so a duplicate can never appear in
+    both the development partition and the sealed holdout partition.
+    """
+    groups = compute_duplicate_groups(X)
+    gss = GroupShuffleSplit(n_splits=10, test_size=test_size, random_state=random_state)
+    for train_idx, test_idx in gss.split(X, y, groups):
+        if len(train_idx) == 0 or len(test_idx) == 0:
+            continue
+        if isinstance(X, pd.DataFrame):
+            X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+        else:
+            X_arr = np.asarray(X)
+            X_train, X_test = X_arr[train_idx], X_arr[test_idx]
+        y_arr = np.asarray(y)
+        return X_train, X_test, y_arr[train_idx], y_arr[test_idx]
+    raise ValueError(
+        "Unable to construct a duplicate-aware holdout split: every candidate split left one "
+        "partition empty. Reduce holdout_size or provide more distinct feature rows."
+    )
+
+
+_ALIAS_PARAM_PAIRS = {
+    "time_budget_s": "time_budget",
+    "time_budget": "time_budget_s",
+    "random_state": "seed",
+    "seed": "random_state",
+}
 
 
 def select_top_diverse_candidates(
@@ -490,6 +524,14 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.metric = metric
         self.external_deadline_s = external_deadline_s
 
+    def set_params(self, **params: Any) -> "AMDEClassifier":
+        """Sets parameters while keeping legacy/canonical alias pairs synchronized."""
+        for key in list(params):
+            alias = _ALIAS_PARAM_PAIRS.get(key)
+            if alias is not None and alias not in params:
+                params[alias] = params[key]
+        return super().set_params(**params)
+
     @property
     def ledger_hash_(self) -> Optional[str]:
         """Tamper-evident SHA-256 cryptographic ledger hash alias for v5.0 API."""
@@ -574,6 +616,12 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
 
         from sklearn.preprocessing import LabelEncoder
         y_raw_arr = np.asarray(y)
+        target_type = type_of_target(y_raw_arr)
+        if target_type not in ("binary", "multiclass"):
+            raise ValueError(
+                f"AMDEClassifier requires a discrete classification target, but type_of_target(y)="
+                f"{target_type!r}. Use AMDERegressor for continuous targets."
+            )
         self._label_encoder_ = LabelEncoder()
         y_arr = self._label_encoder_.fit_transform(y_raw_arr).astype(np.int64)
         self.classes_ = self._label_encoder_.classes_
@@ -639,7 +687,8 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             X_dev[val_idx] = X_val
         else:
             X_dev = self.preprocessor_.transform(X_dev_raw)
-        self.n_features_in_ = X_train.shape[1]
+        self.n_features_in_ = int(self.preprocessor_.n_features_in_)
+        self.n_encoded_features_ = int(X_train.shape[1])
         phase_t1 = time.monotonic()
         preprocessing_duration = phase_t1 - phase_t0
 
@@ -647,7 +696,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         phase_t0 = phase_t1
         ledger_p = Path(self.ledger_path) if self.ledger_path else None
         self.engine_ = AMDE4Engine(
-            n_features=self.n_features_in_,
+            n_features=self.n_encoded_features_,
             is_classification=True,
             seed=effective_seed,
             ledger_path=ledger_p,
@@ -1295,6 +1344,14 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         self.metric = metric
         self.external_deadline_s = external_deadline_s
 
+    def set_params(self, **params: Any) -> "AMDERegressor":
+        """Sets parameters while keeping legacy/canonical alias pairs synchronized."""
+        for key in list(params):
+            alias = _ALIAS_PARAM_PAIRS.get(key)
+            if alias is not None and alias not in params:
+                params[alias] = params[key]
+        return super().set_params(**params)
+
     @property
     def ledger_hash_(self) -> Optional[str]:
         return getattr(self, "ledger_sha256_", None)
@@ -1326,9 +1383,33 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         start_timestamp_iso = utc_now_iso()
 
         if self.external_deadline_s is not None and fit_start_t >= self.external_deadline_s:
+            self.budget_ledger_ = {
+                "total_budget_s": 0.0,
+                "effective_search_budget_s": 0.0,
+                "start_timestamp_iso": start_timestamp_iso,
+                "end_timestamp_iso": utc_now_iso(),
+                "total_wallclock_duration_s": 0.0,
+                "phases": {
+                    "initialization": 0.0,
+                    "data_preparation": 0.0,
+                    "preprocessing": 0.0,
+                    "hyperparameter_search": 0.0,
+                    "ensemble_stacking": 0.0,
+                    "model_fitting": 0.0,
+                    "finalization": 0.0,
+                },
+                "evaluations_completed": 0,
+                "evaluations_timed_out": 0,
+                "evaluations_failed": 0,
+                "budget_exceeded": True,
+                "abort_reason": "external_deadline_already_expired",
+            }
             self.budget_respected_ = False
             self.is_fitted_ = False
-            raise TimeoutError("Allocated external deadline has already expired before AMDERegressor fit.")
+            raise TimeoutError(
+                f"Allocated external deadline has already expired before AMDERegressor fit initialization "
+                f"(deadline: {self.external_deadline_s:.4f}, current: {fit_start_t:.4f})."
+            )
 
         phase_t0 = fit_start_t
         if hasattr(X, "columns"):
@@ -1360,7 +1441,7 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         # Phase 2: Data Prep (Duplicate-aware non-stratified split)
         phase_t0 = phase_t1
         if 0.0 < self.holdout_size < 0.5:
-            X_dev_raw, X_test_raw, y_dev, y_test = train_test_split(
+            X_dev_raw, X_test_raw, y_dev, y_test = _duplicate_aware_holdout_split(
                 X, y_arr, test_size=self.holdout_size, random_state=effective_seed
             )
             self._holdout_data_ = (X_test_raw, y_test)
@@ -1400,7 +1481,8 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
             X_dev[val_idx] = X_val
         else:
             X_dev = self.preprocessor_.transform(X_dev_raw)
-        self.n_features_in_ = X_train.shape[1]
+        self.n_features_in_ = int(self.preprocessor_.n_features_in_)
+        self.n_encoded_features_ = int(X_train.shape[1])
         phase_t1 = time.monotonic()
         preprocessing_duration = phase_t1 - phase_t0
 
@@ -1408,7 +1490,7 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         phase_t0 = phase_t1
         ledger_p = Path(self.ledger_path) if self.ledger_path else None
         self.engine_ = AMDE4Engine(
-            n_features=self.n_features_in_,
+            n_features=self.n_encoded_features_,
             is_classification=False,
             seed=effective_seed,
             ledger_path=ledger_p,
