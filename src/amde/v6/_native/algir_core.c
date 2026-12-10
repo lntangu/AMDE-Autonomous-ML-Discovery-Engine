@@ -1,7 +1,7 @@
 /*
  * Single-Source Pure ISO C99 AlgIR Compiled Register-Machine Core for AMDE v6.
  *
- * Strictly zero external headers (<math.h>, <stdint.h>, <stdlib.h>, <string.h>).
+ * Strictly zero external headers (<math.h>, <stddef.h>, <stdint.h>, <stdlib.h>, <string.h>).
  * No VLAs, no -march=native, no Python.h dependency. Compiled directly into a
  * portable shared library (_algir_core.so/.dll) and included by algir_kernel.c
  * for CPython Buffer-Protocol acceleration when Python development headers exist.
@@ -11,6 +11,7 @@
 #define AMDE_ALGIR_CORE_C
 
 #include <math.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,12 @@
 #define ALG_EPS 1e-8
 #define ALG_MAX_ABS 1e12
 #define ALG_STACK_SCRATCH_DOUBLES 4096
+
+struct amde_double_align_probe {
+    char pad;
+    double val;
+};
+#define AMDE_DOUBLE_ALIGN (offsetof(struct amde_double_align_probe, val))
 
 /* Input vector registers 0..5, input scalar registers 6..9 */
 #define REG_G 0
@@ -120,6 +127,12 @@ static int amde_exec_slice(
 ) {
     int64_t k;
     int64_t i;
+    if (count <= 0) {
+        return 0;
+    }
+    if (!instrs) {
+        return -1;
+    }
     for (k = 0; k < count; ++k) {
         const AlgInstr *in = &instrs[k];
         if (in->out_reg < NUM_FIXED_REGS || in->out_reg >= n_regs || in->out_reg >= MAX_TOTAL_REGS) {
@@ -552,18 +565,18 @@ AMDE_API int amde_algir_step(
     int32_t d_is_vec,
     int32_t n_regs,
     int64_t dim,
-    double *g,
-    double *x,
-    double *m,
-    double *v,
-    double *pg,
-    double *px,
+    void *g_ptr,
+    void *x_ptr,
+    void *m_ptr,
+    void *v_ptr,
+    void *pg_ptr,
+    void *px_ptr,
     double t_val,
     double lr_val,
-    double *ox,
-    double *om,
-    double *ov,
-    double *od
+    void *ox_ptr,
+    void *om_ptr,
+    void *ov_ptr,
+    void *od_ptr
 ) {
     if (sizeof(AlgInstr) != 32 || dim <= 0 || n_regs < NUM_FIXED_REGS || n_regs > MAX_TOTAL_REGS) {
         return -1;
@@ -582,7 +595,8 @@ AMDE_API int amde_algir_step(
         return -1;
     }
     if ((total_instrs > 0 && !code_ptr) ||
-        !g || !x || !m || !v || !pg || !px || !ox || !om || !ov || !od) {
+        !g_ptr || !x_ptr || !m_ptr || !v_ptr || !pg_ptr || !px_ptr ||
+        !ox_ptr || !om_ptr || !ov_ptr || !od_ptr) {
         return -1;
     }
     if ((m_is_vec != 0 && m_is_vec != 1) ||
@@ -598,7 +612,14 @@ AMDE_API int amde_algir_step(
 
     size_t vec_bytes = (size_t)dim * sizeof(double);
     size_t code_bytes = (size_t)total_instrs * sizeof(AlgInstr);
-    const void *all_bufs[10] = {g, x, m, v, pg, px, ox, om, ov, od};
+    const void *all_bufs[10] = {
+        g_ptr, x_ptr, m_ptr, v_ptr, pg_ptr, px_ptr, ox_ptr, om_ptr, ov_ptr, od_ptr
+    };
+    for (int bi = 0; bi < 10; ++bi) {
+        if ((((uintptr_t)all_bufs[bi]) % (uintptr_t)AMDE_DOUBLE_ALIGN) != 0) {
+            return -1;
+        }
+    }
     for (int oi = 6; oi < 10; ++oi) {
         for (int bi = 0; bi < 10; ++bi) {
             if (oi != bi && amde_ptrs_overlap(all_bufs[oi], vec_bytes, all_bufs[bi], vec_bytes)) {
@@ -634,6 +655,17 @@ AMDE_API int amde_algir_step(
             heap_alloc = 1;
         }
     }
+
+    double *g = (double *)g_ptr;
+    double *x = (double *)x_ptr;
+    double *m = (double *)m_ptr;
+    double *v = (double *)v_ptr;
+    double *pg = (double *)pg_ptr;
+    double *px = (double *)px_ptr;
+    double *ox = (double *)ox_ptr;
+    double *om = (double *)om_ptr;
+    double *ov = (double *)ov_ptr;
+    double *od = (double *)od_ptr;
 
     const AlgInstr *instrs = (const AlgInstr *)code_ptr;
     double *vec_regs[MAX_TOTAL_REGS];
@@ -693,12 +725,16 @@ AMDE_API int amde_algir_step(
         scalar_regs[REG_GN] = sqrt((g_sq / (double)dim) + ALG_EPS);
         scalar_regs[REG_XN] = sqrt((x_sq / (double)dim) + ALG_EPS);
 
-        status = amde_exec_slice(instrs, n_m, dim, n_regs, vec_regs, scalar_regs, reg_state);
+        const AlgInstr *m_instrs = (n_m > 0) ? instrs : NULL;
+        const AlgInstr *v_instrs = (n_v > 0) ? (instrs + n_m) : NULL;
+        const AlgInstr *d_instrs = (n_d > 0) ? (instrs + n_m + n_v) : NULL;
+
+        status = amde_exec_slice(m_instrs, n_m, dim, n_regs, vec_regs, scalar_regs, reg_state);
         if (status == 0) {
             status = amde_assign_output_reg(m_reg, m_is_vec, n_regs, dim, vec_regs, scalar_regs, reg_state, om);
         }
         if (status == 0) {
-            status = amde_exec_slice(instrs + n_m, n_v, dim, n_regs, vec_regs, scalar_regs, reg_state);
+            status = amde_exec_slice(v_instrs, n_v, dim, n_regs, vec_regs, scalar_regs, reg_state);
         }
         if (status == 0) {
             status = amde_assign_output_reg(v_reg, v_is_vec, n_regs, dim, vec_regs, scalar_regs, reg_state, ov);
@@ -708,7 +744,7 @@ AMDE_API int amde_algir_step(
             vec_regs[REG_V] = ov;
             reg_state[REG_M] = REG_VEC;
             reg_state[REG_V] = REG_VEC;
-            status = amde_exec_slice(instrs + n_m + n_v, n_d, dim, n_regs, vec_regs, scalar_regs, reg_state);
+            status = amde_exec_slice(d_instrs, n_d, dim, n_regs, vec_regs, scalar_regs, reg_state);
         }
         if (status == 0) {
             status = amde_assign_output_reg(d_reg, d_is_vec, n_regs, dim, vec_regs, scalar_regs, reg_state, od);
@@ -738,6 +774,10 @@ AMDE_API int amde_algir_step(
 
 AMDE_API int amde_algir_instr_bytes(void) {
     return (int)sizeof(AlgInstr);
+}
+
+AMDE_API int amde_algir_double_align(void) {
+    return (int)AMDE_DOUBLE_ALIGN;
 }
 
 #endif /* AMDE_ALGIR_CORE_C */

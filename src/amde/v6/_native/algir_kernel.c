@@ -23,12 +23,6 @@
 #include <stdint.h>
 #include "algir_core.c"
 
-struct amde_double_align_probe {
-    char pad;
-    double val;
-};
-#define AMDE_DOUBLE_ALIGN (offsetof(struct amde_double_align_probe, val))
-
 enum AlgirBufSlot {
     BUF_CODE = 0,
     BUF_G,
@@ -494,18 +488,18 @@ static PyObject *py_step_compiled(PyObject *self, PyObject *args) {
         (int32_t)d_is_vec,
         (int32_t)n_regs,
         (int64_t)dim,
-        (double *)bufs[BUF_G].buf,
-        (double *)bufs[BUF_X].buf,
-        (double *)bufs[BUF_M].buf,
-        (double *)bufs[BUF_V].buf,
-        (double *)bufs[BUF_PG].buf,
-        (double *)bufs[BUF_PX].buf,
+        bufs[BUF_G].buf,
+        bufs[BUF_X].buf,
+        bufs[BUF_M].buf,
+        bufs[BUF_V].buf,
+        bufs[BUF_PG].buf,
+        bufs[BUF_PX].buf,
         t_val,
         lr_val,
-        (double *)bufs[BUF_OX].buf,
-        (double *)bufs[BUF_OM].buf,
-        (double *)bufs[BUF_OV].buf,
-        (double *)bufs[BUF_OD].buf
+        bufs[BUF_OX].buf,
+        bufs[BUF_OM].buf,
+        bufs[BUF_OV].buf,
+        bufs[BUF_OD].buf
     );
     Py_END_ALLOW_THREADS
 

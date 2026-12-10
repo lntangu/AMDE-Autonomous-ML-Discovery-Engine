@@ -29,6 +29,7 @@ _INSTR_STRUCT = struct.Struct("=BBBBiiiiId")
 _C_TRACKER_SRC = r"""
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 typedef struct {
@@ -57,6 +58,10 @@ static PyObject *CTracked_new(PyTypeObject *type, PyObject *args, PyObject *kwds
     }
     if (n_elems <= 0) {
         PyErr_SetString(PyExc_ValueError, "n_elems must be positive");
+        return NULL;
+    }
+    if ((uint64_t)n_elems > (uint64_t)(SIZE_MAX / sizeof(double))) {
+        PyErr_SetString(PyExc_OverflowError, "n_elems overflows allocation size");
         return NULL;
     }
     CTrackedDoubleBuffer *self = (CTrackedDoubleBuffer *)type->tp_alloc(type, 0);
@@ -142,6 +147,96 @@ static PyTypeObject CTrackedType = {
     .tp_new = CTracked_new,
 };
 
+typedef struct {
+    PyObject_HEAD
+    Py_ssize_t zero_len;
+    Py_ssize_t one_stride;
+    Py_ssize_t acquire_count;
+    Py_ssize_t release_count;
+    Py_ssize_t active_exports;
+} CNullEmptyByteBuffer;
+
+static void CNullEmpty_dealloc(CNullEmptyByteBuffer *self) {
+    Py_TYPE(self)->tp_free((PyObject *)self);
+}
+
+static PyObject *CNullEmpty_new(PyTypeObject *type, PyObject *args, PyObject *kwds) {
+    (void)args;
+    (void)kwds;
+    CNullEmptyByteBuffer *self = (CNullEmptyByteBuffer *)type->tp_alloc(type, 0);
+    if (!self) {
+        return NULL;
+    }
+    self->zero_len = 0;
+    self->one_stride = 1;
+    self->acquire_count = 0;
+    self->release_count = 0;
+    self->active_exports = 0;
+    return (PyObject *)self;
+}
+
+static int CNullEmpty_getbuffer(PyObject *obj, Py_buffer *view, int flags) {
+    CNullEmptyByteBuffer *self = (CNullEmptyByteBuffer *)obj;
+    if ((flags & PyBUF_WRITABLE) == PyBUF_WRITABLE) {
+        PyErr_SetString(PyExc_BufferError, "CNullEmptyByteBuffer is read-only");
+        return -1;
+    }
+    view->buf = NULL;
+    view->obj = obj;
+    Py_INCREF(obj);
+    view->len = 0;
+    view->readonly = 1;
+    view->itemsize = 1;
+    view->format = (flags & PyBUF_FORMAT) ? "B" : NULL;
+    view->ndim = 1;
+    view->shape = (flags & PyBUF_ND) ? &self->zero_len : NULL;
+    view->strides = (flags & PyBUF_STRIDES) ? &self->one_stride : NULL;
+    view->suboffsets = NULL;
+    view->internal = NULL;
+    self->acquire_count += 1;
+    self->active_exports += 1;
+    return 0;
+}
+
+static void CNullEmpty_releasebuffer(PyObject *obj, Py_buffer *view) {
+    (void)view;
+    CNullEmptyByteBuffer *self = (CNullEmptyByteBuffer *)obj;
+    self->release_count += 1;
+    self->active_exports -= 1;
+}
+
+static PyBufferProcs CNullEmpty_as_buffer = {
+    CNullEmpty_getbuffer,
+    CNullEmpty_releasebuffer
+};
+
+static PyObject *CNullEmpty_stats(PyObject *obj, PyObject *Py_UNUSED(ignored)) {
+    CNullEmptyByteBuffer *self = (CNullEmptyByteBuffer *)obj;
+    return Py_BuildValue(
+        "(nnn)",
+        self->acquire_count,
+        self->release_count,
+        self->active_exports
+    );
+}
+
+static PyMethodDef CNullEmpty_methods[] = {
+    {"stats", CNullEmpty_stats, METH_NOARGS, "Return (acquire_count, release_count, active_exports)."},
+    {NULL, NULL, 0, NULL}
+};
+
+static PyTypeObject CNullEmptyType = {
+    PyVarObject_HEAD_INIT(NULL, 0)
+    .tp_name = "_amde_test_buf_tracker.CNullEmptyByteBuffer",
+    .tp_basicsize = sizeof(CNullEmptyByteBuffer),
+    .tp_itemsize = 0,
+    .tp_dealloc = (destructor)CNullEmpty_dealloc,
+    .tp_as_buffer = &CNullEmpty_as_buffer,
+    .tp_flags = Py_TPFLAGS_DEFAULT,
+    .tp_methods = CNullEmpty_methods,
+    .tp_new = CNullEmpty_new,
+};
+
 static struct PyModuleDef tracker_module = {
     PyModuleDef_HEAD_INIT,
     "_amde_test_buf_tracker",
@@ -158,6 +253,9 @@ PyMODINIT_FUNC PyInit__amde_test_buf_tracker(void) {
     if (PyType_Ready(&CTrackedType) < 0) {
         return NULL;
     }
+    if (PyType_Ready(&CNullEmptyType) < 0) {
+        return NULL;
+    }
     PyObject *m = PyModule_Create(&tracker_module);
     if (!m) {
         return NULL;
@@ -168,13 +266,23 @@ PyMODINIT_FUNC PyInit__amde_test_buf_tracker(void) {
         Py_DECREF(m);
         return NULL;
     }
+    Py_INCREF(&CNullEmptyType);
+    if (PyModule_AddObject(m, "CNullEmptyByteBuffer", (PyObject *)&CNullEmptyType) < 0) {
+        Py_DECREF(&CNullEmptyType);
+        Py_DECREF(m);
+        return NULL;
+    }
     return m;
 }
 """
 
 
+def _require_c99_native() -> bool:
+    return os.environ.get("AMDE_REQUIRE_C99_NATIVE", "").strip().lower() in ("1", "true", "yes")
+
+
 def _load_algir_native() -> Any:
-    require_native = os.environ.get("AMDE_REQUIRE_C99_NATIVE", "").strip().lower() in ("1", "true", "yes")
+    require_native = _require_c99_native()
     src_v6_dir = Path(__file__).resolve().parents[2] / "src" / "amde" / "v6"
     has_matching_binary = any(
         (src_v6_dir / f"_algir_native{suffix}").is_file()
@@ -238,46 +346,146 @@ class TrackedBuffer:
         view.release()
 
 
-def _compile_temp_c_tracker(tmpdir: Path) -> Any | None:
+def _compile_temp_c_tracker(tmpdir: Path, *, required: bool = False) -> Any | None:
     inc_dir = sysconfig.get_path("include")
     if not inc_dir or not (Path(inc_dir) / "Python.h").is_file():
+        if required:
+            raise RuntimeError(
+                f"Python.h unavailable at include path {inc_dir!r} while AMDE_REQUIRE_C99_NATIVE=1"
+            )
         return None
+
     c_path = tmpdir / "_amde_test_buf_tracker.c"
     c_path.write_text(_C_TRACKER_SRC, encoding="utf-8")
     ext_suffix = sysconfig.get_config_var("EXT_SUFFIX") or (".pyd" if sys.platform.startswith("win") else ".so")
-    out_path = tmpdir / f"_amde_test_buf_tracker{ext_suffix}"
+    build_lib = tmpdir / "build_lib"
+    build_temp = tmpdir / "build_temp"
+    build_lib.mkdir(parents=True, exist_ok=True)
+    build_temp.mkdir(parents=True, exist_ok=True)
+    expected_path = build_lib / f"_amde_test_buf_tracker{ext_suffix}"
 
-    if sys.platform.startswith("win"):
-        cl_exe = shutil.which("cl")
-        if not cl_exe:
-            return None
-        lib_dir = str(Path(sys.base_prefix) / "libs")
-        res = subprocess.run(
-            [cl_exe, "/nologo", "/O2", "/LD", f"/I{inc_dir}", str(c_path), f"/Fe:{out_path}", "/link", f"/LIBPATH:{lib_dir}"],
-            cwd=str(tmpdir),
-            capture_output=True,
-            text=True,
-            check=False,
+    diag_log: list[str] = []
+    built_ok = False
+
+    if importlib.util.find_spec("setuptools") is not None:
+        setup_script = tmpdir / "setup_tracker.py"
+        setup_script.write_text(
+            "import sys\n"
+            "from setuptools import Extension, setup\n"
+            "compile_args = ['/O2', '/W3'] if sys.platform.startswith('win') else "
+            "['-O2', '-std=c99', '-Wall', '-Wextra', '-Werror']\n"
+            "setup(\n"
+            "    name='_amde_test_buf_tracker',\n"
+            "    ext_modules=[Extension('_amde_test_buf_tracker', sources=['_amde_test_buf_tracker.c'], "
+            "extra_compile_args=compile_args)],\n"
+            ")\n",
+            encoding="utf-8",
         )
+        cmd = [
+            sys.executable,
+            "setup_tracker.py",
+            "build_ext",
+            "--build-lib",
+            str(build_lib),
+            "--build-temp",
+            str(build_temp),
+        ]
+        res = subprocess.run(cmd, cwd=str(tmpdir), capture_output=True, text=True, check=False)
+        if res.returncode == 0 and expected_path.is_file():
+            built_ok = True
+        else:
+            diag_log.append(f"setuptools default rc={res.returncode}: {(res.stderr or res.stdout)[-400:]}")
+            if not sys.platform.startswith("win"):
+                cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+                if cc:
+                    env = dict(os.environ)
+                    env["LDSHARED"] = (
+                        f"{cc} -bundle -undefined dynamic_lookup"
+                        if sys.platform == "darwin"
+                        else f"{cc} -shared"
+                    )
+                    res2 = subprocess.run(cmd, cwd=str(tmpdir), env=env, capture_output=True, text=True, check=False)
+                    if res2.returncode == 0 and expected_path.is_file():
+                        built_ok = True
+                    else:
+                        diag_log.append(
+                            f"setuptools LDSHARED retry rc={res2.returncode}: {(res2.stderr or res2.stdout)[-400:]}"
+                        )
     else:
-        cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
-        if not cc:
-            return None
-        res = subprocess.run(
-            [cc, "-O2", "-std=c99", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared", f"-I{inc_dir}", str(c_path), "-o", str(out_path)],
-            cwd=str(tmpdir),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    if res.returncode != 0 or not out_path.is_file():
+        diag_log.append("setuptools unavailable")
+
+    if not built_ok:
+        if sys.platform.startswith("win"):
+            cl_exe = shutil.which("cl")
+            if cl_exe:
+                lib_dir = str(Path(sys.base_prefix) / "libs")
+                res = subprocess.run(
+                    [
+                        cl_exe,
+                        "/nologo",
+                        "/O2",
+                        "/W3",
+                        "/LD",
+                        f"/I{inc_dir}",
+                        str(c_path),
+                        f"/Fe:{expected_path}",
+                        "/link",
+                        f"/LIBPATH:{lib_dir}",
+                    ],
+                    cwd=str(tmpdir),
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if res.returncode == 0 and expected_path.is_file():
+                    built_ok = True
+                else:
+                    diag_log.append(f"msvc rc={res.returncode}: {(res.stderr or res.stdout)[-400:]}")
+            else:
+                diag_log.append("msvc cl.exe unavailable")
+        else:
+            cc = os.environ.get("CC") or shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+            if cc:
+                link_flags = ["-bundle", "-undefined", "dynamic_lookup"] if sys.platform == "darwin" else ["-shared"]
+                res = subprocess.run(
+                    [cc, "-O2", "-std=c99", "-Wall", "-Wextra", "-Werror", "-fPIC", *link_flags, f"-I{inc_dir}", str(c_path), "-o", str(expected_path)],
+                    cwd=str(tmpdir),
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if res.returncode == 0 and expected_path.is_file():
+                    built_ok = True
+                else:
+                    diag_log.append(f"manual {cc} rc={res.returncode}: {(res.stderr or res.stdout)[-400:]}")
+            else:
+                diag_log.append("no C compiler found on PATH")
+
+    if not built_ok or not expected_path.is_file():
+        if required:
+            raise RuntimeError(
+                f"Required test C buffer tracker build failed (expected {expected_path}): {' | '.join(diag_log)}"
+            )
         return None
-    spec = importlib.util.spec_from_file_location("_amde_test_buf_tracker", out_path)
-    if spec is None or spec.loader is None:
+
+    try:
+        spec = importlib.util.spec_from_file_location("_amde_test_buf_tracker", expected_path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Could not create module spec for {expected_path}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        loaded_file = Path(getattr(mod, "__file__", "")).resolve()
+        if loaded_file != expected_path.resolve():
+            raise ImportError(f"Loaded tracker provenance mismatch: {loaded_file} != {expected_path.resolve()}")
+        tracked_cls = getattr(mod, "CTrackedDoubleBuffer", None)
+        null_cls = getattr(mod, "CNullEmptyByteBuffer", None)
+        if tracked_cls is None or not hasattr(tracked_cls, "stats") or null_cls is None or not hasattr(null_cls, "stats"):
+            raise ImportError("Tracker extension missing required CTrackedDoubleBuffer/CNullEmptyByteBuffer symbols")
+        return mod
+    except Exception as exc:
+        if required:
+            raise RuntimeError(f"Required test C buffer tracker failed to import cleanly: {exc}") from exc
         return None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 class TestV7C99BufferSafety(unittest.TestCase):
@@ -303,12 +511,47 @@ class TestV7C99BufferSafety(unittest.TestCase):
             g, x, m, v, pg, px, 1.0, 0.1, ox, om, ov, od,
         ]
 
+    def _build_provenance_subprocess_env(self) -> tuple[dict[str, str], str]:
+        native_path = Path(self.mod.__file__).resolve()
+        pkg_root = native_path.parents[2] if self.mod.__name__ == "amde.v6._algir_native" else native_path.parent
+        repo_src = (Path(__file__).resolve().parents[2] / "src").resolve()
+        repo_root = Path(__file__).resolve().parents[2].resolve()
+
+        env = dict(os.environ)
+        env["AMDE_EXPECTED_NATIVE_FILE"] = str(native_path)
+        existing_pp = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]
+        filtered_pp: list[str] = []
+        for entry in existing_pp:
+            try:
+                resolved = Path(entry).resolve()
+            except OSError:
+                continue
+            if resolved == repo_root or (resolved == repo_src and pkg_root != repo_src):
+                continue
+            if str(resolved) not in filtered_pp:
+                filtered_pp.append(str(resolved))
+
+        stdlib_sites = {
+            Path(p).resolve()
+            for p in (sysconfig.get_path("purelib"), sysconfig.get_path("platlib"))
+            if p
+        }
+        if pkg_root not in stdlib_sites:
+            if str(pkg_root) not in filtered_pp:
+                filtered_pp.insert(0, str(pkg_root))
+
+        if filtered_pp:
+            env["PYTHONPATH"] = os.pathsep.join(filtered_pp)
+        else:
+            env.pop("PYTHONPATH", None)
+        return env, str(native_path)
+
     def test_kernel_info_declares_linear_f64_and_alignment_contract(self) -> None:
         info = self.mod.kernel_info()
         self.assertEqual(info["abi"], "c99-portable-buffer-v1")
         self.assertEqual(info["buffer_contract"], "1d-c-contiguous-native-f64")
         self.assertEqual(info["instr_bytes"], _INSTR_STRUCT.size)
-        self.assertEqual(info["double_alignment"], 8)
+        self.assertEqual(info["double_alignment"], ctypes.alignment(ctypes.c_double))
 
     def test_valid_native_float64_executes_accurately(self) -> None:
         args = self._valid_std_args(dim=4)
@@ -619,8 +862,15 @@ class TestV7C99BufferSafety(unittest.TestCase):
 
     def test_subprocess_crash_containment_for_c99_reproducers(self) -> None:
         script = r"""
-import array, ctypes, struct, sys
+import array, ctypes, os, struct, sys
+from pathlib import Path
 import amde.v6._algir_native as nat
+actual = str(Path(nat.__file__).resolve())
+expected = os.environ["AMDE_EXPECTED_NATIVE_FILE"]
+if actual != expected:
+    raise SystemExit(f"PROVENANCE_MISMATCH: {actual!r} != {expected!r}")
+print(f"PROVENANCE_OK:{actual}")
+ALIGN = ctypes.alignment(ctypes.c_double)
 INSTR = struct.Struct("=BBBBiiiiId")
 def pack(op, ov, av, bv, or_, ar=0, br=0, cr=0, fl=0, imm=0.0):
     return INSTR.pack(op, ov, av, bv, or_, ar, br, cr, fl, imm)
@@ -628,7 +878,7 @@ def mk(dim=4, code=b"", nm=0, nv=0, nd=0, mr=2, vr=3, dr=0, mv=1, vv=1, dv=1, nr
     return [code, nm, nv, nd, mr, vr, dr, mv, vv, dv, nr] + [array.array("d", [1.0]*dim) for _ in range(6)] + [1.0, 0.1] + [array.array("d", [0.0]*dim) for _ in range(4)]
 
 raw = bytearray(4 * 8 + 16)
-off = next(o for o in range(1, 8) if (ctypes.addressof(ctypes.c_char.from_buffer(raw, o)) % 8) != 0)
+off = next(o for o in range(1, 16) if (ctypes.addressof(ctypes.c_char.from_buffer(raw, o)) % ALIGN) != 0)
 mis_args = mk()
 mis_args[11] = memoryview(raw)[off:off+32].cast("d")
 
@@ -651,19 +901,27 @@ for idx, args in enumerate(cases):
         pass
 print("SUBPROCESS_SAFE_OK")
 """
-        env = dict(os.environ)
-        src_dir = str(Path(__file__).resolve().parents[2] / "src")
-        env["PYTHONPATH"] = src_dir + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        proc = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=False)
+        env, expected_native = self._build_provenance_subprocess_env()
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            env=env,
+            cwd=tempfile.gettempdir(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         self.assertEqual(proc.returncode, 0, msg=f"Subprocess crashed or failed: stdout={proc.stdout!r} stderr={proc.stderr!r}")
+        self.assertIn(f"PROVENANCE_OK:{expected_native}", proc.stdout)
         self.assertIn("SUBPROCESS_SAFE_OK", proc.stdout)
 
     def test_cross_version_c_buffer_release_symmetry(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            tracker_mod = _compile_temp_c_tracker(Path(td))
+            tracker_mod = _compile_temp_c_tracker(Path(td), required=_require_c99_native())
             if tracker_mod is None:
-                self.skipTest("Compiler or Python.h unavailable to build test-only C PyBufferProcs tracker")
+                self.skipTest("Compiler or Python.h unavailable (non-required environment) to build C PyBufferProcs tracker")
+            self.assertTrue(Path(tracker_mod.__file__).resolve().is_relative_to(Path(td).resolve()))
             CTracked = tracker_mod.CTrackedDoubleBuffer
+            CNullEmpty = tracker_mod.CNullEmptyByteBuffer
 
             # 1. Partial acquisition failure at BUF_OD
             tg1 = CTracked(4)
@@ -694,6 +952,13 @@ print("SUBPROCESS_SAFE_OK")
             self.assertEqual(self.mod.step_compiled(*args3), 0)
             for buf in (tg3, tox3):
                 self.assertEqual(buf.stats(), (1, 1, 0))
+
+            # 4. Zero-instruction code buffer exporting buf=NULL, len=0 succeeds with no NULL pointer arithmetic
+            null_code = CNullEmpty()
+            args_null_code = self._valid_std_args(dim=4)
+            args_null_code[0] = null_code
+            self.assertEqual(self.mod.step_compiled(*args_null_code), 0)
+            self.assertEqual(null_code.stats(), (1, 1, 0))
 
     def test_array_export_lock_released_on_all_python_versions(self) -> None:
         arr_x = array.array("d", [1.0, 2.0, 3.0, 4.0])
@@ -736,40 +1001,246 @@ print("SUBPROCESS_SAFE_OK")
         from amde.v6 import backends
         from amde.v6.ir import OptimizerState, make_baseline_programs
 
-        adam = make_baseline_programs()["adam"]
-        comp = backends.compile_program(adam)
+        info = backends.native_backend_info()
+        self.assertTrue(info["available"])
+        self.assertEqual(info["provider"], "cpython_ext")
+
+        baselines = make_baseline_programs()
         rng = np.random.RandomState(2026)
+        align = ctypes.alignment(ctypes.c_double)
+        shapes = [(1,), (7,), (64,), (513,), (4, 4), (1, 4)]
+
+        for name, prog in sorted(baselines.items()):
+            comp = backends.compile_program(prog)
+            for shp in shapes:
+                x = np.ascontiguousarray(rng.randn(*shp), dtype=np.float64)
+                g = np.ascontiguousarray(rng.randn(*shp) * 0.1, dtype=np.float64)
+                st = OptimizerState(
+                    m=np.zeros(shp, dtype=np.float64),
+                    v=np.zeros(shp, dtype=np.float64),
+                    prev_g=g.copy(),
+                    prev_x=x.copy(),
+                    t=2,
+                )
+                ax, ast, ad = backends.step_reference_ast(prog, st, g, x, 0.02)
+                rx, rst, rd = backends.step_compiled_numpy(comp, st, g, x, 0.02)
+                cx, cst, cd = backends.step_native_c(comp, st, g, x, 0.02)
+                self.assertEqual(cx.shape, shp, msg=name)
+                self.assertEqual(cst.m.shape, shp, msg=name)
+                self.assertEqual(cst.v.shape, shp, msg=name)
+                self.assertEqual(cd.shape, shp, msg=name)
+                np.testing.assert_allclose(cx, rx, atol=1e-12, err_msg=f"cpython_ext vs numpy {name} {shp}")
+                np.testing.assert_allclose(cst.m, rst.m, atol=1e-12)
+                np.testing.assert_allclose(cst.v, rst.v, atol=1e-12)
+                np.testing.assert_allclose(cd, rd, atol=1e-12)
+                np.testing.assert_allclose(cx, ax, atol=1e-12, err_msg=f"cpython_ext vs ast {name} {shp}")
+
+        # Unsupported layout/dtype/alignment rejections on cpython_ext
+        comp_adam = backends.compile_program(baselines["adam"])
         x2d = np.ascontiguousarray(rng.randn(4, 4), dtype=np.float64)
         g2d = np.ascontiguousarray(rng.randn(4, 4) * 0.1, dtype=np.float64)
-        st2d = OptimizerState(
-            m=np.zeros((4, 4), dtype=np.float64),
-            v=np.zeros((4, 4), dtype=np.float64),
-            prev_g=g2d.copy(),
-            prev_x=x2d.copy(),
+        st2d = OptimizerState.zeros_like(x2d)
+        raw = bytearray(4 * 8 + 16)
+        off = next(o for o in range(1, 16) if (ctypes.addressof(ctypes.c_char.from_buffer(raw, o)) % align) != 0)
+        mis_arr = np.frombuffer(memoryview(raw)[off : off + 32], dtype=np.float64)
+        x1d = np.ones(4, dtype=np.float64)
+        st1d = OptimizerState.zeros_like(x1d)
+        for bad_st, bad_g, bad_x in (
+            (st2d, np.asfortranarray(g2d), x2d),
+            (OptimizerState.zeros_like(np.ones((2, 2, 2))), np.ones((2, 2, 2)), np.ones((2, 2, 2))),
+            (OptimizerState(m=np.array(0.0), v=np.array(0.0), prev_g=np.array(0.0), prev_x=np.array(0.0), t=1), np.array(0.5), np.array(1.0)),
+            (st2d, g2d.astype(np.float32), x2d),
+            (st2d, g2d.astype(">f8"), x2d),
+            (st1d, mis_arr, x1d),
+            (st1d, np.ones(3, dtype=np.float64), x1d),
+            (OptimizerState.zeros_like(np.empty(0)), np.empty(0), np.empty(0)),
+        ):
+            with self.assertRaises(ValueError):
+                backends.step_native_c(comp_adam, bad_st, bad_g, bad_x, 0.02)
+
+        # Force ctypes_cdll provider in an isolated subprocess (block _algir_native import)
+        core_dir = Path(self.mod.__file__).resolve().parent / "_native"
+        has_core = any((core_dir / n).is_file() for n in ("_algir_core.so", "_algir_core.dll", "_algir_core.dylib"))
+        if not has_core and not _require_c99_native():
+            return
+        self.assertTrue(has_core, f"Missing portable _algir_core shared library in {core_dir}")
+
+        env, _ = self._build_provenance_subprocess_env()
+        env["AMDE_EXPECTED_CORE_DIR"] = str(core_dir.resolve())
+        ctypes_script = r"""
+import ctypes, importlib.abc, os, sys
+from pathlib import Path
+import numpy as np
+
+class _BlockCExt(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname in ("amde.v6._algir_native", "_algir_native"):
+            raise ModuleNotFoundError(f"blocked {fullname}", name=fullname)
+        return None
+
+sys.meta_path.insert(0, _BlockCExt())
+from amde.v6 import backends
+from amde.v6.ir import OptimizerState, make_baseline_programs
+
+info = backends.native_backend_info()
+assert info["available"] and info["provider"] == "ctypes_cdll", f"Expected ctypes_cdll, got {info}"
+lib_path = Path(backends._CTYPES_CORE_LIB._name).resolve()
+expected_dir = Path(os.environ["AMDE_EXPECTED_CORE_DIR"]).resolve()
+assert lib_path.parent == expected_dir, f"Unexpected _algir_core provenance: {lib_path}"
+
+baselines = make_baseline_programs()
+rng = np.random.RandomState(2026)
+shapes = [(1,), (7,), (64,), (513,), (4, 4), (1, 4)]
+for name, prog in sorted(baselines.items()):
+    comp = backends.compile_program(prog)
+    for shp in shapes:
+        x = np.ascontiguousarray(rng.randn(*shp), dtype=np.float64)
+        g = np.ascontiguousarray(rng.randn(*shp) * 0.1, dtype=np.float64)
+        st = OptimizerState(
+            m=np.zeros(shp, dtype=np.float64),
+            v=np.zeros(shp, dtype=np.float64),
+            prev_g=g.copy(),
+            prev_x=x.copy(),
             t=2,
         )
-        rx, rst, rd = backends.step_compiled_numpy(comp, st2d, g2d, x2d, 0.02)
-
-        # Force cpython_ext provider directly
-        cx, cst, cd = backends.step_native_c(comp, st2d, g2d, x2d, 0.02)
-        self.assertEqual(cx.shape, (4, 4))
-        self.assertEqual(cst.m.shape, (4, 4))
-        self.assertEqual(cd.shape, (4, 4))
+        ax, _, _ = backends.step_reference_ast(prog, st, g, x, 0.02)
+        rx, rst, rd = backends.step_compiled_numpy(comp, st, g, x, 0.02)
+        cx, cst, cd = backends.step_native_c(comp, st, g, x, 0.02)
+        assert cx.shape == shp and cst.m.shape == shp and cd.shape == shp
         np.testing.assert_allclose(cx, rx, atol=1e-12)
         np.testing.assert_allclose(cst.m, rst.m, atol=1e-12)
+        np.testing.assert_allclose(cst.v, rst.v, atol=1e-12)
         np.testing.assert_allclose(cd, rd, atol=1e-12)
+        np.testing.assert_allclose(cx, ax, atol=1e-12)
 
-        # Invalid layouts must be rejected cleanly by step_native_c (no silent Fortran flattening!)
-        bad_f = np.asfortranarray(np.ones((4, 4), dtype=np.float64))
-        with self.assertRaises(ValueError):
-            backends.step_native_c(comp, st2d, bad_f, x2d, 0.02)
-        bad_3d = np.ones((2, 2, 2), dtype=np.float64)
-        st3d = OptimizerState.zeros_like(bad_3d)
-        with self.assertRaises(ValueError):
-            backends.step_native_c(comp, st3d, bad_3d, bad_3d, 0.02)
-        bad_f32 = np.ones((4, 4), dtype=np.float32)
-        with self.assertRaises(ValueError):
-            backends.step_native_c(comp, st2d, bad_f32, x2d, 0.02)
+comp_adam = backends.compile_program(baselines["adam"])
+x2d = np.ascontiguousarray(rng.randn(4, 4), dtype=np.float64)
+g2d = np.ascontiguousarray(rng.randn(4, 4) * 0.1, dtype=np.float64)
+st2d = OptimizerState.zeros_like(x2d)
+align = ctypes.alignment(ctypes.c_double)
+raw = bytearray(4 * 8 + 16)
+off = next(o for o in range(1, 16) if (ctypes.addressof(ctypes.c_char.from_buffer(raw, o)) % align) != 0)
+mis_arr = np.frombuffer(memoryview(raw)[off : off + 32], dtype=np.float64)
+x1d = np.ones(4, dtype=np.float64)
+st1d = OptimizerState.zeros_like(x1d)
+for bad_st, bad_g, bad_x in (
+    (st2d, np.asfortranarray(g2d), x2d),
+    (OptimizerState.zeros_like(np.ones((2, 2, 2))), np.ones((2, 2, 2)), np.ones((2, 2, 2))),
+    (OptimizerState(m=np.array(0.0), v=np.array(0.0), prev_g=np.array(0.0), prev_x=np.array(0.0), t=1), np.array(0.5), np.array(1.0)),
+    (st2d, g2d.astype(np.float32), x2d),
+    (st2d, g2d.astype(">f8"), x2d),
+    (st1d, mis_arr, x1d),
+    (st1d, np.ones(3, dtype=np.float64), x1d),
+    (OptimizerState.zeros_like(np.empty(0)), np.empty(0), np.empty(0)),
+):
+    try:
+        backends.step_native_c(comp_adam, bad_st, bad_g, bad_x, 0.02)
+        raise SystemExit("EXPECTED_VALUE_ERROR")
+    except ValueError:
+        pass
+print(f"CTYPES_CDLL_PARITY_OK:{lib_path}")
+"""
+        proc = subprocess.run(
+            [sys.executable, "-c", ctypes_script],
+            env=env,
+            cwd=tempfile.gettempdir(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, msg=f"ctypes_cdll parity failed: stdout={proc.stdout!r} stderr={proc.stderr!r}")
+        self.assertIn("CTYPES_CDLL_PARITY_OK:", proc.stdout)
+
+    def test_direct_algir_core_ctypes_alignment_overlap_and_null_code_contract(self) -> None:
+        core_dir = Path(self.mod.__file__).resolve().parent / "_native"
+        core_path = next(
+            (core_dir / n for n in ("_algir_core.so", "_algir_core.dll", "_algir_core.dylib") if (core_dir / n).is_file()),
+            None,
+        )
+        if core_path is None:
+            if _require_c99_native():
+                self.fail(f"Required portable _algir_core shared library missing from {core_dir}")
+            self.skipTest(f"_algir_core shared library not built in {core_dir}")
+
+        lib = ctypes.CDLL(str(core_path))
+        lib.amde_algir_instr_bytes.restype = ctypes.c_int
+        lib.amde_algir_instr_bytes.argtypes = []
+        lib.amde_algir_double_align.restype = ctypes.c_int
+        lib.amde_algir_double_align.argtypes = []
+        self.assertEqual(lib.amde_algir_instr_bytes(), _INSTR_STRUCT.size)
+        align = ctypes.alignment(ctypes.c_double)
+        self.assertEqual(lib.amde_algir_double_align(), align)
+
+        fn = lib.amde_algir_step
+        fn.restype = ctypes.c_int
+        fn.argtypes = [
+            ctypes.c_void_p, ctypes.c_int64, ctypes.c_int64, ctypes.c_int64,
+            ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
+            ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
+            ctypes.c_int32, ctypes.c_int64,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_double, ctypes.c_double,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+
+        def make_buf(vals: list[float]) -> tuple[Any, int]:
+            arr = (ctypes.c_double * len(vals))(*vals)
+            return arr, ctypes.addressof(arr)
+
+        g_b, g_p = make_buf([0.5, 1.0, 1.5, 2.0])
+        x_b, x_p = make_buf([1.0, 2.0, 3.0, 4.0])
+        m_b, m_p = make_buf([0.0] * 4)
+        v_b, v_p = make_buf([0.0] * 4)
+        pg_b, pg_p = make_buf([0.0] * 4)
+        px_b, px_p = make_buf([0.0] * 4)
+        ox_b, ox_p = make_buf([0.0] * 4)
+        om_b, om_p = make_buf([0.0] * 4)
+        ov_b, ov_p = make_buf([0.0] * 4)
+        od_b, od_p = make_buf([0.0] * 4)
+        keepalive = (g_b, x_b, m_b, v_b, pg_b, px_b, ox_b, om_b, ov_b, od_b)
+        self.assertEqual(len(keepalive), 10)
+
+        # 1. Valid call with NULL code_ptr and n_m=n_v=n_d=0 (NEW-2ND-04)
+        rc_null = fn(
+            None, 0, 0, 0, 2, 3, 0, 1, 1, 1, 10, 4,
+            g_p, x_p, m_p, v_p, pg_p, px_p, 1.0, 0.1,
+            ox_p, om_p, ov_p, od_p,
+        )
+        self.assertEqual(rc_null, 0)
+        self.assertAlmostEqual(ox_b[0], 1.0 - 0.1 * 0.5, places=12)
+
+        # 2. Direct misaligned input pointer (g at addr % align == 1) -> -1
+        raw = (ctypes.c_ubyte * 64)()
+        base = ctypes.addressof(raw)
+        mis_off = next(o for o in range(1, 16) if ((base + o) % align) == 1)
+        mis_ptr = base + mis_off
+        ox_b[0] = 777.0
+        rc_mis_in = fn(
+            None, 0, 0, 0, 2, 3, 0, 1, 1, 1, 10, 4,
+            mis_ptr, x_p, m_p, v_p, pg_p, px_p, 1.0, 0.1,
+            ox_p, om_p, ov_p, od_p,
+        )
+        self.assertEqual(rc_mis_in, -1)
+        self.assertEqual(ox_b[0], 777.0)
+
+        # 3. Direct misaligned output pointer (ox at addr % align == 1) -> -1
+        rc_mis_out = fn(
+            None, 0, 0, 0, 2, 3, 0, 1, 1, 1, 10, 4,
+            g_p, x_p, m_p, v_p, pg_p, px_p, 1.0, 0.1,
+            mis_ptr, om_p, ov_p, od_p,
+        )
+        self.assertEqual(rc_mis_out, -1)
+
+        # 4. Partial overlap on raw C ABI (ox_span[0..4) vs ox_span[2..6)) -> -1
+        span = (ctypes.c_double * 8)(*([0.0] * 8))
+        span_p = ctypes.addressof(span)
+        rc_ov = fn(
+            None, 0, 0, 0, 2, 3, 0, 1, 1, 1, 10, 4,
+            g_p, x_p, m_p, v_p, pg_p, px_p, 1.0, 0.1,
+            span_p, span_p + 2 * ctypes.sizeof(ctypes.c_double), ov_p, od_p,
+        )
+        self.assertEqual(rc_ov, -1)
 
 
 if __name__ == "__main__":

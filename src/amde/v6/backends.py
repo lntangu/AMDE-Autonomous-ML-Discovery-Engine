@@ -825,6 +825,9 @@ def step_compiled_numpy(
 # ---------------------------------------------------------------------------
 # Backend 4: Portable ISO C99 Native Kernel (GIL-released)
 # ---------------------------------------------------------------------------
+_NATIVE_DOUBLE_ALIGN = ctypes.alignment(ctypes.c_double)
+
+
 def _validate_and_linearize_native_c_array(
     arr: Any,
     name: str,
@@ -854,9 +857,9 @@ def _validate_and_linearize_native_c_array(
         raise ValueError(
             f"Native C kernel '{name}' requires C-contiguous layout (Fortran/strided arrays are rejected)"
         )
-    if (int(np_arr.ctypes.data) % 8) != 0:
+    if (int(np_arr.ctypes.data) % _NATIVE_DOUBLE_ALIGN) != 0:
         raise ValueError(
-            f"Native C kernel '{name}' requires 8-byte aligned float64 buffer for '{name}'"
+            f"Native C kernel '{name}' requires {_NATIVE_DOUBLE_ALIGN}-byte aligned float64 buffer for '{name}'"
         )
     if expected_shape is not None and np_arr.shape != expected_shape:
         raise ValueError(

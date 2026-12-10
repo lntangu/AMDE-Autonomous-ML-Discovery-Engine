@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.10", "3.12"]
+        python-version: ["3.10", "3.11", "3.12"]
 
     steps:
       - name: Checkout repository
@@ -33,6 +33,10 @@ jobs:
 
       - name: Set up Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up MSVC developer environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: Rust unit tests (amde_algir, amde_egraph, amde_acr)
         run: cargo test --manifest-path rust/Cargo.toml -p amde_algir -p amde_egraph -p amde_acr
@@ -53,13 +57,13 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install maturin numpy scipy scikit-learn pyyaml psutil pytest tomli
+          python -m pip install setuptools wheel maturin numpy scipy scikit-learn pyyaml psutil pytest tomli
           python -m pip install --no-deps -e .
 
-      - name: Assert C99 buffer extension is loaded
+      - name: Assert C99 buffer extension and core shared library are loaded
         shell: bash
         run: |
-          python -c "import amde.v6._algir_native as native; print('C99_NATIVE_AVAILABLE', native.__file__)"
+          python -c "import ctypes, pathlib, sys; import amde.v6._algir_native as native; print('C99_NATIVE_AVAILABLE', native.__file__, native.kernel_info()); lib_name = '_algir_core.dll' if sys.platform.startswith('win') else ('_algir_core.dylib' if sys.platform == 'darwin' else '_algir_core.so'); core_path = pathlib.Path(native.__file__).resolve().parent / '_native' / lib_name; assert core_path.is_file(), f'Missing {core_path}'; lib = ctypes.CDLL(str(core_path)); assert lib.amde_algir_instr_bytes() == 32; assert lib.amde_algir_double_align() == ctypes.alignment(ctypes.c_double); print('C99_CORE_AVAILABLE', core_path)"
 
       - name: Build platform-specific PyO3 abi3 native wheel
         shell: bash
@@ -78,6 +82,13 @@ jobs:
           AMDE_REQUIRE_C99_NATIVE: "1"
         run: |
           python -m pytest tests/unit/test_v7_*.py -ra
+
+      - name: Run V6 native C99 regression suites
+        shell: bash
+        env:
+          AMDE_REQUIRE_C99_NATIVE: "1"
+        run: |
+          python -m pytest tests/unit/test_v6_adaptive_dispatch.py tests/unit/test_v6_hardware_detection.py -ra
 
       - name: Verify V7 CLI info and zero CUDA runtime status
         run: |
