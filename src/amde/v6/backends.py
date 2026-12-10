@@ -15,6 +15,7 @@ import ctypes
 import functools
 import math
 import struct
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
@@ -824,6 +825,50 @@ def step_compiled_numpy(
 # ---------------------------------------------------------------------------
 # Backend 4: Portable ISO C99 Native Kernel (GIL-released)
 # ---------------------------------------------------------------------------
+def _validate_and_linearize_native_c_array(
+    arr: Any,
+    name: str,
+    expected_shape: Optional[tuple[int, ...]] = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Validate native float64 1D/2D C-contiguous layout and return (array, 1D zero-copy view)."""
+    if isinstance(arr, np.ndarray):
+        np_arr = arr
+    elif isinstance(arr, (list, tuple)):
+        np_arr = np.asarray(arr, dtype=np.float64)
+    else:
+        np_arr = np.asarray(arr)
+
+    if np_arr.ndim not in (1, 2):
+        raise ValueError(
+            f"Native C kernel '{name}' requires 1D or C-contiguous 2D float64 array, got ndim={np_arr.ndim}"
+        )
+    if np_arr.size <= 0 or any(int(s) <= 0 for s in np_arr.shape):
+        raise ValueError(f"Native C kernel '{name}' requires non-empty positive shape, got {np_arr.shape}")
+
+    native_bo = "<" if sys.byteorder == "little" else ">"
+    if np_arr.dtype != np.dtype(np.float64) or np_arr.dtype.byteorder not in ("=", "|", native_bo):
+        raise ValueError(
+            f"Native C kernel '{name}' requires native-endian float64 dtype, got {np_arr.dtype!r}"
+        )
+    if not np_arr.flags["C_CONTIGUOUS"]:
+        raise ValueError(
+            f"Native C kernel '{name}' requires C-contiguous layout (Fortran/strided arrays are rejected)"
+        )
+    if (int(np_arr.ctypes.data) % 8) != 0:
+        raise ValueError(
+            f"Native C kernel '{name}' requires 8-byte aligned float64 buffer for '{name}'"
+        )
+    if expected_shape is not None and np_arr.shape != expected_shape:
+        raise ValueError(
+            f"Native C kernel '{name}' shape {np_arr.shape} does not match expected {expected_shape}"
+        )
+
+    linear = np_arr.reshape(-1)
+    if linear.ndim != 1 or not linear.flags["C_CONTIGUOUS"] or int(linear.ctypes.data) != int(np_arr.ctypes.data):
+        raise ValueError(f"Native C kernel '{name}' could not obtain zero-copy 1D contiguous view")
+    return np_arr, linear
+
+
 def step_native_c(
     compiled: CompiledAlgIR,
     state: OptimizerState,
@@ -835,18 +880,19 @@ def step_native_c(
     if kind == "none":
         raise RuntimeError("Native C kernel is not compiled/available on this host")
 
-    g_c = np.ascontiguousarray(g, dtype=np.float64)
-    x_c = np.ascontiguousarray(x, dtype=np.float64)
-    m_c = np.ascontiguousarray(state.m, dtype=np.float64)
-    v_c = np.ascontiguousarray(state.v, dtype=np.float64)
-    pg_c = np.ascontiguousarray(state.prev_g, dtype=np.float64)
-    px_c = np.ascontiguousarray(state.prev_x, dtype=np.float64)
+    g_arr, g_1d = _validate_and_linearize_native_c_array(g, "g")
+    shape = g_arr.shape
+    x_arr, x_1d = _validate_and_linearize_native_c_array(x, "x", expected_shape=shape)
+    _, m_1d = _validate_and_linearize_native_c_array(state.m, "m", expected_shape=shape)
+    _, v_1d = _validate_and_linearize_native_c_array(state.v, "v", expected_shape=shape)
+    _, pg_1d = _validate_and_linearize_native_c_array(state.prev_g, "prev_g", expected_shape=shape)
+    _, px_1d = _validate_and_linearize_native_c_array(state.prev_x, "prev_x", expected_shape=shape)
 
-    shape = x_c.shape
-    out_x = np.empty(shape, dtype=np.float64)
-    out_m = np.empty(shape, dtype=np.float64)
-    out_v = np.empty(shape, dtype=np.float64)
-    out_delta = np.empty(shape, dtype=np.float64)
+    total_elems = int(x_1d.size)
+    out_x_1d = np.empty(total_elems, dtype=np.float64)
+    out_m_1d = np.empty(total_elems, dtype=np.float64)
+    out_v_1d = np.empty(total_elems, dtype=np.float64)
+    out_delta_1d = np.empty(total_elems, dtype=np.float64)
 
     if kind == "cpython_ext":
         status = provider.step_compiled(
@@ -861,18 +907,18 @@ def step_native_c(
             1 if compiled.v_is_vec else 0,
             1 if compiled.d_is_vec else 0,
             compiled.n_regs,
-            g_c,
-            x_c,
-            m_c,
-            v_c,
-            pg_c,
-            px_c,
+            g_1d,
+            x_1d,
+            m_1d,
+            v_1d,
+            pg_1d,
+            px_1d,
             float(state.t),
             float(lr),
-            out_x,
-            out_m,
-            out_v,
-            out_delta,
+            out_x_1d,
+            out_m_1d,
+            out_v_1d,
+            out_delta_1d,
         )
     else:
         code_addr = _get_cached_code_ptr(compiled)
@@ -888,29 +934,37 @@ def step_native_c(
             1 if compiled.v_is_vec else 0,
             1 if compiled.d_is_vec else 0,
             compiled.n_regs,
-            int(x_c.size),
-            g_c.ctypes.data_as(ctypes.c_void_p),
-            x_c.ctypes.data_as(ctypes.c_void_p),
-            m_c.ctypes.data_as(ctypes.c_void_p),
-            v_c.ctypes.data_as(ctypes.c_void_p),
-            pg_c.ctypes.data_as(ctypes.c_void_p),
-            px_c.ctypes.data_as(ctypes.c_void_p),
+            total_elems,
+            g_1d.ctypes.data_as(ctypes.c_void_p),
+            x_1d.ctypes.data_as(ctypes.c_void_p),
+            m_1d.ctypes.data_as(ctypes.c_void_p),
+            v_1d.ctypes.data_as(ctypes.c_void_p),
+            pg_1d.ctypes.data_as(ctypes.c_void_p),
+            px_1d.ctypes.data_as(ctypes.c_void_p),
             float(state.t),
             float(lr),
-            out_x.ctypes.data_as(ctypes.c_void_p),
-            out_m.ctypes.data_as(ctypes.c_void_p),
-            out_v.ctypes.data_as(ctypes.c_void_p),
-            out_delta.ctypes.data_as(ctypes.c_void_p),
+            out_x_1d.ctypes.data_as(ctypes.c_void_p),
+            out_m_1d.ctypes.data_as(ctypes.c_void_p),
+            out_v_1d.ctypes.data_as(ctypes.c_void_p),
+            out_delta_1d.ctypes.data_as(ctypes.c_void_p),
         )
 
+    if status == -1:
+        raise ValueError("Invalid bytecode register or buffer layout in native C AlgIR kernel")
     if status == -2:
         raise CandidateDivergenceError("Non-finite or overflowing value in native C AlgIR kernel")
+    if status == -3:
+        raise MemoryError("Out of memory in native C AlgIR kernel")
     if status != 0:
         raise RuntimeError(f"Native C AlgIR kernel error status={status}")
 
+    out_x = out_x_1d.reshape(shape)
+    out_m = out_m_1d.reshape(shape)
+    out_v = out_v_1d.reshape(shape)
+    out_delta = out_delta_1d.reshape(shape)
     return (
         out_x,
-        OptimizerState(m=out_m, v=out_v, prev_g=g_c.copy(), prev_x=x_c.copy(), t=state.t + 1),
+        OptimizerState(m=out_m, v=out_v, prev_g=g_arr.copy(), prev_x=x_arr.copy(), t=state.t + 1),
         out_delta,
     )
 

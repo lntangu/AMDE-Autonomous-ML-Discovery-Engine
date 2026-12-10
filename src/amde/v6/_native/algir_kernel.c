@@ -19,8 +19,15 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <limits.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "algir_core.c"
+
+struct amde_double_align_probe {
+    char pad;
+    double val;
+};
+#define AMDE_DOUBLE_ALIGN (offsetof(struct amde_double_align_probe, val))
 
 enum AlgirBufSlot {
     BUF_CODE = 0,
@@ -268,6 +275,16 @@ static int amde_validate_linear_f64_buffer(
         );
         return 0;
     }
+    if ((((uintptr_t)buf->buf) % (uintptr_t)AMDE_DOUBLE_ALIGN) != 0) {
+        PyErr_Format(
+            PyExc_ValueError,
+            "Buffer '%s' base address %p is not aligned to %zu-byte double alignment",
+            name,
+            buf->buf,
+            (size_t)AMDE_DOUBLE_ALIGN
+        );
+        return 0;
+    }
 
     Py_ssize_t expected_stride = buf->itemsize;
     for (Py_ssize_t axis = (Py_ssize_t)buf->ndim - 1; axis >= 0; --axis) {
@@ -308,16 +325,17 @@ static int amde_buffers_overlap(const Py_buffer *a, const Py_buffer *b) {
     if (a_len == 0 || b_len == 0) {
         return 0;
     }
-    uintptr_t a_end = a_start + a_len;
-    uintptr_t b_end = b_start + b_len;
-    return (a_start < b_end) && (b_start < a_end);
+    if (a_start <= b_start) {
+        return (b_start - a_start) < a_len;
+    }
+    return (a_start - b_start) < b_len;
 }
 
 static PyObject *py_step_compiled(PyObject *self, PyObject *args) {
     (void)self;
     PyObject *code_obj = NULL;
     Py_ssize_t n_m = 0, n_v = 0, n_d = 0;
-    int32_t m_reg = 0, v_reg = 0, d_reg = 0;
+    int m_reg_i = 0, v_reg_i = 0, d_reg_i = 0;
     int m_is_vec = 0, v_is_vec = 0, d_is_vec = 0;
     int n_regs = 0;
     PyObject *g_obj = NULL, *x_obj = NULL, *m_obj = NULL, *v_obj = NULL;
@@ -332,9 +350,9 @@ static PyObject *py_step_compiled(PyObject *self, PyObject *args) {
             &n_m,
             &n_v,
             &n_d,
-            &m_reg,
-            &v_reg,
-            &d_reg,
+            &m_reg_i,
+            &v_reg_i,
+            &d_reg_i,
             &m_is_vec,
             &v_is_vec,
             &d_is_vec,
@@ -353,6 +371,20 @@ static PyObject *py_step_compiled(PyObject *self, PyObject *args) {
             &out_d_obj)) {
         return NULL;
     }
+
+    if (m_reg_i < INT32_MIN || m_reg_i > INT32_MAX ||
+        v_reg_i < INT32_MIN || v_reg_i > INT32_MAX ||
+        d_reg_i < INT32_MIN || d_reg_i > INT32_MAX ||
+        m_is_vec < INT32_MIN || m_is_vec > INT32_MAX ||
+        v_is_vec < INT32_MIN || v_is_vec > INT32_MAX ||
+        d_is_vec < INT32_MIN || d_is_vec > INT32_MAX ||
+        n_regs < INT32_MIN || n_regs > INT32_MAX) {
+        PyErr_SetString(PyExc_OverflowError, "Register or flag integer argument exceeds int32 range");
+        return NULL;
+    }
+    int32_t m_reg = (int32_t)m_reg_i;
+    int32_t v_reg = (int32_t)v_reg_i;
+    int32_t d_reg = (int32_t)d_reg_i;
 
     Py_buffer bufs[BUF_COUNT];
     int acquired[BUF_COUNT];
@@ -385,6 +417,12 @@ static PyObject *py_step_compiled(PyObject *self, PyObject *args) {
     if (!amde_checked_add_ssize(n_m, n_v, &tmp_nm_nv) ||
         !amde_checked_add_ssize(tmp_nm_nv, n_d, &total_instrs)) {
         PyErr_SetString(PyExc_OverflowError, "Instruction count sum (n_m + n_v + n_d) overflows Py_ssize_t");
+        return NULL;
+    }
+    if ((uint64_t)n_m > (uint64_t)INT64_MAX ||
+        (uint64_t)n_v > (uint64_t)INT64_MAX ||
+        (uint64_t)n_d > (uint64_t)INT64_MAX) {
+        PyErr_SetString(PyExc_OverflowError, "Instruction count exceeds int64 range");
         return NULL;
     }
 
@@ -495,9 +533,10 @@ cleanup:
 static PyObject *py_kernel_info(PyObject *self, PyObject *Py_UNUSED(ignored)) {
     (void)self;
     return Py_BuildValue(
-        "{s:s,s:s,s:i,s:i,s:O}",
+        "{s:s,s:s,s:i,s:i,s:i,s:O}",
         "abi", "c99-portable-buffer-v1",
         "buffer_contract", "1d-c-contiguous-native-f64",
+        "double_alignment", (int)AMDE_DOUBLE_ALIGN,
         "instr_bytes", amde_algir_instr_bytes(),
         "stack_scratch_doubles", (int)ALG_STACK_SCRATCH_DOUBLES,
         "gil_released", Py_True
