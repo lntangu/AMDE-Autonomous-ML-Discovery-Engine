@@ -35,7 +35,9 @@ def default_root() -> Path:
     cwd = Path.cwd()
     if (cwd / "config" / "default.json").exists():
         return cwd
-    return _PROJECT_ROOT
+    if (_PROJECT_ROOT / "config" / "default.json").exists():
+        return _PROJECT_ROOT
+    return cwd
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -166,7 +168,7 @@ def _doctor_text(info: dict[str, Any]) -> str:
     plan = info["resource_plan"]
     arc = info["arc"]
     lines = [
-        f"AMDE {info['engine_version']}",
+        f"AMDE {__version__}",
         f"Project:     {info['project_root']}",
         f"Python:      {hardware['python_version']} ({hardware['python_executable']})",
         f"OS:          {hardware['os']}",

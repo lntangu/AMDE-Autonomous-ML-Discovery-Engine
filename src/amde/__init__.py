@@ -1,4 +1,4 @@
-"""AMDE 6.0.0: Reproducible Tabular AutoML & Autonomous Method Discovery Engine.
+"""AMDE 7.0.0a1: Reproducible Tabular AutoML & Autonomous Method Discovery Engine.
 
 Author: LNTA <dutubelnta@gmail.com>
 Role: Architect & Lead Maintainer
@@ -10,7 +10,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "6.0.0"
+__version__ = "7.0.0a1"
 __author__ = "LNTA"
 __email__ = "dutubelnta@gmail.com"
 __role__ = "Architect & Lead Maintainer"

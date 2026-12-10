@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "amde-v7-native"
-version = "0.7.0.dev0"
+version = "7.0.0a1"
 description = "CUDA-free Rust native extension (`_amde_v7_native`) for AMDE 7.0"
 requires-python = ">=3.10"
 license = "MIT"

@@ -4,8 +4,18 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - Python 3.10
+    import tomli as tomllib
 
 import amde
 import amde.v7
@@ -98,9 +108,8 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
             v7_native._NATIVE_MOD = orig_mod
 
     def test_v7_cli_subcommands_and_version_contract(self) -> None:
-        # Preserve V6 stable version contract in pyproject.toml / amde.__version__
-        self.assertEqual(amde.__version__, "6.0.0")
-        self.assertEqual(amde.v7.__version__, "7.0.0.dev0")
+        self.assertEqual(amde.__version__, "7.0.0a1")
+        self.assertEqual(amde.v7.__version__, "7.0.0a1")
 
         for argv in (
             ["info", "--json"],
@@ -114,6 +123,74 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
             self.assertEqual(rc, 0, f"CLI failed for {argv}")
             payload = json.loads(buf.getvalue())
             self.assertFalse(payload["cuda_used"])
+
+    def test_pyproject_release_metadata(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        parsed = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
+        project = parsed["project"]
+        self.assertEqual(project["version"], "7.0.0a1")
+        self.assertIn("Development Status :: 3 - Alpha", project["classifiers"])
+        self.assertEqual(project["scripts"]["amde-v7"], "amde.v7.cli:main")
+        self.assertEqual(parsed["tool"]["setuptools"]["package-data"]["amde.data"], ["*.json"])
+
+    def test_packaged_config_matches_checkout_copy(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        for name in ("default.json", "resource_policy.json"):
+            checkout = (repo_root / "config" / name).read_bytes()
+            packaged = (repo_root / "src" / "amde" / "data" / name).read_bytes()
+            self.assertEqual(checkout, packaged, f"{name} drifted from packaged resource")
+
+    def test_config_and_resource_policy_fall_back_to_packaged_resources(self) -> None:
+        from amde.config import ResourcePolicy, load_config
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cfg = load_config(project_root=root)
+            self.assertEqual(cfg.get("engine_version"), "7.0.0a1")
+            self.assertIsNone(cfg.source_path)
+            policy = ResourcePolicy.load(root)
+            self.assertIsNone(policy.source_path)
+            self.assertGreater(int(policy.data["cpu"]["min_workers"]), 0)
+
+    def test_clean_install_doctor_banner_and_config_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            env = os.environ.copy()
+            env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2] / "src")
+            missing_root = Path(td) / "nonexistent_root"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "from amde.cli import main; raise SystemExit(main())",
+                    "--root",
+                    str(missing_root),
+                    "doctor",
+                    "--device",
+                    "cpu",
+                ],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=120,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"AMDE {amde.__version__}", result.stdout)
+            self.assertNotIn("AMDE 1.3.0", result.stdout)
+            self.assertIn("RAM:", result.stdout)
+            self.assertIn("Disk:", result.stdout)
+
+    def test_amde2_module_main_guard(self) -> None:
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2] / "src")
+        result = subprocess.run(
+            [sys.executable, "-m", "amde.runtime.amde2", "--help"],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("usage:", result.stdout)
 
 
 if __name__ == "__main__":

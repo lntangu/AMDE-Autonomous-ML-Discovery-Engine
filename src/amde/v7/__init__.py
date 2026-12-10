@@ -9,7 +9,7 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-__version__ = "7.0.0.dev0"
+__version__ = "7.0.0a1"
 
 _LAZY_ATTRS: dict[str, tuple[str, str]] = {
     "AMDEComputeRuntime": ("amde.v7.runtime", "AMDEComputeRuntime"),
