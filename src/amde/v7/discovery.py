@@ -47,7 +47,7 @@ from amde.v6.ir import (
     program_with_constants,
     var_node,
 )
-from amde.v6.meta_policy import OnlineOperatorBandit, SearchPolicyGenome
+from amde.v6.meta_policy import OPERATOR_NAMES, OnlineOperatorBandit, SearchPolicyGenome
 from amde.v6.operators import (
     crossover,
     motif_inject,
@@ -58,6 +58,11 @@ from amde.v6.operators import (
 )
 from amde.v6.qd_archive import BehavioralMAPElites, BehavioralProbe, MotifLibrary, MotifRecord, _iter_subtrees
 
+from .adaptive_selection import CostAwareVoISelector
+from .adversarial import AdversarialCoEvolutionManager
+from .behavioral_fingerprint import BehavioralFingerprintIndex
+from .compositional import CompositionalSynthesizer, TypedMotifLibrary
+from .meta_strategy import TraceableMetaSearchPolicy
 from .native import (
     NATIVE_AVAILABLE,
     native_behavioral_probe,
@@ -126,6 +131,31 @@ class V7DiscoveryConfig:
     complexity_penalty: Optional[float] = None
     use_simd: bool = True
     lr_grid: tuple[float, ...] = (0.003, 0.01, 0.03, 0.1)
+    # Phase 4 Omega Research Tracks (opt-in individually; see `omega_default()`)
+    use_voi_selection: bool = False
+    use_semantic_fingerprint_index: bool = False
+    use_adversarial_coevolution: bool = False
+    use_compositional_synthesis: bool = False
+    meta_policy_history_path: Optional[str] = None
+    adversarial_blend_weight: float = 0.15
+
+    @classmethod
+    def omega_default(cls, **overrides: Any) -> "V7DiscoveryConfig":
+        """Configuration preset activating validation-proven V7 Omega tracks (7.1, 7.3, 7.4).
+
+        Track 7.2 (approximate LSH deduplication) remains available via
+        `use_semantic_fingerprint_index=True`, but validation ablation showed exact
+        EGraph + exact 3-trajectory probe dedup (0.5898 -> 0.6192 with 7.1 VoI)
+        outperformed approximate cosine pruning (0.5828) on tight 40-eval budgets.
+        """
+        params: dict[str, Any] = {
+            "use_voi_selection": True,
+            "use_semantic_fingerprint_index": False,
+            "use_adversarial_coevolution": True,
+            "use_compositional_synthesis": True,
+        }
+        params.update(overrides)
+        return cls(**params)
 
     def __post_init__(self) -> None:
         if self.protocol not in ("eval_budget", "compute_budget"):
@@ -617,10 +647,16 @@ class AMDEV7DiscoveryEngine:
         *,
         random_frac: float,
         generation: int,
+        typed_motif_lib: Optional[TypedMotifLibrary] = None,
+        comp_synth: Optional[CompositionalSynthesizer] = None,
     ) -> list[tuple[AlgIRProgram, str, tuple[str, ...], Optional[str]]]:
         """Generate cheap raw candidate ASTs without invoking Python EGraph or bytecode compile."""
         out: list[tuple[AlgIRProgram, str, tuple[str, ...], Optional[str]]] = []
         has_parents = bool(archive.niches)
+        comp_queue: list[AlgIRProgram] = []
+        if has_parents and typed_motif_lib is not None and comp_synth is not None and typed_motif_lib.total_motifs() >= 2:
+            top_elites = [e.program for e in archive.top_k(6)]
+            comp_queue = comp_synth.synthesize_batch(top_elites, typed_motif_lib, rng, n_proposals=max(1, n_proposals // 5))
         for j in range(n_proposals):
             counters["proposals"] += 1
             if (not has_parents) or (rng.random() < random_frac):
@@ -640,6 +676,12 @@ class AMDEV7DiscoveryEngine:
                 cand = random_program(rng, name=f"v7_r_{generation}_{j}")
                 counters["random_proposals"] += 1
                 out.append((cand, "random_explore", (), None))
+                continue
+
+            if comp_queue and rng.random() < 0.25:
+                cand = comp_queue.pop(0)
+                counters["compositional_proposals"] = counters.get("compositional_proposals", 0) + 1
+                out.append((cand, "typed_composition", (parent_entry.egraph_hash,), parent_entry.egraph_hash))
                 continue
 
             allow_m = bool(motif_lib.motifs)
@@ -693,6 +735,9 @@ class AMDEV7DiscoveryEngine:
         archive: BehavioralMAPElites,
         best_program: AlgIRProgram,
         validation_tasks: Sequence[OptimizationTask],
+        *,
+        adv_mgr: Optional[AdversarialCoEvolutionManager] = None,
+        adversarial_blend_weight: float = 0.15,
     ) -> dict[str, Any]:
         cands = _select_pareto_diverse_top_k(archive, best_program, k=max(1, self.config.validation_top_k))
 
@@ -703,6 +748,13 @@ class AMDEV7DiscoveryEngine:
             workers=self.config.workers,
             use_simd=self.config.use_simd,
         )
+        adv_scores: list[float] = []
+        if adv_mgr is not None and len(cands) > 1:
+            adv_scores = adv_mgr.score_candidates(
+                [json.dumps(p.to_dict(), separators=(",", ":")) for p in cands],
+                workers=self.config.workers,
+            )
+
         best_idx = 0
         best_key = (-1.0, -1.0)
         scored_records: list[dict[str, Any]] = []
@@ -711,7 +763,13 @@ class AMDEV7DiscoveryEngine:
                 vres, prog.total_nodes(), complexity_penalty=self.config.effective_complexity_penalty
             )
             primary = stab["stability_score"] if self.config.use_stability_regularization else stab["raw_fitness"]
-            key = (primary, stab["raw_fitness"])
+            adv_s = adv_scores[idx] if idx < len(adv_scores) else primary
+            blend = (
+                (1.0 - float(adversarial_blend_weight)) * primary + float(adversarial_blend_weight) * adv_s
+                if adv_mgr is not None and adv_scores
+                else primary
+            )
+            key = (blend, stab["raw_fitness"])
             scored_records.append(
                 {
                     "rank_candidate": idx,
@@ -719,6 +777,8 @@ class AMDEV7DiscoveryEngine:
                     "nodes": prog.total_nodes(),
                     "validation_raw_fitness": stab["raw_fitness"],
                     "validation_stability_score": stab["stability_score"],
+                    "adversarial_cvar_score": round(float(adv_s), 6) if adv_scores else None,
+                    "selection_blended_score": round(float(blend), 6),
                     "validation_best_lr": float(vres["best_lr"]),
                     "lr_robustness": stab["lr_robustness"],
                     "worst_quartile": stab["worst_quartile"],
@@ -749,12 +809,22 @@ class AMDEV7DiscoveryEngine:
             raise RuntimeError("SealedOODSuite was already opened before discovery; leakage violation.")
 
         t0 = time.monotonic()
+        from pathlib import Path
+
         rng = random.Random(cfg.seed)
         task_ids = [str(t.task_id) for t in tasks]
         probe = BehavioralProbe(dim=8)
         archive = BehavioralMAPElites(shape=(4, 4, 3, 3))
         motif_lib = MotifLibrary(max_motifs=24)
-        bandit = OnlineOperatorBandit(self.policy.op_weights, eta=self.policy.bandit_eta)
+
+        meta_policy_mgr: Optional[TraceableMetaSearchPolicy] = None
+        meta_info: dict[str, Any] = {"source": "static_policy", "episodes_used": 0}
+        active_policy = self.policy
+        if cfg.meta_policy_history_path:
+            meta_policy_mgr = TraceableMetaSearchPolicy(Path(cfg.meta_policy_history_path))
+            active_policy, meta_info = meta_policy_mgr.recommend_policy(base=self.policy)
+
+        bandit = OnlineOperatorBandit(active_policy.op_weights, eta=active_policy.bandit_eta)
         surrogate = MultiTaskBehavioralUCBSurrogate(
             len(task_ids),
             alpha=1.5,
@@ -762,17 +832,42 @@ class AMDEV7DiscoveryEngine:
             k_neighbors=5,
         )
 
+        voi_selector = (
+            CostAwareVoISelector(
+                novelty_gamma=cfg.novelty_gamma,
+                deficit_gamma=cfg.deficit_gamma,
+            )
+            if cfg.use_voi_selection
+            else None
+        )
+        fp_index = BehavioralFingerprintIndex() if cfg.use_semantic_fingerprint_index else None
+        adv_mgr: Optional[AdversarialCoEvolutionManager] = None
+        if cfg.use_adversarial_coevolution:
+            AdversarialCoEvolutionManager.assert_isolated_from_holdouts(task_ids)
+            adv_mgr = AdversarialCoEvolutionManager(seed=cfg.seed, lr_grid=cfg.lr_grid)
+            AdversarialCoEvolutionManager.assert_isolated_from_holdouts([p.task_id for p in adv_mgr.proxies])
+            if validation_tasks is not None:
+                val_ids = {str(t.task_id) for t in validation_tasks}
+                assert not (val_ids & {p.task_id for p in adv_mgr.proxies}), "Adversarial tasks overlap validation_tasks"
+        typed_motif_lib = TypedMotifLibrary() if cfg.use_compositional_synthesis else None
+        comp_synth = CompositionalSynthesizer() if cfg.use_compositional_synthesis else None
+
+        op_attempts: dict[str, int] = {op: 0 for op in OPERATOR_NAMES}
+        op_successes: dict[str, int] = {op: 0 for op in OPERATOR_NAMES}
+
         seen_egraph_hashes: set[str] = set()
         seen_behavioral_hashes: set[str] = set()
         counters: dict[str, int] = {
             "proposals": 0,
             "algebraic_dups": 0,
             "behavioral_dups": 0,
+            "semantic_fingerprint_dups": 0,
             "probe_failures": 0,
             "scale_probe_rejections": 0,
             "random_proposals": 0,
             "mutation_count": 0,
             "crossover_count": 0,
+            "compositional_proposals": 0,
             "surrogate_screened": 0,
             "asha_rung1_evals": 0,
             "asha_promoted": 0,
@@ -957,17 +1052,51 @@ class AMDEV7DiscoveryEngine:
             _record_eval(fb_surv, fb_res, "fallback", ())
 
         # Phase B: Fused Rust-Screened Multi-Task Surrogate QD Loop
+        def _filter_semantic_dups(survs: list[dict[str, Any]], *, record_survivors: bool = False) -> list[dict[str, Any]]:
+            if fp_index is None or not survs:
+                return survs
+            kept: list[dict[str, Any]] = []
+            for s in survs:
+                is_dup, _, _ = fp_index.is_near_duplicate(
+                    s,
+                    s["features"],
+                    record_if_novel=record_survivors,
+                    key=str(s.get("egraph_hash", "")),
+                )
+                if is_dup:
+                    counters["semantic_fingerprint_dups"] += 1
+                else:
+                    kept.append(s)
+            return kept if kept else survs[:1]
+
         def _score_survivor(surv: dict[str, Any]) -> float:
             desc = tuple(float(v) for v in surv["descriptor"])
             niche = archive.descriptor_to_niche((desc[0], desc[1], desc[2], desc[3]))
             is_empty = niche not in archive.niches
-            acq, _, _ = surrogate.score_candidate(
+            acq, mu_pred, sigma_pred = surrogate.score_candidate(
                 np.asarray(surv["features"], dtype=np.float64),
                 is_empty_niche=is_empty,
                 novelty_gamma=cfg.novelty_gamma,
                 deficit_gamma=cfg.deficit_gamma,
                 complexity_norm=float(desc[0]),
             )
+            if voi_selector is not None:
+                nov = cfg.novelty_gamma if is_empty else 0.0
+                est_deficit = max(
+                    0.0,
+                    (float(acq) - float(mu_pred) - float(surrogate.beta) * float(sigma_pred) - nov)
+                    / max(1e-6, cfg.deficit_gamma),
+                )
+                voi_res = voi_selector.score(
+                    mu=float(mu_pred),
+                    sigma=float(sigma_pred),
+                    best_y=max(0.0, best_objective),
+                    total_nodes=int(surv.get("total_nodes", 10)),
+                    features=surv["features"],
+                    deficit_bonus=est_deficit,
+                    is_empty_niche=is_empty,
+                )
+                return voi_res["voi_score"]
             return acq
 
         if cfg.protocol == "eval_budget":
@@ -977,9 +1106,13 @@ class AMDEV7DiscoveryEngine:
                 outer_iters += 1
                 generation += 1
 
-                if (evals_consumed - last_sleep_eval) >= self.policy.sleep_interval:
+                if (evals_consumed - last_sleep_eval) >= active_policy.sleep_interval:
                     _fast_sleep_extract(motif_lib, archive.entries(), top_k=24, min_distinct_niches=2)
+                    if typed_motif_lib is not None:
+                        typed_motif_lib.ingest_entries(archive.entries(), top_k=16)
                     last_sleep_eval = evals_consumed
+                if adv_mgr is not None and generation % 5 == 0 and archive.niches:
+                    adv_mgr.evolve_challenge_step([e.program for e in archive.top_k(4)], workers=min(2, cfg.workers))
 
                 use_pool = cfg.use_surrogate_pool and surrogate.n_samples >= cfg.surrogate_warmup
                 raw_n = cfg.pool_size if use_pool else 4
@@ -993,6 +1126,8 @@ class AMDEV7DiscoveryEngine:
                     counters,
                     random_frac=rand_frac,
                     generation=generation,
+                    typed_motif_lib=typed_motif_lib,
+                    comp_synth=comp_synth,
                 )
                 scr = native_screen_candidates_batch(
                     [r[0] for r in raw_batch],
@@ -1006,15 +1141,20 @@ class AMDEV7DiscoveryEngine:
                 counters["probe_failures"] += int(scr["probe_failures"])
                 counters["scale_probe_rejections"] += int(scr["scale_probe_rejections"])
                 counters["behavioral_dups"] += int(scr["behavioral_dups"])
-                survivors = scr["survivors"]
+                survivors = _filter_semantic_dups(scr["survivors"], record_survivors=False)
                 if not survivors:
                     continue
 
                 if use_pool and len(survivors) > 1:
                     counters["surrogate_screened"] += len(survivors)
                     chosen = max(survivors, key=_score_survivor)
+                    if voi_selector is not None:
+                        top_v = _score_survivor(chosen)
+                        voi_selector.record_batch_top_voi(top_v, evals_consumed)
                 else:
                     chosen = survivors[0]
+                if fp_index is not None:
+                    fp_index.is_near_duplicate(chosen, chosen["features"], record_if_novel=True, key=str(chosen["egraph_hash"]))
 
                 _, op_name, p_hashes, parent_eh = raw_batch[int(chosen["orig_idx"])]
                 seen_egraph_hashes.add(str(chosen["egraph_hash"]))
@@ -1031,6 +1171,10 @@ class AMDEV7DiscoveryEngine:
                 inserted, improved_global, chosen_prog = _record_eval(chosen, res, op_name, p_hashes)
 
                 reward = 1.0 if improved_global else (0.4 if inserted else -0.05)
+                if op_name in op_attempts:
+                    op_attempts[op_name] += 1
+                    if inserted or improved_global:
+                        op_successes[op_name] += 1
                 if op_name in ("mutate_subtree", "mutate_point", "crossover", "egraph_rewrite", "motif_inject"):
                     bandit.update(op_name, reward)
                 if parent_eh is not None:
@@ -1078,9 +1222,13 @@ class AMDEV7DiscoveryEngine:
             assert cfg.time_budget_s is not None
             while _budget_remaining():
                 generation += 1
-                if (evals_consumed - last_sleep_eval) >= self.policy.sleep_interval:
+                if (evals_consumed - last_sleep_eval) >= active_policy.sleep_interval:
                     _fast_sleep_extract(motif_lib, archive.entries(), top_k=24, min_distinct_niches=2)
+                    if typed_motif_lib is not None:
+                        typed_motif_lib.ingest_entries(archive.entries(), top_k=16)
                     last_sleep_eval = evals_consumed
+                if adv_mgr is not None and generation % 4 == 0 and archive.niches:
+                    adv_mgr.evolve_challenge_step([e.program for e in archive.top_k(4)], workers=min(2, cfg.workers))
 
                 use_asha = cfg.use_asha_screening and (time.monotonic() - t0) < cfg.time_budget_s * 0.85
                 batch_need = (cfg.batch_size * 2) if use_asha else cfg.batch_size
@@ -1097,6 +1245,8 @@ class AMDEV7DiscoveryEngine:
                     counters,
                     random_frac=rand_frac,
                     generation=generation,
+                    typed_motif_lib=typed_motif_lib,
+                    comp_synth=comp_synth,
                 )
                 if (time.monotonic() - t0) >= cfg.time_budget_s:
                     break
@@ -1113,7 +1263,7 @@ class AMDEV7DiscoveryEngine:
                 counters["probe_failures"] += int(scr["probe_failures"])
                 counters["scale_probe_rejections"] += int(scr["scale_probe_rejections"])
                 counters["behavioral_dups"] += int(scr["behavioral_dups"])
-                survivors = scr["survivors"]
+                survivors = _filter_semantic_dups(scr["survivors"], record_survivors=False)
                 if not survivors or (time.monotonic() - t0) >= cfg.time_budget_s:
                     break
 
@@ -1121,12 +1271,16 @@ class AMDEV7DiscoveryEngine:
                     counters["surrogate_screened"] += len(survivors)
                     survivors.sort(key=_score_survivor, reverse=True)
                     selected_batch = survivors[:batch_need]
+                    if voi_selector is not None and selected_batch:
+                        voi_selector.record_batch_top_voi(_score_survivor(selected_batch[0]), evals_consumed)
                 else:
                     selected_batch = survivors
 
                 for s in selected_batch:
                     seen_egraph_hashes.add(str(s["egraph_hash"]))
                     seen_behavioral_hashes.add(str(s["behavioral_hash"]))
+                    if fp_index is not None:
+                        fp_index.is_near_duplicate(s, s["features"], record_if_novel=True, key=str(s["egraph_hash"]))
 
                 if use_asha and len(selected_batch) >= 4:
                     r1_results = native_eval_programs_json_batch(
@@ -1168,6 +1322,10 @@ class AMDEV7DiscoveryEngine:
                     _, op_name, p_hashes, parent_eh = raw_batch[int(s["orig_idx"])]
                     inserted, improved_global, _ = _record_eval(s, res, op_name, p_hashes)
                     reward = 1.0 if improved_global else (0.4 if inserted else -0.05)
+                    if op_name in op_attempts:
+                        op_attempts[op_name] += 1
+                        if inserted or improved_global:
+                            op_successes[op_name] += 1
                     if op_name in ("mutate_subtree", "mutate_point", "crossover", "egraph_rewrite", "motif_inject"):
                         bandit.update(op_name, reward)
                     if parent_eh is not None:
@@ -1223,7 +1381,13 @@ class AMDEV7DiscoveryEngine:
         selected_program = best_program
         validation_report: Optional[dict[str, Any]] = None
         if validation_tasks is not None and len(validation_tasks) > 0:
-            val_sel = self._select_validation_winner(archive, best_program, validation_tasks)
+            val_sel = self._select_validation_winner(
+                archive,
+                best_program,
+                validation_tasks,
+                adv_mgr=adv_mgr,
+                adversarial_blend_weight=cfg.adversarial_blend_weight,
+            )
             selected_program = val_sel["selected_program"]
             validation_report = {
                 "selected_program_name": selected_program.name,
@@ -1233,6 +1397,23 @@ class AMDEV7DiscoveryEngine:
                 "candidates_evaluated": val_sel["candidates_evaluated"],
                 "validation_candidates": val_sel["validation_candidates"],
             }
+
+        if meta_policy_mgr is not None and meta_policy_mgr.ledger is not None:
+            op_rates = {
+                op: (op_successes[op] / max(1, op_attempts[op])) if op_attempts[op] > 0 else 0.2
+                for op in OPERATOR_NAMES
+            }
+            val_fit_rec = float(validation_report["validation_fitness"]) if validation_report else float(best_eval["fitness"])
+            meta_policy_mgr.ledger.append(
+                episode_id=f"ep_seed{cfg.seed}_{cfg.protocol}",
+                protocol=cfg.protocol,
+                policy=active_policy,
+                op_success_rates=op_rates,
+                validation_fitness=val_fit_rec,
+                best_discovery_fitness=float(best_eval["fitness"]),
+                evals_consumed=evals_consumed,
+                rolled_back=False,
+            )
 
         ood_report: Optional[dict[str, Any]] = None
         if ood_suite is not None:
@@ -1279,6 +1460,14 @@ class AMDEV7DiscoveryEngine:
             "trajectory": trajectory,
             "validation": validation_report,
             "sealed_ood": ood_report,
+            "omega_tracks": {
+                "track_7_1_voi": voi_selector.summary() if voi_selector is not None else None,
+                "track_7_2_semantic_fp_dups": counters["semantic_fingerprint_dups"],
+                "track_7_3_adversarial": adv_mgr.summary() if adv_mgr is not None else None,
+                "track_7_4_compositional": comp_synth.summary() if comp_synth is not None else None,
+                "track_7_4_typed_motifs": typed_motif_lib.total_motifs() if typed_motif_lib is not None else 0,
+                "track_7_5_meta_policy": meta_info,
+            },
             "search_telemetry": {
                 "initial_population_size": len(selected_init),
                 "evolutionary_generations": generation,

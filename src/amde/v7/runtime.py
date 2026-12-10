@@ -11,6 +11,51 @@ from .native import get_native_module, get_native_runtime_info
 
 GPU_MIN_ELEMENTS = 262_144
 SINGLE_STEP_NUMPY_CROSSOVER_DIM = 2048
+MAX_SAFE_LOCAL_CORES = 6
+
+
+@dataclass(frozen=True)
+class ThreadBudgetPolicy:
+    """Controlled nested-parallelism budget preventing BLAS/OpenMP/Rayon/Joblib oversubscription."""
+
+    outer_workers: int
+    inner_threads: int
+    total_cap: int
+    env_applied: dict[str, str]
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def configure_nested_parallelism(
+    outer_workers: int = 1,
+    max_total_threads: Optional[int] = None,
+    *,
+    apply_env: bool = True,
+) -> ThreadBudgetPolicy:
+    """Coordinate outer search/Rayon workers against inner BLAS/OpenMP/Joblib pools."""
+    detected = max(1, os.cpu_count() or 1)
+    hard_cap = min(detected, MAX_SAFE_LOCAL_CORES if max_total_threads is None else max(1, int(max_total_threads)))
+    eff_outer = max(1, min(int(outer_workers), hard_cap))
+    eff_inner = max(1, hard_cap // eff_outer)
+    env_map = {
+        "OMP_NUM_THREADS": str(eff_inner),
+        "OPENBLAS_NUM_THREADS": str(eff_inner),
+        "MKL_NUM_THREADS": str(eff_inner),
+        "VECLIB_MAXIMUM_THREADS": str(eff_inner),
+        "NUMEXPR_NUM_THREADS": str(eff_inner),
+        "LOKY_MAX_CPU_COUNT": str(eff_inner),
+        "RAYON_NUM_THREADS": str(eff_outer),
+    }
+    if apply_env:
+        for k, v in env_map.items():
+            os.environ[k] = v
+    return ThreadBudgetPolicy(
+        outer_workers=eff_outer,
+        inner_threads=eff_inner,
+        total_cap=hard_cap,
+        env_applied=env_map,
+    )
 
 
 @dataclass(frozen=True)
@@ -135,5 +180,34 @@ class AMDEComputeRuntime:
                 "cuda_used": False,
             }
         rep = json.loads(mod.acr_gpu_benchmark_json(adapter_index, int(elements), int(steps)))
+        rep["cuda_used"] = False
+        return rep
+
+    def benchmark_concurrent_cpu_gpu(
+        self,
+        *,
+        adapter_index: Optional[int] = None,
+        elements: int = 262_144,
+        steps: int = 40,
+        gpu_fraction: float = 0.85,
+        cpu_threads: int = 4,
+    ) -> dict[str, Any]:
+        mod = get_native_module()
+        if mod is None or not hasattr(mod, "acr_concurrent_benchmark_json"):
+            return {
+                "executed": False,
+                "fallback_used": True,
+                "error": "Rust native extension unavailable for concurrent CPU+GPU dispatch",
+                "cuda_used": False,
+            }
+        rep = json.loads(
+            mod.acr_concurrent_benchmark_json(
+                adapter_index,
+                int(elements),
+                int(steps),
+                float(gpu_fraction),
+                max(1, int(cpu_threads)),
+            )
+        )
         rep["cuda_used"] = False
         return rep

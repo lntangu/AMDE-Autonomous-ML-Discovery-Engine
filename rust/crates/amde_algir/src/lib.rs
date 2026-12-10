@@ -7,6 +7,35 @@ use rayon::prelude::*;
 use rayon::ThreadPoolBuilder;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+static RAYON_POOLS: OnceLock<Mutex<HashMap<usize, Arc<rayon::ThreadPool>>>> = OnceLock::new();
+
+/// Reuse bounded Rayon thread pools across batch calls to avoid per-call thread spawn overhead.
+pub fn get_or_create_rayon_pool(workers: usize) -> Result<Arc<rayon::ThreadPool>, AlgIRError> {
+    let n = workers.max(1);
+    let lock = RAYON_POOLS.get_or_init(|| Mutex::new(HashMap::new()));
+    {
+        let guard = lock
+            .lock()
+            .map_err(|_| AlgIRError::InvalidBytecode("Rayon pool lock poisoned".into()))?;
+        if let Some(pool) = guard.get(&n) {
+            return Ok(Arc::clone(pool));
+        }
+    }
+    let pool = Arc::new(
+        ThreadPoolBuilder::new()
+            .num_threads(n)
+            .build()
+            .map_err(|e| AlgIRError::InvalidBytecode(format!("Rayon pool init failed: {e}")))?,
+    );
+    let mut guard = lock
+        .lock()
+        .map_err(|_| AlgIRError::InvalidBytecode("Rayon pool lock poisoned".into()))?;
+    let entry = guard.entry(n).or_insert_with(|| Arc::clone(&pool));
+    Ok(Arc::clone(entry))
+}
 
 pub const ALG_EPS: f64 = 1e-8;
 pub const MAX_ABS_VALUE: f64 = 1e12;
@@ -363,17 +392,123 @@ impl VmWorkspace {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SimdIsa {
+    Scalar,
+    Sse42,
+    Avx2Fma,
+    Avx512f,
+    Neon,
+}
+
+impl SimdIsa {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SimdIsa::Scalar => "scalar",
+            SimdIsa::Sse42 => "sse4.2",
+            SimdIsa::Avx2Fma => "avx2+fma",
+            SimdIsa::Avx512f => "avx512f",
+            SimdIsa::Neon => "neon",
+        }
+    }
+}
+
+#[inline]
+pub fn is_simd_isa_supported(isa: SimdIsa) -> bool {
+    match isa {
+        SimdIsa::Scalar => true,
+        SimdIsa::Sse42 => {
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            {
+                std::arch::is_x86_feature_detected!("sse4.2")
+            }
+            #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+            {
+                false
+            }
+        }
+        SimdIsa::Avx2Fma => {
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            {
+                std::arch::is_x86_feature_detected!("avx2")
+                    && std::arch::is_x86_feature_detected!("fma")
+            }
+            #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+            {
+                false
+            }
+        }
+        SimdIsa::Avx512f => {
+            #[cfg(target_arch = "x86_64")]
+            {
+                std::arch::is_x86_feature_detected!("avx512f")
+            }
+            #[cfg(not(target_arch = "x86_64"))]
+            {
+                false
+            }
+        }
+        SimdIsa::Neon => {
+            #[cfg(target_arch = "aarch64")]
+            {
+                std::arch::is_aarch64_feature_detected!("neon")
+            }
+            #[cfg(not(target_arch = "aarch64"))]
+            {
+                false
+            }
+        }
+    }
+}
+
+#[inline]
+pub fn active_simd_isa() -> SimdIsa {
+    #[cfg(target_arch = "x86_64")]
+    {
+        if std::arch::is_x86_feature_detected!("avx512f") {
+            return SimdIsa::Avx512f;
+        }
+        if std::arch::is_x86_feature_detected!("avx2")
+            && std::arch::is_x86_feature_detected!("fma")
+        {
+            return SimdIsa::Avx2Fma;
+        }
+        if std::arch::is_x86_feature_detected!("sse4.2") {
+            return SimdIsa::Sse42;
+        }
+        SimdIsa::Scalar
+    }
+    #[cfg(target_arch = "x86")]
+    {
+        if std::arch::is_x86_feature_detected!("avx2")
+            && std::arch::is_x86_feature_detected!("fma")
+        {
+            return SimdIsa::Avx2Fma;
+        }
+        if std::arch::is_x86_feature_detected!("sse4.2") {
+            return SimdIsa::Sse42;
+        }
+        SimdIsa::Scalar
+    }
+    #[cfg(target_arch = "aarch64")]
+    {
+        if std::arch::is_aarch64_feature_detected!("neon") {
+            return SimdIsa::Neon;
+        }
+        SimdIsa::Scalar
+    }
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64")))]
+    {
+        SimdIsa::Scalar
+    }
+}
+
 #[inline]
 pub fn cpu_simd_available() -> bool {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-    {
-        return std::arch::is_x86_feature_detected!("avx2")
-            && std::arch::is_x86_feature_detected!("fma");
-    }
-    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-    {
-        false
-    }
+    is_simd_isa_supported(SimdIsa::Avx2Fma)
+        || is_simd_isa_supported(SimdIsa::Avx512f)
+        || is_simd_isa_supported(SimdIsa::Sse42)
+        || is_simd_isa_supported(SimdIsa::Neon)
 }
 
 // Runtime-checked x86_64 AVX2/FMA SIMD microkernels for dense f64 register loops.
@@ -531,6 +666,655 @@ mod avx2_kernels {
         }
         true
     }
+
+    #[target_feature(enable = "avx2,fma")]
+    pub unsafe fn adam_f32_chunk(
+        x_init: &[f32],
+        g_in: &[f32],
+        steps: usize,
+        lr: f32,
+        beta1: f32,
+        beta2: f32,
+        eps: f32,
+        out: &mut [f32],
+    ) {
+        let n = out.len();
+        let mut i = 0usize;
+        let vb1 = _mm256_set1_ps(beta1);
+        let v1mb1 = _mm256_set1_ps(1.0 - beta1);
+        let vb2 = _mm256_set1_ps(beta2);
+        let v1mb2 = _mm256_set1_ps(1.0 - beta2);
+        let vlr = _mm256_set1_ps(lr);
+        let veps = _mm256_set1_ps(eps);
+        let vreg = _mm256_set1_ps(0.01);
+        let vlo = _mm256_set1_ps(-10.0);
+        let vhi = _mm256_set1_ps(10.0);
+        let vsign = _mm256_set1_ps(-0.0);
+        while i + 8 <= n {
+            let mut vx = _mm256_loadu_ps(x_init.as_ptr().add(i));
+            let vg = _mm256_loadu_ps(g_in.as_ptr().add(i));
+            let mut vm = _mm256_setzero_ps();
+            let mut vv = _mm256_setzero_ps();
+            for _ in 0..steps {
+                let grad = _mm256_fmadd_ps(vreg, vx, vg);
+                vm = _mm256_fmadd_ps(vb1, vm, _mm256_mul_ps(v1mb1, grad));
+                vv = _mm256_fmadd_ps(vb2, vv, _mm256_mul_ps(v1mb2, _mm256_mul_ps(grad, grad)));
+                let vabs = _mm256_andnot_ps(vsign, vv);
+                let denom = _mm256_add_ps(_mm256_sqrt_ps(_mm256_add_ps(vabs, veps)), veps);
+                let delta = _mm256_div_ps(vm, denom);
+                let dclamp = _mm256_min_ps(vhi, _mm256_max_ps(vlo, delta));
+                vx = _mm256_fnmadd_ps(vlr, dclamp, vx);
+            }
+            _mm256_storeu_ps(out.as_mut_ptr().add(i), vx);
+            i += 8;
+        }
+        let one_m_b1 = 1.0f32 - beta1;
+        let one_m_b2 = 1.0f32 - beta2;
+        while i < n {
+            let mut x = *x_init.get_unchecked(i);
+            let g = *g_in.get_unchecked(i);
+            let mut m = 0.0f32;
+            let mut v = 0.0f32;
+            for _ in 0..steps {
+                let grad = g + 0.01f32 * x;
+                m = beta1 * m + one_m_b1 * grad;
+                v = beta2 * v + one_m_b2 * (grad * grad);
+                let d = m / ((v.abs() + eps).sqrt() + eps);
+                x -= lr * d.clamp(-10.0, 10.0);
+            }
+            *out.get_unchecked_mut(i) = x;
+            i += 1;
+        }
+    }
+}
+
+// Runtime-checked x86/x86_64 SSE4.2 fallback SIMD kernels (2-wide f64) for pre-AVX2 CPUs.
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+mod sse42_kernels {
+    use super::MAX_ABS_VALUE;
+    #[cfg(target_arch = "x86")]
+    use std::arch::x86::*;
+    #[cfg(target_arch = "x86_64")]
+    use std::arch::x86_64::*;
+
+    #[target_feature(enable = "sse4.2")]
+    pub unsafe fn sum_sq(u: &[f64]) -> f64 {
+        let n = u.len();
+        let mut i = 0usize;
+        let mut acc = _mm_setzero_pd();
+        while i + 2 <= n {
+            let v = _mm_loadu_pd(u.as_ptr().add(i));
+            acc = _mm_add_pd(acc, _mm_mul_pd(v, v));
+            i += 2;
+        }
+        let mut tmp = [0.0f64; 2];
+        _mm_storeu_pd(tmp.as_mut_ptr(), acc);
+        let mut s = tmp[0] + tmp[1];
+        while i < n {
+            let v = *u.get_unchecked(i);
+            s += v * v;
+            i += 1;
+        }
+        s
+    }
+
+    #[target_feature(enable = "sse4.2")]
+    pub unsafe fn sum_dot(a: &[f64], b: &[f64]) -> f64 {
+        let n = a.len().min(b.len());
+        let mut i = 0usize;
+        let mut acc = _mm_setzero_pd();
+        while i + 2 <= n {
+            let va = _mm_loadu_pd(a.as_ptr().add(i));
+            let vb = _mm_loadu_pd(b.as_ptr().add(i));
+            acc = _mm_add_pd(acc, _mm_mul_pd(va, vb));
+            i += 2;
+        }
+        let mut tmp = [0.0f64; 2];
+        _mm_storeu_pd(tmp.as_mut_ptr(), acc);
+        let mut s = tmp[0] + tmp[1];
+        while i < n {
+            s += *a.get_unchecked(i) * *b.get_unchecked(i);
+            i += 1;
+        }
+        s
+    }
+
+    #[target_feature(enable = "sse4.2")]
+    pub unsafe fn bin_vv(op: u8, a: &[f64], b: &[f64], out: &mut [f64], eps: f64) -> bool {
+        let n = out.len();
+        let mut i = 0usize;
+        let sign_mask = _mm_set1_pd(-0.0f64);
+        let eps_v = _mm_set1_pd(eps);
+        let max_v = _mm_set1_pd(MAX_ABS_VALUE);
+        let neg_max_v = _mm_set1_pd(-MAX_ABS_VALUE);
+        while i + 2 <= n {
+            let va = _mm_loadu_pd(a.as_ptr().add(i));
+            let vb = _mm_loadu_pd(b.as_ptr().add(i));
+            let res = match op {
+                17 => _mm_add_pd(va, vb),
+                18 => _mm_sub_pd(va, vb),
+                19 => _mm_mul_pd(va, vb),
+                20 => {
+                    let abs_b = _mm_andnot_pd(sign_mask, vb);
+                    _mm_div_pd(va, _mm_add_pd(abs_b, eps_v))
+                }
+                21 => _mm_max_pd(va, vb),
+                22 => _mm_min_pd(va, vb),
+                _ => {
+                    let abs_b = _mm_andnot_pd(sign_mask, vb);
+                    let bound = _mm_add_pd(abs_b, eps_v);
+                    let neg_bound = _mm_sub_pd(_mm_setzero_pd(), bound);
+                    _mm_min_pd(bound, _mm_max_pd(neg_bound, va))
+                }
+            };
+            let ok_hi = _mm_cmple_pd(res, max_v);
+            let ok_lo = _mm_cmpge_pd(res, neg_max_v);
+            if _mm_movemask_pd(_mm_and_pd(ok_hi, ok_lo)) != 0b11 {
+                return false;
+            }
+            _mm_storeu_pd(out.as_mut_ptr().add(i), res);
+            i += 2;
+        }
+        while i < n {
+            let av = *a.get_unchecked(i);
+            let bv = *b.get_unchecked(i);
+            let r = match op {
+                17 => av + bv,
+                18 => av - bv,
+                19 => av * bv,
+                20 => av / (bv.abs() + eps),
+                21 => {
+                    if !av.is_finite() || !bv.is_finite() {
+                        return false;
+                    }
+                    av.max(bv)
+                }
+                22 => {
+                    if !av.is_finite() || !bv.is_finite() {
+                        return false;
+                    }
+                    av.min(bv)
+                }
+                _ => {
+                    let bound = bv.abs() + eps;
+                    if !av.is_finite() || !bound.is_finite() {
+                        return false;
+                    }
+                    av.clamp(-bound, bound)
+                }
+            };
+            if !r.is_finite() || r.abs() > MAX_ABS_VALUE {
+                return false;
+            }
+            *out.get_unchecked_mut(i) = r;
+            i += 1;
+        }
+        true
+    }
+
+    #[target_feature(enable = "sse4.2")]
+    pub unsafe fn update_x(x: &[f64], d: &[f64], lr: f64, out_x: &mut [f64]) -> bool {
+        let n = out_x.len();
+        let mut i = 0usize;
+        let v_lr = _mm_set1_pd(lr);
+        let max_v = _mm_set1_pd(MAX_ABS_VALUE);
+        let neg_max_v = _mm_set1_pd(-MAX_ABS_VALUE);
+        while i + 2 <= n {
+            let vx = _mm_loadu_pd(x.as_ptr().add(i));
+            let vd = _mm_loadu_pd(d.as_ptr().add(i));
+            let nx = _mm_sub_pd(vx, _mm_mul_pd(vd, v_lr));
+            let ok_hi = _mm_cmple_pd(nx, max_v);
+            let ok_lo = _mm_cmpge_pd(nx, neg_max_v);
+            if _mm_movemask_pd(_mm_and_pd(ok_hi, ok_lo)) != 0b11 {
+                return false;
+            }
+            _mm_storeu_pd(out_x.as_mut_ptr().add(i), nx);
+            i += 2;
+        }
+        while i < n {
+            let nx = *x.get_unchecked(i) - lr * *d.get_unchecked(i);
+            if !nx.is_finite() || nx.abs() > MAX_ABS_VALUE {
+                return false;
+            }
+            *out_x.get_unchecked_mut(i) = nx;
+            i += 1;
+        }
+        true
+    }
+}
+
+// Runtime-guarded AVX-512F kernels (8-wide f64) compiled strictly under runtime CPU detection.
+#[cfg(target_arch = "x86_64")]
+mod avx512_kernels {
+    use super::MAX_ABS_VALUE;
+    use std::arch::x86_64::*;
+
+    #[target_feature(enable = "avx512f")]
+    pub unsafe fn sum_sq(u: &[f64]) -> f64 {
+        let n = u.len();
+        let mut i = 0usize;
+        let mut acc = _mm512_setzero_pd();
+        while i + 8 <= n {
+            let v = _mm512_loadu_pd(u.as_ptr().add(i));
+            acc = _mm512_fmadd_pd(v, v, acc);
+            i += 8;
+        }
+        let mut tmp = [0.0f64; 8];
+        _mm512_storeu_pd(tmp.as_mut_ptr(), acc);
+        let mut s = tmp[0] + tmp[1] + tmp[2] + tmp[3] + tmp[4] + tmp[5] + tmp[6] + tmp[7];
+        while i < n {
+            let v = *u.get_unchecked(i);
+            s += v * v;
+            i += 1;
+        }
+        s
+    }
+
+    #[target_feature(enable = "avx512f")]
+    pub unsafe fn sum_dot(a: &[f64], b: &[f64]) -> f64 {
+        let n = a.len().min(b.len());
+        let mut i = 0usize;
+        let mut acc = _mm512_setzero_pd();
+        while i + 8 <= n {
+            let va = _mm512_loadu_pd(a.as_ptr().add(i));
+            let vb = _mm512_loadu_pd(b.as_ptr().add(i));
+            acc = _mm512_fmadd_pd(va, vb, acc);
+            i += 8;
+        }
+        let mut tmp = [0.0f64; 8];
+        _mm512_storeu_pd(tmp.as_mut_ptr(), acc);
+        let mut s = tmp[0] + tmp[1] + tmp[2] + tmp[3] + tmp[4] + tmp[5] + tmp[6] + tmp[7];
+        while i < n {
+            s += *a.get_unchecked(i) * *b.get_unchecked(i);
+            i += 1;
+        }
+        s
+    }
+
+    #[target_feature(enable = "avx512f")]
+    pub unsafe fn bin_vv(op: u8, a: &[f64], b: &[f64], out: &mut [f64], eps: f64) -> bool {
+        let n = out.len();
+        let mut i = 0usize;
+        let eps_v = _mm512_set1_pd(eps);
+        let max_v = _mm512_set1_pd(MAX_ABS_VALUE);
+        let neg_max_v = _mm512_set1_pd(-MAX_ABS_VALUE);
+        while i + 8 <= n {
+            let va = _mm512_loadu_pd(a.as_ptr().add(i));
+            let vb = _mm512_loadu_pd(b.as_ptr().add(i));
+            let res = match op {
+                17 => _mm512_add_pd(va, vb),
+                18 => _mm512_sub_pd(va, vb),
+                19 => _mm512_mul_pd(va, vb),
+                20 => {
+                    let abs_b = _mm512_abs_pd(vb);
+                    _mm512_div_pd(va, _mm512_add_pd(abs_b, eps_v))
+                }
+                21 => _mm512_max_pd(va, vb),
+                22 => _mm512_min_pd(va, vb),
+                _ => {
+                    let abs_b = _mm512_abs_pd(vb);
+                    let bound = _mm512_add_pd(abs_b, eps_v);
+                    let neg_bound = _mm512_sub_pd(_mm512_setzero_pd(), bound);
+                    _mm512_min_pd(bound, _mm512_max_pd(neg_bound, va))
+                }
+            };
+            let ok_hi = _mm512_cmp_pd_mask::<_CMP_LE_OQ>(res, max_v);
+            let ok_lo = _mm512_cmp_pd_mask::<_CMP_GE_OQ>(res, neg_max_v);
+            if (ok_hi & ok_lo) != 0xFF {
+                return false;
+            }
+            _mm512_storeu_pd(out.as_mut_ptr().add(i), res);
+            i += 8;
+        }
+        while i < n {
+            let av = *a.get_unchecked(i);
+            let bv = *b.get_unchecked(i);
+            let r = match op {
+                17 => av + bv,
+                18 => av - bv,
+                19 => av * bv,
+                20 => av / (bv.abs() + eps),
+                21 => {
+                    if !av.is_finite() || !bv.is_finite() {
+                        return false;
+                    }
+                    av.max(bv)
+                }
+                22 => {
+                    if !av.is_finite() || !bv.is_finite() {
+                        return false;
+                    }
+                    av.min(bv)
+                }
+                _ => {
+                    let bound = bv.abs() + eps;
+                    if !av.is_finite() || !bound.is_finite() {
+                        return false;
+                    }
+                    av.clamp(-bound, bound)
+                }
+            };
+            if !r.is_finite() || r.abs() > MAX_ABS_VALUE {
+                return false;
+            }
+            *out.get_unchecked_mut(i) = r;
+            i += 1;
+        }
+        true
+    }
+
+    #[target_feature(enable = "avx512f")]
+    pub unsafe fn update_x(x: &[f64], d: &[f64], lr: f64, out_x: &mut [f64]) -> bool {
+        let n = out_x.len();
+        let mut i = 0usize;
+        let neg_lr = _mm512_set1_pd(-lr);
+        let max_v = _mm512_set1_pd(MAX_ABS_VALUE);
+        let neg_max_v = _mm512_set1_pd(-MAX_ABS_VALUE);
+        while i + 8 <= n {
+            let vx = _mm512_loadu_pd(x.as_ptr().add(i));
+            let vd = _mm512_loadu_pd(d.as_ptr().add(i));
+            let nx = _mm512_fmadd_pd(vd, neg_lr, vx);
+            let ok_hi = _mm512_cmp_pd_mask::<_CMP_LE_OQ>(nx, max_v);
+            let ok_lo = _mm512_cmp_pd_mask::<_CMP_GE_OQ>(nx, neg_max_v);
+            if (ok_hi & ok_lo) != 0xFF {
+                return false;
+            }
+            _mm512_storeu_pd(out_x.as_mut_ptr().add(i), nx);
+            i += 8;
+        }
+        while i < n {
+            let nx = *x.get_unchecked(i) - lr * *d.get_unchecked(i);
+            if !nx.is_finite() || nx.abs() > MAX_ABS_VALUE {
+                return false;
+            }
+            *out_x.get_unchecked_mut(i) = nx;
+            i += 1;
+        }
+        true
+    }
+}
+
+// Runtime-detected ARM AArch64 NEON SIMD kernels (2-wide f64).
+#[cfg(target_arch = "aarch64")]
+mod neon_kernels {
+    use super::MAX_ABS_VALUE;
+    use std::arch::aarch64::*;
+
+    #[target_feature(enable = "neon")]
+    pub unsafe fn sum_sq(u: &[f64]) -> f64 {
+        let n = u.len();
+        let mut i = 0usize;
+        let mut acc = vdupq_n_f64(0.0);
+        while i + 2 <= n {
+            let v = vld1q_f64(u.as_ptr().add(i));
+            acc = vfmaq_f64(acc, v, v);
+            i += 2;
+        }
+        let mut s = vgetq_lane_f64::<0>(acc) + vgetq_lane_f64::<1>(acc);
+        while i < n {
+            let v = *u.get_unchecked(i);
+            s += v * v;
+            i += 1;
+        }
+        s
+    }
+
+    #[target_feature(enable = "neon")]
+    pub unsafe fn sum_dot(a: &[f64], b: &[f64]) -> f64 {
+        let n = a.len().min(b.len());
+        let mut i = 0usize;
+        let mut acc = vdupq_n_f64(0.0);
+        while i + 2 <= n {
+            let va = vld1q_f64(a.as_ptr().add(i));
+            let vb = vld1q_f64(b.as_ptr().add(i));
+            acc = vfmaq_f64(acc, va, vb);
+            i += 2;
+        }
+        let mut s = vgetq_lane_f64::<0>(acc) + vgetq_lane_f64::<1>(acc);
+        while i < n {
+            s += *a.get_unchecked(i) * *b.get_unchecked(i);
+            i += 1;
+        }
+        s
+    }
+
+    #[target_feature(enable = "neon")]
+    pub unsafe fn bin_vv(op: u8, a: &[f64], b: &[f64], out: &mut [f64], eps: f64) -> bool {
+        let n = out.len();
+        let mut i = 0usize;
+        let eps_v = vdupq_n_f64(eps);
+        let max_v = vdupq_n_f64(MAX_ABS_VALUE);
+        let neg_max_v = vdupq_n_f64(-MAX_ABS_VALUE);
+        while i + 2 <= n {
+            let va = vld1q_f64(a.as_ptr().add(i));
+            let vb = vld1q_f64(b.as_ptr().add(i));
+            let res = match op {
+                17 => vaddq_f64(va, vb),
+                18 => vsubq_f64(va, vb),
+                19 => vmulq_f64(va, vb),
+                20 => {
+                    let abs_b = vabsq_f64(vb);
+                    vdivq_f64(va, vaddq_f64(abs_b, eps_v))
+                }
+                21 => vmaxq_f64(va, vb),
+                22 => vminq_f64(va, vb),
+                _ => {
+                    let abs_b = vabsq_f64(vb);
+                    let bound = vaddq_f64(abs_b, eps_v);
+                    let neg_bound = vnegq_f64(bound);
+                    vminq_f64(bound, vmaxq_f64(neg_bound, va))
+                }
+            };
+            let ok_hi = vcleq_f64(res, max_v);
+            let ok_lo = vcgeq_f64(res, neg_max_v);
+            let ok = vandq_u64(ok_hi, ok_lo);
+            if vgetq_lane_u64::<0>(ok) == 0 || vgetq_lane_u64::<1>(ok) == 0 {
+                return false;
+            }
+            vst1q_f64(out.as_mut_ptr().add(i), res);
+            i += 2;
+        }
+        while i < n {
+            let av = *a.get_unchecked(i);
+            let bv = *b.get_unchecked(i);
+            let r = match op {
+                17 => av + bv,
+                18 => av - bv,
+                19 => av * bv,
+                20 => av / (bv.abs() + eps),
+                21 => {
+                    if !av.is_finite() || !bv.is_finite() {
+                        return false;
+                    }
+                    av.max(bv)
+                }
+                22 => {
+                    if !av.is_finite() || !bv.is_finite() {
+                        return false;
+                    }
+                    av.min(bv)
+                }
+                _ => {
+                    let bound = bv.abs() + eps;
+                    if !av.is_finite() || !bound.is_finite() {
+                        return false;
+                    }
+                    av.clamp(-bound, bound)
+                }
+            };
+            if !r.is_finite() || r.abs() > MAX_ABS_VALUE {
+                return false;
+            }
+            *out.get_unchecked_mut(i) = r;
+            i += 1;
+        }
+        true
+    }
+
+    #[target_feature(enable = "neon")]
+    pub unsafe fn update_x(x: &[f64], d: &[f64], lr: f64, out_x: &mut [f64]) -> bool {
+        let n = out_x.len();
+        let mut i = 0usize;
+        let v_lr = vdupq_n_f64(lr);
+        let max_v = vdupq_n_f64(MAX_ABS_VALUE);
+        let neg_max_v = vdupq_n_f64(-MAX_ABS_VALUE);
+        while i + 2 <= n {
+            let vx = vld1q_f64(x.as_ptr().add(i));
+            let vd = vld1q_f64(d.as_ptr().add(i));
+            let nx = vfmsq_f64(vx, vd, v_lr);
+            let ok_hi = vcleq_f64(nx, max_v);
+            let ok_lo = vcgeq_f64(nx, neg_max_v);
+            let ok = vandq_u64(ok_hi, ok_lo);
+            if vgetq_lane_u64::<0>(ok) == 0 || vgetq_lane_u64::<1>(ok) == 0 {
+                return false;
+            }
+            vst1q_f64(out_x.as_mut_ptr().add(i), nx);
+            i += 2;
+        }
+        while i < n {
+            let nx = *x.get_unchecked(i) - lr * *d.get_unchecked(i);
+            if !nx.is_finite() || nx.abs() > MAX_ABS_VALUE {
+                return false;
+            }
+            *out_x.get_unchecked_mut(i) = nx;
+            i += 1;
+        }
+        true
+    }
+}
+
+/// Execute f32 Adam rollout over a contiguous slice using cached Rayon workers + AVX2/FMA SIMD.
+pub fn run_adam_partition_f32(
+    x_init: &[f32],
+    g_in: &[f32],
+    steps: usize,
+    lr: f32,
+    beta1: f32,
+    beta2: f32,
+    eps: f32,
+    out: &mut [f32],
+    threads: usize,
+) -> Result<(), AlgIRError> {
+    let n = out.len();
+    if x_init.len() != n || g_in.len() != n {
+        return Err(AlgIRError::InvalidBytecode("mismatched f32 partition lengths".into()));
+    }
+    if n == 0 {
+        return Ok(());
+    }
+    let use_avx2 = is_simd_isa_supported(SimdIsa::Avx2Fma);
+    let run_chunk = |xi: &[f32], gi: &[f32], oi: &mut [f32]| {
+        if use_avx2 && oi.len() >= 16 {
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            unsafe {
+                avx2_kernels::adam_f32_chunk(xi, gi, steps, lr, beta1, beta2, eps, oi);
+                return;
+            }
+        }
+        let one_m_b1 = 1.0f32 - beta1;
+        let one_m_b2 = 1.0f32 - beta2;
+        for idx in 0..oi.len() {
+            let mut x = xi[idx];
+            let g = gi[idx];
+            let mut m = 0.0f32;
+            let mut v = 0.0f32;
+            for _ in 0..steps {
+                let grad = g + 0.01f32 * x;
+                m = beta1 * m + one_m_b1 * grad;
+                v = beta2 * v + one_m_b2 * (grad * grad);
+                let d = m / ((v.abs() + eps).sqrt() + eps);
+                x -= lr * d.clamp(-10.0, 10.0);
+            }
+            oi[idx] = x;
+        }
+    };
+
+    let n_threads = threads.max(1);
+    if n_threads <= 1 || n < 4096 {
+        run_chunk(x_init, g_in, out);
+        return Ok(());
+    }
+    let pool = get_or_create_rayon_pool(n_threads)?;
+    let chunk_size = ((n / n_threads).max(1024) + 7) & !7;
+    pool.install(|| {
+        out.par_chunks_mut(chunk_size)
+            .enumerate()
+            .for_each(|(cidx, ochunk)| {
+                let start = cidx * chunk_size;
+                let end = start + ochunk.len();
+                run_chunk(&x_init[start..end], &g_in[start..end], ochunk);
+            });
+    });
+    Ok(())
+}
+
+#[inline]
+fn dispatch_sum_sq(u: &[f64], isa: SimdIsa) -> f64 {
+    match isa {
+        #[cfg(target_arch = "x86_64")]
+        SimdIsa::Avx512f => unsafe { avx512_kernels::sum_sq(u) },
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        SimdIsa::Avx2Fma => unsafe { avx2_kernels::sum_sq(u) },
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        SimdIsa::Sse42 => unsafe { sse42_kernels::sum_sq(u) },
+        #[cfg(target_arch = "aarch64")]
+        SimdIsa::Neon => unsafe { neon_kernels::sum_sq(u) },
+        _ => u.iter().map(|v| v * v).sum::<f64>(),
+    }
+}
+
+#[inline]
+fn dispatch_sum_dot(a: &[f64], b: &[f64], isa: SimdIsa) -> f64 {
+    match isa {
+        #[cfg(target_arch = "x86_64")]
+        SimdIsa::Avx512f => unsafe { avx512_kernels::sum_dot(a, b) },
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        SimdIsa::Avx2Fma => unsafe { avx2_kernels::sum_dot(a, b) },
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        SimdIsa::Sse42 => unsafe { sse42_kernels::sum_dot(a, b) },
+        #[cfg(target_arch = "aarch64")]
+        SimdIsa::Neon => unsafe { neon_kernels::sum_dot(a, b) },
+        _ => a.iter().zip(b.iter()).map(|(x, y)| x * y).sum::<f64>(),
+    }
+}
+
+#[inline]
+fn dispatch_bin_vv(op: u8, a: &[f64], b: &[f64], out: &mut [f64], isa: SimdIsa) -> bool {
+    match isa {
+        #[cfg(target_arch = "x86_64")]
+        SimdIsa::Avx512f => unsafe { avx512_kernels::bin_vv(op, a, b, out, ALG_EPS) },
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        SimdIsa::Avx2Fma => unsafe { avx2_kernels::bin_vv(op, a, b, out, ALG_EPS) },
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        SimdIsa::Sse42 => unsafe { sse42_kernels::bin_vv(op, a, b, out, ALG_EPS) },
+        #[cfg(target_arch = "aarch64")]
+        SimdIsa::Neon => unsafe { neon_kernels::bin_vv(op, a, b, out, ALG_EPS) },
+        _ => false,
+    }
+}
+
+#[inline]
+fn dispatch_update_x(x: &[f64], d: &[f64], lr: f64, out_x: &mut [f64], isa: SimdIsa) -> bool {
+    match isa {
+        #[cfg(target_arch = "x86_64")]
+        SimdIsa::Avx512f => unsafe { avx512_kernels::update_x(x, d, lr, out_x) },
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        SimdIsa::Avx2Fma => unsafe { avx2_kernels::update_x(x, d, lr, out_x) },
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        SimdIsa::Sse42 => unsafe { sse42_kernels::update_x(x, d, lr, out_x) },
+        #[cfg(target_arch = "aarch64")]
+        SimdIsa::Neon => unsafe { neon_kernels::update_x(x, d, lr, out_x) },
+        _ => {
+            for i in 0..out_x.len() {
+                let nx = x[i] - lr * d[i];
+                if !nx.is_finite() || nx.abs() > MAX_ABS_VALUE {
+                    return false;
+                }
+                out_x[i] = nx;
+            }
+            true
+        }
+    }
 }
 
 fn read_vec_reg<'a>(
@@ -569,9 +1353,9 @@ fn exec_slice(
     px: &[f64],
     scalars: &mut [f64; MAX_TOTAL_REGS],
     scratch: &mut [f64],
-    use_simd: bool,
+    isa: SimdIsa,
 ) -> Result<(), AlgIRError> {
-    let simd = use_simd && dim >= 8;
+    let simd = isa != SimdIsa::Scalar && dim >= 8;
     for ins in instrs {
         if ins.op == 1 {
             scalars[ins.out_reg] = check_val(ins.imm)?;
@@ -582,14 +1366,7 @@ fn exec_slice(
                 // rms_norm
                 let u = read_vec_reg(ins.a_reg, dim, g, x, m, v, pg, px, scratch);
                 let acc: f64 = if simd {
-                    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-                    unsafe {
-                        avx2_kernels::sum_sq(u)
-                    }
-                    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-                    {
-                        u.iter().map(|v| v * v).sum::<f64>()
-                    }
+                    dispatch_sum_sq(u, isa)
                 } else {
                     u.iter().map(|v| v * v).sum::<f64>()
                 };
@@ -625,14 +1402,7 @@ fn exec_slice(
                 let a = read_vec_reg(ins.a_reg, dim, g, x, m, v, pg, px, scratch);
                 let b = read_vec_reg(ins.b_reg, dim, g, x, m, v, pg, px, scratch);
                 let acc: f64 = if simd {
-                    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-                    unsafe {
-                        avx2_kernels::sum_dot(a, b)
-                    }
-                    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-                    {
-                        a.iter().zip(b.iter()).map(|(x, y)| x * y).sum::<f64>()
-                    }
+                    dispatch_sum_dot(a, b, isa)
                 } else {
                     a.iter().zip(b.iter()).map(|(x, y)| x * y).sum::<f64>()
                 };
@@ -755,17 +1525,11 @@ fn exec_slice(
                             let b_sl = read_vec_reg(ins.b_reg, dim, g, x, m, v, pg, px, scratch);
                             (a_sl.as_ptr(), b_sl.as_ptr(), scratch[out_off..out_off + dim].as_mut_ptr())
                         };
-                        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
                         let ok = unsafe {
                             let a_sl = std::slice::from_raw_parts(a_ptr, dim);
                             let b_sl = std::slice::from_raw_parts(b_ptr, dim);
                             let out_sl = std::slice::from_raw_parts_mut(out_ptr, dim);
-                            avx2_kernels::bin_vv(ins.op, a_sl, b_sl, out_sl, ALG_EPS)
-                        };
-                        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-                        let ok = {
-                            let _ = (a_ptr, b_ptr, out_ptr);
-                            false
+                            dispatch_bin_vv(ins.op, a_sl, b_sl, out_sl, isa)
                         };
                         if !ok {
                             return Err(AlgIRError::Divergence("overflow or non-finite in bin_vv".into()));
@@ -921,6 +1685,7 @@ fn assign_out(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn step_vm_into(
     prog: &CompiledProgram,
     ws: &mut VmWorkspace,
@@ -938,6 +1703,34 @@ pub fn step_vm_into(
     out_d: &mut [f64],
     use_simd: bool,
 ) -> Result<(), AlgIRError> {
+    let isa = if use_simd && x.len() >= 8 {
+        active_simd_isa()
+    } else {
+        SimdIsa::Scalar
+    };
+    step_vm_into_isa(
+        prog, ws, g, x, m, v, pg, px, t_val, lr, out_x, out_m, out_v, out_d, Some(isa),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn step_vm_into_isa(
+    prog: &CompiledProgram,
+    ws: &mut VmWorkspace,
+    g: &[f64],
+    x: &[f64],
+    m: &[f64],
+    v: &[f64],
+    pg: &[f64],
+    px: &[f64],
+    t_val: f64,
+    lr: f64,
+    out_x: &mut [f64],
+    out_m: &mut [f64],
+    out_v: &mut [f64],
+    out_d: &mut [f64],
+    forced_isa: Option<SimdIsa>,
+) -> Result<(), AlgIRError> {
     let dim = x.len();
     if dim == 0
         || g.len() != dim
@@ -946,6 +1739,9 @@ pub fn step_vm_into(
         || pg.len() != dim
         || px.len() != dim
         || out_x.len() != dim
+        || out_m.len() != dim
+        || out_v.len() != dim
+        || out_d.len() != dim
     {
         return Err(AlgIRError::InvalidBytecode("mismatched vector lengths".into()));
     }
@@ -953,16 +1749,19 @@ pub fn step_vm_into(
     check_slice(x)?;
     ws.ensure(dim, prog.n_regs);
 
-    let simd = use_simd && dim >= 8 && cpu_simd_available();
+    let requested = forced_isa.unwrap_or_else(active_simd_isa);
+    let isa = if is_simd_isa_supported(requested) {
+        requested
+    } else {
+        return Err(AlgIRError::InvalidBytecode(format!(
+            "Requested SIMD ISA {:?} is unsupported on this CPU",
+            requested
+        )));
+    };
+    let simd = isa != SimdIsa::Scalar && dim >= 8;
+    let eff_isa = if simd { isa } else { SimdIsa::Scalar };
     let (sum_gg, sum_xx): (f64, f64) = if simd {
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-        unsafe {
-            (avx2_kernels::sum_sq(g), avx2_kernels::sum_sq(x))
-        }
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-        {
-            (g.iter().map(|z| z * z).sum::<f64>(), x.iter().map(|z| z * z).sum::<f64>())
-        }
+        (dispatch_sum_sq(g, eff_isa), dispatch_sum_sq(x, eff_isa))
     } else {
         (g.iter().map(|z| z * z).sum::<f64>(), x.iter().map(|z| z * z).sum::<f64>())
     };
@@ -984,7 +1783,7 @@ pub fn step_vm_into(
         px,
         &mut ws.scalars,
         &mut ws.scratch,
-        simd,
+        eff_isa,
     )?;
     assign_out(
         prog.m_reg,
@@ -1012,7 +1811,7 @@ pub fn step_vm_into(
         px,
         &mut ws.scalars,
         &mut ws.scratch,
-        simd,
+        eff_isa,
     )?;
     assign_out(
         prog.v_reg,
@@ -1040,7 +1839,7 @@ pub fn step_vm_into(
         px,
         &mut ws.scalars,
         &mut ws.scratch,
-        simd,
+        eff_isa,
     )?;
     assign_out(
         prog.d_reg,
@@ -1058,11 +1857,7 @@ pub fn step_vm_into(
     );
 
     if simd {
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-        let ok = unsafe { avx2_kernels::update_x(x, out_d, lr, out_x) };
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-        let ok = false;
-        if !ok {
+        if !dispatch_update_x(x, out_d, lr, out_x, eff_isa) {
             return Err(AlgIRError::Divergence("overflow/non-finite new_x".into()));
         }
     } else {
@@ -1997,11 +2792,7 @@ pub fn evaluate_batch_rayon(
     workers: usize,
     use_simd: bool,
 ) -> Result<Vec<TaskSuiteEvalOutcome>, AlgIRError> {
-    let n_threads = workers.max(1);
-    let pool = ThreadPoolBuilder::new()
-        .num_threads(n_threads)
-        .build()
-        .map_err(|e| AlgIRError::InvalidBytecode(format!("Rayon pool init failed: {e}")))?;
+    let pool = get_or_create_rayon_pool(workers)?;
     Ok(pool.install(|| {
         progs
             .par_iter()
@@ -2546,6 +3337,78 @@ mod tests {
         for i in 0..dim {
             assert!((ox1[i] - ox2[i]).abs() < 1e-15);
             assert!((od1[i] - od2[i]).abs() < 1e-15);
+        }
+    }
+
+    #[test]
+    fn boundary_sizes_unaligned_and_multi_isa_parity() {
+        let ir_json = r#"{
+            "name": "test_add_mul_div",
+            "m_expr": {"op": "add", "type": "vec", "args": [{"op": "var", "type": "vec", "name": "g"}, {"op": "var", "type": "vec", "name": "m"}]},
+            "v_expr": {"op": "mul", "type": "vec", "args": [{"op": "var", "type": "vec", "name": "g"}, {"op": "var", "type": "vec", "name": "g"}]},
+            "delta_expr": {"op": "div_pos", "type": "vec", "args": [{"op": "var", "type": "vec", "name": "m"}, {"op": "var", "type": "vec", "name": "v"}]}
+        }"#;
+        let spec: IrProgramSpec = serde_json::from_str(ir_json).unwrap();
+        let prog = CompiledProgram::from_ir_program(&spec).unwrap();
+        let mut isas = vec![SimdIsa::Scalar];
+        if is_simd_isa_supported(SimdIsa::Sse42) {
+            isas.push(SimdIsa::Sse42);
+        }
+        if is_simd_isa_supported(SimdIsa::Avx2Fma) {
+            isas.push(SimdIsa::Avx2Fma);
+        }
+        if is_simd_isa_supported(SimdIsa::Avx512f) {
+            isas.push(SimdIsa::Avx512f);
+        }
+        if is_simd_isa_supported(SimdIsa::Neon) {
+            isas.push(SimdIsa::Neon);
+        }
+        for dim in [1usize, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 1025] {
+            // Unaligned sub-slices (offset +1 element = +8 bytes; forces unaligned pointer loads)
+            let g_raw: Vec<f64> = (0..dim + 2).map(|i| ((i as f64) - 5.25) * 0.13).collect();
+            let x_raw: Vec<f64> = (0..dim + 2).map(|i| ((i as f64) + 1.1) * 0.07).collect();
+            let z = vec![0.0; dim + 2];
+            let g = &g_raw[1..1 + dim];
+            let x = &x_raw[1..1 + dim];
+            let zeros = &z[1..1 + dim];
+
+            let mut ws_ref = VmWorkspace::new(dim, prog.n_regs);
+            let (mut ox_ref, mut om_ref, mut ov_ref, mut od_ref) = (vec![0.0; dim], vec![0.0; dim], vec![0.0; dim], vec![0.0; dim]);
+            step_vm_into_isa(&prog, &mut ws_ref, g, x, zeros, zeros, zeros, zeros, 2.0, 0.05, &mut ox_ref, &mut om_ref, &mut ov_ref, &mut od_ref, Some(SimdIsa::Scalar)).unwrap();
+
+            for &isa in &isas {
+                let mut ws = VmWorkspace::new(dim, prog.n_regs);
+                let (mut ox, mut om, mut ov, mut od) = (vec![0.0; dim], vec![0.0; dim], vec![0.0; dim], vec![0.0; dim]);
+                step_vm_into_isa(&prog, &mut ws, g, x, zeros, zeros, zeros, zeros, 2.0, 0.05, &mut ox, &mut om, &mut ov, &mut od, Some(isa)).unwrap();
+                for i in 0..dim {
+                    assert!((ox[i] - ox_ref[i]).abs() < 1e-12, "dim={dim} isa={isa:?} idx={i}");
+                    assert!((om[i] - om_ref[i]).abs() < 1e-12, "dim={dim} isa={isa:?} idx={i}");
+                    assert!((ov[i] - ov_ref[i]).abs() < 1e-12, "dim={dim} isa={isa:?} idx={i}");
+                    assert!((od[i] - od_ref[i]).abs() < 1e-12, "dim={dim} isa={isa:?} idx={i}");
+                }
+            }
+        }
+        // Length 0 must return error safely
+        let mut ws0 = VmWorkspace::new(1, prog.n_regs);
+        let empty: [f64; 0] = [];
+        let mut eout: [f64; 0] = [];
+        let mut em: [f64; 0] = [];
+        let mut ev: [f64; 0] = [];
+        let mut ed: [f64; 0] = [];
+        assert!(step_vm_into(&prog, &mut ws0, &empty, &empty, &empty, &empty, &empty, &empty, 1.0, 0.1, &mut eout, &mut em, &mut ev, &mut ed, true).is_err());
+    }
+
+    #[test]
+    fn f32_adam_partition_matches_scalar_reference() {
+        let n = 1031usize;
+        let x_init: Vec<f32> = (0..n).map(|i| ((i % 251) as f32 - 125.0) * 0.01).collect();
+        let g_in: Vec<f32> = (0..n).map(|i| ((i % 193) as f32 - 96.0) * 0.02).collect();
+        let mut out_par = vec![0.0f32; n];
+        run_adam_partition_f32(&x_init, &g_in, 20, 0.03, 0.9, 0.999, 1e-8, &mut out_par, 2).unwrap();
+        let mut out_seq = vec![0.0f32; n];
+        run_adam_partition_f32(&x_init, &g_in, 20, 0.03, 0.9, 0.999, 1e-8, &mut out_seq, 1).unwrap();
+        for i in 0..n {
+            assert!((out_par[i] - out_seq[i]).abs() < 1e-6, "idx={i}");
         }
     }
 }

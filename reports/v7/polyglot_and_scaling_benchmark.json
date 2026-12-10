@@ -1,0 +1,274 @@
+{
+  "schema_version": "amde.v7.polyglot_scaling_v1",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "logical_cpus": 6,
+  "runtime_info": {
+    "active_simd_isa": "avx2+fma",
+    "cpu_features": {
+      "arch": "x86_64",
+      "avx2": true,
+      "avx512f": false,
+      "fma": true,
+      "logical_cores": 6,
+      "neon": false,
+      "sse42": true
+    },
+    "cpu_simd_avx2": true,
+    "cuda_used": false,
+    "gpu_feature_compiled": true,
+    "native_rust": true,
+    "supported_simd_isas": [
+      "scalar",
+      "sse4.2",
+      "avx2+fma"
+    ],
+    "wgpu_devices": [
+      {
+        "api": "Vulkan",
+        "device_type": "Cpu",
+        "driver": "llvmpipe",
+        "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+        "f64_shader_supported": true,
+        "index": 0,
+        "max_storage_buffer_mb": 128.0,
+        "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+        "vendor_id": 65541
+      }
+    ]
+  },
+  "java_assessment": {
+    "javac_available_linux": false,
+    "decision": "REJECTED",
+    "rationale": "No JDK/javac installed on host Linux/Windows; sub-millisecond vector optimizer stepping across JNI + JVM GC introduces copy/safepoint latency and packaging bloat without beating C99/Rust native ABI."
+  },
+  "cpp17_assessment": {
+    "compiled_with_clang": false,
+    "decision": "BENCHMARKED_OPTIONAL_NOT_SHIPPED",
+    "rationale": "Benchmarked cleanly against Rust AVX2+FMA and portable C99; Rust + C99 already cover SIMD/Rayon/safety without adding a C++ ABI dependency to the Python wheel."
+  },
+  "single_step_polyglot_microbenchmark": [
+    {
+      "dim": 10,
+      "iters": 200,
+      "timings_us": {
+        "pure_python": 49.2,
+        "compiled_numpy": 160.1,
+        "c99_ctypes_zero_copy": 81.6,
+        "rust_copy_raw": 3.8,
+        "rust_zerocopy_scalar": 1.5,
+        "rust_zerocopy_sse42": 1.4,
+        "rust_zerocopy_avx2_fma": 1.4
+      },
+      "max_abs_diff": {
+        "pure_python": 0.0,
+        "compiled_numpy": 0.0,
+        "c99_ctypes_zero_copy": 0.0,
+        "rust_copy_raw": 0.0,
+        "rust_zerocopy_scalar": 0.0,
+        "rust_zerocopy_sse42": 0.0,
+        "rust_zerocopy_avx2_fma": 0.0
+      }
+    },
+    {
+      "dim": 128,
+      "iters": 120,
+      "timings_us": {
+        "pure_python": 695.95,
+        "compiled_numpy": 58.95,
+        "c99_ctypes_zero_copy": 44.2,
+        "rust_copy_raw": 16.55,
+        "rust_zerocopy_scalar": 7.4,
+        "rust_zerocopy_sse42": 5.2,
+        "rust_zerocopy_avx2_fma": 4.9
+      },
+      "max_abs_diff": {
+        "pure_python": 0.0,
+        "compiled_numpy": 0.0,
+        "c99_ctypes_zero_copy": 0.0,
+        "rust_copy_raw": 0.0,
+        "rust_zerocopy_scalar": 0.0,
+        "rust_zerocopy_sse42": 0.0,
+        "rust_zerocopy_avx2_fma": 0.0
+      }
+    },
+    {
+      "dim": 2048,
+      "iters": 60,
+      "timings_us": {
+        "pure_python": 12803.499,
+        "compiled_numpy": 207.2,
+        "c99_ctypes_zero_copy": 191.95,
+        "rust_copy_raw": 100.1,
+        "rust_zerocopy_scalar": 184.45,
+        "rust_zerocopy_sse42": 121.35,
+        "rust_zerocopy_avx2_fma": 97.6
+      },
+      "max_abs_diff": {
+        "pure_python": 0.0,
+        "compiled_numpy": 0.0,
+        "c99_ctypes_zero_copy": 1.1102230246251565e-16,
+        "rust_copy_raw": 1.1102230246251565e-16,
+        "rust_zerocopy_scalar": 0.0,
+        "rust_zerocopy_sse42": 0.0,
+        "rust_zerocopy_avx2_fma": 1.1102230246251565e-16
+      }
+    },
+    {
+      "dim": 16384,
+      "iters": 30,
+      "timings_us": {
+        "compiled_numpy": 940.65,
+        "c99_ctypes_zero_copy": 843.25,
+        "rust_copy_raw": 1599.8,
+        "rust_zerocopy_scalar": 1570.15,
+        "rust_zerocopy_sse42": 999.6,
+        "rust_zerocopy_avx2_fma": 1018.55
+      },
+      "max_abs_diff": {
+        "compiled_numpy": 0.0,
+        "c99_ctypes_zero_copy": 4.440892098500626e-16,
+        "rust_copy_raw": 4.440892098500626e-16,
+        "rust_zerocopy_scalar": 0.0,
+        "rust_zerocopy_sse42": 0.0,
+        "rust_zerocopy_avx2_fma": 4.440892098500626e-16
+      }
+    },
+    {
+      "dim": 65536,
+      "iters": 15,
+      "timings_us": {
+        "compiled_numpy": 7657.3,
+        "c99_ctypes_zero_copy": 3096.9,
+        "rust_copy_raw": 5787.999,
+        "rust_zerocopy_scalar": 3957.9,
+        "rust_zerocopy_sse42": 2917.8,
+        "rust_zerocopy_avx2_fma": 2681.2
+      },
+      "max_abs_diff": {
+        "compiled_numpy": 0.0,
+        "c99_ctypes_zero_copy": 4.440892098500626e-16,
+        "rust_copy_raw": 4.440892098500626e-16,
+        "rust_zerocopy_scalar": 0.0,
+        "rust_zerocopy_sse42": 0.0,
+        "rust_zerocopy_avx2_fma": 4.440892098500626e-16
+      }
+    }
+  ],
+  "multicore_scaling_32progs": [
+    {
+      "workers": 1,
+      "nested_policy": {
+        "outer_workers": 1,
+        "inner_threads": 6,
+        "total_cap": 6,
+        "env_applied": {
+          "OMP_NUM_THREADS": "6",
+          "OPENBLAS_NUM_THREADS": "6",
+          "MKL_NUM_THREADS": "6",
+          "VECLIB_MAXIMUM_THREADS": "6",
+          "NUMEXPR_NUM_THREADS": "6",
+          "LOKY_MAX_CPU_COUNT": "6",
+          "RAYON_NUM_THREADS": "1"
+        }
+      },
+      "eval_32progs_6tasks_4lrs_ms": 215.482,
+      "eval_speedup_vs_1t": 1.0,
+      "eval_parallel_efficiency": 1.0,
+      "screen_32progs_ms": 19.162,
+      "screen_speedup_vs_1t": 1.0,
+      "screen_parallel_efficiency": 1.0
+    },
+    {
+      "workers": 2,
+      "nested_policy": {
+        "outer_workers": 2,
+        "inner_threads": 3,
+        "total_cap": 6,
+        "env_applied": {
+          "OMP_NUM_THREADS": "3",
+          "OPENBLAS_NUM_THREADS": "3",
+          "MKL_NUM_THREADS": "3",
+          "VECLIB_MAXIMUM_THREADS": "3",
+          "NUMEXPR_NUM_THREADS": "3",
+          "LOKY_MAX_CPU_COUNT": "3",
+          "RAYON_NUM_THREADS": "2"
+        }
+      },
+      "eval_32progs_6tasks_4lrs_ms": 89.576,
+      "eval_speedup_vs_1t": 2.406,
+      "eval_parallel_efficiency": 1.203,
+      "screen_32progs_ms": 7.357,
+      "screen_speedup_vs_1t": 2.605,
+      "screen_parallel_efficiency": 1.302
+    },
+    {
+      "workers": 3,
+      "nested_policy": {
+        "outer_workers": 3,
+        "inner_threads": 2,
+        "total_cap": 6,
+        "env_applied": {
+          "OMP_NUM_THREADS": "2",
+          "OPENBLAS_NUM_THREADS": "2",
+          "MKL_NUM_THREADS": "2",
+          "VECLIB_MAXIMUM_THREADS": "2",
+          "NUMEXPR_NUM_THREADS": "2",
+          "LOKY_MAX_CPU_COUNT": "2",
+          "RAYON_NUM_THREADS": "3"
+        }
+      },
+      "eval_32progs_6tasks_4lrs_ms": 89.862,
+      "eval_speedup_vs_1t": 2.398,
+      "eval_parallel_efficiency": 0.799,
+      "screen_32progs_ms": 8.03,
+      "screen_speedup_vs_1t": 2.386,
+      "screen_parallel_efficiency": 0.795
+    },
+    {
+      "workers": 4,
+      "nested_policy": {
+        "outer_workers": 4,
+        "inner_threads": 1,
+        "total_cap": 6,
+        "env_applied": {
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1",
+          "LOKY_MAX_CPU_COUNT": "1",
+          "RAYON_NUM_THREADS": "4"
+        }
+      },
+      "eval_32progs_6tasks_4lrs_ms": 81.187,
+      "eval_speedup_vs_1t": 2.654,
+      "eval_parallel_efficiency": 0.664,
+      "screen_32progs_ms": 6.326,
+      "screen_speedup_vs_1t": 3.029,
+      "screen_parallel_efficiency": 0.757
+    },
+    {
+      "workers": 6,
+      "nested_policy": {
+        "outer_workers": 6,
+        "inner_threads": 1,
+        "total_cap": 6,
+        "env_applied": {
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": "1",
+          "VECLIB_MAXIMUM_THREADS": "1",
+          "NUMEXPR_NUM_THREADS": "1",
+          "LOKY_MAX_CPU_COUNT": "1",
+          "RAYON_NUM_THREADS": "6"
+        }
+      },
+      "eval_32progs_6tasks_4lrs_ms": 54.765,
+      "eval_speedup_vs_1t": 3.935,
+      "eval_parallel_efficiency": 0.656,
+      "screen_32progs_ms": 6.783,
+      "screen_speedup_vs_1t": 2.825,
+      "screen_parallel_efficiency": 0.471
+    }
+  ]
+}

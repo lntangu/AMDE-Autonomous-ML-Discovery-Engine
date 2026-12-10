@@ -3,19 +3,22 @@
 //! Strictly CUDA-free. Releases the Python GIL via `py.detach` on all native
 //! compute paths and catches any Rust panic before crossing FFI back to CPython.
 
-use amde_acr::{benchmark_gpu_adapter, detect_cpu_features, dispatch, enumerate_devices, AcrWorkloadSpec};
+use amde_acr::{
+    benchmark_concurrent_cpu_gpu, benchmark_gpu_adapter, detect_cpu_features, dispatch,
+    enumerate_devices, AcrWorkloadSpec,
+};
 use amde_algir::{
-    behavioral_probe_native, cpu_simd_available, evaluate_batch_rayon, evaluate_program_suite,
-    extract_features_from_ir, rollout_single_task, step_vm_into, CompiledProgram, IrProgramSpec,
-    NativeTaskSpec, VmWorkspace,
+    active_simd_isa, behavioral_probe_native, cpu_simd_available, evaluate_batch_rayon,
+    evaluate_program_suite, extract_features_from_ir, get_or_create_rayon_pool, is_simd_isa_supported,
+    rollout_single_task, step_vm_into, step_vm_into_isa, CompiledProgram, IrProgramSpec,
+    NativeTaskSpec, SimdIsa, VmWorkspace,
 };
 use amde_egraph::{canonicalize_batch_rayon, canonicalize_program, AlgIRProgramJson};
 use rayon::prelude::*;
-use rayon::ThreadPoolBuilder;
 use std::collections::HashSet;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyBytes;
+use pyo3::types::{PyByteArray, PyBytes};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 fn guard_panic<T, F>(f: F) -> PyResult<T>
@@ -53,10 +56,22 @@ fn runtime_info_json() -> PyResult<String> {
     guard_panic(|| {
         let cpu = detect_cpu_features();
         let devices = enumerate_devices();
+        let supported_simd: Vec<&'static str> = [
+            if is_simd_isa_supported(SimdIsa::Scalar) { Some("scalar") } else { None },
+            if is_simd_isa_supported(SimdIsa::Sse42) { Some("sse4.2") } else { None },
+            if is_simd_isa_supported(SimdIsa::Avx2Fma) { Some("avx2+fma") } else { None },
+            if is_simd_isa_supported(SimdIsa::Avx512f) { Some("avx512f") } else { None },
+            if is_simd_isa_supported(SimdIsa::Neon) { Some("neon") } else { None },
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         let payload = serde_json::json!({
             "native_rust": true,
             "cuda_used": false,
             "cpu_simd_avx2": cpu_simd_available(),
+            "active_simd_isa": active_simd_isa().as_str(),
+            "supported_simd_isas": supported_simd,
             "cpu_features": cpu,
             "wgpu_devices": devices,
             "gpu_feature_compiled": cfg!(feature = "gpu-wgpu"),
@@ -81,6 +96,235 @@ fn acr_gpu_benchmark_json(adapter_index: Option<usize>, elements: usize, steps: 
         let rep = benchmark_gpu_adapter(adapter_index, elements, steps);
         serde_json::to_string(&rep).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
+}
+
+#[pyfunction]
+fn acr_concurrent_benchmark_json(
+    adapter_index: Option<usize>,
+    elements: usize,
+    steps: usize,
+    gpu_fraction: f64,
+    cpu_threads: usize,
+) -> PyResult<String> {
+    guard_panic(|| {
+        let rep = benchmark_concurrent_cpu_gpu(adapter_index, elements, steps, gpu_fraction, cpu_threads);
+        serde_json::to_string(&rep).map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    })
+}
+
+fn parse_simd_isa(name: &str) -> PyResult<SimdIsa> {
+    match name.to_ascii_lowercase().as_str() {
+        "scalar" => Ok(SimdIsa::Scalar),
+        "sse4.2" | "sse42" => Ok(SimdIsa::Sse42),
+        "avx2" | "avx2+fma" | "avx2_fma" => Ok(SimdIsa::Avx2Fma),
+        "avx512" | "avx512f" => Ok(SimdIsa::Avx512f),
+        "neon" => Ok(SimdIsa::Neon),
+        other => Err(PyValueError::new_err(format!("Unknown SIMD ISA: {other}"))),
+    }
+}
+
+/// Pre-compiled reusable AlgIR executor holding cached bytecode and workspace buffers.
+/// Enables allocation-free, memory-safe PyByteArray zero-copy stepping under abi3-py310.
+#[pyclass]
+pub struct NativeAlgirProgram {
+    prog: CompiledProgram,
+    ws: VmWorkspace,
+    scratch_in: Vec<Vec<f64>>,
+    scratch_out: [Vec<f64>; 4],
+}
+
+#[pymethods]
+impl NativeAlgirProgram {
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        code_bytes: &[u8],
+        n_m: usize,
+        n_v: usize,
+        n_d: usize,
+        m_reg: usize,
+        v_reg: usize,
+        d_reg: usize,
+        m_is_vec: bool,
+        v_is_vec: bool,
+        d_is_vec: bool,
+        n_regs: usize,
+        initial_dim: usize,
+    ) -> PyResult<Self> {
+        let prog = build_compiled(
+            code_bytes, n_m, n_v, n_d, m_reg, v_reg, d_reg, m_is_vec, v_is_vec, d_is_vec, n_regs,
+        )?;
+        let ws = VmWorkspace::new(initial_dim.max(1), prog.n_regs);
+        Ok(Self {
+            prog,
+            ws,
+            scratch_in: vec![Vec::new(); 6],
+            scratch_out: [Vec::new(), Vec::new(), Vec::new(), Vec::new()],
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn step_bytearray_into(
+        &mut self,
+        g_ba: &Bound<'_, PyByteArray>,
+        x_ba: &Bound<'_, PyByteArray>,
+        m_ba: &Bound<'_, PyByteArray>,
+        v_ba: &Bound<'_, PyByteArray>,
+        pg_ba: &Bound<'_, PyByteArray>,
+        px_ba: &Bound<'_, PyByteArray>,
+        ox_ba: &Bound<'_, PyByteArray>,
+        om_ba: &Bound<'_, PyByteArray>,
+        ov_ba: &Bound<'_, PyByteArray>,
+        od_ba: &Bound<'_, PyByteArray>,
+        t_val: f64,
+        lr: f64,
+        use_simd: bool,
+        forced_isa: Option<&str>,
+    ) -> PyResult<()> {
+        let isa = if let Some(name) = forced_isa {
+            Some(parse_simd_isa(name)?)
+        } else {
+            Some(if use_simd { active_simd_isa() } else { SimdIsa::Scalar })
+        };
+
+        // Check distinct PyObject* identity for output buffers vs each other and all inputs (zero aliasing UB).
+        let in_ptrs = [
+            g_ba.as_ptr(),
+            x_ba.as_ptr(),
+            m_ba.as_ptr(),
+            v_ba.as_ptr(),
+            pg_ba.as_ptr(),
+            px_ba.as_ptr(),
+        ];
+        let out_ptrs = [ox_ba.as_ptr(), om_ba.as_ptr(), ov_ba.as_ptr(), od_ba.as_ptr()];
+        for (i, &optr) in out_ptrs.iter().enumerate() {
+            for (j, &optr2) in out_ptrs.iter().enumerate() {
+                if i != j && optr == optr2 {
+                    return Err(PyValueError::new_err("Output bytearrays must be distinct objects"));
+                }
+            }
+            if in_ptrs.contains(&optr) {
+                return Err(PyValueError::new_err("Output bytearrays must not alias input bytearrays"));
+            }
+        }
+
+        // GIL is held continuously across these slice borrows with zero Python callbacks or resizing.
+        let (gb, xb, mb, vb, pgb, pxb) = unsafe {
+            (
+                g_ba.as_bytes(),
+                x_ba.as_bytes(),
+                m_ba.as_bytes(),
+                v_ba.as_bytes(),
+                pg_ba.as_bytes(),
+                px_ba.as_bytes(),
+            )
+        };
+        let n_bytes = xb.len();
+        if n_bytes == 0 || n_bytes % 8 != 0 {
+            return Err(PyValueError::new_err("bytearray byte length must be positive multiple of 8"));
+        }
+        let dim = n_bytes / 8;
+        if gb.len() != n_bytes
+            || mb.len() != n_bytes
+            || vb.len() != n_bytes
+            || pgb.len() != n_bytes
+            || pxb.len() != n_bytes
+        {
+            return Err(PyValueError::new_err("Input bytearray lengths do not match"));
+        }
+
+        let (oxb, omb, ovb, odb) = unsafe {
+            (
+                ox_ba.as_bytes_mut(),
+                om_ba.as_bytes_mut(),
+                ov_ba.as_bytes_mut(),
+                od_ba.as_bytes_mut(),
+            )
+        };
+        if oxb.len() != n_bytes
+            || omb.len() != n_bytes
+            || ovb.len() != n_bytes
+            || odb.len() != n_bytes
+        {
+            return Err(PyValueError::new_err("Output bytearray lengths do not match"));
+        }
+
+        let in_bytes = [gb, xb, mb, vb, pgb, pxb];
+        let all_aligned_in = in_bytes
+            .iter()
+            .all(|s| (s.as_ptr() as usize) % std::mem::align_of::<f64>() == 0);
+        let out_aligned = (oxb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
+            && (omb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
+            && (ovb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
+            && (odb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0;
+
+        let copy_bytes_to_f64 = |src: &[u8], dst: &mut Vec<f64>| {
+            if dst.len() != dim {
+                dst.resize(dim, 0.0);
+            }
+            for (d_elem, chunk) in dst.iter_mut().zip(src.chunks_exact(8)) {
+                *d_elem = f64::from_le_bytes(chunk.try_into().unwrap());
+            }
+        };
+
+        let (gs, xs, ms, vs, pgs, pxs): (&[f64], &[f64], &[f64], &[f64], &[f64], &[f64]) =
+            if all_aligned_in {
+                unsafe {
+                    (
+                        std::slice::from_raw_parts(gb.as_ptr().cast::<f64>(), dim),
+                        std::slice::from_raw_parts(xb.as_ptr().cast::<f64>(), dim),
+                        std::slice::from_raw_parts(mb.as_ptr().cast::<f64>(), dim),
+                        std::slice::from_raw_parts(vb.as_ptr().cast::<f64>(), dim),
+                        std::slice::from_raw_parts(pgb.as_ptr().cast::<f64>(), dim),
+                        std::slice::from_raw_parts(pxb.as_ptr().cast::<f64>(), dim),
+                    )
+                }
+            } else {
+                for (slot, src) in self.scratch_in.iter_mut().zip(in_bytes.iter()) {
+                    copy_bytes_to_f64(src, slot);
+                }
+                (
+                    &self.scratch_in[0],
+                    &self.scratch_in[1],
+                    &self.scratch_in[2],
+                    &self.scratch_in[3],
+                    &self.scratch_in[4],
+                    &self.scratch_in[5],
+                )
+            };
+
+        if out_aligned {
+            let (oxs, oms, ovs, ods) = unsafe {
+                (
+                    std::slice::from_raw_parts_mut(oxb.as_mut_ptr().cast::<f64>(), dim),
+                    std::slice::from_raw_parts_mut(omb.as_mut_ptr().cast::<f64>(), dim),
+                    std::slice::from_raw_parts_mut(ovb.as_mut_ptr().cast::<f64>(), dim),
+                    std::slice::from_raw_parts_mut(odb.as_mut_ptr().cast::<f64>(), dim),
+                )
+            };
+            step_vm_into_isa(
+                &self.prog, &mut self.ws, gs, xs, ms, vs, pgs, pxs, t_val, lr, oxs, oms, ovs, ods, isa,
+            )
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+        } else {
+            for slot in self.scratch_out.iter_mut() {
+                if slot.len() != dim {
+                    slot.resize(dim, 0.0);
+                }
+            }
+            let [ref mut s0, ref mut s1, ref mut s2, ref mut s3] = self.scratch_out;
+            step_vm_into_isa(
+                &self.prog, &mut self.ws, gs, xs, ms, vs, pgs, pxs, t_val, lr, s0, s1, s2, s3, isa,
+            )
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            for (dst_b, src_f) in [oxb, omb, ovb, odb].into_iter().zip(self.scratch_out.iter()) {
+                for (chunk, &val) in dst_b.chunks_exact_mut(8).zip(src_f.iter()) {
+                    chunk.copy_from_slice(&val.to_le_bytes());
+                }
+            }
+            Ok(())
+        }
+    }
 }
 
 #[pyfunction]
@@ -428,11 +672,8 @@ fn screen_candidates_batch_json(
         let seen_bh: HashSet<String> = seen_behavioral.into_iter().collect();
         let report = py
             .detach(move || -> Result<ScreenBatchReport, String> {
-                let n_threads = workers.max(1).min(progs.len().max(1));
-                let pool = ThreadPoolBuilder::new()
-                    .num_threads(n_threads)
-                    .build()
-                    .map_err(|e| format!("Rayon pool build failed: {e}"))?;
+                let pool = get_or_create_rayon_pool(workers.max(1).min(progs.len().max(1)))
+                    .map_err(|e| format!("Rayon pool init failed: {e}"))?;
                 let outcomes: Vec<ScreenOutcome> = pool.install(|| {
                     progs
                         .par_iter()
@@ -570,9 +811,11 @@ fn eval_programs_json_batch(
 
 #[pymodule]
 fn _amde_v7_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<NativeAlgirProgram>()?;
     m.add_function(wrap_pyfunction!(runtime_info_json, m)?)?;
     m.add_function(wrap_pyfunction!(acr_dispatch_json, m)?)?;
     m.add_function(wrap_pyfunction!(acr_gpu_benchmark_json, m)?)?;
+    m.add_function(wrap_pyfunction!(acr_concurrent_benchmark_json, m)?)?;
     m.add_function(wrap_pyfunction!(algir_step, m)?)?;
     m.add_function(wrap_pyfunction!(algir_step_raw, m)?)?;
     m.add_function(wrap_pyfunction!(eval_task_suite_json, m)?)?;

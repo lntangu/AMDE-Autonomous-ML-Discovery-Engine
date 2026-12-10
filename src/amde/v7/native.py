@@ -35,12 +35,105 @@ def get_native_runtime_info() -> dict[str, Any]:
             "native_rust": False,
             "cuda_used": False,
             "cpu_simd_avx2": False,
-            "cpu_features": {"arch": "unknown", "logical_cores": 1, "avx2": False, "fma": False},
+            "active_simd_isa": "scalar",
+            "supported_simd_isas": [],
+            "cpu_features": {"arch": "unknown", "logical_cores": 1, "avx2": False, "fma": False, "avx512f": False, "sse42": False, "neon": False},
             "wgpu_devices": [],
             "gpu_feature_compiled": False,
             "fallback_reason": _NATIVE_ERROR or "Rust extension `_amde_v7_native` not built/installed",
         }
     return json.loads(_NATIVE_MOD.runtime_info_json())
+
+
+class ZeroCopyStepBuffers:
+    """Reusable bytearray-backed f64 views enabling zero-copy PyByteArray FFI under abi3-py310."""
+
+    def __init__(self, dim: int) -> None:
+        d = int(dim)
+        if d <= 0:
+            raise ValueError(f"dim must be positive, got {dim}")
+        self.dim = d
+        nbytes = d * 8
+        self.g_ba = bytearray(nbytes)
+        self.x_ba = bytearray(nbytes)
+        self.m_ba = bytearray(nbytes)
+        self.v_ba = bytearray(nbytes)
+        self.pg_ba = bytearray(nbytes)
+        self.px_ba = bytearray(nbytes)
+        self.ox_ba = bytearray(nbytes)
+        self.om_ba = bytearray(nbytes)
+        self.ov_ba = bytearray(nbytes)
+        self.od_ba = bytearray(nbytes)
+        self.g = np.frombuffer(self.g_ba, dtype=np.float64)
+        self.x = np.frombuffer(self.x_ba, dtype=np.float64)
+        self.m = np.frombuffer(self.m_ba, dtype=np.float64)
+        self.v = np.frombuffer(self.v_ba, dtype=np.float64)
+        self.pg = np.frombuffer(self.pg_ba, dtype=np.float64)
+        self.px = np.frombuffer(self.px_ba, dtype=np.float64)
+        self.ox = np.frombuffer(self.ox_ba, dtype=np.float64)
+        self.om = np.frombuffer(self.om_ba, dtype=np.float64)
+        self.ov = np.frombuffer(self.ov_ba, dtype=np.float64)
+        self.od = np.frombuffer(self.od_ba, dtype=np.float64)
+
+
+class NativeAlgirRunner:
+    """Cached compiled AlgIR step executor using zero-copy PyByteArray buffers when native."""
+
+    def __init__(self, program: Any, initial_dim: int = 64) -> None:
+        self.program = program
+        self._native_prog: Optional[Any] = None
+        if _NATIVE_MOD is not None and hasattr(_NATIVE_MOD, "NativeAlgirProgram"):
+            cb, nm, nv, nd, mr, vr, dr, mv, vv, dv, nr = _compiled_tuple(program)
+            self._native_prog = _NATIVE_MOD.NativeAlgirProgram(
+                cb, nm, nv, nd, mr, vr, dr, mv, vv, dv, nr, max(1, int(initial_dim))
+            )
+
+    @property
+    def uses_native_zero_copy(self) -> bool:
+        return self._native_prog is not None
+
+    def step_into(
+        self,
+        bufs: ZeroCopyStepBuffers,
+        *,
+        t_val: float,
+        lr: float,
+        use_simd: bool = True,
+        forced_isa: Optional[str] = None,
+    ) -> None:
+        if self._native_prog is not None:
+            self._native_prog.step_bytearray_into(
+                bufs.g_ba,
+                bufs.x_ba,
+                bufs.m_ba,
+                bufs.v_ba,
+                bufs.pg_ba,
+                bufs.px_ba,
+                bufs.ox_ba,
+                bufs.om_ba,
+                bufs.ov_ba,
+                bufs.od_ba,
+                float(t_val),
+                float(lr),
+                bool(use_simd),
+                forced_isa,
+            )
+            return
+
+        from amde.v6.ir import OptimizerState, step_program
+
+        st = OptimizerState(
+            m=bufs.m.copy(),
+            v=bufs.v.copy(),
+            prev_g=bufs.pg.copy(),
+            prev_x=bufs.px.copy(),
+            t=int(round(t_val)),
+        )
+        nx, nst, nd = step_program(self.program, st, bufs.g, bufs.x, lr=float(lr))
+        np.copyto(bufs.ox, nx)
+        np.copyto(bufs.om, nst.m)
+        np.copyto(bufs.ov, nst.v)
+        np.copyto(bufs.od, nd)
 
 
 def _compiled_tuple(program: Any) -> tuple[bytes, int, int, int, int, int, int, bool, bool, bool, int]:
@@ -63,11 +156,13 @@ def _compiled_tuple(program: Any) -> tuple[bytes, int, int, int, int, int, int, 
 
 
 def serialize_task_spec(task: Any) -> dict[str, Any]:
-    """Convert a V6 `OptimizationTask` (built-in family) into a Rust `NativeTaskSpec` dict.
+    """Convert a V6 `OptimizationTask` (or native proxy) into a Rust `NativeTaskSpec` dict.
 
     Matches exact seeds and deterministic pre-generated noise / batch indices from
     `amde.v6.benchmarks` so fused Rust rollouts achieve <1e-11 IEEE-754 parity.
     """
+    if hasattr(task, "to_native_spec_dict"):
+        return dict(task.to_native_spec_dict())
     tid = str(task.task_id)
     dim = int(task.dim)
     steps = int(task.steps)

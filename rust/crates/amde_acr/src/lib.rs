@@ -5,8 +5,8 @@
 //! - Optional portable GPU compute via `wgpu` (Vulkan / DirectX 12 / Metal) behind `gpu-wgpu`
 //! - Cost-aware runtime dispatcher with transparent selection/fallback rationale
 
+use amde_algir::{active_simd_isa, run_adam_partition_f32};
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "gpu-wgpu")]
 use std::time::Instant;
 
 pub const SMALL_DIM_THRESHOLD: usize = 64;
@@ -95,6 +95,31 @@ pub struct AcrDecision {
     pub selection_reason: String,
     pub fallback_reason: Option<String>,
     pub acceleration_active: bool,
+    pub cuda_used: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ConcurrentBenchmarkReport {
+    pub executed: bool,
+    pub fallback_used: bool,
+    pub error: Option<String>,
+    pub adapter: Option<AcrDeviceInfo>,
+    pub elements: usize,
+    pub steps: usize,
+    pub gpu_fraction: f64,
+    pub gpu_elements: usize,
+    pub cpu_elements: usize,
+    pub cpu_threads: usize,
+    pub cpu_isa: String,
+    pub gpu_upload_and_submit_ms: f64,
+    pub cpu_overlap_compute_ms: f64,
+    pub gpu_wait_and_readback_ms: f64,
+    pub concurrent_wall_ms: f64,
+    pub cpu_only_ms: f64,
+    pub gpu_only_ms: f64,
+    pub speedup_vs_cpu_only: f64,
+    pub speedup_vs_gpu_only: f64,
+    pub max_abs_diff_vs_cpu: f64,
     pub cuda_used: bool,
 }
 
@@ -454,6 +479,394 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             max_abs_diff_vs_cpu: max_abs_diff,
         }
     }
+
+    fn run_gpu_slice_on_device(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pipeline: &wgpu::ComputePipeline,
+        bgl: &wgpu::BindGroupLayout,
+        x_slice: &[f32],
+        g_slice: &[f32],
+        steps: usize,
+    ) -> (f64, Vec<f32>) {
+        let gpu_n = x_slice.len();
+        if gpu_n == 0 {
+            return (0.0, Vec::new());
+        }
+        let params = Params {
+            n: gpu_n as u32,
+            steps: steps as u32,
+            lr: 0.03,
+            beta1: 0.9,
+            beta2: 0.999,
+            eps: 1e-8,
+            _pad0: 0,
+            _pad1: 0,
+        };
+        let byte_len = (gpu_n * std::mem::size_of::<f32>()) as u64;
+        let t0 = Instant::now();
+        let param_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("c_params"),
+            contents: bytemuck::bytes_of(&params),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let x_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("c_x_init"),
+            contents: bytemuck::cast_slice(x_slice),
+            usage: wgpu::BufferUsages::STORAGE,
+        });
+        let g_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("c_g_in"),
+            contents: bytemuck::cast_slice(g_slice),
+            usage: wgpu::BufferUsages::STORAGE,
+        });
+        let out_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("c_x_out"),
+            size: byte_len,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let staging_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("c_staging"),
+            size: byte_len,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("c_bg"),
+            layout: bgl,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: param_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: x_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: g_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: out_buf.as_entire_binding() },
+            ],
+        });
+        let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        {
+            let mut cpass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            cpass.set_pipeline(pipeline);
+            cpass.set_bind_group(0, &bg, &[]);
+            cpass.dispatch_workgroups(((gpu_n as u32) + 255) / 256, 1, 1);
+        }
+        enc.copy_buffer_to_buffer(&out_buf, 0, &staging_buf, 0, byte_len);
+        queue.submit(Some(enc.finish()));
+        let slice = staging_buf.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |res| {
+            let _ = tx.send(res);
+        });
+        device.poll(wgpu::Maintain::Wait);
+        let _ = rx.recv();
+        let out = {
+            let data = slice.get_mapped_range();
+            bytemuck::cast_slice(&data).to_vec()
+        };
+        staging_buf.unmap();
+        (t0.elapsed().as_secs_f64() * 1000.0, out)
+    }
+
+    pub fn run_concurrent_cpu_gpu(
+        adapter_index: Option<usize>,
+        elements: usize,
+        steps: usize,
+        gpu_fraction: f64,
+        cpu_threads: usize,
+    ) -> ConcurrentBenchmarkReport {
+        let cpu_isa = active_simd_isa().as_str().to_string();
+        let threads = cpu_threads.max(1);
+        let frac = gpu_fraction.clamp(0.0, 1.0);
+        if elements == 0 {
+            return ConcurrentBenchmarkReport {
+                executed: false,
+                fallback_used: false,
+                error: Some("elements must be > 0".into()),
+                adapter: None,
+                elements,
+                steps,
+                gpu_fraction: frac,
+                gpu_elements: 0,
+                cpu_elements: 0,
+                cpu_threads: threads,
+                cpu_isa,
+                gpu_upload_and_submit_ms: 0.0,
+                cpu_overlap_compute_ms: 0.0,
+                gpu_wait_and_readback_ms: 0.0,
+                concurrent_wall_ms: 0.0,
+                cpu_only_ms: 0.0,
+                gpu_only_ms: 0.0,
+                speedup_vs_cpu_only: 1.0,
+                speedup_vs_gpu_only: 1.0,
+                max_abs_diff_vs_cpu: 0.0,
+                cuda_used: false,
+            };
+        }
+
+        let x_init: Vec<f32> = (0..elements).map(|i| ((i % 251) as f32 - 125.0) * 0.01).collect();
+        let g_in: Vec<f32> = (0..elements).map(|i| ((i % 193) as f32 - 96.0) * 0.02).collect();
+
+        // Warmup + measure CPU-only SIMD/Rayon baseline
+        let mut cpu_ref = vec![0.0f32; elements];
+        let _ = run_adam_partition_f32(&x_init, &g_in, steps, 0.03, 0.9, 0.999, 1e-8, &mut cpu_ref, threads);
+        let t_cpu = Instant::now();
+        let _ = run_adam_partition_f32(&x_init, &g_in, steps, 0.03, 0.9, 0.999, 1e-8, &mut cpu_ref, threads);
+        let cpu_only_ms = t_cpu.elapsed().as_secs_f64() * 1000.0;
+
+        let inst = make_instance();
+        let adapters = inst.enumerate_adapters(
+            wgpu::Backends::VULKAN | wgpu::Backends::DX12 | wgpu::Backends::METAL,
+        );
+        let hw_indices: Vec<usize> = adapters
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| {
+                let dt = format!("{:?}", a.get_info().device_type);
+                dt == "DiscreteGpu" || dt == "IntegratedGpu"
+            })
+            .map(|(i, _)| i)
+            .collect();
+
+        let chosen_idx = match adapter_index {
+            Some(i) if i < adapters.len() => Some(i),
+            Some(_) | None => hw_indices.first().copied(),
+        };
+
+        let Some(ad_idx) = chosen_idx else {
+            return ConcurrentBenchmarkReport {
+                executed: true,
+                fallback_used: true,
+                error: Some("No hardware GPU adapter detected; executed CPU-only fallback cleanly".into()),
+                adapter: None,
+                elements,
+                steps,
+                gpu_fraction: 0.0,
+                gpu_elements: 0,
+                cpu_elements: elements,
+                cpu_threads: threads,
+                cpu_isa,
+                gpu_upload_and_submit_ms: 0.0,
+                cpu_overlap_compute_ms: cpu_only_ms,
+                gpu_wait_and_readback_ms: 0.0,
+                concurrent_wall_ms: cpu_only_ms,
+                cpu_only_ms,
+                gpu_only_ms: 0.0,
+                speedup_vs_cpu_only: 1.0,
+                speedup_vs_gpu_only: 0.0,
+                max_abs_diff_vs_cpu: 0.0,
+                cuda_used: false,
+            };
+        };
+
+        let adapter = adapters.into_iter().nth(ad_idx).unwrap();
+        let info = adapter.get_info();
+        let limits = adapter.limits();
+        let dev_info = AcrDeviceInfo {
+            index: ad_idx,
+            name: info.name.clone(),
+            api: format!("{:?}", info.backend),
+            device_type: format!("{:?}", info.device_type),
+            vendor_id: info.vendor,
+            driver: info.driver.clone(),
+            driver_info: info.driver_info.clone(),
+            max_storage_buffer_mb: (limits.max_storage_buffer_binding_size as f64) / (1024.0 * 1024.0),
+            f64_shader_supported: adapter.features().contains(wgpu::Features::SHADER_F64),
+        };
+
+        let Ok((device, queue)) = pollster::block_on(adapter.request_device(
+            &wgpu::DeviceDescriptor {
+                label: Some("amde_acr_concurrent_device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+                memory_hints: wgpu::MemoryHints::Performance,
+            },
+            None,
+        )) else {
+            return ConcurrentBenchmarkReport {
+                executed: true,
+                fallback_used: true,
+                error: Some(format!("request_device failed for {}; fell back to CPU-only", info.name)),
+                adapter: Some(dev_info),
+                elements,
+                steps,
+                gpu_fraction: 0.0,
+                gpu_elements: 0,
+                cpu_elements: elements,
+                cpu_threads: threads,
+                cpu_isa,
+                gpu_upload_and_submit_ms: 0.0,
+                cpu_overlap_compute_ms: cpu_only_ms,
+                gpu_wait_and_readback_ms: 0.0,
+                concurrent_wall_ms: cpu_only_ms,
+                cpu_only_ms,
+                gpu_only_ms: 0.0,
+                speedup_vs_cpu_only: 1.0,
+                speedup_vs_gpu_only: 0.0,
+                max_abs_diff_vs_cpu: 0.0,
+                cuda_used: false,
+            };
+        };
+
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("amde_acr_opt_shader"),
+            source: wgpu::ShaderSource::Wgsl(OPTIMIZER_WGSL.into()),
+        });
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("amde_acr_opt_pipeline"),
+            layout: None,
+            module: &shader,
+            entry_point: Some("main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let bgl = pipeline.get_bind_group_layout(0);
+
+        // Warmup pipeline + measure GPU-only reference for full `elements`
+        let _ = run_gpu_slice_on_device(&device, &queue, &pipeline, &bgl, &x_init[..elements.min(1024)], &g_in[..elements.min(1024)], 2);
+        let (gpu_only_ms, _gpu_only_out) = run_gpu_slice_on_device(&device, &queue, &pipeline, &bgl, &x_init, &g_in, steps);
+
+        let gpu_n = ((elements as f64) * frac).round() as usize;
+        let gpu_n = gpu_n.min(elements);
+        let cpu_n = elements - gpu_n;
+
+        let mut combined_out = vec![0.0f32; elements];
+        let (gpu_upload_and_submit_ms, cpu_overlap_compute_ms, gpu_wait_and_readback_ms, concurrent_wall_ms) =
+            if gpu_n == 0 {
+                let t0 = Instant::now();
+                let _ = run_adam_partition_f32(&x_init, &g_in, steps, 0.03, 0.9, 0.999, 1e-8, &mut combined_out, threads);
+                let dt = t0.elapsed().as_secs_f64() * 1000.0;
+                (0.0, dt, 0.0, dt)
+            } else if cpu_n == 0 {
+                let (dt, g_out) = run_gpu_slice_on_device(&device, &queue, &pipeline, &bgl, &x_init, &g_in, steps);
+                combined_out.copy_from_slice(&g_out);
+                (dt, 0.0, 0.0, dt)
+            } else {
+                let t_wall = Instant::now();
+                let t_sub = Instant::now();
+                let params = Params {
+                    n: gpu_n as u32,
+                    steps: steps as u32,
+                    lr: 0.03,
+                    beta1: 0.9,
+                    beta2: 0.999,
+                    eps: 1e-8,
+                    _pad0: 0,
+                    _pad1: 0,
+                };
+                let byte_len = (gpu_n * std::mem::size_of::<f32>()) as u64;
+                let param_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("conc_params"),
+                    contents: bytemuck::bytes_of(&params),
+                    usage: wgpu::BufferUsages::UNIFORM,
+                });
+                let x_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("conc_x_init"),
+                    contents: bytemuck::cast_slice(&x_init[..gpu_n]),
+                    usage: wgpu::BufferUsages::STORAGE,
+                });
+                let g_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("conc_g_in"),
+                    contents: bytemuck::cast_slice(&g_in[..gpu_n]),
+                    usage: wgpu::BufferUsages::STORAGE,
+                });
+                let out_buf = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("conc_x_out"),
+                    size: byte_len,
+                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+                    mapped_at_creation: false,
+                });
+                let staging_buf = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("conc_staging"),
+                    size: byte_len,
+                    usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("conc_bg"),
+                    layout: &bgl,
+                    entries: &[
+                        wgpu::BindGroupEntry { binding: 0, resource: param_buf.as_entire_binding() },
+                        wgpu::BindGroupEntry { binding: 1, resource: x_buf.as_entire_binding() },
+                        wgpu::BindGroupEntry { binding: 2, resource: g_buf.as_entire_binding() },
+                        wgpu::BindGroupEntry { binding: 3, resource: out_buf.as_entire_binding() },
+                    ],
+                });
+                let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+                {
+                    let mut cpass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+                    cpass.set_pipeline(&pipeline);
+                    cpass.set_bind_group(0, &bg, &[]);
+                    cpass.dispatch_workgroups(((gpu_n as u32) + 255) / 256, 1, 1);
+                }
+                enc.copy_buffer_to_buffer(&out_buf, 0, &staging_buf, 0, byte_len);
+                // Non-blocking submit so GPU runs asynchronously while CPU computes [gpu_n..elements)
+                queue.submit(Some(enc.finish()));
+                let slice = staging_buf.slice(..);
+                let (tx, rx) = std::sync::mpsc::channel();
+                slice.map_async(wgpu::MapMode::Read, move |res| {
+                    let _ = tx.send(res);
+                });
+                let sub_ms = t_sub.elapsed().as_secs_f64() * 1000.0;
+
+                // Simultaneous CPU partition computation on AVX2+FMA + Rayon while GPU executes
+                let t_c = Instant::now();
+                let _ = run_adam_partition_f32(
+                    &x_init[gpu_n..],
+                    &g_in[gpu_n..],
+                    steps,
+                    0.03,
+                    0.9,
+                    0.999,
+                    1e-8,
+                    &mut combined_out[gpu_n..],
+                    threads,
+                );
+                let c_ms = t_c.elapsed().as_secs_f64() * 1000.0;
+
+                // Synchronize GPU completion + readback GPU half
+                let t_wait = Instant::now();
+                device.poll(wgpu::Maintain::Wait);
+                let _ = rx.recv();
+                {
+                    let data = slice.get_mapped_range();
+                    let g_res: &[f32] = bytemuck::cast_slice(&data);
+                    combined_out[..gpu_n].copy_from_slice(g_res);
+                }
+                staging_buf.unmap();
+                let w_ms = t_wait.elapsed().as_secs_f64() * 1000.0;
+                let total_ms = t_wall.elapsed().as_secs_f64() * 1000.0;
+                (sub_ms, c_ms, w_ms, total_ms)
+            };
+
+        let max_abs_diff_vs_cpu = combined_out
+            .iter()
+            .zip(cpu_ref.iter())
+            .map(|(a, b)| (*a - *b).abs() as f64)
+            .fold(0.0f64, f64::max);
+
+        ConcurrentBenchmarkReport {
+            executed: true,
+            fallback_used: false,
+            error: None,
+            adapter: Some(dev_info),
+            elements,
+            steps,
+            gpu_fraction: frac,
+            gpu_elements: gpu_n,
+            cpu_elements: cpu_n,
+            cpu_threads: threads,
+            cpu_isa,
+            gpu_upload_and_submit_ms,
+            cpu_overlap_compute_ms,
+            gpu_wait_and_readback_ms,
+            concurrent_wall_ms,
+            cpu_only_ms,
+            gpu_only_ms,
+            speedup_vs_cpu_only: if concurrent_wall_ms > 0.0 { cpu_only_ms / concurrent_wall_ms } else { 0.0 },
+            speedup_vs_gpu_only: if concurrent_wall_ms > 0.0 { gpu_only_ms / concurrent_wall_ms } else { 0.0 },
+            max_abs_diff_vs_cpu,
+            cuda_used: false,
+        }
+    }
 }
 
 pub fn enumerate_devices() -> Vec<AcrDeviceInfo> {
@@ -497,6 +910,54 @@ pub fn benchmark_gpu_adapter(
     }
 }
 
+pub fn benchmark_concurrent_cpu_gpu(
+    adapter_index: Option<usize>,
+    elements: usize,
+    steps: usize,
+    gpu_fraction: f64,
+    cpu_threads: usize,
+) -> ConcurrentBenchmarkReport {
+    #[cfg(feature = "gpu-wgpu")]
+    {
+        wgpu_impl::run_concurrent_cpu_gpu(adapter_index, elements, steps, gpu_fraction, cpu_threads)
+    }
+    #[cfg(not(feature = "gpu-wgpu"))]
+    {
+        let _ = (adapter_index, gpu_fraction);
+        let cpu_isa = active_simd_isa().as_str().to_string();
+        let threads = cpu_threads.max(1);
+        let x_init: Vec<f32> = (0..elements).map(|i| ((i % 251) as f32 - 125.0) * 0.01).collect();
+        let g_in: Vec<f32> = (0..elements).map(|i| ((i % 193) as f32 - 96.0) * 0.02).collect();
+        let mut out = vec![0.0f32; elements];
+        let t0 = Instant::now();
+        let _ = run_adam_partition_f32(&x_init, &g_in, steps, 0.03, 0.9, 0.999, 1e-8, &mut out, threads);
+        let cpu_only_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        ConcurrentBenchmarkReport {
+            executed: elements > 0,
+            fallback_used: true,
+            error: Some("Built without gpu-wgpu feature; executed CPU-only fallback".into()),
+            adapter: None,
+            elements,
+            steps,
+            gpu_fraction: 0.0,
+            gpu_elements: 0,
+            cpu_elements: elements,
+            cpu_threads: threads,
+            cpu_isa,
+            gpu_upload_and_submit_ms: 0.0,
+            cpu_overlap_compute_ms: cpu_only_ms,
+            gpu_wait_and_readback_ms: 0.0,
+            concurrent_wall_ms: cpu_only_ms,
+            cpu_only_ms,
+            gpu_only_ms: 0.0,
+            speedup_vs_cpu_only: 1.0,
+            speedup_vs_gpu_only: 0.0,
+            max_abs_diff_vs_cpu: 0.0,
+            cuda_used: false,
+        }
+    }
+}
+
 pub fn dispatch(spec: &AcrWorkloadSpec) -> AcrDecision {
     let cpu = detect_cpu_features();
     let threads = spec.thread_limit.clamp(1, cpu.logical_cores.max(1));
@@ -514,6 +975,24 @@ pub fn dispatch(spec: &AcrWorkloadSpec) -> AcrDecision {
         if let Some(best_gpu) = hw_devices.iter().copied().max_by_key(|d| {
             if d.device_type == "DiscreteGpu" { 2 } else { 1 }
         }) {
+            if total_elems >= GPU_MIN_ELEMENTS * 2 && threads >= 2 {
+                let rec_gpu_frac = if best_gpu.device_type == "DiscreteGpu" { 0.85 } else { 0.65 };
+                return AcrDecision {
+                    selected_backend: "wgpu_cpu_gpu_concurrent".into(),
+                    device_detected: format!("CPU ({}) + {} ({})", cpu.arch, best_gpu.name, best_gpu.api),
+                    api_backend: best_gpu.api.clone(),
+                    cpu_features: cpu,
+                    memory_limit_mb: spec.memory_limit_mb,
+                    thread_count: threads,
+                    selection_reason: format!(
+                        "Large f32-tolerant workload (elements={total_elems}) partitioned concurrently (~{:.0}% GPU on {} {}, ~{:.0}% CPU AVX2/Rayon across {threads} threads)",
+                        rec_gpu_frac * 100.0, best_gpu.name, best_gpu.api, (1.0 - rec_gpu_frac) * 100.0
+                    ),
+                    fallback_reason: None,
+                    acceleration_active: true,
+                    cuda_used: false,
+                };
+            }
             return AcrDecision {
                 selected_backend: "wgpu_gpu".into(),
                 device_detected: best_gpu.name.clone(),
@@ -614,5 +1093,13 @@ mod tests {
         });
         assert!(!dec.cuda_used);
         assert_eq!(dec.selected_backend, "rust_fused_rollout");
+    }
+
+    #[test]
+    fn concurrent_cpu_gpu_executes_or_falls_back_cleanly() {
+        let rep = benchmark_concurrent_cpu_gpu(None, 4096, 10, 0.5, 2);
+        assert!(rep.executed);
+        assert!(!rep.cuda_used);
+        assert!(rep.max_abs_diff_vs_cpu < 1e-4);
     }
 }
