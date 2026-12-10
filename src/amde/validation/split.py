@@ -161,6 +161,8 @@ def duplicate_aware_train_val_split(
     y: Any,
     val_size: float = 0.20,
     random_state: Optional[int] = 42,
+    *,
+    stratify: bool = True,
 ) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Partitions X and y into train and validation sets while strictly isolating duplicate groups.
 
@@ -238,56 +240,68 @@ def duplicate_aware_train_val_split(
     effective_seed = int(random_state) if random_state is not None else 42
     n_splits = max(2, int(round(1.0 / max(0.05, min(0.50, val_size)))))
 
-    all_classes = set(np.unique(y_arr))
+    all_classes = set(np.unique(y_arr)) if stratify else set()
     selected_train: Optional[np.ndarray] = None
     selected_val: Optional[np.ndarray] = None
     strategy_used: str = "none"
 
-    # Fast exact path for large singleton-group datasets (> 20k samples with zero duplicates)
-    if len(dup_gids) == 0 and n_samples > 20000:
-        from sklearn.model_selection import StratifiedShuffleSplit
+    if not stratify:
         try:
-            sss = StratifiedShuffleSplit(n_splits=1, test_size=val_size, random_state=effective_seed)
-            for tr_idx, va_idx in sss.split(np.zeros(n_samples), y_arr):
-                if len(tr_idx) > 0 and len(va_idx) > 0 and set(np.unique(y_arr[tr_idx])) == all_classes:
-                    selected_train = tr_idx
-                    selected_val = va_idx
-                    strategy_used = "StratifiedSingletonFastPath"
-                    break
-        except Exception as exc:
-            logger.debug("StratifiedSingletonFastPath fallback: %s", exc)
-
-    # Strategy 1: StratifiedGroupKFold
-    if selected_train is None:
-        try:
-            sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
-            for tr_idx, va_idx in sgkf.split(X, y_arr, groups):
-                if len(tr_idx) > 0 and len(va_idx) > 0:
-                    tr_classes = set(np.unique(y_arr[tr_idx]))
-                    if tr_classes == all_classes:
-                        selected_train = tr_idx
-                        selected_val = va_idx
-                        strategy_used = "StratifiedGroupKFold"
-                        break
-        except Exception as exc:
-            logger.debug("StratifiedGroupKFold fallback: %s", exc)
-
-    # Strategy 2: GroupShuffleSplit fallback if SGKF failed or could not satisfy class coverage
-    if selected_train is None:
-        try:
-            gss = GroupShuffleSplit(n_splits=10, test_size=val_size, random_state=effective_seed)
+            gss = GroupShuffleSplit(n_splits=5, test_size=val_size, random_state=effective_seed)
             for tr_idx, va_idx in gss.split(X, y_arr, groups):
                 if len(tr_idx) > 0 and len(va_idx) > 0:
-                    tr_classes = set(np.unique(y_arr[tr_idx]))
-                    if tr_classes == all_classes:
+                    selected_train = tr_idx
+                    selected_val = va_idx
+                    strategy_used = "GroupShuffleSplit"
+                    break
+        except Exception as exc:
+            logger.debug("GroupShuffleSplit non-stratified fallback: %s", exc)
+    else:
+        # Fast exact path for large singleton-group datasets (> 20k samples with zero duplicates)
+        if len(dup_gids) == 0 and n_samples > 20000:
+            from sklearn.model_selection import StratifiedShuffleSplit
+            try:
+                sss = StratifiedShuffleSplit(n_splits=1, test_size=val_size, random_state=effective_seed)
+                for tr_idx, va_idx in sss.split(np.zeros(n_samples), y_arr):
+                    if len(tr_idx) > 0 and len(va_idx) > 0 and set(np.unique(y_arr[tr_idx])) == all_classes:
                         selected_train = tr_idx
                         selected_val = va_idx
-                        strategy_used = "GroupShuffleSplit"
+                        strategy_used = "StratifiedSingletonFastPath"
                         break
-        except Exception as exc:
-            logger.debug("GroupShuffleSplit fallback: %s", exc)
+            except Exception as exc:
+                logger.debug("StratifiedSingletonFastPath fallback: %s", exc)
 
-    # Strategy 3: O(N log N) Greedy class-balanced group allocation fallback
+        # Strategy 1: StratifiedGroupKFold
+        if selected_train is None:
+            try:
+                sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
+                for tr_idx, va_idx in sgkf.split(X, y_arr, groups):
+                    if len(tr_idx) > 0 and len(va_idx) > 0:
+                        tr_classes = set(np.unique(y_arr[tr_idx]))
+                        if tr_classes == all_classes:
+                            selected_train = tr_idx
+                            selected_val = va_idx
+                            strategy_used = "StratifiedGroupKFold"
+                            break
+            except Exception as exc:
+                logger.debug("StratifiedGroupKFold fallback: %s", exc)
+
+        # Strategy 2: GroupShuffleSplit fallback if SGKF failed or could not satisfy class coverage
+        if selected_train is None:
+            try:
+                gss = GroupShuffleSplit(n_splits=10, test_size=val_size, random_state=effective_seed)
+                for tr_idx, va_idx in gss.split(X, y_arr, groups):
+                    if len(tr_idx) > 0 and len(va_idx) > 0:
+                        tr_classes = set(np.unique(y_arr[tr_idx]))
+                        if tr_classes == all_classes:
+                            selected_train = tr_idx
+                            selected_val = va_idx
+                            strategy_used = "GroupShuffleSplit"
+                            break
+            except Exception as exc:
+                logger.debug("GroupShuffleSplit fallback: %s", exc)
+
+    # Strategy 3: O(N log N) Greedy group allocation fallback
     if selected_train is None:
         rng = np.random.default_rng(effective_seed)
         shuffled_groups = rng.permutation(unique_groups)
@@ -309,8 +323,7 @@ def duplicate_aware_train_val_split(
             tr_cand = np.flatnonzero(~val_mask)
             va_cand = np.flatnonzero(val_mask)
             if len(tr_cand) > 0 and len(va_cand) > 0:
-                tr_classes = set(np.unique(y_arr[tr_cand]))
-                if tr_classes == all_classes:
+                if (not stratify) or (set(np.unique(y_arr[tr_cand])) == all_classes):
                     selected_train = tr_cand
                     selected_val = va_cand
                     strategy_used = "GreedyGroupBalance"
@@ -344,8 +357,8 @@ def duplicate_aware_train_val_split(
         "val_groups_count": len(val_groups),
         "cross_partition_overlap_count": 0,
         "strategy_used": strategy_used,
-        "class_distribution_train": {str(c): int(np.sum(y_arr[selected_train] == c)) for c in all_classes},
-        "class_distribution_val": {str(c): int(np.sum(y_arr[selected_val] == c)) for c in all_classes},
+        "class_distribution_train": {str(c): int(np.sum(y_arr[selected_train] == c)) for c in all_classes} if stratify else {},
+        "class_distribution_val": {str(c): int(np.sum(y_arr[selected_val] == c)) for c in all_classes} if stratify else {},
     }
 
     return selected_train, selected_val, split_info

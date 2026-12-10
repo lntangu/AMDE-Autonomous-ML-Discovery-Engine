@@ -66,7 +66,9 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "RandomSearchStrategy": ("amde.strategy.random_search", "RandomSearchStrategy"),
     "TPEStrategy": ("amde.strategy.tpe", "TPEStrategy"),
     "AMDEClassifier": ("amde.wrapper", "AMDEClassifier"),
+    "AMDERegressor": ("amde.wrapper", "AMDERegressor"),
     "DynamicStackingEnsemble": ("amde.wrapper", "DynamicStackingEnsemble"),
+    "DynamicStackingRegressor": ("amde.wrapper", "DynamicStackingRegressor"),
 }
 
 if TYPE_CHECKING:
@@ -123,12 +125,14 @@ if TYPE_CHECKING:
     from amde.strategy.portfolio import StrategyPortfolio
     from amde.strategy.random_search import RandomSearchStrategy
     from amde.strategy.tpe import TPEStrategy
-    from amde.wrapper import AMDEClassifier, DynamicStackingEnsemble
+    from amde.wrapper import AMDEClassifier, AMDERegressor, DynamicStackingEnsemble, DynamicStackingRegressor
 
 __all__ = [
     "AMDE4Engine",
     "AMDEClassifier",
+    "AMDERegressor",
     "DynamicStackingEnsemble",
+    "DynamicStackingRegressor",
     "Candidate",
     "ExperimentSpec",
     "ResourceBudget",

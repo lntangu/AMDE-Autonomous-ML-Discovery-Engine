@@ -126,10 +126,13 @@ class AMDE4Engine:
     ):
         self.seed = seed
         self.stacking_k = stacking_k
-        self.metric = metric
+        self.is_classification = is_classification
+        if (not is_classification) and metric == "balanced_accuracy":
+            self.metric = "r2"
+        else:
+            self.metric = metric
         self.rng = random.Random(seed)
         self.np_rng = np.random.RandomState(seed)
-        self.is_classification = is_classification
 
         self.hardware = HardwareProfile.detect()
         self.search_space = SearchSpace(n_features=n_features, is_classification=is_classification)
@@ -145,7 +148,10 @@ class AMDE4Engine:
         self.eval_cache = EvaluationCache()
         self.elite_archive = EliteArchive(capacity=16)
         self.pareto_archive = ParetoArchive(capacity=64)
-        self.eval_pipeline = StandardEvaluationPipeline(metric=metric)
+        self.eval_pipeline = StandardEvaluationPipeline(
+            metric=self.metric,
+            task_type="classification" if is_classification else "regression",
+        )
 
         if use_multi_fidelity:
             self.fidelity_policy: FidelityPolicy = DelayedPruningPolicy()
@@ -422,7 +428,7 @@ class AMDE4Engine:
                 is_valid_eval = (
                     res.status == "completed"
                     and np.isfinite(val_score)
-                    and val_score > 0.0
+                    and ((val_score > 0.0) if self.is_classification else True)
                     and np.isfinite(inf_latency)
                     and inf_latency > 0.0
                     and np.isfinite(mem_mb)

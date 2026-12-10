@@ -1,11 +1,17 @@
-"""AMDE 4.0 Append-Only Immutable Evidence Ledger.
+"""AMDE Append-Only Tamper-Evident Experiment Evidence Ledger.
 
-Guarantees:
-1. SQLite WAL mode with atomic transactional integrity.
-2. Idempotent event writes preventing duplicate commits across worker retries.
-3. Cryptographic SHA-256 state chain linking all experiment events.
-4. Export to canonical JSONL for transparency and external audits.
-5. High-throughput asynchronous background batching eliminating main-thread disk I/O bottlenecks.
+Exact Cryptographic Guarantees vs Non-Claims:
+PROVES (assuming trusted capture time & safe custody of head hash / HMAC key):
+1. Sequential integrity (`seq == 1..N`) with no silent row deletions, insertions, or reorderings.
+2. Post-hoc tamper detection via SHA-256 hash chaining from `"GENESIS"` (`prev_hash -> event_hash`),
+   verifyable offline from exported `events.jsonl` or `audit_anchor.json` (plus optional HMAC).
+3. Idempotent event commits keyed by `event_id` over SQLite WAL mode.
+
+DOES NOT PROVE:
+- Does NOT prove the host OS was uncompromised or that an author never ran extra undisclosed experiments
+  outside this ledger file.
+- An attacker who controls both the local filesystem and any locally saved anchor hash can regenerate
+  a consistent fake chain unless an external anchor hash or private HMAC key is kept separately.
 """
 
 from __future__ import annotations
@@ -13,6 +19,7 @@ from __future__ import annotations
 import atexit
 from contextlib import contextmanager
 import hashlib
+import hmac
 import json
 from pathlib import Path
 import queue
@@ -422,3 +429,132 @@ class EventLedger:
             expected_seq += 1
 
         return True, f"VALID_{len(rows)}_EVENTS"
+
+    def export_audit_bundle(
+        self,
+        out_dir: Path,
+        hmac_key: Optional[bytes] = None,
+    ) -> dict[str, Any]:
+        """Export self-contained JSONL + audit anchor manifest (+ optional HMAC-SHA256)."""
+        ok, status = self.verify_chain()
+        if not ok:
+            raise RuntimeError(f"Refusing audit bundle export on invalid chain: {status}")
+
+        out_path = Path(out_dir)
+        out_path.mkdir(parents=True, exist_ok=True)
+        jsonl_path = out_path / "events.jsonl"
+        self.export_jsonl(jsonl_path)
+        jsonl_sha = hashlib.sha256(jsonl_path.read_bytes()).hexdigest()
+
+        with self._connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT seq, event_hash FROM experiment_events ORDER BY seq ASC;")
+            rows = cursor.fetchall()
+
+        first_hash = str(rows[0][1]) if rows else "GENESIS"
+        head_hash = str(rows[-1][1]) if rows else "GENESIS"
+        ledger_sha = self.compute_ledger_sha256()
+
+        anchor: dict[str, Any] = {
+            "schema": "amde.audit_bundle.v1",
+            "event_count": len(rows),
+            "genesis": "GENESIS",
+            "first_event_hash": first_hash,
+            "head_event_hash": head_hash,
+            "ledger_sha256": ledger_sha,
+            "events_jsonl_sha256": jsonl_sha,
+            "chain_status": status,
+            "security_guarantees": [
+                "Detects post-hoc deletion, reordering, or byte modification in SQLite/JSONL relative to head_event_hash and events_jsonl_sha256."
+            ],
+            "security_non_claims": [
+                "Local SHA-256 chaining does NOT prove OS isolation or prevent hidden out-of-band runs without external custody of head_event_hash or hmac_key."
+            ],
+        }
+        if hmac_key is not None:
+            core_msg = canonical_json({k: anchor[k] for k in sorted(anchor) if k != "hmac_sha256"}).encode("utf-8")
+            anchor["hmac_sha256"] = hmac.new(bytes(hmac_key), core_msg, hashlib.sha256).hexdigest()
+
+        (out_path / "audit_anchor.json").write_text(
+            json.dumps(anchor, indent=2, sort_keys=True),
+            encoding="utf-8",
+            newline="\n",
+        )
+        return anchor
+
+
+def verify_jsonl_chain(jsonl_path: Path) -> Tuple[bool, str]:
+    """Independently verify an exported EventLedger JSONL stream without SQLite access."""
+    path = Path(jsonl_path)
+    if not path.is_file():
+        return False, f"Missing JSONL file: {path}"
+    lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    if not lines:
+        return True, "VALID_EMPTY"
+
+    expected_seq = 1
+    last_hash = "GENESIS"
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError as exc:
+            return False, f"Malformed JSON line: {exc}"
+        seq = int(rec.get("seq", -1))
+        if seq != expected_seq:
+            return False, f"Sequence discontinuity in JSONL: expected {expected_seq}, got {seq}"
+        p_hash = str(rec.get("prev_hash", ""))
+        if p_hash != last_hash:
+            return False, f"Broken hash chain in JSONL at seq {seq}"
+        ev_id = str(rec.get("event_id", ""))
+        exp_id = str(rec.get("experiment_id", ""))
+        ev_type = str(rec.get("event_type", ""))
+        payload_str = canonical_json(dict(rec.get("payload", {})))
+        ts = str(rec.get("timestamp", ""))
+        stored_hash = str(rec.get("event_hash", ""))
+        raw = f"{seq}|{p_hash}|{ev_id}|{exp_id}|{ev_type}|{payload_str}|{ts}"
+        recomputed = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        if recomputed != stored_hash:
+            return False, f"Tamper detected in JSONL at seq {seq} (event_id={ev_id!r})"
+        last_hash = stored_hash
+        expected_seq += 1
+    return True, f"VALID_{len(lines)}_EVENTS"
+
+
+def verify_audit_bundle(
+    bundle_dir: Path,
+    hmac_key: Optional[bytes] = None,
+) -> Tuple[bool, str]:
+    """Verify exported `events.jsonl` + `audit_anchor.json` (+ optional HMAC-SHA256)."""
+    bdir = Path(bundle_dir)
+    jsonl_path = bdir / "events.jsonl"
+    anchor_path = bdir / "audit_anchor.json"
+    if not jsonl_path.is_file() or not anchor_path.is_file():
+        return False, "Missing events.jsonl or audit_anchor.json"
+
+    ok, msg = verify_jsonl_chain(jsonl_path)
+    if not ok:
+        return False, msg
+
+    anchor = json.loads(anchor_path.read_text(encoding="utf-8"))
+    actual_jsonl_sha = hashlib.sha256(jsonl_path.read_bytes()).hexdigest()
+    if actual_jsonl_sha != anchor.get("events_jsonl_sha256"):
+        return False, "events.jsonl SHA-256 does not match audit_anchor.json"
+
+    lines = [ln for ln in jsonl_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    if len(lines) != int(anchor.get("event_count", -1)):
+        return False, f"Event count mismatch: JSONL={len(lines)} vs anchor={anchor.get('event_count')}"
+    if lines:
+        head = json.loads(lines[-1]).get("event_hash")
+        if head != anchor.get("head_event_hash"):
+            return False, "Head event hash mismatch vs audit_anchor.json"
+
+    if hmac_key is not None:
+        stored_sig = anchor.get("hmac_sha256")
+        if not stored_sig:
+            return False, "Missing hmac_sha256 in audit_anchor.json"
+        core_msg = canonical_json({k: anchor[k] for k in sorted(anchor) if k != "hmac_sha256"}).encode("utf-8")
+        expected_sig = hmac.new(bytes(hmac_key), core_msg, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(str(stored_sig), expected_sig):
+            return False, "HMAC-SHA256 verification failed"
+
+    return True, f"VALID_BUNDLE_{len(lines)}_EVENTS"

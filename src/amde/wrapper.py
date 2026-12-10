@@ -13,12 +13,13 @@ import copy
 import logging
 import os
 from pathlib import Path
+import math
 import time
 import traceback
 from typing import Any, Mapping, Optional, Sequence, Union
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
 from sklearn.exceptions import NotFittedError
 from sklearn.model_selection import train_test_split
 from sklearn.utils.multiclass import unique_labels
@@ -219,6 +220,8 @@ def select_top_diverse_candidates(
     trial_history: Sequence[dict[str, Any]],
     incumbent: Optional[Candidate] = None,
     k: int = 5,
+    *,
+    allow_negative_scores: bool = False,
 ) -> list[Candidate]:
     """Selects up to k top-performing and diverse candidates across distinct model families."""
     selected: list[Candidate] = []
@@ -233,9 +236,11 @@ def select_top_diverse_candidates(
 
     valid_trials = [
         t for t in trial_history
-        if t.get("status") == "completed" and t.get("val_score", 0.0) > 0.0
+        if t.get("status") == "completed"
+        and math.isfinite(float(t.get("val_score", float("nan"))))
+        and (allow_negative_scores or float(t.get("val_score", 0.0)) > 0.0)
     ]
-    valid_trials.sort(key=lambda t: t.get("val_score", 0.0), reverse=True)
+    valid_trials.sort(key=lambda t: float(t.get("val_score", -float("inf"))), reverse=True)
 
     # First pass: 1 candidate per distinct family for maximum ensemble decorrelation
     for t in valid_trials:
@@ -340,8 +345,14 @@ def _build_and_fit_single_pipeline(
         feat_sel = prep_spec.get("feature_selection", "none")
         k_feat = prep_spec.get("k_features", X_step.shape[1])
         if feat_sel == "select_k_best" and k_feat < X_step.shape[1] and k_feat > 0:
-            from sklearn.feature_selection import SelectKBest, f_classif
-            selector = SelectKBest(score_func=f_classif, k=k_feat)
+            is_clf = getattr(pipe_builder, "task_type", "classification") == "classification"
+            if is_clf:
+                from sklearn.feature_selection import SelectKBest, f_classif
+                score_fn = f_classif
+            else:
+                from sklearn.feature_selection import SelectKBest, f_regression
+                score_fn = f_regression
+            selector = SelectKBest(score_func=score_fn, k=k_feat)
             X_step = selector.fit_transform(X_step, fit_y)
 
         rem_s = None
@@ -410,7 +421,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
     val_size : float, default=0.20
         Fraction of training data reserved for internal validation guidance.
     holdout_size : float, default=0.0
-        Fraction of data reserved for cryptographic SealedHoldoutTest.
+        Fraction of data reserved for in-process single-use token-gated holdout guard.
         Default is 0.0 (all non-validation data used for training).
     use_multi_fidelity : bool, default=False
         Whether to enable adaptive multi-fidelity dataset subsampling.
@@ -1206,3 +1217,464 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             raise ValueError(
                 f"Unsupported metric: '{target_metric}'. Supported metrics are: {supported}."
             )
+
+
+class DynamicStackingRegressor:
+    """Dynamic Stacking Ensemble (Super Learner) combining diverse Pareto regression pipelines."""
+
+    def __init__(
+        self,
+        base_pipelines: list[_FittedAMDEPipeline],
+        meta_learner: Any,
+        dummy_columns: Optional[list[str]] = None,
+    ):
+        self.base_pipelines = base_pipelines
+        self.meta_learner = meta_learner
+        self.dummy_columns = dummy_columns
+
+    def _get_base_meta_features(self, X: np.ndarray) -> np.ndarray:
+        cols = [np.asarray(pipe.predict(X), dtype=np.float64).reshape(-1, 1) for pipe in self.base_pipelines]
+        return np.hstack(cols).astype(np.float64)
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        meta_feats = self._get_base_meta_features(X)
+        try:
+            preds = np.asarray(self.meta_learner.predict(meta_feats), dtype=np.float64)
+            if np.all(np.isfinite(preds)):
+                return preds
+        except Exception as exc:
+            logger.debug("Regression meta-learner predict failed, falling back to mean: %s", exc)
+        return np.mean(meta_feats, axis=1)
+
+
+class AMDERegressor(RegressorMixin, BaseEstimator):
+    """Production-style Scikit-Learn compatible AutoML Regressor powered by AMDE.
+
+    Supports dense numpy arrays and pandas DataFrames (including missing values,
+    datetimes, booleans, and categorical columns), duplicate-aware group splitting,
+    training-only preprocessing, multi-objective Pareto tracking, Dynamic Stacking
+    Ensemble (`RidgeCV` over out-of-fold predictions), and SHA-256 `EventLedger`
+    provenance.
+    """
+
+    _estimator_type = "regressor"
+
+    def __init__(
+        self,
+        time_budget_s: Optional[int] = None,
+        time_budget: Optional[int] = None,
+        max_evaluations: Optional[int] = None,
+        random_state: Optional[int] = None,
+        seed: Optional[int] = None,
+        val_size: float = 0.20,
+        holdout_size: float = 0.0,
+        use_multi_fidelity: bool = False,
+        enable_controller: bool = True,
+        refit_full: bool = True,
+        use_stacking: bool = True,
+        stacking_k: int = 5,
+        ledger_path: Optional[Union[str, Path]] = None,
+        verbose: int = 0,
+        metric: str = "r2",
+        external_deadline_s: Optional[float] = None,
+    ):
+        self.time_budget_s = time_budget_s
+        self.time_budget = time_budget
+        self.max_evaluations = max_evaluations
+        self.random_state = random_state
+        self.seed = seed
+        self.val_size = val_size
+        self.holdout_size = holdout_size
+        self.use_multi_fidelity = use_multi_fidelity
+        self.enable_controller = enable_controller
+        self.refit_full = refit_full
+        self.use_stacking = use_stacking
+        self.stacking_k = stacking_k
+        self.ledger_path = ledger_path
+        self.verbose = verbose
+        self.metric = metric
+        self.external_deadline_s = external_deadline_s
+
+    @property
+    def ledger_hash_(self) -> Optional[str]:
+        return getattr(self, "ledger_sha256_", None)
+
+    @ledger_hash_.setter
+    def ledger_hash_(self, val: Optional[str]) -> None:
+        self.ledger_sha256_ = val
+
+    def _prepare_data(self, X: Any, y: Any = None, is_train: bool = False) -> tuple[np.ndarray, Optional[np.ndarray]]:
+        if is_train:
+            self.preprocessor_ = TabularPreprocessor()
+            X_arr = self.preprocessor_.fit_transform(X, y=y)
+            self.feature_names_in_ = self.preprocessor_.feature_names_in_
+            self.categorical_columns_ = self.preprocessor_.categorical_columns_
+            self.numeric_columns_ = self.preprocessor_.numeric_columns_
+            self.encoder_ = self.preprocessor_.encoder_
+        else:
+            if hasattr(self, "preprocessor_") and self.preprocessor_ is not None:
+                X_arr = self.preprocessor_.transform(X)
+            elif isinstance(X, pd.DataFrame):
+                X_arr = X.to_numpy(dtype=np.float32)
+            else:
+                X_arr = np.asarray(X, dtype=np.float32)
+        y_arr = np.asarray(y, dtype=np.float64) if y is not None else None
+        return np.ascontiguousarray(X_arr, dtype=np.float32), y_arr
+
+    def fit(self, X: Any, y: Any) -> "AMDERegressor":
+        fit_start_t = time.monotonic()
+        start_timestamp_iso = utc_now_iso()
+
+        if self.external_deadline_s is not None and fit_start_t >= self.external_deadline_s:
+            self.budget_respected_ = False
+            self.is_fitted_ = False
+            raise TimeoutError("Allocated external deadline has already expired before AMDERegressor fit.")
+
+        phase_t0 = fit_start_t
+        if hasattr(X, "columns"):
+            self.feature_names_in_ = np.array(X.columns, dtype=object)
+
+        y_arr = np.asarray(y, dtype=np.float64).ravel()
+        if len(y_arr) != len(X):
+            raise ValueError(f"X length ({len(X)}) does not match y length ({len(y_arr)}).")
+        if not np.all(np.isfinite(y_arr)):
+            raise ValueError("Regression target y contains NaN or infinite values.")
+
+        effective_budget = float(
+            self.time_budget if self.time_budget is not None else (self.time_budget_s if self.time_budget_s is not None else 60.0)
+        )
+        effective_seed = int(self.seed if self.seed is not None else (self.random_state if self.random_state is not None else 42))
+        if self.metric not in ("r2", "neg_rmse", "neg_mae"):
+            raise ValueError(f"Unsupported AMDERegressor metric {self.metric!r}; expected 'r2', 'neg_rmse', or 'neg_mae'.")
+
+        if self.external_deadline_s is not None:
+            hard_deadline = self.external_deadline_s
+            total_budget_s = max(0.1, hard_deadline - fit_start_t)
+        else:
+            total_budget_s = effective_budget
+            hard_deadline = fit_start_t + total_budget_s
+        search_timeout = max(0.5, total_budget_s * 0.68)
+        phase_t1 = time.monotonic()
+        init_duration = phase_t1 - phase_t0
+
+        # Phase 2: Data Prep (Duplicate-aware non-stratified split)
+        phase_t0 = phase_t1
+        if 0.0 < self.holdout_size < 0.5:
+            X_dev_raw, X_test_raw, y_dev, y_test = train_test_split(
+                X, y_arr, test_size=self.holdout_size, random_state=effective_seed
+            )
+            self._holdout_data_ = (X_test_raw, y_test)
+        else:
+            X_dev_raw, y_dev = X, y_arr
+            self._holdout_data_ = None
+        self._holdout_opened_ = False
+
+        val_ratio = min(0.40, max(0.10, self.val_size))
+        train_idx, val_idx, split_info = duplicate_aware_train_val_split(
+            X_dev_raw, y_dev, val_size=val_ratio, random_state=effective_seed, stratify=False
+        )
+        self.validation_split_info_ = split_info
+
+        if isinstance(X_dev_raw, pd.DataFrame):
+            X_train_raw = X_dev_raw.iloc[train_idx].reset_index(drop=True)
+            X_val_raw = X_dev_raw.iloc[val_idx].reset_index(drop=True)
+        else:
+            X_train_raw = np.asarray(X_dev_raw)[train_idx]
+            X_val_raw = np.asarray(X_dev_raw)[val_idx]
+        y_train = y_dev[train_idx]
+        y_val = y_dev[val_idx]
+        phase_t1 = time.monotonic()
+        data_prep_duration = phase_t1 - phase_t0
+
+        # Phase 3: Preprocessing
+        phase_t0 = phase_t1
+        self.preprocessor_ = TabularPreprocessor()
+        X_train = self.preprocessor_.fit_transform(X_train_raw, y=y_train)
+        self.categorical_columns_ = self.preprocessor_.categorical_columns_
+        self.numeric_columns_ = self.preprocessor_.numeric_columns_
+        self.encoder_ = self.preprocessor_.encoder_
+        X_val = self.preprocessor_.transform(X_val_raw)
+        if not self.preprocessor_.high_cardinality_columns_:
+            X_dev = np.empty((len(y_dev), X_train.shape[1]), dtype=np.float32)
+            X_dev[train_idx] = X_train
+            X_dev[val_idx] = X_val
+        else:
+            X_dev = self.preprocessor_.transform(X_dev_raw)
+        self.n_features_in_ = X_train.shape[1]
+        phase_t1 = time.monotonic()
+        preprocessing_duration = phase_t1 - phase_t0
+
+        # Phase 4: Search
+        phase_t0 = phase_t1
+        ledger_p = Path(self.ledger_path) if self.ledger_path else None
+        self.engine_ = AMDE4Engine(
+            n_features=self.n_features_in_,
+            is_classification=False,
+            seed=effective_seed,
+            ledger_path=ledger_p,
+            use_multi_fidelity=self.use_multi_fidelity,
+            enable_controller=self.enable_controller,
+            stacking_k=self.stacking_k,
+            metric=self.metric,
+        )
+        budget = self.max_evaluations if self.max_evaluations is not None else max(80, int(effective_budget * 5))
+        rem_for_search_and_final = max(0.2, hard_deadline - time.monotonic())
+        effective_search_budget = min(search_timeout, max(0.25, rem_for_search_and_final * (0.52 if self.use_stacking else 0.72)))
+        search_deadline = min(hard_deadline - (0.8 if total_budget_s >= 5.0 else 0.25), time.monotonic() + effective_search_budget)
+        search_deadline = max(time.monotonic() + 0.15, search_deadline)
+
+        t0 = time.perf_counter()
+        search_res = self.engine_.search(
+            X_train=np.ascontiguousarray(X_train),
+            y_train=np.ascontiguousarray(y_train),
+            X_val=np.ascontiguousarray(X_val),
+            y_val=np.ascontiguousarray(y_val),
+            dataset_name="amde_reg_dataset",
+            budget=budget,
+            timeout_seconds=effective_search_budget,
+            deadline_timestamp=search_deadline,
+        )
+        self.search_duration_ = time.perf_counter() - t0
+        self.pareto_frontier_ = self.engine_.pareto_archive.frontier
+        self.search_history_ = self.engine_.trial_history
+        self.incumbent_candidate_ = self.engine_.incumbent_candidate
+        self.best_val_score_ = (
+            float(self.engine_.incumbent_score) if np.isfinite(self.engine_.incumbent_score) else -float("inf")
+        )
+        self.ledger_sha256_ = search_res.get("ledger_sha256")
+        if self.incumbent_candidate_ is None:
+            if self.pareto_frontier_:
+                item = self.pareto_frontier_[0]
+                self.incumbent_candidate_ = item.get("candidate") if isinstance(item, dict) else item
+            else:
+                self.incumbent_candidate_ = self.engine_.search_space.sample_random(self.engine_.rng)
+
+        pipe_builder = StandardEvaluationPipeline(metric=self.metric, task_type="regression")
+        fit_X, fit_y = (X_dev, y_dev) if self.refit_full else (X_train, y_train)
+        self.n_samples_fit_ = len(fit_X)
+        dummy_cols = getattr(self, "_dummy_columns_", None)
+        self.is_stacking_active_ = False
+        self.stacking_models_count_ = 1
+        phase_t1 = time.monotonic()
+        search_duration = phase_t1 - phase_t0
+
+        # Phase 5: Dynamic Stacking Regressor (OOF KFold + RidgeCV)
+        phase_t0 = phase_t1
+        remaining_for_stacking = hard_deadline - time.monotonic()
+        fit_build_errors: list[dict[str, Any]] = []
+        if self.use_stacking and self.stacking_k > 1 and remaining_for_stacking >= 1.0 and len(fit_X) >= 15:
+            diverse_cands = select_top_diverse_candidates(
+                self.pareto_frontier_,
+                self.search_history_,
+                incumbent=self.incumbent_candidate_,
+                k=self.stacking_k,
+                allow_negative_scores=True,
+            )
+            if len(diverse_cands) >= 2:
+                try:
+                    from sklearn.linear_model import RidgeCV
+                    from sklearn.model_selection import KFold
+
+                    n_folds = min(5, max(2, len(fit_X) // 10))
+                    kf = KFold(n_splits=n_folds, shuffle=True, random_state=effective_seed)
+                    oof_cols: list[np.ndarray] = []
+                    valid_cands: list[Candidate] = []
+                    for cand in diverse_cands:
+                        rem_s = hard_deadline - time.monotonic() - 0.5
+                        if rem_s <= 0.4:
+                            break
+                        oof_pred = np.zeros(len(fit_X), dtype=np.float64)
+                        fold_ok = True
+                        for tr_i, va_i in kf.split(fit_X):
+                            p_fold = _build_and_fit_single_pipeline(
+                                cand,
+                                fit_X[tr_i],
+                                fit_y[tr_i],
+                                effective_seed,
+                                pipe_builder,
+                                dummy_cols,
+                                timeout_seconds=max(0.3, rem_s / max(1, n_folds)),
+                                errors_out=fit_build_errors,
+                            )
+                            if p_fold is None:
+                                fold_ok = False
+                                break
+                            oof_pred[va_i] = np.asarray(p_fold.predict(fit_X[va_i]), dtype=np.float64)
+                        if fold_ok and np.all(np.isfinite(oof_pred)):
+                            oof_cols.append(oof_pred.reshape(-1, 1))
+                            valid_cands.append(cand)
+
+                    if len(valid_cands) >= 2:
+                        final_pipes: list[_FittedAMDEPipeline] = []
+                        kept_cols: list[np.ndarray] = []
+                        for col, cand in zip(oof_cols, valid_cands):
+                            rem_r = hard_deadline - time.monotonic() - 0.3
+                            if rem_r <= 0.3:
+                                break
+                            p_full = _build_and_fit_single_pipeline(
+                                cand,
+                                fit_X,
+                                fit_y,
+                                effective_seed,
+                                pipe_builder,
+                                dummy_cols,
+                                timeout_seconds=max(0.3, rem_r * 0.8),
+                                errors_out=fit_build_errors,
+                            )
+                            if p_full is not None:
+                                final_pipes.append(p_full)
+                                kept_cols.append(col)
+                        if len(final_pipes) >= 2:
+                            meta_X = np.hstack(kept_cols)
+                            meta_learner = RidgeCV(alphas=(0.01, 0.1, 1.0, 10.0, 100.0))
+                            meta_learner.fit(meta_X, fit_y)
+                            self.best_estimator_ = DynamicStackingRegressor(
+                                base_pipelines=final_pipes,
+                                meta_learner=meta_learner,
+                                dummy_columns=dummy_cols,
+                            )
+                            self.is_stacking_active_ = True
+                            self.stacking_models_count_ = len(final_pipes)
+                except Exception as stack_exc:
+                    logger.warning("Regression stacking failed (%s), falling back to incumbent.", stack_exc)
+        phase_t1 = time.monotonic()
+        stacking_duration = phase_t1 - phase_t0
+
+        # Phase 6: Incumbent refit fallback
+        phase_t0 = phase_t1
+        if not self.is_stacking_active_:
+            rem_fit = max(0.4, hard_deadline - time.monotonic() - 0.2)
+            incumbent_pipe = _build_and_fit_single_pipeline(
+                self.incumbent_candidate_,
+                fit_X,
+                fit_y,
+                effective_seed,
+                pipe_builder,
+                dummy_cols,
+                timeout_seconds=rem_fit,
+                errors_out=fit_build_errors,
+            )
+            if incumbent_pipe is None:
+                from sklearn.impute import SimpleImputer
+                from sklearn.linear_model import Ridge
+
+                imp_fb = SimpleImputer(strategy="mean")
+                r_fb = Ridge(alpha=1.0, random_state=effective_seed)
+                X_imp = imp_fb.fit_transform(fit_X)
+                r_fb.fit(X_imp, fit_y)
+                incumbent_pipe = _FittedAMDEPipeline(
+                    genome={"model": {"family": "linear"}, "preprocessing": {}},
+                    estimator=r_fb,
+                    imputer=imp_fb,
+                    dummy_columns=dummy_cols,
+                )
+            self.best_estimator_ = incumbent_pipe
+        phase_t1 = time.monotonic()
+        model_fitting_duration = phase_t1 - phase_t0
+
+        # Phase 7: Finalization
+        phase_t0 = phase_t1
+        self.is_fitted_ = True
+        self.finalization_completed_ = True
+        self.failure_summary_ = self.engine_.get_failure_summary()
+        if fit_build_errors:
+            self.failure_summary_["pipeline_build_failures"] = fit_build_errors
+        self.engine_.close()
+        fit_end_t = time.monotonic()
+        finalization_duration = fit_end_t - phase_t0
+        self.total_fit_duration_ = fit_end_t - fit_start_t
+        self.budget_respected_ = bool(
+            self.total_fit_duration_ <= max(total_budget_s * 1.15, total_budget_s + 2.0)
+            and (self.external_deadline_s is None or fit_end_t <= self.external_deadline_s + 0.5)
+        )
+        timed_out_count = sum(1 for f in self.engine_.failure_history if f.get("status") == "timeout")
+        failed_count = len(self.engine_.failure_history) + len(fit_build_errors)
+        self.budget_ledger_ = {
+            "total_budget_s": round(total_budget_s, 4),
+            "effective_search_budget_s": round(effective_search_budget, 4),
+            "start_timestamp_iso": start_timestamp_iso,
+            "end_timestamp_iso": utc_now_iso(),
+            "total_wallclock_duration_s": round(self.total_fit_duration_, 4),
+            "phases": {
+                "initialization": round(init_duration, 4),
+                "data_preparation": round(data_prep_duration, 4),
+                "preprocessing": round(preprocessing_duration, 4),
+                "hyperparameter_search": round(search_duration, 4),
+                "ensemble_stacking": round(stacking_duration, 4),
+                "model_fitting": round(model_fitting_duration, 4),
+                "finalization": round(finalization_duration, 4),
+            },
+            "evaluations_completed": search_res.get("evaluations_completed", 0),
+            "evaluations_timed_out": timed_out_count,
+            "evaluations_failed": failed_count,
+            "budget_exceeded": bool(self.total_fit_duration_ > max(total_budget_s * 1.10, total_budget_s + 1.5)),
+        }
+        return self
+
+    def get_failure_summary(self) -> dict[str, Any]:
+        return getattr(self, "failure_summary_", {})
+
+    def __getstate__(self) -> dict[str, Any]:
+        state = self.__dict__.copy()
+        state["engine_"] = None
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+
+    def evaluate_holdout(self, token: Optional[str] = None) -> float:
+        check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
+        if self._holdout_data_ is None:
+            raise ValueError("No holdout test split was configured for this estimator.")
+        if getattr(self, "_holdout_opened_", False):
+            raise RuntimeError("In-process single-use holdout guard has already been evaluated.")
+        self._holdout_opened_ = True
+        X_h, y_h = self._holdout_data_
+        score = float(self.score_metric(X_h, y_h))
+        self.holdout_score_ = score
+        return score
+
+    def _check_array_safe(self, X_arr: np.ndarray) -> np.ndarray:
+        try:
+            return check_array(X_arr, accept_sparse=False, ensure_all_finite=False)
+        except TypeError:
+            return check_array(X_arr, accept_sparse=False, force_all_finite=False)
+
+    def predict(self, X: Any) -> np.ndarray:
+        check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
+        X_arr, _ = self._prepare_data(X, is_train=False)
+        X_arr = self._check_array_safe(X_arr)
+        return np.asarray(self.best_estimator_.predict(X_arr), dtype=np.float64)
+
+    def score(self, X: Any, y: Any, sample_weight: Optional[np.ndarray] = None) -> float:
+        """Returns the coefficient of determination R^2 of the prediction."""
+        check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
+        from sklearn.metrics import r2_score
+
+        y_pred = self.predict(X)
+        return float(r2_score(y, y_pred, sample_weight=sample_weight))
+
+    def score_metric(
+        self,
+        X: Any,
+        y: Any,
+        metric: Optional[str] = None,
+        sample_weight: Optional[np.ndarray] = None,
+    ) -> float:
+        check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
+        target_metric = metric if metric is not None else self.metric
+        y_pred = self.predict(X)
+        if target_metric == "r2":
+            from sklearn.metrics import r2_score
+            return float(r2_score(y, y_pred, sample_weight=sample_weight))
+        if target_metric in ("rmse", "neg_rmse"):
+            from sklearn.metrics import mean_squared_error
+            val = float(math.sqrt(mean_squared_error(y, y_pred, sample_weight=sample_weight)))
+            return -val if target_metric == "neg_rmse" else val
+        if target_metric in ("mae", "neg_mae"):
+            from sklearn.metrics import mean_absolute_error
+            val = float(mean_absolute_error(y, y_pred, sample_weight=sample_weight))
+            return -val if target_metric == "neg_mae" else val
+        raise ValueError(
+            f"Unsupported regression metric: {target_metric!r}. Supported: ['r2', 'neg_rmse', 'rmse', 'neg_mae', 'mae']."
+        )

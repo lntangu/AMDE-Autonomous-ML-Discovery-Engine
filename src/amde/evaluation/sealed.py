@@ -1,9 +1,9 @@
-"""AMDE 4.0 Cryptographically Token-Gated Sealed Holdout Test Suite.
+"""AMDE 4.0 In-Process Single-Use Token-Gated Holdout Guard.
 
 Enforces:
-1. Strict physical and architectural separation of holdout test sets (BOT-05).
-2. One-time evaluation token preventing iterative optimization on the test set.
-3. Cryptographic audit hashing of the final evaluated model.
+1. Logical separation of holdout test splits inside an engine run.
+2. Single-use in-process evaluation token preventing repeated iterative tuning on the holdout set.
+3. Audit-logged final evaluation result (workflow safeguard; not an OS/VM sandbox or external custody seal).
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ class SealedHoldoutTest:
         y_test: np.ndarray,
         dataset_name: str,
         auth_token: Optional[str] = None,
+        task_type: str = "classification",
     ):
         self._X_test = np.ascontiguousarray(X_test)
         self._y_test = np.ascontiguousarray(y_test)
@@ -51,7 +52,7 @@ class SealedHoldoutTest:
 
         self._evaluated = False
         self._final_score: Optional[float] = None
-        self._pipeline = StandardEvaluationPipeline()
+        self._pipeline = StandardEvaluationPipeline(task_type=task_type)
 
     def issue_token(self) -> str:
         """Issues the authorization token once upon harness creation."""
