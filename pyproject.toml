@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "amde-automl"
 version = "6.0.0"
-description = "AMDE: Reproducible Tabular AutoML Classifier & Auditable Method Discovery Engine"
+description = "AMDE: Reproducible Tabular AutoML (Classification & Regression), SHA-256 Audit Ledger & Method Discovery Engine"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -20,8 +20,12 @@ keywords = [
     "automl",
     "machine-learning",
     "tabular",
+    "classification",
+    "regression",
     "hyperparameter-optimization",
     "pareto-optimization",
+    "algorithm-discovery",
+    "reproducibility",
     "lightgbm",
     "xgboost",
     "catboost",
