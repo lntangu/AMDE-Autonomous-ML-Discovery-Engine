@@ -16,7 +16,6 @@ if str(SRC) not in sys.path:
 
 import numpy as np
 
-from amde.evaluation.pipeline import StandardEvaluationPipeline
 from amde.evaluation.sealed import create_sealed_holdout
 from amde.ledger.event_ledger import EventLedger, verify_audit_bundle, verify_jsonl_chain
 
@@ -84,8 +83,9 @@ class TestLedgerAndHoldoutGovernance(unittest.TestCase):
         }
         cand = Candidate(genome=genome, canonical_hash=compute_candidate_hash(genome), generation=0, strategy_used="unit", parent_hashes=())
 
-        holdout, tok = create_sealed_holdout(X_te, y_te, "reg_holdout")
-        holdout._pipeline = StandardEvaluationPipeline(metric="r2", task_type="regression")
+        holdout, tok = create_sealed_holdout(X_te, y_te, "reg_holdout", task_type="regression")
+        self.assertEqual(holdout._pipeline.task_type, "regression")
+        self.assertEqual(holdout._pipeline.metric, "r2")
         with self.assertRaises(AttributeError):
             _ = holdout.token
         r2_score = holdout.evaluate(cand, X_tr, y_tr, tok, seed=42)
@@ -94,6 +94,16 @@ class TestLedgerAndHoldoutGovernance(unittest.TestCase):
         # Second read forbidden
         with self.assertRaises(Exception):
             holdout.evaluate(cand, X_tr, y_tr, tok, seed=42)
+
+    def test_create_sealed_holdout_forwards_task_type_and_metric(self) -> None:
+        rng = np.random.RandomState(7)
+        X_te = rng.randn(8, 2)
+        y_te = rng.randn(8)
+        holdout, _ = create_sealed_holdout(
+            X_te, y_te, "reg_holdout_custom", task_type="regression", metric="neg_rmse"
+        )
+        self.assertEqual(holdout._pipeline.task_type, "regression")
+        self.assertEqual(holdout._pipeline.metric, "neg_rmse")
 
 
 if __name__ == "__main__":

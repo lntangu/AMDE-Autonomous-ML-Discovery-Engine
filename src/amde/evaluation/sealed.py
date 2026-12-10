@@ -37,6 +37,7 @@ class SealedHoldoutTest:
         dataset_name: str,
         auth_token: Optional[str] = None,
         task_type: str = "classification",
+        metric: Optional[str] = None,
     ):
         self._X_test = np.ascontiguousarray(X_test)
         self._y_test = np.ascontiguousarray(y_test)
@@ -52,7 +53,11 @@ class SealedHoldoutTest:
 
         self._evaluated = False
         self._final_score: Optional[float] = None
-        self._pipeline = StandardEvaluationPipeline(task_type=task_type)
+        default_metric = "r2" if task_type == "regression" else "balanced_accuracy"
+        self._pipeline = StandardEvaluationPipeline(
+            metric=metric if metric is not None else default_metric,
+            task_type=task_type,
+        )
 
     def issue_token(self) -> str:
         """Issues the authorization token once upon harness creation."""
@@ -115,10 +120,19 @@ def create_sealed_holdout(
     X_test: np.ndarray,
     y_test: np.ndarray,
     dataset_name: str,
+    task_type: str = "classification",
+    metric: Optional[str] = None,
 ) -> Tuple[SealedHoldoutTest, str]:
     """Factory creating a sealed holdout harness and returning the single-use authorization token."""
     raw_token = secrets.token_hex(24)
-    holdout = SealedHoldoutTest(X_test=X_test, y_test=y_test, dataset_name=dataset_name, auth_token=raw_token)
+    holdout = SealedHoldoutTest(
+        X_test=X_test,
+        y_test=y_test,
+        dataset_name=dataset_name,
+        auth_token=raw_token,
+        task_type=task_type,
+        metric=metric,
+    )
     return holdout, raw_token
 
 
