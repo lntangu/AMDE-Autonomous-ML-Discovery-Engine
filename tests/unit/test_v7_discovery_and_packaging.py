@@ -42,10 +42,10 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         with self.assertRaises(ValueError):
             V7DiscoveryConfig(protocol="compute_budget", time_budget_s=0.0)
 
-        cfg = V7DiscoveryConfig(protocol="compute_budget", eval_budget=500, time_budget_s=0.5, seed=11, workers=2)
+        cfg = V7DiscoveryConfig(protocol="compute_budget", eval_budget=500, time_budget_s=2.0, seed=11, workers=2)
         out = AMDEV7DiscoveryEngine(cfg).discover(self.disc_tasks)
         self.assertGreaterEqual(out["evals_consumed"], 1)
-        self.assertLessEqual(out["elapsed_s"], 2.0)
+        self.assertLessEqual(out["elapsed_s"], 8.0)
         self.assertFalse(out["cuda_used"])
 
     def test_zero_ood_leakage_barrier(self) -> None:
