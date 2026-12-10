@@ -88,7 +88,7 @@ jobs:
         env:
           AMDE_REQUIRE_C99_NATIVE: "1"
         run: |
-          python -m pytest tests/unit/test_v6_adaptive_dispatch.py tests/unit/test_v6_hardware_detection.py -ra
+          python -m pytest tests/unit/test_v6_adaptive_dispatch.py tests/unit/test_v6_hardware_detection.py tests/unit/test_v6_foundation.py -ra
 
       - name: Verify V7 CLI info and zero CUDA runtime status
         run: |

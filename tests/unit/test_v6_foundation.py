@@ -422,6 +422,7 @@ class V6FoundationTests(unittest.TestCase):
         import io
         import json
         from contextlib import redirect_stdout
+        import amde
         from amde.v6 import cli
 
         buf = io.StringIO()
@@ -429,7 +430,8 @@ class V6FoundationTests(unittest.TestCase):
             rc_info = cli.main(["info", "--json"])
         self.assertEqual(rc_info, 0)
         info_data = json.loads(buf.getvalue())
-        self.assertEqual(info_data["version"], "6.0.0")
+        # `amde-v6 info` reports the unified distribution version (`amde.__version__`).
+        self.assertEqual(info_data["version"], amde.__version__)
 
         buf2 = io.StringIO()
         with redirect_stdout(buf2):
