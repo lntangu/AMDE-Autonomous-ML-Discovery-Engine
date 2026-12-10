@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - "research/amde-v7-*"
+      - "fix/amde-v7-*"
+      - "release/amde-v7-*"
   pull_request:
     branches:
       - release-amde-automl
+      - release/amde-v7-alpha
+  workflow_dispatch:
 
 jobs:
   rust-and-wheels:
@@ -45,12 +49,17 @@ jobs:
           fi
           echo "ZERO_CUDA_CRATES_VERIFIED"
 
-      - name: Install Python test dependencies and maturin
+      - name: Install Python test dependencies and build the C99 extension
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install maturin numpy scipy scikit-learn pyyaml
-          AMDE_DISABLE_NATIVE_BUILD=1 python -m pip install --no-deps -e .
+          python -m pip install maturin numpy scipy scikit-learn pyyaml psutil pytest tomli
+          python -m pip install --no-deps -e .
+
+      - name: Assert C99 buffer extension is loaded
+        shell: bash
+        run: |
+          python -c "import amde.v6._algir_native as native; print('C99_NATIVE_AVAILABLE', native.__file__)"
 
       - name: Build platform-specific PyO3 abi3 native wheel
         shell: bash
@@ -58,11 +67,41 @@ jobs:
           maturin build --release -m rust/crates/amde_py/Cargo.toml -i python -o dist_v7
           python -m pip install --force-reinstall --no-deps dist_v7/amde_v7_native-*.whl
 
-      - name: Run AMDE V7 parity, ACR/CUDA-free, and discovery unit tests
+      - name: Assert Rust native extension is loaded (no silent fallback)
+        shell: bash
         run: |
-          python -m unittest tests.unit.test_v7_rust_parity tests.unit.test_v7_acr_and_cuda_free tests.unit.test_v7_discovery_and_packaging -v
+          python -c "import amde.v7.native as native; info = native.get_native_runtime_info(); assert native.NATIVE_AVAILABLE, info; assert info['native_rust'] is True, info; print('RUST_NATIVE_AVAILABLE', info.get('active_simd_isa'), info.get('cpu_features'))"
+
+      - name: Run every AMDE V7 unit module against the real native wheel
+        shell: bash
+        run: |
+          python -m pytest tests/unit/test_v7_*.py -ra
 
       - name: Verify V7 CLI info and zero CUDA runtime status
         run: |
           python -m amde.v7 info --json
           python -m amde.v7 dispatch --dim 64 --steps 80 --json
+
+  python-fallback-smoke:
+    name: Explicit Python fallback smoke (NOT native validation)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python-only package with native builds disabled
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy scipy scikit-learn pyyaml psutil pytest tomli
+          AMDE_DISABLE_NATIVE_BUILD=1 python -m pip install --no-deps -e .
+
+      - name: Assert fallback mode and run packaging smoke only
+        run: |
+          python -c "import amde.v7.native as native; assert native.NATIVE_AVAILABLE is False, native.get_native_runtime_info(); print('PYTHON_FALLBACK_CONFIRMED')"
+          python -m pytest tests/unit/test_v7_discovery_and_packaging.py -ra

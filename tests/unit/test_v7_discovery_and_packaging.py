@@ -192,6 +192,19 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("usage:", result.stdout)
 
+    def test_ci_workflow_runs_all_v7_modules_against_native_wheel(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        workflow = (repo_root / ".github" / "workflows" / "v7-rust-acr.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("maturin build", workflow)
+        self.assertIn("NATIVE_AVAILABLE", workflow)
+        self.assertIn("tests/unit/test_v7_*.py", workflow)
+        for os_name in ("ubuntu-latest", "windows-latest", "macos-latest"):
+            self.assertIn(os_name, workflow)
+        self.assertIn("AMDE_DISABLE_NATIVE_BUILD=1", workflow)
+        self.assertIn("PYTHON_FALLBACK_CONFIRMED", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
