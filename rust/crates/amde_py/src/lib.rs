@@ -9,17 +9,37 @@ use amde_acr::{
 };
 use amde_algir::{
     active_simd_isa, behavioral_probe_native, cpu_simd_available, evaluate_batch_rayon,
-    evaluate_program_suite, extract_features_from_ir, get_or_create_rayon_pool, is_simd_isa_supported,
-    rollout_single_task, step_vm_into, step_vm_into_isa, CompiledProgram, IrProgramSpec,
-    NativeTaskSpec, SimdIsa, VmWorkspace,
+    evaluate_program_suite, extract_features_from_ir, get_or_create_rayon_pool,
+    is_simd_isa_supported, rollout_single_task, step_vm_into, step_vm_into_isa, AlgIRError,
+    CompiledProgram, IrProgramSpec, NativeTaskError, NativeTaskSpec, SimdIsa, VmWorkspace,
 };
 use amde_egraph::{canonicalize_batch_rayon, canonicalize_program, AlgIRProgramJson};
-use rayon::prelude::*;
-use std::collections::HashSet;
-use pyo3::exceptions::{PyRuntimeError, PyValueError};
+use pyo3::exceptions::{PyNotImplementedError, PyOverflowError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyBytes};
+use rayon::prelude::*;
+use std::collections::HashSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+
+fn native_task_err_to_py(e: NativeTaskError) -> PyErr {
+    match e {
+        NativeTaskError::InvalidShape(_)
+        | NativeTaskError::DimensionMismatch(_)
+        | NativeTaskError::BufferLengthMismatch(_) => PyValueError::new_err(e.to_string()),
+        NativeTaskError::SizeOverflow(_) => PyOverflowError::new_err(e.to_string()),
+        NativeTaskError::UnsupportedLayout(_) => PyNotImplementedError::new_err(e.to_string()),
+        NativeTaskError::InternalInvariant(_) => PyRuntimeError::new_err(e.to_string()),
+    }
+}
+
+fn algir_err_to_py(e: AlgIRError) -> PyErr {
+    match e {
+        AlgIRError::Task(te) => native_task_err_to_py(te),
+        AlgIRError::InvalidBytecode(_) | AlgIRError::Divergence(_) => {
+            PyValueError::new_err(e.to_string())
+        }
+    }
+}
 
 fn guard_panic<T, F>(f: F) -> PyResult<T>
 where
@@ -27,7 +47,9 @@ where
 {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(res) => res,
-        Err(_) => Err(PyRuntimeError::new_err("Native Rust kernel caught panic safely")),
+        Err(_) => Err(PyRuntimeError::new_err(
+            "Native Rust kernel caught panic safely",
+        )),
     }
 }
 
@@ -48,7 +70,7 @@ fn build_compiled(
     CompiledProgram::from_code_bytes(
         code_bytes, n_m, n_v, n_d, m_reg, v_reg, d_reg, m_is_vec, v_is_vec, d_is_vec, n_regs,
     )
-    .map_err(|e| PyValueError::new_err(e.to_string()))
+    .map_err(algir_err_to_py)
 }
 
 #[pyfunction]
@@ -57,11 +79,31 @@ fn runtime_info_json() -> PyResult<String> {
         let cpu = detect_cpu_features();
         let devices = enumerate_devices();
         let supported_simd: Vec<&'static str> = [
-            if is_simd_isa_supported(SimdIsa::Scalar) { Some("scalar") } else { None },
-            if is_simd_isa_supported(SimdIsa::Sse42) { Some("sse4.2") } else { None },
-            if is_simd_isa_supported(SimdIsa::Avx2Fma) { Some("avx2+fma") } else { None },
-            if is_simd_isa_supported(SimdIsa::Avx512f) { Some("avx512f") } else { None },
-            if is_simd_isa_supported(SimdIsa::Neon) { Some("neon") } else { None },
+            if is_simd_isa_supported(SimdIsa::Scalar) {
+                Some("scalar")
+            } else {
+                None
+            },
+            if is_simd_isa_supported(SimdIsa::Sse42) {
+                Some("sse4.2")
+            } else {
+                None
+            },
+            if is_simd_isa_supported(SimdIsa::Avx2Fma) {
+                Some("avx2+fma")
+            } else {
+                None
+            },
+            if is_simd_isa_supported(SimdIsa::Avx512f) {
+                Some("avx512f")
+            } else {
+                None
+            },
+            if is_simd_isa_supported(SimdIsa::Neon) {
+                Some("neon")
+            } else {
+                None
+            },
         ]
         .into_iter()
         .flatten()
@@ -91,7 +133,11 @@ fn acr_dispatch_json(spec_json: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
-fn acr_gpu_benchmark_json(adapter_index: Option<usize>, elements: usize, steps: usize) -> PyResult<String> {
+fn acr_gpu_benchmark_json(
+    adapter_index: Option<usize>,
+    elements: usize,
+    steps: usize,
+) -> PyResult<String> {
     guard_panic(|| {
         let rep = benchmark_gpu_adapter(adapter_index, elements, steps);
         serde_json::to_string(&rep).map_err(|e| PyRuntimeError::new_err(e.to_string()))
@@ -107,7 +153,8 @@ fn acr_concurrent_benchmark_json(
     cpu_threads: usize,
 ) -> PyResult<String> {
     guard_panic(|| {
-        let rep = benchmark_concurrent_cpu_gpu(adapter_index, elements, steps, gpu_fraction, cpu_threads);
+        let rep =
+            benchmark_concurrent_cpu_gpu(adapter_index, elements, steps, gpu_fraction, cpu_threads);
         serde_json::to_string(&rep).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
 }
@@ -154,7 +201,8 @@ impl NativeAlgirProgram {
         let prog = build_compiled(
             code_bytes, n_m, n_v, n_d, m_reg, v_reg, d_reg, m_is_vec, v_is_vec, d_is_vec, n_regs,
         )?;
-        let ws = VmWorkspace::new(initial_dim.max(1), prog.n_regs);
+        let ws =
+            VmWorkspace::try_new(initial_dim.max(1), prog.n_regs).map_err(native_task_err_to_py)?;
         Ok(Self {
             prog,
             ws,
@@ -184,7 +232,11 @@ impl NativeAlgirProgram {
         let isa = if let Some(name) = forced_isa {
             Some(parse_simd_isa(name)?)
         } else {
-            Some(if use_simd { active_simd_isa() } else { SimdIsa::Scalar })
+            Some(if use_simd {
+                active_simd_isa()
+            } else {
+                SimdIsa::Scalar
+            })
         };
 
         // Check distinct PyObject* identity for output buffers vs each other and all inputs (zero aliasing UB).
@@ -196,15 +248,24 @@ impl NativeAlgirProgram {
             pg_ba.as_ptr(),
             px_ba.as_ptr(),
         ];
-        let out_ptrs = [ox_ba.as_ptr(), om_ba.as_ptr(), ov_ba.as_ptr(), od_ba.as_ptr()];
+        let out_ptrs = [
+            ox_ba.as_ptr(),
+            om_ba.as_ptr(),
+            ov_ba.as_ptr(),
+            od_ba.as_ptr(),
+        ];
         for (i, &optr) in out_ptrs.iter().enumerate() {
             for (j, &optr2) in out_ptrs.iter().enumerate() {
                 if i != j && optr == optr2 {
-                    return Err(PyValueError::new_err("Output bytearrays must be distinct objects"));
+                    return Err(PyValueError::new_err(
+                        "Output bytearrays must be distinct objects",
+                    ));
                 }
             }
             if in_ptrs.contains(&optr) {
-                return Err(PyValueError::new_err("Output bytearrays must not alias input bytearrays"));
+                return Err(PyValueError::new_err(
+                    "Output bytearrays must not alias input bytearrays",
+                ));
             }
         }
 
@@ -221,7 +282,9 @@ impl NativeAlgirProgram {
         };
         let n_bytes = xb.len();
         if n_bytes == 0 || n_bytes % 8 != 0 {
-            return Err(PyValueError::new_err("bytearray byte length must be positive multiple of 8"));
+            return Err(PyValueError::new_err(
+                "bytearray byte length must be positive multiple of 8",
+            ));
         }
         let dim = n_bytes / 8;
         if gb.len() != n_bytes
@@ -230,7 +293,9 @@ impl NativeAlgirProgram {
             || pgb.len() != n_bytes
             || pxb.len() != n_bytes
         {
-            return Err(PyValueError::new_err("Input bytearray lengths do not match"));
+            return Err(PyValueError::new_err(
+                "Input bytearray lengths do not match",
+            ));
         }
 
         let (oxb, omb, ovb, odb) = unsafe {
@@ -246,7 +311,9 @@ impl NativeAlgirProgram {
             || ovb.len() != n_bytes
             || odb.len() != n_bytes
         {
-            return Err(PyValueError::new_err("Output bytearray lengths do not match"));
+            return Err(PyValueError::new_err(
+                "Output bytearray lengths do not match",
+            ));
         }
 
         let in_bytes = [gb, xb, mb, vb, pgb, pxb];
@@ -303,9 +370,23 @@ impl NativeAlgirProgram {
                 )
             };
             step_vm_into_isa(
-                &self.prog, &mut self.ws, gs, xs, ms, vs, pgs, pxs, t_val, lr, oxs, oms, ovs, ods, isa,
+                &self.prog,
+                &mut self.ws,
+                gs,
+                xs,
+                ms,
+                vs,
+                pgs,
+                pxs,
+                t_val,
+                lr,
+                oxs,
+                oms,
+                ovs,
+                ods,
+                isa,
             )
-            .map_err(|e| PyValueError::new_err(e.to_string()))
+            .map_err(algir_err_to_py)
         } else {
             for slot in self.scratch_out.iter_mut() {
                 if slot.len() != dim {
@@ -314,10 +395,27 @@ impl NativeAlgirProgram {
             }
             let [ref mut s0, ref mut s1, ref mut s2, ref mut s3] = self.scratch_out;
             step_vm_into_isa(
-                &self.prog, &mut self.ws, gs, xs, ms, vs, pgs, pxs, t_val, lr, s0, s1, s2, s3, isa,
+                &self.prog,
+                &mut self.ws,
+                gs,
+                xs,
+                ms,
+                vs,
+                pgs,
+                pxs,
+                t_val,
+                lr,
+                s0,
+                s1,
+                s2,
+                s3,
+                isa,
             )
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
-            for (dst_b, src_f) in [oxb, omb, ovb, odb].into_iter().zip(self.scratch_out.iter()) {
+            .map_err(algir_err_to_py)?;
+            for (dst_b, src_f) in [oxb, omb, ovb, odb]
+                .into_iter()
+                .zip(self.scratch_out.iter())
+            {
                 for (chunk, &val) in dst_b.chunks_exact_mut(8).zip(src_f.iter()) {
                     chunk.copy_from_slice(&val.to_le_bytes());
                 }
@@ -358,18 +456,18 @@ fn algir_step(
         )?;
         let dim = x.len();
         let res = py.detach(move || {
-            let mut ws = VmWorkspace::new(dim, prog.n_regs);
+            let mut ws = VmWorkspace::try_new(dim, prog.n_regs).map_err(AlgIRError::Task)?;
             let mut ox = vec![0.0f64; dim];
             let mut om = vec![0.0f64; dim];
             let mut ov = vec![0.0f64; dim];
             let mut od = vec![0.0f64; dim];
             step_vm_into(
-                &prog, &mut ws, &g, &x, &m, &v, &pg, &px, t_val, lr, &mut ox, &mut om, &mut ov, &mut od,
-                use_simd,
+                &prog, &mut ws, &g, &x, &m, &v, &pg, &px, t_val, lr, &mut ox, &mut om, &mut ov,
+                &mut od, use_simd,
             )?;
             Ok::<_, amde_algir::AlgIRError>((ox, om, ov, od))
         });
-        res.map_err(|e| PyValueError::new_err(e.to_string()))
+        res.map_err(algir_err_to_py)
     })
 }
 
@@ -399,7 +497,11 @@ fn eval_task_suite_json(
         )?;
         let tasks: Vec<NativeTaskSpec> =
             serde_json::from_str(tasks_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        let out = py.detach(move || evaluate_program_suite(&prog, &tasks, &lrs, max_steps_override, use_simd));
+        let out = py
+            .detach(move || {
+                evaluate_program_suite(&prog, &tasks, &lrs, max_steps_override, use_simd)
+            })
+            .map_err(native_task_err_to_py)?;
         serde_json::to_string(&out).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
 }
@@ -408,7 +510,19 @@ fn eval_task_suite_json(
 #[allow(clippy::type_complexity)]
 fn eval_batch_rayon_json(
     py: Python<'_>,
-    programs: Vec<(Vec<u8>, usize, usize, usize, usize, usize, usize, bool, bool, bool, usize)>,
+    programs: Vec<(
+        Vec<u8>,
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+        bool,
+        bool,
+        bool,
+        usize,
+    )>,
     tasks_json: &str,
     lrs: Vec<f64>,
     max_steps_override: Option<usize>,
@@ -423,8 +537,17 @@ fn eval_batch_rayon_json(
         let tasks: Vec<NativeTaskSpec> =
             serde_json::from_str(tasks_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
         let res = py
-            .detach(move || evaluate_batch_rayon(&compiled, &tasks, &lrs, max_steps_override, workers, use_simd))
-            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+            .detach(move || {
+                evaluate_batch_rayon(
+                    &compiled,
+                    &tasks,
+                    &lrs,
+                    max_steps_override,
+                    workers,
+                    use_simd,
+                )
+            })
+            .map_err(algir_err_to_py)?;
         serde_json::to_string(&res).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
 }
@@ -455,7 +578,9 @@ fn rollout_single_task_json(
         )?;
         let task: NativeTaskSpec =
             serde_json::from_str(task_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        let out = py.detach(move || rollout_single_task(&prog, &task, lr, max_steps_override, use_simd));
+        let out = py
+            .detach(move || rollout_single_task(&prog, &task, lr, max_steps_override, use_simd))
+            .map_err(native_task_err_to_py)?;
         serde_json::to_string(&out).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
 }
@@ -514,7 +639,8 @@ fn egraph_canonicalize_program_json(
         let prog: AlgIRProgramJson =
             serde_json::from_str(prog_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
         let (canon, hash) = py.detach(move || canonicalize_program(&prog, max_iters, max_eclasses));
-        let canon_str = serde_json::to_string(&canon).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let canon_str =
+            serde_json::to_string(&canon).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         Ok((canon_str, hash))
     })
 }
@@ -573,7 +699,9 @@ fn algir_step_raw<'py>(
 )> {
     guard_panic(|| {
         if x_raw.is_empty() || x_raw.len() % 8 != 0 {
-            return Err(PyValueError::new_err("x_raw must be non-empty multiple of 8 bytes"));
+            return Err(PyValueError::new_err(
+                "x_raw must be non-empty multiple of 8 bytes",
+            ));
         }
         let dim = x_raw.len() / 8;
         let to_f64 = |b: &[u8]| -> PyResult<Vec<f64>> {
@@ -595,18 +723,18 @@ fn algir_step_raw<'py>(
         )?;
         let (ox, om, ov, od) = py
             .detach(move || {
-                let mut ws = VmWorkspace::new(dim, prog.n_regs);
+                let mut ws = VmWorkspace::try_new(dim, prog.n_regs).map_err(AlgIRError::Task)?;
                 let mut ox = vec![0.0f64; dim];
                 let mut om = vec![0.0f64; dim];
                 let mut ov = vec![0.0f64; dim];
                 let mut od = vec![0.0f64; dim];
                 step_vm_into(
-                    &prog, &mut ws, &g, &x, &m, &v, &pg, &px, t_val, lr, &mut ox, &mut om, &mut ov, &mut od,
-                    use_simd,
+                    &prog, &mut ws, &g, &x, &m, &v, &pg, &px, t_val, lr, &mut ox, &mut om, &mut ov,
+                    &mut od, use_simd,
                 )?;
                 Ok::<_, amde_algir::AlgIRError>((ox, om, ov, od))
             })
-            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            .map_err(algir_err_to_py)?;
         let to_bytes = |vec_val: Vec<f64>| -> Bound<'py, PyBytes> {
             let mut buf = Vec::with_capacity(vec_val.len() * 8);
             for val in vec_val {
@@ -803,8 +931,17 @@ fn eval_programs_json_batch(
         let tasks: Vec<NativeTaskSpec> =
             serde_json::from_str(tasks_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
         let res = py
-            .detach(move || evaluate_batch_rayon(&compiled, &tasks, &lrs, max_steps_override, workers, use_simd))
-            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+            .detach(move || {
+                evaluate_batch_rayon(
+                    &compiled,
+                    &tasks,
+                    &lrs,
+                    max_steps_override,
+                    workers,
+                    use_simd,
+                )
+            })
+            .map_err(algir_err_to_py)?;
         serde_json::to_string(&res).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
 }

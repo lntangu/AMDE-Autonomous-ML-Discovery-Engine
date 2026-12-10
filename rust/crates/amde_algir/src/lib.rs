@@ -55,9 +55,77 @@ pub const NUM_FIXED_REGS: usize = 10;
 pub const MAX_TOTAL_REGS: usize = 96;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NativeTaskError {
+    InvalidShape(String),
+    DimensionMismatch(String),
+    BufferLengthMismatch(String),
+    SizeOverflow(String),
+    UnsupportedLayout(String),
+    InternalInvariant(String),
+}
+
+impl std::fmt::Display for NativeTaskError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NativeTaskError::InvalidShape(s) => write!(f, "InvalidShape: {s}"),
+            NativeTaskError::DimensionMismatch(s) => write!(f, "DimensionMismatch: {s}"),
+            NativeTaskError::BufferLengthMismatch(s) => write!(f, "BufferLengthMismatch: {s}"),
+            NativeTaskError::SizeOverflow(s) => write!(f, "SizeOverflow: {s}"),
+            NativeTaskError::UnsupportedLayout(s) => write!(f, "UnsupportedLayout: {s}"),
+            NativeTaskError::InternalInvariant(s) => write!(f, "InternalInvariant: {s}"),
+        }
+    }
+}
+
+impl std::error::Error for NativeTaskError {}
+
+#[inline]
+fn checked_mul_usize(a: usize, b: usize, ctx: &str) -> Result<usize, NativeTaskError> {
+    a.checked_mul(b)
+        .ok_or_else(|| NativeTaskError::SizeOverflow(format!("{ctx}: {a} * {b} overflows usize")))
+}
+
+#[inline]
+fn checked_add_usize(a: usize, b: usize, ctx: &str) -> Result<usize, NativeTaskError> {
+    a.checked_add(b)
+        .ok_or_else(|| NativeTaskError::SizeOverflow(format!("{ctx}: {a} + {b} overflows usize")))
+}
+
+#[inline]
+fn checked_byte_len<T>(elems: usize, ctx: &str) -> Result<usize, NativeTaskError> {
+    let bytes = elems.checked_mul(std::mem::size_of::<T>()).ok_or_else(|| {
+        NativeTaskError::SizeOverflow(format!(
+            "{ctx}: element count {elems} byte size overflows usize"
+        ))
+    })?;
+    if bytes > isize::MAX as usize {
+        return Err(NativeTaskError::SizeOverflow(format!(
+            "{ctx}: byte size {bytes} exceeds allocation limit"
+        )));
+    }
+    Ok(bytes)
+}
+
+#[inline]
+fn require_exact_len(
+    actual: usize,
+    expected: usize,
+    field: &str,
+    task_id: &str,
+) -> Result<(), NativeTaskError> {
+    if actual != expected {
+        return Err(NativeTaskError::BufferLengthMismatch(format!(
+            "task {task_id:?} field `{field}` expected length {expected}, got {actual}"
+        )));
+    }
+    Ok(())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AlgIRError {
     InvalidBytecode(String),
     Divergence(String),
+    Task(NativeTaskError),
 }
 
 impl std::fmt::Display for AlgIRError {
@@ -65,11 +133,18 @@ impl std::fmt::Display for AlgIRError {
         match self {
             AlgIRError::InvalidBytecode(s) => write!(f, "InvalidBytecode: {s}"),
             AlgIRError::Divergence(s) => write!(f, "CandidateDivergence: {s}"),
+            AlgIRError::Task(e) => write!(f, "{e}"),
         }
     }
 }
 
 impl std::error::Error for AlgIRError {}
+
+impl From<NativeTaskError> for AlgIRError {
+    fn from(value: NativeTaskError) -> Self {
+        AlgIRError::Task(value)
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct AlgInstr {
@@ -159,7 +234,9 @@ fn op_str_to_code(op: &str) -> Result<u8, AlgIRError> {
         "min" => Ok(22),
         "clip_sym" => Ok(23),
         "lerp" => Ok(24),
-        other => Err(AlgIRError::InvalidBytecode(format!("Unsupported op: {other}"))),
+        other => Err(AlgIRError::InvalidBytecode(format!(
+            "Unsupported op: {other}"
+        ))),
     }
 }
 
@@ -192,7 +269,9 @@ fn compile_ir_node(
         let reg = *next_reg;
         *next_reg += 1;
         if *next_reg > MAX_TOTAL_REGS {
-            return Err(AlgIRError::InvalidBytecode(format!("n_regs exceeded {MAX_TOTAL_REGS}")));
+            return Err(AlgIRError::InvalidBytecode(format!(
+                "n_regs exceeded {MAX_TOTAL_REGS}"
+            )));
         }
         out.push(AlgInstr {
             op: 1,
@@ -214,17 +293,30 @@ fn compile_ir_node(
         arg_refs.push(compile_ir_node(arg, next_reg, out)?);
     }
     if arg_refs.is_empty() {
-        return Err(AlgIRError::InvalidBytecode(format!("Op {} missing args", node.op)));
+        return Err(AlgIRError::InvalidBytecode(format!(
+            "Op {} missing args",
+            node.op
+        )));
     }
     let reg = *next_reg;
     *next_reg += 1;
     if *next_reg > MAX_TOTAL_REGS {
-        return Err(AlgIRError::InvalidBytecode(format!("n_regs exceeded {MAX_TOTAL_REGS}")));
+        return Err(AlgIRError::InvalidBytecode(format!(
+            "n_regs exceeded {MAX_TOTAL_REGS}"
+        )));
     }
     let out_is_vec = node.ir_type == "vec";
     let (a_reg, a_is_vec) = arg_refs[0];
-    let (b_reg, b_is_vec) = if arg_refs.len() >= 2 { arg_refs[1] } else { (0, false) };
-    let c_reg = if arg_refs.len() >= 3 { arg_refs[2].0 } else { 0 };
+    let (b_reg, b_is_vec) = if arg_refs.len() >= 2 {
+        arg_refs[1]
+    } else {
+        (0, false)
+    };
+    let c_reg = if arg_refs.len() >= 3 {
+        arg_refs[2].0
+    } else {
+        0
+    };
     out.push(AlgInstr {
         op: op_code,
         out_is_vec,
@@ -284,7 +376,15 @@ impl CompiledProgram {
             )));
         }
         let total = code_bytes.len() / INSTR_BYTES;
-        if n_m + n_v + n_d != total {
+        let expected_total = n_m
+            .checked_add(n_v)
+            .and_then(|s| s.checked_add(n_d))
+            .ok_or_else(|| {
+                AlgIRError::Task(NativeTaskError::SizeOverflow(format!(
+                    "instruction counts {n_m}+{n_v}+{n_d} overflow usize"
+                )))
+            })?;
+        if expected_total != total {
             return Err(AlgIRError::InvalidBytecode(format!(
                 "instruction counts {n_m}+{n_v}+{n_d} != {total}"
             )));
@@ -314,7 +414,9 @@ impl CompiledProgram {
             let b_reg = if b_reg_i < 0 { 0 } else { b_reg_i as usize };
             let c_reg = if c_reg_i < 0 { 0 } else { c_reg_i as usize };
             if (op != 1 && a_reg >= n_regs) || b_reg >= n_regs || c_reg >= n_regs {
-                return Err(AlgIRError::InvalidBytecode("register index out of bounds".into()));
+                return Err(AlgIRError::InvalidBytecode(
+                    "register index out of bounds".into(),
+                ));
             }
             instrs.push(AlgInstr {
                 op,
@@ -329,7 +431,9 @@ impl CompiledProgram {
             });
         }
         if m_reg >= n_regs || v_reg >= n_regs || d_reg >= n_regs {
-            return Err(AlgIRError::InvalidBytecode("output register out of range".into()));
+            return Err(AlgIRError::InvalidBytecode(
+                "output register out of range".into(),
+            ));
         }
         Ok(Self {
             instrs,
@@ -352,7 +456,9 @@ fn check_val(v: f64) -> Result<f64, AlgIRError> {
     if v.is_finite() && v.abs() <= MAX_ABS_VALUE {
         Ok(v)
     } else {
-        Err(AlgIRError::Divergence("non-finite or overflowing value".into()))
+        Err(AlgIRError::Divergence(
+            "non-finite or overflowing value".into(),
+        ))
     }
 }
 
@@ -360,7 +466,9 @@ fn check_val(v: f64) -> Result<f64, AlgIRError> {
 fn check_slice(xs: &[f64]) -> Result<(), AlgIRError> {
     for &v in xs {
         if !v.is_finite() || v.abs() > MAX_ABS_VALUE {
-            return Err(AlgIRError::Divergence("non-finite or overflowing vector element".into()));
+            return Err(AlgIRError::Divergence(
+                "non-finite or overflowing vector element".into(),
+            ));
         }
     }
     Ok(())
@@ -374,6 +482,31 @@ pub struct VmWorkspace {
 }
 
 impl VmWorkspace {
+    pub fn try_new(dim: usize, n_regs: usize) -> Result<Self, NativeTaskError> {
+        let n_scratch = n_regs.saturating_sub(NUM_FIXED_REGS);
+        let needed = checked_mul_usize(n_scratch, dim, "VmWorkspace::try_new")?;
+        checked_byte_len::<f64>(needed, "VmWorkspace::try_new")?;
+        Ok(Self {
+            scalars: [0.0; MAX_TOTAL_REGS],
+            scratch: vec![0.0; needed],
+            dim,
+        })
+    }
+
+    pub fn try_ensure(&mut self, dim: usize, n_regs: usize) -> Result<(), NativeTaskError> {
+        let needed = checked_mul_usize(
+            n_regs.saturating_sub(NUM_FIXED_REGS),
+            dim,
+            "VmWorkspace::try_ensure",
+        )?;
+        checked_byte_len::<f64>(needed, "VmWorkspace::try_ensure")?;
+        self.dim = dim;
+        if self.scratch.len() < needed {
+            self.scratch.resize(needed, 0.0);
+        }
+        Ok(())
+    }
+
     pub fn new(dim: usize, n_regs: usize) -> Self {
         let n_scratch = n_regs.saturating_sub(NUM_FIXED_REGS);
         Self {
@@ -468,8 +601,7 @@ pub fn active_simd_isa() -> SimdIsa {
         if std::arch::is_x86_feature_detected!("avx512f") {
             return SimdIsa::Avx512f;
         }
-        if std::arch::is_x86_feature_detected!("avx2")
-            && std::arch::is_x86_feature_detected!("fma")
+        if std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("fma")
         {
             return SimdIsa::Avx2Fma;
         }
@@ -480,8 +612,7 @@ pub fn active_simd_isa() -> SimdIsa {
     }
     #[cfg(target_arch = "x86")]
     {
-        if std::arch::is_x86_feature_detected!("avx2")
-            && std::arch::is_x86_feature_detected!("fma")
+        if std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("fma")
         {
             return SimdIsa::Avx2Fma;
         }
@@ -1197,7 +1328,9 @@ pub fn run_adam_partition_f32(
 ) -> Result<(), AlgIRError> {
     let n = out.len();
     if x_init.len() != n || g_in.len() != n {
-        return Err(AlgIRError::InvalidBytecode("mismatched f32 partition lengths".into()));
+        return Err(AlgIRError::InvalidBytecode(
+            "mismatched f32 partition lengths".into(),
+        ));
     }
     if n == 0 {
         return Ok(());
@@ -1473,9 +1606,15 @@ fn exec_slice(
                             eval_unary_vec(ins.op, &left[a_off..a_off + dim], &mut right[..dim])?;
                         } else if out_off < a_off {
                             let (left, right) = scratch.split_at_mut(a_off);
-                            eval_unary_vec(ins.op, &right[..dim], &mut left[out_off..out_off + dim])?;
+                            eval_unary_vec(
+                                ins.op,
+                                &right[..dim],
+                                &mut left[out_off..out_off + dim],
+                            )?;
                         } else {
-                            return Err(AlgIRError::InvalidBytecode("aliasing unary output".into()));
+                            return Err(AlgIRError::InvalidBytecode(
+                                "aliasing unary output".into(),
+                            ));
                         }
                     }
                 }
@@ -1518,12 +1657,21 @@ fn exec_slice(
                     scalars[ins.out_reg] = check_val(r)?;
                 } else {
                     let out_off = (ins.out_reg - NUM_FIXED_REGS) * dim;
-                    if simd && ins.a_is_vec && ins.b_is_vec && ins.a_reg != ins.out_reg && ins.b_reg != ins.out_reg {
+                    if simd
+                        && ins.a_is_vec
+                        && ins.b_is_vec
+                        && ins.a_reg != ins.out_reg
+                        && ins.b_reg != ins.out_reg
+                    {
                         // Fast path: vector-vector binary op with SIMD when neither input aliases output.
                         let (a_ptr, b_ptr, out_ptr) = {
                             let a_sl = read_vec_reg(ins.a_reg, dim, g, x, m, v, pg, px, scratch);
                             let b_sl = read_vec_reg(ins.b_reg, dim, g, x, m, v, pg, px, scratch);
-                            (a_sl.as_ptr(), b_sl.as_ptr(), scratch[out_off..out_off + dim].as_mut_ptr())
+                            (
+                                a_sl.as_ptr(),
+                                b_sl.as_ptr(),
+                                scratch[out_off..out_off + dim].as_mut_ptr(),
+                            )
                         };
                         let ok = unsafe {
                             let a_sl = std::slice::from_raw_parts(a_ptr, dim);
@@ -1532,7 +1680,9 @@ fn exec_slice(
                             dispatch_bin_vv(ins.op, a_sl, b_sl, out_sl, isa)
                         };
                         if !ok {
-                            return Err(AlgIRError::Divergence("overflow or non-finite in bin_vv".into()));
+                            return Err(AlgIRError::Divergence(
+                                "overflow or non-finite in bin_vv".into(),
+                            ));
                         }
                     } else {
                         for i in 0..dim {
@@ -1553,7 +1703,11 @@ fn exec_slice(
                 }
                 continue;
             }
-            other => return Err(AlgIRError::InvalidBytecode(format!("unsupported opcode {other}"))),
+            other => {
+                return Err(AlgIRError::InvalidBytecode(format!(
+                    "unsupported opcode {other}"
+                )))
+            }
         }
     }
     Ok(())
@@ -1607,7 +1761,13 @@ fn eval_unary_vec(op: u8, u: &[f64], out: &mut [f64]) -> Result<(), AlgIRError> 
                 if !uv.is_finite() {
                     return Err(AlgIRError::Divergence("sign".into()));
                 }
-                *o = if uv > 0.0 { 1.0 } else if uv < 0.0 { -1.0 } else { 0.0 };
+                *o = if uv > 0.0 {
+                    1.0
+                } else if uv < 0.0 {
+                    -1.0
+                } else {
+                    0.0
+                };
             }
         }
         5 => {
@@ -1709,7 +1869,21 @@ pub fn step_vm_into(
         SimdIsa::Scalar
     };
     step_vm_into_isa(
-        prog, ws, g, x, m, v, pg, px, t_val, lr, out_x, out_m, out_v, out_d, Some(isa),
+        prog,
+        ws,
+        g,
+        x,
+        m,
+        v,
+        pg,
+        px,
+        t_val,
+        lr,
+        out_x,
+        out_m,
+        out_v,
+        out_d,
+        Some(isa),
     )
 }
 
@@ -1743,11 +1917,13 @@ pub fn step_vm_into_isa(
         || out_v.len() != dim
         || out_d.len() != dim
     {
-        return Err(AlgIRError::InvalidBytecode("mismatched vector lengths".into()));
+        return Err(AlgIRError::InvalidBytecode(
+            "mismatched vector lengths".into(),
+        ));
     }
     check_slice(g)?;
     check_slice(x)?;
-    ws.ensure(dim, prog.n_regs);
+    ws.try_ensure(dim, prog.n_regs).map_err(AlgIRError::Task)?;
 
     let requested = forced_isa.unwrap_or_else(active_simd_isa);
     let isa = if is_simd_isa_supported(requested) {
@@ -1763,7 +1939,10 @@ pub fn step_vm_into_isa(
     let (sum_gg, sum_xx): (f64, f64) = if simd {
         (dispatch_sum_sq(g, eff_isa), dispatch_sum_sq(x, eff_isa))
     } else {
-        (g.iter().map(|z| z * z).sum::<f64>(), x.iter().map(|z| z * z).sum::<f64>())
+        (
+            g.iter().map(|z| z * z).sum::<f64>(),
+            x.iter().map(|z| z * z).sum::<f64>(),
+        )
     };
     ws.scalars[REG_T] = t_val;
     ws.scalars[REG_LR] = lr;
@@ -1999,7 +2178,8 @@ impl NativeTaskSpec {
         }
     }
 
-    pub fn dim(&self) -> usize {
+    pub fn checked_dim(&self) -> Result<usize, NativeTaskError> {
+        let tid = self.task_id();
         match self {
             NativeTaskSpec::Quadratic { dim, .. }
             | NativeTaskSpec::Rosenbrock { dim, .. }
@@ -2007,14 +2187,297 @@ impl NativeTaskSpec {
             | NativeTaskSpec::AnisoQuartic { dim, .. }
             | NativeTaskSpec::SaddleChain { dim, .. }
             | NativeTaskSpec::ShiftedGriewank { dim, .. }
-            | NativeTaskSpec::HuberSparse { dim, .. } => *dim,
-            NativeTaskSpec::BinaryLogReg { dim_w, .. } => *dim_w + 1,
-            NativeTaskSpec::Softmax4Class { dim_in, n_cls, .. } => dim_in * n_cls + n_cls,
-            NativeTaskSpec::MatrixFactorization { m_rows, rank, .. } => 2 * m_rows * rank,
-            NativeTaskSpec::SklearnMlp2Layer { d_in, hidden, n_out, .. } => {
-                d_in * hidden + hidden + hidden * n_out + n_out
+            | NativeTaskSpec::HuberSparse { dim, .. } => {
+                if *dim == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires dim > 0, got 0"
+                    )));
+                }
+                Ok(*dim)
+            }
+            NativeTaskSpec::BinaryLogReg { dim_w, .. } => {
+                if *dim_w == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires dim_w > 0, got 0"
+                    )));
+                }
+                checked_add_usize(*dim_w, 1, "BinaryLogReg dim_w + 1")
+            }
+            NativeTaskSpec::Softmax4Class { dim_in, n_cls, .. } => {
+                if *dim_in == 0 || *n_cls == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires dim_in > 0 and n_cls > 0, got dim_in={dim_in}, n_cls={n_cls}"
+                    )));
+                }
+                let w_len = checked_mul_usize(*dim_in, *n_cls, "Softmax4Class dim_in * n_cls")?;
+                checked_add_usize(w_len, *n_cls, "Softmax4Class dim_in * n_cls + n_cls")
+            }
+            NativeTaskSpec::MatrixFactorization { m_rows, rank, .. } => {
+                if *m_rows == 0 || *rank == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires m_rows > 0 and rank > 0, got m_rows={m_rows}, rank={rank}"
+                    )));
+                }
+                let half = checked_mul_usize(*m_rows, *rank, "MatrixFactorization m_rows * rank")?;
+                checked_mul_usize(2, half, "MatrixFactorization 2 * m_rows * rank")
+            }
+            NativeTaskSpec::SklearnMlp2Layer {
+                d_in,
+                hidden,
+                n_out,
+                ..
+            } => {
+                if *d_in == 0 || *hidden == 0 || *n_out == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires d_in > 0, hidden > 0, and n_out > 0, got d_in={d_in}, hidden={hidden}, n_out={n_out}"
+                    )));
+                }
+                let l1 = checked_mul_usize(*d_in, *hidden, "SklearnMlp2Layer d_in * hidden")?;
+                let l1b = checked_add_usize(l1, *hidden, "SklearnMlp2Layer d_in*hidden + hidden")?;
+                let l2 = checked_mul_usize(*hidden, *n_out, "SklearnMlp2Layer hidden * n_out")?;
+                let l2b = checked_add_usize(l1b, l2, "SklearnMlp2Layer + hidden*n_out")?;
+                checked_add_usize(l2b, *n_out, "SklearnMlp2Layer + n_out")
             }
         }
+    }
+
+    pub fn validate(&self) -> Result<usize, NativeTaskError> {
+        let tid = self.task_id();
+        let dim = self.checked_dim()?;
+        checked_byte_len::<f64>(dim, "task dim")?;
+
+        match self {
+            NativeTaskSpec::Quadratic {
+                dim: d,
+                steps,
+                init_x,
+                hess_row_major,
+                x_star,
+                drift_rate,
+                noise_flat,
+                ..
+            } => {
+                if !drift_rate.is_finite() {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} drift_rate must be finite"
+                    )));
+                }
+                let hess_len = checked_mul_usize(*d, *d, "Quadratic hess_row_major")?;
+                checked_byte_len::<f64>(hess_len, "Quadratic hess_row_major")?;
+                require_exact_len(init_x.len(), *d, "init_x", tid)?;
+                require_exact_len(hess_row_major.len(), hess_len, "hess_row_major", tid)?;
+                require_exact_len(x_star.len(), *d, "x_star", tid)?;
+                if !noise_flat.is_empty() {
+                    let s_p1 = checked_add_usize(*steps, 1, "Quadratic steps + 1")?;
+                    let expected_noise = checked_mul_usize(s_p1, *d, "Quadratic noise_flat")?;
+                    checked_byte_len::<f64>(expected_noise, "Quadratic noise_flat")?;
+                    require_exact_len(noise_flat.len(), expected_noise, "noise_flat", tid)?;
+                }
+            }
+            NativeTaskSpec::Rosenbrock { dim: d, init_x, .. }
+            | NativeTaskSpec::SaddleChain { dim: d, init_x, .. } => {
+                require_exact_len(init_x.len(), *d, "init_x", tid)?;
+            }
+            NativeTaskSpec::Rastrigin {
+                dim: d,
+                init_x,
+                shift,
+                ..
+            } => {
+                require_exact_len(init_x.len(), *d, "init_x", tid)?;
+                require_exact_len(shift.len(), *d, "shift", tid)?;
+            }
+            NativeTaskSpec::AnisoQuartic {
+                dim: d,
+                init_x,
+                scales,
+                x_star,
+                ..
+            } => {
+                require_exact_len(init_x.len(), *d, "init_x", tid)?;
+                require_exact_len(scales.len(), *d, "scales", tid)?;
+                require_exact_len(x_star.len(), *d, "x_star", tid)?;
+            }
+            NativeTaskSpec::ShiftedGriewank {
+                dim: d,
+                init_x,
+                shift,
+                inv_sqrt,
+                ..
+            } => {
+                require_exact_len(init_x.len(), *d, "init_x", tid)?;
+                require_exact_len(shift.len(), *d, "shift", tid)?;
+                require_exact_len(inv_sqrt.len(), *d, "inv_sqrt", tid)?;
+            }
+            NativeTaskSpec::BinaryLogReg {
+                n_samples,
+                dim_w,
+                init_x,
+                x_mat,
+                y_vec,
+                ..
+            } => {
+                if *n_samples == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires n_samples > 0"
+                    )));
+                }
+                let x_len = checked_mul_usize(*n_samples, *dim_w, "BinaryLogReg x_mat")?;
+                checked_byte_len::<f64>(x_len, "BinaryLogReg x_mat")?;
+                checked_byte_len::<f64>(*n_samples, "BinaryLogReg y_vec")?;
+                require_exact_len(init_x.len(), dim, "init_x", tid)?;
+                require_exact_len(x_mat.len(), x_len, "x_mat", tid)?;
+                require_exact_len(y_vec.len(), *n_samples, "y_vec", tid)?;
+            }
+            NativeTaskSpec::HuberSparse {
+                n_samples,
+                dim: d,
+                init_x,
+                x_mat,
+                y_vec,
+                delta,
+                ..
+            } => {
+                if *n_samples == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires n_samples > 0"
+                    )));
+                }
+                if !delta.is_finite() || *delta <= 0.0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires finite delta > 0, got {delta}"
+                    )));
+                }
+                let x_len = checked_mul_usize(*n_samples, *d, "HuberSparse x_mat")?;
+                checked_byte_len::<f64>(x_len, "HuberSparse x_mat")?;
+                checked_byte_len::<f64>(*n_samples, "HuberSparse y_vec")?;
+                require_exact_len(init_x.len(), *d, "init_x", tid)?;
+                require_exact_len(x_mat.len(), x_len, "x_mat", tid)?;
+                require_exact_len(y_vec.len(), *n_samples, "y_vec", tid)?;
+            }
+            NativeTaskSpec::Softmax4Class {
+                n_samples,
+                dim_in,
+                n_cls,
+                init_x,
+                x_mat,
+                y_idx,
+                ..
+            } => {
+                if *n_samples == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires n_samples > 0"
+                    )));
+                }
+                if *n_cls > 16 {
+                    return Err(NativeTaskError::UnsupportedLayout(format!(
+                        "task {tid:?} n_cls={n_cls} exceeds fixed stack capacity 16"
+                    )));
+                }
+                let x_len = checked_mul_usize(*n_samples, *dim_in, "Softmax4Class x_mat")?;
+                checked_byte_len::<f64>(x_len, "Softmax4Class x_mat")?;
+                checked_byte_len::<usize>(*n_samples, "Softmax4Class y_idx")?;
+                require_exact_len(init_x.len(), dim, "init_x", tid)?;
+                require_exact_len(x_mat.len(), x_len, "x_mat", tid)?;
+                require_exact_len(y_idx.len(), *n_samples, "y_idx", tid)?;
+                for (row_i, &yi) in y_idx.iter().enumerate() {
+                    if yi >= *n_cls {
+                        return Err(NativeTaskError::DimensionMismatch(format!(
+                            "task {tid:?} y_idx[{row_i}]={yi} out of range 0..{n_cls}"
+                        )));
+                    }
+                }
+            }
+            NativeTaskSpec::MatrixFactorization {
+                m_rows,
+                init_x,
+                m_target,
+                ..
+            } => {
+                let target_len =
+                    checked_mul_usize(*m_rows, *m_rows, "MatrixFactorization m_target")?;
+                checked_byte_len::<f64>(target_len, "MatrixFactorization m_target")?;
+                require_exact_len(init_x.len(), dim, "init_x", tid)?;
+                require_exact_len(m_target.len(), target_len, "m_target", tid)?;
+            }
+            NativeTaskSpec::SklearnMlp2Layer {
+                d_in,
+                n_out,
+                is_reg,
+                batch_size,
+                n_train,
+                n_test,
+                steps,
+                init_x,
+                x_train,
+                y_train_reg,
+                y_train_cls,
+                x_test,
+                y_test_reg,
+                y_test_cls,
+                batch_indices,
+                ..
+            } => {
+                if *batch_size == 0 || *n_train == 0 || *n_test == 0 {
+                    return Err(NativeTaskError::InvalidShape(format!(
+                        "task {tid:?} requires batch_size > 0, n_train > 0, and n_test > 0"
+                    )));
+                }
+                if *is_reg && *n_out != 1 {
+                    return Err(NativeTaskError::UnsupportedLayout(format!(
+                        "task {tid:?} regression requires n_out == 1, got {n_out}"
+                    )));
+                }
+                let x_tr_len = checked_mul_usize(*n_train, *d_in, "SklearnMlp2Layer x_train")?;
+                let x_te_len = checked_mul_usize(*n_test, *d_in, "SklearnMlp2Layer x_test")?;
+                let s_p1 = checked_add_usize(*steps, 1, "SklearnMlp2Layer steps + 1")?;
+                let need_batch =
+                    checked_mul_usize(s_p1, *batch_size, "SklearnMlp2Layer batch_indices")?;
+                checked_byte_len::<f64>(x_tr_len, "SklearnMlp2Layer x_train")?;
+                checked_byte_len::<f64>(x_te_len, "SklearnMlp2Layer x_test")?;
+                checked_byte_len::<usize>(need_batch, "SklearnMlp2Layer batch_indices")?;
+
+                require_exact_len(init_x.len(), dim, "init_x", tid)?;
+                require_exact_len(x_train.len(), x_tr_len, "x_train", tid)?;
+                require_exact_len(x_test.len(), x_te_len, "x_test", tid)?;
+                require_exact_len(batch_indices.len(), need_batch, "batch_indices", tid)?;
+                if *is_reg {
+                    require_exact_len(y_train_reg.len(), *n_train, "y_train_reg", tid)?;
+                    require_exact_len(y_test_reg.len(), *n_test, "y_test_reg", tid)?;
+                } else {
+                    require_exact_len(y_train_cls.len(), *n_train, "y_train_cls", tid)?;
+                    require_exact_len(y_test_cls.len(), *n_test, "y_test_cls", tid)?;
+                    if *n_out > 1 {
+                        for (i, &yc) in y_train_cls.iter().enumerate() {
+                            if yc < 0 || (yc as usize) >= *n_out {
+                                return Err(NativeTaskError::DimensionMismatch(format!(
+                                    "task {tid:?} y_train_cls[{i}]={yc} out of range 0..{n_out}"
+                                )));
+                            }
+                        }
+                        for (i, &yc) in y_test_cls.iter().enumerate() {
+                            if yc < 0 || (yc as usize) >= *n_out {
+                                return Err(NativeTaskError::DimensionMismatch(format!(
+                                    "task {tid:?} y_test_cls[{i}]={yc} out of range 0..{n_out}"
+                                )));
+                            }
+                        }
+                    }
+                }
+                for (i, &row_idx) in batch_indices.iter().enumerate() {
+                    if row_idx >= *n_train {
+                        return Err(NativeTaskError::DimensionMismatch(format!(
+                            "task {tid:?} batch_indices[{i}]={row_idx} >= n_train={n_train}"
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(dim)
+    }
+
+    pub fn dim(&self) -> usize {
+        self.checked_dim().unwrap_or(0)
     }
 
     pub fn steps(&self) -> usize {
@@ -2050,7 +2513,38 @@ impl NativeTaskSpec {
     }
 }
 
-fn task_loss_and_grad(task: &NativeTaskSpec, x: &[f64], step: usize, grad: &mut [f64]) -> f64 {
+pub fn eval_task_loss_and_grad(
+    task: &NativeTaskSpec,
+    x: &[f64],
+    step: usize,
+    grad: &mut [f64],
+) -> Result<f64, NativeTaskError> {
+    let dim = task.validate()?;
+    if x.len() != dim || grad.len() != dim {
+        return Err(NativeTaskError::DimensionMismatch(format!(
+            "task {:?} expected vector length {dim}, got x={} grad={}",
+            task.task_id(),
+            x.len(),
+            grad.len()
+        )));
+    }
+    if step > task.steps() {
+        return Err(NativeTaskError::DimensionMismatch(format!(
+            "task {:?} step {step} exceeds configured steps {}",
+            task.task_id(),
+            task.steps()
+        )));
+    }
+    Ok(task_loss_and_grad_validated(task, x, step, grad))
+}
+
+#[inline]
+fn task_loss_and_grad_validated(
+    task: &NativeTaskSpec,
+    x: &[f64],
+    step: usize,
+    grad: &mut [f64],
+) -> f64 {
     match task {
         NativeTaskSpec::Quadratic {
             dim,
@@ -2118,7 +2612,12 @@ fn task_loss_and_grad(task: &NativeTaskSpec, x: &[f64], step: usize, grad: &mut 
             }
             acc / d
         }
-        NativeTaskSpec::AnisoQuartic { dim, scales, x_star, .. } => {
+        NativeTaskSpec::AnisoQuartic {
+            dim,
+            scales,
+            x_star,
+            ..
+        } => {
             let d = *dim as f64;
             let mut s2 = 0.0;
             let mut s4 = 0.0;
@@ -2151,7 +2650,12 @@ fn task_loss_and_grad(task: &NativeTaskSpec, x: &[f64], step: usize, grad: &mut 
             let loss = (s_loss / pairs) + 0.65;
             loss.max(1e-6)
         }
-        NativeTaskSpec::ShiftedGriewank { dim, shift, inv_sqrt, .. } => {
+        NativeTaskSpec::ShiftedGriewank {
+            dim,
+            shift,
+            inv_sqrt,
+            ..
+        } => {
             let d = *dim;
             let mut z = vec![0.0f64; d];
             let mut cos_vec = vec![0.0f64; d];
@@ -2244,8 +2748,13 @@ fn task_loss_and_grad(task: &NativeTaskSpec, x: &[f64], step: usize, grad: &mut 
                     resid / n as f64
                 } else {
                     loss_acc += del * (ar - 0.5 * del);
-                    (del * if resid > 0.0 { 1.0 } else if resid < 0.0 { -1.0 } else { 0.0 })
-                        / n as f64
+                    (del * if resid > 0.0 {
+                        1.0
+                    } else if resid < 0.0 {
+                        -1.0
+                    } else {
+                        0.0
+                    }) / n as f64
                 };
                 for j in 0..d {
                     grad[j] += row[j] * dr;
@@ -2575,8 +3084,32 @@ pub fn rollout_single_task(
     lr: f64,
     max_steps_override: Option<usize>,
     use_simd: bool,
-) -> SingleTaskOutcome {
-    let dim = task.dim();
+) -> Result<SingleTaskOutcome, NativeTaskError> {
+    task.validate()?;
+    if !lr.is_finite() {
+        return Err(NativeTaskError::InvalidShape(format!(
+            "task {:?} lr must be finite, got {lr}",
+            task.task_id()
+        )));
+    }
+    rollout_single_task_validated(prog, task, lr, max_steps_override, use_simd)
+}
+
+fn rollout_single_task_validated(
+    prog: &CompiledProgram,
+    task: &NativeTaskSpec,
+    lr: f64,
+    max_steps_override: Option<usize>,
+    use_simd: bool,
+) -> Result<SingleTaskOutcome, NativeTaskError> {
+    let dim = task.checked_dim()?;
+    if task.init_x().len() != dim {
+        return Err(NativeTaskError::InternalInvariant(format!(
+            "validated task {:?} init_x len {} != dim {dim}",
+            task.task_id(),
+            task.init_x().len()
+        )));
+    }
     let total_steps = max_steps_override.map_or(task.steps(), |s| s.min(task.steps()));
     let mut x = task.init_x().to_vec();
     let mut m = vec![0.0f64; dim];
@@ -2589,17 +3122,17 @@ pub fn rollout_single_task(
     let mut nm = vec![0.0f64; dim];
     let mut nv = vec![0.0f64; dim];
     let mut delta = vec![0.0f64; dim];
-    let mut ws = VmWorkspace::new(dim, prog.n_regs);
+    let mut ws = VmWorkspace::try_new(dim, prog.n_regs)?;
 
-    let init_loss = task_loss_and_grad(task, &x, 0, &mut g);
+    let init_loss = task_loss_and_grad_validated(task, &x, 0, &mut g);
     if !init_loss.is_finite() || g.iter().any(|z| !z.is_finite()) {
-        return SingleTaskOutcome {
+        return Ok(SingleTaskOutcome {
             score: 0.0,
             final_loss: f64::INFINITY,
             init_loss,
             diverged: true,
             test_metric: None,
-        };
+        });
     }
 
     let mut losses = Vec::with_capacity(total_steps + 1);
@@ -2610,13 +3143,13 @@ pub fn rollout_single_task(
         use_simd,
     );
     if step0.is_err() {
-        return SingleTaskOutcome {
+        return Ok(SingleTaskOutcome {
             score: 0.0,
             final_loss: f64::INFINITY,
             init_loss,
             diverged: true,
             test_metric: None,
-        };
+        });
     }
     pg.copy_from_slice(&g);
     px.copy_from_slice(&x);
@@ -2626,15 +3159,15 @@ pub fn rollout_single_task(
 
     let blowup_limit = 100.0f64.max(init_loss * 50.0 + 25.0);
     for step_idx in 1..total_steps {
-        let loss_val = task_loss_and_grad(task, &x, step_idx, &mut g);
+        let loss_val = task_loss_and_grad_validated(task, &x, step_idx, &mut g);
         if !loss_val.is_finite() || g.iter().any(|z| !z.is_finite()) || loss_val > blowup_limit {
-            return SingleTaskOutcome {
+            return Ok(SingleTaskOutcome {
                 score: 0.0,
                 final_loss: f64::INFINITY,
                 init_loss,
                 diverged: true,
                 test_metric: None,
-            };
+            });
         }
         losses.push(loss_val);
         let st_res = step_vm_into(
@@ -2655,13 +3188,13 @@ pub fn rollout_single_task(
             use_simd,
         );
         if st_res.is_err() {
-            return SingleTaskOutcome {
+            return Ok(SingleTaskOutcome {
                 score: 0.0,
                 final_loss: f64::INFINITY,
                 init_loss,
                 diverged: true,
                 test_metric: None,
-            };
+            });
         }
         pg.copy_from_slice(&g);
         px.copy_from_slice(&x);
@@ -2670,15 +3203,15 @@ pub fn rollout_single_task(
         v.copy_from_slice(&nv);
     }
 
-    let final_l = task_loss_and_grad(task, &x, total_steps, &mut g);
+    let final_l = task_loss_and_grad_validated(task, &x, total_steps, &mut g);
     if !final_l.is_finite() {
-        return SingleTaskOutcome {
+        return Ok(SingleTaskOutcome {
             score: 0.0,
             final_loss: f64::INFINITY,
             init_loss,
             diverged: true,
             test_metric: None,
-        };
+        });
     }
     losses.push(final_l);
 
@@ -2686,13 +3219,13 @@ pub fn rollout_single_task(
     let tail = &losses[tail_start..];
     let final_loss = tail.iter().sum::<f64>() / tail.len() as f64;
     if final_loss > init_loss * 2.0 + 1.0 {
-        return SingleTaskOutcome {
+        return Ok(SingleTaskOutcome {
             score: 0.0,
             final_loss,
             init_loss,
             diverged: true,
             test_metric: None,
-        };
+        });
     }
 
     let eps = 1e-6;
@@ -2703,13 +3236,13 @@ pub fn rollout_single_task(
     let (score, test_metric) = match eval_task_test_metric(task, &x) {
         Some(tm) => {
             if !tm.is_finite() {
-                return SingleTaskOutcome {
+                return Ok(SingleTaskOutcome {
                     score: 0.0,
                     final_loss,
                     init_loss,
                     diverged: true,
                     test_metric: None,
-                };
+                });
             }
             let s = 0.5 * loss_progress + 0.5 * tm.clamp(0.0, 1.0);
             (s, Some((tm * 1e6).round() / 1e6))
@@ -2717,13 +3250,13 @@ pub fn rollout_single_task(
         None => (loss_progress, None),
     };
 
-    SingleTaskOutcome {
+    Ok(SingleTaskOutcome {
         score: (score * 1e6).round() / 1e6,
         final_loss: (final_loss * 1e6).round() / 1e6,
         init_loss: (init_loss * 1e6).round() / 1e6,
         diverged: false,
         test_metric,
-    }
+    })
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2741,7 +3274,27 @@ pub fn evaluate_program_suite(
     lrs: &[f64],
     max_steps_override: Option<usize>,
     use_simd: bool,
-) -> TaskSuiteEvalOutcome {
+) -> Result<TaskSuiteEvalOutcome, NativeTaskError> {
+    for task in tasks {
+        task.validate()?;
+    }
+    for &lr in lrs {
+        if !lr.is_finite() {
+            return Err(NativeTaskError::InvalidShape(format!(
+                "suite lr must be finite, got {lr}"
+            )));
+        }
+    }
+    evaluate_program_suite_validated(prog, tasks, lrs, max_steps_override, use_simd)
+}
+
+fn evaluate_program_suite_validated(
+    prog: &CompiledProgram,
+    tasks: &[NativeTaskSpec],
+    lrs: &[f64],
+    max_steps_override: Option<usize>,
+    use_simd: bool,
+) -> Result<TaskSuiteEvalOutcome, NativeTaskError> {
     let mut best_fitness = -1.0f64;
     let mut best_lr = *lrs.first().unwrap_or(&0.03);
     let mut best_details: Vec<(String, SingleTaskOutcome)> = Vec::new();
@@ -2753,7 +3306,7 @@ pub fn evaluate_program_suite(
         let mut score_sum = 0.0;
         let mut div_count = 0usize;
         for task in tasks {
-            let out = rollout_single_task(prog, task, lr, max_steps_override, use_simd);
+            let out = rollout_single_task_validated(prog, task, lr, max_steps_override, use_simd)?;
             score_sum += out.score;
             if out.diverged {
                 div_count += 1;
@@ -2775,13 +3328,13 @@ pub fn evaluate_program_suite(
         }
     }
 
-    TaskSuiteEvalOutcome {
+    Ok(TaskSuiteEvalOutcome {
         fitness: ((best_fitness.max(0.0)) * 1e6).round() / 1e6,
         best_lr,
         diverged_all: !any_non_div,
         per_task: best_details,
         per_lr_scores,
-    }
+    })
 }
 
 pub fn evaluate_batch_rayon(
@@ -2792,13 +3345,28 @@ pub fn evaluate_batch_rayon(
     workers: usize,
     use_simd: bool,
 ) -> Result<Vec<TaskSuiteEvalOutcome>, AlgIRError> {
-    let pool = get_or_create_rayon_pool(workers)?;
-    Ok(pool.install(|| {
+    for task in tasks {
+        task.validate()?;
+    }
+    for &lr in lrs {
+        if !lr.is_finite() {
+            return Err(AlgIRError::Task(NativeTaskError::InvalidShape(format!(
+                "suite lr must be finite, got {lr}"
+            ))));
+        }
+    }
+    let pool = get_or_create_rayon_pool(workers)
+        .map_err(|e| AlgIRError::Task(NativeTaskError::InternalInvariant(format!("{e}"))))?;
+    let outcomes: Vec<Result<TaskSuiteEvalOutcome, NativeTaskError>> = pool.install(|| {
         progs
             .par_iter()
-            .map(|p| evaluate_program_suite(p, tasks, lrs, max_steps_override, use_simd))
+            .map(|p| evaluate_program_suite_validated(p, tasks, lrs, max_steps_override, use_simd))
             .collect()
-    }))
+    });
+    outcomes
+        .into_iter()
+        .collect::<Result<Vec<_>, NativeTaskError>>()
+        .map_err(AlgIRError::Task)
 }
 
 // ---------------------------------------------------------------------------
@@ -2888,7 +3456,29 @@ pub fn behavioral_probe_native(
     check_scale_invariance: bool,
 ) -> NativeProbeResult {
     let dim = init_x.len();
-    let mut ws = VmWorkspace::new(dim, prog.n_regs);
+    if dim == 0 || sym_grad.len() != dim {
+        return NativeProbeResult::invalid(
+            "InvalidProbeShape: empty init_x or mismatched sym_grad",
+        );
+    }
+    for (label, grads) in [
+        ("small", small_grads),
+        ("aniso", aniso_grads),
+        ("osc", osc_grads),
+    ] {
+        for g in grads {
+            if g.len() != dim {
+                return NativeProbeResult::invalid(format!(
+                    "InvalidProbeShape: trajectory {label} grad len {} != dim {dim}",
+                    g.len()
+                ));
+            }
+        }
+    }
+    let mut ws = match VmWorkspace::try_new(dim, prog.n_regs) {
+        Ok(w) => w,
+        Err(e) => return NativeProbeResult::invalid(format!("{e}")),
+    };
     let mut signatures: Vec<String> = Vec::with_capacity(15);
     let mut deltas_small: Vec<Vec<f64>> = Vec::with_capacity(small_grads.len());
     let mut deltas_large: Vec<Vec<f64>> = Vec::with_capacity(aniso_grads.len());
@@ -2941,11 +3531,21 @@ pub fn behavioral_probe_native(
             let mags_str = delta
                 .iter()
                 .map(|&d| {
-                    let s = if d > 0.0 { 1.0 } else if d < 0.0 { -1.0 } else { 0.0 };
+                    let s = if d > 0.0 {
+                        1.0
+                    } else if d < 0.0 {
+                        -1.0
+                    } else {
+                        0.0
+                    };
                     let raw = s * d.abs().ln_1p();
                     let r = (raw * 1000.0).round_ties_even() / 1000.0;
                     if r == 0.0 {
-                        if r.is_sign_negative() { "-0.0".to_string() } else { "0.0".to_string() }
+                        if r.is_sign_negative() {
+                            "-0.0".to_string()
+                        } else {
+                            "0.0".to_string()
+                        }
                     } else {
                         let txt = format!("{r}");
                         if txt.contains('.') || txt.contains('e') || txt.contains('E') {
@@ -2965,10 +3565,15 @@ pub fn behavioral_probe_native(
                 deltas_large.push(delta.clone());
             }
 
-            let mut uniq: Vec<i64> = delta.iter().map(|d| (d.abs() * 1000.0).round() as i64).collect();
+            let mut uniq: Vec<i64> = delta
+                .iter()
+                .map(|d| (d.abs() * 1000.0).round() as i64)
+                .collect();
             uniq.sort_unstable();
             uniq.dedup();
-            let sign_dom = 1.0 - (((uniq.len().saturating_sub(1)) as f64) / dim.saturating_sub(1).max(1) as f64).min(1.0);
+            let sign_dom = 1.0
+                - (((uniq.len().saturating_sub(1)) as f64) / dim.saturating_sub(1).max(1) as f64)
+                    .min(1.0);
             sign_match_scores.push(sign_dom);
 
             let m_norm = (m.iter().map(|z| z * z).sum::<f64>() / dim as f64).sqrt();
@@ -2994,21 +3599,8 @@ pub fn behavioral_probe_native(
     // Origin zero-grad stationarity check
     let zeros = vec![0.0f64; dim];
     if step_vm_into(
-        prog,
-        &mut ws,
-        &zeros,
-        &zeros,
-        &zeros,
-        &zeros,
-        &zeros,
-        &zeros,
-        1.0,
-        0.03,
-        &mut nx,
-        &mut nm,
-        &mut nv,
-        &mut delta,
-        false,
+        prog, &mut ws, &zeros, &zeros, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut nx, &mut nm,
+        &mut nv, &mut delta, false,
     )
     .is_err()
     {
@@ -3027,14 +3619,22 @@ pub fn behavioral_probe_native(
         let mut v = zeros.clone();
         let mut pg = zeros.clone();
         let mut px = zeros.clone();
-        step_vm_into(prog, &mut ws, sym_grad, &x, &m, &v, &pg, &px, 1.0, 0.03, &mut nx, &mut nm, &mut nv, &mut delta, false).ok()?;
+        step_vm_into(
+            prog, &mut ws, sym_grad, &x, &m, &v, &pg, &px, 1.0, 0.03, &mut nx, &mut nm, &mut nv,
+            &mut delta, false,
+        )
+        .ok()?;
         let dp1 = delta.clone();
         pg.copy_from_slice(sym_grad);
         px.copy_from_slice(&x);
         x.copy_from_slice(&nx);
         m.copy_from_slice(&nm);
         v.copy_from_slice(&nv);
-        step_vm_into(prog, &mut ws, sym_grad, &x, &m, &v, &pg, &px, 2.0, 0.03, &mut nx, &mut nm, &mut nv, &mut delta, false).ok()?;
+        step_vm_into(
+            prog, &mut ws, sym_grad, &x, &m, &v, &pg, &px, 2.0, 0.03, &mut nx, &mut nm, &mut nv,
+            &mut delta, false,
+        )
+        .ok()?;
         let dp_sum: Vec<f64> = dp1.iter().zip(delta.iter()).map(|(a, b)| a + b).collect();
 
         let mut x2 = zeros.clone();
@@ -3042,14 +3642,22 @@ pub fn behavioral_probe_native(
         let mut v2 = zeros.clone();
         let mut pg2 = zeros.clone();
         let mut px2 = zeros.clone();
-        step_vm_into(prog, &mut ws, &neg_sym, &x2, &m2, &v2, &pg2, &px2, 1.0, 0.03, &mut nx, &mut nm, &mut nv, &mut delta, false).ok()?;
+        step_vm_into(
+            prog, &mut ws, &neg_sym, &x2, &m2, &v2, &pg2, &px2, 1.0, 0.03, &mut nx, &mut nm,
+            &mut nv, &mut delta, false,
+        )
+        .ok()?;
         let dn1 = delta.clone();
         pg2.copy_from_slice(&neg_sym);
         px2.copy_from_slice(&x2);
         x2.copy_from_slice(&nx);
         m2.copy_from_slice(&nm);
         v2.copy_from_slice(&nv);
-        step_vm_into(prog, &mut ws, &neg_sym, &x2, &m2, &v2, &pg2, &px2, 2.0, 0.03, &mut nx, &mut nm, &mut nv, &mut delta, false).ok()?;
+        step_vm_into(
+            prog, &mut ws, &neg_sym, &x2, &m2, &v2, &pg2, &px2, 2.0, 0.03, &mut nx, &mut nm,
+            &mut nv, &mut delta, false,
+        )
+        .ok()?;
         let dn_sum: Vec<f64> = dn1.iter().zip(delta.iter()).map(|(a, b)| a + b).collect();
 
         let norm_g = sym_grad.iter().map(|z| z * z).sum::<f64>().sqrt();
@@ -3057,7 +3665,10 @@ pub fn behavioral_probe_native(
         let norm_n = dn_sum.iter().map(|z| z * z).sum::<f64>().sqrt();
         let dot_p: f64 = dp_sum.iter().zip(sym_grad.iter()).map(|(a, b)| a * b).sum();
         let dot_n: f64 = dn_sum.iter().zip(neg_sym.iter()).map(|(a, b)| a * b).sum();
-        Some((dot_p / (norm_p * norm_g + 1e-12), dot_n / (norm_n * norm_g + 1e-12)))
+        Some((
+            dot_p / (norm_p * norm_g + 1e-12),
+            dot_n / (norm_n * norm_g + 1e-12),
+        ))
     })();
 
     match align_ok {
@@ -3077,21 +3688,8 @@ pub fn behavioral_probe_native(
         let mut pgh = zeros.clone();
         let mut pxh = xh.clone();
         let ok_scale = step_vm_into(
-            prog,
-            &mut ws,
-            &high_g,
-            &xh,
-            &mh,
-            &vh,
-            &pgh,
-            &pxh,
-            1.0,
-            0.1,
-            &mut nx,
-            &mut nm,
-            &mut nv,
-            &mut delta,
-            false,
+            prog, &mut ws, &high_g, &xh, &mh, &vh, &pgh, &pxh, 1.0, 0.1, &mut nx, &mut nm, &mut nv,
+            &mut delta, false,
         );
         match ok_scale {
             Err(_) => {
@@ -3209,7 +3807,8 @@ pub fn behavioral_probe_native(
         .collect::<String>();
 
     let complexity_norm = (((total_nodes as f64) - 3.0) / 45.0).clamp(0.0, 1.0);
-    let sign_dominance = sign_match_scores.iter().sum::<f64>() / sign_match_scores.len().max(1) as f64;
+    let sign_dominance =
+        sign_match_scores.iter().sum::<f64>() / sign_match_scores.len().max(1) as f64;
     let ratio = mean_large / (mean_small + 1e-8);
     let scale_adaptivity = 1.0 - ((1.0 + ratio.min(200.0)).ln() / 201.0f64.ln()).min(1.0);
     let memory_persistence = m_ratios.iter().sum::<f64>() / m_ratios.len().max(1) as f64;
@@ -3235,7 +3834,17 @@ pub fn behavioral_probe_native(
 mod tests {
     use super::*;
 
-    fn pack_instr(op: u8, out_v: bool, a_v: bool, b_v: bool, out_r: i32, a_r: i32, b_r: i32, c_r: i32, imm: f64) -> [u8; 32] {
+    fn pack_instr(
+        op: u8,
+        out_v: bool,
+        a_v: bool,
+        b_v: bool,
+        out_r: i32,
+        a_r: i32,
+        b_r: i32,
+        c_r: i32,
+        imm: f64,
+    ) -> [u8; 32] {
         let mut buf = [0u8; 32];
         buf[0] = op;
         buf[1] = out_v as u8;
@@ -3254,12 +3863,31 @@ mod tests {
         // delta = div_pos(g, rms_norm(g))
         let mut bytes = Vec::new();
         bytes.extend_from_slice(&pack_instr(1, false, false, false, 10, -1, -1, -1, 0.0)); // v = 0
-        bytes.extend_from_slice(&pack_instr(13, false, true, false, 11, REG_G as i32, -1, -1, 0.0)); // rms_norm(g)
-        bytes.extend_from_slice(&pack_instr(20, true, true, false, 12, REG_G as i32, 11, -1, 0.0)); // div_pos(g, r11)
-        let prog = CompiledProgram::from_code_bytes(
-            &bytes, 0, 1, 2, REG_G, 10, 12, true, false, true, 13,
-        )
-        .unwrap();
+        bytes.extend_from_slice(&pack_instr(
+            13,
+            false,
+            true,
+            false,
+            11,
+            REG_G as i32,
+            -1,
+            -1,
+            0.0,
+        )); // rms_norm(g)
+        bytes.extend_from_slice(&pack_instr(
+            20,
+            true,
+            true,
+            false,
+            12,
+            REG_G as i32,
+            11,
+            -1,
+            0.0,
+        )); // div_pos(g, r11)
+        let prog =
+            CompiledProgram::from_code_bytes(&bytes, 0, 1, 2, REG_G, 10, 12, true, false, true, 13)
+                .unwrap();
 
         let dim = 64;
         let g: Vec<f64> = (0..dim).map(|i| ((i as f64) - 31.5) * 0.1).collect();
@@ -3268,11 +3896,21 @@ mod tests {
 
         let mut ws1 = VmWorkspace::new(dim, prog.n_regs);
         let mut ws2 = VmWorkspace::new(dim, prog.n_regs);
-        let (mut ox1, mut om1, mut ov1, mut od1) = (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
-        let (mut ox2, mut om2, mut ov2, mut od2) = (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
+        let (mut ox1, mut om1, mut ov1, mut od1) =
+            (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
+        let (mut ox2, mut om2, mut ov2, mut od2) =
+            (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
 
-        step_vm_into(&prog, &mut ws1, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox1, &mut om1, &mut ov1, &mut od1, false).unwrap();
-        step_vm_into(&prog, &mut ws2, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox2, &mut om2, &mut ov2, &mut od2, true).unwrap();
+        step_vm_into(
+            &prog, &mut ws1, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox1, &mut om1,
+            &mut ov1, &mut od1, false,
+        )
+        .unwrap();
+        step_vm_into(
+            &prog, &mut ws2, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox2, &mut om2,
+            &mut ov2, &mut od2, true,
+        )
+        .unwrap();
 
         for i in 0..dim {
             assert!((ox1[i] - ox2[i]).abs() < 1e-12);
@@ -3295,7 +3933,11 @@ mod tests {
         let mut om = [0.0; 4];
         let mut ov = [0.0; 4];
         let mut od = [0.0; 4];
-        assert!(step_vm_into(&prog, &mut ws, &g, &x, &x, &x, &x, &x, 1.0, 0.1, &mut out, &mut om, &mut ov, &mut od, false).is_err());
+        assert!(step_vm_into(
+            &prog, &mut ws, &g, &x, &x, &x, &x, &x, 1.0, 0.1, &mut out, &mut om, &mut ov, &mut od,
+            false
+        )
+        .is_err());
     }
 
     #[test]
@@ -3317,12 +3959,31 @@ mod tests {
 
         let mut bytes = Vec::new();
         bytes.extend_from_slice(&pack_instr(1, false, false, false, 10, -1, -1, -1, 0.0));
-        bytes.extend_from_slice(&pack_instr(13, false, true, false, 11, REG_G as i32, -1, -1, 0.0));
-        bytes.extend_from_slice(&pack_instr(20, true, true, false, 12, REG_G as i32, 11, -1, 0.0));
-        let prog_bc = CompiledProgram::from_code_bytes(
-            &bytes, 0, 1, 2, REG_G, 10, 12, true, false, true, 13,
-        )
-        .unwrap();
+        bytes.extend_from_slice(&pack_instr(
+            13,
+            false,
+            true,
+            false,
+            11,
+            REG_G as i32,
+            -1,
+            -1,
+            0.0,
+        ));
+        bytes.extend_from_slice(&pack_instr(
+            20,
+            true,
+            true,
+            false,
+            12,
+            REG_G as i32,
+            11,
+            -1,
+            0.0,
+        ));
+        let prog_bc =
+            CompiledProgram::from_code_bytes(&bytes, 0, 1, 2, REG_G, 10, 12, true, false, true, 13)
+                .unwrap();
 
         let dim = 32;
         let g: Vec<f64> = (0..dim).map(|i| ((i as f64) - 15.5) * 0.2).collect();
@@ -3330,10 +3991,20 @@ mod tests {
         let zeros = vec![0.0; dim];
         let mut ws1 = VmWorkspace::new(dim, prog_ir.n_regs);
         let mut ws2 = VmWorkspace::new(dim, prog_bc.n_regs);
-        let (mut ox1, mut om1, mut ov1, mut od1) = (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
-        let (mut ox2, mut om2, mut ov2, mut od2) = (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
-        step_vm_into(&prog_ir, &mut ws1, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox1, &mut om1, &mut ov1, &mut od1, true).unwrap();
-        step_vm_into(&prog_bc, &mut ws2, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox2, &mut om2, &mut ov2, &mut od2, true).unwrap();
+        let (mut ox1, mut om1, mut ov1, mut od1) =
+            (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
+        let (mut ox2, mut om2, mut ov2, mut od2) =
+            (zeros.clone(), zeros.clone(), zeros.clone(), zeros.clone());
+        step_vm_into(
+            &prog_ir, &mut ws1, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox1,
+            &mut om1, &mut ov1, &mut od1, true,
+        )
+        .unwrap();
+        step_vm_into(
+            &prog_bc, &mut ws2, &g, &x, &zeros, &zeros, &zeros, &zeros, 1.0, 0.03, &mut ox2,
+            &mut om2, &mut ov2, &mut od2, true,
+        )
+        .unwrap();
         for i in 0..dim {
             assert!((ox1[i] - ox2[i]).abs() < 1e-15);
             assert!((od1[i] - od2[i]).abs() < 1e-15);
@@ -3363,7 +4034,9 @@ mod tests {
         if is_simd_isa_supported(SimdIsa::Neon) {
             isas.push(SimdIsa::Neon);
         }
-        for dim in [1usize, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 1025] {
+        for dim in [
+            1usize, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 1025,
+        ] {
             // Unaligned sub-slices (offset +1 element = +8 bytes; forces unaligned pointer loads)
             let g_raw: Vec<f64> = (0..dim + 2).map(|i| ((i as f64) - 5.25) * 0.13).collect();
             let x_raw: Vec<f64> = (0..dim + 2).map(|i| ((i as f64) + 1.1) * 0.07).collect();
@@ -3373,18 +4046,74 @@ mod tests {
             let zeros = &z[1..1 + dim];
 
             let mut ws_ref = VmWorkspace::new(dim, prog.n_regs);
-            let (mut ox_ref, mut om_ref, mut ov_ref, mut od_ref) = (vec![0.0; dim], vec![0.0; dim], vec![0.0; dim], vec![0.0; dim]);
-            step_vm_into_isa(&prog, &mut ws_ref, g, x, zeros, zeros, zeros, zeros, 2.0, 0.05, &mut ox_ref, &mut om_ref, &mut ov_ref, &mut od_ref, Some(SimdIsa::Scalar)).unwrap();
+            let (mut ox_ref, mut om_ref, mut ov_ref, mut od_ref) = (
+                vec![0.0; dim],
+                vec![0.0; dim],
+                vec![0.0; dim],
+                vec![0.0; dim],
+            );
+            step_vm_into_isa(
+                &prog,
+                &mut ws_ref,
+                g,
+                x,
+                zeros,
+                zeros,
+                zeros,
+                zeros,
+                2.0,
+                0.05,
+                &mut ox_ref,
+                &mut om_ref,
+                &mut ov_ref,
+                &mut od_ref,
+                Some(SimdIsa::Scalar),
+            )
+            .unwrap();
 
             for &isa in &isas {
                 let mut ws = VmWorkspace::new(dim, prog.n_regs);
-                let (mut ox, mut om, mut ov, mut od) = (vec![0.0; dim], vec![0.0; dim], vec![0.0; dim], vec![0.0; dim]);
-                step_vm_into_isa(&prog, &mut ws, g, x, zeros, zeros, zeros, zeros, 2.0, 0.05, &mut ox, &mut om, &mut ov, &mut od, Some(isa)).unwrap();
+                let (mut ox, mut om, mut ov, mut od) = (
+                    vec![0.0; dim],
+                    vec![0.0; dim],
+                    vec![0.0; dim],
+                    vec![0.0; dim],
+                );
+                step_vm_into_isa(
+                    &prog,
+                    &mut ws,
+                    g,
+                    x,
+                    zeros,
+                    zeros,
+                    zeros,
+                    zeros,
+                    2.0,
+                    0.05,
+                    &mut ox,
+                    &mut om,
+                    &mut ov,
+                    &mut od,
+                    Some(isa),
+                )
+                .unwrap();
                 for i in 0..dim {
-                    assert!((ox[i] - ox_ref[i]).abs() < 1e-12, "dim={dim} isa={isa:?} idx={i}");
-                    assert!((om[i] - om_ref[i]).abs() < 1e-12, "dim={dim} isa={isa:?} idx={i}");
-                    assert!((ov[i] - ov_ref[i]).abs() < 1e-12, "dim={dim} isa={isa:?} idx={i}");
-                    assert!((od[i] - od_ref[i]).abs() < 1e-12, "dim={dim} isa={isa:?} idx={i}");
+                    assert!(
+                        (ox[i] - ox_ref[i]).abs() < 1e-12,
+                        "dim={dim} isa={isa:?} idx={i}"
+                    );
+                    assert!(
+                        (om[i] - om_ref[i]).abs() < 1e-12,
+                        "dim={dim} isa={isa:?} idx={i}"
+                    );
+                    assert!(
+                        (ov[i] - ov_ref[i]).abs() < 1e-12,
+                        "dim={dim} isa={isa:?} idx={i}"
+                    );
+                    assert!(
+                        (od[i] - od_ref[i]).abs() < 1e-12,
+                        "dim={dim} isa={isa:?} idx={i}"
+                    );
                 }
             }
         }
@@ -3395,7 +4124,11 @@ mod tests {
         let mut em: [f64; 0] = [];
         let mut ev: [f64; 0] = [];
         let mut ed: [f64; 0] = [];
-        assert!(step_vm_into(&prog, &mut ws0, &empty, &empty, &empty, &empty, &empty, &empty, 1.0, 0.1, &mut eout, &mut em, &mut ev, &mut ed, true).is_err());
+        assert!(step_vm_into(
+            &prog, &mut ws0, &empty, &empty, &empty, &empty, &empty, &empty, 1.0, 0.1, &mut eout,
+            &mut em, &mut ev, &mut ed, true
+        )
+        .is_err());
     }
 
     #[test]
@@ -3404,11 +4137,414 @@ mod tests {
         let x_init: Vec<f32> = (0..n).map(|i| ((i % 251) as f32 - 125.0) * 0.01).collect();
         let g_in: Vec<f32> = (0..n).map(|i| ((i % 193) as f32 - 96.0) * 0.02).collect();
         let mut out_par = vec![0.0f32; n];
-        run_adam_partition_f32(&x_init, &g_in, 20, 0.03, 0.9, 0.999, 1e-8, &mut out_par, 2).unwrap();
+        run_adam_partition_f32(&x_init, &g_in, 20, 0.03, 0.9, 0.999, 1e-8, &mut out_par, 2)
+            .unwrap();
         let mut out_seq = vec![0.0f32; n];
-        run_adam_partition_f32(&x_init, &g_in, 20, 0.03, 0.9, 0.999, 1e-8, &mut out_seq, 1).unwrap();
+        run_adam_partition_f32(&x_init, &g_in, 20, 0.03, 0.9, 0.999, 1e-8, &mut out_seq, 1)
+            .unwrap();
         for i in 0..n {
             assert!((out_par[i] - out_seq[i]).abs() < 1e-6, "idx={i}");
         }
+    }
+
+    fn make_sgd_program() -> CompiledProgram {
+        let ir_json = r#"{
+            "name": "test_sgd_valid",
+            "m_expr": {"op": "var", "type": "vec", "name": "g"},
+            "v_expr": {"op": "const", "type": "scalar", "value": 0.0},
+            "delta_expr": {"op": "var", "type": "vec", "name": "g"}
+        }"#;
+        let spec: IrProgramSpec = serde_json::from_str(ir_json).unwrap();
+        CompiledProgram::from_ir_program(&spec).unwrap()
+    }
+
+    #[test]
+    fn native_task_validation_rejects_malformed_and_overflow_inputs() {
+        let prog = make_sgd_program();
+
+        // 1. Short / empty slices
+        let short_quad = NativeTaskSpec::Quadratic {
+            task_id: "q_short".into(),
+            dim: 4,
+            steps: 5,
+            init_x: vec![0.1; 4],
+            hess_row_major: vec![1.0; 15],
+            x_star: vec![0.0; 4],
+            drift_rate: 0.0,
+            noise_flat: vec![],
+        };
+        assert!(matches!(
+            short_quad.validate(),
+            Err(NativeTaskError::BufferLengthMismatch(_))
+        ));
+        assert!(matches!(
+            rollout_single_task(&prog, &short_quad, 0.01, None, true),
+            Err(NativeTaskError::BufferLengthMismatch(_))
+        ));
+
+        let empty_quad = NativeTaskSpec::Quadratic {
+            task_id: "q_empty".into(),
+            dim: 4,
+            steps: 2,
+            init_x: vec![],
+            hess_row_major: vec![1.0; 16],
+            x_star: vec![0.0; 4],
+            drift_rate: 0.0,
+            noise_flat: vec![],
+        };
+        assert!(matches!(
+            empty_quad.validate(),
+            Err(NativeTaskError::BufferLengthMismatch(_))
+        ));
+
+        // Short noise_flat
+        let short_noise = NativeTaskSpec::Quadratic {
+            task_id: "q_noise".into(),
+            dim: 2,
+            steps: 3,
+            init_x: vec![0.1; 2],
+            hess_row_major: vec![1.0, 0.0, 0.0, 1.0],
+            x_star: vec![0.0; 2],
+            drift_rate: 0.0,
+            noise_flat: vec![0.0; 7],
+        };
+        assert!(matches!(
+            short_noise.validate(),
+            Err(NativeTaskError::BufferLengthMismatch(_))
+        ));
+
+        // 2. Zero and invalid dimensions
+        let zero_dim = NativeTaskSpec::Rosenbrock {
+            task_id: "r_zero".into(),
+            dim: 0,
+            steps: 2,
+            init_x: vec![],
+        };
+        assert!(matches!(
+            zero_dim.validate(),
+            Err(NativeTaskError::InvalidShape(_))
+        ));
+
+        let bad_delta = NativeTaskSpec::HuberSparse {
+            task_id: "h_delta".into(),
+            n_samples: 2,
+            dim: 2,
+            steps: 2,
+            init_x: vec![0.0; 2],
+            x_mat: vec![1.0; 4],
+            y_vec: vec![0.0; 2],
+            delta: -1.0,
+        };
+        assert!(matches!(
+            bad_delta.validate(),
+            Err(NativeTaskError::InvalidShape(_))
+        ));
+
+        let nan_lr = NativeTaskSpec::Rosenbrock {
+            task_id: "r_ok".into(),
+            dim: 2,
+            steps: 2,
+            init_x: vec![0.5, -0.5],
+        };
+        assert!(matches!(
+            rollout_single_task(&prog, &nan_lr, f64::NAN, None, false),
+            Err(NativeTaskError::InvalidShape(_))
+        ));
+
+        // 3. Overflowing shape products & VmWorkspace overflow
+        let ov_quad = NativeTaskSpec::Quadratic {
+            task_id: "q_ov".into(),
+            dim: usize::MAX,
+            steps: 1,
+            init_x: vec![],
+            hess_row_major: vec![],
+            x_star: vec![],
+            drift_rate: 0.0,
+            noise_flat: vec![],
+        };
+        assert!(matches!(
+            ov_quad.validate(),
+            Err(NativeTaskError::SizeOverflow(_))
+        ));
+
+        let ov_mf = NativeTaskSpec::MatrixFactorization {
+            task_id: "mf_ov".into(),
+            m_rows: usize::MAX / 2,
+            rank: 4,
+            steps: 1,
+            init_x: vec![],
+            m_target: vec![],
+        };
+        assert!(matches!(
+            ov_mf.validate(),
+            Err(NativeTaskError::SizeOverflow(_))
+        ));
+
+        let ov_mlp = NativeTaskSpec::SklearnMlp2Layer {
+            task_id: "mlp_ov".into(),
+            d_in: usize::MAX / 2,
+            hidden: 4,
+            n_out: 2,
+            is_reg: false,
+            batch_size: 1,
+            n_train: 1,
+            n_test: 1,
+            steps: 1,
+            init_x: vec![],
+            x_train: vec![],
+            y_train_reg: vec![],
+            y_train_cls: vec![],
+            x_test: vec![],
+            y_test_reg: vec![],
+            y_test_cls: vec![],
+            batch_indices: vec![],
+        };
+        assert!(matches!(
+            ov_mlp.validate(),
+            Err(NativeTaskError::SizeOverflow(_))
+        ));
+        assert!(matches!(
+            VmWorkspace::try_new(usize::MAX, 20),
+            Err(NativeTaskError::SizeOverflow(_))
+        ));
+
+        // 4. Unsupported valid layouts
+        let big_cls = NativeTaskSpec::Softmax4Class {
+            task_id: "sm_17".into(),
+            n_samples: 1,
+            dim_in: 2,
+            n_cls: 17,
+            steps: 1,
+            init_x: vec![0.0; 51],
+            x_mat: vec![0.0; 2],
+            y_idx: vec![0],
+        };
+        assert!(matches!(
+            big_cls.validate(),
+            Err(NativeTaskError::UnsupportedLayout(_))
+        ));
+
+        let reg_multi_out = NativeTaskSpec::SklearnMlp2Layer {
+            task_id: "mlp_reg2".into(),
+            d_in: 2,
+            hidden: 2,
+            n_out: 2,
+            is_reg: true,
+            batch_size: 1,
+            n_train: 1,
+            n_test: 1,
+            steps: 1,
+            init_x: vec![0.0; 12],
+            x_train: vec![0.0; 2],
+            y_train_reg: vec![0.0; 1],
+            y_train_cls: vec![],
+            x_test: vec![0.0; 2],
+            y_test_reg: vec![0.0; 1],
+            y_test_cls: vec![],
+            batch_indices: vec![0, 0],
+        };
+        assert!(matches!(
+            reg_multi_out.validate(),
+            Err(NativeTaskError::UnsupportedLayout(_))
+        ));
+
+        // 5. Dimension mismatches & out-of-range indices
+        let bad_y_idx = NativeTaskSpec::Softmax4Class {
+            task_id: "sm_idx".into(),
+            n_samples: 1,
+            dim_in: 2,
+            n_cls: 4,
+            steps: 1,
+            init_x: vec![0.0; 12],
+            x_mat: vec![0.1, 0.2],
+            y_idx: vec![4],
+        };
+        assert!(matches!(
+            bad_y_idx.validate(),
+            Err(NativeTaskError::DimensionMismatch(_))
+        ));
+
+        let bad_batch_idx = NativeTaskSpec::SklearnMlp2Layer {
+            task_id: "mlp_bidx".into(),
+            d_in: 2,
+            hidden: 2,
+            n_out: 1,
+            is_reg: false,
+            batch_size: 1,
+            n_train: 2,
+            n_test: 1,
+            steps: 1,
+            init_x: vec![0.0; 9],
+            x_train: vec![0.0; 4],
+            y_train_reg: vec![],
+            y_train_cls: vec![0, 1],
+            x_test: vec![0.0; 2],
+            y_test_reg: vec![],
+            y_test_cls: vec![0],
+            batch_indices: vec![0, 2],
+        };
+        assert!(matches!(
+            bad_batch_idx.validate(),
+            Err(NativeTaskError::DimensionMismatch(_))
+        ));
+
+        // eval_task_loss_and_grad mismatched slice lengths
+        let ok_task = NativeTaskSpec::Rosenbrock {
+            task_id: "rb_ok".into(),
+            dim: 3,
+            steps: 2,
+            init_x: vec![0.5, -0.5, 0.25],
+        };
+        let mut short_grad = vec![0.0; 2];
+        assert!(matches!(
+            eval_task_loss_and_grad(&ok_task, &[0.1, 0.2, 0.3], 0, &mut short_grad),
+            Err(NativeTaskError::DimensionMismatch(_))
+        ));
+
+        // Behavioral probe mismatched slices must fail closed without panicking
+        let bad_probe = behavioral_probe_native(&prog, 3, &[], &[], &[], &[], &[], true);
+        assert!(!bad_probe.valid);
+        let mismatch_probe = behavioral_probe_native(
+            &prog,
+            3,
+            &[0.1, 0.2],
+            &[vec![0.1]],
+            &[],
+            &[],
+            &[0.1, 0.2],
+            true,
+        );
+        assert!(!mismatch_probe.valid);
+    }
+
+    #[test]
+    fn native_task_all_variants_valid_scalar_and_simd_parity() {
+        let prog = make_sgd_program();
+        let tasks = vec![
+            NativeTaskSpec::Quadratic {
+                task_id: "t_quad".into(),
+                dim: 8,
+                steps: 4,
+                init_x: vec![1.0; 8],
+                hess_row_major: (0..64)
+                    .map(|k| if k / 8 == k % 8 { 2.0 } else { 0.0 })
+                    .collect(),
+                x_star: vec![0.0; 8],
+                drift_rate: 0.01,
+                noise_flat: vec![0.01; 5 * 8],
+            },
+            NativeTaskSpec::Rosenbrock {
+                task_id: "t_rb".into(),
+                dim: 8,
+                steps: 4,
+                init_x: vec![-0.5; 8],
+            },
+            NativeTaskSpec::Rastrigin {
+                task_id: "t_rast".into(),
+                dim: 8,
+                steps: 4,
+                init_x: vec![0.4; 8],
+                shift: vec![0.1; 8],
+            },
+            NativeTaskSpec::AnisoQuartic {
+                task_id: "t_aq".into(),
+                dim: 8,
+                steps: 4,
+                init_x: vec![0.6; 8],
+                scales: (1..=8).map(|i| i as f64).collect(),
+                x_star: vec![0.0; 8],
+            },
+            NativeTaskSpec::SaddleChain {
+                task_id: "t_sc".into(),
+                dim: 8,
+                steps: 4,
+                init_x: vec![0.3; 8],
+            },
+            NativeTaskSpec::ShiftedGriewank {
+                task_id: "t_sg".into(),
+                dim: 8,
+                steps: 4,
+                init_x: vec![0.5; 8],
+                shift: vec![0.1; 8],
+                inv_sqrt: (1..=8).map(|i| 1.0 / (i as f64).sqrt()).collect(),
+            },
+            NativeTaskSpec::BinaryLogReg {
+                task_id: "t_blr".into(),
+                n_samples: 4,
+                dim_w: 8,
+                steps: 4,
+                init_x: vec![0.1; 9],
+                x_mat: vec![0.25; 4 * 8],
+                y_vec: vec![0.0, 1.0, 0.0, 1.0],
+            },
+            NativeTaskSpec::HuberSparse {
+                task_id: "t_hs".into(),
+                n_samples: 4,
+                dim: 8,
+                steps: 4,
+                init_x: vec![0.2; 8],
+                x_mat: vec![0.3; 4 * 8],
+                y_vec: vec![1.0; 4],
+                delta: 1.0,
+            },
+            NativeTaskSpec::Softmax4Class {
+                task_id: "t_sm".into(),
+                n_samples: 4,
+                dim_in: 4,
+                n_cls: 4,
+                steps: 4,
+                init_x: vec![0.05; 20],
+                x_mat: vec![0.2; 16],
+                y_idx: vec![0, 1, 2, 3],
+            },
+            NativeTaskSpec::MatrixFactorization {
+                task_id: "t_mf".into(),
+                m_rows: 4,
+                rank: 2,
+                steps: 4,
+                init_x: vec![0.2; 16],
+                m_target: vec![0.1; 16],
+            },
+            NativeTaskSpec::SklearnMlp2Layer {
+                task_id: "t_mlp".into(),
+                d_in: 4,
+                hidden: 3,
+                n_out: 3,
+                is_reg: false,
+                batch_size: 2,
+                n_train: 4,
+                n_test: 2,
+                steps: 3,
+                init_x: vec![0.05; 4 * 3 + 3 + 3 * 3 + 3],
+                x_train: vec![0.1; 16],
+                y_train_reg: vec![],
+                y_train_cls: vec![0, 1, 2, 0],
+                x_test: vec![0.2; 8],
+                y_test_reg: vec![],
+                y_test_cls: vec![0, 1],
+                batch_indices: vec![0, 1, 2, 3, 0, 2, 1, 3],
+            },
+        ];
+
+        for task in &tasks {
+            let out_scalar = rollout_single_task(&prog, task, 0.01, None, false).unwrap();
+            let out_simd = rollout_single_task(&prog, task, 0.01, None, true).unwrap();
+            assert!(
+                (out_scalar.score - out_simd.score).abs() < 1e-12,
+                "score parity failed for {}",
+                task.task_id()
+            );
+            assert!(
+                (out_scalar.final_loss - out_simd.final_loss).abs() < 1e-12,
+                "loss parity failed for {}",
+                task.task_id()
+            );
+        }
+
+        let res_suite_scalar =
+            evaluate_program_suite(&prog, &tasks, &[0.005, 0.01], None, false).unwrap();
+        let res_suite_simd =
+            evaluate_program_suite(&prog, &tasks, &[0.005, 0.01], None, true).unwrap();
+        assert!((res_suite_scalar.fitness - res_suite_simd.fitness).abs() < 1e-12);
     }
 }

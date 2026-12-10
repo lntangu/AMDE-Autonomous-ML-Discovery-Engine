@@ -95,6 +95,7 @@ static int amde_exec_slice(
     const AlgInstr *instrs,
     int64_t count,
     int64_t dim,
+    int32_t n_regs,
     double **vec_regs,
     double *scalar_regs
 ) {
@@ -102,7 +103,10 @@ static int amde_exec_slice(
     int64_t i;
     for (k = 0; k < count; ++k) {
         const AlgInstr *in = &instrs[k];
-        if (in->out_reg < 0 || in->out_reg >= MAX_TOTAL_REGS) {
+        if (in->out_reg < 0 || in->out_reg >= n_regs || in->out_reg >= MAX_TOTAL_REGS) {
+            return -1;
+        }
+        if (in->out_is_vec && (in->out_reg < NUM_FIXED_REGS || !vec_regs[in->out_reg])) {
             return -1;
         }
         if (in->op == OP_CONST) {
@@ -111,12 +115,13 @@ static int amde_exec_slice(
             scalar_regs[in->out_reg] = v;
             continue;
         }
-        if (in->a_reg < 0 || in->a_reg >= MAX_TOTAL_REGS) {
+        if (in->a_reg < 0 || in->a_reg >= n_regs || in->a_reg >= MAX_TOTAL_REGS) {
             return -1;
         }
 
         if (in->op == OP_RMS_NORM) {
             const double *u = vec_regs[in->a_reg];
+            if (!u) return -1;
             double acc = 0.0;
             for (i = 0; i < dim; ++i) {
                 acc += u[i] * u[i];
@@ -128,6 +133,7 @@ static int amde_exec_slice(
         }
         if (in->op == OP_MEAN_ABS) {
             const double *u = vec_regs[in->a_reg];
+            if (!u) return -1;
             double acc = 0.0;
             for (i = 0; i < dim; ++i) {
                 acc += fabs(u[i]);
@@ -139,6 +145,7 @@ static int amde_exec_slice(
         }
         if (in->op == OP_MAX_ABS) {
             const double *u = vec_regs[in->a_reg];
+            if (!u) return -1;
             double mx = 0.0;
             for (i = 0; i < dim; ++i) {
                 double av = fabs(u[i]);
@@ -150,9 +157,10 @@ static int amde_exec_slice(
             continue;
         }
         if (in->op == OP_MEAN_DOT) {
-            if (in->b_reg < 0 || in->b_reg >= MAX_TOTAL_REGS) return -1;
+            if (in->b_reg < 0 || in->b_reg >= n_regs || in->b_reg >= MAX_TOTAL_REGS) return -1;
             const double *a = vec_regs[in->a_reg];
             const double *b = vec_regs[in->b_reg];
+            if (!a || !b) return -1;
             double acc = 0.0;
             for (i = 0; i < dim; ++i) {
                 acc += a[i] * b[i];
@@ -167,6 +175,7 @@ static int amde_exec_slice(
             if (in->out_is_vec) {
                 const double *u = vec_regs[in->a_reg];
                 double *out = vec_regs[in->out_reg];
+                if (!u || !out) return -1;
                 switch (in->op) {
                     case OP_NEG:
                         for (i = 0; i < dim; ++i) {
@@ -283,10 +292,10 @@ static int amde_exec_slice(
             continue;
         }
 
-        if (in->b_reg < 0 || in->b_reg >= MAX_TOTAL_REGS) return -1;
+        if (in->b_reg < 0 || in->b_reg >= n_regs || in->b_reg >= MAX_TOTAL_REGS) return -1;
 
         if (in->op == OP_LERP) {
-            if (in->c_reg < 0 || in->c_reg >= MAX_TOTAL_REGS) return -1;
+            if (in->c_reg < 0 || in->c_reg >= n_regs || in->c_reg >= MAX_TOTAL_REGS) return -1;
             double w_raw = scalar_regs[in->c_reg];
             if (!isfinite(w_raw)) return -2;
             double w = amde_clamp_scalar(w_raw, 0.0, 1.0);
@@ -300,9 +309,11 @@ static int amde_exec_slice(
             } else {
                 const double *ap = in->a_is_vec ? vec_regs[in->a_reg] : NULL;
                 const double *bp = in->b_is_vec ? vec_regs[in->b_reg] : NULL;
+                if ((in->a_is_vec && !ap) || (in->b_is_vec && !bp)) return -1;
                 double as = in->a_is_vec ? 0.0 : scalar_regs[in->a_reg];
                 double bs = in->b_is_vec ? 0.0 : scalar_regs[in->b_reg];
                 double *out = vec_regs[in->out_reg];
+                if (!out) return -1;
                 for (i = 0; i < dim; ++i) {
                     double av = ap ? ap[i] : as;
                     double bv = bp ? bp[i] : bs;
@@ -337,9 +348,11 @@ static int amde_exec_slice(
         } else {
             const double *ap = in->a_is_vec ? vec_regs[in->a_reg] : NULL;
             const double *bp = in->b_is_vec ? vec_regs[in->b_reg] : NULL;
+            if ((in->a_is_vec && !ap) || (in->b_is_vec && !bp)) return -1;
             double as = in->a_is_vec ? 0.0 : scalar_regs[in->a_reg];
             double bs = in->b_is_vec ? 0.0 : scalar_regs[in->b_reg];
             double *out = vec_regs[in->out_reg];
+            if (!out) return -1;
             switch (in->op) {
                 case OP_ADD:
                     for (i = 0; i < dim; ++i) {
@@ -408,16 +421,23 @@ static int amde_exec_slice(
     return 0;
 }
 
-static void amde_assign_output_reg(
+static int amde_assign_output_reg(
     int32_t reg_idx,
     int is_vec,
+    int32_t n_regs,
     int64_t dim,
     double *const *vec_regs,
     const double *scalar_regs,
     double *dst
 ) {
     int64_t i;
+    if (reg_idx < 0 || reg_idx >= n_regs || reg_idx >= MAX_TOTAL_REGS || !dst) {
+        return -1;
+    }
     if (is_vec) {
+        if (!vec_regs[reg_idx]) {
+            return -1;
+        }
         if (vec_regs[reg_idx] != dst) {
             memcpy(dst, vec_regs[reg_idx], (size_t)dim * sizeof(double));
         }
@@ -427,6 +447,7 @@ static void amde_assign_output_reg(
             dst[i] = v;
         }
     }
+    return 0;
 }
 
 AMDE_API int amde_algir_step(
@@ -458,8 +479,30 @@ AMDE_API int amde_algir_step(
     if (sizeof(AlgInstr) != 32 || dim <= 0 || n_regs < NUM_FIXED_REGS || n_regs > MAX_TOTAL_REGS) {
         return -1;
     }
+    if (n_m < 0 || n_v < 0 || n_d < 0) {
+        return -1;
+    }
+    if (n_m > INT64_MAX - n_v || (n_m + n_v) > INT64_MAX - n_d) {
+        return -1;
+    }
+    int64_t total_instrs = n_m + n_v + n_d;
+    if ((total_instrs > 0 && !code_ptr) ||
+        !g || !x || !m || !v || !pg || !px || !ox || !om || !ov || !od) {
+        return -1;
+    }
+    if (m_reg < 0 || m_reg >= n_regs ||
+        v_reg < 0 || v_reg >= n_regs ||
+        d_reg < 0 || d_reg >= n_regs) {
+        return -1;
+    }
     int n_scratch = n_regs - NUM_FIXED_REGS;
+    if (n_scratch > 0 && dim > INT64_MAX / (int64_t)n_scratch) {
+        return -1;
+    }
     int64_t scratch_elems = (int64_t)n_scratch * dim;
+    if (scratch_elems > 0 && (uint64_t)scratch_elems > (uint64_t)(SIZE_MAX / sizeof(double))) {
+        return -1;
+    }
     double stack_scratch[ALG_STACK_SCRATCH_DOUBLES];
     double *scratch_buf = NULL;
     int heap_alloc = 0;
@@ -479,6 +522,8 @@ AMDE_API int amde_algir_step(
     const AlgInstr *instrs = (const AlgInstr *)code_ptr;
     double *vec_regs[MAX_TOTAL_REGS];
     double scalar_regs[MAX_TOTAL_REGS];
+    memset(vec_regs, 0, sizeof(vec_regs));
+    memset(scalar_regs, 0, sizeof(scalar_regs));
     int64_t i;
     int r;
     int status = 0;
@@ -512,19 +557,25 @@ AMDE_API int amde_algir_step(
         scalar_regs[REG_GN] = sqrt((g_sq / (double)dim) + ALG_EPS);
         scalar_regs[REG_XN] = sqrt((x_sq / (double)dim) + ALG_EPS);
 
-        status = amde_exec_slice(instrs, n_m, dim, vec_regs, scalar_regs);
+        status = amde_exec_slice(instrs, n_m, dim, n_regs, vec_regs, scalar_regs);
         if (status == 0) {
-            amde_assign_output_reg(m_reg, m_is_vec, dim, vec_regs, scalar_regs, om);
-            status = amde_exec_slice(instrs + n_m, n_v, dim, vec_regs, scalar_regs);
+            status = amde_assign_output_reg(m_reg, m_is_vec, n_regs, dim, vec_regs, scalar_regs, om);
         }
         if (status == 0) {
-            amde_assign_output_reg(v_reg, v_is_vec, dim, vec_regs, scalar_regs, ov);
+            status = amde_exec_slice(instrs + n_m, n_v, dim, n_regs, vec_regs, scalar_regs);
+        }
+        if (status == 0) {
+            status = amde_assign_output_reg(v_reg, v_is_vec, n_regs, dim, vec_regs, scalar_regs, ov);
+        }
+        if (status == 0) {
             vec_regs[REG_M] = om;
             vec_regs[REG_V] = ov;
-            status = amde_exec_slice(instrs + n_m + n_v, n_d, dim, vec_regs, scalar_regs);
+            status = amde_exec_slice(instrs + n_m + n_v, n_d, dim, n_regs, vec_regs, scalar_regs);
         }
         if (status == 0) {
-            amde_assign_output_reg(d_reg, d_is_vec, dim, vec_regs, scalar_regs, od);
+            status = amde_assign_output_reg(d_reg, d_is_vec, n_regs, dim, vec_regs, scalar_regs, od);
+        }
+        if (status == 0) {
             for (i = 0; i < dim; ++i) {
                 double dv = od[i];
                 if (!amde_check_finite_bounded(dv)) {

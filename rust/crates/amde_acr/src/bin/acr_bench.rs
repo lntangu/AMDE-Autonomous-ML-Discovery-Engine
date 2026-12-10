@@ -29,7 +29,11 @@ fn main() {
         .collect();
 
     for idx in 0..adapters.len() {
-        for &(elems, steps) in &[(65_536usize, 40usize), (524_288usize, 60usize), (2_097_152usize, 60usize)] {
+        for &(elems, steps) in &[
+            (65_536usize, 40usize),
+            (524_288usize, 60usize),
+            (2_097_152usize, 60usize),
+        ] {
             benchmarks.push(benchmark_gpu_adapter(Some(idx), elems, steps));
         }
     }
@@ -39,7 +43,13 @@ fn main() {
 
     let conc_threads = cpu.logical_cores.clamp(1, 6);
     if hw_indices.is_empty() {
-        concurrent_benchmarks.push(benchmark_concurrent_cpu_gpu(None, 262_144, 40, 0.5, conc_threads));
+        concurrent_benchmarks.push(benchmark_concurrent_cpu_gpu(
+            None,
+            262_144,
+            40,
+            0.5,
+            conc_threads,
+        ));
     } else {
         for &idx in &hw_indices {
             for &frac in &[0.0f64, 0.50, 0.70, 0.85, 0.95, 1.0] {

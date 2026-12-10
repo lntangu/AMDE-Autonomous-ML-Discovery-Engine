@@ -7,7 +7,7 @@ import re
 import unittest
 from pathlib import Path
 
-from amde.v7.native import get_native_runtime_info
+from amde.v7.native import NATIVE_AVAILABLE, get_native_runtime_info
 from amde.v7.runtime import (
     GPU_MIN_ELEMENTS,
     SINGLE_STEP_NUMPY_CROSSOVER_DIM,
@@ -79,6 +79,34 @@ class TestV7AcrAndCudaFree(unittest.TestCase):
         self.assertFalse(dec_gpu.cuda_used)
         if not hw_gpus:
             self.assertNotIn("wgpu", dec_gpu.selected_backend.lower())
+
+    @unittest.skipUnless(NATIVE_AVAILABLE, "compiled _amde_v7_native is required")
+    def test_gpu_benchmark_invalid_inputs_return_typed_errors_without_panic(self) -> None:
+        rt = AMDEComputeRuntime()
+        zero = rt.benchmark_gpu(elements=0, steps=10)
+        self.assertFalse(zero["executed"])
+        self.assertIn("elements", zero["error"])
+
+        out_of_range = rt.benchmark_gpu(adapter_index=10_000, elements=1024, steps=2)
+        self.assertFalse(out_of_range["executed"])
+        self.assertIn("adapter_index", out_of_range["error"])
+
+        zero_steps = rt.benchmark_gpu(elements=1024, steps=0)
+        self.assertFalse(zero_steps["executed"])
+        self.assertIn("steps", zero_steps["error"])
+
+    @unittest.skipUnless(NATIVE_AVAILABLE, "compiled _amde_v7_native is required")
+    def test_concurrent_benchmark_rejects_nonfinite_fraction_and_invalid_index(self) -> None:
+        rt = AMDEComputeRuntime()
+        nan_frac = rt.benchmark_concurrent_cpu_gpu(elements=4096, steps=2, gpu_fraction=float("nan"))
+        self.assertFalse(nan_frac["executed"])
+        self.assertIn("gpu_fraction", nan_frac["error"])
+
+        bad_index = rt.benchmark_concurrent_cpu_gpu(
+            adapter_index=10_000, elements=4096, steps=2, gpu_fraction=0.5
+        )
+        self.assertFalse(bad_index["executed"])
+        self.assertIn("adapter_index", bad_index["error"])
 
     def test_static_zero_cuda_dependencies_in_v7_and_rust(self) -> None:
         """Scan Rust manifests/sources and src/amde/v7 AST for any forbidden CUDA dependency or import."""
