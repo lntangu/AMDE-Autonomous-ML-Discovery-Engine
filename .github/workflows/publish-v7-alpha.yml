@@ -2,6 +2,8 @@ name: Publish AMDE V7 Alpha
 
 on:
   push:
+    branches:
+      - "research/amde-v7-rust-native-acr"
     tags:
       - "v7.0.0a1"
   workflow_dispatch:
@@ -43,8 +45,11 @@ jobs:
           native = tomllib.loads(pathlib.Path("rust/crates/amde_py/pyproject.toml").read_text(encoding="utf-8"))
           assert root["project"]["version"] == expected, root["project"]["version"]
           assert native["project"]["version"] == expected, native["project"]["version"]
-          if __import__("os").environ["GITHUB_EVENT_NAME"] == "push":
-              assert __import__("os").environ["GITHUB_REF"] == "refs/tags/v7.0.0a1"
+          env = __import__("os").environ
+          if env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF_TYPE"] == "tag":
+              assert env["GITHUB_REF"] == "refs/tags/v7.0.0a1"
+          elif env["GITHUB_EVENT_NAME"] == "push":
+              assert env["GITHUB_REF"] == "refs/heads/research/amde-v7-rust-native-acr"
           print("V7_RELEASE_VERSION_VERIFIED", expected)
           PY
 
@@ -66,23 +71,33 @@ jobs:
             if (branch.object.sha !== sha) {
               throw new Error(`Candidate ${sha} is not the current ${branchName} tip (${branch.object.sha}).`);
             }
+            const deadline = Date.now() + 45 * 60 * 1000;
             for (const workflow of ["ci.yml", "v7-rust-acr.yml"]) {
-              const { data } = await github.rest.actions.listWorkflowRuns({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                workflow_id: workflow,
-                head_sha: sha,
-                per_page: 100,
-              });
-              const passed = data.workflow_runs.some((run) =>
-                run.head_sha === sha &&
-                run.head_branch === branchName &&
-                run.event === "push" &&
-                run.status === "completed" &&
-                run.conclusion === "success"
-              );
-              if (!passed) {
-                throw new Error(`No successful ${workflow} push run exists for ${branchName} at ${sha}.`);
+              while (Date.now() < deadline) {
+                const { data } = await github.rest.actions.listWorkflowRuns({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  workflow_id: workflow,
+                  head_sha: sha,
+                  per_page: 100,
+                });
+                const matching = data.workflow_runs
+                  .filter((run) => run.head_sha === sha && run.head_branch === branchName && run.event === "push")
+                  .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                const passed = matching.find((run) => run.status === "completed" && run.conclusion === "success");
+                if (passed) {
+                  core.info(`${workflow} passed on ${sha}: ${passed.html_url}`);
+                  break;
+                }
+                const active = matching.some((run) => run.status !== "completed");
+                const failure = matching.find((run) => run.status === "completed");
+                if (failure && !active) {
+                  throw new Error(`${workflow} push CI failed on ${sha}: ${failure.html_url}`);
+                }
+                await new Promise((resolve) => setTimeout(resolve, 20_000));
+              }
+              if (Date.now() >= deadline) {
+                throw new Error(`Timed out waiting for successful ${workflow} push CI on ${sha}.`);
               }
             }
             core.info(`Exact candidate ${sha} has passing AMDE CI and native CI.`);
