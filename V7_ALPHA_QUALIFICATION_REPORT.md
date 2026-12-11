@@ -5,7 +5,15 @@ Verdict: **V7_ALPHA_NOT_QUALIFIED**
 Target: 7.0.0a1
 This report records local evidence and remaining gates. It is not an independent audit.
 
-## Candidate and repository
+## Latest exact-SHA qualification update — 2026-12-11
+
+- Second candidate: `14434d6e593445815ad9b7e612cfca00603d66e0`; PR #21 remains OPEN/Draft. `AMDE CI` passed on push run [48794016396](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48794016396) and PR run [48794024518](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48794024518). All 10 Ubuntu/Windows CPython 3.10–3.14 cells passed: each reported 598 unit tests, 0 failures/errors, 29–34 skips, and integration 15/15; wheel and notebook smoke checks passed.
+- Native CI failed on push run [48794016418](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48794016418) and PR run [48794024618](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48794024618). Native Windows and macOS jobs passed on Python 3.10–3.14, including the 82-test V7 native modules and 39-test V6 C99 regression suites (with the documented PEP 688 skip where applicable). All five Linux Python versions failed one existing regression: an explicitly invalid `adapter_index` was masked by the no-adapter response. Full logs and exact SHA-256 values are recorded in `V7_ENGINEERING_EXECUTION_STATE.md` and the preserved `%TEMP%` logs.
+- Root cause was fixed locally in `rust/crates/amde_acr/src/lib.rs`: validate the requested index against the adapter count before returning the no-adapter response. The deterministic Rust regression passed **1/1**, and `cargo fmt --all -- --check` passed. The local Python native test was skipped because `_amde_v7_native` is not installed in this checkout; the code fix remains **not fully verified** until a new exact-SHA Linux native-wheel CI run passes.
+- At this exact SHA, the first-candidate manifest newline, missing-pandas, and Windows MSVC-linker problems are resolved: the main CI manifest gate passes, all main CI cells pass, and Windows/macOS PyO3 wheel jobs pass. This does not clear the native Linux regression or qualify the release.
+- No release tag, merge, PyPI upload, GitHub release, or production site deployment occurred. Cloudflare’s candidate Preview check succeeded but the preview served the unchanged V6.0.0 static site; production remains V6.0.0. Decision remains **V7_ALPHA_NOT_QUALIFIED**.
+
+## First candidate and repository state (historical)
 
 - Repository: C:\Users\Admin\Downloads\AMDE_Autonomous_ML_Discovery_Engine
 - Branch: research/amde-v7-rust-native-acr

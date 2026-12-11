@@ -14,6 +14,16 @@ pub const SIMD_DIM_THRESHOLD: usize = 16;
 pub const SINGLE_STEP_NUMPY_CROSSOVER_DIM: usize = 2048;
 pub const GPU_MIN_ELEMENTS: usize = 262_144; // 256K elements minimum before considering PCIe upload
 
+#[cfg(feature = "gpu-wgpu")]
+fn adapter_index_error(adapter_index: Option<usize>, adapter_count: usize) -> Option<String> {
+    match adapter_index {
+        Some(index) if index >= adapter_count => Some(format!(
+            "adapter_index {index} is out of range ({adapter_count} adapters detected)"
+        )),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CpuFeaturesInfo {
     pub arch: String,
@@ -304,6 +314,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let adapters = inst.enumerate_adapters(
             wgpu::Backends::VULKAN | wgpu::Backends::DX12 | wgpu::Backends::METAL,
         );
+        if let Some(error) = adapter_index_error(adapter_index, adapters.len()) {
+            return GpuBenchmarkReport {
+                executed: false,
+                error: Some(error),
+                adapter: None,
+                elements,
+                steps,
+                upload_ms: 0.0,
+                compute_ms: 0.0,
+                readback_ms: 0.0,
+                gpu_total_ms: 0.0,
+                cpu_f32_ms: 0.0,
+                cpu_f64_simd_ms: 0.0,
+                gpu_vs_cpu_speedup: 0.0,
+                max_abs_diff_vs_cpu: 0.0,
+            };
+        }
         if adapters.is_empty() {
             return GpuBenchmarkReport {
                 executed: false,
@@ -322,26 +349,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             };
         }
         let chosen_idx = match adapter_index {
-            Some(index) if index >= adapters.len() => {
-                return GpuBenchmarkReport {
-                    executed: false,
-                    error: Some(format!(
-                        "adapter_index {index} is out of range ({} adapters detected)",
-                        adapters.len()
-                    )),
-                    adapter: None,
-                    elements,
-                    steps,
-                    upload_ms: 0.0,
-                    compute_ms: 0.0,
-                    readback_ms: 0.0,
-                    gpu_total_ms: 0.0,
-                    cpu_f32_ms: 0.0,
-                    cpu_f64_simd_ms: 0.0,
-                    gpu_vs_cpu_speedup: 0.0,
-                    max_abs_diff_vs_cpu: 0.0,
-                };
-            }
             Some(index) => index,
             None => match adapters
                 .iter()
@@ -1467,5 +1474,16 @@ mod tests {
         assert!(rep.executed);
         assert!(!rep.cuda_used);
         assert!(rep.max_abs_diff_vs_cpu < 1e-4);
+    }
+
+    #[cfg(feature = "gpu-wgpu")]
+    #[test]
+    fn explicit_adapter_index_is_rejected_when_host_has_no_adapters() {
+        let error = adapter_index_error(Some(10_000), 0)
+            .expect("an explicit index cannot select from an empty adapter list");
+        assert!(error.contains("adapter_index 10000"));
+        assert!(error.contains("0 adapters detected"));
+        assert_eq!(adapter_index_error(None, 0), None);
+        assert_eq!(adapter_index_error(Some(0), 1), None);
     }
 }
