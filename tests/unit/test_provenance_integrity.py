@@ -51,13 +51,60 @@ class TestProvenanceIntegrity(unittest.TestCase):
         self.assertIn("packages", env)
         self.assertIn("amde", env["packages"])
         self.assertIn("sklearn", env["packages"])
+        self.assertIn("distribution_version", env)
+        self.assertIn("source_origin", env)
+        self.assertIn("package_origin", env)
         self.assertIn("git", env)
+        self.assertIn("available", env["git"])
         self.assertIn("commit", env["git"])
         self.assertIn("branch", env["git"])
         self.assertIn("dirty", env["git"])
         self.assertIn("untracked_count", env["git"])
         self.assertTrue(bool(env["git"]["branch"]))
-        self.assertNotEqual(env["git"]["branch"], "unknown")
+        if env["git"]["available"]:
+            self.assertNotEqual(env["git"]["branch"], "unknown")
+            self.assertNotEqual(env["git"]["commit"], "unknown")
+
+    def test_environment_fingerprint_modes(self):
+        from unittest.mock import patch
+
+        repo_root = Path(__file__).resolve().parents[2]
+        if (repo_root / ".git").exists():
+            # 1. Real git checkout
+            env_git = capture_environment_fingerprint(repo_root=repo_root)
+            self.assertTrue(env_git["git"]["available"])
+            self.assertIn(env_git["source_origin"], ("git_checkout", "editable_install"))
+            self.assertNotEqual(env_git["git"]["commit"], "unknown")
+
+            # 2. Editable installation classification
+            with patch("amde.runtime.provenance._detect_package_install_origin", return_value=("editable_install", "7.0.0a1")):
+                env_ed = capture_environment_fingerprint(repo_root=repo_root)
+                self.assertEqual(env_ed["source_origin"], "editable_install")
+                self.assertEqual(env_ed["distribution_version"], "7.0.0a1")
+
+            # 3. Missing / inaccessible git executable fails closed without inventing metadata
+            with patch("subprocess.run", side_effect=FileNotFoundError("git missing")):
+                env_nogit = capture_environment_fingerprint(repo_root=repo_root)
+                self.assertFalse(env_nogit["git"]["available"])
+                self.assertEqual(env_nogit["git"]["commit"], "unknown")
+                self.assertEqual(env_nogit["git"]["branch"], "unknown")
+                self.assertIn("unavailable", env_nogit["git"]["unavailable_reason"])
+
+        # 4. Source archive without .git
+        with tempfile.TemporaryDirectory() as td:
+            arc = Path(td)
+            (arc / "pyproject.toml").write_text("[project]\nname='amde-automl'\n", encoding="utf-8")
+            env_arc = capture_environment_fingerprint(repo_root=arc)
+            self.assertFalse(env_arc["git"]["available"])
+            self.assertEqual(env_arc["git"]["commit"], "unknown")
+            self.assertEqual(env_arc["git"]["branch"], "unknown")
+            self.assertEqual(env_arc["source_origin"], "source_archive")
+
+        # 5. Clean installed wheel classification (no source_root)
+        with patch("amde.runtime.provenance._detect_package_install_origin", return_value=("installed_wheel", "7.0.0a1")):
+            env_whl = capture_environment_fingerprint()
+            self.assertEqual(env_whl["source_origin"], "installed_wheel")
+            self.assertEqual(env_whl["distribution_version"], "7.0.0a1")
 
     def test_row_level_feature_hashes(self):
         """Finding 08: Deterministic row-level hashing with canonical element representation."""

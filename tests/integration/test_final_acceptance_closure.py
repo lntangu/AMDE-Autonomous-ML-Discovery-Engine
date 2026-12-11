@@ -43,11 +43,23 @@ def parse_iso(stamp: str) -> datetime:
 
 
 class FinalAcceptanceClosureTests(unittest.TestCase):
+    _evidence_tmpdir: tempfile.TemporaryDirectory[str] | None = None
     evidence_dir = ROOT / "reports" / "hard_deadline_evidence"
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.evidence_dir.mkdir(parents=True, exist_ok=True)
+        if os.environ.get("AMDE_UPDATE_EVIDENCE", "").strip() == "1":
+            cls.evidence_dir = ROOT / "reports" / "hard_deadline_evidence"
+            cls.evidence_dir.mkdir(parents=True, exist_ok=True)
+        else:
+            cls._evidence_tmpdir = tempfile.TemporaryDirectory(prefix="amde_closure_evidence_")
+            cls.evidence_dir = Path(cls._evidence_tmpdir.name)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if cls._evidence_tmpdir is not None:
+            cls._evidence_tmpdir.cleanup()
+            cls._evidence_tmpdir = None
 
     def test_01_ten_run_hard_deadline_forensic_suite(self) -> None:
         """Run 10 hard-deadline campaigns and capture full persistent evidence."""
@@ -417,9 +429,11 @@ while True:
         print("\n--- Testing Path A: Hard Deadline (Watchdog + Job Object) ---")
         cid_a = f"path_a_{int(time.time()*1000)%1000000}"
         with tempfile.TemporaryDirectory() as td_a:
-            t_a = Path(td_a)
+            t_a = Path(td_a).resolve()
             shutil.copytree(ROOT / "scripts", t_a / "scripts")
             shutil.copytree(ROOT / "src", t_a / "src")
+            if (ROOT / "config").is_dir():
+                shutil.copytree(ROOT / "config", t_a / "config")
             plan_a = amde2._make_plan(argparse.Namespace(
                 root=str(t_a), campaign_id=cid_a, mode="quantum", duration_hours=3.0/3600.0,
                 deadline_policy="hard", seed=2026, hours_per_round=0.01, max_trials_per_round=10,
@@ -447,7 +461,7 @@ while True:
         print("\n--- Testing Path B: Cooperative Timeout Fallback ---")
         cid_b = f"path_b_{int(time.time()*1000)%1000000}"
         with tempfile.TemporaryDirectory() as td_b:
-            t_b = Path(td_b)
+            t_b = Path(td_b).resolve()
             paths_b = amde2._paths(t_b, cid_b)
             paths_b["control"].mkdir(parents=True, exist_ok=True)
             paths_b["events"].parent.mkdir(parents=True, exist_ok=True)
@@ -472,12 +486,16 @@ while True:
             finally:
                 if worker_proc.poll() is None:
                     worker_proc.kill()
+                try:
+                    worker_proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
 
         # PATH C: Guardian orphan recovery (Manager disappears, Guardian detects orphaned worker)
         print("\n--- Testing Path C: Guardian Orphan Worker Recovery ---")
         cid_c = f"path_c_{int(time.time()*1000)%1000000}"
         with tempfile.TemporaryDirectory() as td_c:
-            t_c = Path(td_c)
+            t_c = Path(td_c).resolve()
             shutil.copytree(ROOT / "scripts", t_c / "scripts")
             shutil.copytree(ROOT / "src", t_c / "src")
             if (ROOT / "config").is_dir():
@@ -485,6 +503,7 @@ while True:
             paths_c = amde2._paths(t_c, cid_c)
             paths_c["control"].mkdir(parents=True, exist_ok=True)
             paths_c["events"].parent.mkdir(parents=True, exist_ok=True)
+            wp_c = amde2._worker_paths(t_c, cid_c, "classical")
 
             # Spawn real sacrificial worker executing research_campaign.py with arguments
             script_c = t_c / "scripts" / "research_campaign.py"
@@ -501,8 +520,30 @@ while True:
             sentinel_c_pid = sentinel_c.pid
 
             try:
-                time.sleep(2.0)  # Let worker initialize
-                wp_c = amde2._worker_paths(t_c, cid_c, "classical")
+                # Condition-based readiness: wait for campaign.lock with exact worker PID & process identity
+                ready = False
+                deadline_ready = time.monotonic() + 15.0
+                while time.monotonic() < deadline_ready:
+                    if worker_c_proc.poll() is not None:
+                        break
+                    if wp_c["lock"].is_file():
+                        try:
+                            lock_data = json.loads(wp_c["lock"].read_text(encoding="utf-8"))
+                        except Exception:
+                            lock_data = {}
+                        if (
+                            isinstance(lock_data, dict)
+                            and lock_data.get("pid") == worker_c_pid
+                            and amde2._pid_matches(worker_c_pid, t_c, str(wp_c["id"]), "research_campaign.py")
+                        ):
+                            ready = True
+                            break
+                    time.sleep(0.1)
+                self.assertTrue(
+                    ready,
+                    f"Orphan worker {worker_c_pid} did not acquire verified campaign.lock at {wp_c['lock']} (rc={worker_c_proc.poll()})",
+                )
+
                 amde2._atomic_json(paths_c["state"], {
                     "schema_version": "amde-2-state-v1", "campaign_id": cid_c, "status": "stopped",
                     "workers": {"classical": {"pid": worker_c_pid, "alive": True}},
@@ -513,15 +554,22 @@ while True:
                 ok = guardian_c._recover_orphan_workers(grace_seconds=1)
                 self.assertTrue(ok, "Orphan recovery must succeed")
 
-                time.sleep(0.5)
+                reap_deadline = time.monotonic() + 5.0
+                while time.monotonic() < reap_deadline and default_pid_alive(worker_c_pid):
+                    if worker_c_proc.poll() is not None:
+                        break
+                    time.sleep(0.1)
                 self.assertFalse(default_pid_alive(worker_c_pid), "Orphan worker process must be killed")
                 self.assertTrue(default_pid_alive(sentinel_c_pid), "Unrelated sentinel process must stay alive")
                 print("  Path C PASS: Guardian detected orphan worker without manager, validated identity, forcefully terminated it.")
             finally:
-                if worker_c_proc.poll() is None:
-                    worker_c_proc.kill()
-                if sentinel_c.poll() is None:
-                    sentinel_c.kill()
+                for p in (worker_c_proc, sentinel_c):
+                    if p.poll() is None:
+                        p.kill()
+                    try:
+                        p.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        pass
 
     def test_04_sqlite_integrity_and_wal_post_kill(self) -> None:
         """Verify SQLite integrity, quick_check, and WAL recovery behavior after forced termination."""
@@ -552,12 +600,36 @@ for i in range(1000):
 conn.close()
 """
             writer_proc = subprocess.Popen([sys.executable, "-c", writer_code])
-            time.sleep(0.2)  # Allow transactions in flight
             writer_pid = writer_proc.pid
-            self.assertTrue(default_pid_alive(writer_pid))
+            t_res = None
+            try:
+                # Wait until at least one WAL transaction has committed (or timeout 10s)
+                ready_deadline = time.monotonic() + 10.0
+                committed_ready = False
+                while time.monotonic() < ready_deadline and writer_proc.poll() is None:
+                    probe = sqlite3.connect(str(db_path))
+                    try:
+                        cnt = probe.execute("SELECT COUNT(*) FROM trials;").fetchone()[0]
+                    finally:
+                        probe.close()
+                    if cnt > 0:
+                        committed_ready = True
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(committed_ready, "WAL writer never committed a row before forced kill")
+                self.assertTrue(default_pid_alive(writer_pid))
 
-            # Execute ungraceful OS-level forced termination mid-transaction
-            t_res = terminate_process_tree(writer_pid, exit_code=137, expected_tokens=["python"])
+                # Execute ungraceful OS-level forced termination mid-transaction
+                t_res = terminate_process_tree(writer_pid, exit_code=137, expected_tokens=["python"])
+                try:
+                    writer_proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
+            finally:
+                if writer_proc.poll() is None:
+                    writer_proc.kill()
+                    writer_proc.wait(timeout=10)
+            self.assertIsNotNone(t_res)
             self.assertTrue(t_res["success"])
             self.assertFalse(default_pid_alive(writer_pid))
             print(f"  Worker killed mid-transaction: {t_res['mechanism']} in {t_res['elapsed_seconds']*1000:.1f}ms")
@@ -566,25 +638,30 @@ conn.close()
             wal_file = tpath / "test_ledger.sqlite-wal"
             print(f"  WAL file present post-kill: {wal_file.is_file()}")
 
-            # Open and run integrity_check and quick_check
+            # Open, run integrity_check / quick_check, checkpoint WAL & close handles before cleanup
             check_conn = sqlite3.connect(str(db_path))
-            cur = check_conn.cursor()
+            try:
+                cur = check_conn.cursor()
 
-            cur.execute("PRAGMA integrity_check;")
-            integrity_result = cur.fetchone()[0]
-            print(f"  PRAGMA integrity_check: {integrity_result}")
-            self.assertEqual(integrity_result, "ok")
+                cur.execute("PRAGMA integrity_check;")
+                integrity_result = cur.fetchone()[0]
+                print(f"  PRAGMA integrity_check: {integrity_result}")
+                self.assertEqual(integrity_result, "ok")
 
-            cur.execute("PRAGMA quick_check;")
-            quick_check_result = cur.fetchone()[0]
-            print(f"  PRAGMA quick_check:     {quick_check_result}")
-            self.assertEqual(quick_check_result, "ok")
+                cur.execute("PRAGMA quick_check;")
+                quick_check_result = cur.fetchone()[0]
+                print(f"  PRAGMA quick_check:     {quick_check_result}")
+                self.assertEqual(quick_check_result, "ok")
 
-            cur.execute("SELECT COUNT(*) FROM trials;")
-            committed_rows = cur.fetchone()[0]
-            print(f"  Recovered cleanly committed rows: {committed_rows}")
-            self.assertGreater(committed_rows, 0)
-            check_conn.close()
+                cur.execute("SELECT COUNT(*) FROM trials;")
+                committed_rows = cur.fetchone()[0]
+                print(f"  Recovered cleanly committed rows: {committed_rows}")
+                self.assertGreater(committed_rows, 0)
+
+                cur.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+                check_conn.commit()
+            finally:
+                check_conn.close()
 
             print("  SQLite Post-Kill Integrity PASS: Zero corruption, clean WAL recovery.")
 

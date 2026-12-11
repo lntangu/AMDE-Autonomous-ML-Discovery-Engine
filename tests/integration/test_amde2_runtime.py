@@ -367,8 +367,11 @@ class AMDE2LifecycleIntegrationTests(unittest.TestCase):
                 # Cleanup if anything still running
                 if state_path.exists():
                     self._call(root, "stop", *common, "--wait-seconds", "5", timeout=10)
-                # Save test results to root PERSISTENT_DEADLINE_TEST_RESULTS.json
-                out_path = ROOT / "PERSISTENT_DEADLINE_TEST_RESULTS.json"
+                # Write results into isolated temp dir by default (never mutate tracked repo JSON unless opted in)
+                if os.environ.get("AMDE_UPDATE_EVIDENCE", "").strip() == "1":
+                    out_path = ROOT / "PERSISTENT_DEADLINE_TEST_RESULTS.json"
+                else:
+                    out_path = root / "PERSISTENT_DEADLINE_TEST_RESULTS.json"
                 out_path.write_text(json.dumps(result_log, indent=2), encoding="utf-8")
 
 

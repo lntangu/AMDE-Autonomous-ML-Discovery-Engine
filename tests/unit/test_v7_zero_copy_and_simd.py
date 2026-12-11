@@ -108,19 +108,24 @@ class V7ZeroCopyAndSimdTests(unittest.TestCase):
             runner.step_into(bufs, t_val=1.0, lr=0.01, use_simd=True, forced_isa="nonexistent_isa")
 
     def test_nested_parallelism_policy_bounds_product(self) -> None:
-        old_omp = os.environ.get("OMP_NUM_THREADS")
-        try:
+        from unittest.mock import patch
+
+        thread_keys = (
+            "OMP_NUM_THREADS",
+            "OPENBLAS_NUM_THREADS",
+            "MKL_NUM_THREADS",
+            "VECLIB_MAXIMUM_THREADS",
+            "NUMEXPR_NUM_THREADS",
+            "LOKY_MAX_CPU_COUNT",
+            "RAYON_NUM_THREADS",
+        )
+        with patch.dict(os.environ, {}, clear=False):
             pol = configure_nested_parallelism(outer_workers=3, max_total_threads=6, apply_env=True)
             self.assertIsInstance(pol, ThreadBudgetPolicy)
             self.assertLessEqual(pol.outer_workers * pol.inner_threads, pol.total_cap)
-            self.assertEqual(os.environ.get("OMP_NUM_THREADS"), str(pol.inner_threads))
-            self.assertEqual(os.environ.get("OPENBLAS_NUM_THREADS"), str(pol.inner_threads))
+            for key in thread_keys[:-1]:
+                self.assertEqual(os.environ.get(key), str(pol.inner_threads))
             self.assertEqual(os.environ.get("RAYON_NUM_THREADS"), str(pol.outer_workers))
-        finally:
-            if old_omp is None:
-                os.environ.pop("OMP_NUM_THREADS", None)
-            else:
-                os.environ["OMP_NUM_THREADS"] = old_omp
 
 
 if __name__ == "__main__":

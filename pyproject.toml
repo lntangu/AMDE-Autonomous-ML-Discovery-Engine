@@ -94,3 +94,6 @@ where = ["src"]
 [tool.setuptools.package-data]
 "amde.v6" = ["_native/*.c"]
 "amde.data" = ["*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
