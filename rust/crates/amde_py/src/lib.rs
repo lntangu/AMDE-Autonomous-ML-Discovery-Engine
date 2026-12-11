@@ -13,13 +13,28 @@ use amde_algir::{
     is_simd_isa_supported, rollout_single_task, step_vm_into, step_vm_into_isa, AlgIRError,
     CompiledProgram, IrProgramSpec, NativeTaskError, NativeTaskSpec, SimdIsa, VmWorkspace,
 };
-use amde_egraph::{canonicalize_batch_rayon, canonicalize_program, AlgIRProgramJson};
+use amde_egraph::{
+    canonicalize_batch_rayon, canonicalize_program, AlgIRProgramJson, MAX_BATCH_PROGRAMS,
+};
 use pyo3::exceptions::{PyNotImplementedError, PyOverflowError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyBytes};
 use rayon::prelude::*;
 use std::collections::HashSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+
+const MAX_PROGRAM_JSON_BYTES: usize = 64 * 1024;
+const MAX_BATCH_JSON_BYTES: usize = 8 * 1024 * 1024;
+
+fn check_json_size(json: &str, limit: usize, label: &str) -> PyResult<()> {
+    if json.len() > limit {
+        return Err(PyValueError::new_err(format!(
+            "{label} JSON size {} exceeds {limit} bytes",
+            json.len()
+        )));
+    }
+    Ok(())
+}
 
 fn native_task_err_to_py(e: NativeTaskError) -> PyErr {
     match e {
@@ -636,9 +651,12 @@ fn egraph_canonicalize_program_json(
     max_eclasses: usize,
 ) -> PyResult<(String, String)> {
     guard_panic(|| {
+        check_json_size(prog_json, MAX_PROGRAM_JSON_BYTES, "program")?;
         let prog: AlgIRProgramJson =
             serde_json::from_str(prog_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        let (canon, hash) = py.detach(move || canonicalize_program(&prog, max_iters, max_eclasses));
+        let (canon, hash) = py
+            .detach(move || canonicalize_program(&prog, max_iters, max_eclasses))
+            .map_err(PyValueError::new_err)?;
         let canon_str =
             serde_json::to_string(&canon).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         Ok((canon_str, hash))
@@ -653,9 +671,18 @@ fn egraph_canonicalize_batch_json(
     max_eclasses: usize,
 ) -> PyResult<Vec<(String, String)>> {
     guard_panic(|| {
+        check_json_size(progs_json, MAX_BATCH_JSON_BYTES, "program batch")?;
         let progs: Vec<AlgIRProgramJson> =
             serde_json::from_str(progs_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        let results = py.detach(move || canonicalize_batch_rayon(&progs, max_iters, max_eclasses));
+        if progs.len() > MAX_BATCH_PROGRAMS {
+            return Err(PyValueError::new_err(format!(
+                "program batch size {} exceeds {MAX_BATCH_PROGRAMS}",
+                progs.len()
+            )));
+        }
+        let results = py
+            .detach(move || canonicalize_batch_rayon(&progs, max_iters, max_eclasses))
+            .map_err(PyValueError::new_err)?;
         results
             .into_iter()
             .map(|(p, h)| {
@@ -794,8 +821,15 @@ fn screen_candidates_batch_json(
     workers: usize,
 ) -> PyResult<String> {
     guard_panic(|| {
+        check_json_size(progs_json, MAX_BATCH_JSON_BYTES, "screening batch")?;
         let progs: Vec<AlgIRProgramJson> =
             serde_json::from_str(progs_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        if progs.len() > MAX_BATCH_PROGRAMS {
+            return Err(PyValueError::new_err(format!(
+                "program batch size {} exceeds {MAX_BATCH_PROGRAMS}",
+                progs.len()
+            )));
+        }
         let seen_eh: HashSet<String> = seen_egraph.into_iter().collect();
         let seen_bh: HashSet<String> = seen_behavioral.into_iter().collect();
         let report = py
@@ -807,7 +841,11 @@ fn screen_candidates_batch_json(
                         .par_iter()
                         .enumerate()
                         .map(|(idx, p)| {
-                            let (canon, e_hash) = canonicalize_program(p, max_iters, max_eclasses);
+                            let (canon, e_hash) =
+                                match canonicalize_program(p, max_iters, max_eclasses) {
+                                    Ok(canonical) => canonical,
+                                    Err(_) => return ScreenOutcome::ProbeFail(false),
+                                };
                             if seen_eh.contains(&e_hash) {
                                 return ScreenOutcome::AlgebraicDup;
                             }

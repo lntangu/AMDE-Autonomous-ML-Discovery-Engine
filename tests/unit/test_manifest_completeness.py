@@ -2,12 +2,37 @@
 
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "SHA256SUMS.txt"
+
+
+def _git_tracked_files(root: Path, git_executable: str | None = None) -> list[str]:
+    """List tracked paths without inheriting parent-process Git overrides."""
+    executable = git_executable or shutil.which("git")
+    if executable is None:
+        raise FileNotFoundError("git executable is not available")
+
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    result = subprocess.run(
+        [executable, "ls-files"],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"git ls-files failed with exit code {result.returncode}: {result.stderr.strip()}"
+        )
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
 def compute_sha256(path: Path) -> str:
@@ -71,17 +96,10 @@ class ManifestCompletenessTests(unittest.TestCase):
         self.assertGreater(MANIFEST.stat().st_size, 0, "Manifest file is empty")
 
     def test_manifest_covers_all_git_tracked_files(self) -> None:
-        try:
-            res = subprocess.run(
-                ["git", "ls-files"],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-            tracked_files = [line.strip() for line in res.stdout.splitlines() if line.strip()]
-        except Exception:
-            self.skipTest("git command not available or not inside a git repository")
+        git_executable = shutil.which("git")
+        if git_executable is None:
+            self.skipTest("git executable is not installed")
+        tracked_files = _git_tracked_files(ROOT, git_executable)
 
         # Exclude the manifest file itself (cannot hash itself)
         expected_files = {f for f in tracked_files if f != "SHA256SUMS.txt"}
@@ -104,6 +122,27 @@ class ManifestCompletenessTests(unittest.TestCase):
             set(),
             f"Tracked files missing from SHA256SUMS.txt: {sorted(missing_from_manifest)}",
         )
+
+    def test_manifest_inventory_ignores_malformed_inherited_git_config(self) -> None:
+        with patch.dict(
+            os.environ,
+            {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.safecrlf"},
+        ):
+            os.environ.pop("GIT_CONFIG_VALUE_0", None)
+            tracked_files = _git_tracked_files(ROOT)
+
+        self.assertIn("SHA256SUMS.txt", tracked_files)
+
+    def test_manifest_inventory_failure_is_not_silently_skipped(self) -> None:
+        failed_git = subprocess.CompletedProcess(
+            args=["git", "ls-files"],
+            returncode=128,
+            stdout="",
+            stderr="fatal: repository inventory unavailable",
+        )
+        with patch("tests.unit.test_manifest_completeness.subprocess.run", return_value=failed_git):
+            with self.assertRaisesRegex(RuntimeError, "git ls-files failed with exit code 128"):
+                _git_tracked_files(ROOT, "git")
 
     def test_all_manifest_entries_match_disk_digests(self) -> None:
         manifest_lines = MANIFEST.read_text(encoding="utf-8").splitlines()

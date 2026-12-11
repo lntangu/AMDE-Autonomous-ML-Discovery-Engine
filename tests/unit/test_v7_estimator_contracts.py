@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -21,7 +22,7 @@ import pandas as pd
 from sklearn.base import clone
 
 from amde.preprocessing.tabular import TabularPreprocessor
-from amde.wrapper import AMDEClassifier, AMDERegressor
+from amde.wrapper import AMDEClassifier, AMDERegressor, _FittedAMDEPipeline
 
 
 class _AbortFit(Exception):
@@ -102,6 +103,74 @@ class EstimatorContractRegressionTests(unittest.TestCase):
                 self.assertEqual(captured["init"]["seed"], 99)
                 self.assertEqual(captured["search"]["budget"], 125)
                 self.assertGreater(captured["search"]["timeout_seconds"], 10.0)
+
+    def test_completed_fits_preserve_convergence_diagnostics_and_close_engine(self) -> None:
+        X, y_bin, y_reg = _mixed_fixture()
+        for cls, y in ((AMDEClassifier, y_bin), (AMDERegressor, y_reg)):
+            with self.subTest(estimator=cls.__name__):
+                candidate = SimpleNamespace(
+                    genome={"model": {"family": "linear"}, "preprocessing": {}},
+                    canonical_hash="candidate-1",
+                )
+                trial = {
+                    "trial_id": 1,
+                    "candidate_hash": "candidate-1",
+                    "diagnostics": {
+                        "model_family": "mlp",
+                        "converged": False,
+                        "convergence_warnings": ["iteration limit reached"],
+                        "n_iter": 50,
+                        "max_iter": 50,
+                    },
+                }
+                engines = []
+
+                class _SuccessfulEngine:
+                    def __init__(self, **kwargs):
+                        self.pareto_archive = SimpleNamespace(frontier=[])
+                        self.trial_history = [trial]
+                        self.incumbent_candidate = candidate
+                        self.incumbent_score = 0.5
+                        self.failure_history = []
+                        self.closed = False
+                        engines.append(self)
+
+                    def search(self, **kwargs):
+                        return {"ledger_sha256": "a" * 64, "evaluations_completed": 1}
+
+                    def get_failure_summary(self):
+                        return {}
+
+                    def close(self):
+                        self.closed = True
+
+                fitted = _FittedAMDEPipeline(
+                    genome=candidate.genome,
+                    estimator=object(),
+                    convergence_info={
+                        "family": "mlp",
+                        "converged": False,
+                        "warnings": ["iteration limit reached"],
+                        "n_iter": 50,
+                        "max_iter": 50,
+                    },
+                )
+                with patch("amde.wrapper.AMDE4Engine", _SuccessfulEngine), patch(
+                    "amde.wrapper._build_and_fit_single_pipeline", return_value=fitted
+                ):
+                    est = cls(
+                        time_budget=1,
+                        max_evaluations=1,
+                        seed=4,
+                        use_stacking=False,
+                        holdout_size=0,
+                    )
+                    est.fit(X, y)
+
+                self.assertTrue(engines[0].closed)
+                self.assertFalse(est.best_model_converged_)
+                self.assertEqual(est.convergence_diagnostics_["final_model"]["status"], "not_converged")
+                self.assertEqual(est.convergence_diagnostics_["search_trials"][0]["trial_id"], 1)
 
     def test_n_features_in_is_raw_and_encoded_dimension_is_separate(self) -> None:
         X, y_bin, y_reg = _mixed_fixture()
@@ -188,6 +257,12 @@ class TabularPreprocessorSchemaRegressionTests(unittest.TestCase):
         prep = TabularPreprocessor().fit(df)
         with self.assertRaisesRegex(ValueError, "Missing required feature columns.*n2"):
             prep.transform(pd.DataFrame({"n1": [7.0, 8.0]}))
+
+    def test_transform_rejects_extra_fit_time_dataframe_columns(self) -> None:
+        df = pd.DataFrame({"n1": [1.0, 2.0, 3.0], "n2": [4.0, 5.0, 6.0]})
+        prep = TabularPreprocessor().fit(df)
+        with self.assertRaisesRegex(ValueError, "Unexpected feature columns.*n3"):
+            prep.transform(pd.DataFrame({"n1": [7.0], "n2": [8.0], "n3": [9.0]}))
 
     def test_numeric_transform_validates_ndim_and_feature_count(self) -> None:
         df = pd.DataFrame({"n1": [1.0, 2.0, 3.0], "n2": [4.0, 5.0, 6.0]})

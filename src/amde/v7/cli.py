@@ -21,7 +21,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_dev = sub.add_parser("devices", help="List detected CUDA-free ACR compute devices.")
     p_dev.add_argument("--json", action="store_true")
 
-    p_disp = sub.add_parser("dispatch", help="Preview ACR routing decision for a workload.")
+    p_disp = sub.add_parser(
+        "dispatch",
+        help="Preview ACR routing; memory_limit_mb is advisory, not an enforced cap.",
+    )
     p_disp.add_argument("--dim", type=int, default=64)
     p_disp.add_argument("--steps", type=int, default=80)
     p_disp.add_argument("--batch", type=int, default=1)

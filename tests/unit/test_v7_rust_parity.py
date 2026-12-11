@@ -18,7 +18,15 @@ from amde.v6.benchmarks import (
     evaluate_program_on_tasks,
 )
 from amde.v6.egraph import BehavioralProbe, canonicalize_program
-from amde.v6.ir import CandidateDivergenceError, OptimizerState, make_baseline_programs
+from amde.v6.ir import (
+    AlgIRProgram,
+    CandidateDivergenceError,
+    OptimizerState,
+    const_node,
+    make_baseline_programs,
+    make_op_node,
+    var_node,
+)
 from amde.v6.operators import random_program
 
 
@@ -28,6 +36,40 @@ class TestV7RustParityAndFallback(unittest.TestCase):
         self.disc_tasks = build_discovery_tasks()
         self.val_tasks = build_validation_tasks()
         self.probe = BehavioralProbe(dim=8)
+
+    @unittest.skipUnless(v7_native.NATIVE_AVAILABLE, "compiled _amde_v7_native is required")
+    def test_native_precompiled_executor_rejects_malformed_bytecode(self) -> None:
+        native = v7_native.get_native_module()
+        constructor = native.NativeAlgirProgram
+        args = (1, 0, 0, 10, 3, 6, False, True, True, 11, 1)
+        with self.assertRaises(ValueError):
+            constructor(bytes(32), *args)
+
+        malformed_reserved = bytearray(32)
+        malformed_reserved[0] = 1
+        malformed_reserved[4:8] = (10).to_bytes(4, "little", signed=True)
+        malformed_reserved[20] = 1
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            constructor(bytes(malformed_reserved), *args)
+
+    @unittest.skipUnless(v7_native.NATIVE_AVAILABLE, "compiled _amde_v7_native is required")
+    def test_native_egraph_json_boundary_rejects_malformed_programs_and_limits(self) -> None:
+        native = v7_native.get_native_module()
+        program = self.baselines["adam"].to_dict()
+        malformed = dict(program)
+        malformed["m_expr"] = {
+            "op": "add",
+            "type": "vec",
+            "args": [{"op": "var", "type": "vec", "name": "g"}],
+        }
+        with self.assertRaisesRegex(ValueError, "requires 2 args"):
+            native.egraph_canonicalize_program_json(json.dumps(malformed), 4, 512)
+
+        valid_json = json.dumps(program)
+        with self.assertRaisesRegex(ValueError, "max_iters"):
+            native.egraph_canonicalize_program_json(valid_json, 65, 512)
+        with self.assertRaisesRegex(ValueError, "max_eclasses"):
+            native.egraph_canonicalize_program_json(valid_json, 4, 4097)
 
     def test_single_step_parity_across_dimensions_and_crossover(self) -> None:
         adam = self.baselines["adam"]
@@ -97,6 +139,40 @@ class TestV7RustParityAndFallback(unittest.TestCase):
                 self.assertLessEqual(p7["horizon_stability"], 1.0)
                 self.assertGreaterEqual(p7["aniso_equalization"], 0.0)
                 self.assertLessEqual(p7["aniso_equalization"], 1.0)
+
+    @unittest.skipUnless(v7_native.NATIVE_AVAILABLE, "compiled _amde_v7_native is required")
+    def test_native_egraph_preserves_signed_zero_and_ieee_edge_shapes(self) -> None:
+        zero = const_node(0.0)
+        negative_zero = const_node(-0.0)
+        g = var_node("g")
+        m = var_node("m")
+
+        expressions = (
+            make_op_node("add", (g, zero)),
+            make_op_node("mul", (g, zero)),
+            make_op_node("sub", (g, g)),
+            make_op_node("sub", (zero, g)),
+            make_op_node("sub", (g, negative_zero)),
+            make_op_node("lerp", (g, m, zero)),
+        )
+        for expr in expressions:
+            with self.subTest(expr=expr.canonical_json()):
+                program = AlgIRProgram(m_expr=expr, v_expr=zero, delta_expr=zero)
+                py_program, py_hash = canonicalize_program(program)
+                native_program, native_hash = v7_native.native_egraph_canonicalize(program)
+                self.assertEqual(native_hash, py_hash)
+                self.assertEqual(native_program.m_expr.canonical_json(), py_program.m_expr.canonical_json())
+                self.assertEqual(native_program.m_expr.op, expr.op)
+
+        plus_zero_program = AlgIRProgram(
+            m_expr=make_op_node("add", (g, zero)), v_expr=zero, delta_expr=zero
+        )
+        minus_zero_program = AlgIRProgram(
+            m_expr=make_op_node("add", (g, negative_zero)), v_expr=zero, delta_expr=zero
+        )
+        _, plus_hash = v7_native.native_egraph_canonicalize(plus_zero_program)
+        _, minus_hash = v7_native.native_egraph_canonicalize(minus_zero_program)
+        self.assertNotEqual(plus_hash, minus_hash)
 
     def test_fused_batch_screening_and_json_eval_parity(self) -> None:
         rng = random.Random(2026)

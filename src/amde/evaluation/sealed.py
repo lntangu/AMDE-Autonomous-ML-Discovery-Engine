@@ -76,6 +76,16 @@ class SealedHoldoutTest:
         )
 
     @property
+    def task_type(self) -> str:
+        """Configured task type for this sealed holdout."""
+        return self._pipeline.task_type
+
+    @property
+    def metric(self) -> str:
+        """Configured evaluation metric for this sealed holdout."""
+        return self._pipeline.metric
+
+    @property
     def is_consumed(self) -> bool:
         """Indicates whether this holdout has already been evaluated."""
         return self._evaluated
@@ -92,7 +102,7 @@ class SealedHoldoutTest:
         if not token or not isinstance(token, str):
             raise EvaluationError("Missing or invalid holdout authorization token")
         input_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        if input_hash != self._token_hash:
+        if not secrets.compare_digest(input_hash, self._token_hash):
             raise EvaluationError("Invalid holdout authorization token")
         if self._evaluated:
             raise EvaluationError("Holdout partition has already been consumed (single-read enforcement)")

@@ -17,10 +17,17 @@ import math
 import time
 import traceback
 from typing import Any, Mapping, Optional, Sequence, Union
+import warnings
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+# Initialize the Windows LightGBM/OpenMP dependency before importing sklearn.
+_LIGHTGBM_RUNTIME_PRELOAD_ERROR = preload_lightgbm_runtime()
+
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
-from sklearn.exceptions import NotFittedError
+from sklearn.exceptions import ConvergenceWarning, NotFittedError
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.utils.multiclass import type_of_target, unique_labels
 from sklearn.utils.validation import check_array, check_is_fitted, check_X_y
@@ -28,7 +35,7 @@ from sklearn.utils.validation import check_array, check_is_fitted, check_X_y
 from amde.core.contracts import Candidate, EvaluationRequest, FidelityLevel, ResourceBudget, utc_now_iso
 from amde.core.identity import compute_candidate_hash, compute_data_split_hash
 from amde.engine import AMDE4Engine
-from amde.evaluation.pipeline import StandardEvaluationPipeline
+from amde.evaluation.pipeline import StandardEvaluationPipeline, build_logistic_regression
 from amde.preprocessing.tabular import TabularPreprocessor
 from amde.validation.split import compute_duplicate_groups, duplicate_aware_train_val_split
 
@@ -58,6 +65,40 @@ class _UniformProbabilityMetaLearner:
         return self.classes_[np.argmax(proba, axis=1)]
 
 
+class _SafeSelectKBest:
+    """Column-selector wrapper that filters zero-variance features before univariate scoring."""
+
+    def __init__(self, score_func: Any, k: int):
+        self.score_func = score_func
+        self.k = int(k)
+        self.selected_indices_: np.ndarray = np.array([], dtype=np.int64)
+
+    def fit_transform(self, X: np.ndarray, y: np.ndarray) -> np.ndarray:
+        n_cols = X.shape[1]
+        eff_k = min(n_cols, max(1, self.k))
+        variances = np.var(X, axis=0)
+        non_const_idx = np.flatnonzero(np.isfinite(variances) & (variances > 1e-12))
+        if len(non_const_idx) == 0:
+            self.selected_indices_ = np.arange(eff_k, dtype=np.int64)
+            return X[:, self.selected_indices_]
+        if len(non_const_idx) <= eff_k:
+            self.selected_indices_ = non_const_idx
+            return X[:, self.selected_indices_]
+        from sklearn.feature_selection import SelectKBest
+        sel = SelectKBest(score_func=self.score_func, k=eff_k)
+        # Perfectly separating features have an infinite ANOVA F score. Keep
+        # that valid ranking while containing NumPy's expected divide-by-zero
+        # warning at this specific scoring operation.
+        with np.errstate(divide="ignore"):
+            Xt_sub = sel.fit_transform(X[:, non_const_idx], y)
+        local_support = sel.get_support(indices=True)
+        self.selected_indices_ = non_const_idx[local_support]
+        return Xt_sub
+
+    def transform(self, X: np.ndarray) -> np.ndarray:
+        return X[:, self.selected_indices_]
+
+
 class _FittedAMDEPipeline:
     """Encapsulates a fully fitted preprocessing and estimation pipeline."""
 
@@ -69,6 +110,7 @@ class _FittedAMDEPipeline:
         scaler: Optional[Any] = None,
         feature_selector: Optional[Any] = None,
         dummy_columns: Optional[list[str]] = None,
+        convergence_info: Optional[dict[str, Any]] = None,
     ):
         self.genome = genome
         self.estimator = estimator
@@ -76,6 +118,7 @@ class _FittedAMDEPipeline:
         self.scaler = scaler
         self.feature_selector = feature_selector
         self.dummy_columns = dummy_columns
+        self.convergence_info = convergence_info or {"converged": None, "warnings": []}
 
     def transform_X(self, X: np.ndarray) -> np.ndarray:
         """Applies fitted preprocessors to X."""
@@ -216,7 +259,12 @@ def _safe_train_test_split(
 
 
 def _duplicate_aware_holdout_split(
-    X: Any, y: Any, test_size: float | int, random_state: int = 42
+    X: Any,
+    y: Any,
+    test_size: float | int,
+    random_state: int = 42,
+    *,
+    stratify: bool = False,
 ) -> tuple[Any, Any, Any, Any]:
     """Splits off a sealed holdout while keeping identical feature rows in one partition.
 
@@ -224,17 +272,38 @@ def _duplicate_aware_holdout_split(
     both the development partition and the sealed holdout partition.
     """
     groups = compute_duplicate_groups(X)
-    gss = GroupShuffleSplit(n_splits=10, test_size=test_size, random_state=random_state)
-    for train_idx, test_idx in gss.split(X, y, groups):
-        if len(train_idx) == 0 or len(test_idx) == 0:
-            continue
+    y_arr = np.asarray(y)
+    n_splits = 20 if stratify else 10
+    gss = GroupShuffleSplit(n_splits=n_splits, test_size=test_size, random_state=random_state)
+    all_classes = set(np.unique(y_arr)) if stratify else set()
+
+    def _slice_split(tr_i: np.ndarray, te_i: np.ndarray) -> tuple[Any, Any, Any, Any]:
         if isinstance(X, pd.DataFrame):
-            X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+            X_train, X_test = X.iloc[tr_i], X.iloc[te_i]
         else:
             X_arr = np.asarray(X)
-            X_train, X_test = X_arr[train_idx], X_arr[test_idx]
-        y_arr = np.asarray(y)
-        return X_train, X_test, y_arr[train_idx], y_arr[test_idx]
+            X_train, X_test = X_arr[tr_i], X_arr[te_i]
+        return X_train, X_test, y_arr[tr_i], y_arr[te_i]
+
+    best_train_only: Optional[tuple[np.ndarray, np.ndarray]] = None
+    first_valid: Optional[tuple[np.ndarray, np.ndarray]] = None
+    for train_idx, test_idx in gss.split(X, y_arr, groups):
+        if len(train_idx) == 0 or len(test_idx) == 0:
+            continue
+        if not stratify:
+            return _slice_split(train_idx, test_idx)
+        tr_classes = set(np.unique(y_arr[train_idx]))
+        te_classes = set(np.unique(y_arr[test_idx]))
+        if tr_classes == all_classes and (len(test_idx) < len(all_classes) or te_classes == all_classes):
+            return _slice_split(train_idx, test_idx)
+        if best_train_only is None and tr_classes == all_classes:
+            best_train_only = (train_idx, test_idx)
+        if first_valid is None:
+            first_valid = (train_idx, test_idx)
+
+    chosen = best_train_only or first_valid
+    if chosen is not None:
+        return _slice_split(chosen[0], chosen[1])
     raise ValueError(
         "Unable to construct a duplicate-aware holdout split: every candidate split left one "
         "partition empty. Reduce holdout_size or provide more distinct feature rows."
@@ -247,6 +316,77 @@ _ALIAS_PARAM_PAIRS = {
     "random_state": "seed",
     "seed": "random_state",
 }
+
+
+def _resolve_alias_pair(
+    primary_name: str,
+    primary_val: Any,
+    alias_name: str,
+    alias_val: Any,
+    default: Any,
+) -> Any:
+    if primary_val is not None and alias_val is not None and primary_val != alias_val:
+        raise ValueError(
+            f"Conflicting alias parameters: {primary_name}={primary_val!r} != {alias_name}={alias_val!r}"
+        )
+    if primary_val is not None:
+        return primary_val
+    if alias_val is not None:
+        return alias_val
+    return default
+
+
+def _synchronize_alias_params(params: dict[str, Any]) -> dict[str, Any]:
+    for a, b in (("time_budget", "time_budget_s"), ("seed", "random_state")):
+        if a in params and b in params and params[a] is not None and params[b] is not None:
+            if params[a] != params[b]:
+                raise ValueError(f"Conflicting alias parameters in set_params: {a}={params[a]!r} != {b}={params[b]!r}")
+    for key in list(params):
+        alias = _ALIAS_PARAM_PAIRS.get(key)
+        if alias is not None and alias not in params:
+            params[alias] = params[key]
+    return params
+
+
+def _finalize_convergence_diagnostics(
+    search_history: Sequence[Mapping[str, Any]], best_estimator: Any
+) -> tuple[dict[str, Any], Optional[bool]]:
+    """Collect trial and final-refit convergence evidence without guessing."""
+    search_trials: list[dict[str, Any]] = []
+    for trial in search_history:
+        if not isinstance(trial, Mapping):
+            continue
+        raw = trial.get("diagnostics")
+        if not isinstance(raw, Mapping) or not raw:
+            continue
+        entry: dict[str, Any] = {
+            "trial_id": trial.get("trial_id"),
+            "candidate_hash": trial.get("candidate_hash"),
+        }
+        entry.update(copy.deepcopy(dict(raw)))
+        search_trials.append(entry)
+
+    raw_final = getattr(best_estimator, "convergence_info", None)
+    if isinstance(raw_final, Mapping):
+        final_model = copy.deepcopy(dict(raw_final))
+    else:
+        fitted_estimator = getattr(best_estimator, "estimator", None)
+        final_model = {
+            "family": type(fitted_estimator).__name__ if fitted_estimator is not None else None,
+            "converged": None,
+            "warnings": [],
+            "n_iter": None,
+            "max_iter": getattr(fitted_estimator, "max_iter", None),
+        }
+
+    raw_converged = final_model.get("converged")
+    best_converged = bool(raw_converged) if isinstance(raw_converged, (bool, np.bool_)) else None
+    final_model["status"] = (
+        "converged" if best_converged is True
+        else "not_converged" if best_converged is False
+        else "not_reported"
+    )
+    return {"search_trials": search_trials, "final_model": final_model}, best_converged
 
 
 def select_top_diverse_candidates(
@@ -381,12 +521,12 @@ def _build_and_fit_single_pipeline(
         if feat_sel == "select_k_best" and k_feat < X_step.shape[1] and k_feat > 0:
             is_clf = getattr(pipe_builder, "task_type", "classification") == "classification"
             if is_clf:
-                from sklearn.feature_selection import SelectKBest, f_classif
+                from sklearn.feature_selection import f_classif
                 score_fn = f_classif
             else:
-                from sklearn.feature_selection import SelectKBest, f_regression
+                from sklearn.feature_selection import f_regression
                 score_fn = f_regression
-            selector = SelectKBest(score_func=score_fn, k=k_feat)
+            selector = _SafeSelectKBest(score_func=score_fn, k=k_feat)
             X_step = selector.fit_transform(X_step, fit_y)
 
         rem_s = None
@@ -403,19 +543,42 @@ def _build_and_fit_single_pipeline(
             n_jobs_override=eff_n_jobs,
         )
 
-        if fam == "lgbm" and timeout_seconds is not None:
-            fit_deadline = t_start + max(0.35, float(timeout_seconds))
-            def _lgbm_refit_cb(env: Any) -> None:
-                if time.monotonic() >= fit_deadline:
-                    import lightgbm as lgb
-                    raise lgb.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+        conv_msgs: list[str] = []
+        with warnings.catch_warnings(record=True) as caught_fit_w:
+            warnings.simplefilter("always", ConvergenceWarning)
+            if fam == "lgbm" and timeout_seconds is not None:
+                fit_deadline = t_start + max(0.35, float(timeout_seconds))
+                def _lgbm_refit_cb(env: Any) -> None:
+                    if time.monotonic() >= fit_deadline:
+                        import lightgbm as lgb
+                        raise lgb.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+                try:
+                    estimator.fit(X_step, fit_y, callbacks=[_lgbm_refit_cb])
+                except Exception as exc:
+                    if "EarlyStopException" not in type(exc).__name__ or not hasattr(estimator, "booster_"):
+                        raise
+            else:
+                estimator.fit(X_step, fit_y)
+        for w in caught_fit_w:
+            if issubclass(w.category, ConvergenceWarning):
+                conv_msgs.append(str(w.message))
+            else:
+                warnings.warn(w.message, w.category, stacklevel=2)
+
+        raw_n_iter = getattr(estimator, "n_iter_", None)
+        n_iter_val: Optional[int] = None
+        if raw_n_iter is not None:
             try:
-                estimator.fit(X_step, fit_y, callbacks=[_lgbm_refit_cb])
-            except Exception as exc:
-                if "EarlyStopException" not in type(exc).__name__ or not hasattr(estimator, "booster_"):
-                    raise
-        else:
-            estimator.fit(X_step, fit_y)
+                n_iter_val = int(np.max(raw_n_iter))
+            except Exception:
+                n_iter_val = int(raw_n_iter)
+        conv_info = {
+            "family": fam,
+            "converged": (len(conv_msgs) == 0) if raw_n_iter is not None or conv_msgs else None,
+            "warnings": conv_msgs,
+            "n_iter": n_iter_val,
+            "max_iter": getattr(estimator, "max_iter", None),
+        }
 
         return _FittedAMDEPipeline(
             genome=genome,
@@ -424,6 +587,7 @@ def _build_and_fit_single_pipeline(
             scaler=scaler,
             feature_selector=selector,
             dummy_columns=dummy_columns,
+            convergence_info=conv_info,
         )
     except Exception as exc:
         logger.warning("Pipeline build/fit failed for %s: %s: %s", fam, type(exc).__name__, exc)
@@ -524,13 +688,23 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.metric = metric
         self.external_deadline_s = external_deadline_s
 
+    def _effective_time_budget(self) -> float:
+        return float(
+            _resolve_alias_pair(
+                "time_budget", self.time_budget, "time_budget_s", self.time_budget_s, 60.0
+            )
+        )
+
+    def _effective_seed(self) -> int:
+        return int(
+            _resolve_alias_pair(
+                "seed", self.seed, "random_state", self.random_state, 42
+            )
+        )
+
     def set_params(self, **params: Any) -> "AMDEClassifier":
         """Sets parameters while keeping legacy/canonical alias pairs synchronized."""
-        for key in list(params):
-            alias = _ALIAS_PARAM_PAIRS.get(key)
-            if alias is not None and alias not in params:
-                params[alias] = params[key]
-        return super().set_params(**params)
+        return super().set_params(**_synchronize_alias_params(dict(params)))
 
     @property
     def ledger_hash_(self) -> Optional[str]:
@@ -559,7 +733,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         if is_train:
             self.preprocessor_ = TabularPreprocessor()
             X_arr = self.preprocessor_.fit_transform(X)
-            self.feature_names_in_ = self.preprocessor_.feature_names_in_
+            if self.preprocessor_.feature_names_in_ is not None:
+                self.feature_names_in_ = self.preprocessor_.feature_names_in_
+            elif hasattr(self, "feature_names_in_"):
+                delattr(self, "feature_names_in_")
             self.categorical_columns_ = self.preprocessor_.categorical_columns_
             self.numeric_columns_ = self.preprocessor_.numeric_columns_
             self.encoder_ = self.preprocessor_.encoder_
@@ -613,6 +790,8 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         phase_t0 = fit_start_t
         if hasattr(X, "columns"):
             self.feature_names_in_ = np.array(X.columns, dtype=object)
+        elif hasattr(self, "feature_names_in_"):
+            delattr(self, "feature_names_in_")
 
         from sklearn.preprocessing import LabelEncoder
         y_raw_arr = np.asarray(y)
@@ -627,8 +806,8 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.classes_ = self._label_encoder_.classes_
         self.n_classes_ = len(self.classes_)
 
-        effective_budget = float(self.time_budget if self.time_budget is not None else (self.time_budget_s if self.time_budget_s is not None else 60.0))
-        effective_seed = int(self.seed if self.seed is not None else (self.random_state if self.random_state is not None else 42))
+        effective_budget = self._effective_time_budget()
+        effective_seed = self._effective_seed()
 
         # Finding 05: Establish hard deadline universally for all executions
         if self.external_deadline_s is not None:
@@ -647,13 +826,14 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         # Phase 2: Data Preparation (Duplicate-Aware Zero-Crossover Partitioning)
         phase_t0 = phase_t1
         if 0.0 < self.holdout_size < 0.5:
-            X_dev_raw, X_test_raw, y_dev, y_test_enc = _safe_train_test_split(
-                X, y_arr, test_size=self.holdout_size, random_state=effective_seed
+            X_dev_raw, X_test_raw, y_dev, y_test_enc = _duplicate_aware_holdout_split(
+                X, y_arr, test_size=self.holdout_size, random_state=effective_seed, stratify=True
             )
             self._holdout_data_ = (X_test_raw, self.classes_[y_test_enc])
         else:
             X_dev_raw, y_dev = X, y_arr
             self._holdout_data_ = None
+        self._holdout_opened_ = False
 
         val_ratio = min(0.40, max(0.10, self.val_size))
         train_idx, val_idx, split_info = duplicate_aware_train_val_split(
@@ -1004,9 +1184,8 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
 
                     if len(valid_cands) >= 2 and hard_deadline - time.monotonic() > 0.25:
                         meta_X = oof_matrix[:, : len(valid_cands) * self.n_classes_]
-                        from sklearn.linear_model import LogisticRegression
-                        meta_learner = LogisticRegression(
-                            C=1.0,
+                        meta_learner = build_logistic_regression(
+                            c_val=1.0,
                             max_iter=300,
                             random_state=effective_seed,
                             solver="lbfgs",
@@ -1039,8 +1218,8 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                                     oof_matrix[:, idx * self.n_classes_ : (idx + 1) * self.n_classes_]
                                     for idx in refitted_indices
                                 ])
-                                meta_learner = LogisticRegression(
-                                    C=1.0,
+                                meta_learner = build_logistic_regression(
+                                    c_val=1.0,
                                     max_iter=300,
                                     random_state=effective_seed,
                                     solver="lbfgs",
@@ -1081,9 +1260,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                     errors_out=fit_build_errors,
                 )
             if incumbent_pipe is None:
-                from sklearn.linear_model import LogisticRegression
                 from sklearn.impute import SimpleImputer
-                lr_fb = LogisticRegression(max_iter=200, random_state=effective_seed)
+                lr_fb = build_logistic_regression(
+                    c_val=1.0, max_iter=200, random_state=effective_seed
+                )
                 imp_fb = SimpleImputer(strategy="mean")
                 X_imp = imp_fb.fit_transform(fit_X)
                 lr_fb.fit(X_imp, fit_y)
@@ -1103,6 +1283,9 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         phase_t0 = phase_t1
         self.is_fitted_ = True
         self.finalization_completed_ = True
+        self.convergence_diagnostics_, self.best_model_converged_ = _finalize_convergence_diagnostics(
+            self.search_history_, self.best_estimator_
+        )
         self.failure_summary_ = self.engine_.get_failure_summary()
         if fit_build_errors:
             self.failure_summary_["pipeline_build_failures"] = fit_build_errors
@@ -1328,10 +1511,10 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         external_deadline_s: Optional[float] = None,
     ):
         self.time_budget_s = time_budget_s
-        self.time_budget = time_budget
+        self.time_budget = time_budget if time_budget is not None else time_budget_s
         self.max_evaluations = max_evaluations
         self.random_state = random_state
-        self.seed = seed
+        self.seed = seed if seed is not None else random_state
         self.val_size = val_size
         self.holdout_size = holdout_size
         self.use_multi_fidelity = use_multi_fidelity
@@ -1344,13 +1527,23 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         self.metric = metric
         self.external_deadline_s = external_deadline_s
 
+    def _effective_time_budget(self) -> float:
+        return float(
+            _resolve_alias_pair(
+                "time_budget", self.time_budget, "time_budget_s", self.time_budget_s, 60.0
+            )
+        )
+
+    def _effective_seed(self) -> int:
+        return int(
+            _resolve_alias_pair(
+                "seed", self.seed, "random_state", self.random_state, 42
+            )
+        )
+
     def set_params(self, **params: Any) -> "AMDERegressor":
         """Sets parameters while keeping legacy/canonical alias pairs synchronized."""
-        for key in list(params):
-            alias = _ALIAS_PARAM_PAIRS.get(key)
-            if alias is not None and alias not in params:
-                params[alias] = params[key]
-        return super().set_params(**params)
+        return super().set_params(**_synchronize_alias_params(dict(params)))
 
     @property
     def ledger_hash_(self) -> Optional[str]:
@@ -1364,7 +1557,10 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         if is_train:
             self.preprocessor_ = TabularPreprocessor()
             X_arr = self.preprocessor_.fit_transform(X, y=y)
-            self.feature_names_in_ = self.preprocessor_.feature_names_in_
+            if self.preprocessor_.feature_names_in_ is not None:
+                self.feature_names_in_ = self.preprocessor_.feature_names_in_
+            elif hasattr(self, "feature_names_in_"):
+                delattr(self, "feature_names_in_")
             self.categorical_columns_ = self.preprocessor_.categorical_columns_
             self.numeric_columns_ = self.preprocessor_.numeric_columns_
             self.encoder_ = self.preprocessor_.encoder_
@@ -1414,6 +1610,8 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         phase_t0 = fit_start_t
         if hasattr(X, "columns"):
             self.feature_names_in_ = np.array(X.columns, dtype=object)
+        elif hasattr(self, "feature_names_in_"):
+            delattr(self, "feature_names_in_")
 
         y_arr = np.asarray(y, dtype=np.float64).ravel()
         if len(y_arr) != len(X):
@@ -1421,10 +1619,8 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         if not np.all(np.isfinite(y_arr)):
             raise ValueError("Regression target y contains NaN or infinite values.")
 
-        effective_budget = float(
-            self.time_budget if self.time_budget is not None else (self.time_budget_s if self.time_budget_s is not None else 60.0)
-        )
-        effective_seed = int(self.seed if self.seed is not None else (self.random_state if self.random_state is not None else 42))
+        effective_budget = self._effective_time_budget()
+        effective_seed = self._effective_seed()
         if self.metric not in ("r2", "neg_rmse", "neg_mae"):
             raise ValueError(f"Unsupported AMDERegressor metric {self.metric!r}; expected 'r2', 'neg_rmse', or 'neg_mae'.")
 
@@ -1658,6 +1854,9 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         phase_t0 = phase_t1
         self.is_fitted_ = True
         self.finalization_completed_ = True
+        self.convergence_diagnostics_, self.best_model_converged_ = _finalize_convergence_diagnostics(
+            self.search_history_, self.best_estimator_
+        )
         self.failure_summary_ = self.engine_.get_failure_summary()
         if fit_build_errors:
             self.failure_summary_["pipeline_build_failures"] = fit_build_errors

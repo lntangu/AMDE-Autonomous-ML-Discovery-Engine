@@ -9,6 +9,9 @@ Verifies:
 from __future__ import annotations
 
 import random
+import os
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -48,27 +51,53 @@ class AMDE4SOTAUpgradesTests(unittest.TestCase):
         mut = ss.mutate_candidate(cand, rng, scale=0.25)
         self.assertEqual(mut.genome["model"]["family"], "lgbm")
 
-        # Verify pipeline execution
-        pipe = StandardEvaluationPipeline()
-        X_tr = np.random.randn(40, 6).astype(np.float32)
-        y_tr = np.random.randint(0, 2, size=40)
-        X_val = np.random.randn(20, 6).astype(np.float32)
-        y_val = np.random.randint(0, 2, size=20)
+        # The LightGBM native DLL must load before scikit-learn's private
+        # OpenMP runtime on Windows. Run the integration path in a clean child
+        # so module collection order from the broader unit suite cannot decide
+        # which native runtime LightGBM binds to.
+        program = r"""
+import random
+import numpy as np
+from amde.evaluation.pipeline import StandardEvaluationPipeline
+from amde.core.contracts import EvaluationRequest, FidelityLevel, ResourceBudget
+from amde.space.search_space import SearchSpace
 
-        req = EvaluationRequest(
-            request_id="test_lgbm_eval",
-            candidate=cand,
-            dataset_id="test_synth",
-            split_hash="fake_split_hash",
-            seed=42,
-            fidelity=FidelityLevel.full_fidelity(),
-            resource_budget=ResourceBudget(max_evaluations=5),
+ss = SearchSpace(n_features=6, is_classification=True)
+rng = random.Random(42)
+samples = [ss.sample_random(rng) for _ in range(50)]
+cand = next(c for c in samples if c.genome["model"]["family"] == "lgbm")
+X_tr = np.random.RandomState(42).randn(40, 6).astype(np.float32)
+y_tr = np.random.RandomState(43).randint(0, 2, size=40)
+X_val = np.random.RandomState(44).randn(20, 6).astype(np.float32)
+y_val = np.random.RandomState(45).randint(0, 2, size=20)
+req = EvaluationRequest(
+    request_id="test_lgbm_eval",
+    candidate=cand,
+    dataset_id="test_synth",
+    split_hash="test_split_hash",
+    seed=42,
+    fidelity=FidelityLevel.full_fidelity(),
+    resource_budget=ResourceBudget(max_evaluations=5),
+)
+res = StandardEvaluationPipeline().execute(req, X_tr, y_tr, X_val, y_val)
+assert res.status == "completed", res.error_message
+assert res.primary_metric >= 0.0
+assert res.metrics.get("accuracy", 0.0) > 0.0
+assert res.inference_latency_ms > 0.0
+print("LIGHTGBM_PIPELINE_OK")
+"""
+        repo_root = Path(__file__).resolve().parents[2]
+        result = subprocess.run(
+            [sys.executable, "-c", program],
+            cwd=repo_root,
+            env=os.environ.copy(),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
         )
-        res = pipe.execute(req, X_tr, y_tr, X_val, y_val)
-        self.assertEqual(res.status, "completed")
-        self.assertGreaterEqual(res.primary_metric, 0.0)
-        self.assertGreater(res.metrics.get("accuracy", 0.0), 0.0)
-        self.assertGreater(res.inference_latency_ms, 0.0)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("LIGHTGBM_PIPELINE_OK", result.stdout)
 
     def test_novelty_enforcement_duplicate_rate(self) -> None:
         """Task 2: Verifies CandidateDeduplicator.has_seen and < 3% duplicate rate in search."""

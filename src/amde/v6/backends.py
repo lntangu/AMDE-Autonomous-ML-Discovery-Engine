@@ -152,7 +152,7 @@ def _compile_expr(node: IRNode, next_reg: list[int], out: list[BytecodeInstr]) -
                 b_reg=-1,
                 b_is_vec=False,
                 c_reg=-1,
-                imm=float(node.value or 0.0),
+                imm=float(node.value if node.value is not None else 0.0),
             )
         )
         return reg, False

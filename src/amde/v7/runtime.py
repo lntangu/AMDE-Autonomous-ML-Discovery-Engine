@@ -73,6 +73,12 @@ class AcrDevice:
 
 @dataclass(frozen=True)
 class AcrWorkload:
+    """Dispatch metadata for a workload.
+
+    ``memory_limit_mb`` is advisory metadata echoed in the routing decision; ACR
+    dispatch does not enforce an allocation cap.
+    """
+
     dim: int
     steps: int
     batch_size: int = 1
@@ -95,6 +101,7 @@ class AcrDecision:
     fallback_reason: Optional[str]
     acceleration_active: bool
     cuda_used: bool = False
+    memory_limit_enforced: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

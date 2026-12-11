@@ -916,49 +916,83 @@ print("SUBPROCESS_SAFE_OK")
 
     def test_cross_version_c_buffer_release_symmetry(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            tracker_mod = _compile_temp_c_tracker(Path(td), required=_require_c99_native())
-            if tracker_mod is None:
-                self.skipTest("Compiler or Python.h unavailable (non-required environment) to build C PyBufferProcs tracker")
-            self.assertTrue(Path(tracker_mod.__file__).resolve().is_relative_to(Path(td).resolve()))
-            CTracked = tracker_mod.CTrackedDoubleBuffer
-            CNullEmpty = tracker_mod.CNullEmptyByteBuffer
+            # Windows keeps imported .pyd files locked until their interpreter exits.
+            # Run the temporary tracker module in a child process so the parent can
+            # remove the complete temp tree immediately after that process exits.
+            worker = r"""
+import importlib.util, pathlib, sys
+test_path, native_path, tracker_dir = map(pathlib.Path, sys.argv[1:])
+test_spec = importlib.util.spec_from_file_location("_amde_c99_buffer_safety", test_path)
+test_module = importlib.util.module_from_spec(test_spec)
+test_spec.loader.exec_module(test_module)
+native_spec = importlib.util.spec_from_file_location("_algir_native", native_path)
+native_module = importlib.util.module_from_spec(native_spec)
+native_spec.loader.exec_module(native_module)
+case = test_module.TestV7C99BufferSafety("test_cross_version_c_buffer_release_symmetry")
+case.mod = native_module
+case._assert_c_buffer_release_symmetry(tracker_dir)
+print("C_BUFFER_RELEASE_SYMMETRY_OK")
+"""
+            proc = subprocess.run(
+                [sys.executable, "-c", worker, str(Path(__file__).resolve()), str(self.mod.__file__), td],
+                cwd=tempfile.gettempdir(),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                msg=f"Temporary buffer tracker worker failed: stdout={proc.stdout!r} stderr={proc.stderr!r}",
+            )
+            self.assertIn("C_BUFFER_RELEASE_SYMMETRY_OK", proc.stdout)
 
-            # 1. Partial acquisition failure at BUF_OD
-            tg1 = CTracked(4)
-            tx1 = CTracked(4)
-            tox1 = CTracked(4)
-            args1 = self._valid_std_args(dim=4)
-            args1[11], args1[12], args1[19], args1[22] = tg1, tx1, tox1, object()
-            with self.assertRaises(TypeError):
-                self.mod.step_compiled(*args1)
-            for buf in (tg1, tx1, tox1):
-                self.assertEqual(buf.stats(), (1, 1, 0))
+    def _assert_c_buffer_release_symmetry(self, tracker_dir: Path) -> None:
+        # Keep extension and buffer objects in a helper frame so Windows can
+        # release the temporary .pyd before TemporaryDirectory removes it.
+        tracker_mod = _compile_temp_c_tracker(tracker_dir, required=_require_c99_native())
+        if tracker_mod is None:
+            self.skipTest("Compiler or Python.h unavailable (non-required environment) to build C PyBufferProcs tracker")
+        self.assertTrue(Path(tracker_mod.__file__).resolve().is_relative_to(tracker_dir.resolve()))
+        CTracked = tracker_mod.CTrackedDoubleBuffer
+        CNullEmpty = tracker_mod.CNullEmptyByteBuffer
 
-            # 2. All 11 acquired, then validation failure (float32 in x)
-            tg2 = CTracked(4)
-            tox2 = CTracked(4)
-            args2 = self._valid_std_args(dim=4)
-            args2[11], args2[12], args2[19] = tg2, array.array("f", [1.0] * 8), tox2
-            with self.assertRaises(ValueError):
-                self.mod.step_compiled(*args2)
-            for buf in (tg2, tox2):
-                self.assertEqual(buf.stats(), (1, 1, 0))
+        # 1. Partial acquisition failure at BUF_OD
+        tg1 = CTracked(4)
+        tx1 = CTracked(4)
+        tox1 = CTracked(4)
+        args1 = self._valid_std_args(dim=4)
+        args1[11], args1[12], args1[19], args1[22] = tg1, tx1, tox1, object()
+        with self.assertRaises(TypeError):
+            self.mod.step_compiled(*args1)
+        for buf in (tg1, tx1, tox1):
+            self.assertEqual(buf.stats(), (1, 1, 0))
 
-            # 3. Successful execution releases all acquired buffers
-            tg3 = CTracked(4)
-            tox3 = CTracked(4)
-            args3 = self._valid_std_args(dim=4)
-            args3[11], args3[19] = tg3, tox3
-            self.assertEqual(self.mod.step_compiled(*args3), 0)
-            for buf in (tg3, tox3):
-                self.assertEqual(buf.stats(), (1, 1, 0))
+        # 2. All 11 acquired, then validation failure (float32 in x)
+        tg2 = CTracked(4)
+        tox2 = CTracked(4)
+        args2 = self._valid_std_args(dim=4)
+        args2[11], args2[12], args2[19] = tg2, array.array("f", [1.0] * 8), tox2
+        with self.assertRaises(ValueError):
+            self.mod.step_compiled(*args2)
+        for buf in (tg2, tox2):
+            self.assertEqual(buf.stats(), (1, 1, 0))
 
-            # 4. Zero-instruction code buffer exporting buf=NULL, len=0 succeeds with no NULL pointer arithmetic
-            null_code = CNullEmpty()
-            args_null_code = self._valid_std_args(dim=4)
-            args_null_code[0] = null_code
-            self.assertEqual(self.mod.step_compiled(*args_null_code), 0)
-            self.assertEqual(null_code.stats(), (1, 1, 0))
+        # 3. Successful execution releases all acquired buffers
+        tg3 = CTracked(4)
+        tox3 = CTracked(4)
+        args3 = self._valid_std_args(dim=4)
+        args3[11], args3[19] = tg3, tox3
+        self.assertEqual(self.mod.step_compiled(*args3), 0)
+        for buf in (tg3, tox3):
+            self.assertEqual(buf.stats(), (1, 1, 0))
+
+        # 4. Zero-instruction code buffer exporting buf=NULL, len=0 succeeds with no NULL pointer arithmetic
+        null_code = CNullEmpty()
+        args_null_code = self._valid_std_args(dim=4)
+        args_null_code[0] = null_code
+        self.assertEqual(self.mod.step_compiled(*args_null_code), 0)
+        self.assertEqual(null_code.stats(), (1, 1, 0))
 
     def test_array_export_lock_released_on_all_python_versions(self) -> None:
         arr_x = array.array("d", [1.0, 2.0, 3.0, 4.0])

@@ -25,8 +25,18 @@ class TestV7AcrAndCudaFree(unittest.TestCase):
 
         acr = AMDEComputeRuntime()
         # Small fused suite stays on CPU (never GPU)
-        dec_small = acr.dispatch(AcrWorkload(dim=64, steps=80, batch_size=1, is_built_in_task_suite=True))
+        dec_small = acr.dispatch(
+            AcrWorkload(
+                dim=64,
+                steps=80,
+                batch_size=1,
+                is_built_in_task_suite=True,
+                memory_limit_mb=1.0,
+            )
+        )
         self.assertFalse(dec_small.cuda_used)
+        self.assertEqual(dec_small.memory_limit_mb, 1.0)
+        self.assertFalse(dec_small.memory_limit_enforced)
         self.assertNotIn("gpu", dec_small.selected_backend.lower())
 
         # Single-step dim >= 2048 routes to NumPy crossover

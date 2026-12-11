@@ -11,9 +11,15 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 static RAYON_POOLS: OnceLock<Mutex<HashMap<usize, Arc<rayon::ThreadPool>>>> = OnceLock::new();
+pub const MAX_RAYON_WORKERS: usize = 64;
 
 /// Reuse bounded Rayon thread pools across batch calls to avoid per-call thread spawn overhead.
 pub fn get_or_create_rayon_pool(workers: usize) -> Result<Arc<rayon::ThreadPool>, AlgIRError> {
+    if workers > MAX_RAYON_WORKERS {
+        return Err(AlgIRError::InvalidBytecode(format!(
+            "worker count {workers} exceeds {MAX_RAYON_WORKERS}"
+        )));
+    }
     let n = workers.max(1);
     let lock = RAYON_POOLS.get_or_init(|| Mutex::new(HashMap::new()));
     {
@@ -39,6 +45,10 @@ pub fn get_or_create_rayon_pool(workers: usize) -> Result<Arc<rayon::ThreadPool>
 
 pub const ALG_EPS: f64 = 1e-8;
 pub const MAX_ABS_VALUE: f64 = 1e12;
+pub const MAX_ALGIR_CONST: f64 = 1e4;
+pub const MAX_IR_NODES_PER_EXPR: usize = 32;
+pub const MAX_IR_TOTAL_NODES: usize = 72;
+pub const MAX_IR_DEPTH: usize = 9;
 pub const INSTR_BYTES: usize = 32;
 
 pub const REG_G: usize = 0;
@@ -53,6 +63,8 @@ pub const REG_GN: usize = 8;
 pub const REG_XN: usize = 9;
 pub const NUM_FIXED_REGS: usize = 10;
 pub const MAX_TOTAL_REGS: usize = 96;
+/// Bound the per-task rollout/history length before allocation or iteration.
+pub const MAX_NATIVE_TASK_STEPS: usize = 1_000_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NativeTaskError {
@@ -256,6 +268,114 @@ fn var_name_to_reg(name: &str) -> Result<(usize, bool), AlgIRError> {
     }
 }
 
+fn validate_ir_node(
+    node: &IrNodeSpec,
+    depth: usize,
+    nodes_seen: &mut usize,
+) -> Result<bool, AlgIRError> {
+    if depth > MAX_IR_DEPTH {
+        return Err(AlgIRError::InvalidBytecode(format!(
+            "IR expression depth {depth} exceeds {MAX_IR_DEPTH}"
+        )));
+    }
+    *nodes_seen = nodes_seen
+        .checked_add(1)
+        .ok_or_else(|| AlgIRError::InvalidBytecode("IR expression node count overflow".into()))?;
+    if *nodes_seen > MAX_IR_NODES_PER_EXPR {
+        return Err(AlgIRError::InvalidBytecode(format!(
+            "IR expression node count {} exceeds {MAX_IR_NODES_PER_EXPR}",
+            *nodes_seen
+        )));
+    }
+
+    if node.op == "const" {
+        if !node.args.is_empty() || node.ir_type != "scalar" {
+            return Err(AlgIRError::InvalidBytecode(
+                "const requires type=scalar and no args".into(),
+            ));
+        }
+        let value = node
+            .value
+            .ok_or_else(|| AlgIRError::InvalidBytecode("const requires a numeric value".into()))?;
+        if !value.is_finite() || value.abs() > MAX_ALGIR_CONST {
+            return Err(AlgIRError::InvalidBytecode(format!(
+                "const value {value} must be finite and within +/-{MAX_ALGIR_CONST}"
+            )));
+        }
+        return Ok(false);
+    }
+
+    if node.op == "var" {
+        if !node.args.is_empty() {
+            return Err(AlgIRError::InvalidBytecode("var requires no args".into()));
+        }
+        let name = node.name.as_deref().unwrap_or("");
+        let (_, is_vec) = var_name_to_reg(name)?;
+        let expected_type = if is_vec { "vec" } else { "scalar" };
+        if node.ir_type != expected_type {
+            return Err(AlgIRError::InvalidBytecode(format!(
+                "var {name:?} requires type={expected_type}, got {}",
+                node.ir_type
+            )));
+        }
+        return Ok(is_vec);
+    }
+
+    let op_code = op_str_to_code(&node.op)?;
+    let expected_arity = match op_code {
+        2..=15 => 1,
+        16..=23 => 2,
+        24 => 3,
+        _ => {
+            return Err(AlgIRError::InvalidBytecode(format!(
+                "Unsupported operator code {op_code}"
+            )))
+        }
+    };
+    if node.args.len() != expected_arity {
+        return Err(AlgIRError::InvalidBytecode(format!(
+            "op {} requires {expected_arity} args, got {}",
+            node.op,
+            node.args.len()
+        )));
+    }
+
+    let mut arg_types = Vec::with_capacity(node.args.len());
+    for arg in &node.args {
+        arg_types.push(validate_ir_node(arg, depth + 1, nodes_seen)?);
+    }
+    let expected_is_vec = match op_code {
+        2..=12 => arg_types[0],
+        13..=16 => {
+            if arg_types.iter().any(|&is_vec| !is_vec) {
+                return Err(AlgIRError::InvalidBytecode(format!(
+                    "reduction op {} requires vector args",
+                    node.op
+                )));
+            }
+            false
+        }
+        17..=23 => arg_types.iter().any(|&is_vec| is_vec),
+        24 => {
+            if arg_types[2] {
+                return Err(AlgIRError::InvalidBytecode(
+                    "lerp requires a scalar third argument".into(),
+                ));
+            }
+            arg_types[0] || arg_types[1]
+        }
+        _ => unreachable!("operator code checked above"),
+    };
+    let expected_type = if expected_is_vec { "vec" } else { "scalar" };
+    if node.ir_type != expected_type {
+        return Err(AlgIRError::InvalidBytecode(format!(
+            "op {} requires type={expected_type}, got {}",
+            node.op, node.ir_type
+        )));
+    }
+    Ok(expected_is_vec)
+}
+
 fn compile_ir_node(
     node: &IrNodeSpec,
     next_reg: &mut usize,
@@ -333,6 +453,22 @@ fn compile_ir_node(
 
 impl CompiledProgram {
     pub fn from_ir_program(spec: &IrProgramSpec) -> Result<Self, AlgIRError> {
+        let mut m_nodes = 0;
+        let mut v_nodes = 0;
+        let mut d_nodes = 0;
+        validate_ir_node(&spec.m_expr, 1, &mut m_nodes)?;
+        validate_ir_node(&spec.v_expr, 1, &mut v_nodes)?;
+        validate_ir_node(&spec.delta_expr, 1, &mut d_nodes)?;
+        let total_nodes = m_nodes
+            .checked_add(v_nodes)
+            .and_then(|count| count.checked_add(d_nodes))
+            .ok_or_else(|| AlgIRError::InvalidBytecode("IR total node count overflow".into()))?;
+        if total_nodes > MAX_IR_TOTAL_NODES {
+            return Err(AlgIRError::InvalidBytecode(format!(
+                "IR total node count {total_nodes} exceeds {MAX_IR_TOTAL_NODES}"
+            )));
+        }
+
         let mut instrs = Vec::with_capacity(32);
         let mut next_reg = NUM_FIXED_REGS;
         let (m_reg, m_is_vec) = compile_ir_node(&spec.m_expr, &mut next_reg, &mut instrs)?;
@@ -389,6 +525,16 @@ impl CompiledProgram {
                 "instruction counts {n_m}+{n_v}+{n_d} != {total}"
             )));
         }
+        if total > MAX_IR_TOTAL_NODES {
+            return Err(AlgIRError::InvalidBytecode(format!(
+                "instruction count {total} exceeds {MAX_IR_TOTAL_NODES}"
+            )));
+        }
+        if n_regs != NUM_FIXED_REGS + total {
+            return Err(AlgIRError::InvalidBytecode(format!(
+                "n_regs={n_regs} does not match fixed registers plus {total} instructions"
+            )));
+        }
         if !(NUM_FIXED_REGS..=MAX_TOTAL_REGS).contains(&n_regs) {
             return Err(AlgIRError::InvalidBytecode(format!(
                 "n_regs={n_regs} out of range [{NUM_FIXED_REGS}, {MAX_TOTAL_REGS}]"
@@ -396,26 +542,129 @@ impl CompiledProgram {
         }
 
         let mut instrs = Vec::with_capacity(total);
+        let mut reg_is_vec = vec![false; n_regs];
+        for reg in [REG_G, REG_X, REG_M, REG_V, REG_PREV_G, REG_PREV_X] {
+            reg_is_vec[reg] = true;
+        }
         for chunk in code_bytes.chunks_exact(INSTR_BYTES) {
             let op = chunk[0];
-            let out_is_vec = chunk[1] != 0;
-            let a_is_vec = chunk[2] != 0;
-            let b_is_vec = chunk[3] != 0;
+            if chunk[1..4].iter().any(|flag| *flag > 1) {
+                return Err(AlgIRError::InvalidBytecode(
+                    "type flags must be encoded as 0 or 1".into(),
+                ));
+            }
+            if chunk[20..24].iter().any(|byte| *byte != 0) {
+                return Err(AlgIRError::InvalidBytecode(
+                    "reserved instruction bytes must be zero".into(),
+                ));
+            }
+            let out_is_vec = chunk[1] == 1;
+            let a_is_vec = chunk[2] == 1;
+            let b_is_vec = chunk[3] == 1;
             let out_reg_i = i32::from_le_bytes(chunk[4..8].try_into().unwrap());
             let a_reg_i = i32::from_le_bytes(chunk[8..12].try_into().unwrap());
             let b_reg_i = i32::from_le_bytes(chunk[12..16].try_into().unwrap());
             let c_reg_i = i32::from_le_bytes(chunk[16..20].try_into().unwrap());
             let imm = f64::from_le_bytes(chunk[24..32].try_into().unwrap());
 
-            if out_reg_i < 0 || (out_reg_i as usize) >= n_regs {
-                return Err(AlgIRError::InvalidBytecode(format!("out_reg={out_reg_i}")));
+            let (needs_a, needs_b, needs_c) = match op {
+                1 => (false, false, false),
+                2..=15 => (true, false, false),
+                16..=23 => (true, true, false),
+                24 => (true, true, true),
+                _ => {
+                    return Err(AlgIRError::InvalidBytecode(format!(
+                        "unsupported bytecode operator {op}"
+                    )))
+                }
+            };
+            let current_reg = NUM_FIXED_REGS + instrs.len();
+            if out_reg_i < 0 || out_reg_i as usize != current_reg || current_reg >= n_regs {
+                return Err(AlgIRError::InvalidBytecode(format!(
+                    "out_reg={out_reg_i} must be the next register {current_reg}"
+                )));
             }
-            let a_reg = if a_reg_i < 0 { 0 } else { a_reg_i as usize };
-            let b_reg = if b_reg_i < 0 { 0 } else { b_reg_i as usize };
-            let c_reg = if c_reg_i < 0 { 0 } else { c_reg_i as usize };
-            if (op != 1 && a_reg >= n_regs) || b_reg >= n_regs || c_reg >= n_regs {
+            let read_reg = |raw: i32, required: bool, label: &str| {
+                if !required {
+                    return Ok(0usize);
+                }
+                if raw < 0 {
+                    return Err(AlgIRError::InvalidBytecode(format!(
+                        "required {label} register is negative ({raw})"
+                    )));
+                }
+                let reg = raw as usize;
+                if reg >= current_reg {
+                    return Err(AlgIRError::InvalidBytecode(format!(
+                        "{label} register {reg} is not initialized before output register {current_reg}"
+                    )));
+                }
+                Ok(reg)
+            };
+            let a_reg = read_reg(a_reg_i, needs_a, "a")?;
+            let b_reg = read_reg(b_reg_i, needs_b, "b")?;
+            let c_reg = read_reg(c_reg_i, needs_c, "c")?;
+
+            if needs_a && reg_is_vec[a_reg] != a_is_vec {
                 return Err(AlgIRError::InvalidBytecode(
-                    "register index out of bounds".into(),
+                    "a register type flag does not match its definition".into(),
+                ));
+            }
+            if needs_b && reg_is_vec[b_reg] != b_is_vec {
+                return Err(AlgIRError::InvalidBytecode(
+                    "b register type flag does not match its definition".into(),
+                ));
+            }
+            if needs_c && reg_is_vec[c_reg] {
+                return Err(AlgIRError::InvalidBytecode(
+                    "lerp weight register must be scalar".into(),
+                ));
+            }
+            let expected_out_is_vec = match op {
+                1 => {
+                    if a_is_vec || b_is_vec {
+                        return Err(AlgIRError::InvalidBytecode(
+                            "constant instruction cannot have vector argument flags".into(),
+                        ));
+                    }
+                    if !imm.is_finite() || imm.abs() > MAX_ALGIR_CONST {
+                        return Err(AlgIRError::InvalidBytecode(
+                            "constant immediate must be finite and within AlgIR bounds".into(),
+                        ));
+                    }
+                    false
+                }
+                2..=12 => {
+                    if b_is_vec {
+                        return Err(AlgIRError::InvalidBytecode(
+                            "unary instruction cannot have a b vector flag".into(),
+                        ));
+                    }
+                    a_is_vec
+                }
+                13..=15 => {
+                    if !a_is_vec || b_is_vec {
+                        return Err(AlgIRError::InvalidBytecode(
+                            "reduction requires one vector input".into(),
+                        ));
+                    }
+                    false
+                }
+                16 => {
+                    if !a_is_vec || !b_is_vec {
+                        return Err(AlgIRError::InvalidBytecode(
+                            "mean_dot requires two vector inputs".into(),
+                        ));
+                    }
+                    false
+                }
+                17..=23 => a_is_vec || b_is_vec,
+                24 => a_is_vec || b_is_vec,
+                _ => unreachable!("operator code checked above"),
+            };
+            if out_is_vec != expected_out_is_vec {
+                return Err(AlgIRError::InvalidBytecode(
+                    "output type flag does not match operator argument types".into(),
                 ));
             }
             instrs.push(AlgInstr {
@@ -429,11 +678,23 @@ impl CompiledProgram {
                 c_reg,
                 imm,
             });
+            reg_is_vec[current_reg] = out_is_vec;
         }
-        if m_reg >= n_regs || v_reg >= n_regs || d_reg >= n_regs {
-            return Err(AlgIRError::InvalidBytecode(
-                "output register out of range".into(),
-            ));
+        for (label, reg, is_vec) in [
+            ("m", m_reg, m_is_vec),
+            ("v", v_reg, v_is_vec),
+            ("delta", d_reg, d_is_vec),
+        ] {
+            if reg >= n_regs {
+                return Err(AlgIRError::InvalidBytecode(format!(
+                    "{label} output register {reg} out of range"
+                )));
+            }
+            if reg_is_vec[reg] != is_vec {
+                return Err(AlgIRError::InvalidBytecode(format!(
+                    "{label} output type flag does not match register {reg}"
+                )));
+            }
         }
         Ok(Self {
             instrs,
@@ -2243,6 +2504,18 @@ impl NativeTaskSpec {
 
     pub fn validate(&self) -> Result<usize, NativeTaskError> {
         let tid = self.task_id();
+        let steps = self.steps();
+        if steps == 0 {
+            return Err(NativeTaskError::InvalidShape(format!(
+                "task {tid:?} must request at least one optimization step"
+            )));
+        }
+        if steps > MAX_NATIVE_TASK_STEPS {
+            return Err(NativeTaskError::InvalidShape(format!(
+                "task {tid:?} steps {steps} exceeds the maximum of {MAX_NATIVE_TASK_STEPS}"
+            )));
+        }
+        checked_add_usize(steps, 1, "task steps + history slot")?;
         let dim = self.checked_dim()?;
         checked_byte_len::<f64>(dim, "task dim")?;
 
@@ -3859,6 +4132,51 @@ mod tests {
     }
 
     #[test]
+    fn rejects_malformed_bytecode_arguments_flags_and_registers() {
+        let parse = |bytes: &[u8], m_reg: usize, m_is_vec: bool| {
+            CompiledProgram::from_code_bytes(
+                bytes,
+                1,
+                0,
+                0,
+                m_reg,
+                REG_G,
+                REG_G,
+                m_is_vec,
+                true,
+                true,
+                NUM_FIXED_REGS + 1,
+            )
+        };
+
+        let missing_arg = pack_instr(2, true, true, false, 10, -1, -1, -1, 0.0);
+        assert!(parse(&missing_arg, 10, true).is_err());
+
+        let mut invalid_flag = pack_instr(2, true, true, false, 10, REG_G as i32, -1, -1, 0.0);
+        invalid_flag[2] = 2;
+        assert!(parse(&invalid_flag, 10, true).is_err());
+
+        let wrong_output_type = pack_instr(2, false, true, false, 10, REG_G as i32, -1, -1, 0.0);
+        assert!(parse(&wrong_output_type, 10, false).is_err());
+
+        let out_of_order = pack_instr(2, true, true, false, 11, REG_G as i32, -1, -1, 0.0);
+        assert!(parse(&out_of_order, 10, true).is_err());
+
+        let unknown_operator = pack_instr(25, true, true, false, 10, REG_G as i32, -1, -1, 0.0);
+        assert!(parse(&unknown_operator, 10, true).is_err());
+
+        let mut nonzero_reserved = pack_instr(2, true, true, false, 10, REG_G as i32, -1, -1, 0.0);
+        nonzero_reserved[20] = 1;
+        assert!(parse(&nonzero_reserved, 10, true).is_err());
+    }
+
+    #[test]
+    fn rayon_pool_rejects_unbounded_worker_requests() {
+        assert!(get_or_create_rayon_pool(MAX_RAYON_WORKERS + 1).is_err());
+        assert!(get_or_create_rayon_pool(usize::MAX).is_err());
+    }
+
+    #[test]
     fn scalar_and_simd_parity_sgd_div_pos() {
         // delta = div_pos(g, rms_norm(g))
         let mut bytes = Vec::new();
@@ -4159,6 +4477,31 @@ mod tests {
     }
 
     #[test]
+    fn compiled_program_rejects_malformed_operator_arity_and_type() {
+        let malformed = r#"{
+            "name": "malformed_add",
+            "m_expr": {"op": "add", "type": "scalar", "args": [
+                {"op": "var", "type": "scalar", "name": "lr"}
+            ]},
+            "v_expr": {"op": "const", "type": "scalar", "value": 0.0},
+            "delta_expr": {"op": "var", "type": "vec", "name": "g"}
+        }"#;
+        let spec: IrProgramSpec = serde_json::from_str(malformed).unwrap();
+        let err = CompiledProgram::from_ir_program(&spec).unwrap_err();
+        assert!(err.to_string().contains("requires 2 args"), "{err}");
+
+        let wrong_var_type = r#"{
+            "name": "wrong_var_type",
+            "m_expr": {"op": "var", "type": "scalar", "name": "g"},
+            "v_expr": {"op": "const", "type": "scalar", "value": 0.0},
+            "delta_expr": {"op": "var", "type": "vec", "name": "g"}
+        }"#;
+        let spec: IrProgramSpec = serde_json::from_str(wrong_var_type).unwrap();
+        let err = CompiledProgram::from_ir_program(&spec).unwrap_err();
+        assert!(err.to_string().contains("requires type=vec"), "{err}");
+    }
+
+    #[test]
     fn native_task_validation_rejects_malformed_and_overflow_inputs() {
         let prog = make_sgd_program();
 
@@ -4415,6 +4758,35 @@ mod tests {
             true,
         );
         assert!(!mismatch_probe.valid);
+    }
+
+    #[test]
+    fn native_task_validation_rejects_zero_and_unbounded_steps() {
+        let zero_steps = NativeTaskSpec::Rosenbrock {
+            task_id: "zero_steps".into(),
+            dim: 1,
+            steps: 0,
+            init_x: vec![0.0],
+        };
+        assert!(matches!(
+            zero_steps.validate(),
+            Err(NativeTaskError::InvalidShape(message)) if message.contains("at least one")
+        ));
+
+        let unbounded_steps = NativeTaskSpec::Quadratic {
+            task_id: "unbounded_steps".into(),
+            dim: 1,
+            steps: usize::MAX,
+            init_x: vec![0.0],
+            hess_row_major: vec![1.0],
+            x_star: vec![0.0],
+            drift_rate: 0.0,
+            noise_flat: vec![],
+        };
+        assert!(matches!(
+            unbounded_steps.validate(),
+            Err(NativeTaskError::InvalidShape(message)) if message.contains("exceeds the maximum")
+        ));
     }
 
     #[test]

@@ -271,10 +271,13 @@ def duplicate_aware_train_val_split(
             except Exception as exc:
                 logger.debug("StratifiedSingletonFastPath fallback: %s", exc)
 
-        # Strategy 1: StratifiedGroupKFold
-        if selected_train is None:
+        # Strategy 1: StratifiedGroupKFold (cap splits at minority class count & unique groups)
+        _, class_counts = np.unique(y_arr, return_counts=True)
+        min_class_count = int(class_counts.min()) if len(class_counts) > 0 else 0
+        effective_splits = min(int(n_splits), min_class_count, int(n_groups))
+        if selected_train is None and effective_splits >= 2:
             try:
-                sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
+                sgkf = StratifiedGroupKFold(n_splits=effective_splits, shuffle=True, random_state=effective_seed)
                 for tr_idx, va_idx in sgkf.split(X, y_arr, groups):
                     if len(tr_idx) > 0 and len(va_idx) > 0:
                         tr_classes = set(np.unique(y_arr[tr_idx]))
@@ -357,6 +360,8 @@ def duplicate_aware_train_val_split(
         "val_groups_count": len(val_groups),
         "cross_partition_overlap_count": 0,
         "strategy_used": strategy_used,
+        "minority_class_count": int(np.unique(y_arr, return_counts=True)[1].min()) if stratify and len(y_arr) > 0 else None,
+        "stratification_degraded": bool(stratify and len(y_arr) > 0 and min(int(n_splits), int(np.unique(y_arr, return_counts=True)[1].min()), int(n_groups)) < int(n_splits)),
         "class_distribution_train": {str(c): int(np.sum(y_arr[selected_train] == c)) for c in all_classes} if stratify else {},
         "class_distribution_val": {str(c): int(np.sum(y_arr[selected_val] == c)) for c in all_classes} if stratify else {},
     }

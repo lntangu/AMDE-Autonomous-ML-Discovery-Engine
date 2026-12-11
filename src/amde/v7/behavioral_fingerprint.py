@@ -122,7 +122,14 @@ def audit_fingerprint_fidelity(
     max_desc_diff: float = 0.04,
 ) -> dict[str, Any]:
     """Empirically measure FP rate (distinct optimizers flagged duplicate) & FN rate (equivalent rewrites missed)."""
-    from amde.v6.ir import AlgIRProgram, const_node, make_baseline_programs, make_op_node
+    from amde.v6.ir import (
+        MAX_DEPTH,
+        MAX_NODES_PER_EXPR,
+        MAX_TOTAL_NODES,
+        AlgIRProgram,
+        make_baseline_programs,
+        make_op_node,
+    )
     from amde.v7.discovery import extract_behavioral_features
     from amde.v7.native import native_behavioral_probe, native_egraph_canonicalize
 
@@ -147,18 +154,32 @@ def audit_fingerprint_fidelity(
         if is_dup:
             false_positives += 1
 
-    # 2. Construct algebraically equivalent non-trivial wrappers (e.g., x + 0, 1 * x) on each baseline
+    # 2. Construct exact float64-preserving wrappers on each baseline. `x + 0`
+    # can change signed zero, so use double negation and multiplication by +1.
     false_negatives = 0
     equiv_checked = 0
+    equiv_skipped_for_limits = 0
     for name, prog in baselines.items():
         if name not in base_records:
             continue
-        rewritten = AlgIRProgram(
-            m_expr=make_op_node("add", [prog.m_expr, const_node(0.0)]),
-            v_expr=make_op_node("mul", [prog.v_expr, const_node(1.0)]),
-            delta_expr=make_op_node("add", [prog.delta_expr, const_node(0.0)]),
-            name=f"{name}_equiv",
+        expressions = {
+            "m_expr": prog.m_expr,
+            "v_expr": prog.v_expr,
+            "delta_expr": prog.delta_expr,
+        }
+        target_name, target_expr = min(expressions.items(), key=lambda item: item[1].depth())
+        total_nodes = prog.m_expr.node_count() + prog.v_expr.node_count() + prog.delta_expr.node_count()
+        if (
+            target_expr.depth() + 2 > MAX_DEPTH
+            or target_expr.node_count() + 2 > MAX_NODES_PER_EXPR
+            or total_nodes + 2 > MAX_TOTAL_NODES
+        ):
+            equiv_skipped_for_limits += 1
+            continue
+        expressions[target_name] = make_op_node(
+            "neg", [make_op_node("neg", [target_expr])]
         )
+        rewritten = AlgIRProgram(**expressions, name=f"{name}_equiv")
         canon, _ = native_egraph_canonicalize(rewritten)
         pr_eq = native_behavioral_probe(canon, probe, check_scale_invariance=True)
         if not pr_eq.get("valid", False):
@@ -179,6 +200,7 @@ def audit_fingerprint_fidelity(
         "false_positives": false_positives,
         "false_positive_rate": round(fp_rate, 6),
         "equivalent_rewrites_checked": equiv_checked,
+        "equivalent_rewrites_skipped_for_ir_limits": equiv_skipped_for_limits,
         "false_negatives": false_negatives,
         "false_negative_rate": round(fn_rate, 6),
     }

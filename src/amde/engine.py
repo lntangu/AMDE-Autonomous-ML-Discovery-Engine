@@ -483,6 +483,7 @@ class AMDE4Engine:
                     "memory_mb": mem_mb,
                     "rung_id": res.fidelity.rung_id,
                     "status": res.status,
+                    "diagnostics": dict(res.diagnostics) if res.diagnostics else {},
                 })
 
         end_time_iso = utc_now_iso()

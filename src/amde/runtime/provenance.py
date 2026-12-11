@@ -159,8 +159,10 @@ def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None
         "untracked_count": 0,
     }
 
-    if explicit_root is not None and not (explicit_root / ".git").exists():
-        git_info["unavailable_reason"] = "no .git metadata in explicit repo_root (source archive or non-git dir)"
+    if explicit_root is not None and not explicit_root.exists():
+        git_info["unavailable_reason"] = "explicit repo_root does not exist"
+    elif explicit_root is not None and not (explicit_root / ".git").exists():
+        git_info["unavailable_reason"] = "no .git metadata in explicit repo_root"
     elif install_hint == "installed_wheel" and explicit_root is None and (probe_cwd is None or not (probe_cwd / ".git").exists()):
         git_info["unavailable_reason"] = "installed wheel without source .git checkout"
     elif probe_cwd is None:
@@ -227,7 +229,10 @@ def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None
         source_origin = "editable_install"
     elif git_info["available"]:
         source_origin = "git_checkout"
-    elif (probe_cwd is not None and (probe_cwd / "pyproject.toml").is_file() or (probe_cwd is not None and (probe_cwd / "PKG-INFO").is_file())) or explicit_root is not None:
+    elif probe_cwd is not None and probe_cwd.is_dir() and (
+        (probe_cwd / "pyproject.toml").is_file()
+        or (probe_cwd / "PKG-INFO").is_file()
+    ):
         source_origin = "source_archive"
     else:
         source_origin = "unknown"

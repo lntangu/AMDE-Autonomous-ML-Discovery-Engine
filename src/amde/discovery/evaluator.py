@@ -12,7 +12,9 @@ from __future__ import annotations
 import math
 import time
 from typing import Any, Dict, List, Optional, Tuple
+import warnings
 import numpy as np
+from sklearn.exceptions import ConvergenceWarning
 
 
 class MultiFidelityEvaluator:
@@ -72,6 +74,9 @@ class MultiFidelityEvaluator:
 
         start_time = time.perf_counter()
         trained_model = None
+        conv_msgs: list[str] = []
+        model_max_iter: Optional[int] = None
+        trained_n_iter: Optional[int] = None
 
         try:
             if family == "tree_ensemble":
@@ -105,26 +110,27 @@ class MultiFidelityEvaluator:
                 if act == "gelu":
                     act = "relu"  # sklearn MLP uses relu/tanh
 
-                if self.is_classification:
-                    trained_model = MLPClassifier(
-                        hidden_layer_sizes=hidden,
-                        learning_rate_init=lr,
-                        alpha=alpha,
-                        activation=act,
-                        max_iter=max_iter,
-                        random_state=42,
-                        early_stopping=False,
-                    )
-                else:
-                    trained_model = MLPRegressor(
-                        hidden_layer_sizes=hidden,
-                        learning_rate_init=lr,
-                        alpha=alpha,
-                        activation=act,
-                        max_iter=max_iter,
-                        random_state=42,
-                    )
-                trained_model.fit(X_tr, y_tr)
+                model_class = MLPClassifier if self.is_classification else MLPRegressor
+                trained_model = model_class(
+                    hidden_layer_sizes=hidden,
+                    learning_rate_init=float(lr),
+                    alpha=float(alpha),
+                    activation=act,
+                    max_iter=max_iter,
+                    random_state=42,
+                    early_stopping=False,
+                )
+
+                with warnings.catch_warnings(record=True) as caught_mlp:
+                    warnings.simplefilter("always", ConvergenceWarning)
+                    trained_model.fit(X_tr, y_tr)
+                for w in caught_mlp:
+                    if issubclass(w.category, ConvergenceWarning):
+                        conv_msgs.append(str(w.message))
+                    else:
+                        warnings.warn(w.message, w.category, stacklevel=2)
+                model_max_iter = int(max_iter)
+                trained_n_iter = int(getattr(trained_model, "n_iter_", 0))
 
             elif family == "lgbm":
                 from amde.evaluation.pipeline import _get_lgbm_classifier
@@ -157,10 +163,13 @@ class MultiFidelityEvaluator:
                 trained_model.fit(X_tr, y_tr)
 
             else:  # linear
-                from sklearn.linear_model import LogisticRegression, Ridge
+                from sklearn.linear_model import Ridge
+                from amde.evaluation.pipeline import build_logistic_regression
                 c = model_spec.get("c_param", 1.0)
                 if self.is_classification:
-                    trained_model = LogisticRegression(C=c, max_iter=max_iter * 5, random_state=42)
+                    trained_model = build_logistic_regression(
+                        c_val=float(c), max_iter=max_iter * 5, random_state=42
+                    )
                 else:
                     trained_model = Ridge(alpha=1.0 / max(1e-4, c), random_state=42)
                 trained_model.fit(X_tr, y_tr)
@@ -179,7 +188,7 @@ class MultiFidelityEvaluator:
                 mse = float(np.mean((preds - y_val) ** 2))
                 val_score = float(-mse)
 
-            return {
+            out_dict: dict[str, Any] = {
                 "status": "ok",
                 "val_score": round(val_score, 5),
                 "train_duration": round(train_duration, 4),
@@ -187,6 +196,12 @@ class MultiFidelityEvaluator:
                 "memory_mb": 12.5,
                 "rung_id": rung_id,
             }
+            if trained_n_iter is not None:
+                out_dict["n_iter"] = trained_n_iter
+                out_dict["max_iter"] = model_max_iter
+                out_dict["converged"] = len(conv_msgs) == 0
+                out_dict["convergence_warnings"] = conv_msgs
+            return out_dict
 
         except Exception as exc:
             train_duration = time.perf_counter() - start_time

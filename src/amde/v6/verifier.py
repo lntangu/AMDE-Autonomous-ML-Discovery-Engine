@@ -29,7 +29,7 @@ def _scalar_eval_node(node: IRNode, env_i: Mapping[str, float], vec_env: Mapping
     """Pure-Python scalar reference evaluator completely independent of ir.eval_ir_node."""
     op = node.op
     if op == "const":
-        return float(node.value or 0.0)
+        return float(node.value if node.value is not None else 0.0)
     if op == "var":
         name = str(node.name)
         if name in env_i:

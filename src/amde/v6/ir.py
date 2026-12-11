@@ -84,8 +84,12 @@ class IRNode:
     op: str
     ir_type: IRType
     args: tuple["IRNode", ...] = ()
-    value: Optional[float] = None
+    value: Optional[float] = field(default=None, compare=False, hash=False)
     name: Optional[str] = None
+    _value_key: Optional[str] = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_value_key", None if self.value is None else float(self.value).hex())
 
     def node_count(self) -> int:
         return 1 + sum(arg.node_count() for arg in self.args)
@@ -97,7 +101,7 @@ class IRNode:
 
     def to_dict(self) -> dict[str, Any]:
         if self.op == "const":
-            return {"op": "const", "type": self.ir_type.value, "value": float(self.value or 0.0)}
+            return {"op": "const", "type": self.ir_type.value, "value": float(self.value if self.value is not None else 0.0)}
         if self.op == "var":
             return {"op": "var", "type": self.ir_type.value, "name": str(self.name)}
         return {
@@ -111,7 +115,7 @@ class IRNode:
 
     def to_pretty(self) -> str:
         if self.op == "const":
-            v = float(self.value or 0.0)
+            v = float(self.value if self.value is not None else 0.0)
             return f"{v:.6g}"
         if self.op == "var":
             return str(self.name)
@@ -145,8 +149,6 @@ def const_node(value: float) -> IRNode:
     if not math.isfinite(val):
         raise IRValidationError(f"Non-finite constant: {value}")
     val = max(-MAX_ABS_CONST, min(MAX_ABS_CONST, val))
-    if val == 0.0:
-        val = 0.0
     return IRNode(op="const", ir_type=IRType.SCALAR, value=val)
 
 
@@ -296,7 +298,7 @@ def eval_ir_node(node: IRNode, env: Mapping[str, Any]) -> Any:
     """Evaluates an IRNode using vectorized float64 NumPy / Python float operations."""
     op = node.op
     if op == "const":
-        return float(node.value or 0.0)
+        return float(node.value if node.value is not None else 0.0)
     if op == "var":
         return env[node.name]  # type: ignore[index]
 
@@ -509,7 +511,7 @@ def extract_constants(node: IRNode) -> list[float]:
     """Extracts all scalar constant values in deterministic pre-order traversal."""
     out: list[float] = []
     if node.op == "const":
-        out.append(float(node.value or 0.0))
+        out.append(float(node.value if node.value is not None else 0.0))
     for arg in node.args:
         out.extend(extract_constants(arg))
     return out

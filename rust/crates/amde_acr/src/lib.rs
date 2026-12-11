@@ -79,6 +79,7 @@ pub struct AcrWorkloadSpec {
     pub batch_size: usize,
     pub is_built_in_task_suite: bool,
     pub require_f64_strict: bool,
+    /// Advisory planning metadata only; dispatch does not enforce an allocation cap.
     pub memory_limit_mb: f64,
     pub thread_limit: usize,
     pub allow_gpu: bool,
@@ -91,6 +92,7 @@ pub struct AcrDecision {
     pub api_backend: String,
     pub cpu_features: CpuFeaturesInfo,
     pub memory_limit_mb: f64,
+    pub memory_limit_enforced: bool,
     pub thread_count: usize,
     pub selection_reason: String,
     pub fallback_reason: Option<String>,
@@ -1334,6 +1336,7 @@ pub fn dispatch(spec: &AcrWorkloadSpec) -> AcrDecision {
                     api_backend: best_gpu.api.clone(),
                     cpu_features: cpu,
                     memory_limit_mb: spec.memory_limit_mb,
+                    memory_limit_enforced: false,
                     thread_count: threads,
                     selection_reason: format!(
                         "Large f32-tolerant workload (elements={total_elems}) partitioned concurrently (~{:.0}% GPU on {} {}, ~{:.0}% CPU AVX2/Rayon across {threads} threads)",
@@ -1350,6 +1353,7 @@ pub fn dispatch(spec: &AcrWorkloadSpec) -> AcrDecision {
                 api_backend: best_gpu.api.clone(),
                 cpu_features: cpu,
                 memory_limit_mb: spec.memory_limit_mb,
+                memory_limit_enforced: false,
                 thread_count: 1,
                 selection_reason: format!(
                     "Large f32-tolerant workload (elements={total_elems} >= {GPU_MIN_ELEMENTS}) routed to {} ({})",
@@ -1426,6 +1430,7 @@ pub fn dispatch(spec: &AcrWorkloadSpec) -> AcrDecision {
         api_backend: "rust_native_cpu".into(),
         cpu_features: cpu,
         memory_limit_mb: spec.memory_limit_mb,
+        memory_limit_enforced: false,
         thread_count: threads,
         selection_reason: reason,
         fallback_reason,
@@ -1451,6 +1456,8 @@ mod tests {
             allow_gpu: true,
         });
         assert!(!dec.cuda_used);
+        assert_eq!(dec.memory_limit_mb, 1024.0);
+        assert!(!dec.memory_limit_enforced);
         assert_eq!(dec.selected_backend, "rust_fused_rollout");
     }
 

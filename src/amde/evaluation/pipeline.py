@@ -16,6 +16,7 @@ Implements a 10-phase isolated evaluation pipeline:
 from __future__ import annotations
 
 import copy
+import inspect
 import logging
 import math
 import multiprocessing
@@ -24,8 +25,15 @@ from pathlib import Path
 import time
 from typing import Any, Mapping, Optional, Tuple
 import warnings
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+# This module is also a public entry point; keep its direct import safe on Windows.
+_LIGHTGBM_RUNTIME_PRELOAD_ERROR = preload_lightgbm_runtime()
+
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.ensemble import (
     GradientBoostingClassifier,
     GradientBoostingRegressor,
@@ -55,6 +63,38 @@ from amde.core.contracts import EvaluationRequest, EvaluationResult, FidelityLev
 from amde.core.errors import EvaluationError, EvaluationTimeoutError, SearchSpaceError
 
 
+def build_logistic_regression(
+    *,
+    c_val: float = 1.0,
+    penalty: Optional[str] = "l2",
+    max_iter: int = 200,
+    random_state: int = 42,
+    solver: str = "lbfgs",
+    **extra: Any,
+) -> LogisticRegression:
+    """Build LogisticRegression with sklearn <1.10 (`C`) vs >=1.10 (`alpha`) compatibility."""
+    params = inspect.signature(LogisticRegression.__init__).parameters
+    eff_c = max(1e-12, float(c_val))
+    is_unreg = penalty in ("none", None)
+    if "alpha" in params:
+        alpha_val = 0.0 if is_unreg else 1.0 / eff_c
+        return LogisticRegression(
+            alpha=alpha_val,
+            max_iter=max_iter,
+            random_state=random_state,
+            solver=solver,
+            **extra,
+        )
+    c_arg = 1e6 if is_unreg else eff_c
+    return LogisticRegression(
+        C=c_arg,
+        max_iter=max_iter,
+        random_state=random_state,
+        solver=solver,
+        **extra,
+    )
+
+
 def _isolated_worker_entry(pipe, pipeline_inst, req, X_tr, y_tr, X_v, y_v):
     """Entry point for out-of-process candidate evaluation."""
     try:
@@ -71,6 +111,9 @@ def _isolated_worker_entry(pipe, pipeline_inst, req, X_tr, y_tr, X_v, y_v):
 
 def _get_lgbm_classifier() -> Any:
     """Imports LGBMClassifier with automated runtime discovery of bundled OpenMP."""
+    preload_error = preload_lightgbm_runtime()
+    if preload_error:
+        raise EvaluationError(preload_error)
     try:
         import lightgbm as lgb
         return lgb.LGBMClassifier
@@ -111,6 +154,9 @@ def _get_catboost_classifier() -> Any:
 
 def _get_lgbm_regressor() -> Any:
     """Imports LGBMRegressor with automated runtime discovery of bundled OpenMP."""
+    preload_error = preload_lightgbm_runtime()
+    if preload_error:
+        raise EvaluationError(preload_error)
     try:
         import lightgbm as lgb
         return lgb.LGBMRegressor
@@ -396,24 +442,48 @@ class StandardEvaluationPipeline:
             fit_deadline = time.monotonic() + max(0.25, float(request.timeout_seconds))
             fam = model_spec.get("family", "")
 
-            if fam == "lgbm":
-                def _lgbm_deadline_cb(env: Any) -> None:
-                    if time.monotonic() >= fit_deadline:
-                        import lightgbm as lgb
-                        raise lgb.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+            conv_msgs: list[str] = []
+            with warnings.catch_warnings(record=True) as caught_warnings:
+                warnings.simplefilter("always", ConvergenceWarning)
+                if fam == "lgbm":
+                    def _lgbm_deadline_cb(env: Any) -> None:
+                        if time.monotonic() >= fit_deadline:
+                            import lightgbm as lgb
+                            raise lgb.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+                    try:
+                        model.fit(
+                            X_tr_proc,
+                            y_tr,
+                            callbacks=[_lgbm_deadline_cb],
+                        )
+                    except Exception as exc:
+                        if "EarlyStopException" not in type(exc).__name__:
+                            raise
+                        if not hasattr(model, "booster_"):
+                            raise EvaluationTimeoutError(f"LGBM terminated before completing 1st tree (timeout={request.timeout_seconds:.2f}s)")
+                else:
+                    model.fit(X_tr_proc, y_tr)
+            for w in caught_warnings:
+                if issubclass(w.category, ConvergenceWarning):
+                    conv_msgs.append(str(w.message))
+                else:
+                    warnings.warn(w.message, w.category, stacklevel=2)
+
+            fit_diagnostics: dict[str, Any] = {}
+            if conv_msgs or hasattr(model, "n_iter_"):
+                raw_n_iter = getattr(model, "n_iter_", 0)
                 try:
-                    model.fit(
-                        X_tr_proc,
-                        y_tr,
-                        callbacks=[_lgbm_deadline_cb],
-                    )
-                except Exception as exc:
-                    if "EarlyStopException" not in type(exc).__name__:
-                        raise
-                    if not hasattr(model, "booster_"):
-                        raise EvaluationTimeoutError(f"LGBM terminated before completing 1st tree (timeout={request.timeout_seconds:.2f}s)")
-            else:
-                model.fit(X_tr_proc, y_tr)
+                    n_iter_val = int(np.max(raw_n_iter))
+                except Exception:
+                    n_iter_val = int(raw_n_iter) if raw_n_iter is not None else 0
+                raw_max_iter = getattr(model, "max_iter", None)
+                fit_diagnostics = {
+                    "model_family": fam,
+                    "converged": len(conv_msgs) == 0,
+                    "convergence_warnings": conv_msgs,
+                    "n_iter": n_iter_val,
+                    "max_iter": int(raw_max_iter) if raw_max_iter is not None else None,
+                }
 
             train_duration = time.perf_counter() - train_t0
             rss_after = self._measure_rss_mb()
@@ -490,6 +560,7 @@ class StandardEvaluationPipeline:
                 peak_memory_mb=peak_memory_mb,
                 gpu_memory_mb=gpu_memory_mb,
                 evaluator_version=self.VERSION,
+                diagnostics=fit_diagnostics,
             )
 
         except EvaluationTimeoutError as exc:
@@ -550,13 +621,26 @@ class StandardEvaluationPipeline:
             X_t = scaler.fit_transform(X_t)
             X_v = scaler.transform(X_v)
 
-        # 3. Feature Selection
+        # 3. Feature Selection (skip zero-variance constant columns before univariate scoring)
         if prep_spec.get("feature_selection") == "select_k_best":
             k = min(X_t.shape[1], max(1, int(prep_spec.get("k_features", X_t.shape[1]))))
-            score_fn = f_regression if self.task_type == "regression" else f_classif
-            selector = SelectKBest(score_func=score_fn, k=k)
-            X_t = selector.fit_transform(X_t, y_tr)
-            X_v = selector.transform(X_v)
+            variances = np.var(X_t, axis=0)
+            non_const = np.isfinite(variances) & (variances > 1e-12)
+            n_non_const = int(np.sum(non_const))
+            if n_non_const == 0:
+                X_t = X_t[:, :k]
+                X_v = X_v[:, :k]
+            elif n_non_const <= k:
+                X_t = X_t[:, non_const]
+                X_v = X_v[:, non_const]
+            else:
+                score_fn = f_regression if self.task_type == "regression" else f_classif
+                selector = SelectKBest(score_func=score_fn, k=k)
+                # Exact fits can produce an infinite F score; contain that
+                # expected division by zero without hiding other warnings.
+                with np.errstate(divide="ignore"):
+                    X_t = selector.fit_transform(X_t[:, non_const], y_tr)
+                X_v = selector.transform(X_v[:, non_const])
 
         return X_t, X_v
 
@@ -691,8 +775,9 @@ class StandardEvaluationPipeline:
             if self.task_type == "regression":
                 alpha_val = 1e-6 if penalty == "none" else 1.0 / max(1e-4, c_val)
                 return Ridge(alpha=alpha_val, random_state=seed)
-            return LogisticRegression(
-                C=1e6 if penalty == "none" else c_val,
+            return build_logistic_regression(
+                c_val=c_val,
+                penalty=penalty,
                 max_iter=min(max_iter, 100) if (tight_budget and large_data) else max_iter,
                 random_state=seed,
                 solver="lbfgs",
