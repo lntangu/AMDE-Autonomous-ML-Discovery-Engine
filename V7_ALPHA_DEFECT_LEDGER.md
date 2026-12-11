@@ -2,6 +2,14 @@
 
 This section is the current source of truth and supersedes older checkpoint tables below. Historical entries are retained to preserve the sequence of findings; do not use their old unresolved states as current status.
 
+## First exact-SHA candidate CI findings
+
+| Finding | Severity | Current disposition | Evidence and remaining limitation |
+|---|---|---|---|
+| Cross-platform manifest rows for two Markdown files used mixed local newline bytes | P1 release integrity | FIXED AND VERIFIED LOCALLY; exact-SHA rerun pending | Candidate `2b4c3ca` failed `sha256_manifest` on all Python/OS jobs. GitHub checked out canonical LF blobs (`a7e1e396...` and `791fffd8...`), while the manifest recorded mixed local hashes (`0132d04d...` and `80548f2c...`). The rows now hash the canonical Git blobs; manifest module 6/6 and verifier 1,227/1,227 pass locally. No wholesale regeneration. |
+| V7 native test environment omitted pandas | P2 CI correctness | FIXED LOCALLY; exact-SHA rerun pending | Native workflow installs the project with `--no-deps`; pandas is now included in the explicit test dependency list. Test collection must pass on the second candidate before closure. |
+| Windows PyO3 CI resolved Git Bash `/usr/bin/link` instead of MSVC `link.exe` | P1 Windows packaging | FIXED LOCALLY; exact-SHA rerun pending | Windows native wheel jobs failed with `/usr/bin/link: extra operand '<...>.o'`. The workflow now pins Cargo's target linker to the MSVC linker path. `actionlint` passes; a Windows native wheel build and installed-extension checks must pass before closure. |
+
 | Finding | Severity | Current disposition | Evidence and remaining limitation |
 |---|---|---|---|
 | Malformed inherited Git configuration in provenance test | P1 test isolation | FIXED AND VERIFIED | Test now uses an isolated temporary Git repository and clean Git subprocess environment. Targeted provenance 1/1; module 9/9; combined provenance/manifest 13/13. Production reports unavailable provenance when Git metadata or Git execution is unavailable. |

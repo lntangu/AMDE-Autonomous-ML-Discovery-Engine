@@ -2,13 +2,15 @@
 
 Updated: 2026-12-11
 Candidate: 7.0.0a1
-Repository state: branch research/amde-v7-rust-native-acr, HEAD 0bc8f82b9e56cf6da1106bd4dc205f6810b0b77b, with the reviewed candidate change set staged; commit and exact-SHA CI are pending.
+Repository state: the first pushed qualification candidate was `2b4c3cab372690f1d751b97b434212201ffbf227`; its exact-SHA CI failed on manifest bytes, missing pandas in the native test environment, and Windows linker selection. Follow-up fixes are being prepared; no passing exact-SHA CI exists yet.
 Decision: **V7_ALPHA_NOT_QUALIFIED**
-Interim evidence score: **75/100** (recalculated after the current-source test and artifact freshness checks). This score is not a qualification verdict and does not clear a hard gate.
+Interim evidence score: **71/100** (includes the first exact-SHA CI failures). This score is not a qualification verdict and does not clear a hard gate.
 
 The score reflects only local Windows/Python 3.14 evidence. Any unresolved hard gate keeps the release NO-GO. The latest corrected native-backed full unit run on the dirty current source snapshot reported **581 passed, 17 skipped, 0 failed, 2 warnings, 66 subtests** in 351.07 seconds; all skips are explicitly optional PyTorch checks. The tested overlay contains all 198 current Python source files byte-for-byte and loaded Rust/PyO3 and C99 extensions. This does not qualify an exact candidate commit or cross-platform CI. An initial attempt with an unguarded temporary multiprocessing launcher produced 16 harness failures; it is excluded and preserved separately. Earlier runs are historical.
 
 Release automation update: `.github/workflows/publish-v7-alpha.yml` is staged and passed YAML/job-graph/embedded-Python checks plus `actionlint` 1.7.12; it has not run on GitHub and earns no qualification credit. It gates tag publication on exact-commit CI, manifest validation, native wheel/sdist builds and clean installed-artifact checks. PyPI currently lists `amde-automl` 6.0.0, while `amde-v7-native` returns HTTP 404; project and Trusted Publisher setup, exact-candidate CI, and Pages Preview remain open. Production Pages currently serves the V6.0.0 page. Decision remains **V7_ALPHA_NOT_QUALIFIED**.
+
+Exact-SHA CI update: `AMDE CI` runs 48790387907 (push) and 48790400823 (PR), and native runs 48790387920 (push) and 48790401050 (PR), all failed on candidate `2b4c3ca`. The generic matrix halted at manifest validation because the acceptance matrix and execution-state rows hashed mixed local line endings instead of canonical LF Git blobs. Native wheel matrix failures came from missing pandas in the `--no-deps` test environment and Windows Bash selecting Git's `/usr/bin/link` for Rust. Follow-up local checks now pass: manifest module 6/6, verifier 1,227/1,227, and actionlint 1.7.12. The workflow and canonical digest changes still require exact-SHA reruns. Full logs and SHA-256 references are in `V7_ENGINEERING_EXECUTION_STATE.md`.
 
 ## Weighted score
 
@@ -18,12 +20,12 @@ Release automation update: `.github/workflows/publish-v7-alpha.yml` is staged an
 | ML functionality and preprocessing | 15 | 14 | Classifier/regressor unit tests, estimator contracts, and a clean-install quickstart pass; dependency matrix and broader leakage review remain open. |
 | Rust/PyO3/C99 | 15 | 12 | Rust extension, C99 extension/fallback, native boundaries, and local parity tests pass; sanitizer and platform ABI evidence are missing. |
 | Reliability and Resource Intelligence | 10 | 8 | Integration gate and local runtime/Guardian tests pass; memory limits are advisory and exact-candidate CI is pending. |
-| Audit and reproducibility | 10 | 8 | Provenance and manifest checks pass locally; persistent evidence is not externally immutable and final-candidate zero-mutation verification remains due. |
+| Audit and reproducibility | 10 | 6 | Provenance passes locally, but exact-SHA CI found two noncanonical document hashes; persistent evidence and zero-mutation qualification remain open. |
 | API, CLI, and packaging | 10 | 5 | Historical dirty-snapshot installs, native module paths, CLI entry points, and pip checks passed. Those root wheel/sdist artifacts are stale against current source (197 packaged Python files vs 198 current; missing `_native_runtime.py`); exact-candidate rebuild remains open. |
-| CI and qualification | 10 | 4 | Workflows declare broad matrices and the local integration gate passed; current candidate has no remote exact-SHA result. |
+| CI and qualification | 10 | 2 | Exact-SHA workflows ran but failed at manifest validation and native test setup/linker selection; the local integration gate is historical. |
 | Scientific integrity | 5 | 4 | Historical results are labelled correctly; there is no V7 comparative benchmark and no performance claim is made. |
 | Documentation and release readiness | 5 | 4 | README, comparison, installation, limitations, architecture, and roadmap are present or updated; exact-candidate CI/artifact reconciliation remains. |
-| **Total** | **100** | **75** | **Interim local evidence only; no release gate is cleared by this score.** |
+| **Total** | **100** | **71** | **Interim evidence; the exact-SHA hard gates remain failed/open.** |
 
 ## Criterion evidence
 

@@ -38,6 +38,20 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Pin the MSVC linker for Cargo (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:VCToolsInstallDir)) {
+            throw "VCToolsInstallDir was not exported by the MSVC developer environment"
+          }
+          $msvcLinker = Join-Path $env:VCToolsInstallDir "bin\HostX64\x64\link.exe"
+          if (-not (Test-Path -LiteralPath $msvcLinker -PathType Leaf)) {
+            throw "MSVC linker not found: $msvcLinker"
+          }
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$msvcLinker" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Pinned Cargo Windows linker to $msvcLinker"
+
       - name: Rust unit tests (amde_algir, amde_egraph, amde_acr)
         run: cargo test --manifest-path rust/Cargo.toml -p amde_algir -p amde_egraph -p amde_acr
 
@@ -57,7 +71,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install setuptools wheel maturin numpy scipy scikit-learn pyyaml psutil pytest tomli
+          python -m pip install setuptools wheel maturin numpy scipy scikit-learn pandas pyyaml psutil pytest tomli
           python -m pip install --no-deps -e .
 
       - name: Assert C99 buffer extension and core shared library are loaded

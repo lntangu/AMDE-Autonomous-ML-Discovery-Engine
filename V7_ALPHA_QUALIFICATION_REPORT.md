@@ -9,12 +9,20 @@ This report records local evidence and remaining gates. It is not an independent
 
 - Repository: C:\Users\Admin\Downloads\AMDE_Autonomous_ML_Discovery_Engine
 - Branch: research/amde-v7-rust-native-acr
-- HEAD: 0bc8f82b9e56cf6da1106bd4dc205f6810b0b77b
-- Remote branch: origin/research/amde-v7-rust-native-acr at 1109cf81184489835daaae2819a337579a4b3b6c
-- Local branch is 11 commits ahead and 0 behind the remote branch.
-- PR #21 is OPEN and Draft at remote SHA 1109cf81184489835daaae2819a337579a4b3b6c. Current local HEAD and working-tree changes are not on the PR.
-- No final candidate commit or release artifact SHA has been established.
+- First qualification candidate HEAD: `2b4c3cab372690f1d751b97b434212201ffbf227` (`prepare(v7): form alpha qualification candidate`). It is pushed; local and remote V7 branch matched this SHA before the follow-up fixes.
+- PR #21 is OPEN and Draft at candidate SHA `2b4c3cab372690f1d751b97b434212201ffbf227`.
+- Candidate CI runs 48790387907/48790400823 (AMDE CI) and 48790387920/48790401050 (native CI) failed. Failures are documented below; no passing exact-SHA qualification exists.
+- The first candidate has no qualified release artifacts. No final tag, package registry upload, GitHub release, or production deployment was made.
 - No tag, merge, package registry upload, or GitHub release was made.
+
+## First exact-SHA CI results
+
+| Workflow | Exact-SHA result | Root cause and evidence |
+|---|---|---|
+| AMDE CI | Failed on push run [48790387907](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48790387907) and PR run [48790400823](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48790400823). | All 10 unit/integration matrix jobs stopped at `sha256_manifest` after compileall. `V7_ALPHA_ACCEPTANCE_MATRIX.md` and `V7_ENGINEERING_EXECUTION_STATE.md` had mixed local newline bytes recorded in the manifest, unlike canonical LF Git blobs. The wheel installation and notebook smoke jobs passed; full unit/integration tests did not run on these matrix jobs. Complete logs are preserved at `%TEMP%\amde_v7_candidate_ci_failed_2b4c3ca.log` (SHA-256 `E7EBD192D9667DA15CBCC455419E275B4C568016D557CC49AFD3F49D64F6570A`). |
+| AMDE V7 Rust & CUDA-Free ACR CI | Failed on push run [48790387920](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48790387920) and PR run [48790401050](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48790401050). | Linux/macOS V7 unit collection stopped with `ModuleNotFoundError: No module named 'pandas'` because the workflow installs with `--no-deps` but omitted pandas. Windows PyO3 wheels failed because Bash selected Git's `/usr/bin/link` instead of MSVC `link.exe`, which reported `extra operand '<...>.o'`. Rust unit, CPU-only and no-CUDA steps passed on jobs that reached them. Full logs are `%TEMP%\amde_v7_candidate_native_failed_2b4c3ca.log` (SHA-256 `F127E179F62DF6FCC50AB42E37923649A0DB0906881D6423952888683DD630CA`) and `%TEMP%\amde_v7_candidate_native_pr_failed_2b4c3ca.log` (`1E540297FF57E453616976EA9963F73BBE0C296C1396856A46D136491554C16C`). |
+
+Follow-up fixes in the working tree update the two manifest rows to canonical LF Git-blob hashes, add pandas to native test setup, and pin Cargo's Windows linker. Local manifest module passed 6/6, the verifier passed 1,227/1,227, and actionlint 1.7.12 passed for the updated native workflow. The pandas and Windows linker corrections remain unverified until exact-SHA CI passes.
 
 ## Current local verification
 
