@@ -3,6 +3,10 @@ name = "amde_py"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+readme = "README.md"
+repository = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
+homepage = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
+documentation = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/research/amde-v7-rust-native-acr/rust/crates/amde_py/README.md"
 description = "PyO3 abi3 native bindings for AMDE 7.0 (`amde.v7._amde_v7_native`)"
 
 [lib]

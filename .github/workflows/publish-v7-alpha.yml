@@ -147,7 +147,7 @@ jobs:
       CIBW_BUILD: "${{ matrix.python_tag }}-*"
       CIBW_SKIP: "*-win32 *-manylinux_i686 *-musllinux_*"
       CIBW_TEST_COMMAND: >-
-        python -c "import ctypes, pathlib; import amde; import amde.v6._algir_native as native; assert amde.__version__ == '7.0.0a1'; p=pathlib.Path(native.__file__).parent/'_native'; libs=[x for x in p.glob('_algir_core.*') if x.suffix.lower() in {'.dll','.so','.dylib'}]; assert len(libs)==1, list(p.iterdir()); ctypes.CDLL(str(libs[0])); print('C99_EXTENSION_AND_PORTABLE_CORE_OK', native.__file__, libs[0])"
+        python -c "import ctypes, pathlib; import amde; import amde.v6._algir_native as native; assert amde.__version__ == '7.0.0a1'; p=pathlib.Path(native.__file__).parent/'_native'; suffixes={'.dll'} if __import__('os').name=='nt' else {'.so','.dylib'}; libs=[x for x in p.glob('_algir_core.*') if x.suffix.lower() in suffixes]; assert len(libs)==1, list(p.iterdir()); lib=ctypes.CDLL(str(libs[0])); required=['amde_algir_step','amde_algir_instr_bytes','amde_algir_double_align']; missing=[s for s in required if not hasattr(lib,s)]; assert not missing, f'missing exported symbols: {missing}'; print('C99_EXTENSION_AND_PORTABLE_CORE_OK', native.__file__, libs[0], required)"
     steps:
       - uses: actions/checkout@v6
         with:
@@ -330,10 +330,13 @@ jobs:
           core_dir = pathlib.Path(c99.__file__).resolve().parent / "_native"
           cores = [p for p in core_dir.glob("_algir_core.*") if p.suffix.lower() in {".dll", ".so", ".dylib"}]
           assert len(cores) == 1, list(core_dir.iterdir())
-          ctypes.CDLL(str(cores[0]))
+          core = ctypes.CDLL(str(cores[0]))
+          required_symbols = ["amde_algir_step", "amde_algir_instr_bytes", "amde_algir_double_align"]
+          missing_symbols = [symbol for symbol in required_symbols if not hasattr(core, symbol)]
+          assert not missing_symbols, f"missing exported symbols: {missing_symbols}"
           assert pathlib.Path(c99.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
           assert pathlib.Path(rust.get_native_module().__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
-          print("COMBINED_NATIVE_WHEEL_INSTALL_OK", amde.__version__, c99.__file__, rust.get_native_module().__file__, cores[0])'''
+          print("COMBINED_NATIVE_WHEEL_INSTALL_OK", amde.__version__, c99.__file__, rust.get_native_module().__file__, cores[0], required_symbols)'''
           subprocess.run([str(python), "-c", smoke], check=True)
           scripts = env / ("Scripts" if os.name == "nt" else "bin")
           suffix = ".exe" if os.name == "nt" else ""
