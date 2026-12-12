@@ -1,0 +1,92 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { validateCandidate } = require("./release-candidate-gate.cjs");
+
+const candidateSha = "c".repeat(40);
+const mergeSha = "a".repeat(40);
+const feature = "research/amde-v7-rust-native-acr";
+const release = "release-amde-automl";
+const workflows = ["ci.yml", "v7-rust-acr.yml"];
+
+function passingRuns(sha, branch) {
+  return Object.fromEntries(workflows.map((workflow) => [workflow, [{
+    workflow,
+    head_sha: sha,
+    head_branch: branch,
+    event: "push",
+    status: "completed",
+    conclusion: "success",
+  }]]));
+}
+
+function tagEvidence(overrides = {}) {
+  return {
+    eventName: "push",
+    ref: "refs/tags/v7.0.0a1",
+    sha: mergeSha,
+    pullRequest: {
+      number: 21,
+      merged: true,
+      headRef: feature,
+      headSha: candidateSha,
+      baseRef: release,
+      mergeCommitSha: mergeSha,
+    },
+    mergeCommitParents: ["d".repeat(40), candidateSha],
+    releaseBranchReachable: true,
+    featureWorkflowRuns: passingRuns(candidateSha, feature),
+    releaseWorkflowRuns: passingRuns(mergeSha, release),
+    ...overrides,
+  };
+}
+
+test("accepts a feature branch candidate only at its exact tip with both push workflows", () => {
+  const result = validateCandidate({
+    eventName: "push",
+    ref: `refs/heads/${feature}`,
+    sha: candidateSha,
+    featureBranchTip: candidateSha,
+    workflowRuns: passingRuns(candidateSha, feature),
+  });
+  assert.equal(result.kind, "feature-branch");
+  assert.equal(result.candidateSha, candidateSha);
+});
+
+test("accepts a tag for a merged PR after source and merge commit CI pass", () => {
+  const result = validateCandidate(tagEvidence());
+  assert.equal(result.kind, "release-tag");
+  assert.equal(result.candidateSha, candidateSha);
+  assert.equal(result.releaseSha, mergeSha);
+});
+
+test("rejects a tag that points to a SHA other than the PR merge commit", () => {
+  assert.throws(() => validateCandidate(tagEvidence({ sha: "b".repeat(40) })), /does not equal PR #21 merge commit/);
+});
+
+test("rejects a tag when PR #21 is not merged", () => {
+  assert.throws(() => validateCandidate(tagEvidence({
+    pullRequest: { ...tagEvidence().pullRequest, merged: false },
+  })), /not confirmed merged/);
+});
+
+test("rejects a merge commit that does not contain the verified PR head", () => {
+  assert.throws(() => validateCandidate(tagEvidence({ mergeCommitParents: ["d".repeat(40)] })), /not a parent of merge commit/);
+});
+
+test("rejects missing exact-SHA AMDE CI", () => {
+  const runs = passingRuns(mergeSha, release);
+  runs["ci.yml"] = [];
+  assert.throws(() => validateCandidate(tagEvidence({ releaseWorkflowRuns: runs })), /Missing successful ci\.yml push CI/);
+});
+
+test("rejects missing exact-SHA native ACR push CI", () => {
+  const runs = passingRuns(mergeSha, release);
+  runs["v7-rust-acr.yml"] = [];
+  assert.throws(() => validateCandidate(tagEvidence({ releaseWorkflowRuns: runs })), /Missing successful v7-rust-acr\.yml push CI/);
+});
+
+test("rejects a merge commit that is not reachable from the release branch", () => {
+  assert.throws(() => validateCandidate(tagEvidence({ releaseBranchReachable: false })), /not verified reachable/);
+});

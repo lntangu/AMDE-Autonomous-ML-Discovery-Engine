@@ -4,7 +4,7 @@ AMDE (Autonomous Machine Learning Discovery Engine) is a Python toolkit for tabu
 
 V7 Alpha extends the established V6 Python system with a typed optimizer IR, equality-saturation rewriting, and a Rust/PyO3 Adaptive Compute Runtime. The Python ML API remains available alongside these research components. V7 is an evaluation release: it is not a claim of better accuracy or faster training than V6 or other AutoML tools.
 
-**Release status:** `7.0.0a1` is an unreleased candidate. PR #21 is Draft. Do not install it from PyPI or treat this branch as a qualified release.
+**Release status:** AMDE V7 Alpha Infinity is the `7.0.0a1` pre-release. Package publication is gated on merged-source CI and artifact verification. Use the versioned installation command below when the release is available on PyPI; the GitHub release provides the matching native assets and checksums.
 
 ## Who this is for
 
@@ -25,6 +25,18 @@ AMDE is not a hosted service. It requires no account or API key. Model search ca
 - A Rust Adaptive Compute Runtime (ACR) for task and device routing.
 - Existing V6 discovery, hardware scheduling, SQLite/WAL event ledger, and benchmark harness.
 - CLI diagnostics for version, runtime capabilities, devices, and dispatch previews.
+
+## V6 and V7 at a glance
+
+| Area | V6 baseline | V7 Alpha Infinity | Relationship and evidence |
+|---|---|---|---|
+| Tabular Python API | Python classification and model-search APIs | Keeps the Python estimator API, including classification and regression | Existing API surface is retained; estimator contract tests run in CI. |
+| AlgIR | Python representation and C99 register VM | Adds a Rust implementation and native boundary validation | Extended implementation; AlgIR and native parity tests run in the Rust/ACR workflow. |
+| E-Graph | Python E-Graph | Adds a Rust E-Graph and cross-implementation checks | Extended implementation; float64-sensitive rewrites remain bounded by runtime semantics. |
+| C99 execution | C99 kernel and portable core | Retains and packages the extension plus a loadable platform core library | Existing capability with packaging and ABI regression checks; Windows DLL symbols are exercised in CI. |
+| Native runtime | Python and existing native paths | Adds the separately packaged Rust/PyO3 runtime and CUDA-free ACR | New V7 component; native wheels and combined installs are checked by release CI. |
+| Hardware and GPU | V6 hardware profiling and optional backends | Rust ACR reports CPU/device routes; optional `wgpu` discovery is experimental | Routing/device discovery does not establish GPU execution or hard resource enforcement. |
+| Comparative performance | Historical V6 measurements | No qualified V7-versus-V6 comparative result | Unverified; no speed or accuracy superiority is claimed. |
 
 ## Architecture
 
@@ -70,7 +82,13 @@ V7 does not use CUDA. The Rust extension can be built with the optional `wgpu` f
 
 ## Installation
 
-The V7 Alpha prerelease has not been published. The `amde-automl` name on package indexes may refer to V6. For now, use a checkout of this branch:
+Install the paired Alpha distributions from PyPI after publication:
+
+~~~bash
+python -m pip install "amde-automl==7.0.0a1" "amde-v7-native==7.0.0a1"
+~~~
+
+The Rust wheel is a separate distribution and must match the Python package version. To build from a source checkout instead:
 
 ~~~bash
 git clone --branch research/amde-v7-rust-native-acr https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git
@@ -162,13 +180,11 @@ Optional extras include `dev`, `tabular`, `openml`, `benchmark`, `arena`, `arena
 
 ## Declared platforms and verified environments
 
-Project metadata declares Python `>=3.10,<3.15` (Python 3.10 through 3.14). The package CI and release wheel matrix targets Ubuntu/Linux x86_64 and Windows AMD64 across those Python versions. A separate Rust CI workflow also runs macOS jobs, but the combined Python+C99+Rust distributions are not built or released for macOS; macOS is not a supported V7 Alpha installation target. Local qualification evidence here is Windows x64 with Python 3.14.7 and does not establish the complete Linux, Windows, or Python-version matrix. The historical PyO3 artifact built in this environment is an `abi3-py310` Windows x64 wheel; the historical Python package wheel is CPython 3.14 Windows x64.
+Project metadata declares Python `>=3.10,<3.15` (Python 3.10 through 3.14). The release wheel matrix targets Linux x86_64 and Windows AMD64 across those versions. Rust/PyO3 wheels use the `abi3-py310` tag and are built for Linux manylinux 2_28 x86_64 and Windows AMD64. The combined Python+C99+Rust distributions are not built for macOS; macOS native CI coverage does not make macOS a supported Alpha installation target. The release workflow validates the exact candidate SHA, the C99 extension and shared library, PyO3 loading, combined installations, and package checksums. See [PR #21](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/pull/21) for exact-commit workflow results.
 
 ## Test and qualification evidence
 
-The latest corrected native-backed unit run on the current Python source snapshot reported **581 passed, 17 skipped, 0 failed, 2 warnings, and 66 subtests** on Windows CPython 3.14.7. Rust/PyO3 and C99 loaded; all 17 skips have explicit reasons and are optional PyTorch checks. The Python source overlay matched all 198 current Python files byte-for-byte. This is dirty-working-tree evidence, not qualification of an exact commit or clean release artifact. Focused results include LightGBM import-order tests **3 passed**, affected ML modules **26 passed**, manifest module **6 passed**, and manifest verifier **1,227/1,227**. Historical full-suite results are recorded separately in the qualification report and do not qualify this candidate.
-
-These are local results from a working tree based on commit `0bc8f82`; the candidate contains staged and unstaged source changes and is not yet qualified on the final commit or full platform matrix. The acceptance matrix and qualification report track the remaining gates. No public release has been created.
+The repository's required release checks run against the exact candidate commit and cover the Python matrix, Rust and C99 native paths, notebook smoke, wheel and source distributions, clean combined installations, manifest integrity, and package hashes. The candidate's workflow results are linked from PR #21. Earlier local test totals refer to their recorded source snapshots and are not substitutes for those exact-commit checks. No benchmark result is represented as evidence of superior model quality or speed.
 
 ## Benchmark evidence
 
@@ -177,25 +193,23 @@ No current V7 candidate performance comparison has been qualified. Historical V6
 ## Known limitations and Alpha stability
 
 - This is an Alpha research candidate. APIs and runtime behavior may change.
-- Cross-platform and Python-version qualification for the exact candidate commit is incomplete.
-- Optional PyTorch cases and GPU execution are not qualified by the isolated unit run.
-- The superseded 577-pass full-run log had 18 skips and did not record one reason. In the latest 581-pass run, all 17 skips are documented as optional PyTorch tests; PyTorch-specific behavior remains untested in this environment.
+- Optional PyTorch cases may be skipped when PyTorch is not installed; GPU computation is not qualified by device discovery or CPU-only CI.
 - ACR memory-limit reporting is advisory, not hard enforcement.
 - Native wheel availability depends on platform and build toolchain.
 - The hash-chain ledger is tamper-evident relative to recorded hashes, not externally immutable.
 - No current-candidate comparative benchmark is available.
-- Original findings V7-F01 through V7-F08 were not recovered; see the defect ledger.
+- The original V7-F01 through V7-F08 identifiers were not recovered; see the defect ledger and acceptance records for their dispositions.
 
 Do not use V7 Alpha for safety-critical workloads. Review the task's data, model, and runtime requirements before relying on results.
 
 ## Roadmap to V7 Final
 
-The roadmap is to close exact-commit CI and native safety gates, establish platform-specific packaging, finish provenance and evidence-integrity qualification, validate resource-enforcement semantics, and run a pre-registered comparative evaluation before making performance claims. See `V7_FINAL_ROADMAP.md`.
+V7 Final work can build on the Alpha foundation through stronger enforceable resource containment, completed GPU execution qualification, broader platform coverage, and pre-registered comparative studies. See `V7_FINAL_ROADMAP.md` for the project's planned research and engineering sequence.
 
 ## Contributing and project links
 
 - Repository: https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine
-- Draft Alpha pull request: https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/pull/21
+- Alpha pull request: https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/pull/21
 - Issues: https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues
 - Contributing guide: `CONTRIBUTING.md`
 - V7 installation: `V7_ALPHA_INSTALLATION.md`

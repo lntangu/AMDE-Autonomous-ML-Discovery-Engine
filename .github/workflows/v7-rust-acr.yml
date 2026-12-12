@@ -6,6 +6,7 @@ on:
       - "research/amde-v7-*"
       - "fix/amde-v7-*"
       - "release/amde-v7-*"
+      - "release-amde-automl"
   pull_request:
     branches:
       - release-amde-automl

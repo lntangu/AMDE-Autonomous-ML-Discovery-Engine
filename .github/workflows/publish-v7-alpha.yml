@@ -6,7 +6,6 @@ on:
       - "research/amde-v7-rust-native-acr"
     tags:
       - "v7.0.0a1"
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +21,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,51 +56,102 @@ jobs:
       - name: Verify source manifest integrity
         run: python scripts/verify_manifest.py
 
-      - name: Require successful CI on the exact pushed branch commit
+      - name: Test release candidate provenance policy
+        run: node --test .github/scripts/release-candidate-gate.test.cjs
+
+      - name: Require successful CI on the exact candidate or merge commit
         uses: actions/github-script@v8
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const branchName = "research/amde-v7-rust-native-acr";
+            const {
+              FEATURE_BRANCH,
+              RELEASE_BRANCH,
+              RELEASE_TAG,
+              REQUIRED_WORKFLOWS,
+              validateCandidate,
+            } = require("./.github/scripts/release-candidate-gate.cjs");
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
             const sha = context.sha;
-            const { data: branch } = await github.rest.git.getRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: `heads/${branchName}`,
-            });
-            if (branch.object.sha !== sha) {
-              throw new Error(`Candidate ${sha} is not the current ${branchName} tip (${branch.object.sha}).`);
-            }
             const deadline = Date.now() + 45 * 60 * 1000;
-            for (const workflow of ["ci.yml", "v7-rust-acr.yml"]) {
+
+            async function waitForSuccessfulPush(workflow, targetSha, targetBranch) {
               while (Date.now() < deadline) {
                 const { data } = await github.rest.actions.listWorkflowRuns({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   workflow_id: workflow,
-                  head_sha: sha,
+                  head_sha: targetSha,
                   per_page: 100,
                 });
                 const matching = data.workflow_runs
-                  .filter((run) => run.head_sha === sha && run.head_branch === branchName && run.event === "push")
+                  .filter((run) => run.head_sha === targetSha && run.head_branch === targetBranch && run.event === "push")
                   .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
                 const passed = matching.find((run) => run.status === "completed" && run.conclusion === "success");
-                if (passed) {
-                  core.info(`${workflow} passed on ${sha}: ${passed.html_url}`);
-                  break;
-                }
+                if (passed) return matching;
                 const active = matching.some((run) => run.status !== "completed");
-                const failure = matching.find((run) => run.status === "completed");
-                if (failure && !active) {
-                  throw new Error(`${workflow} push CI failed on ${sha}: ${failure.html_url}`);
+                const completed = matching.find((run) => run.status === "completed");
+                if (completed && !active) {
+                  throw new Error(`${workflow} push CI did not pass for ${targetSha} on ${targetBranch}: ${completed.html_url} (${completed.conclusion}).`);
                 }
                 await new Promise((resolve) => setTimeout(resolve, 20_000));
               }
-              if (Date.now() >= deadline) {
-                throw new Error(`Timed out waiting for successful ${workflow} push CI on ${sha}.`);
-              }
+              throw new Error(`Timed out waiting for successful ${workflow} push CI on ${targetSha} / ${targetBranch}.`);
             }
-            core.info(`Exact candidate ${sha} has passing AMDE CI and native CI.`);
+
+            const runsFor = async (targetSha, targetBranch) => Object.fromEntries(
+              await Promise.all(REQUIRED_WORKFLOWS.map(async (workflow) => [
+                workflow,
+                await waitForSuccessfulPush(workflow, targetSha, targetBranch),
+              ])),
+            );
+
+            let evidence;
+            if (context.eventName === "push" && context.ref === `refs/heads/${FEATURE_BRANCH}`) {
+              const { data: branch } = await github.rest.git.getRef({ owner, repo, ref: `heads/${FEATURE_BRANCH}` });
+              evidence = {
+                eventName: context.eventName,
+                ref: context.ref,
+                sha,
+                featureBranchTip: branch.object.sha,
+                workflowRuns: await runsFor(sha, FEATURE_BRANCH),
+              };
+            } else if (context.eventName === "push" && context.ref === `refs/tags/${RELEASE_TAG}`) {
+              const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: 21 });
+              const merged = pull.state === "closed" && Boolean(pull.merged_at);
+              if (!merged) throw new Error("PR #21 must be merged before the V7 release tag can pass candidate validation.");
+              const { data: mergeCommit } = await github.rest.git.getCommit({ owner, repo, commit_sha: sha });
+              const { data: releaseBranch } = await github.rest.git.getRef({ owner, repo, ref: `heads/${RELEASE_BRANCH}` });
+              const comparison = await github.rest.repos.compareCommits({
+                owner,
+                repo,
+                base: sha,
+                head: releaseBranch.object.sha,
+              });
+              evidence = {
+                eventName: context.eventName,
+                ref: context.ref,
+                sha,
+                pullRequest: {
+                  number: pull.number,
+                  merged,
+                  headRef: pull.head.ref,
+                  headSha: pull.head.sha,
+                  baseRef: pull.base.ref,
+                  mergeCommitSha: pull.merge_commit_sha,
+                },
+                mergeCommitParents: mergeCommit.parents.map((parent) => parent.sha),
+                releaseBranchReachable: ["ahead", "identical"].includes(comparison.data.status),
+                featureWorkflowRuns: await runsFor(pull.head.sha, FEATURE_BRANCH),
+                releaseWorkflowRuns: await runsFor(sha, RELEASE_BRANCH),
+              };
+            } else {
+              throw new Error(`Unsupported release event/ref: ${context.eventName} ${context.ref}`);
+            }
+
+            const result = validateCandidate(evidence);
+            core.info(`Release provenance passed (${result.kind}); verified feature candidate ${result.candidateSha}, release SHA ${result.releaseSha || result.candidateSha}.`);
 
   build-python-sdist:
     name: Build root Python source distribution
@@ -522,7 +573,7 @@ jobs:
             release-assets/rust/* \
             release-assets/AMDE_V7_ALPHA_BUILD_INFO.txt \
             release-assets/AMDE_V7_ALPHA_DISTRIBUTION_SHA256.txt \
-            --title "AMDE V7 Alpha 7.0.0a1" \
+            --title "AMDE V7 Alpha Infinity (7.0.0a1)" \
             --generate-notes \
             --prerelease \
             --draft
