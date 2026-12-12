@@ -1,4 +1,4 @@
-# AMDE V7 Alpha
+# AMDE V7 Alpha Infinity
 
 AMDE (Autonomous Machine Learning Discovery Engine) is a Python toolkit for tabular classification and regression, reproducible model search, and experimental discovery of optimizer update rules.
 
