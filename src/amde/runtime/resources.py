@@ -238,7 +238,12 @@ def detect_hardware(project_root: Path, *, probe_torch: bool = False) -> Hardwar
     except Exception:
         warnings.append("psutil unavailable; physical core count is an estimate")
     total_mb, available_mb, memory_source = _mem_info()
-    usage = shutil.disk_usage(project_root)
+    # A project root may not exist yet (fresh ``doctor`` before ``init``). Report
+    # the disk of the nearest existing ancestor instead of crashing.
+    disk_path = project_root
+    while not disk_path.exists() and disk_path != disk_path.parent:
+        disk_path = disk_path.parent
+    usage = shutil.disk_usage(disk_path)
     gpu = _nvidia_smi()
     info = HardwareInfo(
         os=f"{platform.system()} {platform.release()} {platform.version()}",

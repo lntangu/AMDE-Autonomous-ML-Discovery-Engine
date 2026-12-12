@@ -35,35 +35,31 @@ def _core_lib_name() -> str:
     return "_algir_core.so"
 
 
-def _build_portable_c_shared_lib(output_dir: Path) -> bool:
+def _build_portable_c_shared_lib(output_dir: Path, compiler=None, object_dir: Path | None = None) -> bool:
     src = Path(__file__).resolve().parent / "src" / "amde" / "v6" / "_native" / "algir_core.c"
     if not src.is_file():
         return False
     output_dir.mkdir(parents=True, exist_ok=True)
     out = output_dir / _core_lib_name()
     if sys.platform.startswith("win"):
-        cl_exe = shutil.which("cl")
-        if not cl_exe:
-            return False
-        try:
-            with tempfile.TemporaryDirectory() as tmpdir:
-                tmp_path = Path(tmpdir)
-                tmp_obj = tmp_path / "algir_core.obj"
-                tmp_dll = tmp_path / _core_lib_name()
-                res = subprocess.run(
-                    [cl_exe, "/nologo", "/O2", "/LD", str(src), f"/Fo:{tmp_obj}", f"/Fe:{tmp_dll}"],
-                    cwd=tmpdir,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                    timeout=60,
-                )
-                if res.returncode == 0 and tmp_dll.is_file():
-                    shutil.copy2(tmp_dll, out)
-                    return out.is_file()
-        except Exception:
-            return False
-        return False
+        # setuptools initializes the MSVC environment/compiler inside build_ext;
+        # a child cl.exe launched here lacks that initialized environment in cibw.
+        if compiler is None:
+            raise RuntimeError("MSVC compiler must be initialized by build_ext before building _algir_core.dll")
+        if object_dir is None:
+            raise RuntimeError("An isolated intermediate directory is required to build _algir_core.dll")
+        object_dir.mkdir(parents=True, exist_ok=True)
+        objects = compiler.compile([str(src)], output_dir=str(object_dir), macros=[("AMDE_BUILD_DLL", "1")])
+        if not objects:
+            raise RuntimeError(f"MSVC produced no object file for {src}")
+        compiler.link_shared_object(
+            objects,
+            str(out),
+            export_symbols=["amde_algir_step", "amde_algir_instr_bytes", "amde_algir_double_align"],
+        )
+        if not out.is_file():
+            raise RuntimeError(f"MSVC reported success but did not produce {out}")
+        return True
 
     cc = os.environ.get("CC") or shutil.which("gcc") or shutil.which("clang") or shutil.which("cc")
     if cc:
@@ -81,17 +77,24 @@ class OptionalBuildExt(build_ext):
     """Build native extensions cleanly while allowing pure-Python fallback if absent."""
 
     def run(self) -> None:
+        try:
+            super().run()
+        except Exception as exc:
+            print(f"[AMDE build notice] CPython C-API extension skipped ({type(exc).__name__}: {exc}); using portable shared library or pure-Python/NumPy backends.")
         if os.environ.get("AMDE_DISABLE_NATIVE_BUILD", "").strip().lower() not in {"1", "true", "yes"}:
             target_dir = (
                 Path(__file__).resolve().parent / "src" / "amde" / "v6" / "_native"
                 if self.inplace
                 else Path(self.build_lib) / "amde" / "v6" / "_native"
             )
-            _build_portable_c_shared_lib(target_dir)
-        try:
-            super().run()
-        except Exception as exc:
-            print(f"[AMDE build notice] CPython C-API extension skipped ({type(exc).__name__}: {exc}); using portable shared library or pure-Python/NumPy backends.")
+            if self.compiler is None:
+                raise RuntimeError("setuptools build_ext completed without configuring a compiler")
+            with tempfile.TemporaryDirectory(prefix="amde-c99-core-") as temp_dir:
+                _build_portable_c_shared_lib(
+                    target_dir,
+                    compiler=self.compiler,
+                    object_dir=Path(temp_dir),
+                )
 
     def build_extension(self, ext: Extension) -> None:
         try:

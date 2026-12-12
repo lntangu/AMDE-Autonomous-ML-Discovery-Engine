@@ -16,6 +16,7 @@ Implements a 10-phase isolated evaluation pipeline:
 from __future__ import annotations
 
 import copy
+import inspect
 import logging
 import math
 import multiprocessing
@@ -24,21 +25,74 @@ from pathlib import Path
 import time
 from typing import Any, Mapping, Optional, Tuple
 import warnings
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+# This module is also a public entry point; keep its direct import safe on Windows.
+_LIGHTGBM_RUNTIME_PRELOAD_ERROR = preload_lightgbm_runtime()
+
 import numpy as np
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.ensemble import GradientBoostingClassifier, HistGradientBoostingClassifier, RandomForestClassifier
-from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.exceptions import ConvergenceWarning
+from sklearn.ensemble import (
+    GradientBoostingClassifier,
+    GradientBoostingRegressor,
+    HistGradientBoostingClassifier,
+    HistGradientBoostingRegressor,
+    RandomForestClassifier,
+    RandomForestRegressor,
+)
+from sklearn.feature_selection import SelectKBest, f_classif, f_regression
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
-from sklearn.neural_network import MLPClassifier
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.metrics import (
+    accuracy_score,
+    balanced_accuracy_score,
+    f1_score,
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score,
+)
+from sklearn.neural_network import MLPClassifier, MLPRegressor
 from sklearn.preprocessing import MinMaxScaler, RobustScaler, StandardScaler
-from sklearn.svm import SVC
+from sklearn.svm import SVC, SVR
 
 logger = logging.getLogger(__name__)
 
 from amde.core.contracts import EvaluationRequest, EvaluationResult, FidelityLevel
 from amde.core.errors import EvaluationError, EvaluationTimeoutError, SearchSpaceError
+
+
+def build_logistic_regression(
+    *,
+    c_val: float = 1.0,
+    penalty: Optional[str] = "l2",
+    max_iter: int = 200,
+    random_state: int = 42,
+    solver: str = "lbfgs",
+    **extra: Any,
+) -> LogisticRegression:
+    """Build LogisticRegression with sklearn <1.10 (`C`) vs >=1.10 (`alpha`) compatibility."""
+    params = inspect.signature(LogisticRegression.__init__).parameters
+    eff_c = max(1e-12, float(c_val))
+    is_unreg = penalty in ("none", None)
+    if "alpha" in params:
+        alpha_val = 0.0 if is_unreg else 1.0 / eff_c
+        return LogisticRegression(
+            alpha=alpha_val,
+            max_iter=max_iter,
+            random_state=random_state,
+            solver=solver,
+            **extra,
+        )
+    c_arg = 1e6 if is_unreg else eff_c
+    return LogisticRegression(
+        C=c_arg,
+        max_iter=max_iter,
+        random_state=random_state,
+        solver=solver,
+        **extra,
+    )
 
 
 def _isolated_worker_entry(pipe, pipeline_inst, req, X_tr, y_tr, X_v, y_v):
@@ -57,6 +111,9 @@ def _isolated_worker_entry(pipe, pipeline_inst, req, X_tr, y_tr, X_v, y_v):
 
 def _get_lgbm_classifier() -> Any:
     """Imports LGBMClassifier with automated runtime discovery of bundled OpenMP."""
+    preload_error = preload_lightgbm_runtime()
+    if preload_error:
+        raise EvaluationError(preload_error)
     try:
         import lightgbm as lgb
         return lgb.LGBMClassifier
@@ -95,6 +152,48 @@ def _get_catboost_classifier() -> Any:
         raise EvaluationError("catboost is required for model family 'catboost'. Please install catboost.")
 
 
+def _get_lgbm_regressor() -> Any:
+    """Imports LGBMRegressor with automated runtime discovery of bundled OpenMP."""
+    preload_error = preload_lightgbm_runtime()
+    if preload_error:
+        raise EvaluationError(preload_error)
+    try:
+        import lightgbm as lgb
+        return lgb.LGBMRegressor
+    except OSError:
+        try:
+            import ctypes
+            import torch
+            gomp_path = Path(torch.__file__).parent / "lib" / "libgomp.so.1"
+            if gomp_path.exists():
+                ctypes.CDLL(str(gomp_path), mode=ctypes.RTLD_GLOBAL)
+                import lightgbm as lgb
+                return lgb.LGBMRegressor
+        except Exception:
+            pass
+        raise
+    except ImportError:
+        raise EvaluationError("lightgbm is required for model family 'lgbm'. Please install lightgbm.")
+
+
+def _get_xgb_regressor() -> Any:
+    """Imports XGBRegressor with informative error message."""
+    try:
+        from xgboost import XGBRegressor
+        return XGBRegressor
+    except ImportError:
+        raise EvaluationError("xgboost is required for model family 'xgboost'. Please install xgboost.")
+
+
+def _get_catboost_regressor() -> Any:
+    """Imports CatBoostRegressor with informative error message."""
+    try:
+        from catboost import CatBoostRegressor
+        return CatBoostRegressor
+    except ImportError:
+        raise EvaluationError("catboost is required for model family 'catboost'. Please install catboost.")
+
+
 class StandardEvaluationPipeline:
     """Production evaluation pipeline guaranteeing strict data isolation and resource tracking."""
 
@@ -102,8 +201,22 @@ class StandardEvaluationPipeline:
     # Note: amde.__version__ tracks the top-level Python distribution package (4.0.2).
     VERSION: str = "4.0.1"
 
-    def __init__(self, metric: str = "balanced_accuracy"):
-        self.metric = metric
+    def __init__(self, metric: str = "balanced_accuracy", task_type: str = "classification"):
+        if task_type not in ("classification", "regression"):
+            raise ValueError(f"Unsupported task_type: {task_type!r}")
+        self.task_type = task_type
+        if task_type == "regression" and metric == "balanced_accuracy":
+            self.metric = "r2"
+        else:
+            self.metric = metric
+
+    def _failure_primary_metric(self) -> float:
+        return -float("inf") if self.task_type == "regression" else 0.0
+
+    def _empty_failure_metrics(self) -> dict[str, float]:
+        if self.task_type == "regression":
+            return {"r2": -float("inf"), "rmse": float("inf"), "mae": float("inf"), "neg_rmse": -float("inf"), "neg_mae": -float("inf")}
+        return {"accuracy": 0.0, "macro_f1": 0.0, "balanced_accuracy": 0.0}
 
     @staticmethod
     def _measure_rss_mb() -> float:
@@ -222,8 +335,8 @@ class StandardEvaluationPipeline:
                 request_id=request.request_id,
                 candidate_hash=request.candidate.canonical_hash,
                 status="timeout",
-                primary_metric=0.0,
-                metrics={"accuracy": 0.0, "macro_f1": 0.0, "balanced_accuracy": 0.0},
+                primary_metric=self._failure_primary_metric(),
+                metrics=self._empty_failure_metrics(),
                 fidelity=request.fidelity,
                 train_duration_seconds=round(elapsed, 4),
                 inference_latency_ms=0.0,
@@ -254,8 +367,8 @@ class StandardEvaluationPipeline:
                 request_id=request.request_id,
                 candidate_hash=request.candidate.canonical_hash,
                 status="failed",
-                primary_metric=0.0,
-                metrics={"accuracy": 0.0, "macro_f1": 0.0, "balanced_accuracy": 0.0},
+                primary_metric=self._failure_primary_metric(),
+                metrics=self._empty_failure_metrics(),
                 fidelity=request.fidelity,
                 train_duration_seconds=round(elapsed, 4),
                 inference_latency_ms=0.0,
@@ -268,8 +381,8 @@ class StandardEvaluationPipeline:
                 request_id=request.request_id,
                 candidate_hash=request.candidate.canonical_hash,
                 status="failed",
-                primary_metric=0.0,
-                metrics={"accuracy": 0.0, "macro_f1": 0.0, "balanced_accuracy": 0.0},
+                primary_metric=self._failure_primary_metric(),
+                metrics=self._empty_failure_metrics(),
                 fidelity=request.fidelity,
                 train_duration_seconds=round(elapsed, 4),
                 inference_latency_ms=0.0,
@@ -329,24 +442,48 @@ class StandardEvaluationPipeline:
             fit_deadline = time.monotonic() + max(0.25, float(request.timeout_seconds))
             fam = model_spec.get("family", "")
 
-            if fam == "lgbm":
-                def _lgbm_deadline_cb(env: Any) -> None:
-                    if time.monotonic() >= fit_deadline:
-                        import lightgbm as lgb
-                        raise lgb.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+            conv_msgs: list[str] = []
+            with warnings.catch_warnings(record=True) as caught_warnings:
+                warnings.simplefilter("always", ConvergenceWarning)
+                if fam == "lgbm":
+                    def _lgbm_deadline_cb(env: Any) -> None:
+                        if time.monotonic() >= fit_deadline:
+                            import lightgbm as lgb
+                            raise lgb.callback.EarlyStopException(env.iteration, env.evaluation_result_list)
+                    try:
+                        model.fit(
+                            X_tr_proc,
+                            y_tr,
+                            callbacks=[_lgbm_deadline_cb],
+                        )
+                    except Exception as exc:
+                        if "EarlyStopException" not in type(exc).__name__:
+                            raise
+                        if not hasattr(model, "booster_"):
+                            raise EvaluationTimeoutError(f"LGBM terminated before completing 1st tree (timeout={request.timeout_seconds:.2f}s)")
+                else:
+                    model.fit(X_tr_proc, y_tr)
+            for w in caught_warnings:
+                if issubclass(w.category, ConvergenceWarning):
+                    conv_msgs.append(str(w.message))
+                else:
+                    warnings.warn(w.message, w.category, stacklevel=2)
+
+            fit_diagnostics: dict[str, Any] = {}
+            if conv_msgs or hasattr(model, "n_iter_"):
+                raw_n_iter = getattr(model, "n_iter_", 0)
                 try:
-                    model.fit(
-                        X_tr_proc,
-                        y_tr,
-                        callbacks=[_lgbm_deadline_cb],
-                    )
-                except Exception as exc:
-                    if "EarlyStopException" not in type(exc).__name__:
-                        raise
-                    if not hasattr(model, "booster_"):
-                        raise EvaluationTimeoutError(f"LGBM terminated before completing 1st tree (timeout={request.timeout_seconds:.2f}s)")
-            else:
-                model.fit(X_tr_proc, y_tr)
+                    n_iter_val = int(np.max(raw_n_iter))
+                except Exception:
+                    n_iter_val = int(raw_n_iter) if raw_n_iter is not None else 0
+                raw_max_iter = getattr(model, "max_iter", None)
+                fit_diagnostics = {
+                    "model_family": fam,
+                    "converged": len(conv_msgs) == 0,
+                    "convergence_warnings": conv_msgs,
+                    "n_iter": n_iter_val,
+                    "max_iter": int(raw_max_iter) if raw_max_iter is not None else None,
+                }
 
             train_duration = time.perf_counter() - train_t0
             rss_after = self._measure_rss_mb()
@@ -365,29 +502,51 @@ class StandardEvaluationPipeline:
             gpu_memory_mb = self._measure_gpu_mb()
 
             # 9. Metric Aggregation
-            acc = float(accuracy_score(y_val, y_pred))
-            f1 = float(f1_score(y_val, y_pred, average="macro", zero_division=0))
-            bal_acc = float(balanced_accuracy_score(y_val, y_pred))
-
-            metrics = {
-                "accuracy": round(acc, 5),
-                "macro_f1": round(f1, 5),
-                "balanced_accuracy": round(bal_acc, 5),
-                "inference_latency_ms": round(inf_latency_ms, 3),
-                "memory_mb": peak_memory_mb,
-            }
-            if gpu_memory_mb is not None:
-                metrics["gpu_memory_mb"] = gpu_memory_mb
-
             primary_metric_name = getattr(request, "primary_metric_name", self.metric)
-            if primary_metric_name == "balanced_accuracy":
-                primary_val = round(bal_acc, 5)
-            elif primary_metric_name == "accuracy":
-                primary_val = round(acc, 5)
-            elif primary_metric_name in ("macro_f1", "f1_macro", "f1"):
-                primary_val = round(f1, 5)
+            if self.task_type == "regression":
+                r2 = float(r2_score(y_val, y_pred))
+                rmse = float(math.sqrt(mean_squared_error(y_val, y_pred)))
+                mae = float(mean_absolute_error(y_val, y_pred))
+                metrics = {
+                    "r2": round(r2, 5),
+                    "rmse": round(rmse, 5),
+                    "mae": round(mae, 5),
+                    "neg_rmse": round(-rmse, 5),
+                    "neg_mae": round(-mae, 5),
+                    "inference_latency_ms": round(inf_latency_ms, 3),
+                    "memory_mb": peak_memory_mb,
+                }
+                if gpu_memory_mb is not None:
+                    metrics["gpu_memory_mb"] = gpu_memory_mb
+                if primary_metric_name == "neg_rmse":
+                    primary_val = round(-rmse, 5)
+                elif primary_metric_name == "neg_mae":
+                    primary_val = round(-mae, 5)
+                else:
+                    primary_val = round(r2, 5)
             else:
-                primary_val = round(bal_acc, 5)
+                acc = float(accuracy_score(y_val, y_pred))
+                f1 = float(f1_score(y_val, y_pred, average="macro", zero_division=0))
+                bal_acc = float(balanced_accuracy_score(y_val, y_pred))
+
+                metrics = {
+                    "accuracy": round(acc, 5),
+                    "macro_f1": round(f1, 5),
+                    "balanced_accuracy": round(bal_acc, 5),
+                    "inference_latency_ms": round(inf_latency_ms, 3),
+                    "memory_mb": peak_memory_mb,
+                }
+                if gpu_memory_mb is not None:
+                    metrics["gpu_memory_mb"] = gpu_memory_mb
+
+                if primary_metric_name == "balanced_accuracy":
+                    primary_val = round(bal_acc, 5)
+                elif primary_metric_name == "accuracy":
+                    primary_val = round(acc, 5)
+                elif primary_metric_name in ("macro_f1", "f1_macro", "f1"):
+                    primary_val = round(f1, 5)
+                else:
+                    primary_val = round(bal_acc, 5)
 
             return EvaluationResult(
                 request_id=request.request_id,
@@ -401,6 +560,7 @@ class StandardEvaluationPipeline:
                 peak_memory_mb=peak_memory_mb,
                 gpu_memory_mb=gpu_memory_mb,
                 evaluator_version=self.VERSION,
+                diagnostics=fit_diagnostics,
             )
 
         except EvaluationTimeoutError as exc:
@@ -408,8 +568,8 @@ class StandardEvaluationPipeline:
                 request_id=request.request_id,
                 candidate_hash=c_hash,
                 status="timeout",
-                primary_metric=0.0,
-                metrics={"accuracy": 0.0, "macro_f1": 0.0, "balanced_accuracy": 0.0},
+                primary_metric=self._failure_primary_metric(),
+                metrics=self._empty_failure_metrics(),
                 fidelity=request.fidelity,
                 train_duration_seconds=round(time.perf_counter() - start_time, 4),
                 inference_latency_ms=0.0,
@@ -422,8 +582,8 @@ class StandardEvaluationPipeline:
                 request_id=request.request_id,
                 candidate_hash=c_hash,
                 status="failed",
-                primary_metric=0.0,
-                metrics={"accuracy": 0.0, "macro_f1": 0.0, "balanced_accuracy": 0.0},
+                primary_metric=self._failure_primary_metric(),
+                metrics=self._empty_failure_metrics(),
                 fidelity=request.fidelity,
                 train_duration_seconds=round(time.perf_counter() - start_time, 4),
                 inference_latency_ms=0.0,
@@ -461,12 +621,26 @@ class StandardEvaluationPipeline:
             X_t = scaler.fit_transform(X_t)
             X_v = scaler.transform(X_v)
 
-        # 3. Feature Selection
+        # 3. Feature Selection (skip zero-variance constant columns before univariate scoring)
         if prep_spec.get("feature_selection") == "select_k_best":
             k = min(X_t.shape[1], max(1, int(prep_spec.get("k_features", X_t.shape[1]))))
-            selector = SelectKBest(score_func=f_classif, k=k)
-            X_t = selector.fit_transform(X_t, y_tr)
-            X_v = selector.transform(X_v)
+            variances = np.var(X_t, axis=0)
+            non_const = np.isfinite(variances) & (variances > 1e-12)
+            n_non_const = int(np.sum(non_const))
+            if n_non_const == 0:
+                X_t = X_t[:, :k]
+                X_v = X_v[:, :k]
+            elif n_non_const <= k:
+                X_t = X_t[:, non_const]
+                X_v = X_v[:, non_const]
+            else:
+                score_fn = f_regression if self.task_type == "regression" else f_classif
+                selector = SelectKBest(score_func=score_fn, k=k)
+                # Exact fits can produce an infinite F score; contain that
+                # expected division by zero without hiding other warnings.
+                with np.errstate(divide="ignore"):
+                    X_t = selector.fit_transform(X_t[:, non_const], y_tr)
+                X_v = selector.transform(X_v[:, non_const])
 
         return X_t, X_v
 
@@ -522,6 +696,18 @@ class StandardEvaluationPipeline:
                     solver = "adam"
             lr = float(model_spec.get("learning_rate", 0.01))
             wd = float(model_spec.get("weight_decay", 1e-4))
+            if self.task_type == "regression":
+                return MLPRegressor(
+                    hidden_layer_sizes=hidden_widths,
+                    activation=activation,
+                    solver=solver,
+                    learning_rate_init=lr,
+                    alpha=wd,
+                    max_iter=mlp_iters,
+                    random_state=seed,
+                    early_stopping=False,
+                    **extra_mlp_kwargs,
+                )
             return MLPClassifier(
                 hidden_layer_sizes=hidden_widths,
                 activation=activation,
@@ -545,12 +731,21 @@ class StandardEvaluationPipeline:
             min_split = int(model_spec.get("min_samples_split", 2))
 
             if ensemble_type == "hist_gradient_boosting" or (ensemble_type == "gradient_boosting" and (large_data or (n_samples or 0) > 3000 or tight_budget)):
+                if self.task_type == "regression":
+                    return HistGradientBoostingRegressor(max_iter=n_est, max_depth=max_d, random_state=seed)
                 return HistGradientBoostingClassifier(
                     max_iter=n_est,
                     max_depth=max_d,
                     random_state=seed,
                 )
             elif ensemble_type == "gradient_boosting":
+                if self.task_type == "regression":
+                    return GradientBoostingRegressor(
+                        n_estimators=min(n_est, 100),
+                        max_depth=max_d,
+                        min_samples_split=min_split,
+                        random_state=seed,
+                    )
                 return GradientBoostingClassifier(
                     n_estimators=min(n_est, 100),
                     max_depth=max_d,
@@ -558,6 +753,14 @@ class StandardEvaluationPipeline:
                     random_state=seed,
                 )
             else:
+                if self.task_type == "regression":
+                    return RandomForestRegressor(
+                        n_estimators=n_est,
+                        max_depth=max_d,
+                        min_samples_split=min_split,
+                        random_state=seed,
+                        n_jobs=eff_n_jobs,
+                    )
                 return RandomForestClassifier(
                     n_estimators=n_est,
                     max_depth=max_d,
@@ -569,15 +772,18 @@ class StandardEvaluationPipeline:
         elif family == "linear":
             c_val = float(model_spec.get("C", 1.0))
             penalty = model_spec.get("penalty", "l2")
-            return LogisticRegression(
-                C=1e6 if penalty == "none" else c_val,
+            if self.task_type == "regression":
+                alpha_val = 1e-6 if penalty == "none" else 1.0 / max(1e-4, c_val)
+                return Ridge(alpha=alpha_val, random_state=seed)
+            return build_logistic_regression(
+                c_val=c_val,
+                penalty=penalty,
                 max_iter=min(max_iter, 100) if (tight_budget and large_data) else max_iter,
                 random_state=seed,
                 solver="lbfgs",
             )
 
         elif family == "lgbm":
-            LGBMClassifier = _get_lgbm_classifier()
             n_est = int(model_spec.get("n_estimators", 50))
             if fidelity.rung_id == 0:
                 n_est = max(10, n_est // 3)
@@ -588,7 +794,8 @@ class StandardEvaluationPipeline:
             num_leaves = int(model_spec.get("num_leaves", 31))
             subsample = float(model_spec.get("subsample", 1.0))
             subsample_freq = 1 if subsample < 1.0 else 0
-            return LGBMClassifier(
+            LGBMCls = _get_lgbm_regressor() if self.task_type == "regression" else _get_lgbm_classifier()
+            return LGBMCls(
                 n_estimators=n_est,
                 max_depth=max_d,
                 learning_rate=lr,
@@ -601,7 +808,6 @@ class StandardEvaluationPipeline:
             )
 
         elif family == "xgboost":
-            XGBClassifier = _get_xgb_classifier()
             n_est = int(model_spec.get("n_estimators", 50))
             if fidelity.rung_id == 0:
                 n_est = max(10, n_est // 3)
@@ -613,6 +819,21 @@ class StandardEvaluationPipeline:
             lr = float(model_spec.get("learning_rate", 0.1))
             subsample = float(model_spec.get("subsample", 1.0))
             colsample_bytree = float(model_spec.get("colsample_bytree", 1.0))
+            if self.task_type == "regression":
+                XGBReg = _get_xgb_regressor()
+                return XGBReg(
+                    n_estimators=n_est,
+                    max_depth=max_d,
+                    learning_rate=lr,
+                    subsample=subsample,
+                    colsample_bytree=colsample_bytree,
+                    tree_method="hist",
+                    random_state=seed,
+                    n_jobs=eff_n_jobs,
+                    objective="reg:squarederror",
+                    verbosity=0,
+                )
+            XGBClassifier = _get_xgb_classifier()
             return XGBClassifier(
                 n_estimators=n_est,
                 max_depth=max_d,
@@ -627,7 +848,6 @@ class StandardEvaluationPipeline:
             )
 
         elif family == "catboost":
-            CatBoostClassifier = _get_catboost_classifier()
             iters = int(model_spec.get("iterations", model_spec.get("n_estimators", 50)))
             if fidelity.rung_id == 0:
                 iters = max(10, iters // 3)
@@ -636,6 +856,19 @@ class StandardEvaluationPipeline:
             depth = int(model_spec.get("depth", model_spec.get("max_depth", 5)))
             lr = float(model_spec.get("learning_rate", 0.1))
             l2_reg = float(model_spec.get("l2_leaf_reg", 3.0))
+            if self.task_type == "regression":
+                CatBoostRegressor = _get_catboost_regressor()
+                return CatBoostRegressor(
+                    iterations=iters,
+                    depth=depth,
+                    learning_rate=lr,
+                    l2_leaf_reg=l2_reg,
+                    random_seed=seed,
+                    thread_count=eff_n_jobs,
+                    allow_writing_files=False,
+                    verbose=False,
+                )
+            CatBoostClassifier = _get_catboost_classifier()
             return CatBoostClassifier(
                 iterations=iters,
                 depth=depth,
@@ -659,6 +892,8 @@ class StandardEvaluationPipeline:
             kernel = model_spec.get("kernel", "rbf")
             gamma = float(model_spec.get("gamma", 1.0))
             svc_max_iter = min(max_iter * 20, 400 if (tight_budget or large_data) else 1000)
+            if self.task_type == "regression":
+                return SVR(C=c_val, kernel=kernel, gamma=gamma, max_iter=svc_max_iter)
             return SVC(
                 C=c_val,
                 kernel=kernel,

@@ -1,0 +1,27 @@
+[package]
+name = "amde_py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+readme = "README.md"
+repository = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
+homepage = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
+documentation = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/research/amde-v7-rust-native-acr/rust/crates/amde_py/README.md"
+description = "PyO3 abi3 native bindings for AMDE 7.0 (`amde.v7._amde_v7_native`)"
+
+[lib]
+name = "_amde_v7_native"
+crate-type = ["cdylib"]
+
+[features]
+default = ["gpu-wgpu"]
+gpu-wgpu = ["amde_acr/gpu-wgpu"]
+
+[dependencies]
+amde_acr = { path = "../amde_acr", default-features = false }
+amde_algir = { path = "../amde_algir" }
+amde_egraph = { path = "../amde_egraph" }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+rayon = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

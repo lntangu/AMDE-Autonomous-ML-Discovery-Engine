@@ -1,15 +1,15 @@
 """Bounded Equality Saturation E-Graph and Behavioral Probe for AlgIR.
 
-Collapses algebraic equivalences (commutativity, associativity, neutral elements,
-involutions, idempotence, closed scalar constant folding) into minimal canonical ASTs
-and computes a 3-trajectory behavioral fingerprint + 4D phenotypic descriptor.
+Applies bounded numeric-preserving rewrites without reassociating floating-point
+addition or multiplication, and computes a 3-trajectory behavioral fingerprint
+plus a 4D phenotypic descriptor.
 """
 
 from __future__ import annotations
 
 import hashlib
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from itertools import product
@@ -22,18 +22,55 @@ from .ir import (
     MAX_ABS_CONST,
     MAX_DEPTH,
     MAX_NODES_PER_EXPR,
+    MAX_TOTAL_NODES,
     REDUCTION_UNARY_OPS,
     AlgIRProgram,
     CandidateDivergenceError,
     IRNode,
+    IRValidationError,
     IRType,
     OptimizerState,
     const_node,
     eval_ir_node,
     make_op_node,
     step_program,
+    validate_ir_node,
     var_node,
 )
+
+
+MAX_EGRAPH_ITERS = 64
+MAX_ECLASSES = 4096
+
+
+def _validate_egraph_limits(max_iters: int, max_eclasses: int) -> None:
+    for name, value, maximum in (
+        ("max_iters", max_iters, MAX_EGRAPH_ITERS),
+        ("max_eclasses", max_eclasses, MAX_ECLASSES),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > maximum:
+            raise ValueError(f"{name} must be an integer between 0 and {maximum}, got {value!r}")
+
+
+def _validate_bounded_ir_node(node: IRNode) -> IRNode:
+    """Bound traversal before recursive AlgIR validation to reject deep hostile trees."""
+    pending = [(node, 1)]
+    seen = 0
+    while pending:
+        current, depth = pending.pop()
+        if not isinstance(current, IRNode):
+            raise IRValidationError("Expected IRNode")
+        seen += 1
+        if seen > MAX_NODES_PER_EXPR:
+            raise IRValidationError(f"Expression exceeds {MAX_NODES_PER_EXPR} nodes")
+        if depth > MAX_DEPTH:
+            raise IRValidationError(f"Expression exceeds depth {MAX_DEPTH}")
+        try:
+            children = tuple(current.args)
+        except TypeError as exc:
+            raise IRValidationError("IRNode args must be iterable") from exc
+        pending.extend((child, depth + 1) for child in children)
+    return validate_ir_node(node)
 
 
 @dataclass(frozen=True)
@@ -41,14 +78,19 @@ class ENode:
     op: str
     ir_type: IRType
     children: tuple[int, ...] = ()
-    value: Optional[float] = None
+    value: Optional[float] = field(default=None, compare=False, hash=False)
     name: Optional[str] = None
+    _value_key: Optional[str] = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_value_key", None if self.value is None else float(self.value).hex())
 
 
 class EGraph:
     """Pure-Python Union-Find congruence-closure E-Graph with bounded saturation."""
 
     def __init__(self, max_eclasses: int = 512) -> None:
+        _validate_egraph_limits(0, max_eclasses)
         self.max_eclasses = max_eclasses
         self.parent: list[int] = []
         self.eclasses: dict[int, list[ENode]] = {}
@@ -93,14 +135,15 @@ class EGraph:
         return r1
 
     def add_ir(self, node: IRNode) -> int:
+        return self._add_validated_ir(_validate_bounded_ir_node(node))
+
+    def _add_validated_ir(self, node: IRNode) -> int:
         if node.op == "const":
-            val = round(float(node.value or 0.0), 12)
-            if val == -0.0:
-                val = 0.0
+            val = float(node.value if node.value is not None else 0.0)
             return self.add_enode(ENode(op="const", ir_type=IRType.SCALAR, value=val))
         if node.op == "var":
             return self.add_enode(ENode(op="var", ir_type=node.ir_type, name=node.name))
-        child_ids = tuple(self.add_ir(arg) for arg in node.args)
+        child_ids = tuple(self._add_validated_ir(arg) for arg in node.args)
         return self.add_enode(ENode(op=node.op, ir_type=node.ir_type, children=child_ids))
 
     def rebuild(self) -> None:
@@ -139,18 +182,19 @@ class EGraph:
 
     def _is_zero(self, eid: int) -> bool:
         v = self._const_val(eid)
-        return v is not None and abs(v) <= 1e-12
+        return v is not None and v == 0.0 and math.copysign(1.0, v) > 0.0
 
     def _is_one(self, eid: int) -> bool:
         v = self._const_val(eid)
-        return v is not None and abs(v - 1.0) <= 1e-12
+        return v is not None and v == 1.0
 
     def _is_neg_one(self, eid: int) -> bool:
         v = self._const_val(eid)
-        return v is not None and abs(v + 1.0) <= 1e-12
+        return v is not None and v == -1.0
 
     def saturate(self, max_iters: int = 4) -> None:
         """Applies sound algebraic rewrites and congruence closure up to bounded iterations."""
+        _validate_egraph_limits(max_iters, self.max_eclasses)
         for _ in range(max_iters):
             if len(self.eclasses) >= self.max_eclasses:
                 break
@@ -175,7 +219,7 @@ class EGraph:
                         try:
                             folded = float(eval_ir_node(make_op_node(en.op, c_args), {}))
                             if math.isfinite(folded) and abs(folded) <= MAX_ABS_CONST:
-                                f_eid = self.add_enode(ENode(op="const", ir_type=IRType.SCALAR, value=round(folded, 12)))
+                                f_eid = self.add_enode(ENode(op="const", ir_type=IRType.SCALAR, value=folded))
                                 merges.append((root, f_eid))
                                 continue
                         except Exception:
@@ -207,9 +251,9 @@ class EGraph:
                                 if inner.op in ("neg", "abs"):
                                     merges.append((root, self.add_enode(ENode(op="square", ir_type=en.ir_type, children=(inner.children[0],)))))
                         elif en.op == "sqrt_abs":
-                            for inner in c0_nodes:
-                                if inner.op == "square":
-                                    merges.append((root, self.add_enode(ENode(op="abs", ir_type=en.ir_type, children=(inner.children[0],)))))
+                            # `square` clips its input before squaring, so this
+                            # composition is not equivalent to abs(x) in general.
+                            pass
                         elif en.op == "clip_unit":
                             for inner in c0_nodes:
                                 if inner.op in ("clip_unit", "sign", "tanh", "softsign"):
@@ -217,67 +261,34 @@ class EGraph:
                         elif en.op in ("mean_abs", "max_abs", "l2_norm") and self._is_zero(c0):
                             merges.append((root, get_zero()))
 
-                    # 3. Binary rules (identities, self-reductions, associativity)
+                    # 3. Binary rules. Do not reassociate floating-point operations.
                     elif len(en.children) == 2:
                         a, b = self.find(en.children[0]), self.find(en.children[1])
                         if en.op == "add":
-                            if self._is_zero(b):
-                                merges.append((root, a))
-                            elif self._is_zero(a):
-                                merges.append((root, b))
-                            elif a == b and en.ir_type == IRType.SCALAR:
-                                two = self.add_enode(ENode(op="const", ir_type=IRType.SCALAR, value=2.0))
-                                merges.append((root, self.add_enode(ENode(op="mul", ir_type=en.ir_type, children=(two, a)))))
-                            else:
-                                # a + neg(a) == 0
-                                for nb in self.eclasses.get(b, ()):
-                                    if nb.op == "neg" and self.find(nb.children[0]) == a:
-                                        merges.append((root, get_zero()))
-                                for na in self.eclasses.get(a, ()):
-                                    if na.op == "neg" and self.find(na.children[0]) == b:
-                                        merges.append((root, get_zero()))
-                                    # Associativity: (x + y) + b == x + (y + b)
-                                    if na.op == "add" and len(self.eclasses) < self.max_eclasses:
-                                        x_id, y_id = self.find(na.children[0]), self.find(na.children[1])
-                                        yb = self.add_enode(ENode(op="add", ir_type=IRType.VEC if (self._eclass_type(y_id) == IRType.VEC or self._eclass_type(b) == IRType.VEC) else IRType.SCALAR, children=(y_id, b)))
-                                        merges.append((root, self.add_enode(ENode(op="add", ir_type=en.ir_type, children=(x_id, yb)))))
+                            # Adding zero can change signed zero; cancellation can
+                            # produce NaN for infinities. Keep the operation.
+                            pass
                         elif en.op == "sub":
                             if self._is_zero(b):
                                 merges.append((root, a))
-                            elif a == b:
-                                merges.append((root, get_zero()))
-                            elif self._is_zero(a):
-                                merges.append((root, self.add_enode(ENode(op="neg", ir_type=en.ir_type, children=(b,)))))
                         elif en.op == "mul":
                             if self._is_one(b):
                                 merges.append((root, a))
                             elif self._is_one(a):
                                 merges.append((root, b))
-                            elif self._is_zero(a) or self._is_zero(b):
-                                merges.append((root, get_zero()))
                             elif self._is_neg_one(b):
                                 merges.append((root, self.add_enode(ENode(op="neg", ir_type=en.ir_type, children=(a,)))))
                             elif self._is_neg_one(a):
                                 merges.append((root, self.add_enode(ENode(op="neg", ir_type=en.ir_type, children=(b,)))))
-                            else:
-                                for na in self.eclasses.get(a, ()):
-                                    if na.op == "mul" and len(self.eclasses) < self.max_eclasses:
-                                        x_id, y_id = self.find(na.children[0]), self.find(na.children[1])
-                                        yb = self.add_enode(ENode(op="mul", ir_type=IRType.VEC if (self._eclass_type(y_id) == IRType.VEC or self._eclass_type(b) == IRType.VEC) else IRType.SCALAR, children=(y_id, b)))
-                                        merges.append((root, self.add_enode(ENode(op="mul", ir_type=en.ir_type, children=(x_id, yb)))))
                         elif en.op in ("max", "min"):
                             if a == b:
                                 merges.append((root, a))
 
                     # 4. Ternary rules (lerp)
                     elif len(en.children) == 3 and en.op == "lerp":
-                        a, b, w = self.find(en.children[0]), self.find(en.children[1]), self.find(en.children[2])
-                        if a == b:
-                            merges.append((root, a))
-                        elif self._is_zero(w):
-                            merges.append((root, a))
-                        elif self._is_one(w):
-                            merges.append((root, b))
+                        # Endpoint folding is unsafe when the other operand is
+                        # infinite, and can also change signed zero.
+                        pass
 
             if not merges:
                 break
@@ -289,11 +300,6 @@ class EGraph:
             self.rebuild()
             if not any_new:
                 break
-
-    def _eclass_type(self, eid: int) -> IRType:
-        for en in self.eclasses.get(self.find(eid), ()):
-            return en.ir_type
-        return IRType.SCALAR
 
     def extract(self, root_eid: int, required_type: Optional[IRType] = None) -> IRNode:
         """Extracts the smallest lexicographically canonical AST per reachable (e-class, IRType)."""
@@ -307,7 +313,7 @@ class EGraph:
                 for en in enodes:
                     if not en.children:
                         if en.op == "const":
-                            cands = [const_node(float(en.value or 0.0))]
+                            cands = [const_node(float(en.value if en.value is not None else 0.0))]
                         elif en.op == "var":
                             cands = [var_node(str(en.name))]
                         else:
@@ -377,8 +383,10 @@ class EGraph:
 
 def canonicalize_ir_node(node: IRNode, max_iters: int = 4, max_eclasses: int = 512) -> IRNode:
     """Runs bounded E-Graph saturation and extracts the canonical minimal equivalent IRNode."""
+    _validate_egraph_limits(max_iters, max_eclasses)
+    node = _validate_bounded_ir_node(node)
     eg = EGraph(max_eclasses=max_eclasses)
-    root = eg.add_ir(node)
+    root = eg._add_validated_ir(node)
     eg.saturate(max_iters=max_iters)
     try:
         return eg.extract(root, required_type=node.ir_type)
@@ -393,6 +401,15 @@ def canonicalize_program(
     max_eclasses: int = 512,
 ) -> tuple[AlgIRProgram, str]:
     """Canonicalizes all three register/update expressions via E-Graph saturation."""
+    _validate_egraph_limits(max_iters, max_eclasses)
+    if not isinstance(program, AlgIRProgram):
+        raise IRValidationError("Expected AlgIRProgram")
+    total_nodes = 0
+    for node in (program.m_expr, program.v_expr, program.delta_expr):
+        _validate_bounded_ir_node(node)
+        total_nodes += node.node_count()
+    if total_nodes > MAX_TOTAL_NODES:
+        raise IRValidationError(f"Program exceeds {MAX_TOTAL_NODES} total nodes ({total_nodes})")
     m_c = canonicalize_ir_node(program.m_expr, max_iters=max_iters, max_eclasses=max_eclasses)
     v_c = canonicalize_ir_node(program.v_expr, max_iters=max_iters, max_eclasses=max_eclasses)
     d_c = canonicalize_ir_node(program.delta_expr, max_iters=max_iters, max_eclasses=max_eclasses)

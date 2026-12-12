@@ -136,13 +136,14 @@ class EvaluationResult:
     evaluator_version: str = "4.0.1"
     error_message: Optional[str] = None
     timestamp: str = field(default_factory=utc_now_iso)
+    diagnostics: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def is_success(self) -> bool:
         return self.status == "completed"
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "request_id": self.request_id,
             "candidate_hash": self.candidate_hash,
             "status": self.status,
@@ -157,6 +158,9 @@ class EvaluationResult:
             "error_message": self.error_message,
             "timestamp": self.timestamp,
         }
+        if self.diagnostics:
+            payload["diagnostics"] = copy.deepcopy(dict(self.diagnostics))
+        return payload
 
 
 @dataclass(frozen=True)

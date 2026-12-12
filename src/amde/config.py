@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 from dataclasses import dataclass, field
+from importlib import resources
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -27,6 +28,15 @@ def _default_project_root() -> Path:
 
 def _builtin_config_path() -> Path:
     return _default_project_root() / "config" / "default.json"
+
+
+def _read_packaged_json(name: str) -> dict[str, Any]:
+    """Reads a JSON resource shipped inside the ``amde.data`` package."""
+    text = resources.files("amde.data").joinpath(name).read_text(encoding="utf-8")
+    data = json.loads(text)
+    if not isinstance(data, dict):
+        raise ConfigError(f"packaged resource {name} must contain a JSON object")
+    return data
 
 
 class Config:
@@ -320,19 +330,29 @@ def load_config(
 ) -> Config:
     root = Path(project_root) if project_root is not None else _default_project_root()
     root = root.resolve()
-    path = Path(config_path) if config_path is not None else (root / "config" / "default.json")
+    explicit_path = config_path is not None
+    path = Path(config_path) if explicit_path else (root / "config" / "default.json")
     if not path.is_absolute():
         path = (root / path).resolve()
+    source_path: Path | None = path
     try:
         base = read_json(path)
     except FileNotFoundError as exc:
-        raise ConfigError(f"config file not found: {path}") from exc
+        if explicit_path:
+            raise ConfigError(f"config file not found: {path}") from exc
+        # Installed wheels ship config/default.json inside amde.data; fall back to
+        # it so a clean install works without a repository checkout.
+        try:
+            base = _read_packaged_json("default.json")
+            source_path = None
+        except (FileNotFoundError, ModuleNotFoundError, json.JSONDecodeError) as fallback_exc:
+            raise ConfigError(f"config file not found: {path}") from fallback_exc
     except json.JSONDecodeError as exc:
         raise ConfigError(f"invalid JSON config {path}: {exc}") from exc
     if not isinstance(base, dict):
         raise ConfigError("config root must be an object")
     data = deep_merge(base, overrides or {})
-    cfg = Config(data, root, path)
+    cfg = Config(data, root, source_path)
     for key in ("runs_dir", "artifacts_dir", "reports_dir", "data_dir"):
         cfg.path(key)
     return cfg
@@ -361,15 +381,22 @@ class ResourcePolicy:
     @classmethod
     def load(cls, project_root: Path, filename: str = "config/resource_policy.json") -> "ResourcePolicy":
         path = (project_root / filename).resolve()
+        source_path: Path | None = path
         try:
             data = read_json(path)
         except FileNotFoundError as exc:
-            raise ConfigError(f"resource policy not found: {path}") from exc
+            if filename != "config/resource_policy.json":
+                raise ConfigError(f"resource policy not found: {path}") from exc
+            try:
+                data = _read_packaged_json("resource_policy.json")
+                source_path = None
+            except (FileNotFoundError, ModuleNotFoundError, json.JSONDecodeError) as fallback_exc:
+                raise ConfigError(f"resource policy not found: {path}") from fallback_exc
         except json.JSONDecodeError as exc:
             raise ConfigError(f"invalid resource policy JSON: {exc}") from exc
         if not isinstance(data, dict):
             raise ConfigError("resource policy root must be an object")
-        policy = cls(data=data, source_path=path)
+        policy = cls(data=data, source_path=source_path)
         policy._validate()
         return policy
 

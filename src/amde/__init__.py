@@ -1,4 +1,4 @@
-"""AMDE 6.0.0: Reproducible Tabular AutoML & Autonomous Method Discovery Engine.
+"""AMDE 7.0.0a1: Reproducible Tabular AutoML & Autonomous Method Discovery Engine.
 
 Author: LNTA <dutubelnta@gmail.com>
 Role: Architect & Lead Maintainer
@@ -10,7 +10,7 @@ from __future__ import annotations
 import importlib
 from typing import TYPE_CHECKING, Any
 
-__version__ = "6.0.0"
+__version__ = "7.0.0a1"
 __author__ = "LNTA"
 __email__ = "dutubelnta@gmail.com"
 __role__ = "Architect & Lead Maintainer"
@@ -66,7 +66,9 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "RandomSearchStrategy": ("amde.strategy.random_search", "RandomSearchStrategy"),
     "TPEStrategy": ("amde.strategy.tpe", "TPEStrategy"),
     "AMDEClassifier": ("amde.wrapper", "AMDEClassifier"),
+    "AMDERegressor": ("amde.wrapper", "AMDERegressor"),
     "DynamicStackingEnsemble": ("amde.wrapper", "DynamicStackingEnsemble"),
+    "DynamicStackingRegressor": ("amde.wrapper", "DynamicStackingRegressor"),
 }
 
 if TYPE_CHECKING:
@@ -123,12 +125,14 @@ if TYPE_CHECKING:
     from amde.strategy.portfolio import StrategyPortfolio
     from amde.strategy.random_search import RandomSearchStrategy
     from amde.strategy.tpe import TPEStrategy
-    from amde.wrapper import AMDEClassifier, DynamicStackingEnsemble
+    from amde.wrapper import AMDEClassifier, AMDERegressor, DynamicStackingEnsemble, DynamicStackingRegressor
 
 __all__ = [
     "AMDE4Engine",
     "AMDEClassifier",
+    "AMDERegressor",
     "DynamicStackingEnsemble",
+    "DynamicStackingRegressor",
     "Candidate",
     "ExperimentSpec",
     "ResourceBudget",

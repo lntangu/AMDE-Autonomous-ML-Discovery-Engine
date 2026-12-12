@@ -1,9 +1,9 @@
-"""AMDE 4.0 Cryptographically Token-Gated Sealed Holdout Test Suite.
+"""AMDE 4.0 In-Process Single-Use Token-Gated Holdout Guard.
 
 Enforces:
-1. Strict physical and architectural separation of holdout test sets (BOT-05).
-2. One-time evaluation token preventing iterative optimization on the test set.
-3. Cryptographic audit hashing of the final evaluated model.
+1. Logical separation of holdout test splits inside an engine run.
+2. Single-use in-process evaluation token preventing repeated iterative tuning on the holdout set.
+3. Audit-logged final evaluation result (workflow safeguard; not an OS/VM sandbox or external custody seal).
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ class SealedHoldoutTest:
         y_test: np.ndarray,
         dataset_name: str,
         auth_token: Optional[str] = None,
+        task_type: str = "classification",
+        metric: Optional[str] = None,
     ):
         self._X_test = np.ascontiguousarray(X_test)
         self._y_test = np.ascontiguousarray(y_test)
@@ -51,7 +53,11 @@ class SealedHoldoutTest:
 
         self._evaluated = False
         self._final_score: Optional[float] = None
-        self._pipeline = StandardEvaluationPipeline()
+        default_metric = "r2" if task_type == "regression" else "balanced_accuracy"
+        self._pipeline = StandardEvaluationPipeline(
+            metric=metric if metric is not None else default_metric,
+            task_type=task_type,
+        )
 
     def issue_token(self) -> str:
         """Issues the authorization token once upon harness creation."""
@@ -70,6 +76,16 @@ class SealedHoldoutTest:
         )
 
     @property
+    def task_type(self) -> str:
+        """Configured task type for this sealed holdout."""
+        return self._pipeline.task_type
+
+    @property
+    def metric(self) -> str:
+        """Configured evaluation metric for this sealed holdout."""
+        return self._pipeline.metric
+
+    @property
     def is_consumed(self) -> bool:
         """Indicates whether this holdout has already been evaluated."""
         return self._evaluated
@@ -86,7 +102,7 @@ class SealedHoldoutTest:
         if not token or not isinstance(token, str):
             raise EvaluationError("Missing or invalid holdout authorization token")
         input_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        if input_hash != self._token_hash:
+        if not secrets.compare_digest(input_hash, self._token_hash):
             raise EvaluationError("Invalid holdout authorization token")
         if self._evaluated:
             raise EvaluationError("Holdout partition has already been consumed (single-read enforcement)")
@@ -114,10 +130,19 @@ def create_sealed_holdout(
     X_test: np.ndarray,
     y_test: np.ndarray,
     dataset_name: str,
+    task_type: str = "classification",
+    metric: Optional[str] = None,
 ) -> Tuple[SealedHoldoutTest, str]:
     """Factory creating a sealed holdout harness and returning the single-use authorization token."""
     raw_token = secrets.token_hex(24)
-    holdout = SealedHoldoutTest(X_test=X_test, y_test=y_test, dataset_name=dataset_name, auth_token=raw_token)
+    holdout = SealedHoldoutTest(
+        X_test=X_test,
+        y_test=y_test,
+        dataset_name=dataset_name,
+        auth_token=raw_token,
+        task_type=task_type,
+        metric=metric,
+    )
     return holdout, raw_token
 
 

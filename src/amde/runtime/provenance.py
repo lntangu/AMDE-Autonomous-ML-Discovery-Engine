@@ -82,8 +82,34 @@ def compute_row_feature_hashes(X: Any) -> list[str]:
     return row_hashes
 
 
+def _detect_package_install_origin(pkg_file: Optional[str]) -> tuple[str, Optional[str]]:
+    """Return (origin_hint, dist_version) using distribution metadata when installed."""
+    import importlib.metadata
+
+    dist_version: Optional[str] = None
+    is_editable = False
+    try:
+        dist = importlib.metadata.distribution("amde-automl")
+        dist_version = dist.version
+        raw_direct = dist.read_text("direct_url.json")
+        if raw_direct:
+            direct_data = json.loads(raw_direct)
+            if isinstance(direct_data, dict) and direct_data.get("dir_info", {}).get("editable"):
+                is_editable = True
+    except Exception:
+        pass
+
+    if is_editable:
+        return "editable_install", dist_version
+    if pkg_file:
+        parts = {p.lower() for p in Path(pkg_file).resolve().parts}
+        if "site-packages" in parts or "dist-packages" in parts:
+            return "installed_wheel", dist_version
+    return "source_tree", dist_version
+
+
 def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None) -> dict[str, Any]:
-    """Captures exact system, OS, Python, git repository state, and ML framework versions."""
+    """Captures exact system, OS, Python, package origin, git state (when present), and ML framework versions."""
     import importlib.metadata
     import subprocess
 
@@ -98,58 +124,126 @@ def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None
             except Exception:
                 packages[pkg_name] = "not_available"
 
-    # Git repository provenance
+    pkg_origin: Optional[str] = None
+    try:
+        import amde as _amde_mod
+
+        if getattr(_amde_mod, "__file__", None):
+            pkg_origin = str(Path(_amde_mod.__file__).resolve())
+    except Exception:
+        pkg_origin = None
+
+    install_hint, dist_version = _detect_package_install_origin(pkg_origin)
+
+    # Candidate root for git inspection without inventing or fabricating history
+    explicit_root = Path(repo_root).resolve() if repo_root is not None else None
+    probe_cwd: Optional[Path] = explicit_root
+    if probe_cwd is None:
+        cwd_path = Path.cwd().resolve()
+        if (cwd_path / ".git").exists():
+            probe_cwd = cwd_path
+        elif pkg_origin and install_hint != "installed_wheel":
+            src_candidate = Path(__file__).resolve().parents[3]
+            if (src_candidate / ".git").exists():
+                probe_cwd = src_candidate
+        elif (cwd_path / "pyproject.toml").exists():
+            probe_cwd = cwd_path
+
     git_info: dict[str, Any] = {
+        "available": False,
+        "unavailable_reason": None,
         "commit": "unknown",
         "branch": "unknown",
+        "detached": False,
         "dirty": False,
         "untracked_count": 0,
     }
-    cwd = str(repo_root) if repo_root else None
-    try:
-        # Commit SHA
-        c_res = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if c_res.returncode == 0:
-            git_info["commit"] = c_res.stdout.strip()
 
-        # Branch name
-        b_res = subprocess.run(
-            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if b_res.returncode == 0:
-            git_info["branch"] = b_res.stdout.strip()
+    if explicit_root is not None and not explicit_root.exists():
+        git_info["unavailable_reason"] = "explicit repo_root does not exist"
+    elif explicit_root is not None and not (explicit_root / ".git").exists():
+        git_info["unavailable_reason"] = "no .git metadata in explicit repo_root"
+    elif install_hint == "installed_wheel" and explicit_root is None and (probe_cwd is None or not (probe_cwd / ".git").exists()):
+        git_info["unavailable_reason"] = "installed wheel without source .git checkout"
+    elif probe_cwd is None:
+        git_info["unavailable_reason"] = "no .git checkout detected from working directory or package origin"
+    else:
+        try:
+            top_res = subprocess.run(
+                ["git", "rev-parse", "--show-toplevel"],
+                cwd=str(probe_cwd),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if top_res.returncode != 0:
+                reason = (top_res.stderr or top_res.stdout or "").strip() or f"git exited with code {top_res.returncode}"
+                git_info["unavailable_reason"] = reason
+            else:
+                top_path = Path(top_res.stdout.strip()).resolve()
+                if explicit_root is not None and top_path != explicit_root and explicit_root not in top_path.parents and top_path not in explicit_root.parents:
+                    git_info["unavailable_reason"] = "git repository belongs to unrelated parent path"
+                else:
+                    c_res = subprocess.run(
+                        ["git", "rev-parse", "HEAD"],
+                        cwd=str(probe_cwd),
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    b_res = subprocess.run(
+                        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                        cwd=str(probe_cwd),
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    s_res = subprocess.run(
+                        ["git", "status", "--porcelain"],
+                        cwd=str(probe_cwd),
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    if c_res.returncode == 0 and b_res.returncode == 0:
+                        git_info["available"] = True
+                        git_info["commit"] = c_res.stdout.strip()
+                        branch = b_res.stdout.strip()
+                        git_info["branch"] = branch
+                        git_info["detached"] = branch == "HEAD"
+                        if s_res.returncode == 0:
+                            lines = [line for line in s_res.stdout.splitlines() if line]
+                            git_info["untracked_count"] = sum(1 for line in lines if line.startswith("??"))
+                            git_info["dirty"] = any(not line.startswith("??") for line in lines)
+                    else:
+                        reason = (c_res.stderr or b_res.stderr or "").strip() or "git rev-parse failed"
+                        git_info["unavailable_reason"] = reason
+        except FileNotFoundError:
+            git_info["unavailable_reason"] = "git executable unavailable"
+        except Exception as exc:
+            git_info["unavailable_reason"] = f"git lookup error: {type(exc).__name__}"
 
-        # Dirty status & untracked files
-        s_res = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if s_res.returncode == 0:
-            lines = [line for line in s_res.stdout.strip().splitlines() if line.strip()]
-            untracked = sum(1 for line in lines if line.startswith("??"))
-            modified = any(not line.startswith("??") for line in lines)
-            git_info["dirty"] = modified
-            git_info["untracked_count"] = untracked
-    except Exception:
-        pass
+    if install_hint == "installed_wheel" and explicit_root is None:
+        source_origin = "installed_wheel"
+    elif install_hint == "editable_install" and git_info["available"]:
+        source_origin = "editable_install"
+    elif git_info["available"]:
+        source_origin = "git_checkout"
+    elif probe_cwd is not None and probe_cwd.is_dir() and (
+        (probe_cwd / "pyproject.toml").is_file()
+        or (probe_cwd / "PKG-INFO").is_file()
+    ):
+        source_origin = "source_archive"
+    else:
+        source_origin = "unknown"
 
     return {
         "python_version": sys.version,
         "platform": platform.platform(),
         "processor": platform.processor(),
+        "distribution_version": dist_version or packages.get("amde", "unknown"),
+        "package_origin": pkg_origin,
+        "source_origin": source_origin,
         "packages": packages,
         "git": git_info,
         "git_commit": git_info["commit"],

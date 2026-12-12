@@ -114,7 +114,14 @@ def write_project(
 ) -> Path:
     root = Path(root)
     (root / "config").mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(DEFAULT_POLICY_PATH, root / "config" / "resource_policy.json")
+    policy_data = json.loads(DEFAULT_POLICY_PATH.read_text(encoding="utf-8"))
+    if isinstance(policy_data.get("disk"), dict):
+        # Unit fixtures live on temporary filesystems (e.g. /tmp tmpfs) that may have <5 GB free.
+        policy_data["disk"]["min_free_gb"] = 0.05
+    (root / "config" / "resource_policy.json").write_text(
+        json.dumps(policy_data, indent=2, sort_keys=False) + "\n",
+        encoding="utf-8",
+    )
     data = copy.deepcopy(config_data) if config_data is not None else small_config_data(challenge=challenge, **kwargs)
     (root / "config" / "default.json").write_text(
         json.dumps(data, indent=2, sort_keys=False) + "\n",

@@ -1,6 +1,8 @@
 """Unit tests for Remediation E: Result and Evidence Provenance Integrity in AMDE."""
 
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -51,13 +53,132 @@ class TestProvenanceIntegrity(unittest.TestCase):
         self.assertIn("packages", env)
         self.assertIn("amde", env["packages"])
         self.assertIn("sklearn", env["packages"])
+        self.assertIn("distribution_version", env)
+        self.assertIn("source_origin", env)
+        self.assertIn("package_origin", env)
         self.assertIn("git", env)
+        self.assertIn("available", env["git"])
         self.assertIn("commit", env["git"])
         self.assertIn("branch", env["git"])
         self.assertIn("dirty", env["git"])
         self.assertIn("untracked_count", env["git"])
         self.assertTrue(bool(env["git"]["branch"]))
-        self.assertNotEqual(env["git"]["branch"], "unknown")
+        if env["git"]["available"]:
+            self.assertNotEqual(env["git"]["branch"], "unknown")
+            self.assertNotEqual(env["git"]["commit"], "unknown")
+
+    def test_environment_fingerprint_modes(self):
+        from unittest.mock import patch
+
+        # Use a committed temporary checkout so this contract does not depend on
+        # the caller's repository metadata, dirty state, or branch.
+        with tempfile.TemporaryDirectory(prefix="amde-provenance-git-") as td:
+            fixture_root = Path(td)
+            repo_root = fixture_root / "checkout"
+            repo_root.mkdir()
+            isolated_home = fixture_root / "home"
+            isolated_home.mkdir()
+            (isolated_home / ".gitconfig").write_text("", encoding="utf-8")
+            (isolated_home / ".config").mkdir()
+
+            # Drop inherited Git repository/config overrides. The parent process
+            # can inject GIT_CONFIG_COUNT/KEY/VALUE entries, including empty
+            # values, which are intentionally covered by the malformed-config
+            # assertion below instead of the valid-checkout fixture.
+            clean_git_env = {
+                key: value
+                for key, value in os.environ.items()
+                if not key.upper().startswith("GIT_")
+            }
+            clean_git_env.update(
+                {
+                    "HOME": str(isolated_home),
+                    "USERPROFILE": str(isolated_home),
+                    "XDG_CONFIG_HOME": str(isolated_home / ".config"),
+                    "GIT_CONFIG_NOSYSTEM": "1",
+                }
+            )
+
+            def run_fixture_git(*args: str) -> str:
+                proc = subprocess.run(
+                    ["git", *args],
+                    cwd=str(repo_root),
+                    env=clean_git_env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"Git fixture command failed ({args!r}): {proc.stderr.strip()}",
+                )
+                return proc.stdout.strip()
+
+            run_fixture_git("init", "--quiet")
+            run_fixture_git("config", "user.name", "AMDE Provenance Test")
+            run_fixture_git("config", "user.email", "amde-provenance@example.invalid")
+            (repo_root / "fixture.txt").write_text("provenance fixture\n", encoding="utf-8")
+            run_fixture_git("add", "fixture.txt")
+            run_fixture_git("commit", "--quiet", "-m", "provenance fixture")
+            expected_commit = run_fixture_git("rev-parse", "HEAD")
+
+            # Test Git discovery with a clean child environment. Preserve the
+            # environment for the rest of the test process after this context.
+            with patch.dict(os.environ, clean_git_env, clear=True):
+                env_git = capture_environment_fingerprint(repo_root=repo_root)
+                self.assertTrue(env_git["git"]["available"], env_git["git"])
+                self.assertIn(env_git["source_origin"], ("git_checkout", "editable_install"))
+                self.assertEqual(env_git["git"]["commit"], expected_commit)
+                self.assertNotEqual(env_git["git"]["branch"], "unknown")
+
+                # 2. Editable installation classification
+                with patch("amde.runtime.provenance._detect_package_install_origin", return_value=("editable_install", "7.0.0a1")):
+                    env_ed = capture_environment_fingerprint(repo_root=repo_root)
+                    self.assertEqual(env_ed["source_origin"], "editable_install")
+                    self.assertEqual(env_ed["distribution_version"], "7.0.0a1")
+
+                # 3. Missing executable fails closed without invented metadata.
+                with patch("subprocess.run", side_effect=FileNotFoundError("git missing")):
+                    env_nogit = capture_environment_fingerprint(repo_root=repo_root)
+                    self.assertFalse(env_nogit["git"]["available"])
+                    self.assertEqual(env_nogit["git"]["commit"], "unknown")
+                    self.assertEqual(env_nogit["git"]["branch"], "unknown")
+                    self.assertIn("unavailable", env_nogit["git"]["unavailable_reason"])
+
+            # 4. A malformed Git config injection must also fail closed and
+            # expose the executable's reason rather than fabricated metadata.
+            malformed_env = dict(clean_git_env)
+            malformed_env["GIT_CONFIG_COUNT"] = "1"
+            malformed_env["GIT_CONFIG_KEY_0"] = "core.safecrlf"
+            malformed_env.pop("GIT_CONFIG_VALUE_0", None)
+            with patch.dict(os.environ, malformed_env, clear=True):
+                env_malformed = capture_environment_fingerprint(repo_root=repo_root)
+                self.assertFalse(env_malformed["git"]["available"])
+                self.assertEqual(env_malformed["git"]["commit"], "unknown")
+                self.assertEqual(env_malformed["git"]["branch"], "unknown")
+                self.assertIn("GIT_CONFIG_VALUE_0", env_malformed["git"]["unavailable_reason"])
+
+        # 5. Source archive without .git
+        with tempfile.TemporaryDirectory() as td:
+            arc = Path(td)
+            (arc / "pyproject.toml").write_text("[project]\nname='amde-automl'\n", encoding="utf-8")
+            env_arc = capture_environment_fingerprint(repo_root=arc)
+            self.assertFalse(env_arc["git"]["available"])
+            self.assertEqual(env_arc["git"]["commit"], "unknown")
+            self.assertEqual(env_arc["git"]["branch"], "unknown")
+            self.assertEqual(env_arc["source_origin"], "source_archive")
+
+            env_empty = capture_environment_fingerprint(repo_root=arc / "empty")
+            self.assertFalse(env_empty["git"]["available"])
+            self.assertEqual(env_empty["git"]["unavailable_reason"], "explicit repo_root does not exist")
+            self.assertEqual(env_empty["source_origin"], "unknown")
+
+        # 6. Clean installed wheel classification (no source_root)
+        with patch("amde.runtime.provenance._detect_package_install_origin", return_value=("installed_wheel", "7.0.0a1")):
+            env_whl = capture_environment_fingerprint()
+            self.assertEqual(env_whl["source_origin"], "installed_wheel")
+            self.assertEqual(env_whl["distribution_version"], "7.0.0a1")
 
     def test_row_level_feature_hashes(self):
         """Finding 08: Deterministic row-level hashing with canonical element representation."""

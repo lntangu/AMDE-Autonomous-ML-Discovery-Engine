@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 # Add src to path
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +28,7 @@ from amde.runtime.amde2 import _pid_alive, _pid_matches
 from amde.storage.ledger import Ledger
 
 
-def test_win32_sleep_guard() -> dict[str, Any]:
+def check_win32_sleep_guard() -> dict[str, Any]:
     """Test Win32 SetThreadExecutionState API."""
     if os.name != "nt":
         return {"status": "BLOCKED", "reason": "Not running on Windows"}
@@ -51,7 +52,7 @@ def test_win32_sleep_guard() -> dict[str, Any]:
     }
 
 
-def test_robust_replace_ntfs() -> dict[str, Any]:
+def check_robust_replace_ntfs() -> dict[str, Any]:
     """Verify robust_replace handles atomic replacement and contention on NTFS."""
     with tempfile.TemporaryDirectory() as td:
         dir_path = Path(td)
@@ -78,7 +79,7 @@ def test_robust_replace_ntfs() -> dict[str, Any]:
         return {"status": "PASS", "replacements_verified": 11}
 
 
-def test_process_management_windows() -> dict[str, Any]:
+def check_process_management_windows() -> dict[str, Any]:
     """Verify PID check and command-line validation on Windows."""
     current_pid = os.getpid()
     alive = _pid_alive(current_pid)
@@ -96,7 +97,7 @@ def test_process_management_windows() -> dict[str, Any]:
     }
 
 
-def test_sqlite_wal_windows() -> dict[str, Any]:
+def check_sqlite_wal_windows() -> dict[str, Any]:
     """Verify SQLite WAL mode and concurrency on Windows NTFS."""
     with tempfile.TemporaryDirectory() as td:
         db_path = Path(td) / "ledger.sqlite3"
@@ -115,7 +116,7 @@ def test_sqlite_wal_windows() -> dict[str, Any]:
         }
 
 
-def test_critical_json_fail_closed_ntfs() -> dict[str, Any]:
+def check_critical_json_fail_closed_ntfs() -> dict[str, Any]:
     """Verify read_json_critical fails closed on corrupt/missing files on Windows."""
     with tempfile.TemporaryDirectory() as td:
         dir_path = Path(td)
@@ -166,11 +167,11 @@ def main() -> int:
         "os_name": os.name,
         "platform": sys.platform,
         "python_version": sys.version,
-        "sleep_guard": test_win32_sleep_guard(),
-        "robust_replace": test_robust_replace_ntfs(),
-        "process_management": test_process_management_windows(),
-        "sqlite_wal": test_sqlite_wal_windows(),
-        "fail_closed_json": test_critical_json_fail_closed_ntfs(),
+        "sleep_guard": check_win32_sleep_guard(),
+        "robust_replace": check_robust_replace_ntfs(),
+        "process_management": check_process_management_windows(),
+        "sqlite_wal": check_sqlite_wal_windows(),
+        "fail_closed_json": check_critical_json_fail_closed_ntfs(),
     }
     print(json.dumps(results, indent=2))
     all_pass = all(

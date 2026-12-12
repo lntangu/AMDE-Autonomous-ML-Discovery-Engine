@@ -1,0 +1,229 @@
+{
+  "schema_version": "amde.v7.tracks_ablation_v1",
+  "isolation_note": "Evaluated strictly on discovery + validation suites; zero access to SealedOODSuite or confirmatory OOD.",
+  "eval_budget": 40,
+  "seeds": [
+    42,
+    101,
+    202,
+    303,
+    404
+  ],
+  "fingerprint_collision_audit": {
+    "cosine_threshold": 0.997,
+    "max_desc_diff": 0.04,
+    "distinct_baselines_indexed": 9,
+    "distinct_checks": 8,
+    "false_positives": 0,
+    "false_positive_rate": 0.0,
+    "equivalent_rewrites_checked": 9,
+    "false_negatives": 0,
+    "false_negative_rate": 0.0
+  },
+  "ablations": {
+    "V7_Baseline_ff4c195": {
+      "n_seeds": 5,
+      "val_mean": 0.58979,
+      "val_median": 0.590922,
+      "val_std": 0.028217,
+      "elapsed_median_s": 0.5152,
+      "per_seed_val": [
+        0.601088,
+        0.590922,
+        0.630217,
+        0.559856,
+        0.566868
+      ],
+      "sample_telemetry": {
+        "track_7_1_voi": null,
+        "track_7_2_semantic_fp_dups": 0,
+        "track_7_3_adversarial": null,
+        "track_7_4_compositional": null,
+        "track_7_4_typed_motifs": 0,
+        "track_7_5_meta_policy": {
+          "source": "static_policy",
+          "episodes_used": 0
+        }
+      }
+    },
+    "Track7.1_VoI": {
+      "n_seeds": 5,
+      "val_mean": 0.619199,
+      "val_median": 0.590922,
+      "val_std": 0.04061,
+      "elapsed_median_s": 0.5261,
+      "per_seed_val": [
+        0.590922,
+        0.590922,
+        0.644293,
+        0.590922,
+        0.678934
+      ],
+      "sample_telemetry": {
+        "track_7_1_voi": {
+          "decisions": 29,
+          "mean_selected_voi": 0.071229,
+          "low_voi_streak": 0
+        },
+        "track_7_2_semantic_fp_dups": 0,
+        "track_7_3_adversarial": null,
+        "track_7_4_compositional": null,
+        "track_7_4_typed_motifs": 0,
+        "track_7_5_meta_policy": {
+          "source": "static_policy",
+          "episodes_used": 0
+        }
+      }
+    },
+    "Track7.2_SemanticFP": {
+      "n_seeds": 5,
+      "val_mean": 0.582803,
+      "val_median": 0.590922,
+      "val_std": 0.020193,
+      "elapsed_median_s": 0.5561,
+      "per_seed_val": [
+        0.601088,
+        0.56239,
+        0.590922,
+        0.559856,
+        0.599758
+      ],
+      "sample_telemetry": {
+        "track_7_1_voi": null,
+        "track_7_2_semantic_fp_dups": 15,
+        "track_7_3_adversarial": null,
+        "track_7_4_compositional": null,
+        "track_7_4_typed_motifs": 0,
+        "track_7_5_meta_policy": {
+          "source": "static_policy",
+          "episodes_used": 0
+        }
+      }
+    },
+    "Track7.3_Adversarial": {
+      "n_seeds": 5,
+      "val_mean": 0.592364,
+      "val_median": 0.590922,
+      "val_std": 0.026111,
+      "elapsed_median_s": 0.517,
+      "per_seed_val": [
+        0.601088,
+        0.590922,
+        0.630217,
+        0.559856,
+        0.579738
+      ],
+      "sample_telemetry": {
+        "track_7_1_voi": null,
+        "track_7_2_semantic_fp_dups": 0,
+        "track_7_3_adversarial": {
+          "pool_size": 4,
+          "challenge_ids": [
+            "ADV_evolved_5",
+            "ADV_evolved_6",
+            "ADV_evolved_3",
+            "ADV_evolved_4"
+          ],
+          "challenges_evolved": 6,
+          "challenges_accepted": 6,
+          "challenges_rejected_unsolvable": 0
+        },
+        "track_7_4_compositional": null,
+        "track_7_4_typed_motifs": 0,
+        "track_7_5_meta_policy": {
+          "source": "static_policy",
+          "episodes_used": 0
+        }
+      }
+    },
+    "Track7.4_Compositional": {
+      "n_seeds": 5,
+      "val_mean": 0.600202,
+      "val_median": 0.591906,
+      "val_std": 0.0441,
+      "elapsed_median_s": 0.5492,
+      "per_seed_val": [
+        0.601088,
+        0.566868,
+        0.591906,
+        0.674278,
+        0.566868
+      ],
+      "sample_telemetry": {
+        "track_7_1_voi": null,
+        "track_7_2_semantic_fp_dups": 0,
+        "track_7_3_adversarial": null,
+        "track_7_4_compositional": {
+          "synthesized_proposed": 60,
+          "synthesized_verified": 18,
+          "dead_dependency_rejected": 42
+        },
+        "track_7_4_typed_motifs": 29,
+        "track_7_5_meta_policy": {
+          "source": "static_policy",
+          "episodes_used": 0
+        }
+      }
+    },
+    "V7_Omega_Combined": {
+      "n_seeds": 5,
+      "val_mean": 0.594006,
+      "val_median": 0.60091,
+      "val_std": 0.058836,
+      "elapsed_median_s": 0.5633,
+      "per_seed_val": [
+        0.60091,
+        0.50627,
+        0.643407,
+        0.569931,
+        0.649514
+      ],
+      "sample_telemetry": {
+        "track_7_1_voi": {
+          "decisions": 30,
+          "mean_selected_voi": 0.066181,
+          "low_voi_streak": 0
+        },
+        "track_7_2_semantic_fp_dups": 0,
+        "track_7_3_adversarial": {
+          "pool_size": 4,
+          "challenge_ids": [
+            "ADV_evolved_1",
+            "ADV_evolved_2",
+            "ADV_evolved_3",
+            "ADV_evolved_6"
+          ],
+          "challenges_evolved": 6,
+          "challenges_accepted": 4,
+          "challenges_rejected_unsolvable": 0
+        },
+        "track_7_4_compositional": {
+          "synthesized_proposed": 60,
+          "synthesized_verified": 19,
+          "dead_dependency_rejected": 41
+        },
+        "track_7_4_typed_motifs": 24,
+        "track_7_5_meta_policy": {
+          "source": "static_policy",
+          "episodes_used": 0
+        }
+      }
+    },
+    "Track7.5_MetaTransfer_2Ep": {
+      "ep1_seed11_val": 0.590922,
+      "ep2_seed42_val": 0.590922,
+      "ep2_meta_info": {
+        "source": "meta_transfer_ledger",
+        "episodes_used": 1,
+        "verify_msg": "VALID_1_EPISODES",
+        "recommended_op_weights": [
+          0.278378,
+          0.278378,
+          0.208784,
+          0.11723,
+          0.11723
+        ]
+      }
+    }
+  }
+}

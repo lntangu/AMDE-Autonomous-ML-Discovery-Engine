@@ -1,0 +1,135 @@
+name: AMDE V7 Rust & CUDA-Free ACR CI
+
+on:
+  push:
+    branches:
+      - "research/amde-v7-*"
+      - "fix/amde-v7-*"
+      - "release/amde-v7-*"
+      - "release-amde-automl"
+  pull_request:
+    branches:
+      - release-amde-automl
+      - release/amde-v7-alpha
+  workflow_dispatch:
+
+jobs:
+  rust-and-wheels:
+    name: Rust ACR & Native Wheel (${{ matrix.os }}, py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up MSVC developer environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Pin the MSVC linker for Cargo (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:VCToolsInstallDir)) {
+            throw "VCToolsInstallDir was not exported by the MSVC developer environment"
+          }
+          $msvcLinker = Join-Path $env:VCToolsInstallDir "bin\HostX64\x64\link.exe"
+          if (-not (Test-Path -LiteralPath $msvcLinker -PathType Leaf)) {
+            throw "MSVC linker not found: $msvcLinker"
+          }
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$msvcLinker" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Pinned Cargo Windows linker to $msvcLinker"
+
+      - name: Rust unit tests (amde_algir, amde_egraph, amde_acr)
+        run: cargo test --manifest-path rust/Cargo.toml -p amde_algir -p amde_egraph -p amde_acr
+
+      - name: Verify CPU-only build without GPU feature flag
+        run: cargo check --manifest-path rust/Cargo.toml -p amde_acr --no-default-features
+
+      - name: Enforce zero CUDA crates in Cargo dependency graph
+        shell: bash
+        run: |
+          if cargo tree --manifest-path rust/Cargo.toml | grep -iE "cudarc|cudnn|cublas|nvcc|nvrtc|rust-cuda"; then
+            echo "ERROR: Forbidden CUDA crate detected in Rust dependency tree"
+            exit 1
+          fi
+          echo "ZERO_CUDA_CRATES_VERIFIED"
+
+      - name: Install Python test dependencies and build the C99 extension
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install setuptools wheel maturin numpy scipy scikit-learn pandas pyyaml psutil pytest tomli
+          python -m pip install --no-deps -e .
+
+      - name: Assert C99 buffer extension and core shared library are loaded
+        shell: bash
+        run: |
+          python -c "import ctypes, pathlib, sys; import amde.v6._algir_native as native; print('C99_NATIVE_AVAILABLE', native.__file__, native.kernel_info()); lib_name = '_algir_core.dll' if sys.platform.startswith('win') else ('_algir_core.dylib' if sys.platform == 'darwin' else '_algir_core.so'); core_path = pathlib.Path(native.__file__).resolve().parent / '_native' / lib_name; assert core_path.is_file(), f'Missing {core_path}'; lib = ctypes.CDLL(str(core_path)); assert lib.amde_algir_instr_bytes() == 32; assert lib.amde_algir_double_align() == ctypes.alignment(ctypes.c_double); print('C99_CORE_AVAILABLE', core_path)"
+
+      - name: Build platform-specific PyO3 abi3 native wheel
+        shell: bash
+        run: |
+          maturin build --release -m rust/crates/amde_py/Cargo.toml -i python -o dist_v7
+          python -m pip install --force-reinstall --no-deps dist_v7/amde_v7_native-*.whl
+
+      - name: Assert Rust native extension is loaded (no silent fallback)
+        shell: bash
+        run: |
+          python -c "import amde.v7.native as native; info = native.get_native_runtime_info(); assert native.NATIVE_AVAILABLE, info; assert info['native_rust'] is True, info; print('RUST_NATIVE_AVAILABLE', info.get('active_simd_isa'), info.get('cpu_features'))"
+
+      - name: Run every AMDE V7 unit module against the real native wheel
+        shell: bash
+        env:
+          AMDE_REQUIRE_C99_NATIVE: "1"
+        run: |
+          python -m pytest tests/unit/test_v7_*.py -ra
+
+      - name: Run V6 native C99 regression suites
+        shell: bash
+        env:
+          AMDE_REQUIRE_C99_NATIVE: "1"
+        run: |
+          python -m pytest tests/unit/test_v6_adaptive_dispatch.py tests/unit/test_v6_hardware_detection.py tests/unit/test_v6_foundation.py -ra
+
+      - name: Verify V7 CLI info and zero CUDA runtime status
+        run: |
+          python -m amde.v7 info --json
+          python -m amde.v7 dispatch --dim 64 --steps 80 --json
+
+  python-fallback-smoke:
+    name: Explicit Python fallback smoke (NOT native validation)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python-only package with native builds disabled
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy scipy scikit-learn pyyaml psutil pytest tomli
+          AMDE_DISABLE_NATIVE_BUILD=1 python -m pip install --no-deps -e .
+
+      - name: Assert fallback mode and run packaging smoke only
+        run: |
+          python -c "import amde.v7.native as native; assert native.NATIVE_AVAILABLE is False, native.get_native_runtime_info(); print('PYTHON_FALLBACK_CONFIRMED')"
+          python -m pytest tests/unit/test_v7_discovery_and_packaging.py -ra

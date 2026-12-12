@@ -22,7 +22,7 @@ from amde.discovery.controller import EGADAController
 from amde.discovery.search_space import SearchSpace, compute_genome_hash
 
 
-def test_replay_determinism():
+def check_replay_determinism():
     """Verify bit-for-bit identical strategy choices given identical seed and rewards."""
     strategies = ["random", "local_refinement", "crossover", "dimension_reduction", "surrogate_guided"]
     
@@ -67,7 +67,7 @@ def test_replay_determinism():
     }
 
 
-def test_gamma_sensitivity():
+def check_gamma_sensitivity():
     """Sweep gamma to assess exploration, exploitation, and non-stationary adaptability."""
     strategies = ["arm_A", "arm_B", "arm_C"]
     gammas = [0.80, 0.85, 0.90, 0.95, 0.98, 0.99]
@@ -139,7 +139,7 @@ def test_gamma_sensitivity():
     return results
 
 
-def test_hashing_and_deduplication():
+def check_hashing_and_deduplication():
     """Verify genome hashing canonical invariance and deduplication behavior."""
     space = SearchSpace(n_features=10, is_classification=True)
     rng = random.Random(12345)
@@ -174,17 +174,17 @@ def main():
     print("AMDE 3.0-LITE CONTROLLER VALIDATION & REPLAY DETERMINISM")
     print("=" * 80)
     
-    rep = test_replay_determinism()
+    rep = check_replay_determinism()
     print(f"Replay determinism across 5 identical runs: {'PASSED' if rep['is_deterministic'] else 'FAILED'}")
     
-    gamma_res = test_gamma_sensitivity()
+    gamma_res = check_gamma_sensitivity()
     print("\nGamma Sensitivity Analysis (Non-Stationary Environment):")
     print(f"{'Gamma':<8} | {'Eff. Horizon':<14} | {'P1 Opt Share':<14} | {'P2 Opt Share':<14} | {'Adaptation Delay':<16}")
     print("-" * 75)
     for g, data in gamma_res.items():
         print(f"{g:<8} | {data['effective_memory_horizon']:<14} | {data['phase1_optimal_arm_share']*100:>12.1f}% | {data['phase2_optimal_arm_share']*100:>12.1f}% | {data['mean_adaptation_delay_steps']:>12.2f} steps")
         
-    hash_res = test_hashing_and_deduplication()
+    hash_res = check_hashing_and_deduplication()
     print(f"\nCanonical Genome Hash Invariance: {'PASSED' if hash_res['hash_canonical_invariant'] else 'FAILED'}")
     
     output = {

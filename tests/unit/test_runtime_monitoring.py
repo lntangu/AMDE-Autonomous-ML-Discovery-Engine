@@ -64,7 +64,7 @@ class RuntimeMonitoringTests(unittest.TestCase):
             {
                 "ram_total_mb": 32768.0,
                 "ram_available_mb": 256.0,
-                "disk_free_gb": 0.5,
+                "disk_free_gb": 0.01,
                 "gpu_temperature_c": 92.0,
                 "gpu_memory_free_mb": 128.0,
             }

@@ -29,6 +29,14 @@ src/amde/v6/_algir_native*.pyd
 src/amde/v6/_native/_algir_core*.so
 src/amde/v6/_native/_algir_core*.dll
 src/amde/v6/_native/_algir_core*.dylib
+rust/target/
+rust/**/target/
+*.whl
+src/amde/v7/_amde_v7_native*.so
+src/amde/v7/_amde_v7_native*.pyd
+src/amde/v7/_amde_v7_core*.so
+src/amde/v7/_amde_v7_core*.dll
+src/amde/v7/_amde_v7_core*.dylib
 amde_colab_demo_summary.csv
 amde_colab_evidence.json
 amde_colab_evidence.sha256

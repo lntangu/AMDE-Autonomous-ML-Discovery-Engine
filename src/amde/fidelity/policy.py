@@ -92,6 +92,8 @@ class DelayedPruningPolicy(FidelityPolicy):
 
         # Check rank correlation when sufficient dual pairs exist
         if len(self.dual_r0) >= 8 and not self.fallback_active:
+            if np.ptp(self.dual_r0) == 0.0 or np.ptp(self.dual_r2) == 0.0:
+                return
             rho, p_val = stats.spearmanr(self.dual_r0, self.dual_r2)
             if not np.isnan(rho):
                 self.latest_rho = float(rho)

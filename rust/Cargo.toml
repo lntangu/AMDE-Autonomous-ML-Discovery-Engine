@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/amde_algir",
+    "crates/amde_egraph",
+    "crates/amde_acr",
+    "crates/amde_py",
+]
+
+[workspace.package]
+version = "0.7.0-dev"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "amde-v7-native"
+version = "7.0.0a1"
+description = "CUDA-free Rust native extension (`_amde_v7_native`) for AMDE 7.0"
+readme = { file = "README.md", content-type = "text/markdown" }
+requires-python = ">=3.10,<3.15"
+license = "MIT"
+
+[project.urls]
+Homepage = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
+Repository = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git"
+Documentation = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/research/amde-v7-rust-native-acr/rust/crates/amde_py/README.md"
+
+[tool.maturin]
+bindings = "pyo3"
+manifest-path = "Cargo.toml"
+module-name = "_amde_v7_native"

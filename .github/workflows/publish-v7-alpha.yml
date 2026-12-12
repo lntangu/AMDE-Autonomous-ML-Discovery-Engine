@@ -1,0 +1,601 @@
+name: Publish AMDE V7 Alpha
+
+on:
+  push:
+    branches:
+      - "research/amde-v7-rust-native-acr"
+    tags:
+      - "v7.0.0a1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amde-v7-alpha-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  candidate-gate:
+    name: Verify exact V7 candidate and required CI
+    runs-on: ubuntu-22.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Verify release identity and package versions
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib
+          import tomllib
+
+          expected = "7.0.0a1"
+          root = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          native = tomllib.loads(pathlib.Path("rust/crates/amde_py/pyproject.toml").read_text(encoding="utf-8"))
+          assert root["project"]["version"] == expected, root["project"]["version"]
+          assert native["project"]["version"] == expected, native["project"]["version"]
+          env = __import__("os").environ
+          if env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF_TYPE"] == "tag":
+              assert env["GITHUB_REF"] == "refs/tags/v7.0.0a1"
+          elif env["GITHUB_EVENT_NAME"] == "push":
+              assert env["GITHUB_REF"] == "refs/heads/research/amde-v7-rust-native-acr"
+          print("V7_RELEASE_VERSION_VERIFIED", expected)
+          PY
+
+      - name: Verify source manifest integrity
+        run: python scripts/verify_manifest.py
+
+      - name: Test release candidate provenance policy
+        run: node --test .github/scripts/release-candidate-gate.test.cjs
+
+      - name: Require successful CI on the exact candidate or merge commit
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const {
+              FEATURE_BRANCH,
+              RELEASE_BRANCH,
+              RELEASE_TAG,
+              REQUIRED_WORKFLOWS,
+              validateCandidate,
+            } = require("./.github/scripts/release-candidate-gate.cjs");
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const sha = context.sha;
+            const deadline = Date.now() + 45 * 60 * 1000;
+
+            async function waitForSuccessfulPush(workflow, targetSha, targetBranch) {
+              while (Date.now() < deadline) {
+                const { data } = await github.rest.actions.listWorkflowRuns({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  workflow_id: workflow,
+                  head_sha: targetSha,
+                  per_page: 100,
+                });
+                const matching = data.workflow_runs
+                  .filter((run) => run.head_sha === targetSha && run.head_branch === targetBranch && run.event === "push")
+                  .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                const passed = matching.find((run) => run.status === "completed" && run.conclusion === "success");
+                if (passed) return matching;
+                const active = matching.some((run) => run.status !== "completed");
+                const completed = matching.find((run) => run.status === "completed");
+                if (completed && !active) {
+                  throw new Error(`${workflow} push CI did not pass for ${targetSha} on ${targetBranch}: ${completed.html_url} (${completed.conclusion}).`);
+                }
+                await new Promise((resolve) => setTimeout(resolve, 20_000));
+              }
+              throw new Error(`Timed out waiting for successful ${workflow} push CI on ${targetSha} / ${targetBranch}.`);
+            }
+
+            const runsFor = async (targetSha, targetBranch) => Object.fromEntries(
+              await Promise.all(REQUIRED_WORKFLOWS.map(async (workflow) => [
+                workflow,
+                await waitForSuccessfulPush(workflow, targetSha, targetBranch),
+              ])),
+            );
+
+            let evidence;
+            if (context.eventName === "push" && context.ref === `refs/heads/${FEATURE_BRANCH}`) {
+              const { data: branch } = await github.rest.git.getRef({ owner, repo, ref: `heads/${FEATURE_BRANCH}` });
+              evidence = {
+                eventName: context.eventName,
+                ref: context.ref,
+                sha,
+                featureBranchTip: branch.object.sha,
+                workflowRuns: await runsFor(sha, FEATURE_BRANCH),
+              };
+            } else if (context.eventName === "push" && context.ref === `refs/tags/${RELEASE_TAG}`) {
+              const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: 21 });
+              const merged = pull.state === "closed" && Boolean(pull.merged_at);
+              if (!merged) throw new Error("PR #21 must be merged before the V7 release tag can pass candidate validation.");
+              const { data: mergeCommit } = await github.rest.git.getCommit({ owner, repo, commit_sha: sha });
+              const { data: releaseBranch } = await github.rest.git.getRef({ owner, repo, ref: `heads/${RELEASE_BRANCH}` });
+              const comparison = await github.rest.repos.compareCommits({
+                owner,
+                repo,
+                base: sha,
+                head: releaseBranch.object.sha,
+              });
+              evidence = {
+                eventName: context.eventName,
+                ref: context.ref,
+                sha,
+                pullRequest: {
+                  number: pull.number,
+                  merged,
+                  headRef: pull.head.ref,
+                  headSha: pull.head.sha,
+                  baseRef: pull.base.ref,
+                  mergeCommitSha: pull.merge_commit_sha,
+                },
+                mergeCommitParents: mergeCommit.parents.map((parent) => parent.sha),
+                releaseBranchReachable: ["ahead", "identical"].includes(comparison.data.status),
+                featureWorkflowRuns: await runsFor(pull.head.sha, FEATURE_BRANCH),
+                releaseWorkflowRuns: await runsFor(sha, RELEASE_BRANCH),
+              };
+            } else {
+              throw new Error(`Unsupported release event/ref: ${context.eventName} ${context.ref}`);
+            }
+
+            const result = validateCandidate(evidence);
+            core.info(`Release provenance passed (${result.kind}); verified feature candidate ${result.candidateSha}, release SHA ${result.releaseSha || result.candidateSha}.`);
+
+  build-python-sdist:
+    name: Build root Python source distribution
+    needs: candidate-gate
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Build and validate sdist
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build --sdist --outdir dist .
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v6
+        with:
+          name: python-sdist
+          path: dist/*
+          if-no-files-found: error
+
+  build-python-wheels:
+    name: Build C99 wheel (${{ matrix.platform }}, ${{ matrix.python_tag }})
+    needs: candidate-gate
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, platform: linux-x86_64, python_tag: cp310 }
+          - { os: ubuntu-22.04, platform: linux-x86_64, python_tag: cp311 }
+          - { os: ubuntu-22.04, platform: linux-x86_64, python_tag: cp312 }
+          - { os: ubuntu-22.04, platform: linux-x86_64, python_tag: cp313 }
+          - { os: ubuntu-22.04, platform: linux-x86_64, python_tag: cp314 }
+          - { os: windows-2022, platform: win-amd64, python_tag: cp310 }
+          - { os: windows-2022, platform: win-amd64, python_tag: cp311 }
+          - { os: windows-2022, platform: win-amd64, python_tag: cp312 }
+          - { os: windows-2022, platform: win-amd64, python_tag: cp313 }
+          - { os: windows-2022, platform: win-amd64, python_tag: cp314 }
+    env:
+      CIBW_BUILD: "${{ matrix.python_tag }}-*"
+      CIBW_SKIP: "*-win32 *-manylinux_i686 *-musllinux_*"
+      CIBW_TEST_COMMAND: >-
+        python -c "import ctypes, pathlib; import amde; import amde.v6._algir_native as native; assert amde.__version__ == '7.0.0a1'; p=pathlib.Path(native.__file__).parent/'_native'; suffixes={'.dll'} if __import__('os').name=='nt' else {'.so','.dylib'}; libs=[x for x in p.glob('_algir_core.*') if x.suffix.lower() in suffixes]; assert len(libs)==1, list(p.iterdir()); lib=ctypes.CDLL(str(libs[0])); required=['amde_algir_step','amde_algir_instr_bytes','amde_algir_double_align']; missing=[s for s in required if not hasattr(lib,s)]; assert not missing, f'missing exported symbols: {missing}'; print('C99_EXTENSION_AND_PORTABLE_CORE_OK', native.__file__, libs[0], required)"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install pinned wheel builder and metadata checker
+        run: python -m pip install cibuildwheel==4.4.0 twine
+      - name: Build and smoke-test the platform wheel
+        run: python -m cibuildwheel --output-dir wheelhouse
+      - name: Validate wheel metadata
+        run: python -m twine check --strict wheelhouse/*.whl
+      - name: Require exactly one platform wheel
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheels = list(Path("wheelhouse").glob("*.whl"))
+          assert len(wheels) == 1, [p.name for p in wheels]
+          with ZipFile(wheels[0]) as archive:
+              names = archive.namelist()
+          assert any("amde/v6/_algir_native" in n and n.endswith((".pyd", ".so")) for n in names), wheels[0].name
+          assert any("amde/v6/_native/_algir_core." in n and n.lower().endswith((".dll", ".so", ".dylib")) for n in names), wheels[0].name
+          print("C99_WHEEL_CONTENTS_VERIFIED", wheels[0].name)
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: python-wheel-${{ matrix.platform }}-${{ matrix.python_tag }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  build-rust-wheels:
+    name: Build PyO3 abi3 wheel (${{ matrix.platform }})
+    needs: candidate-gate
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, platform: linux-x86_64 }
+          - { os: windows-2022, platform: win-amd64 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - name: Build the PyO3 distribution
+        uses: PyO3/maturin-action@v1.51.0
+        with:
+          command: build
+          maturin-version: v1.16.0
+          rust-toolchain: stable
+          manylinux: "2_28"
+          args: --release --locked --compatibility pypi --manifest-path rust/crates/amde_py/Cargo.toml --out dist
+      - name: Validate PyO3 wheel metadata
+        run: |
+          python -m pip install twine
+          python -m twine check --strict dist/*.whl
+      - name: Require one abi3 wheel and test the installed extension
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheels = list(Path("dist").glob("*.whl"))
+          assert len(wheels) == 1, [p.name for p in wheels]
+          assert "cp310-abi3" in wheels[0].name, wheels[0].name
+          with ZipFile(wheels[0]) as archive:
+              assert any(n.endswith((".pyd", ".so")) and "_amde_v7_native" in n for n in archive.namelist())
+          PY
+          python -m venv "$RUNNER_TEMP/amde-rust-wheel-smoke"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            PY="$RUNNER_TEMP/amde-rust-wheel-smoke/Scripts/python.exe"
+          else
+            PY="$RUNNER_TEMP/amde-rust-wheel-smoke/bin/python"
+          fi
+          "$PY" -m pip install --upgrade pip
+          "$PY" -m pip install --no-deps dist/*.whl
+          "$PY" -c "import json, _amde_v7_native as m; info=json.loads(m.runtime_info_json()); assert info['native_rust'] is True and info['cuda_used'] is False, info; print('PYTHON_RUST_ABI3_OK', info['active_simd_isa'])"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rust-wheel-${{ matrix.platform }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  build-rust-sdist:
+    name: Build PyO3 source distribution
+    needs: candidate-gate
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build and validate PyO3 sdist
+        run: |
+          python -m pip install --upgrade maturin==1.16.0 twine
+          maturin sdist --manifest-path rust/crates/amde_py/Cargo.toml --out dist
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rust-sdist
+          path: dist/*
+          if-no-files-found: error
+
+  smoke-installed-wheels:
+    name: Verify combined wheel install (${{ matrix.platform }})
+    needs: [build-python-wheels, build-rust-wheels]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, platform: linux-x86_64 }
+          - { os: windows-2022, platform: win-amd64 }
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install wheel tag parser
+        run: python -m pip install packaging
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: python-wheel-${{ matrix.platform }}-*
+          path: dist/python
+          merge-multiple: true
+      - uses: actions/download-artifact@v7
+        with:
+          name: rust-wheel-${{ matrix.platform }}
+          path: dist/rust
+      - name: Install and verify both published distributions in a clean environment
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import pathlib
+          import subprocess
+          import sys
+          import venv
+          from packaging.tags import sys_tags
+          from packaging.utils import parse_wheel_filename
+
+          root = pathlib.Path("dist/python")
+          supported = set(sys_tags())
+          compatible = []
+          for wheel in root.glob("*.whl"):
+              _, _, _, tags = parse_wheel_filename(wheel.name)
+              if tags & supported:
+                  compatible.append(wheel)
+          assert compatible, [p.name for p in root.glob("*.whl")]
+          root_wheel = sorted(compatible)[0]
+          rust_wheels = list(pathlib.Path("dist/rust").glob("*.whl"))
+          assert len(rust_wheels) == 1, [p.name for p in rust_wheels]
+          env = pathlib.Path(os.environ["RUNNER_TEMP"]) / "amde-combined-wheel"
+          venv.EnvBuilder(with_pip=True).create(env)
+          python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+          subprocess.run([str(python), "-m", "pip", "install", str(root_wheel), str(rust_wheels[0])], check=True)
+          smoke = r'''import ctypes, pathlib, sys
+          import amde
+          import amde.v6._algir_native as c99
+          import amde.v7.native as rust
+          from sklearn.base import clone
+          from amde.wrapper import AMDEClassifier, AMDERegressor
+          assert amde.__version__ == "7.0.0a1"
+          assert isinstance(clone(AMDEClassifier()), AMDEClassifier)
+          assert isinstance(clone(AMDERegressor()), AMDERegressor)
+          assert rust.NATIVE_AVAILABLE, rust.get_native_runtime_info()
+          core_dir = pathlib.Path(c99.__file__).resolve().parent / "_native"
+          cores = [p for p in core_dir.glob("_algir_core.*") if p.suffix.lower() in {".dll", ".so", ".dylib"}]
+          assert len(cores) == 1, list(core_dir.iterdir())
+          core = ctypes.CDLL(str(cores[0]))
+          required_symbols = ["amde_algir_step", "amde_algir_instr_bytes", "amde_algir_double_align"]
+          missing_symbols = [symbol for symbol in required_symbols if not hasattr(core, symbol)]
+          assert not missing_symbols, f"missing exported symbols: {missing_symbols}"
+          assert pathlib.Path(c99.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+          assert pathlib.Path(rust.get_native_module().__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+          print("COMBINED_NATIVE_WHEEL_INSTALL_OK", amde.__version__, c99.__file__, rust.get_native_module().__file__, cores[0], required_symbols)'''
+          subprocess.run([str(python), "-c", smoke], check=True)
+          scripts = env / ("Scripts" if os.name == "nt" else "bin")
+          suffix = ".exe" if os.name == "nt" else ""
+          cli_calls = [
+              ("amde", "--version"),
+              ("amde", "--help"),
+              ("amde-v7", "--version"),
+              ("amde-v7", "--help"),
+              ("amde-v7", "info", "--json"),
+          ]
+          for call in cli_calls:
+              result = subprocess.run(
+                  [str(scripts / (call[0] + suffix)), *call[1:]],
+                  check=True, capture_output=True, text=True,
+              )
+              assert result.stdout.strip(), (call, result.stderr)
+              print("CLI_SMOKE_OK", *call)
+          subprocess.run([str(python), "-m", "pip", "check"], check=True)
+          PY
+
+  smoke-installed-sdists:
+    name: Verify clean sdist build and combined install
+    needs: [build-python-sdist, build-rust-sdist]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v7
+        with:
+          name: python-sdist
+          path: dist/python
+      - uses: actions/download-artifact@v7
+        with:
+          name: rust-sdist
+          path: dist/rust-source
+      - name: Install both sdists and verify clean environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m venv clean-sdist
+          clean-sdist/bin/python -m pip install dist/python/*.tar.gz dist/rust-source/*.tar.gz
+          clean-sdist/bin/python -m pip check
+          clean-sdist/bin/python - <<'PY'
+          import ctypes
+          import pathlib
+          import subprocess
+          import sys
+          import amde
+          import amde.v6._algir_native as c99
+          import amde.v7.native as rust
+          from sklearn.base import clone
+          from amde.wrapper import AMDEClassifier, AMDERegressor
+          assert pathlib.Path(c99.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+          assert pathlib.Path(rust.get_native_module().__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+          assert amde.__version__ == "7.0.0a1"
+          assert isinstance(clone(AMDEClassifier()), AMDEClassifier)
+          assert isinstance(clone(AMDERegressor()), AMDERegressor)
+          assert rust.NATIVE_AVAILABLE, rust.get_native_runtime_info()
+          cores = [p for p in (pathlib.Path(c99.__file__).parent / "_native").glob("_algir_core.*") if p.suffix.lower() in {".dll", ".so", ".dylib"}]
+          assert len(cores) == 1, cores
+          ctypes.CDLL(str(cores[0]))
+          scripts = pathlib.Path(sys.executable).parent
+          for call in [("amde", "--version"), ("amde", "--help"), ("amde-v7", "--version"), ("amde-v7", "--help"), ("amde-v7", "info", "--json")]:
+              result = subprocess.run([str(scripts / call[0]), *call[1:]], check=True, capture_output=True, text=True)
+              assert result.stdout.strip(), (call, result.stderr)
+              print("CLI_SMOKE_OK", *call)
+          print("COMBINED_SDIST_INSTALL_OK", c99.__file__, rust.get_native_module().__file__, cores[0])
+          PY
+
+  prepare-release-assets:
+    name: Inventory and hash verified distributions
+    needs: [build-python-wheels, build-python-sdist, build-rust-wheels, build-rust-sdist, smoke-installed-wheels, smoke-installed-sdists]
+    runs-on: ubuntu-22.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: python-*
+          path: dist/python
+          merge-multiple: true
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: rust-*
+          path: dist/rust
+          merge-multiple: true
+      - name: Verify artifact set and write source identity plus SHA256 list
+        env:
+          AMDE_SOURCE_SHA: ${{ github.sha }}
+          AMDE_RUN_ID: ${{ github.run_id }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+
+          root = Path("dist")
+          py_wheels = list((root / "python").glob("*.whl"))
+          py_sdist = list((root / "python").glob("*.tar.gz"))
+          rust_wheels = list((root / "rust").glob("*.whl"))
+          rust_sdist = list((root / "rust").glob("*.tar.gz"))
+          assert len(py_wheels) == 10, [p.name for p in py_wheels]
+          assert len(py_sdist) == 1, [p.name for p in py_sdist]
+          assert len(rust_wheels) == 2, [p.name for p in rust_wheels]
+          assert len(rust_sdist) == 1, [p.name for p in rust_sdist]
+          files = sorted(py_wheels + py_sdist + rust_wheels + rust_sdist)
+          assert all("7.0.0a1" in p.name for p in files), [p.name for p in files]
+          (root / "AMDE_V7_ALPHA_BUILD_INFO.txt").write_text(
+              f"Version: 7.0.0a1\nSource commit: {os.environ['AMDE_SOURCE_SHA']}\n"
+              f"GitHub Actions run: {os.environ['AMDE_RUN_ID']}\n"
+              "Root wheels: Linux x86_64 and Windows AMD64, CPython 3.10-3.14\n"
+              "PyO3 wheels: Linux x86_64 and Windows AMD64, abi3-py310\n",
+              encoding="utf-8",
+          )
+          lines = []
+          for path in files:
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              lines.append(f"{digest}  {path.relative_to(root).as_posix()}")
+          (root / "AMDE_V7_ALPHA_DISTRIBUTION_SHA256.txt").write_text(
+              "\n".join(lines) + "\n", encoding="utf-8"
+          )
+          print("VERIFIED_DISTRIBUTIONS", len(files))
+          for path in files:
+              print(path.relative_to(root).as_posix())
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-assets
+          path: dist/**
+          if-no-files-found: error
+          retention-days: 90
+
+  publish-python-package:
+    name: Publish amde-automl to PyPI
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.0.0a1'
+    needs: [publish-rust-package, prepare-release-assets]
+    runs-on: ubuntu-22.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/amde-automl/7.0.0a1/
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: python-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+
+  prepare-github-draft:
+    name: Prepare GitHub prerelease draft with verified artifacts
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.0.0a1'
+    needs: [publish-python-package, publish-rust-package]
+    runs-on: ubuntu-22.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-assets
+          path: release-assets
+      - name: Create an unpublished GitHub prerelease draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            release-assets/python/* \
+            release-assets/rust/* \
+            release-assets/AMDE_V7_ALPHA_BUILD_INFO.txt \
+            release-assets/AMDE_V7_ALPHA_DISTRIBUTION_SHA256.txt \
+            --title "AMDE V7 Alpha Infinity (7.0.0a1)" \
+            --generate-notes \
+            --prerelease \
+            --draft
+
+  publish-rust-package:
+    name: Publish amde-v7-native to PyPI
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.0.0a1'
+    needs: [candidate-gate, build-rust-wheels, build-rust-sdist, smoke-installed-wheels, smoke-installed-sdists, prepare-release-assets]
+    runs-on: ubuntu-22.04
+    environment:
+      name: pypi-amde-v7-native
+      url: https://pypi.org/project/amde-v7-native/7.0.0a1/
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: rust-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/

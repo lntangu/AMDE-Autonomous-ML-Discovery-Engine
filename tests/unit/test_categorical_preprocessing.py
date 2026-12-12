@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import pickle
 import unittest
+import warnings
 import numpy as np
 import pandas as pd
 from sklearn.exceptions import NotFittedError
+from sklearn.feature_selection import f_classif
 
 from amde.preprocessing.tabular import TabularPreprocessor, _sanitize_dataframe
-from amde.wrapper import AMDEClassifier
+from amde.wrapper import AMDEClassifier, _SafeSelectKBest
 
 
 class CategoricalPreprocessingRegressionTests(unittest.TestCase):
@@ -203,10 +205,10 @@ class CategoricalPreprocessingRegressionTests(unittest.TestCase):
         self.assertTrue(df["cat"].equals(cat_copy))
         self.assertTrue(np.array_equal(df["num"].values, num_copy.values, equal_nan=True))
 
-    def test_8_3_column_reordering_and_missing_additional_cols(self) -> None:
-        """Guarantees column reordering is aligned and extra columns are ignored."""
+    def test_8_3_column_reordering_and_extra_cols_rejected(self) -> None:
+        """Reorders fitted columns and rejects unexpected inference columns."""
         df_tr = pd.DataFrame({"a": [1.0, 2.0], "b": ["x", "y"], "c": [10.0, 20.0]})
-        df_te = pd.DataFrame({"c": [30.0], "extra": [999.0], "a": [3.0], "b": ["x"]})
+        df_te = pd.DataFrame({"c": [30.0], "a": [3.0], "b": ["x"]})
 
         prep = TabularPreprocessor()
         tr_out = prep.fit_transform(df_tr)
@@ -214,6 +216,20 @@ class CategoricalPreprocessingRegressionTests(unittest.TestCase):
 
         self.assertEqual(tr_out.shape[1], te_out.shape[1])
         self.assertTrue(np.all(np.isfinite(te_out)))
+        with self.assertRaisesRegex(ValueError, "Unexpected feature columns"):
+            prep.transform(df_te.assign(extra=999.0))
+
+    def test_perfect_separation_keeps_infinite_score_without_runtime_warning(self) -> None:
+        X = np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 2.0], [1.0, 4.0]])
+        y = np.array([0, 0, 1, 1])
+        selector = _SafeSelectKBest(score_func=f_classif, k=1)
+        with warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always", RuntimeWarning)
+            transformed = selector.fit_transform(X, y)
+        self.assertEqual(transformed.shape, (4, 1))
+        self.assertEqual(selector.selected_indices_.tolist(), [0])
+        self.assertTrue(np.all(np.isfinite(transformed)))
+        self.assertFalse(any(issubclass(item.category, RuntimeWarning) for item in captured))
 
     def test_8_3_pickle_serialization_roundtrip(self) -> None:
         """Verifies fitted TabularPreprocessor survives pickle serialization."""

@@ -21,19 +21,16 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import platform
 import random
 import sys
 import time
-import warnings
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-
-# Suppress harmless sklearn convergence & constant feature warnings during HPO search
-warnings.filterwarnings("ignore")
 
 from amde import (
     AMDE4Engine,
@@ -706,8 +703,17 @@ def compute_statistical_tests(
             # Exact Wilcoxon signed-rank permutation test on discrete holdout test differences
             w_res = exact_sign_flip_wilcoxon(diff_test_discrete, n_test=n_test)
 
-            # Paired t-test evaluated directly on unified discrete difference basis
-            t_stat, t_pval = stats.ttest_1samp(diff_test_discrete, 0.0)
+            # Guard paired t-test against zero/near-zero sample variance (prevents SciPy catastrophic cancellation warning)
+            if len(diff_test_discrete) < 2:
+                t_stat, t_pval, paired_t_status = 0.0, 1.0, "insufficient_samples"
+            else:
+                std_diff = float(np.std(diff_test_discrete, ddof=1))
+                scale = max(1.0, float(np.max(np.abs(diff_test_discrete))))
+                if not math.isfinite(std_diff) or std_diff <= 1e-12 * scale:
+                    t_stat, t_pval, paired_t_status = 0.0, 1.0, "degenerate_zero_variance"
+                else:
+                    t_stat, t_pval = stats.ttest_1samp(diff_test_discrete, 0.0)
+                    paired_t_status = "ok"
 
             wilcoxon_raw_ps.append(w_res["p_value_raw"])
             ttest_raw_ps.append(float(t_pval))
@@ -725,6 +731,7 @@ def compute_statistical_tests(
                 "wilcoxon_p_value_raw": round(w_res["p_value_raw"], 5),
                 "paired_t_stat": round(float(t_stat), 4),
                 "paired_t_p_value_raw": round(float(t_pval), 5),
+                "paired_t_status": paired_t_status,
                 "ranks": w_res["ranks"],
             }
             comp_data_list.append(comp_data)
@@ -751,6 +758,7 @@ def compute_statistical_tests(
                 "wilcoxon_p_value": round(w_holm, 5),  # Compatibility key
                 "paired_t_stat": comp_data["paired_t_stat"],
                 "paired_t_p_value_raw": comp_data["paired_t_p_value_raw"],
+                "paired_t_status": comp_data["paired_t_status"],
                 "paired_t_p_value_holm": round(t_holm, 5),
                 "paired_t_p_value": round(t_holm, 5),  # Compatibility key
                 "statistically_significant_p05": bool(w_holm < 0.05),

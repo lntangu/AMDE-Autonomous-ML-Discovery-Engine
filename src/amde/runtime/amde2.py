@@ -123,9 +123,23 @@ def _pid_matches(pid: Any, root: Path, campaign_token: str, required_script: str
         return True
     try:
         process = psutil.Process(int(pid))
-        command = " ".join(process.cmdline()).casefold().replace("\\", "/")
-        root_token = str(root.resolve()).casefold().replace("\\", "/")
-        return root_token in command and campaign_token.casefold() in command and required_script.casefold() in command
+        cmdline = list(process.cmdline())
+        command = " ".join(cmdline).casefold().replace("\\", "/")
+        resolved_root = root.resolve()
+        root_token = str(resolved_root).casefold().replace("\\", "/")
+        root_matched = root_token in command
+        if not root_matched and os.name == "nt":
+            # Windows CI temp dirs may pass 8.3 short paths (e.g. RUNNER~1) on cmdline while root.resolve() expands them.
+            for idx, arg in enumerate(cmdline):
+                candidate_arg = arg[7:] if arg.startswith("--root=") else (cmdline[idx + 1] if arg == "--root" and idx + 1 < len(cmdline) else None)
+                if candidate_arg:
+                    try:
+                        if Path(candidate_arg).resolve() == resolved_root:
+                            root_matched = True
+                            break
+                    except OSError:
+                        pass
+        return root_matched and campaign_token.casefold() in command and required_script.casefold() in command
     except psutil.NoSuchProcess:
         return False
     except psutil.ZombieProcess:
@@ -1226,6 +1240,8 @@ class Guardian:
         state = _read_json(self.paths["state"], {})
         workers = state.get("workers", {}) if isinstance(state, dict) else {}
         live: list[tuple[str, int, str, str, Path]] = []
+        seen_pids: set[int] = set()
+        worker_lock_paths: dict[int, Path] = {}
         for name in ("classical", "quantum"):
             item = workers.get(name, {}) if isinstance(workers, dict) else {}
             wp = _worker_paths(self.root, self.campaign_id, name)
@@ -1234,13 +1250,17 @@ class Guardian:
             stop_path = self.paths["classical_stop"] if name == "classical" else self.paths["quantum_stop"]
             lock_data = _read_json(wp["lock"], {})
             worker_pid = lock_data.get("pid") if isinstance(lock_data, dict) else None
-            relay_pid = item.get("pid") if isinstance(item, dict) else None
+            state_pid = item.get("pid") if isinstance(item, dict) else None
             found = False
-            if _pid_matches(worker_pid, self.root, child_id, script_token):
-                live.append((name, int(worker_pid), child_id, script_token, stop_path))
-                found = True
-            if _pid_matches(relay_pid, self.root, child_id, "amde2_logrelay.py"):
-                live.append((name, int(relay_pid), child_id, "amde2_logrelay.py", stop_path))
+            for cand_pid in (worker_pid, state_pid):
+                if isinstance(cand_pid, int) and cand_pid not in seen_pids and _pid_matches(cand_pid, self.root, child_id, script_token):
+                    live.append((name, cand_pid, child_id, script_token, stop_path))
+                    seen_pids.add(cand_pid)
+                    worker_lock_paths[cand_pid] = wp["lock"]
+                    found = True
+            if isinstance(state_pid, int) and state_pid not in seen_pids and _pid_matches(state_pid, self.root, child_id, "amde2_logrelay.py"):
+                live.append((name, state_pid, child_id, "amde2_logrelay.py", stop_path))
+                seen_pids.add(state_pid)
                 found = True
             if found:
                 _atomic_json(stop_path, {"requested_at": utc_now(), "reason": "guardian recovering orphan after manager exit", "campaign_id": self.campaign_id})
@@ -1272,6 +1292,12 @@ class Guardian:
                 if still_alive:
                     self._write("needs_attention", note="orphan workers failed to terminate", orphan_pids=still_alive)
                     return False
+                for _, pid, _, _, _ in remaining:
+                    lock_p = worker_lock_paths.get(pid)
+                    if lock_p is not None and lock_p.exists():
+                        stale = _read_json(lock_p, {})
+                        if isinstance(stale, dict) and stale.get("pid") == pid:
+                            lock_p.unlink(missing_ok=True)
 
         # A manager crash may leave scoped stop markers behind. They are removed
         # only after every identified process belonging to this campaign is dead.
@@ -2424,3 +2450,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"AMDE 2.0 {getattr(args, 'action', 'command')} error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

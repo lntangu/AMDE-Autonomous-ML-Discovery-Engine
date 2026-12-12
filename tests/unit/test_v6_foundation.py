@@ -118,27 +118,27 @@ class V6FoundationTests(unittest.TestCase):
         c0 = const_node(0.0)
         c1 = const_node(1.0)
 
-        # Commutativity + additive zero + double negation + lerp identity
-        expr1 = make_op_node("add", [make_op_node("neg", [make_op_node("neg", [g])]), make_op_node("mul", [m, c0])])
-        expr2 = make_op_node("add", [c0, g])
+        # Commutativity and double negation remain safe for floating-point values.
+        expr1 = make_op_node("add", [make_op_node("neg", [make_op_node("neg", [g])]), m])
+        expr2 = make_op_node("add", [m, g])
         self.assertEqual(canonicalize_ir_node(expr1).canonical_json(), canonicalize_ir_node(expr2).canonical_json())
 
-        # sub(a, a) == 0
+        # Self-subtraction is retained because equal infinities produce NaN.
         sub_self = make_op_node("sub", [m, m])
-        self.assertEqual(canonicalize_ir_node(sub_self).canonical_json(), c0.canonical_json())
+        self.assertEqual(canonicalize_ir_node(sub_self).canonical_json(), sub_self.canonical_json())
 
         # add(a, b) == add(b, a)
-        a_b = make_op_node("add", [g, make_op_node("mul", [c1, m])])
+        a_b = make_op_node("add", [g, m])
         b_a = make_op_node("add", [m, g])
         self.assertEqual(canonicalize_ir_node(a_b).canonical_json(), canonicalize_ir_node(b_a).canonical_json())
 
-        # lerp(a, a, w) == a
+        # Preserve lerp(a, a, w): float64 arithmetic can round differently from a.
         lerp_same = make_op_node("lerp", [g, g, const_node(0.75)])
-        self.assertEqual(canonicalize_ir_node(lerp_same).canonical_json(), g.canonical_json())
+        self.assertEqual(canonicalize_ir_node(lerp_same).canonical_json(), lerp_same.canonical_json())
 
         # Program canonicalization gives matching hash
         p1 = AlgIRProgram(m_expr=expr1, v_expr=sub_self, delta_expr=a_b)
-        p2 = AlgIRProgram(m_expr=g, v_expr=c0, delta_expr=b_a)
+        p2 = AlgIRProgram(m_expr=expr2, v_expr=sub_self, delta_expr=b_a)
         _, h1 = canonicalize_program(p1)
         _, h2 = canonicalize_program(p2)
         self.assertEqual(h1, h2)
@@ -275,13 +275,13 @@ class V6FoundationTests(unittest.TestCase):
         self.assertFalse(mem.ledger.is_worker_alive)
         self.assertFalse(temp_path.exists())
 
-    def test_egraph_associativity_and_constant_folding(self) -> None:
+    def test_egraph_preserves_float_grouping_and_constant_folding(self) -> None:
         a = var_node("t")
         b = const_node(2.0)
         c = const_node(3.0)
         folded = canonicalize_ir_node(make_op_node("add", [a, make_op_node("add", [b, c])]))
         direct = canonicalize_ir_node(make_op_node("add", [make_op_node("add", [a, b]), c]))
-        self.assertEqual(folded.canonical_json(), direct.canonical_json())
+        self.assertNotEqual(folded.canonical_json(), direct.canonical_json())
 
         # Pure scalar closed expression collapses completely to single const(5.0)
         pure = canonicalize_ir_node(make_op_node("add", [b, c]))
@@ -399,19 +399,20 @@ class V6FoundationTests(unittest.TestCase):
         self.assertLessEqual(full_res["evals_consumed"], 30)
         self.assertGreaterEqual(len(full_res.get("top_programs", [])), 1)
 
-    def test_egraph_handles_zero_reduction_and_deep_trees(self) -> None:
+    def test_egraph_preserves_zero_sensitive_expressions_and_deep_trees(self) -> None:
         g = var_node("g")
         zero_vec = make_op_node("mul", (g, const_node(0.0)))
         rms_zero = make_op_node("rms_norm", (zero_vec,))
         c_rms = canonicalize_ir_node(rms_zero)
-        self.assertIn(c_rms.ir_type, (IRType.SCALAR, IRType.VEC))
+        self.assertEqual(c_rms.op, "rms_norm")
+        self.assertEqual(c_rms.args[0].op, "mul")
 
         mean_zero = make_op_node("mean_abs", (make_op_node("sub", (g, g)),))
         c_mean = canonicalize_ir_node(mean_zero)
-        self.assertEqual(c_mean.op, "const")
-        self.assertAlmostEqual(float(c_mean.value or 0.0), 0.0, places=9)
+        self.assertEqual(c_mean.op, "mean_abs")
+        self.assertEqual(c_mean.args[0].op, "sub")
 
-        # Depth-6 nested expression with commutative/associative children
+        # Depth-6 nested expression with commutative children
         deep = g
         for idx in range(5):
             deep = make_op_node("add", (deep, const_node(float(idx + 1))))
@@ -422,6 +423,7 @@ class V6FoundationTests(unittest.TestCase):
         import io
         import json
         from contextlib import redirect_stdout
+        import amde
         from amde.v6 import cli
 
         buf = io.StringIO()
@@ -429,7 +431,8 @@ class V6FoundationTests(unittest.TestCase):
             rc_info = cli.main(["info", "--json"])
         self.assertEqual(rc_info, 0)
         info_data = json.loads(buf.getvalue())
-        self.assertEqual(info_data["version"], "6.0.0")
+        # `amde-v6 info` reports the unified distribution version (`amde.__version__`).
+        self.assertEqual(info_data["version"], amde.__version__)
 
         buf2 = io.StringIO()
         with redirect_stdout(buf2):

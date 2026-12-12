@@ -312,6 +312,15 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         self.numeric_telemetry_ = {}
 
         if isinstance(X, pd.DataFrame):
+            if len(X) == 0 or X.shape[1] == 0:
+                raise ValueError(
+                    f"TabularPreprocessor.fit requires non-empty 2-D input, got DataFrame shape={X.shape}."
+                )
+            if X.columns.duplicated().any():
+                dups = [str(c) for c in X.columns[X.columns.duplicated()].unique().tolist()]
+                raise ValueError(
+                    f"TabularPreprocessor.fit found duplicate DataFrame column names: {dups}."
+                )
             X_clean, telemetry = _sanitize_dataframe_with_telemetry(X)
             self.numeric_telemetry_ = telemetry
             self.feature_names_in_ = np.array(X_clean.columns, dtype=object)
@@ -389,12 +398,17 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
             n_high_encoded = len(high_cat_cols) * 2
             self.n_features_out_ = len(num_cols) + n_low_encoded + n_high_encoded
 
-        elif isinstance(X, np.ndarray) and X.dtype.kind in ("O", "U", "S"):
-            cols = [f"feat_{i}" for i in range(X.shape[1])]
-            df = pd.DataFrame(X, columns=cols)
-            return self.fit(df, y=y)
         else:
-            arr = np.asarray(X, dtype=np.float64)
+            X_arr = np.asarray(X)
+            if X_arr.ndim != 2 or X_arr.shape[0] == 0 or X_arr.shape[1] == 0:
+                raise ValueError(
+                    f"TabularPreprocessor.fit expects a non-empty 2-D array, got shape={X_arr.shape}."
+                )
+            if X_arr.dtype.kind in ("O", "U", "S"):
+                cols = [f"feat_{i}" for i in range(X_arr.shape[1])]
+                df = pd.DataFrame(X_arr, columns=cols)
+                return self.fit(df, y=y)
+            arr = np.asarray(X_arr, dtype=np.float64)
             f32_safe_max = _float32_safe_max()
             inf_mask = np.isinf(arr)
             finite_mask = np.isfinite(arr)
@@ -415,7 +429,7 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                 imputer = SimpleImputer(strategy=self.impute_strategy)
             imputer.fit(arr)
             self.imputer_ = imputer
-            self.n_features_in_ = arr.shape[1] if arr.ndim > 1 else 1
+            self.n_features_in_ = int(arr.shape[1])
             self.n_features_out_ = self.n_features_in_
 
         self.is_fitted_ = True
@@ -424,11 +438,20 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
     def _transform_dataframe(self, X: pd.DataFrame, use_oof_cache: bool = False) -> np.ndarray:
         X_clean, _ = _sanitize_dataframe_with_telemetry(X)
         if self.feature_names_in_ is not None:
-            col_dict = {
-                col: (X_clean[col] if col in X_clean.columns else pd.Series(np.nan, index=X_clean.index, dtype=np.float64))
-                for col in self.feature_names_in_
-            }
-            aligned_df = pd.DataFrame(col_dict, index=X_clean.index)
+            required_columns = [col for col in self.feature_names_in_]
+            missing_columns = [col for col in required_columns if col not in X_clean.columns]
+            if missing_columns:
+                raise ValueError(
+                    f"Missing required feature columns at transform time: {missing_columns}. "
+                    f"Expected the fit-time schema: {required_columns}."
+                )
+            extra_columns = [col for col in X_clean.columns if col not in required_columns]
+            if extra_columns:
+                raise ValueError(
+                    f"Unexpected feature columns at transform time: {extra_columns}. "
+                    f"Expected the fit-time schema: {required_columns}."
+                )
+            aligned_df = X_clean.loc[:, required_columns]
         else:
             aligned_df = X_clean
 
@@ -514,13 +537,56 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
             X = X.to_frame()
 
         if isinstance(X, pd.DataFrame):
+            if self.feature_names_in_ is None:
+                # Fitted on a raw numeric ndarray: validate column count & numeric dtypes, then use self.imputer_!
+                if int(X.shape[1]) != int(self.n_features_in_):
+                    raise ValueError(
+                        f"TabularPreprocessor.transform received a DataFrame with {X.shape[1]} features "
+                        f"but was fitted on {self.n_features_in_} numeric features."
+                    )
+                X_clean, _ = _sanitize_dataframe_with_telemetry(X)
+                non_num = [c for c in X_clean.columns if not pd.api.types.is_numeric_dtype(X_clean[c])]
+                if non_num:
+                    raise ValueError(
+                        f"TabularPreprocessor was fitted on numeric ndarray without categorical columns, "
+                        f"cannot transform non-numeric DataFrame columns {non_num}."
+                    )
+                arr = X_clean.to_numpy(dtype=np.float64, na_value=np.nan)
+                if self.imputer_ is not None:
+                    arr = self.imputer_.transform(arr)
+                    if hasattr(self.imputer_, "statistics_"):
+                        for j, stat in enumerate(self.imputer_.statistics_):
+                            if np.isnan(stat):
+                                arr[:, j] = 0.0
+                if not np.all(np.isfinite(arr)):
+                    raise ValueError("Non-finite values remained after numeric array imputation.")
+                return np.ascontiguousarray(arr.astype(np.float32))
             return self._transform_dataframe(X, use_oof_cache=False)
 
-        if isinstance(X, np.ndarray) and X.dtype.kind in ("O", "U", "S"):
-            cols = list(self.feature_names_in_) if self.feature_names_in_ is not None else [f"feat_{i}" for i in range(X.shape[1])]
-            return self._transform_dataframe(pd.DataFrame(X, columns=cols), use_oof_cache=False)
+        X_arr = np.asarray(X)
+        if X_arr.ndim != 2:
+            raise ValueError(
+                f"TabularPreprocessor.transform expects a 2-D array, got ndim={X_arr.ndim}. "
+                f"Reshape the input to (n_samples, {self.n_features_in_})."
+            )
+        if int(X_arr.shape[1]) != int(self.n_features_in_):
+            raise ValueError(
+                f"TabularPreprocessor.transform received {X_arr.shape[1]} features but was fitted on "
+                f"{self.n_features_in_} input features."
+            )
 
-        arr = np.asarray(X, dtype=np.float64)
+        if X_arr.dtype.kind in ("O", "U", "S"):
+            cols = list(self.feature_names_in_) if self.feature_names_in_ is not None else [f"feat_{i}" for i in range(X_arr.shape[1])]
+            return self._transform_dataframe(pd.DataFrame(X_arr, columns=cols), use_oof_cache=False)
+
+        if self.categorical_columns_:
+            raise ValueError(
+                f"TabularPreprocessor was fitted with categorical columns {self.categorical_columns_} and cannot "
+                "transform a raw numeric ndarray without the original column schema. Pass a pandas DataFrame "
+                "containing the fit-time categorical columns."
+            )
+
+        arr = np.asarray(X_arr, dtype=np.float64)
         f32_safe_max = _float32_safe_max()
         inf_mask = np.isinf(arr)
         finite_mask = np.isfinite(arr)
@@ -547,4 +613,10 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
             return self._transform_dataframe(X, use_oof_cache=True)
         if isinstance(X, pd.Series):
             return self._transform_dataframe(X.to_frame(), use_oof_cache=True)
+        X_arr = np.asarray(X)
+        if X_arr.ndim == 2 and X_arr.dtype.kind in ("O", "U", "S") and self.feature_names_in_ is not None:
+            return self._transform_dataframe(
+                pd.DataFrame(X_arr, columns=list(self.feature_names_in_)),
+                use_oof_cache=True,
+            )
         return self.transform(X)

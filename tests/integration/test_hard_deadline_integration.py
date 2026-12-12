@@ -300,11 +300,17 @@ class HardDeadlineIntegrationTests(unittest.TestCase):
             if device == "cuda":
                 self.assertTrue(res["gpu_context_clean"], "Run 10: CUDA GPU context must be released")
 
-        # Save suite results artifact
-        out_path = ROOT / "reports" / "hard_deadline_10run_results.json"
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(suite_results, indent=2), encoding="utf-8")
-        print(f"\n[Artifact Saved] 10-run integration results: {out_path}")
+        # Write integration run summary into isolated temp dir by default (opt-in only for repo reports)
+        if os.environ.get("AMDE_UPDATE_EVIDENCE", "").strip() == "1":
+            out_path = ROOT / "reports" / "hard_deadline_10run_results.json"
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps(suite_results, indent=2), encoding="utf-8")
+            print(f"\n[Artifact Saved] 10-run integration results: {out_path}")
+        else:
+            with tempfile.TemporaryDirectory(prefix="amde_hd10_results_") as out_td:
+                out_path = Path(out_td) / "hard_deadline_10run_results.json"
+                out_path.write_text(json.dumps(suite_results, indent=2), encoding="utf-8")
+                self.assertTrue(out_path.is_file())
 
 
 if __name__ == "__main__":

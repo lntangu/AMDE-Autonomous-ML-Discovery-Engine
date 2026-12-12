@@ -175,7 +175,7 @@ def mutate_point(program: AlgIRProgram, rng: random.Random) -> AlgIRProgram:
         paths = _list_paths(target_expr)
         path, sub = rng.choice(paths)
         if sub.op == "const":
-            cur = float(sub.value or 0.0)
+            cur = float(sub.value if sub.value is not None else 0.0)
             if abs(cur) < 1e-6:
                 new_val = rng.choice((-0.1, 0.05, 0.1, 0.5, 0.9, 1.0))
             else:

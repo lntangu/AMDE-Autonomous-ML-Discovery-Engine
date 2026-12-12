@@ -1,6 +1,6 @@
 # Getting Started with AMDE (5-Minute Walkthrough)
 
-This guide takes you from zero to a verified AutoML run, a cryptographic audit check, and a bounded symbolic optimizer discovery run in under five minutes on CPU.
+This guide takes you from zero to verified Tabular AutoML runs (`AMDEClassifier` and `AMDERegressor`), an offline-verifiable SHA-256 `EventLedger` audit check, and a bounded symbolic optimizer discovery run on CPU.
 
 ---
 
@@ -8,21 +8,25 @@ This guide takes you from zero to a verified AutoML run, a cryptographic audit c
 
 - **Python:** 3.10, 3.11, 3.12, 3.13, or 3.14
 - **OS:** Linux (Ubuntu 22.04+, WSL2) or Windows 10/11 / Server 2022
-- **Hardware:** Standard CPU (GPU optional; not required)
+- **Hardware:** Standard CPU (GPU optional; no CUDA required)
 
 See [Installation Guide](INSTALLATION.md) for virtual environment setup, extras, and troubleshooting.
 
 ---
 
-## 2. Run the 5-Minute Quickstart Script
+## 2. Quickstart Notebooks & Script
 
-From a cloned repository (or after `pip install amde-automl`):
+- **Script (`examples/quickstart.py`):**
 
 ```bash
 python examples/quickstart.py
 ```
 
-The script executes four concrete stages in ~10 seconds:
+- **Notebooks (locally verified on CPU; hosted cloud `External execution: PENDING`):**
+  - [`notebooks/AMDE_Colab_Quickstart.ipynb`](../notebooks/AMDE_Colab_Quickstart.ipynb) — Classification, Regression, `EventLedger` HMAC audit bundle, and `amde.v7` discovery quickstart.
+  - [`notebooks/AMDE_Kaggle_Tabular_Quickstart.ipynb`](../notebooks/AMDE_Kaggle_Tabular_Quickstart.ipynb) — DataFrame / `SealedHoldoutTest` / `AMDERegressor` submission template.
+
+The core `quickstart.py` script executes four concrete stages in ~10 seconds:
 
 1. **Hardware Probing (`HardwareProfile.detect()`):** Probes CPU cores, RAM, and non-blocking GPU metadata without slowing down CPU startup.
 2. **Dataset Split:** Loads scikit-learn's Breast Cancer Wisconsin classification dataset (`569` samples, `30` features) with a stratified train/test split (`seed=42`).
@@ -35,25 +39,46 @@ The script executes four concrete stages in ~10 seconds:
 
 ---
 
-## 3. Interpret What AMDE Produced
-
-After fitting `clf = AMDEClassifier(...)`, inspect the audit and frontier attributes:
+## 3. Classification & Regression Quickstarts
 
 ```python
-print("Validation score:", clf.best_val_score_)
-print("Pareto frontier size:", len(clf.pareto_frontier_))
-print("Stacking active:", clf.is_stacking_active_, "models:", clf.stacking_models_count_)
-print("Budget ledger:", clf.budget_ledger_["phases"])
-print("SHA-256 ledger digest:", clf.ledger_sha256_)
+from sklearn.datasets import load_breast_cancer, load_diabetes
+from sklearn.model_selection import train_test_split
+from amde import AMDEClassifier, AMDERegressor
+
+# Classification
+Xc, yc = load_breast_cancer(return_X_y=True)
+Xc_tr, Xc_te, yc_tr, yc_te = train_test_split(Xc, yc, stratify=yc, random_state=42)
+clf = AMDEClassifier(time_budget=10, random_state=42, ledger_path="clf_ledger.sqlite3")
+clf.fit(Xc_tr, yc_tr)
+print("Classifier Accuracy:", clf.score(Xc_te, yc_te), "| SHA-256:", clf.ledger_sha256_)
+
+# Regression (R2 / negative-RMSE safe stacking)
+Xr, yr = load_diabetes(return_X_y=True)
+Xr_tr, Xr_te, yr_tr, yr_te = train_test_split(Xr, yr, random_state=42)
+reg = AMDERegressor(time_budget=10, random_state=42, ledger_path="reg_ledger.sqlite3")
+reg.fit(Xr_tr, yr_tr)
+print("Regressor R2:", reg.score(Xr_te, yr_te), "| Pareto count:", len(reg.pareto_frontier_))
 ```
 
+### Offline Ledger Audit & Workflow Guards
+
 - **`clf.budget_ledger_`:** Breaks down exact wall-clock seconds across `initialization`, `data_preparation`, `preprocessing`, `hyperparameter_search`, `ensemble_stacking`, `model_fitting`, and `finalization`.
-- **`clf.pareto_frontier_`:** Lists non-dominated `(validation_loss, inference_latency_ms, peak_memory_mb)` candidates so you can trade accuracy against speed.
-- **`ledger.verify_chain()`:** Recomputes every SHA-256 block hash in `experiment_events` from `GENESIS` to confirm no rows were silently modified or dropped.
+- **`ledger.export_audit_bundle(out_dir, hmac_key=...)` & `verify_audit_bundle(...)`:** Exports `events.jsonl` and `audit_anchor.json` verifiable offline without SQLite access (relative to trusted anchor custody / optional HMAC key; see [`docs/v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md`](v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md)).
+- **`SealedHoldoutTest`:** An in-process single-use holdout guard preventing accidental repeated test querying within a Python script (not an adversarial VM sandbox).
 
 ---
 
-## 4. Explore the CLIs
+## 4. Explore V7 Experimental Discovery & CLIs
+
+```python
+from amde.v6.benchmarks import build_discovery_tasks
+from amde.v7 import AMDEV7DiscoveryEngine, V7DiscoveryConfig
+
+cfg = V7DiscoveryConfig.omega_default(eval_budget=12, seed=11, workers=2)
+res = AMDEV7DiscoveryEngine(cfg).discover(build_discovery_tasks())
+print("Discovery fitness:", res["best_fitness"], "| Native Rust:", res["native_rust_active"])
+```
 
 ```bash
 # Tabular runtime & hardware doctor
@@ -73,4 +98,4 @@ amde-arena verify --run-dir results/arena/official/official_automl_qual_v2 --jso
 
 Next steps:
 - Read the [User Guide](USER_GUIDE.md) for `AMDE4Engine` and `SealedHoldoutTest` workflows.
-- Inspect honest empirical comparisons in [Benchmark Transparency](launch/BENCHMARK_TRANSPARENCY.md).
+- Inspect honest empirical comparisons in [Benchmark Transparency](launch/BENCHMARK_TRANSPARENCY.md) and [Hash-Chained Ledger Architecture](v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md).

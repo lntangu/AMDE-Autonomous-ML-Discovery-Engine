@@ -47,6 +47,32 @@ class TestAMDE3Discovery(unittest.TestCase):
         hash_b = compute_genome_hash(genome_b)
         self.assertEqual(hash_a, hash_b)
 
+    def test_multifidelity_mlp_candidate_is_constructed_and_fitted(self):
+        rng = np.random.RandomState(42)
+        X = rng.normal(size=(64, 4)).astype(np.float32)
+        y = (X[:, 0] - X[:, 1] > 0).astype(np.int64)
+        result = MultiFidelityEvaluator(is_classification=True).build_and_evaluate(
+            {
+                "model": {
+                    "family": "mlp",
+                    "hidden_widths": [8],
+                    "learning_rate": 0.01,
+                    "weight_decay": 0.0001,
+                    "activation": "relu",
+                },
+                "preprocessing": {"scaler": "standard"},
+            },
+            X[:48],
+            y[:48],
+            X[48:],
+            y[48:],
+            rung_id=2,
+        )
+
+        self.assertEqual(result["status"], "ok", result.get("error"))
+        self.assertIn("n_iter", result)
+        self.assertIn("converged", result)
+
     def test_bot_01_and_bot_03_calibrated_mutation(self):
         """Verifies that mutation is calibrated and does not catastrophically scramble genomes."""
         genome = self.search_space.sample_random(self.rng)
