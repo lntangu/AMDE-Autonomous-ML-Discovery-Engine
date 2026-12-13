@@ -1,220 +1,351 @@
-# AMDE V7 Alpha Infinity
+# AMDE — Autonomous Machine Learning Discovery Engine
 
-AMDE (Autonomous Machine Learning Discovery Engine) is a Python toolkit for tabular classification and regression, reproducible model search, and experimental discovery of optimizer update rules.
+**Current public release: AMDE V7 Alpha Infinity (`7.0.0a1`)**  
+**Release channel: Alpha / pre-release — not Stable**
 
-V7 Alpha extends the established V6 Python system with a typed optimizer IR, equality-saturation rewriting, and a Rust/PyO3 Adaptive Compute Runtime. The Python ML API remains available alongside these research components. V7 is an evaluation release: it is not a claim of better accuracy or faster training than V6 or other AutoML tools.
+AMDE is an open-source Python project for **automated machine learning on structured (tabular) data** and experimental discovery of optimizer-update rules. Its practical AutoML interface helps users search for and evaluate candidate machine-learning pipelines for classification and regression under a bounded compute budget. Its research components explore typed optimizer representations, equality-saturation rewriting, and native execution through Rust and C99.
 
-**Release status:** AMDE V7 Alpha Infinity is the `7.0.0a1` pre-release. Package publication is gated on merged-source CI and artifact verification. Use the versioned installation command below when the release is available on PyPI; the GitHub release provides the matching native assets and checksums.
+> **Important:** V7 Alpha is an evaluation release. It is not a claim that AMDE is more accurate, faster, or scientifically superior to V6, Optuna, FLAML, AutoGluon, or another AutoML system. Several capabilities remain experimental, and there are known scientific and portability limitations. Do not use this Alpha release for safety-critical decisions.
 
-## Who this is for
+- **GitHub repository:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine>
+- **V7 Alpha Infinity release:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.0.0a1>
+- **V6 → V7 comparison:** [`docs/V7_ALPHA_COMPARISON.md`](docs/V7_ALPHA_COMPARISON.md)
+- **Vietnamese getting-started guide:** [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md)
+- **Public Alpha announcement:** [`docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md`](docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md)
+- **V7.1 Stable product requirements:** [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
+- **Issues and bug reports:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues>
 
-- Developers evaluating an AutoML API for structured data.
-- ML systems researchers studying optimizer-rule representation and bounded native execution.
-- Contributors who need auditable local experiments and reproducible test workflows.
+---
 
-AMDE is not a hosted service. It requires no account or API key. Model search can consume substantial CPU and memory; set explicit time or evaluation budgets.
+## 1. What does AMDE actually do?
 
-## Capabilities
+A machine-learning project normally needs someone to choose candidate algorithms, configure their parameters, prepare the data, train the candidates, compare validation results, and decide which candidate to keep. An AutoML system automates part of that search-and-comparison work.
 
-- Scikit-learn compatible `AMDEClassifier` and `AMDERegressor`.
-- Training-only preprocessing with feature-schema checks.
-- A typed AlgIR for optimizer-update expressions.
-- Python and Rust E-Graph implementations with float64-aware rewrite rules.
-- A Rust/PyO3 runtime with scalar, SSE4.2, and AVX2+FMA CPU paths where supported.
-- A C99 register-machine kernel, exposed through a Python extension and a portable shared-library fallback.
-- A Rust Adaptive Compute Runtime (ACR) for task and device routing.
-- Existing V6 discovery, hardware scheduling, SQLite/WAL event ledger, and benchmark harness.
-- CLI diagnostics for version, runtime capabilities, devices, and dispatch previews.
+AMDE is intended to help with that process for **tabular data**: data arranged as rows and columns, such as CSV files or pandas DataFrames.
 
-## V6 and V7 at a glance
+### Two common task types
 
-| Area | V6 baseline | V7 Alpha Infinity | Relationship and evidence |
+| Task | What the model predicts | Example |
+|---|---|---|
+| **Classification** | A category or class | Predict whether a transaction belongs to class A or class B; classify a flower species. |
+| **Regression** | A numeric value | Predict a house price, energy demand, or another continuous quantity. |
+
+You provide:
+
+- `X`: the input features (the columns the model is allowed to use).
+- `y`: the target (the answer the model is learning to predict).
+- A bounded time or evaluation budget and a reproducibility seed.
+
+AMDE searches and evaluates candidate pipelines using its configured evaluation process. You then use the fitted estimator to generate predictions for new rows and evaluate those predictions on data that was not used for fitting.
+
+### When AMDE may be useful
+
+- You have a tabular dataset and want a systematic starting point for classification or regression.
+- You want to compare candidate pipelines without manually tuning every model configuration.
+- You need a repeatable experiment with an explicit random seed and a bounded search budget.
+- You are studying AutoML systems, optimizer representations, or native execution paths.
+
+### What AMDE is not
+
+- It is **not** a chatbot and does not explain your business problem automatically.
+- It is **not** a data-collection service. You must supply the dataset and define the target column correctly.
+- It is **not** a guarantee that the selected model will be accurate or outperform a human-designed baseline.
+- V7 Alpha is **not** a general-purpose foundation-model builder for arbitrary images, audio, video, or natural-language tasks.
+- It is **not** a hosted web service. The package runs locally in your Python environment.
+- Its in-process holdout guard is not an operating-system sandbox or a security boundary against hostile code running in the same process.
+
+---
+
+## 2. Release status
+
+<details>
+<summary><strong>AMDE V7 Alpha Infinity — 7.0.0a1</strong></summary>
+
+- Git tag: `v7.0.0a1`
+- Release date: 12 December 2026
+- Release channel: GitHub pre-release / Alpha
+- Merged source commit: `9340a38d588914171a86f7b437abdaae40192453`
+- V6 baseline tag: `v6.0.0` (preserved)
+
+V7 Alpha extends the V6 codebase. It does not replace the V6 tag or erase its historical test and benchmark evidence. Alpha APIs and implementation details can still change before V7.1 Stable.
+
+</details>
+
+### Evidence labels used in this documentation
+
+| Label | Meaning |
+|---|---|
+| **Implemented** | The functionality exists in the source tree. This alone does not mean every platform or use case is qualified. |
+| **Tested in release workflows** | A named test or packaging workflow exercised the stated path. This is not a universal compatibility guarantee. |
+| **Experimental** | The code or interface exists, but the behavior is not fully qualified for general use. |
+| **Not established** | Available evidence does not justify the claim. |
+| **Planned** | A future requirement; not a V7.0 Alpha feature. |
+
+---
+
+## 3. Main capabilities in V7 Alpha
+
+| Area | V7 Alpha status | What that means in practice |
+|---|---|---|
+| Tabular classification | Implemented; focused tests and examples exist | Use `AMDEClassifier` for categorical targets. |
+| Tabular regression | Implemented; focused tests and examples exist | Use `AMDERegressor` for numeric targets. |
+| Training-time preprocessing | Implemented | Preprocessing is fitted during training; feature schema/order checks are part of the pipeline. Always keep an independent test set for your own final evaluation. |
+| Typed optimizer IR (AlgIR) | Implemented | Optimizer update expressions can be represented and validated in a typed intermediate representation. |
+| E-Graph rewriting | Python and Rust implementations | Bounded rewriting explores equivalent expression forms under implemented runtime semantics. This is not unrestricted symbolic algebra. |
+| Rust/PyO3 native runtime | Implemented as a separate package | Native V7 components can be loaded when the matching native wheel is installed. Otherwise, supported Python fallback paths may be used. |
+| C99 register-machine path | Existing capability, with V7 packaging/ABI work | V7 continues the C99 execution path; C99 itself was not invented in V7. Build and platform availability can vary. |
+| Adaptive Compute Runtime (ACR) | Experimental | Reports runtime capabilities and dispatch decisions across supported CPU paths and optional device discovery. A dispatch preview is not proof that a GPU computation ran. |
+| CPU SIMD paths | Implemented where supported by the native build and host CPU | Runtime can report scalar and supported SIMD paths such as SSE4.2 and AVX2+FMA. No speedup is promised. |
+| GPU | Experimental / not qualified | Optional `wgpu` device discovery may be available in some builds. Device detection is not a verified GPU workload. V7's native core does not require CUDA. |
+| Audit ledger | Existing AMDE capability | SQLite/WAL plus a SHA-256 hash chain provides tamper evidence relative to recorded hashes; it is not external immutable storage. |
+| Comparative V7 performance | Not established | There is no qualified V7-versus-V6 benchmark establishing speed or accuracy superiority. |
+
+---
+
+## 4. V6 compared with V7 Alpha
+
+The purpose of this table is to describe **verified architectural changes**, not to imply that every new component is already more useful or faster.
+
+| Area | V6 baseline | V7 Alpha Infinity | Evidence / boundary |
 |---|---|---|---|
-| Tabular Python API | Python classification and model-search APIs | Keeps the Python estimator API, including classification and regression | Existing API surface is retained; estimator contract tests run in CI. |
-| AlgIR | Python representation and C99 register VM | Adds a Rust implementation and native boundary validation | Extended implementation; AlgIR and native parity tests run in the Rust/ACR workflow. |
-| E-Graph | Python E-Graph | Adds a Rust E-Graph and cross-implementation checks | Extended implementation; float64-sensitive rewrites remain bounded by runtime semantics. |
-| C99 execution | C99 kernel and portable core | Retains and packages the extension plus a loadable platform core library | Existing capability with packaging and ABI regression checks; Windows DLL symbols are exercised in CI. |
-| Native runtime | Python and existing native paths | Adds the separately packaged Rust/PyO3 runtime and CUDA-free ACR | New V7 component; native wheels and combined installs are checked by release CI. |
-| Hardware and GPU | V6 hardware profiling and optional backends | Rust ACR reports CPU/device routes; optional `wgpu` discovery is experimental | Routing/device discovery does not establish GPU execution or hard resource enforcement. |
-| Comparative performance | Historical V6 measurements | No qualified V7-versus-V6 comparative result | Unverified; no speed or accuracy superiority is claimed. |
+| Python tabular estimator API | Classification-oriented AutoML API and existing preprocessing path | Retains the estimator workflow and exposes `AMDEClassifier` and `AMDERegressor` | Regression support exists in V7 source and receives focused tests; broad model-quality superiority is not established. |
+| AlgIR | Python representation and C99 register execution | Adds Rust implementation and native-boundary validation | New implementation path; parity tests are not a proof of universal numerical equivalence. |
+| E-Graph | Python implementation | Adds Rust implementation and cross-implementation checks | Rewrites are deliberately bounded by supported floating-point/runtime semantics. |
+| Native execution | Existing Python/C99 paths | Adds a separately distributed Rust/PyO3 runtime | A Rust wheel must match the Python release; the native package is optional for basic estimator usage. |
+| Hardware-aware execution | Existing hardware profiling/scheduling | Adds Rust ACR diagnostics and dispatch routing | Memory fields are advisory; routing metadata does not prove GPU execution or hard isolation. |
+| GPU approach | V6 includes optional backend paths | V7 native core is CUDA-free; optional `wgpu` discovery is experimental | No qualified V7 GPU performance or execution claim is made. |
+| Audit/provenance | Existing SQLite/WAL hash-chain facilities | Retained with V7 provenance/runtime integration | Hash chains are tamper-evident, not externally immutable. |
+| Performance comparison | Historical V6 results exist for their original commits/protocols | No qualified current V7-vs-V6 comparison | Do not transfer V6 benchmark numbers to V7. |
 
-## Architecture
+For a longer narrative and claim boundaries, see [`docs/V7_ALPHA_COMPARISON.md`](docs/V7_ALPHA_COMPARISON.md).
 
-A simplified execution path is:
+---
 
-1. Python validates datasets, candidate requests, estimator parameters, and resource budgets.
-2. Tabular wrappers split data before fitting their preprocessing pipeline. Validation and holdout partitions do not fit transforms.
-3. Discovery code represents optimizer updates as AlgIR expressions. The E-Graph applies bounded rewrites and an extractor selects a candidate under the configured cost model.
-4. Python calls Rust/PyO3 for native V7 tasks when the separately built native wheel is installed. The Python fallback remains available.
-5. The V6 C99 register VM can execute compiled updates through its buffer extension or the portable `_algir_core` shared library.
+## 5. Installation
 
-### AlgIR
+### Recommended route for V7 Alpha: GitHub release assets
 
-AlgIR represents optimizer state updates with typed scalar/vector expressions and validated operators. It compiles eligible programs to a bounded register form for execution. Float64 values and signed zero are preserved; rewrites that change runtime grouping, clipping, infinities, or NaNs are rejected.
+The V7 Alpha release contains prebuilt wheels for **Windows AMD64** and **Linux x86_64** with CPython 3.10–3.14. The Rust/PyO3 runtime is distributed as a separate optional wheel.
 
-### E-Graph
+1. Open the [V7.0.0a1 release page](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.0.0a1).
+2. Download the `amde_automl-7.0.0a1-...whl` file matching your operating system and Python version.
+3. Optionally download the matching `amde_v7_native-7.0.0a1-...whl` file if you want the separately packaged Rust runtime.
+4. Verify files against `AMDE_V7_ALPHA_DISTRIBUTION_SHA256.txt` from the same release.
+5. Install the downloaded wheel(s) into a fresh virtual environment. The detailed Vietnamese and PowerShell instructions are in [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md) and [`V7_ALPHA_INSTALLATION.md`](V7_ALPHA_INSTALLATION.md).
 
-The E-Graph stores equivalent expression forms and applies a bounded rule set before extraction. The Python and Rust implementations are covered by parity and IEEE-754 regression tests. Equality here means equality under the implemented runtime semantics; it is not unrestricted symbolic algebra over real numbers.
+**Do not install a wheel for a different Python interpreter or operating system.** The Alpha release does not provide a combined Windows/Linux package for macOS. macOS support is a V7.1 product requirement, not a current Alpha guarantee.
 
-### ACR
+The PyPI project page for the main package may still show the earlier `5.0.0` listing. Until the `7.0.0a1` main distribution is confirmed on PyPI, use the versioned assets on the GitHub release page rather than assuming `pip install amde-automl==7.0.0a1` will work.
 
-ACR reports available CPU capabilities, supported SIMD paths, and compatible `wgpu` devices. Its routing and memory fields describe a dispatch decision. `memory_limit_mb` is advisory metadata; it is not an enforced process memory cap.
+### Minimal environment check
 
-### Python, Rust, and C99
+After installation:
 
-The main distribution is `amde-automl`. The Rust/PyO3 binding is a separate `amde-v7-native` distribution. The C99 extension and portable core are built by the Python package build when a suitable compiler is available. Inspect runtime information instead of assuming a native module loaded.
+```bash
+python -c "import amde; print('AMDE:', amde.__version__)"
+python -c "from amde import AMDEClassifier, AMDERegressor; print('Estimator imports: OK')"
+python -m pip check
+```
 
-### Classification, regression, and preprocessing
+A matching `amde-v7-native` wheel is optional for the basic `AMDEClassifier` / `AMDERegressor` examples. For native runtime diagnostics, use:
 
-The classifier and regressor follow the scikit-learn estimator interface. They provide `fit`, `predict`, and `score` and can be cloned with scikit-learn utilities. AMDE builds preprocessing from training data, retains feature order, and rejects incompatible input schemas. Search results depend on data, installed model dependencies, time budget, and random seed.
-
-### Resource intelligence
-
-AMDE records hardware and runtime information and uses time/evaluation budgets in its search and dispatch logic. Some resource values are estimates or advisory. Alpha does not guarantee hard memory containment or operating-system process isolation.
-
-### Audit and provenance
-
-The repository includes a SQLite/WAL event ledger with hash-chain verification, plus source and environment metadata. Hashes can reveal later changes relative to a recorded value; local files are not externally immutable, and provenance becomes unavailable when Git metadata or Git execution is unavailable.
-
-## GPU policy
-
-V7 does not use CUDA. The Rust extension can be built with the optional `wgpu` feature and may enumerate Vulkan or DirectX devices. Device discovery is not proof that a GPU computation completed successfully. GPU execution is experimental and driver-dependent; CPU execution remains available. The local qualification run reported `cuda_used: false`.
-
-## Installation
-
-Install the paired Alpha distributions from PyPI after publication:
-
-~~~bash
-python -m pip install "amde-automl==7.0.0a1" "amde-v7-native==7.0.0a1"
-~~~
-
-The Rust wheel is a separate distribution and must match the Python package version. To build from a source checkout instead:
-
-~~~bash
-git clone --branch research/amde-v7-rust-native-acr https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git
-cd AMDE-Autonomous-ML-Discovery-Engine
-python -m pip install .
-~~~
-
-A compatible C compiler is needed to build the C99 extension. If it is unavailable, the Python fallback can still be used.
-
-The V7 Rust extension is installed separately:
-
-~~~bash
-python -m pip install maturin
-maturin build --release -m rust/crates/amde_py/Cargo.toml -i python -o dist_v7
-python -m pip install --no-deps dist_v7/amde_v7_native-7.0.0a1-*.whl
-~~~
-
-Use the Python distribution and Rust wheel built for the same source revision. After the public Alpha prerelease is published, use the paired assets and instructions from its GitHub release page.
-
-## Quickstart
-
-This example uses scikit-learn's local toy datasets and does not download data.
-
-~~~python
-from sklearn.datasets import load_breast_cancer, load_diabetes
-from sklearn.model_selection import train_test_split
-from amde import AMDEClassifier, AMDERegressor
-
-Xc, yc = load_breast_cancer(return_X_y=True)
-Xc_train, Xc_test, yc_train, yc_test = train_test_split(
-    Xc, yc, stratify=yc, random_state=42
-)
-classifier = AMDEClassifier(time_budget=2, random_state=42)
-classifier.fit(Xc_train, yc_train)
-print(classifier.predict(Xc_test).shape, classifier.score(Xc_test, yc_test))
-
-Xr, yr = load_diabetes(return_X_y=True)
-Xr_train, Xr_test, yr_train, yr_test = train_test_split(
-    Xr, yr, random_state=42
-)
-regressor = AMDERegressor(time_budget=2, random_state=42)
-regressor.fit(Xr_train, yr_train)
-print(regressor.predict(Xr_test).shape, regressor.score(Xr_test, yr_test))
-~~~
-
-The example was run against the dependency-isolated Windows wheel environment. The split occurs before estimator fitting, and preprocessing is fitted by each estimator on its training partition.
-
-## Python API
-
-~~~python
-from amde import AMDEClassifier, AMDERegressor
-
-classifier = AMDEClassifier(
-    time_budget=10,
-    random_state=42,
-    metric="balanced_accuracy",
-)
-regressor = AMDERegressor(
-    time_budget=10,
-    random_state=42,
-    metric="r2",
-)
-~~~
-
-Common estimator methods are `fit(X, y)`, `predict(X)`, and `score(X, y)`. See `V7_ALPHA_INSTALLATION.md` and source docstrings for current constructor parameters and runtime requirements.
-
-## CLI
-
-The installed entry points include:
-
-~~~console
+```bash
 amde-v7 --version
 amde-v7 info --json
 amde-v7 devices --json
-amde-v7 dispatch --dim 64 --steps 80 --json
-amde --version
-amde doctor
-~~~
+```
 
-`amde-v7 info --json` reports Rust availability, CPU features, CUDA status, and any enumerated `wgpu` devices. Dispatch output is a routing preview; an advisory memory value is not an enforced limit. Run `amde-v7 discover --help` before starting a discovery job and set a bounded workload.
+If `native_rust` is false, the Rust extension was not loaded. If a device is listed, that means it was discovered; it does **not** mean a GPU workload has been qualified.
 
-## Dependencies and optional extras
+---
 
-The required distribution dependencies are listed in `pyproject.toml`: psutil, NumPy, SciPy, scikit-learn, LightGBM, XGBoost, CatBoost, pandas, and Matplotlib. Native build tools are required only for native build paths.
+## 6. Quickstart: classification
 
-On Windows, import AMDE before loading scikit-learn's bundled OpenMP runtime if LightGBM will be used. If that runtime is already loaded when AMDE checks the process, AMDE fails closed for LightGBM candidate selection with an `EvaluationError`; restart the process and import AMDE before fitting or importing scikit-learn components that load its OpenMP DLL.
+This example uses a small built-in scikit-learn dataset. It does not download an external dataset. The data is split before fitting so the final test partition is not used during model search.
 
-Optional extras include `dev`, `tabular`, `openml`, `benchmark`, `arena`, `arena-automl`, `arena-discovery`, `arena-statistics`, `arena-all`, `quantum`, `v6-torch`, `monitoring`, and `all`. Optional PyTorch tests are skipped when PyTorch is not installed. Install an extra only when its functionality is needed.
+```python
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
 
-## Declared platforms and verified environments
+from amde import AMDEClassifier
 
-Project metadata declares Python `>=3.10,<3.15` (Python 3.10 through 3.14). The release wheel matrix targets Linux x86_64 and Windows AMD64 across those versions. Rust/PyO3 wheels use the `abi3-py310` tag and are built for Linux manylinux 2_28 x86_64 and Windows AMD64. The combined Python+C99+Rust distributions are not built for macOS; macOS native CI coverage does not make macOS a supported Alpha installation target. The release workflow validates the exact candidate SHA, the C99 extension and shared library, PyO3 loading, combined installations, and package checksums. See [PR #21](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/pull/21) for exact-commit workflow results.
+# 1. Load a local example dataset.
+X, y = load_breast_cancer(return_X_y=True)
 
-## Test and qualification evidence
+# 2. Hold back test data for a final, independent check.
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.25,
+    stratify=y,
+    random_state=42,
+)
 
-The repository's required release checks run against the exact candidate commit and cover the Python matrix, Rust and C99 native paths, notebook smoke, wheel and source distributions, clean combined installations, manifest integrity, and package hashes. The candidate's workflow results are linked from PR #21. Earlier local test totals refer to their recorded source snapshots and are not substitutes for those exact-commit checks. No benchmark result is represented as evidence of superior model quality or speed.
+# 3. Ask AMDE to search within a bounded time budget.
+model = AMDEClassifier(
+    time_budget=15,
+    max_evaluations=12,
+    random_state=42,
+    use_stacking=False,
+    verbose=1,
+)
+model.fit(X_train, y_train)
 
-## Benchmark evidence
+# 4. Predict data that was not used to fit the model.
+predictions = model.predict(X_test)
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("First five predictions:", predictions[:5])
+```
 
-No current V7 candidate performance comparison has been qualified. Historical V6/AMDE benchmark files are tied to their original revisions and protocols. The local digits fixture tests validate fixture structure; they are not V7 candidate performance results. No accuracy superiority, state-of-the-art, or universal speedup is claimed.
+### What the parameters mean
 
-## Known limitations and Alpha stability
+- `time_budget=15`: request a 15-second search budget. Actual wall-clock time can vary with the host, installed models, and system load.
+- `max_evaluations=12`: cap the number of candidate evaluations. A search can stop when its time or evaluation limit is reached.
+- `random_state=42`: use a fixed seed to make the run easier to reproduce.
+- `use_stacking=False`: keep the first example simpler and avoid the additional stacking stage. Stacking can be explored later.
+- `verbose=1`: request a progress summary.
 
-- This is an Alpha research candidate. APIs and runtime behavior may change.
-- Optional PyTorch cases may be skipped when PyTorch is not installed; GPU computation is not qualified by device discovery or CPU-only CI.
-- ACR memory-limit reporting is advisory, not hard enforcement.
-- Native wheel availability depends on platform and build toolchain.
-- The hash-chain ledger is tamper-evident relative to recorded hashes, not externally immutable.
-- No current-candidate comparative benchmark is available.
-- The original V7-F01 through V7-F08 identifiers were not recovered; see the defect ledger and acceptance records for their dispositions.
+The result is a fitted estimator, not a guarantee of a good model. The measured accuracy is specific to this dataset and split; it is not evidence of universal performance.
 
-Do not use V7 Alpha for safety-critical workloads. Review the task's data, model, and runtime requirements before relying on results.
+---
 
-## Roadmap to V7 Final
+## 7. Quickstart: regression
 
-V7 Final work can build on the Alpha foundation through stronger enforceable resource containment, completed GPU execution qualification, broader platform coverage, and pre-registered comparative studies. See `V7_FINAL_ROADMAP.md` for the project's planned research and engineering sequence.
+Use regression when the target is a number rather than a category.
 
-## Contributing and project links
+```python
+from sklearn.datasets import load_diabetes
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-- Repository: https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine
-- Alpha pull request: https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/pull/21
-- Issues: https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues
-- Contributing guide: `CONTRIBUTING.md`
-- V7 installation: `V7_ALPHA_INSTALLATION.md`
-- V6 vs V7 Alpha comparison: `AMDE_V6_VS_V7_FEATURE_COMPARISON.md`
-- V7 architecture: `V7_ALPHA_ARCHITECTURE.md`
-- Known limitations: `V7_ALPHA_KNOWN_LIMITATIONS.md`
-- Acceptance matrix: `V7_ALPHA_ACCEPTANCE_MATRIX.md`
-- Qualification report: `V7_ALPHA_QUALIFICATION_REPORT.md`
+from amde import AMDERegressor
+
+X, y = load_diabetes(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=42
+)
+
+model = AMDERegressor(
+    time_budget=15,
+    max_evaluations=12,
+    random_state=42,
+    use_stacking=False,
+    verbose=1,
+)
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+
+print("MAE:", mean_absolute_error(y_test, predictions))
+print("RMSE:", mean_squared_error(y_test, predictions) ** 0.5)
+print("R²:", r2_score(y_test, predictions))
+```
+
+MAE and RMSE are error measures (lower is generally better); R² is a fit statistic (higher is generally better, but it can be negative on poor predictions). Always compare with a simple baseline and inspect the data split.
+
+---
+
+## 8. Use a CSV file
+
+For a CSV file where the column to predict is named `target`:
+
+```python
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from amde import AMDEClassifier
+
+# Replace the path and target column with your own dataset details.
+df = pd.read_csv("my_dataset.csv")
+X = df.drop(columns=["target"])
+y = df["target"]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, stratify=y, random_state=42
+)
+
+model = AMDEClassifier(time_budget=30, max_evaluations=20, random_state=42)
+model.fit(X_train, y_train)
+print("Test score:", model.score(X_test, y_test))
+```
+
+Use `AMDEClassifier` for a category target and `AMDERegressor` for a numeric target. If the target is not clear, stop and define the prediction task before training. Do not include the answer column in `X`; doing so would leak the answer into the model.
+
+---
+
+## 9. How to read the results
+
+| Output | Meaning | What to check |
+|---|---|---|
+| Predictions | Model outputs for the supplied rows | Are the classes or numeric values plausible for the task? |
+| Accuracy / F1 / balanced accuracy | Classification metrics | Check class imbalance and compare against a simple baseline. |
+| MAE / RMSE / R² | Regression metrics | Compare errors with the scale of the target and a baseline model. |
+| Evaluation count | Number of candidate evaluations performed | Confirm the configured search budget was respected. |
+| Wall-clock time | Time spent by the run | Runtime depends on hardware, data size, model dependencies, and load. |
+| Pareto frontier | Non-dominated candidates on the objectives used by the engine | A larger frontier is not automatically a better predictive model. |
+| Ledger hash / chain status | Evidence that recorded ledger entries are internally consistent with the chain | It is not a remote timestamp or an externally immutable audit service. |
+
+Do not choose a model from one metric alone. Keep a clean final test set, compare with a baseline, and report the dataset, split, seed, budget, software versions, and metrics.
+
+---
+
+## 10. Architecture at a glance
+
+The V7 architecture combines several paths:
+
+1. **Python AutoML layer:** validates inputs, preprocesses tabular features, performs candidate evaluation, and exposes scikit-learn-style estimators.
+2. **AlgIR:** represents eligible optimizer update rules in a typed intermediate representation.
+3. **E-Graph:** applies bounded equivalence rewrites before extracting a candidate under the configured cost model.
+4. **Native execution:** Rust/PyO3 and C99 paths execute eligible native workloads when their corresponding components are available.
+5. **Adaptive Compute Runtime:** reports CPU/device capabilities and routing decisions. Resource and memory fields are not hard process isolation.
+6. **Audit/provenance:** records experiment-related events in a local SQLite/WAL hash-chain ledger.
+
+See [`V7_ALPHA_ARCHITECTURE.md`](V7_ALPHA_ARCHITECTURE.md) and the source tree for implementation detail.
+
+---
+
+## 11. Known limitations and scientific integrity
+
+These limitations are part of the Alpha status and must not be hidden:
+
+- **No V7 superiority benchmark:** current evidence does not establish that V7 is faster or more accurate than V6 or competing AutoML tools.
+- **OOD learning-rate selection issue:** source review identified an evaluation-path issue in which the OOD evaluation can select the best learning rate using the OOD tasks themselves instead of freezing the value selected on validation. Therefore, OOD scores from the affected path must be treated as exploratory and must not be presented as an unbiased generalization estimate until corrected and re-evaluated in V7.1.
+- **Holdout is not a sandbox:** the sealed holdout mechanism is an in-process workflow guard. It does not isolate untrusted code running in the same process.
+- **Resource limits:** ACR's `memory_limit_mb` is advisory metadata, not an enforced operating-system memory cap.
+- **GPU:** optional device discovery is experimental. Device enumeration does not prove a GPU computation completed correctly. CUDA is not required by the V7 native core.
+- **Platform coverage:** official Alpha wheel assets target Windows AMD64 and Linux x86_64, CPython 3.10–3.14. There is no official combined macOS Alpha wheel.
+- **Windows LightGBM/OpenMP:** an unsafe runtime import order can cause the LightGBM candidate path to fail closed. If this occurs, restart the Python process and import AMDE before other libraries that load the conflicting OpenMP runtime; report the exact error and environment.
+- **Alpha API:** public interfaces and implementation details can change before V7.1 Stable.
+
+Do not treat a proposed roadmap feature, a passing unit test, or a device detection result as proof of scientific novelty, production readiness, GPU execution, or universal compatibility.
+
+---
+
+## 12. Roadmap
+
+| Milestone | Primary goal | Status |
+|---|---|---|
+| V7.0 Alpha Infinity | Publish the architectural baseline and invite evaluation | Public Alpha (`7.0.0a1`) |
+| **V7.1 Stable** | Fix confirmed defects, repair scientific evaluation, integrate subsystems, simplify installation and onboarding, broaden verified platform support | Planned next release |
+| V7.5 | Expand AutoML/discovery capabilities after the stable foundation is qualified | Future plan |
+| V8 | Develop a more adaptive computational runtime and hardware-aware execution architecture | Research direction |
+| V9 | Explore autonomous computational discovery and synthesis under rigorous validation | Research direction |
+| SECS | Longer-term Self-Evolving Computational Substrate vision beyond current AutoML scope | Long-term research vision |
+
+V7.1 is not intended to be another public Alpha. The target is `7.1.0 Stable`, preceded by internal release candidates if needed. Stable does not mean bug-free; it means that defined release gates, compatibility promises, and documented limitations have been tested and met.
+
+---
+
+## 13. Contributing and reporting issues
+
+Useful issue reports include:
+
+- AMDE version and source (wheel, source install, or repository commit).
+- Operating system, CPU architecture, Python version, and whether the Rust native wheel is installed.
+- A minimal reproducible example, the exact command, and the full error message.
+- A note about whether the issue occurs with the Python fallback or native runtime.
+
+Do not upload private datasets, personal information, access tokens, passwords, or other secrets in public issues.
+
+## License
+
+AMDE is distributed under the MIT License. See [MIT License](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/LICENSE).
