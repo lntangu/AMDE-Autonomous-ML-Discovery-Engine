@@ -333,6 +333,10 @@ Do not treat a proposed roadmap feature, a passing unit test, or a device detect
 
 V7.1 is not intended to be another public Alpha. The target is `7.1.0 Stable`, preceded by internal release candidates if needed. Stable does not mean bug-free; it means that defined release gates, compatibility promises, and documented limitations have been tested and met.
 
+### Why SECS?
+
+AMDE V7 still operates within defined candidate representations, operators, objectives, and evaluation budgets. These boundaries make experimentation tractable, but they also constrain the space of methods the system can discover. SECS is a long-term research direction exploring whether a computational substrate can discover, transform, and verify computational methods beyond selecting or optimizing within predefined candidates. This is a research hypothesis—not an implemented V7 capability or a proven replacement for AutoML.
+
 ---
 
 ## 13. Contributing and reporting issues
