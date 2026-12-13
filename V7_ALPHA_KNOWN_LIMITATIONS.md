@@ -1,38 +1,89 @@
-# AMDE V7 Alpha Known Limitations
+# AMDE V7 Alpha Infinity — Known Limitations
 
-Status: **open qualification record**<br>
-Version target: `7.0.0a1`
+**Current public status:** Alpha / pre-release `7.0.0a1`  
+**Published:** 2026-12-12  
+**Merged source commit:** `9340a38d588914171a86f7b437abdaae40192453`  
+**Purpose:** A current user-facing limitations register. Historical pre-release gate records remain preserved in [the qualification report](V7_ALPHA_QUALIFICATION_REPORT.md) and [acceptance matrix](V7_ALPHA_ACCEPTANCE_MATRIX.md).
 
-## Release blockers
+V7 Alpha is publicly released, but it is not a Stable release. The pre-release NO-GO decisions recorded on 2026-12-11 describe earlier candidates before the final exact-candidate checks, merge, and publication on 2026-12-12. Their historical findings have not been deleted.
 
-- The original definitions of findings `V7-F01` through `V7-F08` were not recovered from the available branch history or reports. Their risk and disposition cannot be established by guessing.
-- CI on the final pushed candidate SHA and the Linux/Windows CPython 3.10–3.14 package matrix are required. A local Windows/Python run does not establish that matrix. The Rust-only CI workflow includes macOS jobs, but V7 Alpha does not build or publish the combined Python+C99+Rust distribution for macOS; macOS is not a supported Alpha installation target.
-- Clean-environment installation and verification of both the Python wheel and source distribution must pass before Alpha can qualify.
-- Live PyPI API checks show `amde-automl` at 6.0.0 and `amde-v7-native` absent (HTTP 404). Register the native project and configure both OIDC Trusted Publishers before publishing. Production Pages currently serves V6.0.0; the repository has no V7 Preview deployment workflow, and production must remain unchanged until Preview is verified and explicitly approved.
-- The acceptance matrix has hard gates; a numeric score cannot override an unresolved P1 or a failed hard gate.
+## 1. Scientific and evaluation limitations
 
-## Runtime and native execution
+### OOD learning-rate selection
 
-- **Windows LightGBM/OpenMP order:** import AMDE before scikit-learn loads its bundled `vcomp140.dll` if LightGBM candidate evaluation is needed. If that DLL is already visible when AMDE first checks the process, the LightGBM path is rejected with an `EvaluationError` rather than entering an unverified native call. Restart the process and import AMDE first. This guard was exercised on local Windows Python 3.14; the declared cross-platform CI matrix remains unqualified for the current candidate.
-- `AcrDecision.memory_limit_mb` is advisory. ACR does not monitor or enforce a process memory cap.
-- The Rust/PyO3 extension is built and distributed separately from `amde-automl`. The Python fallback remains available but has different performance characteristics.
-- The C99 CPython buffer extension and ABI-independent C99 core depend on a suitable local compiler. Their availability is build-dependent.
-- The optional `wgpu` GPU route is device- and driver-dependent. CUDA is not used. GPU support is not a universal performance or compatibility claim.
-- AlgIR currently models optimizer state and 1D vector workloads. It does not establish general N-dimensional tensor semantics, spatial operators, or arbitrary WGSL shader compilation.
+A source-level review after Alpha publication identified a methodological issue in the OOD evaluation path: the evaluator can select the best learning rate by evaluating the OOD task suite itself, rather than freezing the learning rate selected on validation before opening OOD evaluation.
 
-## ML and compatibility
+Selecting a hyperparameter using the same OOD tasks used for reporting can bias the reported OOD score upward. Therefore:
 
-- Metadata declares scikit-learn `>=1.3`; the local qualification environment uses scikit-learn 1.9.1. The declared dependency interval has not been tested as a full compatibility matrix.
-- Classification, regression, preprocessing, serialization, and holdout behavior need clean-wheel and supported-version checks in addition to focused source-tree regressions.
-- Optional model families and benchmark dependencies can alter installed behavior; only the tested extras and exact versions in the qualification report have evidence.
+- OOD results produced by the affected path must be treated as exploratory.
+- They must not be presented as unbiased evidence of generalization to unseen tasks.
+- V7.1 must freeze the validation-selected learning rate before OOD evaluation.
+- The rule must be enforced and tested in both Python and Rust implementations.
+- Affected experiments must be rerun under a documented protocol.
 
-## Evidence and science
+This is a specific issue in the OOD evaluation path. It does not mean every AMDE model fit or every historical result is automatically invalid.
 
-- The Adult notebook is a single-seed demonstration, not comparative benchmark evidence. No superiority or universal speed claim is supported.
-- Existing historical benchmark reports describe earlier commits and protocols; they do not prove the current candidate's behavior.
-- Provenance and manifest code has targeted evidence, but installed-wheel, non-Git archive, interrupted-run, and repeated full-suite immutability modes require broader verification.
-- The full `V6-F01`–`V6-F12` dispositions are recorded in the defect ledger with remaining open checks. They are not all closed merely because selected regression tests pass.
+### No demonstrated performance or accuracy superiority
 
-## User impact
+- No qualified current V7-vs-V6 benchmark establishes a speed advantage.
+- No qualified current V7 experiment establishes higher predictive accuracy than V6 or another AutoML tool.
+- Rust, SIMD, and a native wheel are implementation facts, not proof of a performance benefit.
+- Historical V6 measurements remain tied to their original source revisions and protocols; they must not be relabelled as V7 results.
 
-Until every gate in [V7_ALPHA_ACCEPTANCE_MATRIX.md](V7_ALPHA_ACCEPTANCE_MATRIX.md) passes, install this version only for evaluation and do not treat it as a qualified Alpha release.
+## 2. Runtime, resource, and native limitations
+
+- **ACR memory budget:** `memory_limit_mb` is advisory metadata. ACR does not enforce an operating-system process memory cap.
+- **GPU:** Optional `wgpu` device discovery is experimental. A listed device does not prove that a GPU workload completed correctly. The V7 native core does not require CUDA.
+- **Rust/PyO3:** `amde-v7-native` is distributed separately from `amde-automl`. Use matching release versions. If the extension is absent, supported operations may use Python fallback paths with different performance characteristics.
+- **C99:** C99 extension/shared-library availability depends on the published wheel or the local build toolchain. Ordinary users should prefer the matching prebuilt release wheel.
+- **Holdout boundary:** The sealed holdout mechanism is an in-process workflow guard, not an OS sandbox and not protection against hostile code running in the same Python process.
+- **N-dimensional scope:** The current optimizer IR/native task coverage does not establish general-purpose N-dimensional tensor semantics, arbitrary spatial operators, or arbitrary WGSL shader compilation.
+
+## 3. Platform and dependency limitations
+
+The official Alpha artifacts target:
+
+| Component | Published target |
+|---|---|
+| Main Python wheel | Windows AMD64 and Linux x86_64 |
+| Python versions | CPython 3.10–3.14 |
+| Rust/PyO3 wheel | Separate Windows AMD64 and Linux x86_64 `abi3` wheels |
+| macOS combined distribution | Not published in this Alpha |
+
+Do not install a wheel built for another operating system or CPU architecture. macOS and ARM64 compatibility are V7.1 targets, not current Alpha promises.
+
+Additional boundaries:
+
+- Project metadata declares scikit-learn `>=1.3`; the complete dependency interval has not been qualified as a full compatibility matrix.
+- Optional model families and optional extras can change which candidate families are available.
+- The native runtime and optional GPU route are dependent on compatible platform artifacts, CPU features, drivers, and runtime libraries.
+- “Supports every device” is not a supported claim. Use the published and tested matrix only.
+
+### Windows LightGBM/OpenMP import order
+
+On Windows, an unsafe OpenMP runtime import order can cause the LightGBM candidate-evaluation path to fail closed with an `EvaluationError`. When LightGBM evaluation is required, start a fresh Python process and import AMDE before importing components that load the conflicting scikit-learn/OpenMP runtime. The behavior and workaround should be requalified on the actual Python/dependency combination being used.
+
+## 4. Alpha release boundary
+
+- Public APIs and implementation details may change before V7.1 Stable.
+- The GitHub release is a pre-release; it must not be represented as a production-certified Stable release.
+- The release qualification workflows establish the specific checks recorded in PR #21. They do not prove every possible dataset, device, driver, model family, or external deployment is safe.
+- Do not use this Alpha version for safety-critical decisions without a separate, appropriate validation process.
+
+## 5. Historical pre-release findings
+
+The original pre-publication acceptance and qualification reports are preserved as dated evidence. Their 2026-12-11 NO-GO status refers to an earlier candidate and the outstanding gates at that time. The post-release addendum records the subsequent merge, exact-candidate checks, packaging, and publication on 2026-12-12.
+
+The unresolved or unrecovered identifiers `V7-F01` through `V7-F08` remain unknown unless supported by a separately recovered source record. They must not be assigned guessed descriptions or dispositions.
+
+## 6. V7.1 remediation priorities
+
+1. Correct OOD hyperparameter selection and rerun affected experiments.
+2. Fix all independently confirmed critical and major defects without treating unverified hypotheses as confirmed bugs.
+3. Simplify installation and separate core dependencies from optional model/native extras where technically safe.
+4. Provide a beginner-first CSV/DataFrame workflow, clear progress and result summaries, useful diagnostics, and actionable errors.
+5. Qualify Windows, Linux, and macOS and x86_64/ARM64 only where CI and clean-install tests pass.
+6. Keep CPU as a reliable default; make native acceleration optional and observable; only advertise GPU execution after end-to-end qualification.
+7. Publish reproducible compatibility, serialization, benchmark, and known-limitation evidence.
+
+See [V7.1 Stable Product Requirements](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md).

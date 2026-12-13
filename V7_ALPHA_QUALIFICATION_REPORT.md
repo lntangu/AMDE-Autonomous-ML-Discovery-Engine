@@ -1,5 +1,8 @@
 # AMDE V7 Alpha Qualification Report
 
+> **Historical snapshot (2026-12-11).** This document records the pre-publication candidate state. Its original NO-GO verdict and interim score are preserved as historical evidence; see the post-release reconciliation at the end for the 2026-12-12 merge and Alpha publication. This does not mean V7 is Stable or that all research limitations are resolved.
+
+
 Updated: 2026-12-11
 Verdict: **V7_ALPHA_NOT_QUALIFIED**
 Target: 7.0.0a1
@@ -113,3 +116,18 @@ The release verdict remains **V7_ALPHA_NOT_QUALIFIED**.
 ## Focused follow-up after the recorded full run
 
 The older 577-pass native-backed run predates the provenance, manifest, and LightGBM follow-up edits and is superseded by the corrected current-source full run above. The latest run remains dirty-worktree evidence, not exact-candidate CI. The focused Windows results are: LightGBM import-order module **3 passed**; affected LightGBM/ML modules **26 passed**; manifest module **6 passed**; manifest verifier **1,227/1,227**. The LightGBM guard fails closed with `EvaluationError` when the sklearn bundled OpenMP DLL is present before AMDE can verify the order. The invalid temporary-runner attempt and corrected full-run logs are stored outside the repository with hashes recorded above; they are local evidence, not immutable release artifacts. Exact-candidate CI, cross-platform CI, clean final artifacts, and execution of the release workflow remain open.
+
+
+## Post-release reconciliation — 2026-12-12
+
+This section records the final publication state and supersedes only the pre-release *NO-GO* decision above. The earlier candidate failures and interim score remain valid historical records for 2026-12-11; they are not a current statement that no Alpha was released.
+
+- PR [#21](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/pull/21) was merged on 2026-12-12.
+- Merged release-branch commit: `9340a38d588914171a86f7b437abdaae40192453`.
+- Final feature candidate recorded in PR #21: `bea5b9bfbdfae9ad20d2f90ac4275990f5c7c535`.
+- Exact-candidate AMDE CI passed on push and pull-request runs: [48928507626](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48928507626) and [48928512240](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48928512240), each reported as 12/12 passed in the merged PR record.
+- Exact-candidate Rust and CUDA-free ACR CI passed on push and pull-request runs: [48928507666](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48928507666) and [48928512175](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/48928512175), each reported as 16/16 passed in the merged PR record.
+- The Alpha release packaging workflow completed with 19 passed and 3 tag-gated jobs skipped. The release record documents clean combined Python/native wheel and source-distribution installation checks and checksum verification.
+- GitHub pre-release tag `v7.0.0a1` was published on 2026-12-12: <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.0.0a1>.
+
+This reconciliation confirms that the Alpha publication gates recorded in PR #21 were completed. It does **not** make V7 Stable, establish V7-vs-V6 superiority, or close later-discovered scientific limitations such as the OOD learning-rate selection issue documented in the public release notes and V7.1 remediation requirements.

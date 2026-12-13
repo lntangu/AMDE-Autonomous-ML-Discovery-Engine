@@ -1,76 +1,99 @@
-# AMDE V7 Alpha Installation and Build Guide
+# AMDE V7 Alpha Infinity — Installation Guide
 
-Status: candidate instructions; no V7 Alpha artifact is published.
-Package version: 7.0.0a1
-Python metadata range: >=3.10,<3.15
+**Package release:** `7.0.0a1`  
+**Channel:** Alpha / pre-release  
+**Recommended source:** official GitHub Release assets
 
-## Install from the source checkout
+## 1. Choose the correct files
 
-The name amde-automl on package indexes may currently resolve to V6. Until an Alpha release is published, use the V7 branch checkout:
+Open <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.0.0a1> and download:
 
-~~~powershell
-git clone --branch research/amde-v7-rust-native-acr https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git
-cd AMDE-Autonomous-ML-Discovery-Engine
-python -m pip install .
-~~~
+- one main `amde_automl-7.0.0a1-...whl` wheel matching Python version and operating system;
+- optionally, one `amde_v7_native-7.0.0a1-...whl` wheel matching Windows/Linux if you want the separately distributed Rust/PyO3 runtime;
+- `AMDE_V7_ALPHA_DISTRIBUTION_SHA256.txt` for checksum verification.
 
-A compatible C compiler builds the C99 extension and portable shared library when available. If the native build is unavailable, the Python fallback remains usable.
+The main wheel assets target Windows AMD64 and Linux x86_64 with CPython 3.10–3.14. The native wheel is separately packaged and uses the `abi3` tag. There is no combined macOS Alpha wheel in this release.
 
-## Build and install Rust/PyO3
+## 2. Windows PowerShell example
 
-Install Rust stable and maturin, then run from the repository root:
+For CPython 3.14 on Windows AMD64:
 
-~~~powershell
-python -m pip install maturin
-maturin build --release -m rust/crates/amde_py/Cargo.toml -i python -o dist_v7
-python -m pip install --no-deps dist_v7/amde_v7_native-7.0.0a1-*.whl
-~~~
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install .\amde_automl-7.0.0a1-cp314-cp314-win_amd64.whl
+```
 
-The Rust binding is a separate amde-v7-native distribution using abi3-py310. Build it from the same source revision as the Python package. If it is absent, amde.v7.native reports Rust unavailable and uses the Python fallback.
+Optional Rust runtime:
 
-## Verify an installation
+```powershell
+python -m pip install .\amde_v7_native-7.0.0a1-cp310-abi3-win_amd64.whl
+```
 
-~~~powershell
-python -c "import amde, importlib.metadata as m; print(m.version('amde-automl'), amde.__file__)"
+If PowerShell activation is blocked, do not change machine-wide execution policy merely to install AMDE. Call the virtual-environment interpreter directly:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install .\amde_automl-7.0.0a1-cp314-cp314-win_amd64.whl
+```
+
+## 3. Linux x86_64 example
+
+For CPython 3.14 on a compatible manylinux_2_28 x86_64 Linux environment:
+
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install ./amde_automl-7.0.0a1-cp314-cp314-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+```
+
+Optional Rust runtime:
+
+```bash
+python -m pip install ./amde_v7_native-7.0.0a1-cp310-abi3-manylinux_2_28_x86_64.whl
+```
+
+Use the exact filenames downloaded from the release page. The examples above are for CPython 3.14 and x86_64 only.
+
+## 4. Verify installation
+
+```bash
+python -c "import amde; print('AMDE version:', amde.__version__)"
+python -c "from amde import AMDEClassifier, AMDERegressor; print('Estimator API: OK')"
+python -m pip check
+```
+
+If the Rust native package is installed, run:
+
+```bash
 amde-v7 --version
-amde-v7 --help
 amde-v7 info --json
 amde-v7 devices --json
-amde-v7 dispatch --dim 64 --steps 80 --json
-amde --version
-amde --help
-amde doctor --json
-python -m pip check
-~~~
+```
 
-For native qualification, inspect the imported module paths and confirm native_rust is true in info --json. cuda_used should remain false. A compiled wgpu feature may enumerate Vulkan or DirectX devices; enumeration is not proof of GPU execution. ACR memory_limit_mb is advisory, not a hard process limit.
+`native_rust: true` indicates that the native module loaded. A device listed in diagnostics is only discovered; it is not proof that GPU execution has been completed or qualified. `cuda_used` should remain false for the CUDA-free V7 native runtime.
 
-For dependency-isolated verification, use an environment whose pyvenv.cfg says include-system-site-packages = false. Install dependencies declared for the test scope; install the Rust wheel separately. Verify imports resolve only from that environment, run CLI/API checks, and run pip check. Do not import from the source checkout during installed-package tests.
+## 5. Native wheel is optional for beginner AutoML examples
 
-## Build Python wheel and source distribution
+The basic `AMDEClassifier` and `AMDERegressor` API is provided by the main Python distribution. The Rust native package is a separate release artifact for the V7 native runtime. For a first tabular fit/predict walkthrough, install the main wheel first. Add the Rust wheel only when the feature you are testing needs it.
 
-~~~powershell
-python -m pip install build twine
-python -m build --outdir dist
-python -m twine check --strict dist/*
-~~~
+## 6. Package-index note
 
-The sdist installs its declared build requirements in an isolated build environment. A suitable compiler is needed to produce the C99 components. Install wheel and sdist into separate clean environments.
+The V7 Alpha GitHub Release assets are the source of truth for the exact wheels in this pre-release. The public PyPI project page for `amde-automl` may still show the earlier `5.0.0` listing; do not assume `pip install amde-automl==7.0.0a1` is available until that exact version is visible on the package index.
 
-## Latest local package evidence
+## 7. Source build (contributors only)
 
-A temporary snapshot of 220 tracked package source/configuration files was copied after the README rewrite. It included current staged/unstaged tracked contents. The repository remained dirty and uncommitted, so these are working-tree artifacts, not final-candidate release artifacts.
+A source build is not the recommended beginner route. It may require a compatible C toolchain and, for the Rust distribution, Rust stable/Cargo and maturin. Build the Python and Rust packages from the same reviewed source revision and run the clean-install and parity tests before relying on the result.
 
-| Artifact | Size | SHA-256 | Local result |
-|---|---:|---|---|
-| amde_automl-7.0.0a1-cp314-cp314-win_amd64.whl | 661,207 bytes | 46179dfd3d0a04e6c5dcb7bfbdbd8ccec27a7ba8cb632e5a5c054e301a27e022 | Build and Twine strict pass; isolated install and pip check pass; version, API, CLI, Rust/PyO3, C99 extension and ctypes DLL fallback smoke pass. |
-| amde_automl-7.0.0a1.tar.gz | 575,221 bytes | 651779ce1766396ccd4e26e6d0e899d23e0a273cd7cc56791bfc23125b395922 | Build isolation, Twine strict, isolated sdist install, pip check, API, CLI, Rust/PyO3, C99 extension and ctypes DLL fallback smoke pass. |
-| amde_v7_native-7.0.0a1-cp310-abi3-win_amd64.whl | 2,378,813 bytes | ce35d0398459ba45df2c24c5d94c1cefed4f169a87245b611256fbacca3d2cd0 | Separate Rust/PyO3 wheel loaded with both Python distributions on local Windows x64. |
+## 8. Alpha support boundary
 
-The latest corrected full native-backed suite on the current source overlay reported 581 passed, 17 optional PyTorch skips, 0 failed, 2 warnings, and 66 subtests on Windows CPython 3.14.7. All 198 Python source files matched the worktree and Rust/PyO3 and C99 loaded. This was not an installed-wheel qualification or exact-commit run. The wheel and sdist listed above are historical dirty-snapshot artifacts: both contain 197 Python files and omit the current `src/amde/_native_runtime.py`; rebuild them from the reviewed candidate before release. Their previous Twine, install, CLI, and native-load checks do not qualify the current source.
+- Supported release artifacts: Windows AMD64 and Linux x86_64, CPython 3.10–3.14.
+- Separate Rust native wheels: Windows AMD64 and Linux x86_64.
+- No combined macOS Alpha wheel.
+- No universal GPU claim; optional device discovery is experimental.
+- CPU execution does not require CUDA.
+- `memory_limit_mb` is advisory, not a hard OS-enforced limit.
+- OOD scores from the affected learning-rate selection path are exploratory until the V7.1 methodology correction is completed.
 
-Logs are in evidence/handoff_logs. The temporary venv Scripts/python.exe launchers were absent during final smoke. Their configurations disabled system site packages. The checks used the base interpreter with -S and only the corresponding isolated site-packages added to sys.path; global site-packages were not available. Earlier full unit tests ran before the launcher disappeared.
-
-## Platform status
-
-The intended Alpha package matrix is Ubuntu/Linux x86_64 and Windows AMD64 on Python 3.10 through 3.14. The separate Rust CI also runs macOS jobs, but the combined Python+C99+Rust distribution is not built for macOS; macOS is not a supported Alpha installation target. Local packaging and tests cover Windows x64/Python 3.14.7 only. The exact candidate has not passed the required Linux/Windows and Python-version matrix. No Alpha package has been published to PyPI.
+See [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md) for the beginner tutorial and [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md) for the next release requirements.
