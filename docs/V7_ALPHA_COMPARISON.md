@@ -90,10 +90,12 @@ There is no combined Python+C99+Rust macOS Alpha wheel in this release. A future
 
 ## 7. Roadmap interpretation
 
-- **V7.1 Stable:** correctness, OOD methodology, integration, packaging, first-run UX, and broad verified platform support.
-- **V7.5:** additional AutoML and discovery capabilities, only after the V7.1 foundation meets its gates.
-- **V8:** adaptive compute/runtime architecture research.
-- **V9:** autonomous computational discovery research.
-- **SECS:** long-term research direction beyond the current scope of tabular AutoML.
+The roadmap below is a forward-looking plan, not a statement that these features are implemented in V7 Alpha.
 
-The V7.1 stability and usability requirements are maintained in [`V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
+- **V7.1 Stable:** correctness, OOD methodology, integration, packaging, first-run UX, and broad verified platform support. Do not delay these release gates with agent or LLM work.
+- **V7.5:** additional AutoML/discovery capabilities and an optional, provider-neutral AMDE Agent Bridge. Hermes Agent may be used as a reference orchestrator, but it must not be a hard dependency. AIM may be prototyped and benchmarked for feasibility; it is not required at runtime.
+- **V8:** continue adaptive compute/runtime architecture research and, if V7.5 feasibility gates demonstrate measurable value, introduce the AMDE Intelligence Model (AIM) as an official optional, AMDE-specialized language-model subsystem. Model size, base architecture, training method and quantization level must be chosen through held-out task benchmarks, not fixed in advance.
+- **V9:** investigate verified autonomous computational research, including multi-agent workflows and model-assisted proposal/refinement under strict evidence, budget and human-approval boundaries.
+- **SECS:** long-term research hypothesis; it is not implemented by adding an agent or an LLM and is not a proven replacement for AutoML.
+
+The V7.1 stability and usability requirements are maintained in [`V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](V7_1_STABLE_PRODUCT_REQUIREMENTS.md). The canonical system-level architecture and roadmap is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
