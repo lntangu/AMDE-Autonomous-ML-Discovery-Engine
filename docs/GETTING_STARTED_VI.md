@@ -1,8 +1,8 @@
-# Bắt đầu với AMDE V7 Alpha Infinity — Hướng dẫn cho người mới
+# Bắt đầu với AMDE V7.1 Stable (`7.1.0`) — Hướng dẫn cho người mới
 
-Tài liệu này giải thích AMDE làm gì, khi nào nên dùng, cách cài bản Alpha và cách chạy ví dụ đầu tiên. Không cần biết Rust, C++, CUDA hay thuật toán tối ưu hóa để thử chức năng AutoML cơ bản.
+Tài liệu này giải thích AMDE làm gì, khi nào nên dùng, cách cài đặt AMDE V7.1 Stable (`7.1.0`) và cách chạy ví dụ đầu tiên. Không cần biết Rust, C++, CUDA hay thuật toán tối ưu hóa để chạy AutoML trên dữ liệu dạng bảng.
 
-> **Trạng thái:** V7 Alpha Infinity `7.0.0a1`. Đây là bản thử nghiệm công khai, chưa phải Stable. Không dùng cho quyết định an toàn trọng yếu hoặc dữ liệu mà sai sót có thể gây hậu quả nghiêm trọng.
+> **Trạng thái:** V7.1 Stable (`7.1.0`), bản phát hành ổn định kế tiếp sau V7.0 Alpha (`7.0.0a1`) và V6 Stable (`6.0.0`). Luôn giữ tập dữ liệu kiểm tra độc lập và không tự động dùng đầu ra mô hình cho quyết định an toàn trọng yếu mà thiếu kiểm định domain.
 
 ## 1. AMDE dùng để làm gì?
 
@@ -23,65 +23,44 @@ Ví dụ: mày có dữ liệu về các căn nhà, trong đó các cột là di
 
 ## 2. Cần chuẩn bị gì?
 
-- Máy Windows 10/11 hoặc Linux x86_64 đối với wheel Alpha chính thức.
-- CPython từ 3.10 đến 3.14, đúng với wheel đã tải.
-- Kết nối Internet để tải gói và các thư viện phụ thuộc trong lần cài đặt đầu tiên.
-- Không cần GPU. Không cần CUDA cho đường chạy native V7 cốt lõi.
+- Windows 10/11 (AMD64) hoặc Linux x86_64 đối với các wheel nhị phân chính thức (`amde-automl==7.1.0` và `amde-v7-native==7.1.0`).
+- CPython từ `3.10` đến `3.14`.
+- Kết nối Internet để cài gói và các thư viện phụ thuộc trong lần cài đặt đầu tiên.
+- Không cần GPU. Không cần CUDA cho đường chạy CPU hoặc native Rust/C99 cốt lõi.
 
-**Giới hạn nền tảng Alpha:** bộ wheel kết hợp hiện được phát hành cho Windows AMD64 và Linux x86_64. Chưa có wheel kết hợp chính thức cho macOS. V7.1 sẽ phải mở rộng ma trận thiết bị sau khi có CI và cài đặt sạch chứng minh được.
+**Ghi chú nền tảng:** Bộ wheel nhị phân kết hợp chính thức tập trung cho Windows AMD64 và Linux x86_64. Đường chạy pure-Python và Rust trên `macos-latest` được kiểm tra qua CI (`v7-rust-acr.yml`), nhưng chưa phát hành bộ wheel kết hợp macOS chính thức.
 
-## 3. Tải và cài V7 Alpha
+## 3. Cài đặt AMDE V7.1 Stable (`7.1.0`)
 
-Mở trang phát hành:
-
-<https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.0.0a1>
-
-Trong phần Assets, chọn:
-
-1. Một file `amde_automl-7.0.0a1-...whl` khớp hệ điều hành và phiên bản Python của mày. Đây là gói chính.
-2. File `amde_v7_native-7.0.0a1-...whl` tương ứng với Windows hoặc Linux nếu muốn cài thêm Rust/PyO3 runtime. Gói này là tùy chọn cho ví dụ classifier/regressor cơ bản.
-3. File `AMDE_V7_ALPHA_DISTRIBUTION_SHA256.txt` để đối chiếu checksum nếu cần kiểm tra file tải về.
-
-### Windows PowerShell — ví dụ Python 3.14
-
-Đầu tiên tạo môi trường riêng:
+### Cài đặt chuẩn bằng `pip`
 
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
+python -m pip install amde-automl==7.1.0
 ```
 
-Sau khi tải wheel phù hợp vào thư mục hiện tại:
+Nếu muốn kích hoạt thêm Rust/PyO3 native runtime (tùy chọn, hoàn toàn không cần CUDA):
 
 ```powershell
-python -m pip install .\amde_automl-7.0.0a1-cp314-cp314-win_amd64.whl
+python -m pip install amde-v7-native==7.1.0
 ```
 
-Cài Rust native nếu đã tải file tương ứng:
-
-```powershell
-python -m pip install .\amde_v7_native-7.0.0a1-cp310-abi3-win_amd64.whl
-```
-
-> Nếu PowerShell không cho kích hoạt môi trường, không cần thay đổi chính sách bảo mật của máy. Hãy gọi Python trong môi trường trực tiếp: `.\.venv\Scripts\python.exe -m pip install <đường-dẫn-wheel>`.
-
-### Linux x86_64 — ví dụ Python 3.14
+Trên Linux / macOS:
 
 ```bash
 python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install ./amde_automl-7.0.0a1-cp314-cp314-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+python -m pip install amde-automl==7.1.0
+# Tùy chọn cài Rust native (Linux x86_64 wheel):
+python -m pip install amde-v7-native==7.1.0
 ```
 
-Cài native runtime nếu muốn:
+Hoặc tải các file wheel chính thức kèm `SHA256` từ trang Releases trên GitHub: <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases>. Nếu cài bằng file wheel tải trực tiếp, hãy chọn đúng phiên bản `7.1.0`, đúng Python và đúng hệ điều hành (không cài wheel Windows trên Linux hoặc ngược lại).
 
-```bash
-python -m pip install ./amde_v7_native-7.0.0a1-cp310-abi3-manylinux_2_28_x86_64.whl
-```
-
-Tên file trên chỉ là ví dụ cho Python 3.14/Linux x86_64. Hãy dùng đúng file có trong release cho phiên bản Python và nền tảng của mày. Không cài wheel Windows trên Linux hoặc ngược lại.
+> Nếu PowerShell không cho kích hoạt môi trường, không cần thay đổi chính sách bảo mật của máy. Hãy gọi Python trong môi trường trực tiếp: `.\.venv\Scripts\python.exe -m pip install amde-automl==7.1.0`.
 
 ### Kiểm tra cài đặt
 
@@ -91,11 +70,7 @@ python -c "from amde import AMDEClassifier, AMDERegressor; print('API import: OK
 python -m pip check
 ```
 
-Nếu lệnh đầu in ra `7.0.0a1` và lệnh thứ hai báo `API import: OK`, hai estimator cơ bản đã được import thành công.
-
-### Vì sao không hướng dẫn `pip install amde-automl==7.0.0a1`?
-
-Trang PyPI được kiểm tra trong quá trình viết tài liệu vẫn hiển thị bản chính `5.0.0`, trong khi V7 Alpha có wheel đính kèm trên GitHub Release. Vì vậy hướng dẫn này dùng file wheel tải từ GitHub, không giả định rằng phiên bản Alpha đã đồng bộ lên PyPI.
+Nếu lệnh đầu in ra `7.1.0` và lệnh thứ hai báo `API import: OK`, hai estimator cơ bản đã được import thành công. Khi chưa cài `amde-v7-native`, `amde-automl` tự động dùng pure-Python fallback cho các ví dụ cơ bản.
 
 ## 4. Chạy ví dụ phân loại đầu tiên
 
@@ -239,24 +214,19 @@ Chỉ chạy discovery khi đã hiểu ngân sách đánh giá, seed, protocol v
 
 ## 10. Những giới hạn cần biết
 
-1. **Alpha chưa phải Stable:** API có thể thay đổi và còn lỗi chưa phát hiện.
-2. **Chưa chứng minh ưu thế so với V6:** không có benchmark V7-vs-V6 đủ điều kiện để khẳng định nhanh hoặc chính xác hơn.
-3. **OOD evaluation:** source review đã phát hiện đường đánh giá OOD có thể chọn learning rate từ chính các task OOD thay vì cố định giá trị chọn trên validation. Các điểm OOD từ đường này chỉ nên xem là kết quả thăm dò, không phải ước lượng tổng quát hóa không thiên lệch. V7.1 phải sửa và đánh giá lại.
-4. **Sealed holdout không phải sandbox:** đây là chốt quy trình trong cùng tiến trình Python, không cô lập mã độc hoặc mã không đáng tin.
-5. **Memory limit chỉ mang tính thông tin:** ACR chưa áp đặt giới hạn RAM cứng ở cấp hệ điều hành.
-6. **GPU chưa được qualification:** có thể phát hiện thiết bị trong một số cấu hình, nhưng chưa có bằng chứng đủ để tuyên bố GPU execution đã được kiểm chứng.
-7. **Windows + LightGBM/OpenMP:** trong một số môi trường, thứ tự nạp runtime có thể khiến LightGBM bị từ chối an toàn. Khi gặp lỗi, khởi động tiến trình Python mới và import AMDE trước thư viện nạp OpenMP xung đột; gửi lỗi cụ thể lên GitHub Issues.
-8. **Nền tảng Alpha có giới hạn:** wheel chính thức hiện tại là Windows AMD64 và Linux x86_64, Python 3.10–3.14; chưa có wheel kết hợp cho macOS.
+1. **Không tuyên bố vượt trội tổng quát so với V6 hay công cụ khác:** Các kết quả chỉ có giá trị trong phạm vi tập dữ liệu, seed, ngân sách và protocol cụ thể đã công bố.
+2. **Đánh giá OOD chuẩn hóa ở V7.1:** Lỗi rò rỉ learning rate trên OOD ở bản 7.0 Alpha (`omega_confirmatory_v1.json`) đã được khắc phục trong V7.1 bằng cách khóa `fixed_lr` từ validation cho mọi ứng viên và human baseline (`omega_confirmatory_v2_frozen_lr.json`). Kết quả Arena v1.0.0 (`legacy_arena_v1_grid_sweep`) được giữ làm dữ liệu lịch sử, không dùng làm bằng chứng confirmatory OOD khóa validation.
+3. **Sealed holdout không phải sandbox:** Đây là cơ chế kiểm soát quy trình trong cùng tiến trình Python, không cô lập mã độc hoặc mã không đáng tin.
+4. **Memory limit chỉ mang tính thông tin:** ACR chưa áp đặt giới hạn RAM cứng ở cấp nhân hệ điều hành.
+5. **GPU chưa được qualification:** Có thể phát hiện thiết bị tùy chọn (`wgpu`), nhưng chưa có bằng chứng kiểm chứng GPU execution; đường chạy V7 cốt lõi chạy CPU không cần CUDA.
+6. **Windows + LightGBM/OpenMP:** Trong một số môi trường, thứ tự nạp runtime có thể khiến LightGBM bị từ chối an toàn. Khi gặp lỗi, khởi động tiến trình Python mới và import AMDE trước thư viện nạp OpenMP xung đột.
+7. **Nền tảng phát hành wheel:** Bộ wheel kết hợp chính thức cho V7.1 nhắm tới Windows AMD64 và Linux x86_64, Python 3.10–3.14 (macOS chạy kiểm tra CI trên source/native nhưng chưa phát hành bộ wheel kết hợp chính thức).
 
-## 11. V7.1 cần thay đổi điều gì?
+## 11. Tài liệu tham khảo và báo lỗi
 
-V7.1 Stable không chỉ sửa bug. Nó phải giúp người mới cài được trong một lệnh, chạy được ví dụ đầu tiên mà không tự build Rust/C, hiểu output, và dùng được trên nhiều hệ điều hành/kiến trúc có ma trận CI chứng minh. CPU phải là đường chạy mặc định; GPU là tùy chọn, không phải yêu cầu bắt buộc.
-
-Xem [Yêu cầu sản phẩm V7.1 Stable](V7_1_STABLE_PRODUCT_REQUIREMENTS.md) để biết tiêu chí chi tiết.
-
-## 12. Trợ giúp và báo lỗi
-
+- [Release Notes V7.1 Stable (`7.1.0`)](releases/AMDE_7.1.0_RELEASE_NOTES.md)
+- [Yêu cầu sản phẩm V7.1 Stable](V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
 - [GitHub Issues](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues)
-- [V7 Alpha Release](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.0.0a1)
+- [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases)
 
 Khi báo lỗi, gửi phiên bản AMDE/Python, hệ điều hành, kiến trúc CPU, tên wheel đã cài, lệnh đã chạy và thông báo lỗi đầy đủ. Không đưa dataset riêng tư, mật khẩu, token hoặc dữ liệu cá nhân lên issue công khai.

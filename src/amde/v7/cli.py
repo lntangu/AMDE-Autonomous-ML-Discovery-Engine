@@ -1,4 +1,4 @@
-"""CLI entrypoint (`python -m amde.v7`) for AMDE 7.0 runtime and discovery."""
+"""CLI entrypoint (`python -m amde.v7`) for AMDE V7.1 runtime and discovery."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .runtime import AMDEComputeRuntime, AcrWorkload
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="amde-v7", description="AMDE 7.0 Experimental CLI")
+    parser = argparse.ArgumentParser(prog="amde-v7", description="AMDE V7.1 Stable Runtime & Discovery CLI")
     parser.add_argument("--version", action="version", version=f"amde-v7 {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -31,7 +31,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_disp.add_argument("--allow-f32-gpu", action="store_true")
     p_disp.add_argument("--json", action="store_true")
 
-    p_disc = sub.add_parser("discover", help="Run AMDE 7.0 autonomous optimizer discovery.")
+    p_disc = sub.add_parser("discover", help="Run AMDE V7.1 autonomous optimizer discovery.")
     p_disc.add_argument("--protocol", choices=["eval_budget", "compute_budget"], default="eval_budget")
     p_disc.add_argument("--eval-budget", type=int, default=30)
     p_disc.add_argument("--time-budget", type=float, default=None)

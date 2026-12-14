@@ -1,4 +1,4 @@
-"""AMDE 7.0 Experimental Hardware-Adaptive Native Runtime & Discovery Package.
+"""AMDE V7.1 Stable Hardware-Adaptive Native Runtime & Discovery Package.
 
 Strictly CUDA-free. Uses PEP 562 lazy attribute loading so `import amde.v7`
 avoids importing heavyweight scientific/sklearn packages until requested.

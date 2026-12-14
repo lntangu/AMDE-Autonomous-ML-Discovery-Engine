@@ -196,6 +196,30 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         self.assertEqual(project["scripts"]["amde-v7"], "amde.v7.cli:main")
         self.assertEqual(parsed["tool"]["setuptools"]["package-data"]["amde.data"], ["*.json"])
 
+        root_readme = (repo_root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("**Current release: AMDE V7.1 Stable (`7.1.0`)**", root_readme)
+        self.assertIn("amde-automl==7.1.0", root_readme)
+        self.assertNotIn("Current public release: AMDE V7 Alpha", root_readme)
+        self.assertNotIn("amde_automl-7.0.0a1", root_readme)
+
+        native_readme = (repo_root / "rust" / "crates" / "amde_py" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("`amde-v7-native` (`7.1.0`)", native_readme)
+        self.assertIn("amde-v7-native==7.1.0", native_readme)
+        self.assertNotIn("This is an Alpha component", native_readme)
+
+        vi_guide = (repo_root / "docs" / "GETTING_STARTED_VI.md").read_text(encoding="utf-8")
+        self.assertIn("AMDE V7.1 Stable (`7.1.0`)", vi_guide)
+        self.assertNotIn("amde_automl-7.0.0a1", vi_guide)
+
+        citation = (repo_root / "docs" / "CITATION.cff").read_text(encoding="utf-8")
+        self.assertIn("version: 7.1.0", citation)
+        self.assertNotIn("5.0.0", citation)
+
+        v7_init = (repo_root / "src" / "amde" / "v7" / "__init__.py").read_text(encoding="utf-8")
+        v7_cli = (repo_root / "src" / "amde" / "v7" / "cli.py").read_text(encoding="utf-8")
+        self.assertNotIn("AMDE 7.0 Experimental", v7_init)
+        self.assertNotIn("AMDE 7.0 Experimental", v7_cli)
+
     def test_packaged_config_matches_checkout_copy(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]
         for name in ("default.json", "resource_policy.json"):
