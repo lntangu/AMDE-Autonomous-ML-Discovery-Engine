@@ -263,6 +263,27 @@ def verify_web_portal_surface(root: Path) -> list[str]:
     return checked
 
 
+def verify_notebooks(root: Path) -> list[str]:
+    """Verify active notebooks use 7.1.0 install guidance without stale branches."""
+    checked: list[str] = []
+    notebook_paths = (
+        "notebooks/AMDE_Colab_Quickstart.ipynb",
+        "notebooks/AMDE_Kaggle_Tabular_Quickstart.ipynb",
+        "notebooks/AMDE_Real_World_Demo.ipynb",
+    )
+    for rel in notebook_paths:
+        txt = _read_text(root, rel)
+        json.loads(txt)  # Validate valid JSON structure
+        assert "amde-automl==6.0.0" not in txt, rel
+        assert "research/amde-v7-rust-native-acr" not in txt, rel
+        assert "release-amde-final" not in txt, rel
+        if rel != "notebooks/AMDE_Real_World_Demo.ipynb":
+            assert "amde-automl==7.1.0" in txt, rel
+            assert "amde-v7-native==7.1.0" in txt, rel
+        checked.append(rel)
+    return checked
+
+
 def verify_workflows(root: Path) -> list[str]:
     """Verify PyPI OIDC workflow filename preservation and v7.1.0 tag boundaries."""
     checked: list[str] = []
@@ -285,6 +306,7 @@ def run_all_checks(root: Path = ROOT) -> dict[str, list[str]]:
     return {
         "metadata": verify_version_metadata(root),
         "documentation": verify_active_documentation(root),
+        "notebooks": verify_notebooks(root),
         "web": verify_web_portal_surface(root),
         "workflows": verify_workflows(root),
     }

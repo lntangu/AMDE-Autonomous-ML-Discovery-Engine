@@ -27,6 +27,7 @@ class V71PublicSurfaceVerificationTests(unittest.TestCase):
         summary = mod.run_all_checks(ROOT)
         self.assertGreaterEqual(len(summary["metadata"]), 9)
         self.assertGreaterEqual(len(summary["documentation"]), 10)
+        self.assertEqual(len(summary["notebooks"]), 3)
         self.assertGreaterEqual(len(summary["web"]), 7)
         self.assertEqual(len(summary["workflows"]), 2)
 
