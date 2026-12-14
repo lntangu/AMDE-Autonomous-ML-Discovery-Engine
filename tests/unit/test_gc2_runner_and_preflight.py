@@ -208,9 +208,13 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
             (fake_repo / "docker" / "gc2" / "image_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
             captured_cmds: list[list[str]] = []
+            inspect_cmds: list[list[str]] = []
             y_test_staged: list[bool] = []
 
             def fake_docker_run(cmd, **kwargs):  # type: ignore[no-untyped-def]
+                if len(cmd) >= 3 and cmd[:3] == ["docker", "image", "inspect"]:
+                    inspect_cmds.append(list(cmd))
+                    return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="sha256:" + "a" * 64 + "\n", stderr="")
                 captured_cmds.append(list(cmd))
                 in_mount = [arg.split(":/input:ro")[0] for arg in cmd if isinstance(arg, str) and arg.endswith(":/input:ro")][0]
                 out_mount = [arg.split(":/output:rw")[0] for arg in cmd if isinstance(arg, str) and arg.endswith(":/output:rw")][0]
@@ -267,6 +271,7 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
                 )
 
             self.assertEqual(res["state"], "COMPLETED")
+            self.assertEqual(len(inspect_cmds), 1)
             self.assertEqual(len(captured_cmds), 1)
             cmd = captured_cmds[0]
             for required_flag in (
@@ -282,15 +287,43 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
                 self.assertIn(required_flag, cmd)
             ep_idx = cmd.index("--entrypoint")
             self.assertEqual(cmd[ep_idx + 1], "python")
-            img_idx = cmd.index("amde/gc2-flaml_automl:2.0.0@sha256:" + "a" * 64)
+            expected_digest = "sha256:" + "a" * 64
+            img_idx = cmd.index(expected_digest)
+            self.assertEqual(cmd[ep_idx + 2], expected_digest)
             self.assertEqual(cmd[img_idx + 1], "/opt/amde/scripts/gc2_container_worker.py")
-            self.assertIn("/opt/amde/scripts/gc2_container_worker.py", cmd)
             self.assertEqual(y_test_staged, [False])
             self.assertGreater(res["skill_score"], 0.9)
 
+            # Digest mismatch on docker image inspect must fail closed cleanly
+            def fake_bad_inspect(cmd, **kwargs):  # type: ignore[no-untyped-def]
+                return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="sha256:" + "b" * 64 + "\n", stderr="")
+
+            with (
+                mock.patch("amde.arena.gc2.runner.evaluate_campaign_preflight", return_value={"ready_for_official_campaign": True, "blockers": []}),
+                mock.patch("amde.arena.gc2.runner.subprocess.run", side_effect=fake_bad_inspect),
+            ):
+                res_bad = runner.execute_attempt(
+                    stage=CampaignStage.SCREENING,
+                    entrant_id="flaml_automl",
+                    dataset_id="oml_kr_vs_kp",
+                    task_type="binary",
+                    seed=102,
+                    X_train=X[:36],
+                    y_train=y_train,
+                    X_val=X[36:48],
+                    y_val=y_val,
+                    X_test=X[48:],
+                    y_test=y_test,
+                    primary_metric="roc_auc",
+                    time_budget_s=5.0,
+                )
+            self.assertEqual(res_bad["state"], "FAILED")
+            self.assertEqual(res_bad["failure_class"], FailureClass.MODEL_FAILURE.value)
+            self.assertIn("digest mismatch", res_bad["error"])
+
             # Pre-existing write-once bundle directory on disk must raise FileExistsError rather than overwriting
             dup_seed = 202
-            pre_bundle_dir = runner.evidence_root / f"evb_official_dispatch_test_{CampaignStage.SCREENING.value}_flaml_automl_oml_kr_vs_kp_s{dup_seed}_a2"
+            pre_bundle_dir = runner.evidence_root / f"evb_official_dispatch_test_{CampaignStage.SCREENING.value}_flaml_automl_oml_kr_vs_kp_s{dup_seed}_a3"
             pre_bundle_dir.mkdir(parents=True, exist_ok=True)
             with (
                 mock.patch("amde.arena.gc2.runner.evaluate_campaign_preflight", return_value={"ready_for_official_campaign": True, "blockers": []}),

@@ -86,7 +86,7 @@ def serialize_dataframe_preserving_dtypes(df: pd.DataFrame, out_dir: Path, name:
         fmt = "parquet"
     except ImportError:
         data_path = out_dir / f"{name}.csv.gz"
-        df_copy.to_csv(data_path, index=False, compression="gzip")
+        df_copy.to_csv(data_path, index=False, compression="gzip", na_rep="__GC2_NA__")
         fmt = "csv_gz"
 
     schema_doc = {
@@ -122,7 +122,13 @@ def load_dataframe_preserving_dtypes(parquet_path: Path, schema_path: Path) -> p
             for s in schema_doc.get("columns", [])
             if s.get("kind") in ("categorical", "string")
         }
-        df = pd.read_csv(parquet_path, compression="gzip", dtype=str_cols)
+        df = pd.read_csv(
+            parquet_path,
+            compression="gzip",
+            dtype=str_cols,
+            keep_default_na=False,
+            na_values=["__GC2_NA__"],
+        )
     else:
         import pyarrow.parquet as pq  # type: ignore
 

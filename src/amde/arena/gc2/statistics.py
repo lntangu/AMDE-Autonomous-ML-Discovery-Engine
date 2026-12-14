@@ -275,6 +275,8 @@ def evaluate_gc2_predictions(
                         if roc_labels is not None
                         else float(roc_auc_score(y_t, probs, multi_class="ovr", average="macro"))
                     )
+                    if roc_auc is not None and not math.isfinite(roc_auc):
+                        roc_auc = None
                 except Exception:
                     roc_auc = None
 
@@ -323,11 +325,11 @@ def evaluate_gc2_predictions(
             "accuracy": round(acc, 6),
             "balanced_accuracy": round(bal_acc, 6),
             "f1_macro": round(f1_mac, 6),
-            "roc_auc": round(roc_auc, 6) if roc_auc is not None else None,
-            "pr_auc": round(pr_auc, 6) if pr_auc is not None else None,
-            "log_loss": round(ll, 6) if ll is not None else None,
-            "brier_score": round(brier, 6) if brier is not None else None,
-            "ece": round(ece, 6) if ece is not None else None,
+            "roc_auc": round(roc_auc, 6) if (roc_auc is not None and math.isfinite(roc_auc)) else None,
+            "pr_auc": round(pr_auc, 6) if (pr_auc is not None and math.isfinite(pr_auc)) else None,
+            "log_loss": round(ll, 6) if (ll is not None and math.isfinite(ll)) else None,
+            "brier_score": round(brier, 6) if (brier is not None and math.isfinite(brier)) else None,
+            "ece": round(ece, 6) if (ece is not None and math.isfinite(ece)) else None,
         }
 
     b_val: float | None = None
@@ -360,11 +362,11 @@ def evaluate_gc2_predictions(
         "accuracy": round(acc, 6),
         "balanced_accuracy": round(bal_acc, 6),
         "f1_macro": round(f1_mac, 6),
-        "roc_auc": round(roc_auc, 6) if roc_auc is not None else None,
-        "pr_auc": round(pr_auc, 6) if pr_auc is not None else None,
-        "log_loss": round(ll, 6) if ll is not None else None,
-        "brier_score": round(brier, 6) if brier is not None else None,
-        "ece": round(ece, 6) if ece is not None else None,
+        "roc_auc": round(roc_auc, 6) if (roc_auc is not None and math.isfinite(roc_auc)) else None,
+        "pr_auc": round(pr_auc, 6) if (pr_auc is not None and math.isfinite(pr_auc)) else None,
+        "log_loss": round(ll, 6) if (ll is not None and math.isfinite(ll)) else None,
+        "brier_score": round(brier, 6) if (brier is not None and math.isfinite(brier)) else None,
+        "ece": round(ece, 6) if (ece is not None and math.isfinite(ece)) else None,
     }
 
 

@@ -234,7 +234,7 @@
       const scoreText = typeof scoreVal === "number"
         ? (typeof r.viz_cohort_percentile === "number" ? `${scoreVal.toFixed(4)} (p${Math.round(r.viz_cohort_percentile * 100)})` : scoreVal.toFixed(4))
         : `— (${r.composite_status || "INCOMPLETE"})`;
-      const cSc = el("td", scoreText); cSc.dataset.value = String(typeof scoreVal === "number" ? scoreVal : -1);
+      const cSc = el("td", scoreText); cSc.dataset.value = String(typeof scoreVal === "number" ? scoreVal : -999);
       const ciText = typeof r.ci_low === "number" ? `[${r.ci_low.toFixed(3)}, ${r.ci_high.toFixed(3)}]` : "—";
       const cCi = el("td", ciText);
       const bt = r.bradley_terry_rating ?? 1500;

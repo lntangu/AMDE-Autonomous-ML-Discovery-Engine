@@ -150,11 +150,11 @@ class GC2DatasetsTests(unittest.TestCase):
         self.assertEqual(len(s_tmp_str["train_idx"]) + len(s_tmp_str["val_idx"]) + len(s_tmp_str["test_idx"]), n)
         self.assertEqual(df_str_idx.iloc[s_tmp_str["test_idx"]]["time_step"].max(), n - 1)
 
-        # csv_gz fallback must preserve leading-zero strings without int coercion
+        # csv_gz fallback must preserve leading-zero and literal 'NA'/'null' strings without coercion
         df_zero = pd.DataFrame(
             {
-                "zero_str": pd.Series(["001", "002", "003", "001"], dtype="string"),
-                "cat_num": pd.Categorical(["1", "2", "1", "2"], categories=["1", "2"]),
+                "zero_str": pd.Series(["001", "NA", "null", pd.NA], dtype="string"),
+                "cat_num": pd.Categorical(["1", "NA", "1", None], categories=["1", "NA"]),
                 "target": [0, 1, 0, 1],
             }
         )
@@ -174,8 +174,10 @@ class GC2DatasetsTests(unittest.TestCase):
                 loaded = load_dataframe_preserving_dtypes(info["parquet_path"], info["schema_path"])
             finally:
                 builtins.__import__ = orig_import
-            self.assertEqual(loaded["zero_str"].tolist(), ["001", "002", "003", "001"])
-            self.assertEqual(loaded["cat_num"].astype(str).tolist(), ["1", "2", "1", "2"])
+            self.assertEqual(loaded["zero_str"].iloc[:3].tolist(), ["001", "NA", "null"])
+            self.assertTrue(pd.isna(loaded["zero_str"].iloc[3]))
+            self.assertEqual(loaded["cat_num"].iloc[:3].tolist(), ["1", "NA", "1"])
+            self.assertTrue(pd.isna(loaded["cat_num"].iloc[3]))
 
 
 if __name__ == "__main__":

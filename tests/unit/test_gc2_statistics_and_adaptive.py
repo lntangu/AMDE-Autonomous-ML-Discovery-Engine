@@ -286,6 +286,7 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         self.assertEqual(eval_mc["status"], "ok")
         self.assertIsNotNone(eval_mc["log_loss"])
         self.assertIsNotNone(eval_mc["skill_score"])
+        self.assertIsNone(eval_mc["roc_auc"])
 
         # 1-based integer multiclass labels missing highest class in y_test must use classes_ref
         y_tr_int = np.array([1, 2, 3, 1, 2, 3])

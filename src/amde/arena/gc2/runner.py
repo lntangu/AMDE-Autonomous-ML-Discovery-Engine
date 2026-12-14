@@ -264,7 +264,10 @@ def _resolve_qualified_image_ref(repo_root: Path, entrant_id: str) -> tuple[str,
                 raise RuntimeError(
                     f"Container image for entrant {entrant_id!r} is not smoke-qualified with a verified digest."
                 )
-            ref = tag if "@" in tag else f"{tag}@{digest}"
+            # Local unpushed images recorded via `docker image inspect --format {{.Id}}` must be
+            # referenced by bare config digest `sha256:...` (or registry RepoDigest if present in tag)
+            # so offline `docker run` resolves locally without attempting a remote registry pull.
+            ref = tag if "@sha256:" in tag else digest
             return ref, digest
     raise RuntimeError(f"No container image specification found for entrant {entrant_id!r}.")
 
@@ -484,6 +487,18 @@ class GC2CampaignRunner:
                 "/output",
             ]
             clean_env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "COMSPEC", "WINDIR")}
+            insp = subprocess.run(
+                ["docker", "image", "inspect", image_ref, "--format", "{{.Id}}"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env=clean_env,
+            )
+            if insp.returncode != 0 or insp.stdout.strip() != image_digest:
+                raise RuntimeError(
+                    f"Verified local container digest mismatch or missing image for {entrant_id!r}: "
+                    f"expected={image_digest}, got={insp.stdout.strip()!r}"
+                )
             try:
                 proc = subprocess.run(
                     cmd,
