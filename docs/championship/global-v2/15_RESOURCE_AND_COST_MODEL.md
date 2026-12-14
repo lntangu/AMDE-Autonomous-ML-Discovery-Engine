@@ -1,24 +1,36 @@
-# 15 — Resource & Cost Model (`1,367` Executions in 1–3 Days)
+# 15 — Resource & Cost Model (`1,367` Executions & Host Measurements)
 
-## 1. Compute-Time Arithmetic (`benchmark_campaign_1367.yaml`)
-Using exact counts of `small` (`60s`), `medium` (`180s`), and `large` (`300s`) datasets defined in `benchmark_campaign_1367.yaml`:
-- **Stage A (32 datasets × 2 seeds × 10 entrants = 640 runs):** `11 small` (`60s`), `12 medium` (`180s`), `9 large` (`300s`) -> weighted mean cap = `172.50s` -> max cap = `110,400s` (`30.67` worker-hours).
-- **Stage B (30 datasets × 2 seeds × 10 entrants = 600 runs):** `7 small` (`60s`), `12 medium` (`180s`), `11 large` (`300s`) -> weighted mean cap = `196.00s` -> max cap = `117,600s` (`32.67` worker-hours).
-- **Stage C (`80` runs @ `180s` mean cap):** `14,400s` (`4.00` worker-hours).
-- **Stage D (`30` runs @ `180s` mean cap):** `5,400s` (`1.50` worker-hours).
-- **Contingency (`17` runs @ `180s`):** `3,060s` (`0.85` worker-hours).
-- **Worst-Case Total:** `250,860s` = **`69.68` single-worker hours** (`278.7` vCPU-hours at `4` vCPU/worker).
+## 1. Exact Compute-Time Arithmetic from Verified `dataset_staging_manifest.json`
+Using verified row × feature matrix tier assignments (`small = 60s`, `medium = 180s`, `large = 300s`) across the 62 staged OpenML datasets:
+- **Stage A (`32` datasets = `12 small`, `19 medium`, `1 large`):**
+  - Per entrant-seed pass: `12×60 + 19×180 + 1×300 = 4,440s` (`mean cap = 138.75s`).
+  - Across `10 entrants × 2 seeds = 20`: `88,800s` = **`24.67` single-worker hours**.
+- **Stage B (`30` datasets = `17 small`, `11 medium`, `2 large`):**
+  - Per entrant-seed pass: `17×60 + 11×180 + 2×300 = 3,600s` (`mean cap = 120.00s`).
+  - Across `10 entrants × 2 seeds = 20`: `72,000s` = **`20.00` single-worker hours**.
+- **Stage C (`80` runs @ `180s` cap):** `14,400s` = **`4.00` single-worker hours**.
+- **Stage D (`30` runs @ `180s` cap):** `5,400s` = **`1.50` single-worker hours**.
+- **Contingency (`17` reserved runs @ `180s` cap):** `3,060s` = **`0.85` single-worker hours**.
+- **Worst-Case Compute Cap Total (`1,367` runs):** `183,660s` = **`51.02` single-worker hours**.
 
-## 2. Parallel Fleet Sizing for 1–3 Day Window
-Container spin-up/teardown overhead across 1,367 runs at `~15s/run` adds `~5.70` single-worker hours (`~75.38` worker-hours total).
+## 2. Empirically Measured Local Host Specs & Smoke Timings
+Measured on the current development host (`2026-12-14`) — not assumed to be a 16-vCPU Linux server:
+- **CPU / Memory:** Intel Core `i7-8850H` (`6` physical cores / `12` logical threads), `31.78 GiB` Windows RAM; WSL2 Ubuntu VM allocated **`6` vCPUs, `11.0 GiB` RAM, `896 GiB` free disk**.
+- **Adapter Qualification Smoke Wall/Train Times (`12–16s` budget tier):**
+  - `amde_v7_1_automl`: `6.4s` binary / `15.5s` multiclass / `12.8s` reg
+  - `lightautoml`: `9.0s` / `3.7s` / `2.8s` · `pycaret_core`: `7.9s` / `7.7s` / `6.4s`
+  - `autogluon_tabular`: `9.8s` / `16.6s` / `16.3s` · `flaml_automl`: `12.0s` / `12.0s` / `12.0s`
+  - `bluecast_automl`: `12.3s` / `12.7s` / `14.6s` · `mljar_supervised`: `24.2s` / `15.7s` / `12.4s`
+  - `tpot2_automl`: `29.8s` / `27.7s` / `27.4s` · `fedot_automl`: `30.6s` / `24.5s` / `28.5s`
+  - `h2o_automl_oss`: `51.7s` / `50.4s` / `50.0s` (JVM startup overhead)
 
-| Fleet Size (4 vCPU, 16 GiB RAM nodes) | Worst-Case Wall-Clock Time | Fits 1–3 Day Window? |
-|---|---:|---|
-| **2 workers** (`8` vCPU total) | `~37.7 hours` (`1.57 days`) | Yes |
-| **4 workers** (`16` vCPU total) | **`~18.8 hours` (`0.79 days`)** | **Yes (Recommended)** |
-| **8 workers** (`32` vCPU total) | `~9.4 hours` (`0.39 days`) | Yes |
+## 3. Parallel Fleet Sizing for 1–3 Day Campaign Target
+Adding `~15s` container setup/teardown overhead per attempt across `1,367` runs adds `5.70` single-worker hours (`~56.72` worst-case single-worker hours total; empirical median runs are expected to complete faster when early stopping triggers).
 
-## 3. Storage & Bandwidth Estimate
-- Pre-staged 62 datasets (SHA-256 compressed `.npz`/Parquet): ~`1.5–3.0 GiB`.
-- 10 per-entrant container images (`amde-gc2-*`): ~`18–25 GiB` total registry footprint.
-- 1,367 run artifacts + logs + SQLite WAL + SHA-256 manifests: `< 500 MiB`.
+| Linux Docker Host Capacity (each worker `2–4` vCPU, `8–16` GiB RAM) | Worst-Case Wall Time | Fits 1–3 Day Window? | Status on Current Windows Host |
+|---|---:|---|---|
+| **Single worker** | `~56.7 hours` (`2.36 days`) | Borderline (no margin) | **Blocked** (Docker daemon stopped) |
+| **2 workers** | **`~28.4 hours` (`1.18 days`)** | Yes | Requires Linux Docker host (`>= 32 GiB` RAM recommended) |
+| **4 workers** | **`~14.2 hours` (`0.59 days`)** | **Yes (Recommended)** | Requires dedicated Linux Docker server (`16` vCPU, `64` GiB RAM) |
+
+**Current Host Limitation:** Because the Windows host Docker Desktop Linux Engine is stopped without admin elevation and exposes `6` WSL2 vCPUs / `11 GiB` RAM, the full `1,367`-run `OFFICIAL_SANDBOXED` campaign cannot be executed cleanly on this workstation and requires an already-provisioned Linux Docker host (without unapproved cloud spend).

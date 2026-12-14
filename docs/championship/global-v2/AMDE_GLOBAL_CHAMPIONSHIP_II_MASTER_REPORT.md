@@ -1,46 +1,35 @@
 # AMDE Global Championship II — Master Report
 
-**Mission ID:** `AMDE-GC2-ULTIMATE-001`  
+**Mission IDs:** `AMDE-GC2-ULTIMATE-001` / `AMDE-GC2-COMPLETION-002`  
 **Protocol Version:** `2.0.0`  
 **Baseline Release:** `v7.1.0` (`6289f3021ad5c7666b2d2522c030b33641661139` on `release-amde-automl`)  
-**Research Branch:** `research/amde-global-championship-ii`  
-**Audit & Build Date:** `2026-12-14`
+**Research Branch:** `research/amde-global-championship-ii` (PR `#27`)  
+**Updated Date:** `2026-12-14`
 
 ---
 
 ## 1. Executive Summary & Scope Distinction
 
-AMDE Global Championship II evolves Championship Arena V2.1 (`1.0.0`) into a rigorous, resource-bounded (`1,367` executions), statistically defensible AutoML benchmarking foundation while preserving 100% of V1, V2, V2.1, and V7.1 artifacts untouched.
+AMDE Global Championship II evolves Championship Arena V2.1 (`1.0.0`) into an open, reproducible, resource-bounded (`1,367` executions) benchmarking platform while keeping V1, V2, V2.1, V6, V7 Alpha, and `v7.1.0` artifacts immutable.
 
 | Capability Area | Implemented | Tested | Verified | Deployed / Publicly Released |
 |---|---:|---:|---:|---|
-| Protocol `2.0.0`, JSON Schemas, `1,367` Budget Validator & Enforcer | Yes | Yes | Pending Independent Review | Not deployed (Research branch only) |
-| Equal-Rules Competitor Registry (`10` Main Track) & `AMDEv71AutoMLAdapter` | Yes | Yes (AMDE V7.1 cls+reg live) | Pending Independent Review | External 9 containers not yet built/run |
-| Adaptive Controller (`AdaptiveBenchmarkController`) | Yes | Yes | Pending Independent Review | — |
-| 8-Board Statistics Engine (`norm_rmse_skill`, BT-MLE, Holm, ROPE) | Yes | Yes | Pending Independent Review | — |
-| SQLite WAL Store, SHA-256 Event Chain, Read-Only FastAPI + SSE | Yes | Yes | Pending Independent Review | Local dev vertical slice only |
-| Observatory 9-View UI (2D Pareto/CI, 3D Universe/Activity, a11y, CSP) | Yes | Yes (Playwright live + static) | Pending Independent Review | Static snapshot + local FastAPI only |
-| Full `1,367`-Run Live Linux Container Campaign | Designed (`10`, `15`, `18`) | No | No | **NOT YET EXECUTED** (requires Linux Docker fleet) |
+| Protocol `2.0.0`, JSON Schemas, `1,367` Budget Validator & Enforcer | Yes | Yes | Yes | Research branch PR `#27` (not released to production) |
+| Fixed-Baseline Statistics Engine (`norm_rmse_skill`, two-part failure accounting, non-substituted composite, BT-MLE, Holm, ROPE) | Yes | Yes | Yes | — |
+| Equal-Rules Competitor Adapters (`10/10` Main Track qualified + Track B `TabICL`) | Yes | Yes (live in 11 isolated envs + unit tests) | Yes | — |
+| `62` Real OpenML Datasets (`32` Stage A + `30` Stage B, native dtypes, 4-key disjointness, leakage audit) | Yes | Yes | Yes (staged locally outside Git + SHA-256 manifest) | — |
+| Hardened Container Fleet (`docker/gc2/`, `11` non-root Dockerfiles) | Spec Yes | Static Security Yes | **BLOCKED (Host Linux Docker Engine unavailable)** | Not yet built on Linux container host |
+| Fail-Closed Preflight Runner, Read-Only Observatory API (`include_demo=False` default), CSV Export, 9-View UI | Yes | Yes (`28/28` unit + `3/3` Playwright/API) | Yes | Local API + static snapshot only; production site untouched |
+| Live `1,367`-Run Official Campaign & Champion Ranking | Infrastructure Coded | Local smoke tested (`DEMO_NON_OFFICIAL`) | **NOT_RUN** | **Pending Linux container fleet & Phase 8 exact-SHA audit** |
 
-## 2. Key Scientific & Engineering Outcomes
+## 2. Verified Implementation Evidence (`Completion-002`)
+1. **Optional Dependency & CI Isolation (`afb1d56`):** FastAPI/Uvicorn isolated behind `amde-automl[observatory]` via PEP 562 lazy `__getattr__` (`src/amde/arena/gc2/__init__.py`). Core GC2 modules import cleanly in `[dev,tabular,arena]`.
+2. **Forensic Statistics Redesign (`7a4fddd`):** Removed cohort-dependent min-max normalization and `-0.05` floor in `src/amde/arena/gc2/statistics.py`. Scores use pre-registered fixed skill baselines with separate predictive quality vs two-part completion reliability accounting, strict non-substituted composite rules, and full eligible-entrant visibility.
+3. **10+2 Competitor Adapters Qualified (`724943d`):** Implemented and qualified all 10 Main Track entrants (`AutoGluon 1.6.3`, `FLAML 2.8.0`, `LightAutoML 0.4.2`, `MLJAR 1.4.1`, `H2O OSS 3.46.0.12`, `FEDOT 0.7.5`, `TPOT2 1.1.0`, `PyCaret Core 3.5.0`, `BlueCast 1.6.4`, `AMDE V7.1.0`) plus isolated Track B probe (`TabICL 2.2.1`) across `11` isolated environments (`docs/championship/global-v2/adapter_qualification_report.json`).
+4. **Hardened Container Specs (`5b3ba25`):** Added 11 non-root Dockerfiles (`USER 10001:10001`) and `docker/gc2/build_and_qualify.py`. `docker/gc2/image_manifest.json` honestly records `BLOCKED_DOCKER_DAEMON_UNAVAILABLE` on the unprivileged Windows host.
+5. **62 Verified Disjoint OpenML Datasets (`12ad2b4`):** Staged all 62 real open-licensed datasets (`32` Stage A + `30` Stage B) preserving native categoricals in Parquet + schema JSON outside Git (`dataset_staging_manifest.json`, `benchmark_campaign_1367.yaml`), verifying zero overlap across all 4 identity keys and disclosing `PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED`.
+6. **Fail-Closed Preflight Runner & Completed Observatory (`b17b58a`):** Implemented `src/amde/arena/gc2/runner.py`, updated `api.py` (official-only `include_demo=False` default, `/campaigns`, `/datasets/{id}`, `/historical`, `/releases`, `/export/{board}.csv`), `cli.py`, and `web/observatory/` (`28/28` unit + `3/3` integration + V7.1 surface + PWA green).
 
-1. **Forensic Reuse Audit (`01_V21_FORENSIC_AUDIT.md`, `02_REUSE_REFACTOR_REPLACE_BUILD_NEW.md`):**
-   - Verified V2.1 baseline (`38 passed`, `9/9` official bundles verified, `verify_v7_1_public_surface.py` & `verify_web_pwa.py` pass).
-   - Effort-weighted analysis across 11 subsystems (`150.0 PD`) yields **`25.00%` Reuse**, **`21.60%` Refactor**, **`7.53%` Replace**, and **`45.87%` Build New** (**`33.64%` effective net work saved**)—refuting the earlier `~45%` heuristic hypothesis.
-2. **Global Competitor Roster (`05_COMPETITOR_ECOSYSTEM.md`, `06_COMPETITOR_ELIGIBILITY.md`):**
-   - `10` Main Track entrants (`autogluon_tabular`, `flaml_automl`, `lightautoml`, `mljar_supervised`, `h2o_automl_oss` pinned `3.46.0.12`, `fedot_automl`, `tpot2_automl`, `pycaret_core`, `bluecast_automl`, `amde_v7_1_automl`).
-   - Strict track isolation for Track B (`TabPFN`, `TabICL`), Track C (`LightGBM`, `XGBoost`, `CatBoost`), Track D (`amde_v7_discovery`), and excluded/historical entries (`amde_v5_classifier` classification-only, `h2o_secure_3_48` enterprise license gate, `auto-sklearn`/`GAMA`/`EvalML`/`Auto-PyTorch`).
-3. **1,367-Execution Protocol & Statistical Power (`07_BENCHMARK_PROTOCOL_1367.md`, `08_STATISTICAL_ANALYSIS_PLAN.md`):**
-   - `640` Stage A (32 datasets × 2 seeds) + `600` Stage B (30 strictly disjoint datasets × 2 seeds) + `80` Stage C (8 perturbations) + `30` Stage D (3 replay cases) + `17` contingency reserve = `1,367`.
-   - Power simulations + V2 empirical variance ratio (`r=0.648`) confirm `30 × 2` outperforms `12 × 5` and `6 × 10` under the 600-run confirmatory budget, while transparently disclosing `< 45%` Holm-9 power for moderate effects ($d_z \le 0.50$).
-4. **Observatory Vertical Slice (`web/observatory/` + `src/amde/arena/gc2/api.py`):**
-   - Read-only FastAPI + SSE (`Last-Event-ID` cursor), SHA-256 hash-chained SQLite WAL events, strict CSP, 2D Pareto & CI plots, 3D Benchmark Universe & Live Activity with 2D fallback & reduced-motion support, and unmistakable `DEMO — NON-OFFICIAL` labeling.
-
-## 3. Independent Review History (`INDEPENDENT_REVIEW_REPORT.md`)
-- **Pass 1 (`bc92e25`):** Independent read-only auditor (`f3e314ba-73ff-4b92-a3d5-0cb80aa3f268`) reported `FAIL` with 6 High and 6 Medium findings. All 6 High and 6 Medium findings were resolved, verified (`14/14` GC2 + `36/36` V2.1/V7.1), and committed at `3391d15`.
-- **Pass 2 (`3391d15`):** Fresh-context, read-only Pass-2 auditor (`60ae0401-ca96-4c9f-bf34-e6b6d7241d1e`) reported **`CONDITIONAL PASS`** with **zero Critical and zero High findings**, confirming all Pass-1 High/Medium/Low remediations and noting 2 minor Medium items (stale `0.0`/`~18.2h` doc lines and Stage C-only/missing-cell fallback edge cases) plus Phase 7–8 `NOT_YET_RUN`. Those 2 residual Medium and 4 Low notes were also resolved and re-verified prior to opening the Draft PR.
-
-## 4. Exact Next Actions to Reach Live Campaign Qualification
-1. Implement the 6 planned Phase 7 `amde.arena.gc2.adapters.*` wrappers (`LightAutoML`, `MLJAR`, `FEDOT`, `PyCaret`, `BlueCast`, `TabICL`), align `H2OAutoMLAdapter`/`TPOTAutoMLAdapter` IDs & tier RAM caps, build & security-audit the 10 per-entrant Linux Docker containers (`amde-gc2-*`), and update `load_openml_task_dataset` to preserve native categorical dtypes.
-2. Pre-stage all 62 disjoint Stage A/B datasets with SHA-256 checksums (sealing Stage B confirmatory test labels in the referee vault).
-3. Provision a 4-worker (`16` vCPU) Linux container fleet (~`18.8 hours` estimated worst-case wall time) to execute Stage A -> freeze policy -> Stage B -> Stage C -> Stage D.
+## 3. Remaining Prerequisites for Official 1,367-Run Campaign
+1. Fresh exact-SHA independent read-only audit (Phase 8) targeting the final Commit G SHA.
+2. Linux host with active Docker Engine (and gVisor `runsc` / Kata microVM if external untrusted submissions are admitted) to execute `docker/gc2/build_and_qualify.py --build` so gates `G6` and `G11` can transition from `BLOCKED` to `PASS`.
