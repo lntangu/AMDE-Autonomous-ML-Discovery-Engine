@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
+import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+import numpy as np
 import psutil
 import yaml
 
+from amde.arena.adapters.automl.base import AutoMLFitResult
 from amde.arena.artifacts.hashing import safe_json_loads
 from amde.arena.artifacts.manifest import write_immutable_run_bundle
 from amde.arena.gc2.adaptive import AdaptiveBenchmarkController
@@ -178,7 +182,7 @@ def evaluate_campaign_preflight(
     head_sha = _current_head_sha(repo_root)
     if rev_path.exists() and head_sha:
         rev_text = rev_path.read_text(encoding="utf-8")
-        if head_sha in rev_text and "VERDICT: PASS" in rev_text:
+        if head_sha and re.search(rf"(?is){re.escape(head_sha)}.{{0,800}}verdict[:\s`*]+PASS\b", rev_text):
             gates["independent_readiness_audit"] = {"status": "PASS", "detail": f"Verified for {head_sha[:12]}"}
         else:
             gates["independent_readiness_audit"] = {
@@ -202,6 +206,118 @@ def evaluate_campaign_preflight(
         "blockers": blockers,
         "gates": gates,
     }
+
+
+def _resolve_adapter_failure_class(status: str, metadata: Mapping[str, Any] | None) -> str:
+    raw = str((metadata or {}).get("failure_class") or "").strip()
+    if raw:
+        try:
+            return FailureClass(raw).value
+        except ValueError:
+            pass
+    mapping = {
+        "unsupported_task": FailureClass.UNSUPPORTED_TASK.value,
+        "timeout": FailureClass.TIMEOUT.value,
+        "oom": FailureClass.ENTRANT_OOM.value,
+        "invalid_artifact": FailureClass.INVALID_ARTIFACT.value,
+        "unavailable_external_access": FailureClass.INSTALL_FAILURE.value,
+        "cancelled": FailureClass.CANCELLED.value,
+    }
+    return mapping.get(str(status).lower(), FailureClass.MODEL_FAILURE.value)
+
+
+def _resolve_metric_failure_class(metrics: Mapping[str, Any] | None) -> str:
+    raw = str((metrics or {}).get("failure_class") or "").strip()
+    if raw:
+        try:
+            return FailureClass(raw).value
+        except ValueError:
+            pass
+    if str((metrics or {}).get("status") or "") == "missing_probabilities":
+        return FailureClass.MISSING_PROBABILITIES.value
+    return FailureClass.INVALID_ARTIFACT.value
+
+
+def _resolve_qualified_image_ref(repo_root: Path, entrant_id: str) -> tuple[str, str]:
+    manifest_path = repo_root / "docker" / "gc2" / "image_manifest.json"
+    if not manifest_path.exists():
+        raise RuntimeError("Missing docker/gc2/image_manifest.json for OFFICIAL_SANDBOXED execution.")
+    doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for item in doc.get("images") or []:
+        if str(item.get("entrant_id")) == str(entrant_id):
+            digest = str(item.get("image_digest") or "").strip()
+            tag = str(item.get("image_tag") or "").strip()
+            if not item.get("container_smoke_passed") or not digest.startswith("sha256:") or not tag:
+                raise RuntimeError(
+                    f"Container image for entrant {entrant_id!r} is not smoke-qualified with a verified digest."
+                )
+            ref = tag if "@" in tag else f"{tag}@{digest}"
+            return ref, digest
+    raise RuntimeError(f"No container image specification found for entrant {entrant_id!r}.")
+
+
+def _stage_container_inputs(
+    in_dir: Path,
+    *,
+    entrant_id: str,
+    task_type: str,
+    seed: int,
+    time_budget_s: float,
+    max_evals: int,
+    max_workers: int,
+    X_train: Any,
+    y_train: Any,
+    X_val: Any,
+    y_val: Any,
+    X_test: Any,
+) -> None:
+    """Serialize splits cleanly for container worker without pickle and WITHOUT y_test."""
+    import pandas as pd
+
+    is_df = isinstance(X_train, pd.DataFrame) and isinstance(X_val, pd.DataFrame) and isinstance(X_test, pd.DataFrame)
+    spec = {
+        "entrant_id": entrant_id,
+        "task_type": task_type,
+        "seed": int(seed),
+        "time_budget_s": float(time_budget_s),
+        "max_evals": int(max_evals),
+        "max_workers": int(max_workers),
+        "x_format": "dataframe" if is_df else "ndarray",
+    }
+    (in_dir / "task_spec.json").write_text(json.dumps(spec), encoding="utf-8")
+
+    if is_df:
+        dtype_spec: dict[str, Any] = {}
+        for col in X_train.columns:
+            dt = X_train[col].dtype
+            if isinstance(dt, pd.CategoricalDtype):
+                dtype_spec[str(col)] = {
+                    "kind": "category",
+                    "categories": [c if isinstance(c, (str, int, float, bool)) else str(c) for c in dt.categories.tolist()],
+                    "ordered": bool(dt.ordered),
+                }
+            elif pd.api.types.is_bool_dtype(dt):
+                dtype_spec[str(col)] = {"kind": "bool"}
+            elif pd.api.types.is_string_dtype(dt) or dt == object:
+                dtype_spec[str(col)] = {"kind": "string"}
+            elif pd.api.types.is_integer_dtype(dt):
+                dtype_spec[str(col)] = {"kind": "int", "dtype": str(dt)}
+            else:
+                dtype_spec[str(col)] = {"kind": "float", "dtype": str(dt)}
+        (in_dir / "dtypes.json").write_text(json.dumps(dtype_spec), encoding="utf-8")
+        X_train.to_csv(in_dir / "X_train.csv", index=False)
+        X_val.to_csv(in_dir / "X_val.csv", index=False)
+        X_test.to_csv(in_dir / "X_test.csv", index=False)
+    else:
+        np.savez(
+            in_dir / "X_splits.npz",
+            X_train=np.asarray(X_train),
+            X_val=np.asarray(X_val),
+            X_test=np.asarray(X_test),
+        )
+
+    (in_dir / "y_train.json").write_text(json.dumps(np.asarray(y_train).tolist()), encoding="utf-8")
+    (in_dir / "y_val.json").write_text(json.dumps(np.asarray(y_val).tolist()), encoding="utf-8")
 
 
 class GC2CampaignRunner:
@@ -254,6 +370,178 @@ class GC2CampaignRunner:
             pf = evaluate_campaign_preflight(self.repo_root, mode="OFFICIAL_SANDBOXED", staging_dir=self.staging_dir)
             if not pf["ready_for_official_campaign"]:
                 raise RuntimeError(f"OFFICIAL_SANDBOXED blocked by preflight gates: {pf['blockers']}")
+
+    def _execute_in_official_container(
+        self,
+        *,
+        entrant_id: str,
+        task_type: str,
+        seed: int,
+        time_budget_s: float,
+        max_evals: int,
+        max_workers: int,
+        X_train: Any,
+        y_train: Any,
+        X_val: Any,
+        y_val: Any,
+        X_test: Any,
+    ) -> AutoMLFitResult:
+        """Run entrant inside an isolated non-root, --network=none, --read-only Docker container."""
+        image_ref, image_digest = _resolve_qualified_image_ref(self.repo_root, entrant_id)
+        t0 = time.perf_counter()
+        with tempfile.TemporaryDirectory(prefix="gc2_container_") as tmp:
+            root_tmp = Path(tmp)
+            in_dir = root_tmp / "input"
+            out_dir = root_tmp / "output"
+            in_dir.mkdir(parents=True, exist_ok=True)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            _stage_container_inputs(
+                in_dir,
+                entrant_id=entrant_id,
+                task_type=task_type,
+                seed=seed,
+                time_budget_s=time_budget_s,
+                max_evals=max_evals,
+                max_workers=max_workers,
+                X_train=X_train,
+                y_train=y_train,
+                X_val=X_val,
+                y_val=y_val,
+                X_test=X_test,
+            )
+            cmd = [
+                "docker",
+                "run",
+                "--rm",
+                "--network=none",
+                "--read-only",
+                "--tmpfs",
+                "/tmp:rw,noexec,nosuid,size=1g",
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges",
+                "--pids-limit=256",
+                f"--cpus={max(1, int(max_workers))}",
+                "--memory=4g",
+                "--user",
+                "10001:10001",
+                "-e",
+                "PYTHONPATH=/opt/amde/src",
+                "-e",
+                "HOME=/tmp",
+                "-e",
+                "MPLBACKEND=Agg",
+                "-v",
+                f"{in_dir}:/input:ro",
+                "-v",
+                f"{out_dir}:/output:rw",
+                "-v",
+                f"{self.repo_root}:/opt/amde:ro",
+                image_ref,
+                "python",
+                "/opt/amde/scripts/gc2_container_worker.py",
+                "--input-dir",
+                "/input",
+                "--output-dir",
+                "/output",
+            ]
+            clean_env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "COMSPEC", "WINDIR")}
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=float(time_budget_s) + 60.0,
+                    env=clean_env,
+                )
+            except subprocess.TimeoutExpired:
+                return AutoMLFitResult(
+                    entrant_id=entrant_id,
+                    status="timeout",
+                    train_time_s=round(time.perf_counter() - t0, 4),
+                    inference_time_s=0.0,
+                    peak_rss_mb=0.0,
+                    eval_trials=0,
+                    error=f"Container execution exceeded hard wall cap ({float(time_budget_s) + 60.0:.1f}s).",
+                    metadata={
+                        "failure_class": FailureClass.TIMEOUT.value,
+                        "image_ref": image_ref,
+                        "image_digest": image_digest,
+                        "execution_mode": "docker_isolated",
+                    },
+                )
+
+            pred_file = out_dir / "predictions.json"
+            if proc.returncode != 0:
+                fc = FailureClass.ENTRANT_OOM.value if proc.returncode == 137 else FailureClass.MODEL_FAILURE.value
+                tail = (proc.stderr or proc.stdout or "").strip()[-400:]
+                return AutoMLFitResult(
+                    entrant_id=entrant_id,
+                    status="oom" if proc.returncode == 137 else "failed",
+                    train_time_s=round(time.perf_counter() - t0, 4),
+                    inference_time_s=0.0,
+                    peak_rss_mb=0.0,
+                    eval_trials=0,
+                    error=f"Container exited with code {proc.returncode}: {tail}",
+                    metadata={
+                        "failure_class": fc,
+                        "image_ref": image_ref,
+                        "image_digest": image_digest,
+                        "execution_mode": "docker_isolated",
+                    },
+                )
+
+            if not pred_file.exists():
+                return AutoMLFitResult(
+                    entrant_id=entrant_id,
+                    status="invalid_artifact",
+                    train_time_s=round(time.perf_counter() - t0, 4),
+                    inference_time_s=0.0,
+                    peak_rss_mb=0.0,
+                    eval_trials=0,
+                    error="Container completed without writing predictions.json artifact.",
+                    metadata={
+                        "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                        "image_ref": image_ref,
+                        "image_digest": image_digest,
+                        "execution_mode": "docker_isolated",
+                    },
+                )
+
+            try:
+                raw = json.loads(pred_file.read_text(encoding="utf-8"))
+                y_pred = np.asarray(raw["y_test_pred"]) if raw.get("y_test_pred") is not None else None
+                y_proba = np.asarray(raw["y_test_proba"], dtype=np.float64) if raw.get("y_test_proba") is not None else None
+            except Exception as exc:
+                return AutoMLFitResult(
+                    entrant_id=entrant_id,
+                    status="invalid_artifact",
+                    train_time_s=round(time.perf_counter() - t0, 4),
+                    inference_time_s=0.0,
+                    peak_rss_mb=0.0,
+                    eval_trials=0,
+                    error=f"Invalid predictions.json artifact: {type(exc).__name__}: {exc}",
+                    metadata={
+                        "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                        "image_ref": image_ref,
+                        "image_digest": image_digest,
+                        "execution_mode": "docker_isolated",
+                    },
+                )
+
+            meta = dict(raw.get("metadata") or {})
+            meta.update({"image_ref": image_ref, "image_digest": image_digest, "execution_mode": "docker_isolated"})
+            return AutoMLFitResult(
+                entrant_id=entrant_id,
+                status=str(raw.get("status") or "failed"),
+                train_time_s=float(raw.get("train_time_s") or round(time.perf_counter() - t0, 4)),
+                inference_time_s=float(raw.get("inference_time_s") or 0.0),
+                peak_rss_mb=float(raw.get("peak_rss_mb") or 0.0),
+                y_test_pred=y_pred,
+                y_test_proba=y_proba,
+                eval_trials=int(raw.get("eval_trials") or 0),
+                error=raw.get("error"),
+                metadata=meta,
+            )
 
     def execute_attempt(
         self,
@@ -350,24 +638,54 @@ class GC2CampaignRunner:
         _upsert(RunLifecycleState.RUNNING)
         _emit("FIT_STARTED", RunLifecycleState.RUNNING, "Fitting model")
 
-        adapter = build_gc2_adapter(entrant_id)
-        # Evaluator holdout contract: y_test is NEVER passed into adapter.run_task()
-        fit_res = adapter.run_task(
-            X_train=X_train,
-            y_train=y_train,
-            X_val=X_val,
-            y_val=y_val,
-            X_test=X_test,
-            task_type=task_type,
-            seed=seed,
-            time_budget_s=time_budget_s,
-            max_evals=max_evals,
-            max_workers=max_workers,
-        )
+        try:
+            # Evaluator holdout contract: y_test is NEVER passed into container worker or adapter.run_task()
+            if self.officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+                fit_res = self._execute_in_official_container(
+                    entrant_id=entrant_id,
+                    task_type=task_type,
+                    seed=seed,
+                    time_budget_s=time_budget_s,
+                    max_evals=max_evals,
+                    max_workers=max_workers,
+                    X_train=X_train,
+                    y_train=y_train,
+                    X_val=X_val,
+                    y_val=y_val,
+                    X_test=X_test,
+                )
+            else:
+                adapter = build_gc2_adapter(entrant_id)
+                fit_res = adapter.run_task(
+                    X_train=X_train,
+                    y_train=y_train,
+                    X_val=X_val,
+                    y_val=y_val,
+                    X_test=X_test,
+                    task_type=task_type,
+                    seed=seed,
+                    time_budget_s=time_budget_s,
+                    max_evals=max_evals,
+                    max_workers=max_workers,
+                )
+        except Exception as exc:
+            telem_err = _sample_process_telemetry(elapsed_s=time.perf_counter() - t0, budget_s=time_budget_s, proc=proc)
+            fc = FailureClass.MODEL_FAILURE.value
+            err_msg = scrub_secrets(f"{type(exc).__name__}: {exc}")
+            _upsert(
+                RunLifecycleState.FAILED,
+                train_time_s=round(time.perf_counter() - t0, 4),
+                peak_rss_mb=telem_err["ram_mb"],
+                cpu_pct=telem_err["cpu_pct"],
+                error_class=fc,
+                error_summary=err_msg,
+            )
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Failed (Unhandled exception)", {"failure_class": fc})
+            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
 
         telem = _sample_process_telemetry(elapsed_s=time.perf_counter() - t0, budget_s=time_budget_s, proc=proc)
         if fit_res.status != "ok" or fit_res.y_test_pred is None:
-            fc = str(fit_res.metadata.get("failure_class") or FailureClass.FRAMEWORK_ERROR.value)
+            fc = _resolve_adapter_failure_class(fit_res.status, fit_res.metadata)
             err_msg = scrub_secrets(fit_res.error or f"Adapter status={fit_res.status}")
             _upsert(
                 RunLifecycleState.FAILED,
@@ -378,21 +696,36 @@ class GC2CampaignRunner:
                 error_summary=err_msg,
             )
             _emit("RUN_FAILED", RunLifecycleState.FAILED, f"Failed ({fit_res.status})", {"failure_class": fc})
-            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "error": err_msg}
+            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
 
         _upsert(RunLifecycleState.EVALUATING)
         _emit("EVALUATION_STARTED", RunLifecycleState.EVALUATING, "Evaluating holdout predictions")
-        metrics = evaluate_gc2_predictions(
-            task_type=task_type,
-            y_true=y_test,
-            y_pred=fit_res.y_test_pred,
-            y_proba=fit_res.y_test_proba,
-            y_train=y_train,
-            primary_metric=primary_metric,
-        )
+        try:
+            metrics = evaluate_gc2_predictions(
+                task_type=task_type,
+                y_true=y_test,
+                y_pred=fit_res.y_test_pred,
+                y_proba=fit_res.y_test_proba,
+                y_train=y_train,
+                primary_metric=primary_metric,
+            )
+        except Exception as exc:
+            fc = FailureClass.INVALID_ARTIFACT.value
+            err_msg = scrub_secrets(f"{type(exc).__name__}: {exc}")
+            _upsert(
+                RunLifecycleState.FAILED,
+                train_time_s=fit_res.train_time_s,
+                peak_rss_mb=fit_res.peak_rss_mb or telem["ram_mb"],
+                cpu_pct=telem["cpu_pct"],
+                error_class=fc,
+                error_summary=err_msg,
+            )
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Evaluation crashed", {"failure_class": fc})
+            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
+
         if metrics.get("status") != "ok":
-            fc = str(metrics.get("failure_class") or FailureClass.MISSING_PROBABILITY_OUTPUT.value)
-            err_msg = str(metrics.get("error") or "Evaluation failed")
+            fc = _resolve_metric_failure_class(metrics)
+            err_msg = scrub_secrets(str(metrics.get("error") or f"Evaluation failed ({metrics.get('status')})"))
             _upsert(
                 RunLifecycleState.FAILED,
                 train_time_s=fit_res.train_time_s,
@@ -402,7 +735,7 @@ class GC2CampaignRunner:
                 error_summary=err_msg,
             )
             _emit("RUN_FAILED", RunLifecycleState.FAILED, "Evaluation failed", {"failure_class": fc})
-            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "error": err_msg}
+            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
 
         skill = float(metrics["skill_score"])
         raw_val = metrics.get("primary_score")

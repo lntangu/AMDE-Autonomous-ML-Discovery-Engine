@@ -251,6 +251,42 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         self.assertTrue(fairness["fair"])
         self.assertEqual(fairness["tasks_per_entrant"], 60)
 
+    def test_staggered_single_seed_entrants_stay_incomplete_and_multiclass_string_absent_class_logloss(self) -> None:
+        # Staggered single-seed entrants must NOT pool across entrants to satisfy min_seeds >= 2
+        staggered = [
+            {"entrant_id": "a", "dataset_id": f"ds_{i}", "stage": "stage_b_confirmatory", "task_type": "binary", "seed": 303, "status": "ok", "score": 0.90}
+            for i in range(4)
+        ] + [
+            {"entrant_id": "b", "dataset_id": f"ds_{i}", "stage": "stage_b_confirmatory", "task_type": "binary", "seed": 404, "status": "ok", "score": 0.70}
+            for i in range(4)
+        ]
+        res_stag = compute_gc2_leaderboards_and_verdict(staggered)
+        self.assertEqual(res_stag["verdict"], GC2Verdict.INCOMPLETE.value)
+        self.assertIn("min_seeds (1)", res_stag["reason"])
+
+        # String multiclass log_loss when a rare class exists in y_train but is absent from y_test
+        y_train = np.array(["cat", "dog", "bird", "rare_class", "cat", "dog"])
+        y_test = np.array(["cat", "dog", "bird", "cat"])
+        y_pred = np.array(["cat", "dog", "bird", "cat"])
+        # Sorted train classes: ["bird", "cat", "dog", "rare_class"]
+        y_proba = np.array([
+            [0.05, 0.85, 0.05, 0.05],
+            [0.05, 0.05, 0.85, 0.05],
+            [0.85, 0.05, 0.05, 0.05],
+            [0.05, 0.85, 0.05, 0.05],
+        ])
+        eval_mc = evaluate_gc2_predictions(
+            task_type="multiclass",
+            y_true=y_test,
+            y_pred=y_pred,
+            y_proba=y_proba,
+            y_train=y_train,
+            primary_metric="neg_log_loss",
+        )
+        self.assertEqual(eval_mc["status"], "ok")
+        self.assertIsNotNone(eval_mc["log_loss"])
+        self.assertIsNotNone(eval_mc["skill_score"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,16 @@ def _validate_id(value: str, label: str) -> str:
     return value
 
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitize_csv_cell(val: Any) -> Any:
+    """Neutralize spreadsheet formula-injection prefixes on string cells while leaving numbers intact."""
+    if isinstance(val, str) and val and val[0] in _FORMULA_PREFIXES:
+        return "'" + val
+    return val
+
+
 def _strict_json_response(payload: Any, status_code: int = 200, cache_seconds: int = 0) -> JSONResponse:
     body = scrub_secrets(sanitize_rfc8259(payload))
     cc = f"public, max-age={int(cache_seconds)}" if cache_seconds > 0 else "no-store"
@@ -137,16 +147,16 @@ def create_observatory_app(
         for row in rows:
             writer.writerow(
                 [
-                    row.get("rank"),
-                    row.get("entrant_id"),
-                    row.get("mean_score"),
-                    row.get("ci_low"),
-                    row.get("ci_high"),
-                    row.get("completion_rate"),
-                    row.get("mean_train_time_s"),
-                    row.get("composite_status"),
-                    res.get("verdict"),
-                    res.get("officiality"),
+                    _sanitize_csv_cell(row.get("rank")),
+                    _sanitize_csv_cell(row.get("entrant_id")),
+                    _sanitize_csv_cell(row.get("mean_score")),
+                    _sanitize_csv_cell(row.get("ci_low")),
+                    _sanitize_csv_cell(row.get("ci_high")),
+                    _sanitize_csv_cell(row.get("completion_rate")),
+                    _sanitize_csv_cell(row.get("mean_train_time_s")),
+                    _sanitize_csv_cell(row.get("composite_status")),
+                    _sanitize_csv_cell(res.get("verdict")),
+                    _sanitize_csv_cell(res.get("officiality")),
                 ]
             )
         return Response(

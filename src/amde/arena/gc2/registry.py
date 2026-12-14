@@ -10,7 +10,7 @@ from typing import Any, Mapping
 import numpy as np
 
 from ..adapters.automl.base import AutoMLFitResult
-from .protocol import CompetitorTrack
+from .protocol import CompetitorTrack, FailureClass
 
 
 REQUIRED_MAIN_TRACK_TASKS = frozenset({"binary", "multiclass", "regression"})
@@ -178,6 +178,7 @@ class AMDEv71AutoMLAdapter:
                         peak_rss_mb=measure_peak_rss_mb(),
                         eval_trials=0,
                         error=f"Unsupported task_type: {task_type!r}",
+                        metadata={"failure_class": FailureClass.UNSUPPORTED_TASK.value},
                     )
 
                 est.fit(X_train, y_train)
@@ -232,4 +233,5 @@ class AMDEv71AutoMLAdapter:
                 peak_rss_mb=measure_peak_rss_mb(),
                 eval_trials=0,
                 error=f"{type(exc).__name__}: {exc}",
+                metadata={"failure_class": FailureClass.MODEL_FAILURE.value},
             )

@@ -13,7 +13,7 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
-from amde.arena.gc2.api import create_observatory_app
+from amde.arena.gc2.api import _sanitize_csv_cell, create_observatory_app
 from amde.arena.gc2.store import ObservatoryStore, seed_demo_vertical_slice
 
 
@@ -56,6 +56,14 @@ def test_observatory_default_official_only_excludes_demo_records(tmp_path: Path)
     assert client.get("/api/v2/campaigns").json()["count"] == 0
     ov = client.get("/api/v2/overview").json()
     assert ov["completed_jobs"] == 0
+    assert ov["officiality"] == "NO_OFFICIAL_RUNS_RECORDED"
+    assert "OFFICIAL MODE" in ov["officiality_label"]
+
+    # CSV formula injection sanitizer must prefix dangerous leading characters
+    assert _sanitize_csv_cell("=CMD()") == "'=CMD()"
+    assert _sanitize_csv_cell("+1+1") == "'+1+1"
+    assert _sanitize_csv_cell("@SUM(A1)") == "'@SUM(A1)"
+    assert _sanitize_csv_cell(-0.125) == -0.125
 
 
 def test_observatory_api_readonly_sse_security_and_concurrency(tmp_path: Path) -> None:
@@ -214,9 +222,17 @@ def test_observatory_static_csp_and_playwright_live_render(tmp_path: Path) -> No
             page.click("#tab-statistics")
             box_2d = page.locator("#canvas-pareto-2d").bounding_box()
             assert box_2d is not None and box_2d["width"] > 200
+            page.click("#tab-datasets")
+            ds_text = page.locator("#datasets-tbody").inner_text()
+            assert "undefined" not in ds_text.lower()
+
             page.click("#tab-3d")
             box_3d = page.locator("#canvas-universe-3d").bounding_box()
             assert box_3d is not None and box_3d["width"] > 200
+            js_src = (OBS_WEB / "observatory.js").read_text(encoding="utf-8")
+            assert "?? 0.5" not in js_src
+            assert 'd.source_suite || d.source || "OpenML"' in js_src
+            assert page.locator("#viz3d-tbody tr").count() == 10
             page.click("#universe-fallback-btn")
             assert page.locator("#universe-fallback-btn").get_attribute("aria-pressed") == "true"
 

@@ -16,7 +16,7 @@
 2. `flaml_automl` (`2.8.0`, MIT — `IMPLEMENTED_QUALIFIED`, Linux Python 3.12)
 3. `lightautoml` (`0.4.2`, Apache-2.0 — `IMPLEMENTED_QUALIFIED`, Linux Python 3.11, CPU `gpu_ids=None`)
 4. `mljar_supervised` (`1.4.1`, MIT — `IMPLEMENTED_QUALIFIED`, Linux Python 3.12)
-5. `h2o_automl_oss` (`3.46.0.12`, Apache-2.0 — `IMPLEMENTED_QUALIFIED`, Windows Python 3.11 + Java; `3.48.x` hard-rejected in adapter)
+5. `h2o_automl_oss` (`3.46.0.12`, Apache-2.0 — `IMPLEMENTED_QUALIFIED`, locally integration-qualified on Windows `win32` Python 3.11 + Java; `Dockerfile.h2o_automl_oss` targets Linux `python:3.11-slim-bookworm` + `openjdk-17-jre-headless` and remains gated on `G6` container smoke; `3.48.x` hard-rejected in adapter)
 6. `fedot_automl` (`0.7.5`, BSD-3-Clause — `IMPLEMENTED_QUALIFIED`, Linux Python 3.11 with `pandas>=2.0,<3.0` + `setuptools>=68,<82`)
 7. `tpot2_automl` (`1.1.0`, LGPL-3.0-or-later — `IMPLEMENTED_QUALIFIED`, Linux Python 3.12 with `scikit-learn>=1.5,<1.7` + `setuptools>=68,<82`)
 8. `pycaret_core` (`3.5.0`, MIT — `IMPLEMENTED_QUALIFIED`, Linux Python 3.12 with `six>=1.16`)

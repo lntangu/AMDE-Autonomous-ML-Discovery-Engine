@@ -237,11 +237,16 @@ def evaluate_gc2_predictions(
             probs = np.clip(probs, 1e-7, 1.0 - 1e-7)
             probs = probs / np.sum(probs, axis=1, keepdims=True)
             try:
-                ll_labels = (
-                    np.arange(probs.shape[1])
-                    if np.issubdtype(y_t.dtype, np.integer) and int(np.max(y_t)) < probs.shape[1] and int(np.min(y_t)) >= 0
-                    else classes_test
-                )
+                if (
+                    np.issubdtype(y_t.dtype, np.integer)
+                    and int(np.max(y_t)) < probs.shape[1]
+                    and int(np.min(y_t)) >= 0
+                ):
+                    ll_labels: Any = np.arange(probs.shape[1])
+                elif len(classes_ref) == probs.shape[1]:
+                    ll_labels = classes_ref
+                else:
+                    ll_labels = classes_test
                 ll = float(log_loss(y_t, probs, labels=ll_labels))
             except Exception:
                 ll = None
@@ -264,7 +269,12 @@ def evaluate_gc2_predictions(
                     ece = None
             elif probs.shape[1] > 2 and len(classes_test) >= 2:
                 try:
-                    roc_auc = float(roc_auc_score(y_t, probs, multi_class="ovr", average="macro"))
+                    roc_labels = classes_ref if len(classes_ref) == probs.shape[1] else None
+                    roc_auc = (
+                        float(roc_auc_score(y_t, probs, multi_class="ovr", average="macro", labels=roc_labels))
+                        if roc_labels is not None
+                        else float(roc_auc_score(y_t, probs, multi_class="ovr", average="macro"))
+                    )
                 except Exception:
                     roc_auc = None
 
@@ -296,8 +306,15 @@ def evaluate_gc2_predictions(
     primary_val = metric_lookup.get(eff_metric)
     if primary_val is None or not math.isfinite(primary_val):
         fail_status = "undefined_metric" if y_proba is not None else "missing_probabilities"
+        fail_class = (
+            FailureClass.MISSING_PROBABILITIES.value
+            if fail_status == "missing_probabilities"
+            else FailureClass.INVALID_ARTIFACT.value
+        )
         return {
             "status": fail_status,
+            "failure_class": fail_class,
+            "error": f"Pre-registered metric {eff_metric!r} failed ({fail_status}).",
             "primary_metric_name": eff_metric,
             "primary_score": None,
             "skill_score": None,
@@ -896,23 +913,30 @@ def compute_gc2_leaderboards_and_verdict(
     ds_means = pq_board["ds_means_per_ent"]
     n_primary_ds = pq_board["n_datasets"]
 
-    seeds_by_ds: dict[str, set[int]] = defaultdict(set)
+    seeds_by_ent_ds: dict[tuple[str, str], set[int]] = defaultdict(set)
     for r in primary_recs:
-        if r.get("seed") is not None:
-            seeds_by_ds[str(r["dataset_id"])].add(int(r["seed"]))
-    min_seeds_observed = min((len(s) for s in seeds_by_ds.values()), default=0)
+        if classify_record_outcome(r)[0] == RecordOutcomeKind.VALID and r.get("seed") is not None:
+            seeds_by_ent_ds[(str(r["entrant_id"]), str(r["dataset_id"]))].add(int(r["seed"]))
 
     qualified = [
         r
         for r in standings
         if r.get("valid_datasets", 0) >= 2 and float(r["completion_rate"]) >= min_completion_rate
     ]
+    min_seeds_observed = min(
+        (
+            len(seeds_by_ent_ds[(str(row["entrant_id"]), str(ds))])
+            for row in qualified
+            for ds in ds_means[str(row["entrant_id"])]
+        ),
+        default=0,
+    )
     if len(qualified) < 2 or n_primary_ds < 2 or min_seeds_observed < 2:
         return {
             "verdict": GC2Verdict.INCOMPLETE.value,
             "reason": (
                 f"Insufficient qualified entrants ({len(qualified)}), datasets ({n_primary_ds}), "
-                f"or min_seeds ({min_seeds_observed}) for statistical verdict."
+                f"or min_seeds ({min_seeds_observed}) per (entrant, dataset) for statistical verdict."
             ),
             "exploratory_only": exploratory_only,
             "leader": standings[0]["entrant_id"] if standings else None,
@@ -938,7 +962,17 @@ def compute_gc2_leaderboards_and_verdict(
         n_leader_only = len(set(leader_units) - set(opp_units))
         n_opp_only = len(set(opp_units) - set(leader_units))
 
-        comp = paired_cluster_comparison(leader_units, opp_units, n_seeds=min_seeds_observed, seed=seed)
+        pair_min_seeds = min(
+            (
+                min(
+                    len(seeds_by_ent_ds[(leader_id, ds)]),
+                    len(seeds_by_ent_ds[(opp_id, ds)]),
+                )
+                for ds in shared
+            ),
+            default=min_seeds_observed,
+        )
+        comp = paired_cluster_comparison(leader_units, opp_units, n_seeds=max(1, pair_min_seeds), seed=seed)
         diffs = [leader_units[u] - opp_units[u] for u in shared]
         if shared:
             diff_ci = clustered_bootstrap_mean_ci(

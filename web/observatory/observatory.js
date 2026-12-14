@@ -278,7 +278,7 @@
         el("td", d.primary_metric),
         el("td", d.split_kind || "iid"),
         el("td", d.tier || "medium"),
-        el("td", `${d.source_suite} (${d.external_id})`)
+        el("td", `${d.source_suite || d.source || "OpenML"} (${d.external_id})`)
       );
       tbody.appendChild(tr);
     });
@@ -345,17 +345,28 @@
   function render3DView() {
     const lb = state.leaderboards || {};
     const overall = (lb.leaderboards && lb.leaderboards.overall_complete_automl) || [];
-    const points = overall.map((r) => ({
-      entrant_id: r.entrant_id,
-      x: (r.components && r.components.predictive_quality) ?? r.mean_score ?? 0,
-      y: (r.components && r.components.compute_efficiency) ?? 0.5,
-      z: (r.components && r.components.generalization) ?? 0.5,
-      rel: (r.components && r.components.reliability) ?? r.completion_rate ?? 0,
-    }));
+    const points = overall.map((r) => {
+      const comps = r.components || {};
+      const xRaw = comps.predictive_quality ?? r.mean_score ?? null;
+      const yRaw = comps.compute_efficiency ?? null;
+      const zRaw = comps.generalization ?? null;
+      const relRaw = comps.reliability ?? r.completion_rate ?? null;
+      return {
+        entrant_id: r.entrant_id,
+        xRaw: typeof xRaw === "number" && Number.isFinite(xRaw) ? xRaw : null,
+        yRaw: typeof yRaw === "number" && Number.isFinite(yRaw) ? yRaw : null,
+        zRaw: typeof zRaw === "number" && Number.isFinite(zRaw) ? zRaw : null,
+        relRaw: typeof relRaw === "number" && Number.isFinite(relRaw) ? relRaw : null,
+        x: typeof xRaw === "number" && Number.isFinite(xRaw) ? xRaw : null,
+        y: typeof yRaw === "number" && Number.isFinite(yRaw) ? yRaw : null,
+        z: typeof zRaw === "number" && Number.isFinite(zRaw) ? zRaw : null,
+      };
+    });
+    const plottable = points.filter((p) => p.x !== null && p.y !== null && p.z !== null);
 
     const sel = document.getElementById("universe-select");
-    if (sel.options.length <= 1 && points.length) {
-      points.forEach((p) => {
+    if (sel.options.length <= 1 && plottable.length) {
+      plottable.forEach((p) => {
         const opt = document.createElement("option");
         opt.value = p.entrant_id;
         opt.textContent = p.entrant_id;
@@ -366,7 +377,7 @@
     if (!state.universeCtrl && window.GC2Viz3D) {
       state.universeCtrl = window.GC2Viz3D.initUniverse3D(
         document.getElementById("canvas-universe-3d"),
-        points,
+        plottable,
         document.getElementById("universe-readout")
       );
       state.activityCtrl = window.GC2Viz3D.initActivity3D(
@@ -374,7 +385,14 @@
         document.getElementById("activity-readout")
       );
     }
-    if (state.universeCtrl) state.universeCtrl.update(points, sel.value);
+    if (state.universeCtrl) {
+      state.universeCtrl.update(plottable, sel.value);
+      const omitted = points.length - plottable.length;
+      if (omitted > 0 && !sel.value) {
+        const ro = document.getElementById("universe-readout");
+        if (ro) ro.textContent = `Showing ${plottable.length} systems with complete 3D coordinates (${omitted} omitted due to missing components).`;
+      }
+    }
     if (state.activityCtrl) state.activityCtrl.update(state.runs);
 
     const tbody = document.getElementById("viz3d-tbody");
@@ -383,10 +401,10 @@
       const tr = document.createElement("tr");
       tr.append(
         el("td", p.entrant_id),
-        el("td", p.x.toFixed(4)),
-        el("td", p.y.toFixed(4)),
-        el("td", p.z.toFixed(4)),
-        el("td", `${(p.rel * 100).toFixed(1)}%`)
+        el("td", p.xRaw !== null ? p.xRaw.toFixed(4) : "—"),
+        el("td", p.yRaw !== null ? p.yRaw.toFixed(4) : "—"),
+        el("td", p.zRaw !== null ? p.zRaw.toFixed(4) : "—"),
+        el("td", p.relRaw !== null ? `${(p.relRaw * 100).toFixed(1)}%` : "—")
       );
       tbody.appendChild(tr);
     });

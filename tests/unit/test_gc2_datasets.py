@@ -136,6 +136,20 @@ class GC2DatasetsTests(unittest.TestCase):
         self.assertEqual(audit["exact_train_test_row_overlap"], 0)
         self.assertEqual(audit["constant_columns"], [])
 
+        # Non-integer DataFrame index on temporal_generalization must not crash
+        df_str_idx = df.copy()
+        df_str_idx.index = [f"row_{i}" for i in range(n)]
+        s_tmp_str = build_split_indices(
+            df_str_idx,
+            target_col="y_reg",
+            task_type="regression",
+            category="temporal_generalization",
+            seed=101,
+            split_config={"temporal_col": "time_step"},
+        )
+        self.assertEqual(len(s_tmp_str["train_idx"]) + len(s_tmp_str["val_idx"]) + len(s_tmp_str["test_idx"]), n)
+        self.assertEqual(df_str_idx.iloc[s_tmp_str["test_idx"]]["time_step"].max(), n - 1)
+
 
 if __name__ == "__main__":
     unittest.main()

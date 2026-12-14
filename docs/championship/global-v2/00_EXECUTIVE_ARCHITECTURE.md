@@ -14,13 +14,13 @@ Maximize scientific information per unit of compute under a strict **1,367-execu
 | Layer | Implementation / Design Status | Key Artifacts |
 |---|---|---|
 | **Protocol & Contracts** | Implemented & Tested | `protocol_version_draft.json`, `src/amde/arena/gc2/protocol.py`, `budget.py` |
-| **Competitor Registry & Equal-Rules Adapters** | Registry & AMDE V7.1 Implemented; External Containers Designed | `competitor_registry_draft.json`, `competitor_registry.schema.json`, `src/amde/arena/gc2/registry.py` |
-| **Dataset Suite & Disjoint Splits** | 62-Dataset Spec Validated; V2.1 `splits.py`/`leakage_audit.py` Preserved | `benchmark_campaign_1367.yaml`, `src/amde/arena/datasets/*` |
+| **Competitor Registry & Equal-Rules Adapters** | `10/10` Main Track + Track B Qualified & Integrated (`TabICL` offline guard) | `competitor_registry_draft.json`, `competitor_registry.schema.json`, `src/amde/arena/gc2/registry.py`, `adapters.py`, `adapter_qualification_report.json` |
+| **Dataset Suite & Disjoint Splits** | `62` Real OpenML Datasets Staged & Verified (Zero BeyondArena Placeholders) | `benchmark_campaign_1367.yaml`, `dataset_staging_manifest.json`, `src/amde/arena/gc2/datasets.py` |
 | **Adaptive Benchmark Controller** | Implemented & Tested | `src/amde/arena/gc2/adaptive.py` |
-| **Statistics & 8-Board Ranking Engine** | Implemented & Tested | `src/amde/arena/gc2/statistics.py` |
+| **Statistics & 8-Board Ranking Engine** | Implemented & Tested (Fixed Baselines, Two-Part Accounting, Non-Substituted Composite) | `src/amde/arena/gc2/statistics.py` |
 | **Immutable Evidence & Event Chain** | Implemented & Tested (Reuses V2.1 `manifest.py` / `verifier.py`) | `src/amde/arena/gc2/store.py`, `src/amde/arena/artifacts/*` |
-| **Observatory API & Web UI** | Read-Only FastAPI + SSE + 2D/3D Canvas UI Implemented (Demo Vertical Slice) | `src/amde/arena/gc2/api.py`, `web/observatory/*` |
-| **Multi-Container / MicroVM Cluster Fleet** | Architecture & Docker/MicroVM Design Specified (Pending Infra Provisioning) | `10_DISTRIBUTED_EXECUTION_ARCHITECTURE.md`, `11_SECURITY_AND_THREAT_MODEL.md` |
+| **Observatory API & Web UI** | Operational Read-Only FastAPI (`include_demo=False` Default) + SSE + 2D/3D Canvas + CSV Export | `src/amde/arena/gc2/api.py`, `web/observatory/*` |
+| **Hardened Container Fleet & Runner** | `11` Non-Root Dockerfiles + `gc2_container_worker.py` + Preflight Fail-Closed Runner Implemented; Host Builds Blocked on Linux Docker Daemon (`G6`) | `docker/gc2/*`, `docker/gc2/image_manifest.json`, `src/amde/arena/gc2/runner.py`, `scripts/gc2_container_worker.py` |
 
 ## 3. Non-Negotiable Scientific & Preservation Invariants
 

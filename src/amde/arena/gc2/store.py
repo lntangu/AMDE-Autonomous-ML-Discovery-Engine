@@ -498,19 +498,25 @@ class ObservatoryStore:
 
         eligible_count = sum(1 for c in comp_rows if c["eligibility_status"] == "ELIGIBLE")
         campaign = safe_json_loads(camp_rows[0]["spec_json"]) if camp_rows else {}
-        officiality_banner = (
-            str(camp_rows[0]["officiality"]) if camp_rows else DataOfficiality.DEMO_NON_OFFICIAL.value
-        )
+        if camp_rows:
+            officiality_banner = str(camp_rows[0]["officiality"])
+            officiality_label = (
+                "DEMO — NON-OFFICIAL (Development Qualification Slice)"
+                if officiality_banner == DataOfficiality.DEMO_NON_OFFICIAL.value
+                else DataOfficiality.OFFICIAL_SANDBOXED.value
+            )
+        elif not include_demo:
+            officiality_banner = "NO_OFFICIAL_RUNS_RECORDED"
+            officiality_label = "OFFICIAL MODE — No Official Runs Recorded Yet"
+        else:
+            officiality_banner = DataOfficiality.DEMO_NON_OFFICIAL.value
+            officiality_label = "DEMO — NON-OFFICIAL (Development Qualification Slice)"
         return {
             "protocol_version": GC2_PROTOCOL_VERSION,
             "campaign_id": camp_rows[0]["campaign_id"] if camp_rows else "none",
             "campaign_status": camp_rows[0]["status"] if camp_rows else "NO_CAMPAIGN",
             "officiality": officiality_banner,
-            "officiality_label": (
-                "DEMO — NON-OFFICIAL (Development Qualification Slice)"
-                if officiality_banner == DataOfficiality.DEMO_NON_OFFICIAL.value
-                else "OFFICIAL_SANDBOXED"
-            ),
+            "officiality_label": officiality_label,
             "eligible_systems": eligible_count,
             "total_registered_systems": len(comp_rows),
             "running_jobs": state_counts["RUNNING"] + state_counts["INITIALIZING"] + state_counts["EVALUATING"],

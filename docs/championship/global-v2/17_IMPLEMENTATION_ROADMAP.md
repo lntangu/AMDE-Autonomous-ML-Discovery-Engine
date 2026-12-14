@@ -2,8 +2,8 @@
 
 | Phase | Scope | Current Status |
 |---|---|---|
-| **Phase 0–1: Forensic Audit & Reuse Matrix** | V2.1 audit (`38` tests, `9/9` official bundles), 11-module reuse matrix (`33.64%` net saved) | **Completed & Verified** |
-| **Phase 2–4: Schemas, Budget, Registry & SAP** | Protocol `2.0.0`, Draft 2020-12 schemas, 1,367 validator & enforcer, 8-board SAP, `AMDEv71AutoMLAdapter` | **Completed & Tested** |
-| **Phase 5–6: Adaptive Controller, Store, Read-Only API & Observatory** | `AdaptiveBenchmarkController`, SQLite WAL + SHA-256 event chain, FastAPI + SSE, 9-view Observatory (2D/3D/a11y) | **Completed & Tested (Demo Slice)** |
-| **Phase 7: External Adapters, Per-Entrant Container Fleet & 62-Dataset Staging** | Implement the 6 planned `amde.arena.gc2.adapters.*` wrappers (`LightAutoML`, `MLJAR`, `FEDOT`, `PyCaret`, `BlueCast`, `TabICL`), align `H2OAutoMLAdapter`/`TPOTAutoMLAdapter` IDs & tier RAM caps, build 10 `amde-gc2-*` Docker images, preserve native categorical dtypes in `staging.py`, stage 62 OpenML/BeyondArena tasks | **Planned Next** |
-| **Phase 8: Live Stage A (640) -> Freeze -> Stage B (600) -> Stage C (80) -> Stage D (30)** | Execute full 1,350+17 official campaign on 4-worker Linux fleet (`~18.8h`) and publish `OFFICIAL_SANDBOXED` bundles | **Pending Infra Provisioning** |
+| **Phase 0–1: Forensic Audit, CI Fix & Statistics Redesign** | V2.1 audit (`9/9` official bundles), lazy optional web/parquet deps, `SHA256SUMS.txt` completeness, fixed pre-registered skill baselines & non-substituted composite | **Completed & Verified** |
+| **Phase 2–4: 10+2 Adapters, Dataset Staging & Container Specs** | `10/10` Main Track + `TabICL` Track B adapters (`adapters.py`), `62` real disjoint OpenML datasets with Parquet + dtype schema JSON (`datasets.py`), `11` hardened non-root Dockerfiles (`docker/gc2/*`) | **Completed & Qualified (Linux container builds blocked on host Docker daemon)** |
+| **Phase 5–7: Containerized Runner, Complete Observatory & Governance** | 10-gate fail-closed `GC2CampaignRunner` + `gc2_container_worker.py`, official-only default API (`include_demo=False`), CSV/SSE/2D/3D Observatory, synchronized `00`–`18` governance suite | **Completed & Verified** |
+| **Phase 8–9: Independent Audit, Remediation & Qualification** | Pass-1..Pass-4 exact-SHA independent read-only audits and full `GC2_FINAL_COMPLETION_REPORT.md` | **In Progress** |
+| **Phase 10: Live Official Campaign (`1,367` Cap)** | Stage A (`640`) -> Freeze -> Stage B (`600`) -> Stage C (`80`) -> Stage D (`30`) (`51.02h` pure fit / `~56.72h` with container overhead / `~14.2h` at 4 workers per `15_RESOURCE_AND_COST_MODEL.md`) | **Blocked on Host Linux Docker Daemon (`G6` -> `G11`, `G12`)** |

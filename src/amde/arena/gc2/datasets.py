@@ -213,10 +213,10 @@ def build_split_indices(
                 else:
                     dt = pd.to_datetime(ser.astype("string"), errors="coerce")
                     sort_frame[c] = dt if not dt.isna().all() else ser.astype("string")
-            order = sort_frame.sort_values(by=t_cols, ascending=not desc, kind="mergesort").index.to_numpy(dtype=np.int64)
-            # Map positional indices cleanly in case df.index is non-contiguous
+            sorted_idx = sort_frame.sort_values(by=t_cols, ascending=not desc, kind="mergesort").index
+            # Map positional indices cleanly in case df.index is non-contiguous or non-integer
             pos_map = {lbl: pos for pos, lbl in enumerate(df.index)}
-            order = np.asarray([pos_map[lbl] for lbl in sort_frame.sort_values(by=t_cols, ascending=not desc, kind="mergesort").index], dtype=np.int64)
+            order = np.asarray([pos_map[lbl] for lbl in sorted_idx], dtype=np.int64)
         n_tr = int(0.60 * n)
         n_va = int(0.20 * n)
         train_idx = order[:n_tr]

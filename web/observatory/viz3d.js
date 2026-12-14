@@ -167,9 +167,9 @@
         if (typeof sel === "string") selectedId = sel;
         if (readoutEl && selectedId) {
           const found = currentPoints.find((p) => p.entrant_id === selectedId);
-          readoutEl.textContent = found
+          readoutEl.textContent = found && typeof found.x === "number" && typeof found.y === "number" && typeof found.z === "number"
             ? `${found.entrant_id}: Quality=${found.x.toFixed(3)}, ComputeEff=${found.y.toFixed(3)}, Generalization=${found.z.toFixed(3)}`
-            : "";
+            : `${selectedId}: Incomplete 3D component coordinates.`;
         } else if (readoutEl) {
           readoutEl.textContent = `Showing ${currentPoints.length} systems in 3D space.`;
         }
