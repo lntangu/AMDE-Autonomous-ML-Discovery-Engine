@@ -1,3 +1,12 @@
+## 7.1.0 — 2026-12-14 (Stable Release)
+
+### Runtime Reliability, Scientific Integrity & Stable Packaging
+- **Guardian & Manager Hard-Deadline Enforcement (`src/amde/runtime/amde2.py`, `tests/unit/test_amde2_runtime.py`):** Recalculates remaining monotonic deadline time after synchronous monitoring and state-writing operations across Guardian (adopted-Manager and child-Manager branches) and `AMDE2Manager.run()`, preventing expired boundaries from sleeping through a default 2-second interval. Preserves cooperative `STOP` handling, Manager shutdown grace periods, lock release, Job Object cleanup, descendant reaping, and original SLAs (`<= 1.0s` trigger, `<= 2.0s` termination, `<= 3.0s` integration overshoot / `<= 2.0s` acceptance closure).
+- **Fault-Path Backoff & Rate-Limited Logging (`src/amde/runtime/amde2.py`):** Replaced zero-sleep busy retries on expired-deadline monitoring/handler exceptions with bounded monotonic backoff (`0.05s`..`0.50s`, reset on recovery) and initial retry log suppression to prevent CPU/fsync/log storms during transient or persistent faults.
+- **Windows Path C & SQLite Cleanup (`tests/integration/test_final_acceptance_closure.py`):** Fixed Windows launcher vs interpreter child PID resolution for Path C supervision verification and closed SQLite cursors prior to temporary directory removal while retaining full post-kill WAL integrity checks.
+- **OOD Learning-Rate Leakage Fix (`src/amde/v7/discovery.py`, `scripts/v7/run_v7_benchmarks.py`, `scripts/v7/run_v7_omega_confirmatory.py`):** Freezes `frozen_lr` from validation (`validation_best_lr`, or discovery `best_eval["best_lr"]` when validation tasks are omitted) and enforces `fixed_lr=frozen_lr` on sealed/confirmatory OOD evaluation across both Python and Rust evaluation paths (`test_ood_freezes_validation_lr_never_retunes_on_ood`).
+- **7.1.0 Stable Conversion & Documentation (`pyproject.toml`, `rust/crates/amde_py/pyproject.toml`, `docs/releases/AMDE_7.1.0_RELEASE_NOTES.md`):** Updated distribution versions (`amde-automl==7.1.0`, `amde-v7-native==7.1.0`), classifier `Development Status :: 5 - Production/Stable`, `.github/` CI & candidate-gate workflows, and regenerated `SHA256SUMS.txt`.
+
 ## 6.0.0 — 2026-12-09 (Stable Release)
 
 ### Engineering & Onboarding
