@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="description" content="AMDE Global Championship II Observatory: Open, reproducible AutoML benchmarking telemetry, 8-board rankings, statistical inference, and SHA-256 provenance." />
+  <title>AMDE Global Championship II Observatory</title>
+  <link rel="stylesheet" href="./observatory.css" />
+  <script defer src="./viz2d.js"></script>
+  <script defer src="./viz3d.js"></script>
+  <script defer src="./observatory.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true">GC2</span>
+        <div>
+          <strong class="brand-title">AMDE Global Championship Observatory</strong>
+          <span class="brand-sub" id="protocol-meta">Protocol 2.0.0 · 1,367-Run Design</span>
+        </div>
+      </div>
+      <div class="topbar-controls">
+        <span id="sse-status-pill" class="pill pill-neutral" role="status">Connecting...</span>
+        <button id="motion-toggle-btn" class="btn btn-sm" type="button" aria-pressed="false">Pause Motion</button>
+      </div>
+    </div>
+    <nav class="nav-strip" aria-label="Observatory Views">
+      <div class="container nav-list" role="tablist" aria-label="Observatory Sections">
+        <button type="button" class="nav-tab" role="tab" aria-selected="true" aria-controls="view-overview" id="tab-overview" data-view="overview">Overview</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-live" id="tab-live" data-view="live">Live Center</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-leaderboard" id="tab-leaderboard" data-view="leaderboard">Leaderboards</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-competitors" id="tab-competitors" data-view="competitors">Competitors</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-datasets" id="tab-datasets" data-view="datasets">Datasets</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-runs" id="tab-runs" data-view="runs">Run Explorer</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-statistics" id="tab-statistics" data-view="statistics">Statistics &amp; 2D</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-3d" id="tab-3d" data-view="3d">3D Lab</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-evidence" id="tab-evidence" data-view="evidence">Evidence &amp; Governance</button>
+      </div>
+    </nav>
+  </header>
+
+  <div id="officiality-banner" class="officiality-banner" role="region" aria-label="Officiality Disclosure">
+    <div class="container banner-inner">
+      <span class="badge-demo" id="officiality-badge">DEMO — NON-OFFICIAL</span>
+      <span id="officiality-text">Viewing development qualification slice. Demo records never enter official Global Championship II standings.</span>
+    </div>
+  </div>
+
+  <main id="main-content" class="container main-shell" tabindex="-1">
+    <header class="page-head">
+      <h1 id="page-title">AMDE Global Championship II — Scientific Observatory</h1>
+      <p class="muted" id="last-update-label">Read-only telemetry, pre-registered statistics, and verifiable SHA-256 provenance.</p>
+    </header>
+
+    <!-- 1. Global Overview -->
+    <section id="view-overview" class="view-panel" role="tabpanel" aria-labelledby="tab-overview">
+      <h2>Global Campaign Overview</h2>
+      <div class="kpi-grid" id="overview-kpis">
+        <article class="card kpi-card"><span class="kpi-label">Eligible Systems</span><strong class="kpi-val" id="kpi-eligible">—</strong><span class="kpi-sub">Main Track parity</span></article>
+        <article class="card kpi-card"><span class="kpi-label">Active Jobs</span><strong class="kpi-val" id="kpi-running">—</strong><span class="kpi-sub">Init / Running / Eval</span></article>
+        <article class="card kpi-card"><span class="kpi-label">Queued Jobs</span><strong class="kpi-val" id="kpi-queued">—</strong><span class="kpi-sub">Awaiting worker slot</span></article>
+        <article class="card kpi-card"><span class="kpi-label">Completed Jobs</span><strong class="kpi-val" id="kpi-completed">—</strong><span class="kpi-sub">Verified outcomes</span></article>
+        <article class="card kpi-card"><span class="kpi-label">Failed / Cancelled</span><strong class="kpi-val" id="kpi-failed">—</strong><span class="kpi-sub">Never silently dropped</span></article>
+        <article class="card kpi-card"><span class="kpi-label">Budget Cap</span><strong class="kpi-val" id="kpi-budget">—</strong><span class="kpi-sub">Scheduled + 17 reserve</span></article>
+      </div>
+
+      <div class="grid-2 mt-lg">
+        <article class="card">
+          <h3>Provisional Statistical Verdict</h3>
+          <div id="overview-verdict-box" class="verdict-box">Loading verdict...</div>
+        </article>
+        <article class="card">
+          <h3>Provisional Overall Complete AutoML Top Standings</h3>
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ov-standings-cap">
+            <table>
+              <caption id="ov-standings-cap">Provisional Top Entrants (Subject to Officiality Banner)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Entrant</th>
+                  <th scope="col">Composite</th>
+                  <th scope="col">Mean Rank</th>
+                  <th scope="col">Completion</th>
+                </tr>
+              </thead>
+              <tbody id="overview-standings-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 2. Live Center -->
+    <section id="view-live" class="view-panel" role="tabpanel" aria-labelledby="tab-live" hidden>
+      <div class="section-header">
+        <div>
+          <h2>Live Execution Center</h2>
+          <p class="muted">Displays externally observable execution stage only; internal training progress is never fabricated.</p>
+        </div>
+        <div class="btn-row">
+          <button id="live-pause-btn" class="btn" type="button">Pause Stream</button>
+        </div>
+      </div>
+
+      <h3>Currently Active &amp; Queued Jobs</h3>
+      <div id="live-jobs-grid" class="grid-3"></div>
+
+      <div class="section-header mt-lg">
+        <h3>Text-Based Live Activity Stream</h3>
+        <div class="filter-bar">
+          <label for="event-search">Search events</label>
+          <input id="event-search" type="search" placeholder="run_id, entrant, dataset..." />
+          <label for="event-state-filter">State</label>
+          <select id="event-state-filter">
+            <option value="">All states</option>
+            <option value="QUEUED">QUEUED</option>
+            <option value="INITIALIZING">INITIALIZING</option>
+            <option value="RUNNING">RUNNING</option>
+            <option value="EVALUATING">EVALUATING</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="FAILED">FAILED</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+        </div>
+      </div>
+      <div class="card feed-box" role="region" aria-label="Live Event Log" tabindex="0">
+        <ul id="live-event-feed" class="event-feed"></ul>
+      </div>
+    </section>
+
+    <!-- 3. Leaderboard -->
+    <section id="view-leaderboard" class="view-panel" role="tabpanel" aria-labelledby="tab-leaderboard" hidden>
+      <div class="section-header">
+        <div>
+          <h2>Championship Standings (8 Pre-Registered Boards)</h2>
+          <p class="muted">Select a board and click any column header to sort; failed runs receive penalty floors rather than exclusion.</p>
+        </div>
+        <div class="filter-bar">
+          <label for="board-select">Leaderboard</label>
+          <select id="board-select">
+            <option value="overall_complete_automl">Overall Complete AutoML</option>
+            <option value="predictive_quality">Predictive Quality</option>
+            <option value="classification">Classification</option>
+            <option value="regression">Regression</option>
+            <option value="generalization">Generalization (Beyond-IID)</option>
+            <option value="compute_efficiency">Compute Efficiency</option>
+            <option value="reliability">Reliability</option>
+            <option value="robustness">Robustness (Stage C)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="leaderboard-status" class="visually-hidden" role="status" aria-live="polite"></div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="leaderboard-caption">
+        <table id="leaderboard-table">
+          <caption id="leaderboard-caption">Global Championship II Standings</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="ascending"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Rank</button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Entrant</button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Mean Rank</button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Score / Composite</button></th>
+              <th scope="col">95% Bootstrap CI</th>
+              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">BT Rating</button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Completion</button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Mean Time (s)</button></th>
+              <th scope="col">Verification Label</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. Competitor Explorer -->
+    <section id="view-competitors" class="view-panel" role="tabpanel" aria-labelledby="tab-competitors" hidden>
+      <div class="section-header">
+        <div>
+          <h2>Competitor Explorer &amp; Track Separation</h2>
+          <p class="muted">Main Track Complete AutoML systems are never ranked against Track B TFMs, Track C Model-Only baselines, or Historical references.</p>
+        </div>
+        <div class="filter-bar">
+          <label for="track-filter">Track</label>
+          <select id="track-filter">
+            <option value="">All tracks</option>
+            <option value="main_complete_automl">Main Track — Complete AutoML</option>
+            <option value="track_b_tabular_foundation_models">Track B — Tabular Foundation Models</option>
+            <option value="track_c_model_only_baselines">Track C — Model-Only Baselines</option>
+            <option value="track_d_discovery_systems">Track D — Discovery Systems</option>
+            <option value="historical_or_excluded">Historical / Excluded</option>
+          </select>
+        </div>
+      </div>
+      <div id="competitors-grid" class="grid-2"></div>
+    </section>
+
+    <!-- 5. Dataset Explorer -->
+    <section id="view-datasets" class="view-panel" role="tabpanel" aria-labelledby="tab-datasets" hidden>
+      <div class="section-header">
+        <div>
+          <h2>Dataset Explorer (62 Pre-Registered Tasks)</h2>
+          <p class="muted">Stage A (32 screening datasets) and Stage B (30 confirmatory datasets) are strictly disjoint.</p>
+        </div>
+        <div class="filter-bar">
+          <label for="dataset-stage-filter">Stage</label>
+          <select id="dataset-stage-filter">
+            <option value="">All stages (62)</option>
+            <option value="stage_a_screening">Stage A — Screening (32)</option>
+            <option value="stage_b_confirmatory">Stage B — Confirmatory (30)</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="datasets-cap">
+        <table>
+          <caption id="datasets-cap">Stage A and Stage B Disjoint Benchmark Datasets</caption>
+          <thead>
+            <tr>
+              <th scope="col">Dataset ID</th>
+              <th scope="col">Stage</th>
+              <th scope="col">Category</th>
+              <th scope="col">Task</th>
+              <th scope="col">Primary Metric</th>
+              <th scope="col">Split Policy</th>
+              <th scope="col">Tier</th>
+              <th scope="col">Source Suite</th>
+            </tr>
+          </thead>
+          <tbody id="datasets-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6. Run Explorer -->
+    <section id="view-runs" class="view-panel" role="tabpanel" aria-labelledby="tab-runs" hidden>
+      <div class="section-header">
+        <div>
+          <h2>Run Explorer</h2>
+          <p class="muted">Inspect individual execution records, telemetry, failure classifications, and raw JSON payloads.</p>
+        </div>
+        <div class="filter-bar">
+          <label for="run-state-filter">State</label>
+          <select id="run-state-filter">
+            <option value="">All</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="RUNNING">RUNNING</option>
+            <option value="EVALUATING">EVALUATING</option>
+            <option value="QUEUED">QUEUED</option>
+            <option value="FAILED">FAILED</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="runs-cap">
+        <table>
+          <caption id="runs-cap">Recorded Execution Attempts</caption>
+          <thead>
+            <tr>
+              <th scope="col">Run ID</th>
+              <th scope="col">Entrant</th>
+              <th scope="col">Dataset</th>
+              <th scope="col">Stage</th>
+              <th scope="col">Seed</th>
+              <th scope="col">State</th>
+              <th scope="col">Score</th>
+              <th scope="col">Time (s)</th>
+              <th scope="col">Inspect</th>
+            </tr>
+          </thead>
+          <tbody id="runs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7. Statistical Analysis & 2D Visualizations -->
+    <section id="view-statistics" class="view-panel" role="tabpanel" aria-labelledby="tab-statistics" hidden>
+      <h2>Statistical Analysis &amp; 2D Scientific Visualizations</h2>
+      <div class="grid-2">
+        <article class="card">
+          <div class="section-header">
+            <h3>Pareto Frontier: Predictive Quality vs Train Time</h3>
+          </div>
+          <canvas id="canvas-pareto-2d" class="viz-canvas" width="600" height="340" aria-label="2D Pareto Frontier scatter plot of normalized score versus training time"></canvas>
+          <p id="pareto-tooltip" class="muted chart-readout">Hover or select an entrant in the table below to inspect coordinates.</p>
+        </article>
+        <article class="card">
+          <div class="section-header">
+            <h3 id="viz2d-right-title">95% Clustered Bootstrap Confidence Intervals</h3>
+            <button id="viz2d-mode-btn" class="btn btn-sm" type="button">Switch to Reliability vs Quality</button>
+          </div>
+          <canvas id="canvas-ci-2d" class="viz-canvas" width="600" height="340" aria-label="2D Confidence interval and reliability chart"></canvas>
+          <p class="muted chart-readout">Dataset-clustered bootstrap (never seed-inflated pseudoreplication).</p>
+        </article>
+      </div>
+
+      <article class="card mt-lg">
+        <h3>Paired Cluster Comparisons &amp; Holm-Bonferroni Inference</h3>
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="stats-cap">
+          <table>
+            <caption id="stats-cap">Paired Dataset-Cluster Sign-Flip and Wilcoxon Comparisons vs Leader</caption>
+            <thead>
+              <tr>
+                <th scope="col">Opponent</th>
+                <th scope="col">Units (Datasets)</th>
+                <th scope="col">Mean Diff (Leader - Opp)</th>
+                <th scope="col">95% CI</th>
+                <th scope="col">Raw p</th>
+                <th scope="col">Holm p_adj</th>
+                <th scope="col">Wilcoxon p</th>
+                <th scope="col">Rank Gap</th>
+                <th scope="col">Significant</th>
+              </tr>
+            </thead>
+            <tbody id="stats-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- 8. 3D Visualizations -->
+    <section id="view-3d" class="view-panel" role="tabpanel" aria-labelledby="tab-3d" hidden>
+      <h2>3D Scientific &amp; Telemetry Lab</h2>
+      <div class="grid-2">
+        <article class="card">
+          <div class="section-header">
+            <div>
+              <h3>3D Benchmark Universe</h3>
+              <p class="muted">X: Quality · Y: Compute Efficiency · Z: Generalization</p>
+            </div>
+            <div class="btn-row">
+              <button id="universe-fallback-btn" class="btn btn-sm" type="button" aria-pressed="false">2D Fallback</button>
+              <button id="universe-reset-btn" class="btn btn-sm" type="button">Reset View</button>
+            </div>
+          </div>
+          <canvas id="canvas-universe-3d" class="viz-canvas viz-3d" width="560" height="360" tabindex="0" aria-label="3D Benchmark Universe interactive projection. Use arrow keys to rotate, plus and minus to zoom, R to reset."></canvas>
+          <div class="controls-bar">
+            <label for="universe-select">Select System</label>
+            <select id="universe-select"><option value="">All systems</option></select>
+            <span class="muted">Drag or Arrow keys to orbit · +/- zoom</span>
+          </div>
+          <div id="universe-readout" class="chart-readout"></div>
+        </article>
+
+        <article class="card">
+          <div class="section-header">
+            <div>
+              <h3>3D Live Computational Activity</h3>
+              <p class="muted">State-driven real job nodes (zero decorative placeholder nodes)</p>
+            </div>
+            <div class="btn-row">
+              <button id="activity-fallback-btn" class="btn btn-sm" type="button" aria-pressed="false">2D Fallback</button>
+            </div>
+          </div>
+          <canvas id="canvas-activity-3d" class="viz-canvas viz-3d" width="560" height="360" tabindex="0" aria-label="3D Live Computational Activity state topology"></canvas>
+          <div id="activity-readout" class="chart-readout"></div>
+        </article>
+      </div>
+
+      <article class="card mt-lg">
+        <h3>Accessible 3D Coordinate &amp; State Summary Table</h3>
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="viz3d-table-cap">
+          <table>
+            <caption id="viz3d-table-cap">Exact System Coordinates in 3D Benchmark Universe</caption>
+            <thead>
+              <tr>
+                <th scope="col">Entrant</th>
+                <th scope="col">X (Predictive Quality)</th>
+                <th scope="col">Y (Compute Efficiency)</th>
+                <th scope="col">Z (Generalization)</th>
+                <th scope="col">Reliability</th>
+              </tr>
+            </thead>
+            <tbody id="viz3d-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- 9. Evidence Center & Governance -->
+    <section id="view-evidence" class="view-panel" role="tabpanel" aria-labelledby="tab-evidence" hidden>
+      <div class="grid-2">
+        <article class="card">
+          <h2>Immutable Evidence Center</h2>
+          <p class="muted">Write-once SHA-256 bundles and tamper-evident append-only event hash chain.</p>
+          <div id="evidence-chain-box" class="verdict-box">Verifying hash chain...</div>
+          <div id="evidence-bundles-list" class="mt-md"></div>
+        </article>
+        <article class="card">
+          <h2>Methodology &amp; Open Governance</h2>
+          <ul class="gov-list">
+            <li><strong>Protocol:</strong> Global Championship II (<code>2.0.0</code>), superseding V2.1 for wide-dataset campaigns while preserving all V1/V2/V2.1 historical artifacts.</li>
+            <li><strong>Hard Budget Cap:</strong> 1,367 total executions (640 Stage A + 600 Stage B + 80 Stage C + 30 Stage D + 17 contingency reserve).</li>
+            <li><strong>Composite Weights:</strong> 0.45 Predictive Quality + 0.20 Generalization + 0.15 Reliability + 0.10 Robustness + 0.10 Compute Efficiency.</li>
+            <li><strong>Statistical Guardrails:</strong> Dataset-clustered bootstrap, paired sign-flip + Holm-Bonferroni correction, ROPE minimum delta 0.01, failure penalty floor.</li>
+            <li><strong>Security &amp; Isolation:</strong> Read-only API, strict CSP, untrusted competitor code isolated from tokens/network/writeable datasets.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>AMDE Global Championship II Observatory · Read-Only Interface · No External Trackers</span>
+    </div>
+  </footer>
+
+  <dialog id="json-inspector-dialog" closedby="any" aria-labelledby="inspector-title">
+    <div class="dialog-head">
+      <h1 id="inspector-title">Underlying Record JSON</h1>
+      <form method="dialog">
+        <button class="btn btn-sm" value="close" autofocus>Close</button>
+      </form>
+    </div>
+    <pre id="json-inspector-pre" class="json-pre"></pre>
+  </dialog>
+</body>
+</html>
