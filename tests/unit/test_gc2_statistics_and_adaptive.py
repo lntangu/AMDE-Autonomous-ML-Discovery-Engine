@@ -262,7 +262,7 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         ]
         res_stag = compute_gc2_leaderboards_and_verdict(staggered)
         self.assertEqual(res_stag["verdict"], GC2Verdict.INCOMPLETE.value)
-        self.assertIn("min_seeds (1)", res_stag["reason"])
+        self.assertIn("min_seeds=1", res_stag["reason"])
 
         # String multiclass log_loss when a rare class exists in y_train but is absent from y_test
         y_train = np.array(["cat", "dog", "bird", "rare_class", "cat", "dog"])
@@ -286,6 +286,43 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         self.assertEqual(eval_mc["status"], "ok")
         self.assertIsNotNone(eval_mc["log_loss"])
         self.assertIsNotNone(eval_mc["skill_score"])
+
+        # 1-based integer multiclass labels missing highest class in y_test must use classes_ref
+        y_tr_int = np.array([1, 2, 3, 1, 2, 3])
+        y_te_int = np.array([1, 2, 1, 2])
+        y_pr_int = np.array([1, 2, 1, 2])
+        y_pb_int = np.array([
+            [0.90, 0.05, 0.05],
+            [0.05, 0.90, 0.05],
+            [0.90, 0.05, 0.05],
+            [0.05, 0.90, 0.05],
+        ])
+        eval_1based = evaluate_gc2_predictions(
+            task_type="multiclass",
+            y_true=y_te_int,
+            y_pred=y_pr_int,
+            y_proba=y_pb_int,
+            y_train=y_tr_int,
+            primary_metric="neg_log_loss",
+        )
+        self.assertEqual(eval_1based["status"], "ok")
+        self.assertLess(float(eval_1based["log_loss"]), 0.25)
+        self.assertGreater(float(eval_1based["skill_score"]), 0.5)
+
+        # Single isolated 1-seed timeout out of 30x2 Stage B runs must NOT collapse campaign to INCOMPLETE
+        recs_59_60 = []
+        for ds_i in range(30):
+            sk = "temporal" if ds_i < 4 else "iid"
+            for s in (303, 404):
+                recs_59_60.append({"entrant_id": "a", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.92})
+                recs_59_60.append({"entrant_id": "b", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.72})
+                if ds_i == 29 and s == 404:
+                    recs_59_60.append({"entrant_id": "c", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "timeout", "failure_class": FailureClass.TIMEOUT.value})
+                else:
+                    recs_59_60.append({"entrant_id": "c", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.70})
+        res_59 = compute_gc2_leaderboards_and_verdict(recs_59_60, bootstrap_reps=300)
+        self.assertEqual(res_59["verdict"], GC2Verdict.VERIFIED_WINNER.value)
+        self.assertEqual(res_59["leader"], "a")
 
 
 if __name__ == "__main__":

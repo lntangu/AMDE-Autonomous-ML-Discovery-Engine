@@ -237,14 +237,14 @@ def evaluate_gc2_predictions(
             probs = np.clip(probs, 1e-7, 1.0 - 1e-7)
             probs = probs / np.sum(probs, axis=1, keepdims=True)
             try:
-                if (
+                if len(classes_ref) == probs.shape[1]:
+                    ll_labels: Any = classes_ref
+                elif (
                     np.issubdtype(y_t.dtype, np.integer)
                     and int(np.max(y_t)) < probs.shape[1]
                     and int(np.min(y_t)) >= 0
                 ):
-                    ll_labels: Any = np.arange(probs.shape[1])
-                elif len(classes_ref) == probs.shape[1]:
-                    ll_labels = classes_ref
+                    ll_labels = np.arange(probs.shape[1])
                 else:
                     ll_labels = classes_test
                 ll = float(log_loss(y_t, probs, labels=ll_labels))
@@ -923,20 +923,47 @@ def compute_gc2_leaderboards_and_verdict(
         for r in standings
         if r.get("valid_datasets", 0) >= 2 and float(r["completion_rate"]) >= min_completion_rate
     ]
-    min_seeds_observed = min(
-        (
-            len(seeds_by_ent_ds[(str(row["entrant_id"]), str(ds))])
-            for row in qualified
+    multi_seed_ds_counts = {
+        str(row["entrant_id"]): sum(
+            1
             for ds in ds_means[str(row["entrant_id"])]
-        ),
-        default=0,
+            if len(seeds_by_ent_ds[(str(row["entrant_id"]), str(ds))]) >= 2
+        )
+        for row in qualified
+    }
+    min_multi_seed_ds = min(multi_seed_ds_counts.values(), default=0)
+    min_multi_seed_rate = min(
+        (cnt / max(1, n_primary_ds) for cnt in multi_seed_ds_counts.values()),
+        default=0.0,
     )
-    if len(qualified) < 2 or n_primary_ds < 2 or min_seeds_observed < 2:
+    all_ent_ds_seed_counts = [
+        len(seeds_by_ent_ds[(str(row["entrant_id"]), str(ds))])
+        for row in qualified
+        for ds in ds_means[str(row["entrant_id"])]
+    ]
+    min_seeds_observed = (
+        max(1, int(median(all_ent_ds_seed_counts)))
+        if (
+            qualified
+            and min_multi_seed_ds >= 2
+            and min_multi_seed_rate >= min_completion_rate
+            and all_ent_ds_seed_counts
+        )
+        else min(all_ent_ds_seed_counts, default=0)
+    )
+    if (
+        len(qualified) < 2
+        or n_primary_ds < 2
+        or min_multi_seed_ds < 2
+        or min_multi_seed_rate < min_completion_rate
+        or min_seeds_observed < 2
+    ):
         return {
             "verdict": GC2Verdict.INCOMPLETE.value,
             "reason": (
                 f"Insufficient qualified entrants ({len(qualified)}), datasets ({n_primary_ds}), "
-                f"or min_seeds ({min_seeds_observed}) per (entrant, dataset) for statistical verdict."
+                f"or multi-seed coverage (min_seeds={min_seeds_observed}, min_multi_seed_ds={min_multi_seed_ds}) "
+                f"per (entrant, dataset) for statistical verdict."
             ),
             "exploratory_only": exploratory_only,
             "leader": standings[0]["entrant_id"] if standings else None,
@@ -962,15 +989,18 @@ def compute_gc2_leaderboards_and_verdict(
         n_leader_only = len(set(leader_units) - set(opp_units))
         n_opp_only = len(set(opp_units) - set(leader_units))
 
-        pair_min_seeds = min(
-            (
-                min(
-                    len(seeds_by_ent_ds[(leader_id, ds)]),
-                    len(seeds_by_ent_ds[(opp_id, ds)]),
-                )
-                for ds in shared
-            ),
-            default=min_seeds_observed,
+        pair_seed_counts = [
+            min(
+                len(seeds_by_ent_ds[(leader_id, ds)]),
+                len(seeds_by_ent_ds[(opp_id, ds)]),
+            )
+            for ds in shared
+        ]
+        shared_multi_seed = sum(1 for c in pair_seed_counts if c >= 2)
+        pair_min_seeds = (
+            max(2, int(median(pair_seed_counts)))
+            if (pair_seed_counts and shared_multi_seed >= 2 and (shared_multi_seed / max(1, len(shared))) >= min_completion_rate)
+            else min(pair_seed_counts, default=1)
         )
         comp = paired_cluster_comparison(leader_units, opp_units, n_seeds=max(1, pair_min_seeds), seed=seed)
         diffs = [leader_units[u] - opp_units[u] for u in shared]

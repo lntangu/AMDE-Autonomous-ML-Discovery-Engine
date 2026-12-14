@@ -59,8 +59,13 @@ def _to_numeric_matrix(X: Any, fit_encoders: Optional[dict[str, dict[str, int]]]
     fitting = fit_encoders is None
     for col in df.columns:
         dt = str(df[col].dtype)
-        if dt in ("object", "category", "string", "bool") or dt.startswith("datetime"):
-            ser = df[col].astype(str)
+        if (
+            dt in ("object", "category", "string", "str", "bool", "boolean")
+            or dt.startswith("datetime")
+            or isinstance(df[col].dtype, pd.CategoricalDtype)
+            or pd.api.types.is_string_dtype(df[col].dtype)
+        ):
+            ser = df[col].astype("object").where(df[col].notna(), "__NA__").map(str)
             if fitting:
                 cats = sorted(set(ser.tolist()))
                 encoders[str(col)] = {c: i for i, c in enumerate(cats)}

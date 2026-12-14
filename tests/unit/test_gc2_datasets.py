@@ -150,6 +150,33 @@ class GC2DatasetsTests(unittest.TestCase):
         self.assertEqual(len(s_tmp_str["train_idx"]) + len(s_tmp_str["val_idx"]) + len(s_tmp_str["test_idx"]), n)
         self.assertEqual(df_str_idx.iloc[s_tmp_str["test_idx"]]["time_step"].max(), n - 1)
 
+        # csv_gz fallback must preserve leading-zero strings without int coercion
+        df_zero = pd.DataFrame(
+            {
+                "zero_str": pd.Series(["001", "002", "003", "001"], dtype="string"),
+                "cat_num": pd.Categorical(["1", "2", "1", "2"], categories=["1", "2"]),
+                "target": [0, 1, 0, 1],
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            import builtins
+            real_import = builtins.__import__
+
+            def _no_pyarrow(name, *args, **kwargs):  # type: ignore[no-untyped-def]
+                if name.startswith("pyarrow"):
+                    raise ModuleNotFoundError("blocked pyarrow")
+                return real_import(name, *args, **kwargs)
+
+            orig_import = builtins.__import__
+            builtins.__import__ = _no_pyarrow
+            try:
+                info = serialize_dataframe_preserving_dtypes(df_zero, Path(tmp), name="zero_csv_gz")
+                loaded = load_dataframe_preserving_dtypes(info["parquet_path"], info["schema_path"])
+            finally:
+                builtins.__import__ = orig_import
+            self.assertEqual(loaded["zero_str"].tolist(), ["001", "002", "003", "001"])
+            self.assertEqual(loaded["cat_num"].astype(str).tolist(), ["1", "2", "1", "2"])
+
 
 if __name__ == "__main__":
     unittest.main()

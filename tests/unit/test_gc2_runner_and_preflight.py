@@ -269,11 +269,132 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
             self.assertEqual(res["state"], "COMPLETED")
             self.assertEqual(len(captured_cmds), 1)
             cmd = captured_cmds[0]
-            for required_flag in ("--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "10001:10001"):
+            for required_flag in (
+                "--network=none",
+                "--read-only",
+                "--cap-drop=ALL",
+                "--security-opt=no-new-privileges",
+                "10001:10001",
+                "--cpus=4",
+                "--memory=8g",
+                "--entrypoint",
+            ):
                 self.assertIn(required_flag, cmd)
+            ep_idx = cmd.index("--entrypoint")
+            self.assertEqual(cmd[ep_idx + 1], "python")
+            img_idx = cmd.index("amde/gc2-flaml_automl:2.0.0@sha256:" + "a" * 64)
+            self.assertEqual(cmd[img_idx + 1], "/opt/amde/scripts/gc2_container_worker.py")
             self.assertIn("/opt/amde/scripts/gc2_container_worker.py", cmd)
             self.assertEqual(y_test_staged, [False])
             self.assertGreater(res["skill_score"], 0.9)
+
+            # Pre-existing write-once bundle directory on disk must raise FileExistsError rather than overwriting
+            dup_seed = 202
+            pre_bundle_dir = runner.evidence_root / f"evb_official_dispatch_test_{CampaignStage.SCREENING.value}_flaml_automl_oml_kr_vs_kp_s{dup_seed}_a2"
+            pre_bundle_dir.mkdir(parents=True, exist_ok=True)
+            with (
+                mock.patch("amde.arena.gc2.runner.evaluate_campaign_preflight", return_value={"ready_for_official_campaign": True, "blockers": []}),
+                mock.patch("amde.arena.gc2.runner.subprocess.run", side_effect=fake_docker_run),
+                self.assertRaises(FileExistsError),
+            ):
+                runner.execute_attempt(
+                    stage=CampaignStage.SCREENING,
+                    entrant_id="flaml_automl",
+                    dataset_id="oml_kr_vs_kp",
+                    task_type="binary",
+                    seed=dup_seed,
+                    X_train=X[:36],
+                    y_train=y_train,
+                    X_val=X[36:48],
+                    y_val=y_val,
+                    X_test=X[48:],
+                    y_test=y_test,
+                    primary_metric="roc_auc",
+                    time_budget_s=5.0,
+                )
+
+    def test_stage_container_inputs_and_worker_preserve_digit_categoricals_and_na(self) -> None:
+        import pandas as pd
+        from scripts.gc2_container_worker import main as worker_main
+        from amde.arena.gc2.runner import _stage_container_inputs
+
+        df = pd.DataFrame(
+            {
+                "digit_cat": pd.Categorical(["1", "2", "3", "1", None, "2"], categories=["1", "2", "3"]),
+                "zero_pad": pd.Series(["001", "002", "003", None, "001", "002"], dtype="string"),
+                "int_cat": pd.Categorical([10, 20, 10, None, 20, 10], categories=[10, 20]),
+                "num": [1.5, 2.5, 3.5, 4.5, 5.5, 6.5],
+            }
+        )
+        y = np.array([0, 1, 0, 1, 0, 1])
+        with tempfile.TemporaryDirectory() as tmp:
+            in_dir = Path(tmp) / "in"
+            out_dir = Path(tmp) / "out"
+            in_dir.mkdir()
+            _stage_container_inputs(
+                in_dir,
+                entrant_id="amde_v7_1_automl",
+                task_type="binary",
+                seed=101,
+                time_budget_s=4.0,
+                max_evals=2,
+                max_workers=1,
+                X_train=df,
+                y_train=y,
+                X_val=df.iloc[:2],
+                y_val=y[:2],
+                X_test=df.iloc[4:],
+            )
+            self.assertFalse((in_dir / "y_test.json").exists())
+            captured_X: list[pd.DataFrame] = []
+
+            class DummyAdapter:
+                def run_task(self, **kw):  # type: ignore[no-untyped-def]
+                    captured_X.append(kw["X_train"].copy())
+                    return mock.MagicMock(
+                        entrant_id="amde_v7_1_automl",
+                        status="ok",
+                        train_time_s=0.1,
+                        inference_time_s=0.01,
+                        peak_rss_mb=10.0,
+                        eval_trials=1,
+                        error=None,
+                        metadata={},
+                        y_test_pred=np.array([0, 1]),
+                        y_test_proba=np.array([[0.8, 0.2], [0.2, 0.8]]),
+                    )
+
+            with mock.patch("scripts.gc2_container_worker.build_gc2_adapter", return_value=DummyAdapter()):
+                rc = worker_main(["--input-dir", str(in_dir), "--output-dir", str(out_dir)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(captured_X), 1)
+            got = captured_X[0]
+            self.assertIsInstance(got["digit_cat"].dtype, pd.CategoricalDtype)
+            self.assertEqual(got["digit_cat"].isna().sum(), 1)
+            self.assertEqual(got["digit_cat"].iloc[0], "1")
+            self.assertEqual(got["zero_pad"].iloc[0], "001")
+            self.assertTrue(pd.isna(got["zero_pad"].iloc[3]))
+            self.assertEqual(got["int_cat"].isna().sum(), 1)
+            self.assertEqual(got["int_cat"].iloc[0], 10)
+            preds = json.loads((out_dir / "predictions.json").read_text(encoding="utf-8"))
+            self.assertEqual(preds["status"], "ok")
+
+    def test_gate10_does_not_false_positive_across_fail_heading_and_subtable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_repo = Path(tmp) / "repo"
+            docs = fake_repo / "docs" / "championship" / "global-v2"
+            docs.mkdir(parents=True, exist_ok=True)
+            (fake_repo / "SHA256SUMS.txt").write_text("", encoding="utf-8")
+            fake_sha = "f" * 40
+            (docs / "INDEPENDENT_REVIEW_REPORT.md").write_text(
+                f"## Independent Review (Commit `{fake_sha}`)\n\n"
+                "### Verdict: `FAIL`\n\n"
+                "Sub-item table:\n- Item A: verdict: PASS\n",
+                encoding="utf-8",
+            )
+            with mock.patch("amde.arena.gc2.runner._current_head_sha", return_value=fake_sha):
+                pf = evaluate_campaign_preflight(fake_repo, mode="OFFICIAL_SANDBOXED")
+            self.assertEqual(pf["gates"]["independent_readiness_audit"]["status"], "NOT_RUN")
 
 
 if __name__ == "__main__":

@@ -34,8 +34,8 @@
     const scores = rows.map((r) => r.mean_score);
     const minT = Math.max(0, Math.min(...times) * 0.85);
     const maxT = Math.max(minT + 1, Math.max(...times) * 1.1);
-    const minS = Math.max(0, Math.min(...scores) - 0.05);
-    const maxS = Math.min(1.02, Math.max(...scores) + 0.04);
+    const minS = Math.min(0, ...scores) - 0.05;
+    const maxS = Math.max(1.02, Math.max(...scores) + 0.04);
 
     const sx = (t) => pad.left + ((t - minT) / (maxT - minT)) * pw;
     const sy = (s) => pad.top + ph - ((s - minS) / Math.max(1e-6, maxS - minS)) * ph;
@@ -160,12 +160,26 @@
     ctx.stroke();
 
     const isReliability = mode === "reliability";
-    const xLabel = isReliability ? "Completion Rate vs Quality" : "Mean Normalized Score (95% Clustered Bootstrap CI)";
+    const xLabel = isReliability ? "Completion Rate vs Quality" : "Mean Fixed-Baseline Skill Score (95% Clustered Bootstrap CI)";
     ctx.fillStyle = c.text;
     ctx.font = "12px system-ui, sans-serif";
     ctx.fillText(xLabel, pad.left, H - 10);
 
-    const sx = (v) => pad.left + Math.max(0, Math.min(1, v)) * pw;
+    let minV = 0;
+    let maxV = 1;
+    if (!isReliability) {
+      const vals = [];
+      for (const r of rows) {
+        if (typeof r.ci_low === "number") vals.push(r.ci_low);
+        if (typeof r.ci_high === "number") vals.push(r.ci_high);
+        if (typeof r.mean_score === "number") vals.push(r.mean_score);
+      }
+      if (vals.length) {
+        minV = Math.min(0, ...vals);
+        maxV = Math.max(1, ...vals);
+      }
+    }
+    const sx = (v) => pad.left + ((Math.max(minV, Math.min(maxV, v)) - minV) / Math.max(1e-6, maxV - minV)) * pw;
     rows.forEach((r, idx) => {
       const y = pad.top + ((idx + 0.5) / rows.length) * ph;
       ctx.fillStyle = c.text;

@@ -158,6 +158,31 @@ class GC2AdaptersTests(unittest.TestCase):
         self.assertEqual(rb.status, "ok", msg=rb.error)
         self.assertIsNotNone(rb.y_test_proba)
         self.assertEqual(np.asarray(rb.y_test_proba).shape, (15, 2))
+
+    def test_to_numeric_matrix_handles_nan_in_categorical_and_string_columns(self) -> None:
+        import pandas as pd
+        from amde.arena.gc2.adapters import _to_numeric_matrix
+
+        df_tr = pd.DataFrame(
+            {
+                "cat_na": pd.Categorical(["a", None, "b", "a"], categories=["a", "b"]),
+                "str_na": pd.Series(["x", pd.NA, "y", "x"], dtype="string"),
+                "num": [1.0, 2.0, np.nan, 4.0],
+            }
+        )
+        df_te = pd.DataFrame(
+            {
+                "cat_na": pd.Categorical(["b", None], categories=["a", "b"]),
+                "str_na": pd.Series(["z_unseen", pd.NA], dtype="string"),
+                "num": [5.0, 6.0],
+            }
+        )
+        X_tr, enc = _to_numeric_matrix(df_tr)
+        X_te, _ = _to_numeric_matrix(df_te, enc)
+        self.assertEqual(X_tr.shape, (4, 3))
+        self.assertEqual(X_te.shape, (2, 3))
+        self.assertEqual(X_te[0, 1], -1.0)
+        self.assertEqual(X_te[1, 0], X_tr[1, 0])
         self.assertEqual(rb.metadata.get("package_name"), "amde-automl")
         self.assertEqual(rb.metadata.get("max_workers"), 1)
 
@@ -196,6 +221,31 @@ class GC2AdaptersTests(unittest.TestCase):
         self.assertEqual(rb.status, "ok", msg=rb.error)
         self.assertIsNotNone(rb.y_test_proba)
         self.assertEqual(np.asarray(rb.y_test_proba).shape, (15, 2))
+
+    def test_to_numeric_matrix_handles_nan_in_categorical_and_string_columns(self) -> None:
+        import pandas as pd
+        from amde.arena.gc2.adapters import _to_numeric_matrix
+
+        df_tr = pd.DataFrame(
+            {
+                "cat_na": pd.Categorical(["a", None, "b", "a"], categories=["a", "b"]),
+                "str_na": pd.Series(["x", pd.NA, "y", "x"], dtype="string"),
+                "num": [1.0, 2.0, np.nan, 4.0],
+            }
+        )
+        df_te = pd.DataFrame(
+            {
+                "cat_na": pd.Categorical(["b", None], categories=["a", "b"]),
+                "str_na": pd.Series(["z_unseen", pd.NA], dtype="string"),
+                "num": [5.0, 6.0],
+            }
+        )
+        X_tr, enc = _to_numeric_matrix(df_tr)
+        X_te, _ = _to_numeric_matrix(df_te, enc)
+        self.assertEqual(X_tr.shape, (4, 3))
+        self.assertEqual(X_te.shape, (2, 3))
+        self.assertEqual(X_te[0, 1], -1.0)
+        self.assertEqual(X_te[1, 0], X_tr[1, 0])
 
 
 if __name__ == "__main__":

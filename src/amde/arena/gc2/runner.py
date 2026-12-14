@@ -182,7 +182,20 @@ def evaluate_campaign_preflight(
     head_sha = _current_head_sha(repo_root)
     if rev_path.exists() and head_sha:
         rev_text = rev_path.read_text(encoding="utf-8")
-        if head_sha and re.search(rf"(?is){re.escape(head_sha)}.{{0,800}}verdict[:\s`*]+PASS\b", rev_text):
+        sections = re.split(r"(?m)^##\s+", rev_text)
+        sha_sections = [s for s in sections if head_sha in s]
+        pass_found = any(
+            re.search(
+                r"(?im)^\s*(?:#{1,4}\s*)?(?:\*{1,2})?(?:(?:pass[-\s]\d+|independent|final)\s+)*verdict\b[\s*:`]*PASS[\s*`]*$",
+                sec,
+            )
+            and not re.search(
+                r"(?im)^\s*(?:#{1,4}\s*)?(?:\*{1,2})?(?:(?:pass[-\s]\d+|independent|final)\s+)*verdict\b[\s*:`]*(?:FAIL|CONDITIONAL[\s_-]+PASS)\b",
+                sec,
+            )
+            for sec in sha_sections
+        )
+        if pass_found:
             gates["independent_readiness_audit"] = {"status": "PASS", "detail": f"Verified for {head_sha[:12]}"}
         else:
             gates["independent_readiness_audit"] = {
@@ -291,9 +304,22 @@ def _stage_container_inputs(
         for col in X_train.columns:
             dt = X_train[col].dtype
             if isinstance(dt, pd.CategoricalDtype):
+                cat_dt = dt.categories.dtype
+                if pd.api.types.is_integer_dtype(cat_dt):
+                    cat_vtype = "int"
+                elif pd.api.types.is_float_dtype(cat_dt):
+                    cat_vtype = "float"
+                elif pd.api.types.is_bool_dtype(cat_dt):
+                    cat_vtype = "bool"
+                else:
+                    cat_vtype = "str"
                 dtype_spec[str(col)] = {
                     "kind": "category",
-                    "categories": [c if isinstance(c, (str, int, float, bool)) else str(c) for c in dt.categories.tolist()],
+                    "category_value_type": cat_vtype,
+                    "categories": [
+                        (c if isinstance(c, (int, float, bool)) else str(c))
+                        for c in dt.categories.tolist()
+                    ],
                     "ordered": bool(dt.ordered),
                 }
             elif pd.api.types.is_bool_dtype(dt):
@@ -305,9 +331,9 @@ def _stage_container_inputs(
             else:
                 dtype_spec[str(col)] = {"kind": "float", "dtype": str(dt)}
         (in_dir / "dtypes.json").write_text(json.dumps(dtype_spec), encoding="utf-8")
-        X_train.to_csv(in_dir / "X_train.csv", index=False)
-        X_val.to_csv(in_dir / "X_val.csv", index=False)
-        X_test.to_csv(in_dir / "X_test.csv", index=False)
+        X_train.to_csv(in_dir / "X_train.csv", index=False, na_rep="__GC2_NA__")
+        X_val.to_csv(in_dir / "X_val.csv", index=False, na_rep="__GC2_NA__")
+        X_test.to_csv(in_dir / "X_test.csv", index=False, na_rep="__GC2_NA__")
     else:
         np.savez(
             in_dir / "X_splits.npz",
@@ -380,6 +406,8 @@ class GC2CampaignRunner:
         time_budget_s: float,
         max_evals: int,
         max_workers: int,
+        container_cpus: int | None = None,
+        container_memory: str = "8g",
         X_train: Any,
         y_train: Any,
         X_val: Any,
@@ -388,6 +416,7 @@ class GC2CampaignRunner:
     ) -> AutoMLFitResult:
         """Run entrant inside an isolated non-root, --network=none, --read-only Docker container."""
         image_ref, image_digest = _resolve_qualified_image_ref(self.repo_root, entrant_id)
+        eff_cpus = int(container_cpus) if container_cpus is not None else max(4, int(max_workers))
         t0 = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="gc2_container_") as tmp:
             root_tmp = Path(tmp)
@@ -402,13 +431,22 @@ class GC2CampaignRunner:
                 seed=seed,
                 time_budget_s=time_budget_s,
                 max_evals=max_evals,
-                max_workers=max_workers,
+                max_workers=eff_cpus,
                 X_train=X_train,
                 y_train=y_train,
                 X_val=X_val,
                 y_val=y_val,
                 X_test=X_test,
             )
+            if os.name != "nt":
+                try:
+                    os.chmod(root_tmp, 0o755)
+                    os.chmod(in_dir, 0o755)
+                    os.chmod(out_dir, 0o777)
+                    for staged_file in in_dir.iterdir():
+                        os.chmod(staged_file, 0o644)
+                except OSError:
+                    pass
             cmd = [
                 "docker",
                 "run",
@@ -420,8 +458,8 @@ class GC2CampaignRunner:
                 "--cap-drop=ALL",
                 "--security-opt=no-new-privileges",
                 "--pids-limit=256",
-                f"--cpus={max(1, int(max_workers))}",
-                "--memory=4g",
+                f"--cpus={eff_cpus}",
+                f"--memory={container_memory}",
                 "--user",
                 "10001:10001",
                 "-e",
@@ -436,8 +474,9 @@ class GC2CampaignRunner:
                 f"{out_dir}:/output:rw",
                 "-v",
                 f"{self.repo_root}:/opt/amde:ro",
-                image_ref,
+                "--entrypoint",
                 "python",
+                image_ref,
                 "/opt/amde/scripts/gc2_container_worker.py",
                 "--input-dir",
                 "/input",
@@ -562,6 +601,8 @@ class GC2CampaignRunner:
         time_budget_s: float = 12.0,
         max_evals: int = 5,
         max_workers: int = 1,
+        container_cpus: int | None = None,
+        container_memory: str = "8g",
         worker_id: str = "local_worker_1",
         is_contingency_retry: bool = False,
         failure_class: FailureClass | None = None,
@@ -648,6 +689,8 @@ class GC2CampaignRunner:
                     time_budget_s=time_budget_s,
                     max_evals=max_evals,
                     max_workers=max_workers,
+                    container_cpus=container_cpus,
+                    container_memory=container_memory,
                     X_train=X_train,
                     y_train=y_train,
                     X_val=X_val,
@@ -742,9 +785,9 @@ class GC2CampaignRunner:
         bundle_id = f"evb_{run_id}"
         bundle_dir_target = self.evidence_root / bundle_id
         if bundle_dir_target.exists():
-            import shutil
-
-            shutil.rmtree(bundle_dir_target)
+            raise FileExistsError(
+                f"Write-once immutable evidence bundle already exists for {bundle_id}; refusing overwrite."
+            )
 
         log_lines.append(f"[{_utc_now()}] completed skill_score={skill} raw={raw_val}")
         bundle_officiality = (

@@ -19,7 +19,7 @@ AMDE Global Championship II evolves Championship Arena V2.1 (`1.0.0`) into an op
 | Equal-Rules Competitor Adapters (`10/10` Main Track qualified + Track B `TabICL`) | Yes | Yes (live in 11 isolated envs + unit tests) | Yes | — |
 | `62` Real OpenML Datasets (`32` Stage A + `30` Stage B, native dtypes, 4-key disjointness, leakage audit) | Yes | Yes | Yes (staged locally outside Git + SHA-256 manifest) | — |
 | Hardened Container Fleet (`docker/gc2/`, `11` non-root Dockerfiles) | Spec Yes | Static Security Yes | **BLOCKED (Host Linux Docker Engine unavailable)** | Not yet built on Linux container host |
-| Fail-Closed Preflight Runner, Read-Only Observatory API (`include_demo=False` default), CSV Export, 9-View UI | Yes | Yes (`28/28` unit + `3/3` Playwright/API) | Yes | Local API + static snapshot only; production site untouched |
+| Fail-Closed Preflight Runner, Read-Only Observatory API (`include_demo=False` default), CSV Export, 9-View UI | Yes | Yes (`34/34` unit + `3/3` Playwright/API) | Yes | Local API + static snapshot only; production site untouched |
 | Live `1,367`-Run Official Campaign & Champion Ranking | Infrastructure Coded | Local smoke tested (`DEMO_NON_OFFICIAL`) | **NOT_RUN** | **Pending Linux container fleet & Phase 8 exact-SHA audit** |
 
 ## 2. Verified Implementation Evidence (`Completion-002`)

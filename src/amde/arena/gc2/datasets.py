@@ -117,7 +117,12 @@ def load_dataframe_preserving_dtypes(parquet_path: Path, schema_path: Path) -> p
     schema_doc = json.loads(schema_path.read_text(encoding="utf-8"))
     fmt = schema_doc.get("format") or ("csv_gz" if str(parquet_path).endswith(".csv.gz") else "parquet")
     if fmt == "csv_gz":
-        df = pd.read_csv(parquet_path, compression="gzip")
+        str_cols = {
+            s["column"]: "string"
+            for s in schema_doc.get("columns", [])
+            if s.get("kind") in ("categorical", "string")
+        }
+        df = pd.read_csv(parquet_path, compression="gzip", dtype=str_cols)
     else:
         import pyarrow.parquet as pq  # type: ignore
 

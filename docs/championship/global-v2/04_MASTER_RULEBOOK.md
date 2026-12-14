@@ -8,6 +8,6 @@
    - **Stage C (Robustness, 80 runs):** `8` pre-registered perturbation conditions reported separately.
    - **Stage D (Independent Worker Replay, 30 runs):** `3` preselected cases per entrant executed on clean independent worker hosts.
 4. **Zero-Leakage Contract:** Entrants fit strictly on `(X_train, y_train)` (and optional `X_val, y_val`). `X_test` and `y_test` remain inaccessible until evaluation. Any leakage audit failure yields `GC2Verdict.INVALIDATED`.
-5. **No Silent Metric Substitution:** If a task pre-registers `roc_auc`, `pr_auc`, or `neg_log_loss` and an entrant omits valid class probabilities, the run is scored `MISSING_PROBABILITIES` at penalty floor rather than substituting `balanced_accuracy`.
+5. **No Silent Metric Substitution:** If a task pre-registers `roc_auc`, `pr_auc`, or `neg_log_loss` and an entrant omits valid class probabilities, the run is recorded under two-part failure accounting (`MISSING_PROBABILITIES`, `score=None`, lowering completion reliability) rather than substituting `balanced_accuracy`.
 6. **Contingency Reserve (`17` runs):** Triggered solely by infrastructure faults (`WORKER_OOM_HOST`, `INFRA_CORRUPTION`, `ARTIFACT_TRANSFER_FAILURE`, `HARDWARE_INTERRUPT`)—never for `MODEL_FAILURE`, `TIMEOUT`, or selective reruns.
 7. **Verdict Taxonomy:** `VERIFIED_WINNER`, `VERIFIED_TIE`, `INCONCLUSIVE`, `INCOMPLETE`, `NOT_ELIGIBLE`, `INVALIDATED`.

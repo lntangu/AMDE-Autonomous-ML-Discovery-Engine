@@ -138,12 +138,18 @@
     const banner = document.getElementById("officiality-banner");
     const badge = document.getElementById("officiality-badge");
     const bText = document.getElementById("officiality-text");
-    const isDemo = ov.officiality !== "OFFICIAL_SANDBOXED";
-    badge.textContent = isDemo ? "DEMO — NON-OFFICIAL" : "OFFICIAL_SANDBOXED";
-    bText.textContent = isDemo
-      ? "Viewing development qualification slice. Demo records never enter official Global Championship II standings."
-      : "Verified OFFICIAL_SANDBOXED campaign standings.";
-    banner.dataset.officiality = ov.officiality || "DEMO_NON_OFFICIAL";
+    const off = ov.officiality || "DEMO_NON_OFFICIAL";
+    if (off === "OFFICIAL_SANDBOXED") {
+      badge.textContent = "OFFICIAL_SANDBOXED";
+      bText.textContent = "Verified OFFICIAL_SANDBOXED campaign standings.";
+    } else if (off === "NO_OFFICIAL_RUNS_RECORDED") {
+      badge.textContent = "OFFICIAL MODE — AWAITING RUNS";
+      bText.textContent = "Official mode active. No official sandboxed runs have been recorded yet.";
+    } else {
+      badge.textContent = "DEMO — NON-OFFICIAL";
+      bText.textContent = "Viewing development qualification slice. Demo records never enter official Global Championship II standings.";
+    }
+    banner.dataset.officiality = off;
 
     document.getElementById("kpi-eligible").textContent = String(ov.eligible_systems ?? "—");
     document.getElementById("kpi-running").textContent = String(ov.running_jobs ?? "—");
@@ -523,6 +529,21 @@
               cpu_pct: ev.telemetry ? ev.telemetry.cpu_pct : 0,
               updated_utc: ev.timestamp_utc,
             });
+          }
+          if (state.overview) {
+            let running = 0, queued = 0, completed = 0, failed = 0;
+            for (const r of state.runs) {
+              if (r.state === "RUNNING" || r.state === "INITIALIZING" || r.state === "EVALUATING") running += 1;
+              else if (r.state === "QUEUED") queued += 1;
+              else if (r.state === "COMPLETED") completed += 1;
+              else if (r.state === "FAILED" || r.state === "CANCELLED") failed += 1;
+            }
+            state.overview.running_jobs = running;
+            state.overview.queued_jobs = queued;
+            state.overview.completed_jobs = completed;
+            state.overview.failed_jobs = failed;
+            state.overview.total_recorded_runs = state.runs.length;
+            if (ev.timestamp_utc) state.overview.last_update_utc = ev.timestamp_utc;
           }
           renderLiveCenter();
           renderOverview();

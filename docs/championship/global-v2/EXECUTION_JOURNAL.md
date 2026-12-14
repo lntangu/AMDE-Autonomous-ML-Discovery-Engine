@@ -23,7 +23,7 @@
 
 ## Completion-002 Phase 5–6: Runner, Preflight, Complete Observatory API/UI (`b17b58a`)
 - **Changes:** Implemented `src/amde/arena/gc2/runner.py` (`evaluate_campaign_preflight` 10 gates fail-closed on `OFFICIAL_SANDBOXED`, `GC2CampaignRunner` with `psutil` telemetry + immutable V2.1 bundles, `run_local_smoke_campaign`), updated `store.py`, `cli.py` (`preflight`, `run-local-smoke`, official-only default `serve-observatory`), `api.py` (`include_demo=False` default, `/campaigns`, `/datasets/{id}`, `/historical`, `/releases`, `/export/{board}.csv`, `Cache-Control`), `web/observatory/` UI & regenerated `demo_snapshot.json`, `test_gc2_runner_and_preflight.py`, expanded `test_gc2_observatory_vertical_slice.py`.
-- **Verified:** `28/28` GC2 unit tests OK (`29.567s`), `3/3` Observatory Playwright/API integration tests passed (`21.16s`), `verify_v7_1_public_surface.py` PASS, `verify_web_pwa.py` PASS, `1311/1311` SHA-256 entries verified (`6/6` manifest completeness tests OK).
+- **Verified:** `34/34` GC2 unit tests OK, `3/3` Observatory Playwright/API integration tests passed, `verify_v7_1_public_surface.py` PASS, `verify_web_pwa.py` PASS, `1312/1312` SHA-256 entries verified (`6/6` manifest completeness tests OK).
 
 ## Next Phase
 - **Commit G & Push:** Synchronize governance docs (`05`–`07`, `11`, `14`–`16`, `18`, `DECISION_LOG`, `EXECUTION_JOURNAL`, `MASTER_REPORT`), sync `SHA256SUMS.txt`, push, and conduct fresh exact-SHA Phase 8 independent read-only review + Phase 9 `GC2_FINAL_COMPLETION_REPORT.md`.

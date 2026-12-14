@@ -54,9 +54,25 @@ class GC2ProtocolBudgetRegistryTests(unittest.TestCase):
             "    assert 'observatory' in str(exc).lower(), str(exc)\n"
             "print('ISOLATION_OK')\n"
         )
+        worker_script = (
+            "import sys\n"
+            "for blocked in ('fastapi', 'uvicorn', 'starlette', 'pyarrow', 'openml', 'yaml'):\n"
+            "    sys.modules[blocked] = None\n"
+            "class BlockWorker:\n"
+            "    def find_spec(self, fullname, path=None, target=None):\n"
+            "        if fullname.split('.')[0] in ('fastapi', 'uvicorn', 'starlette', 'pyarrow', 'openml', 'yaml'):\n"
+            "            raise ModuleNotFoundError(f'No module named {fullname!r}')\n"
+            "        return None\n"
+            "sys.meta_path.insert(0, BlockWorker())\n"
+            "from amde.arena.gc2.adapters import build_gc2_adapter\n"
+            "import scripts.gc2_container_worker as cw\n"
+            "assert build_gc2_adapter('flaml_automl').entrant_id == 'flaml_automl'\n"
+            "assert hasattr(cw, 'main')\n"
+            "print('WORKER_ISOLATION_OK')\n"
+        )
         env = os.environ.copy()
         src_path = str(ROOT / "src")
-        env["PYTHONPATH"] = src_path + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        env["PYTHONPATH"] = str(ROOT) + os.pathsep + src_path + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         proc = subprocess.run(
             [sys.executable, "-c", script],
             cwd=ROOT,
@@ -67,6 +83,16 @@ class GC2ProtocolBudgetRegistryTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
         self.assertIn("ISOLATION_OK", proc.stdout)
+        proc2 = subprocess.run(
+            [sys.executable, "-c", worker_script],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(proc2.returncode, 0, proc2.stderr or proc2.stdout)
+        self.assertIn("WORKER_ISOLATION_OK", proc2.stdout)
 
     def test_machine_readable_protocol_registry_and_reuse_matrix(self) -> None:
         proto = json.loads((GC2_DOCS / "protocol_version_draft.json").read_text(encoding="utf-8"))

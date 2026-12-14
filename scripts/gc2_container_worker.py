@@ -19,21 +19,62 @@ import pandas as pd
 from amde.arena.gc2.adapters import build_gc2_adapter
 
 
+def _parse_bool_cell(val: Any) -> Any:
+    if pd.isna(val):
+        return pd.NA
+    if isinstance(val, (bool, np.bool_)):
+        return bool(val)
+    s = str(val).strip().lower()
+    if s in ("true", "1", "yes"):
+        return True
+    if s in ("false", "0", "no"):
+        return False
+    return pd.NA
+
+
 def _load_dataframe_split(in_dir: Path, split_name: str, dtype_spec: dict[str, Any]) -> pd.DataFrame:
     csv_path = in_dir / f"{split_name}.csv"
-    df = pd.read_csv(csv_path)
+    str_dtypes = {
+        col: "string"
+        for col, info in dtype_spec.items()
+        if info.get("kind") == "string"
+        or (info.get("kind") == "category" and info.get("category_value_type", "str") == "str")
+    }
+    df = pd.read_csv(
+        csv_path,
+        dtype=str_dtypes,
+        keep_default_na=False,
+        na_values=["__GC2_NA__"],
+    )
     for col, info in dtype_spec.items():
         if col not in df.columns:
             continue
         kind = info.get("kind")
         if kind == "category":
-            df[col] = pd.Categorical(
-                df[col],
-                categories=info.get("categories") or [],
-                ordered=bool(info.get("ordered", False)),
+            cat_vtype = info.get("category_value_type", "str")
+            ordered = bool(info.get("ordered", False))
+            raw_cats = info.get("categories") or []
+            if cat_vtype == "int":
+                cats = [int(float(c)) for c in raw_cats]
+                num = pd.to_numeric(df[col], errors="coerce")
+                vals: Any = [int(v) if pd.notna(v) else None for v in num.tolist()]
+            elif cat_vtype == "float":
+                cats = [float(c) for c in raw_cats]
+                vals = pd.to_numeric(df[col], errors="coerce").tolist()
+            elif cat_vtype == "bool":
+                cats = [bool(c) for c in raw_cats]
+                vals = [_parse_bool_cell(v) for v in df[col].tolist()]
+                vals = [None if pd.isna(v) else bool(v) for v in vals]
+            else:
+                cats = [str(c) for c in raw_cats]
+                vals = [None if pd.isna(v) else str(v) for v in df[col].tolist()]
+            df[col] = pd.Series(
+                pd.Categorical(vals, categories=cats, ordered=ordered),
+                index=df.index,
             )
         elif kind == "bool":
-            df[col] = df[col].astype("boolean")
+            parsed = pd.Series([_parse_bool_cell(v) for v in df[col].tolist()], index=df.index, dtype="boolean")
+            df[col] = parsed if parsed.isna().any() else parsed.astype(bool)
         elif kind == "string":
             df[col] = df[col].astype("string")
         elif kind == "int":

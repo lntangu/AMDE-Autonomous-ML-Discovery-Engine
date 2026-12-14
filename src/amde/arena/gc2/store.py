@@ -11,8 +11,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-import yaml
-
 from ..artifacts.hashing import canonical_json_sha256, safe_json_dumps, safe_json_loads
 from ..artifacts.manifest import write_immutable_run_bundle
 from ..artifacts.verifier import verify_run_bundle
@@ -796,6 +794,8 @@ def seed_demo_vertical_slice(
     snapshot_output_path: Path | None = None,
 ) -> dict[str, Any]:
     """Populate a deterministic, clearly labeled DEMO — NON-OFFICIAL end-to-end slice."""
+    import yaml
+
     if db_path.exists():
         db_path.unlink()
     store = ObservatoryStore(db_path)
