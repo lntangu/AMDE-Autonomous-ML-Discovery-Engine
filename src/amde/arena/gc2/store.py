@@ -1,0 +1,966 @@
+"""SQLite WAL Observatory store, secret/path scrubber, SHA-256 event chain, and demo seeder."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import jsonschema
+import yaml
+
+from ..artifacts.hashing import canonical_json_sha256, safe_json_dumps, safe_json_loads
+from ..artifacts.manifest import write_immutable_run_bundle
+from ..artifacts.verifier import verify_run_bundle
+from ..protocol import RunOfficiality
+from .protocol import (
+    DataOfficiality,
+    FailureClass,
+    GC2_PROTOCOL_VERSION,
+    RunLifecycleState,
+    validate_state_transition,
+)
+from .statistics import compute_gc2_leaderboards_and_verdict
+
+
+GENESIS_HASH = "0" * 64
+
+_SECRET_TOKEN_RE = re.compile(
+    r"(gh[pousr]_[A-Za-z0-9_]{10,}|sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16})"
+)
+_ABS_WIN_PATH_RE = re.compile(r"[A-Za-z]:\\(?:Users|Windows|ProgramData|Temp)[^\s\"']*", re.IGNORECASE)
+_ABS_POSIX_PATH_RE = re.compile(r"(?:/home/|/mnt/|/Users/|/var/folders/)[^\s\"']+")
+_SENSITIVE_KEY_TOKENS = ("TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "API_KEY", "PRIVATE_KEY")
+
+
+def scrub_secrets(obj: Any) -> Any:
+    """Recursively redact credential tokens, secret keys, and local host paths."""
+    if isinstance(obj, str):
+        s = _SECRET_TOKEN_RE.sub("[REDACTED_TOKEN]", obj)
+        s = _ABS_WIN_PATH_RE.sub("[REDACTED_HOST_PATH]", s)
+        s = _ABS_POSIX_PATH_RE.sub("[REDACTED_HOST_PATH]", s)
+        return s
+    if isinstance(obj, Mapping):
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            ks = str(k)
+            if any(tok in ks.upper() for tok in _SENSITIVE_KEY_TOKENS):
+                out[ks] = "[REDACTED]"
+            else:
+                out[ks] = scrub_secrets(v)
+        return out
+    if isinstance(obj, (list, tuple)):
+        return [scrub_secrets(v) for v in obj]
+    return obj
+
+
+def compute_event_hash(event_payload: Mapping[str, Any]) -> str:
+    """Compute canonical SHA-256 digest over an event record excluding `event_hash`."""
+    clean = {k: v for k, v in event_payload.items() if k != "event_hash"}
+    return canonical_json_sha256(clean)
+
+
+class ObservatoryStore:
+    """Append-only SQLite WAL telemetry & run registry store for AMDE Global Championship II."""
+
+    def __init__(self, db_path: str | Path) -> None:
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA foreign_keys=ON")
+        return conn
+
+    def _init_schema(self) -> None:
+        with self._connect() as conn:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS campaigns (
+                    campaign_id TEXT PRIMARY KEY,
+                    protocol_version TEXT NOT NULL,
+                    officiality TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    max_budget INTEGER NOT NULL,
+                    scheduled_budget INTEGER NOT NULL,
+                    contingency_reserve INTEGER NOT NULL,
+                    spec_json TEXT NOT NULL,
+                    created_utc TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS competitors (
+                    entrant_id TEXT PRIMARY KEY,
+                    track TEXT NOT NULL,
+                    eligibility_status TEXT NOT NULL,
+                    display_name TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS datasets (
+                    dataset_id TEXT PRIMARY KEY,
+                    stage TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    task_type TEXT NOT NULL,
+                    primary_metric TEXT NOT NULL,
+                    tier TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS runs (
+                    run_id TEXT PRIMARY KEY,
+                    campaign_id TEXT NOT NULL,
+                    officiality TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    entrant_id TEXT NOT NULL,
+                    dataset_id TEXT NOT NULL,
+                    task_type TEXT NOT NULL,
+                    split_kind TEXT NOT NULL,
+                    seed INTEGER NOT NULL,
+                    attempt_number INTEGER NOT NULL,
+                    state TEXT NOT NULL,
+                    execution_stage_label TEXT NOT NULL,
+                    worker_id TEXT NOT NULL,
+                    score REAL,
+                    train_time_s REAL NOT NULL DEFAULT 0.0,
+                    budget_s REAL NOT NULL DEFAULT 60.0,
+                    peak_rss_mb REAL NOT NULL DEFAULT 0.0,
+                    cpu_pct REAL NOT NULL DEFAULT 0.0,
+                    gpu_pct REAL NOT NULL DEFAULT 0.0,
+                    vram_mb REAL NOT NULL DEFAULT 0.0,
+                    error_class TEXT,
+                    error_summary TEXT,
+                    updated_utc TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS events (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id TEXT UNIQUE NOT NULL,
+                    campaign_id TEXT NOT NULL,
+                    run_id TEXT NOT NULL,
+                    officiality TEXT NOT NULL,
+                    timestamp_utc TEXT NOT NULL,
+                    entrant_id TEXT NOT NULL,
+                    dataset_id TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    prev_event_hash TEXT NOT NULL,
+                    event_hash TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS evidence_bundles (
+                    bundle_id TEXT PRIMARY KEY,
+                    campaign_id TEXT NOT NULL,
+                    officiality TEXT NOT NULL,
+                    bundle_dir TEXT NOT NULL,
+                    result_hash TEXT NOT NULL,
+                    verified INTEGER NOT NULL,
+                    payload_json TEXT NOT NULL
+                );
+                """
+            )
+
+    def upsert_campaign(
+        self,
+        *,
+        campaign_id: str,
+        protocol_version: str,
+        officiality: DataOfficiality | str,
+        status: str,
+        max_budget: int,
+        scheduled_budget: int,
+        contingency_reserve: int,
+        spec: Mapping[str, Any],
+        created_utc: str,
+    ) -> None:
+        clean_spec = scrub_secrets(dict(spec))
+        off = DataOfficiality(officiality).value
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO campaigns (
+                    campaign_id, protocol_version, officiality, status,
+                    max_budget, scheduled_budget, contingency_reserve, spec_json, created_utc
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(campaign_id) DO UPDATE SET
+                    status=excluded.status,
+                    spec_json=excluded.spec_json
+                """,
+                (
+                    campaign_id,
+                    protocol_version,
+                    off,
+                    status,
+                    int(max_budget),
+                    int(scheduled_budget),
+                    int(contingency_reserve),
+                    safe_json_dumps(clean_spec, indent=None),
+                    created_utc,
+                ),
+            )
+
+    def upsert_competitors(self, entrants: Sequence[Mapping[str, Any]]) -> None:
+        with self._connect() as conn:
+            for ent in entrants:
+                clean = scrub_secrets(dict(ent))
+                conn.execute(
+                    """
+                    INSERT INTO competitors (entrant_id, track, eligibility_status, display_name, payload_json)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(entrant_id) DO UPDATE SET
+                        track=excluded.track,
+                        eligibility_status=excluded.eligibility_status,
+                        display_name=excluded.display_name,
+                        payload_json=excluded.payload_json
+                    """,
+                    (
+                        str(clean["entrant_id"]),
+                        str(clean["track"]),
+                        str(clean["eligibility_status"]),
+                        str(clean["display_name"]),
+                        safe_json_dumps(clean, indent=None),
+                    ),
+                )
+
+    def upsert_datasets(self, datasets: Sequence[Mapping[str, Any]]) -> None:
+        with self._connect() as conn:
+            for ds in datasets:
+                clean = scrub_secrets(dict(ds))
+                conn.execute(
+                    """
+                    INSERT INTO datasets (dataset_id, stage, category, task_type, primary_metric, tier, payload_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(dataset_id) DO UPDATE SET
+                        stage=excluded.stage,
+                        category=excluded.category,
+                        task_type=excluded.task_type,
+                        primary_metric=excluded.primary_metric,
+                        tier=excluded.tier,
+                        payload_json=excluded.payload_json
+                    """,
+                    (
+                        str(clean["dataset_id"]),
+                        str(clean["stage"]),
+                        str(clean["category"]),
+                        str(clean["task_type"]),
+                        str(clean["primary_metric"]),
+                        str(clean.get("tier", "medium")),
+                        safe_json_dumps(clean, indent=None),
+                    ),
+                )
+
+    def upsert_run(self, run_record: Mapping[str, Any]) -> None:
+        clean = scrub_secrets(dict(run_record))
+        run_id = str(clean["run_id"])
+        target_state = RunLifecycleState(str(clean["state"]))
+        officiality = DataOfficiality(str(clean["officiality"])).value
+
+        with self._connect() as conn:
+            row = conn.execute("SELECT state FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+            if row is not None and row["state"] != target_state.value:
+                validate_state_transition(row["state"], target_state)
+
+            raw_score = clean.get("score")
+            score_val = float(raw_score) if isinstance(raw_score, (int, float)) and math.isfinite(float(raw_score)) else None
+            conn.execute(
+                """
+                INSERT INTO runs (
+                    run_id, campaign_id, officiality, stage, entrant_id, dataset_id,
+                    task_type, split_kind, seed, attempt_number, state, execution_stage_label,
+                    worker_id, score, train_time_s, budget_s, peak_rss_mb, cpu_pct, gpu_pct,
+                    vram_mb, error_class, error_summary, updated_utc, payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(run_id) DO UPDATE SET
+                    attempt_number=excluded.attempt_number,
+                    state=excluded.state,
+                    execution_stage_label=excluded.execution_stage_label,
+                    worker_id=excluded.worker_id,
+                    score=excluded.score,
+                    train_time_s=excluded.train_time_s,
+                    peak_rss_mb=excluded.peak_rss_mb,
+                    cpu_pct=excluded.cpu_pct,
+                    gpu_pct=excluded.gpu_pct,
+                    vram_mb=excluded.vram_mb,
+                    error_class=excluded.error_class,
+                    error_summary=excluded.error_summary,
+                    updated_utc=excluded.updated_utc,
+                    payload_json=excluded.payload_json
+                """,
+                (
+                    run_id,
+                    str(clean["campaign_id"]),
+                    officiality,
+                    str(clean["stage"]),
+                    str(clean["entrant_id"]),
+                    str(clean["dataset_id"]),
+                    str(clean["task_type"]),
+                    str(clean.get("split_kind", "iid")),
+                    int(clean["seed"]),
+                    int(clean.get("attempt_number", 1)),
+                    target_state.value,
+                    str(clean.get("execution_stage_label", target_state.value)),
+                    str(clean.get("worker_id", "worker-01")),
+                    score_val,
+                    float(clean.get("train_time_s", 0.0)),
+                    float(clean.get("budget_s", 60.0)),
+                    float(clean.get("peak_rss_mb", 0.0)),
+                    float(clean.get("cpu_pct", 0.0)),
+                    float(clean.get("gpu_pct", 0.0)),
+                    float(clean.get("vram_mb", 0.0)),
+                    clean.get("error_class"),
+                    clean.get("error_summary"),
+                    str(clean["updated_utc"]),
+                    safe_json_dumps(clean, indent=None),
+                ),
+            )
+
+    def append_event(self, event_data: Mapping[str, Any]) -> dict[str, Any]:
+        """Idempotently append a scrubbed, SHA-256 hash-chained Observatory event."""
+        clean = scrub_secrets(dict(event_data))
+        event_id = str(clean["event_id"])
+        # Honest progress rule: never fabricate progress_pct when progress_measurable is false
+        if not bool(clean.get("progress_measurable", False)):
+            clean["progress_pct"] = None
+        officiality = DataOfficiality(str(clean["officiality"])).value
+        RunLifecycleState(str(clean["state"]))
+
+        with self._connect() as conn:
+            existing = conn.execute("SELECT payload_json FROM events WHERE event_id = ?", (event_id,)).fetchone()
+            if existing is not None:
+                return safe_json_loads(existing["payload_json"])
+
+            last = conn.execute("SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+            next_seq = (int(last["seq"]) + 1) if last is not None else 1
+            prev_hash = str(last["event_hash"]) if last is not None else GENESIS_HASH
+
+            clean["seq"] = next_seq
+            clean["prev_event_hash"] = prev_hash
+            clean["event_hash"] = compute_event_hash(clean)
+
+            conn.execute(
+                """
+                INSERT INTO events (
+                    seq, event_id, campaign_id, run_id, officiality, timestamp_utc,
+                    entrant_id, dataset_id, state, prev_event_hash, event_hash, payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    next_seq,
+                    event_id,
+                    str(clean["campaign_id"]),
+                    str(clean["run_id"]),
+                    officiality,
+                    str(clean["timestamp_utc"]),
+                    str(clean["entrant_id"]),
+                    str(clean["dataset_id"]),
+                    str(clean["state"]),
+                    prev_hash,
+                    clean["event_hash"],
+                    safe_json_dumps(clean, indent=None),
+                ),
+            )
+            return clean
+
+    def verify_event_chain(self) -> dict[str, Any]:
+        """Verify every stored event links cleanly via prev_event_hash -> event_hash."""
+        with self._connect() as conn:
+            rows = conn.execute("SELECT seq, prev_event_hash, event_hash, payload_json FROM events ORDER BY seq ASC").fetchall()
+
+        expected_prev = GENESIS_HASH
+        for row in rows:
+            payload = safe_json_loads(row["payload_json"])
+            if row["prev_event_hash"] != expected_prev:
+                return {
+                    "valid": False,
+                    "checked_events": int(row["seq"]),
+                    "error": f"Chain break at seq={row['seq']}: expected prev={expected_prev}, got {row['prev_event_hash']}",
+                }
+            recomputed = compute_event_hash(payload)
+            if recomputed != row["event_hash"]:
+                return {
+                    "valid": False,
+                    "checked_events": int(row["seq"]),
+                    "error": f"Hash mismatch at seq={row['seq']}: stored={row['event_hash']} computed={recomputed}",
+                }
+            expected_prev = str(row["event_hash"])
+
+        return {"valid": True, "checked_events": len(rows), "head_hash": expected_prev}
+
+    def register_evidence_bundle(
+        self,
+        *,
+        bundle_id: str,
+        campaign_id: str,
+        officiality: DataOfficiality | str,
+        bundle_dir: Path,
+        result_hash: str,
+        payload: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        ver = verify_run_bundle(bundle_dir)
+        clean = scrub_secrets(dict(payload))
+        clean["verification"] = ver.to_dict()
+        # Store relative/safe display reference rather than leaking full local absolute path
+        safe_dir = bundle_dir.name
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO evidence_bundles (bundle_id, campaign_id, officiality, bundle_dir, result_hash, verified, payload_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(bundle_id) DO UPDATE SET
+                    verified=excluded.verified,
+                    payload_json=excluded.payload_json
+                """,
+                (
+                    bundle_id,
+                    campaign_id,
+                    DataOfficiality(officiality).value,
+                    str(bundle_dir),
+                    result_hash,
+                    1 if ver.passed else 0,
+                    safe_json_dumps({"bundle_id": bundle_id, "bundle_name": safe_dir, **clean}, indent=None),
+                ),
+            )
+        return ver.to_dict()
+
+    def get_overview(self, *, include_demo: bool = True) -> dict[str, Any]:
+        where_off = "" if include_demo else "WHERE officiality = 'OFFICIAL_SANDBOXED'"
+        with self._connect() as conn:
+            camp_rows = conn.execute(f"SELECT * FROM campaigns {where_off} ORDER BY created_utc DESC").fetchall()
+            run_rows = conn.execute(f"SELECT state, officiality, updated_utc FROM runs {where_off}").fetchall()
+            comp_rows = conn.execute("SELECT eligibility_status, track FROM competitors").fetchall()
+
+        state_counts: dict[str, int] = {s.value: 0 for s in RunLifecycleState}
+        latest_update = ""
+        for r in run_rows:
+            st = str(r["state"])
+            state_counts[st] = state_counts.get(st, 0) + 1
+            if str(r["updated_utc"]) > latest_update:
+                latest_update = str(r["updated_utc"])
+
+        eligible_count = sum(1 for c in comp_rows if c["eligibility_status"] == "ELIGIBLE")
+        campaign = safe_json_loads(camp_rows[0]["spec_json"]) if camp_rows else {}
+        officiality_banner = (
+            str(camp_rows[0]["officiality"]) if camp_rows else DataOfficiality.DEMO_NON_OFFICIAL.value
+        )
+        return {
+            "protocol_version": GC2_PROTOCOL_VERSION,
+            "campaign_id": camp_rows[0]["campaign_id"] if camp_rows else "none",
+            "campaign_status": camp_rows[0]["status"] if camp_rows else "NO_CAMPAIGN",
+            "officiality": officiality_banner,
+            "officiality_label": (
+                "DEMO — NON-OFFICIAL (Development Qualification Slice)"
+                if officiality_banner == DataOfficiality.DEMO_NON_OFFICIAL.value
+                else "OFFICIAL_SANDBOXED"
+            ),
+            "eligible_systems": eligible_count,
+            "total_registered_systems": len(comp_rows),
+            "running_jobs": state_counts["RUNNING"] + state_counts["INITIALIZING"] + state_counts["EVALUATING"],
+            "queued_jobs": state_counts["QUEUED"],
+            "completed_jobs": state_counts["COMPLETED"],
+            "failed_jobs": state_counts["FAILED"] + state_counts["CANCELLED"],
+            "total_recorded_runs": len(run_rows),
+            "max_budget": camp_rows[0]["max_budget"] if camp_rows else 1367,
+            "state_counts": state_counts,
+            "last_update_utc": latest_update,
+            "campaign_meta": campaign,
+        }
+
+    def list_competitors(self, *, track: str | None = None) -> list[dict[str, Any]]:
+        sql = "SELECT payload_json FROM competitors"
+        params: list[Any] = []
+        if track:
+            sql += " WHERE track = ?"
+            params.append(track)
+        sql += " ORDER BY entrant_id ASC"
+        with self._connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [safe_json_loads(r["payload_json"]) for r in rows]
+
+    def get_competitor(self, entrant_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT payload_json FROM competitors WHERE entrant_id = ?", (entrant_id,)).fetchone()
+        return safe_json_loads(row["payload_json"]) if row else None
+
+    def list_datasets(self, *, stage: str | None = None, category: str | None = None) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if stage:
+            clauses.append("stage = ?")
+            params.append(stage)
+        if category:
+            clauses.append("category = ?")
+            params.append(category)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connect() as conn:
+            rows = conn.execute(f"SELECT payload_json FROM datasets {where} ORDER BY stage, category, dataset_id", params).fetchall()
+        return [safe_json_loads(r["payload_json"]) for r in rows]
+
+    def list_runs(
+        self,
+        *,
+        include_demo: bool = True,
+        stage: str | None = None,
+        state: str | None = None,
+        entrant_id: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if not include_demo:
+            clauses.append("officiality = 'OFFICIAL_SANDBOXED'")
+        if stage:
+            clauses.append("stage = ?")
+            params.append(stage)
+        if state:
+            clauses.append("state = ?")
+            params.append(state)
+        if entrant_id:
+            clauses.append("entrant_id = ?")
+            params.append(entrant_id)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        lim = max(1, min(500, int(limit)))
+        off = max(0, int(offset))
+        with self._connect() as conn:
+            tot = conn.execute(f"SELECT COUNT(*) AS c FROM runs {where}", params).fetchone()["c"]
+            rows = conn.execute(
+                f"SELECT payload_json FROM runs {where} ORDER BY updated_utc DESC, run_id ASC LIMIT ? OFFSET ?",
+                (*params, lim, off),
+            ).fetchall()
+        return {"total": int(tot), "limit": lim, "offset": off, "runs": [safe_json_loads(r["payload_json"]) for r in rows]}
+
+    def get_run(self, run_id: str, *, include_demo: bool = True) -> dict[str, Any] | None:
+        sql = "SELECT payload_json FROM runs WHERE run_id = ?"
+        params: list[Any] = [run_id]
+        if not include_demo:
+            sql += " AND officiality = 'OFFICIAL_SANDBOXED'"
+        with self._connect() as conn:
+            row = conn.execute(sql, params).fetchone()
+        return safe_json_loads(row["payload_json"]) if row else None
+
+    def list_events(
+        self,
+        *,
+        include_demo: bool = True,
+        since_seq: int = 0,
+        limit: int = 200,
+        entrant_id: str | None = None,
+        state: str | None = None,
+        query: str | None = None,
+    ) -> list[dict[str, Any]]:
+        clauses = ["seq > ?"]
+        params: list[Any] = [int(since_seq)]
+        if not include_demo:
+            clauses.append("officiality = 'OFFICIAL_SANDBOXED'")
+        if entrant_id:
+            clauses.append("entrant_id = ?")
+            params.append(entrant_id)
+        if state:
+            clauses.append("state = ?")
+            params.append(state)
+        if query:
+            clauses.append("(run_id LIKE ? OR entrant_id LIKE ? OR dataset_id LIKE ? OR payload_json LIKE ?)")
+            pat = f"%{query}%"
+            params.extend([pat, pat, pat, pat])
+        lim = max(1, min(1000, int(limit)))
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT payload_json FROM events WHERE {' AND '.join(clauses)} ORDER BY seq ASC LIMIT ?",
+                (*params, lim),
+            ).fetchall()
+        return [safe_json_loads(r["payload_json"]) for r in rows]
+
+    def list_evidence_bundles(self, *, include_demo: bool = True) -> list[dict[str, Any]]:
+        where = "" if include_demo else "WHERE officiality = 'OFFICIAL_SANDBOXED'"
+        with self._connect() as conn:
+            rows = conn.execute(f"SELECT bundle_id, campaign_id, officiality, result_hash, verified, payload_json FROM evidence_bundles {where}").fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            p = safe_json_loads(r["payload_json"])
+            p["verified"] = bool(r["verified"])
+            p["result_hash"] = r["result_hash"]
+            p["officiality"] = r["officiality"]
+            out.append(p)
+        return out
+
+    def verify_evidence_bundle(self, bundle_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT bundle_dir, officiality FROM evidence_bundles WHERE bundle_id = ?", (bundle_id,)).fetchone()
+        if row is None:
+            return None
+        ver = verify_run_bundle(Path(row["bundle_dir"]))
+        rep = ver.to_dict()
+        # Redact local filesystem path before returning to API clients
+        rep["run_dir"] = Path(rep["run_dir"]).name
+        rep["gc2_officiality"] = row["officiality"]
+        return rep
+
+    def compute_leaderboards_and_statistics(self, *, include_demo: bool = True) -> dict[str, Any]:
+        """Compute all 8 GC2 leaderboards and Holm-Bonferroni statistics from stored terminal runs."""
+        where = "WHERE state IN ('COMPLETED', 'FAILED')"
+        if not include_demo:
+            where += " AND officiality = 'OFFICIAL_SANDBOXED'"
+        with self._connect() as conn:
+            rows = conn.execute(f"SELECT payload_json FROM runs {where}").fetchall()
+            comp_rows = conn.execute("SELECT entrant_id FROM competitors WHERE eligibility_status = 'ELIGIBLE'").fetchall()
+        eligible = [r["entrant_id"] for r in comp_rows]
+        if not rows:
+            return {
+                "officiality": DataOfficiality.OFFICIAL_SANDBOXED.value if not include_demo else DataOfficiality.DEMO_NON_OFFICIAL.value,
+                "verdict": "INCOMPLETE",
+                "reason": "No completed/failed terminal runs recorded yet.",
+                "leaderboards": {},
+                "pairwise_vs_leader": {},
+            }
+
+        stat_records: list[dict[str, Any]] = []
+        officialities: set[str] = set()
+        for r in rows:
+            rec = safe_json_loads(r["payload_json"])
+            officialities.add(str(rec.get("officiality", DataOfficiality.DEMO_NON_OFFICIAL.value)))
+            stat_records.append(
+                {
+                    "entrant_id": rec["entrant_id"],
+                    "dataset_id": rec["dataset_id"],
+                    "stage": rec["stage"],
+                    "task_type": rec["task_type"],
+                    "split_kind": rec.get("split_kind", "iid"),
+                    "seed": rec["seed"],
+                    "status": "ok" if rec["state"] == "COMPLETED" else "failed",
+                    "score": rec.get("score"),
+                    "train_time_s": rec.get("train_time_s", 0.0),
+                    "budget_s": rec.get("budget_s", 60.0),
+                    "leakage_audit_passed": rec.get("leakage_audit_passed", True),
+                }
+            )
+        res = compute_gc2_leaderboards_and_verdict(stat_records, eligible_entrants=eligible, bootstrap_reps=600, seed=42)
+        res["officiality"] = (
+            DataOfficiality.DEMO_NON_OFFICIAL.value
+            if DataOfficiality.DEMO_NON_OFFICIAL.value in officialities
+            else DataOfficiality.OFFICIAL_SANDBOXED.value
+        )
+        return res
+
+
+def seed_demo_vertical_slice(
+    *,
+    db_path: Path,
+    evidence_root: Path,
+    registry_path: Path,
+    campaign_yaml_path: Path,
+    event_schema_path: Path | None = None,
+    snapshot_output_path: Path | None = None,
+) -> dict[str, Any]:
+    """Populate a deterministic, clearly labeled DEMO — NON-OFFICIAL end-to-end slice."""
+    if db_path.exists():
+        db_path.unlink()
+    store = ObservatoryStore(db_path)
+
+    reg_data = json.loads(registry_path.read_text(encoding="utf-8"))
+    camp_data = yaml.safe_load(campaign_yaml_path.read_text(encoding="utf-8"))
+    ev_schema = json.loads(event_schema_path.read_text(encoding="utf-8")) if event_schema_path else None
+    ev_validator = jsonschema.Draft202012Validator(ev_schema) if ev_schema else None
+
+    campaign_id = "demo_gc2_vertical_slice_001"
+    t0 = datetime(2026, 12, 14, 10, 0, 0, tzinfo=timezone.utc)
+
+    store.upsert_campaign(
+        campaign_id=campaign_id,
+        protocol_version=GC2_PROTOCOL_VERSION,
+        officiality=DataOfficiality.DEMO_NON_OFFICIAL,
+        status="DEMO_ACTIVE_OBSERVATION",
+        max_budget=int(camp_data["budget_cap"]["max_total_executions"]),
+        scheduled_budget=int(camp_data["budget_cap"]["scheduled_executions"]),
+        contingency_reserve=int(camp_data["budget_cap"]["contingency_reserve"]),
+        spec={
+            "disclosure": "DEMO — NON-OFFICIAL synthetic development qualification slice",
+            "budget_cap": camp_data["budget_cap"],
+            "note": "Never enters official Global Championship II standings.",
+        },
+        created_utc=t0.isoformat(),
+    )
+    store.upsert_competitors(reg_data["entrants"])
+
+    all_datasets: list[dict[str, Any]] = []
+    for stage_key in ("stage_a_screening", "stage_b_confirmatory"):
+        for ds in camp_data["stages"][stage_key]["datasets"]:
+            row = dict(ds)
+            row["stage"] = stage_key
+            cat = str(ds["category"])
+            row["split_kind"] = (
+                "temporal" if "temporal" in cat else ("grouped" if "grouped" in cat else ("shift" if "shift" in cat else "iid"))
+            )
+            all_datasets.append(row)
+    store.upsert_datasets(all_datasets)
+
+    # Use first 6 diverse Stage A datasets x 2 seeds across all 10 eligible entrants (120 runs)
+    # + 8 Stage C robustness runs on 1 condition (80 runs total -> keeps demo lightweight & crisp)
+    eligible_ids = [e["entrant_id"] for e in reg_data["entrants"] if e["eligibility_status"] == "ELIGIBLE"]
+    demo_datasets = [
+        all_datasets[0],   # binary roc_auc
+        all_datasets[2],   # binary pr_auc
+        all_datasets[5],   # multiclass neg_log_loss
+        all_datasets[10],  # regression norm_rmse_skill
+        all_datasets[20],  # temporal
+        all_datasets[24],  # grouped
+    ]
+    base_skill = {
+        "autogluon_tabular": 0.91,
+        "flaml_automl": 0.87,
+        "lightautoml": 0.88,
+        "amde_v7_1_automl": 0.86,
+        "mljar_supervised": 0.85,
+        "h2o_automl_oss": 0.84,
+        "bluecast_automl": 0.82,
+        "fedot_automl": 0.80,
+        "tpot2_automl": 0.78,
+        "pycaret_core": 0.77,
+    }
+    base_time = {
+        "autogluon_tabular": 42.0,
+        "flaml_automl": 18.0,
+        "lightautoml": 31.0,
+        "amde_v7_1_automl": 24.0,
+        "mljar_supervised": 35.0,
+        "h2o_automl_oss": 48.0,
+        "bluecast_automl": 27.0,
+        "fedot_automl": 51.0,
+        "tpot2_automl": 55.0,
+        "pycaret_core": 29.0,
+    }
+
+    run_counter = 0
+    tab_rows: list[dict[str, Any]] = []
+    log_lines: list[str] = [f"[{t0.isoformat()}] DEMO — NON-OFFICIAL vertical slice execution log"]
+
+    for ds_idx, ds in enumerate(demo_datasets):
+        for seed in (101, 202):
+            for ent_idx, eid in enumerate(eligible_ids):
+                run_counter += 1
+                run_id = f"demo_{ds['dataset_id']}_s{seed}_{eid}"
+                ts = t0 + timedelta(seconds=run_counter * 7)
+
+                # Leave 2 active RUNNING, 1 EVALUATING, 2 QUEUED, and 3 deterministic FAILED runs for UI realism
+                if run_counter in (116, 117):
+                    target_state = RunLifecycleState.RUNNING
+                    stage_lbl = "RUNNING — internal progress not exposed by framework"
+                    score = None
+                    err_cls = None
+                    err_sum = None
+                elif run_counter == 118:
+                    target_state = RunLifecycleState.EVALUATING
+                    stage_lbl = "EVALUATING holdout predictions"
+                    score = None
+                    err_cls = None
+                    err_sum = None
+                elif run_counter in (119, 120):
+                    target_state = RunLifecycleState.QUEUED
+                    stage_lbl = "QUEUED awaiting container slot"
+                    score = None
+                    err_cls = None
+                    err_sum = None
+                elif (eid == "tpot2_automl" and ds_idx == 4 and seed == 202) or (eid == "pycaret_core" and ds_idx == 5 and seed == 101):
+                    target_state = RunLifecycleState.FAILED
+                    stage_lbl = "FAILED (TIMEOUT)"
+                    score = None
+                    err_cls = FailureClass.TIMEOUT.value
+                    err_sum = "Simulated demo timeout at 60s tier ceiling."
+                else:
+                    target_state = RunLifecycleState.COMPLETED
+                    stage_lbl = "COMPLETED"
+                    jitter = ((ds_idx * 17 + ent_idx * 13 + seed) % 19 - 9) * 0.004
+                    raw_s = min(0.99, max(0.35, base_skill[eid] + jitter - (0.04 if ds["split_kind"] != "iid" else 0.0)))
+                    score = round(-0.45 * (1.0 - raw_s) if ds["primary_metric"] == "neg_log_loss" else raw_s, 6)
+                    err_cls = None
+                    err_sum = None
+
+                train_s = round(base_time[eid] + ((run_counter % 7) * 1.3), 2)
+                worker_id = f"demo-worker-0{(run_counter % 4) + 1}"
+                run_rec = {
+                    "run_id": run_id,
+                    "campaign_id": campaign_id,
+                    "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+                    "stage": "stage_a_screening",
+                    "entrant_id": eid,
+                    "dataset_id": ds["dataset_id"],
+                    "task_type": ds["task_type"],
+                    "split_kind": ds["split_kind"],
+                    "seed": seed,
+                    "attempt_number": 1,
+                    "state": target_state.value,
+                    "execution_stage_label": stage_lbl,
+                    "worker_id": worker_id,
+                    "score": score,
+                    "train_time_s": train_s if target_state != RunLifecycleState.QUEUED else 0.0,
+                    "budget_s": 60.0,
+                    "peak_rss_mb": round(420.0 + (ent_idx * 45.0), 1),
+                    "cpu_pct": 94.0 if target_state == RunLifecycleState.RUNNING else 0.0,
+                    "gpu_pct": 0.0,
+                    "vram_mb": 0.0,
+                    "error_class": err_cls,
+                    "error_summary": err_sum,
+                    "leakage_audit_passed": True,
+                    "updated_utc": ts.isoformat(),
+                }
+                store.upsert_run(run_rec)
+                if target_state in (RunLifecycleState.COMPLETED, RunLifecycleState.FAILED):
+                    tab_rows.append(
+                        {
+                            "run_id": run_id,
+                            "entrant_id": eid,
+                            "dataset_id": ds["dataset_id"],
+                            "seed": seed,
+                            "state": target_state.value,
+                            "score": score if score is not None else "",
+                            "train_time_s": train_s,
+                        }
+                    )
+                    log_lines.append(f"[{ts.isoformat()}] {run_id} state={target_state.value} score={score}")
+
+                # Emit lifecycle event conforming to observatory_event_schema.json
+                ev_type_map = {
+                    RunLifecycleState.QUEUED: "RUN_QUEUED",
+                    RunLifecycleState.RUNNING: "FIT_STARTED",
+                    RunLifecycleState.EVALUATING: "EVALUATION_STARTED",
+                    RunLifecycleState.COMPLETED: "RUN_COMPLETED",
+                    RunLifecycleState.FAILED: "RUN_FAILED",
+                }
+                ev = store.append_event(
+                    {
+                        "event_id": f"evt_{run_id}_{target_state.value}",
+                        "timestamp_utc": ts.isoformat(),
+                        "campaign_id": campaign_id,
+                        "run_id": run_id,
+                        "attempt_number": 1,
+                        "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+                        "stage": "stage_a_screening",
+                        "entrant_id": eid,
+                        "dataset_id": ds["dataset_id"],
+                        "task_type": ds["task_type"],
+                        "seed": seed,
+                        "worker_id": worker_id,
+                        "event_type": ev_type_map[target_state],
+                        "state": target_state.value,
+                        "execution_stage_label": stage_lbl,
+                        "progress_measurable": False,
+                        "progress_pct": None,
+                        "telemetry": {
+                            "cpu_pct": run_rec["cpu_pct"],
+                            "ram_mb": run_rec["peak_rss_mb"],
+                            "gpu_pct": 0.0,
+                            "vram_mb": 0.0,
+                            "elapsed_s": run_rec["train_time_s"],
+                            "budget_s": 60.0,
+                        },
+                        "error_class": err_cls,
+                        "error_summary": err_sum,
+                    }
+                )
+                if ev_validator is not None:
+                    ev_validator.validate(ev)
+
+    # Also add 10 Stage C robustness demo runs (1 condition x 10 entrants) so Robustness board is populated
+    rob_cond = camp_data["stages"]["stage_c_robustness"]["conditions"][0]["condition_id"]
+    for ent_idx, eid in enumerate(eligible_ids):
+        run_id = f"demo_stage_c_{rob_cond}_{eid}"
+        ts = t0 + timedelta(seconds=900 + ent_idx * 5)
+        score = round(max(0.4, base_skill[eid] - 0.08 - (ent_idx % 3) * 0.01), 6)
+        store.upsert_run(
+            {
+                "run_id": run_id,
+                "campaign_id": campaign_id,
+                "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+                "stage": "stage_c_robustness",
+                "entrant_id": eid,
+                "dataset_id": rob_cond,
+                "task_type": "binary",
+                "split_kind": "shift",
+                "seed": 101,
+                "attempt_number": 1,
+                "state": RunLifecycleState.COMPLETED.value,
+                "execution_stage_label": "COMPLETED",
+                "worker_id": "demo-worker-01",
+                "score": score,
+                "train_time_s": round(base_time[eid] * 0.9, 2),
+                "budget_s": 60.0,
+                "peak_rss_mb": 460.0,
+                "cpu_pct": 0.0,
+                "gpu_pct": 0.0,
+                "vram_mb": 0.0,
+                "error_class": None,
+                "error_summary": None,
+                "leakage_audit_passed": True,
+                "updated_utc": ts.isoformat(),
+            }
+        )
+
+    # Write a real immutable V2.1 evidence bundle (labeled SMOKE_NON_OFFICIAL) and register it
+    bundle_id = "demo_gc2_vertical_slice_bundle"
+    bundle_dir = evidence_root / bundle_id
+    if bundle_dir.exists():
+        import shutil
+
+        shutil.rmtree(bundle_dir)
+    stats_summary = store.compute_leaderboards_and_statistics(include_demo=True)
+    bundle = write_immutable_run_bundle(
+        output_root=evidence_root,
+        run_id=bundle_id,
+        manifest_payload={
+            "protocol_version": GC2_PROTOCOL_VERSION,
+            "championship": "automl",
+            "campaign_id": campaign_id,
+            "officiality_disclosure": "DEMO — NON-OFFICIAL",
+            "seeds": [101, 202],
+            "entrants": eligible_ids,
+        },
+        results_payload={
+            "campaign_id": campaign_id,
+            "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+            "verdict": stats_summary["verdict"],
+            "leaderboards": stats_summary["leaderboards"],
+            "pairwise_vs_leader": stats_summary["pairwise_vs_leader"],
+        },
+        tabular_rows=tab_rows,
+        hardware_payload={"mode": "DEMO_NON_OFFICIAL_DEVELOPMENT_SLICE", "cuda_used": False},
+        log_lines=log_lines,
+        officiality=RunOfficiality.SMOKE_NON_OFFICIAL,
+    )
+    manifest_loaded = safe_json_loads(bundle.manifest_json.read_text(encoding="utf-8"))
+    ver_rep = store.register_evidence_bundle(
+        bundle_id=bundle_id,
+        campaign_id=campaign_id,
+        officiality=DataOfficiality.DEMO_NON_OFFICIAL,
+        bundle_dir=bundle.run_dir,
+        result_hash=manifest_loaded["result_hash"],
+        payload={
+            "artifact_checksums": manifest_loaded["artifact_checksums"],
+            "note": "DEMO — NON-OFFICIAL write-once SHA-256 bundle for vertical slice qualification.",
+        },
+    )
+    chain = store.verify_event_chain()
+
+    if snapshot_output_path is not None:
+        snapshot_output_path.parent.mkdir(parents=True, exist_ok=True)
+        snapshot = {
+            "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+            "officiality_label": "DEMO — NON-OFFICIAL (Static Snapshot Fallback)",
+            "overview": store.get_overview(include_demo=True),
+            "leaderboards": stats_summary,
+            "competitors": store.list_competitors(),
+            "datasets": store.list_datasets(),
+            "runs": store.list_runs(include_demo=True, limit=200, offset=0),
+            "events": store.list_events(include_demo=True, since_seq=0, limit=200),
+            "evidence": store.list_evidence_bundles(include_demo=True),
+            "chain": chain,
+        }
+        snapshot_output_path.write_text(safe_json_dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+
+    return {
+        "campaign_id": campaign_id,
+        "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+        "runs_seeded": run_counter + len(eligible_ids),
+        "events_verified": chain,
+        "bundle_verification": ver_rep,
+    }

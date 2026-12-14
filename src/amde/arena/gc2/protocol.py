@@ -1,0 +1,162 @@
+"""AMDE Global Championship II (Protocol 2.0.0) core enums, state machine, and validators."""
+
+from __future__ import annotations
+
+import math
+from enum import Enum
+from typing import Any, Mapping
+
+
+GC2_PROTOCOL_VERSION = "2.0.0"
+GC2_MISSION_ID = "AMDE-GC2-ULTIMATE-001"
+MAX_CAMPAIGN_EXECUTIONS = 1367
+
+
+class GC2Verdict(str, Enum):
+    VERIFIED_WINNER = "VERIFIED_WINNER"
+    VERIFIED_TIE = "VERIFIED_TIE"
+    INCONCLUSIVE = "INCONCLUSIVE"
+    INCOMPLETE = "INCOMPLETE"
+    NOT_ELIGIBLE = "NOT_ELIGIBLE"
+    INVALIDATED = "INVALIDATED"
+
+
+class RunLifecycleState(str, Enum):
+    QUEUED = "QUEUED"
+    INITIALIZING = "INITIALIZING"
+    RUNNING = "RUNNING"
+    EVALUATING = "EVALUATING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+
+
+TERMINAL_RUN_STATES: frozenset[RunLifecycleState] = frozenset(
+    {RunLifecycleState.COMPLETED, RunLifecycleState.FAILED, RunLifecycleState.CANCELLED}
+)
+
+VALID_STATE_TRANSITIONS: dict[RunLifecycleState, frozenset[RunLifecycleState]] = {
+    RunLifecycleState.QUEUED: frozenset({RunLifecycleState.INITIALIZING, RunLifecycleState.CANCELLED, RunLifecycleState.FAILED}),
+    RunLifecycleState.INITIALIZING: frozenset({RunLifecycleState.RUNNING, RunLifecycleState.FAILED, RunLifecycleState.CANCELLED}),
+    RunLifecycleState.RUNNING: frozenset({RunLifecycleState.EVALUATING, RunLifecycleState.FAILED, RunLifecycleState.CANCELLED}),
+    RunLifecycleState.EVALUATING: frozenset({RunLifecycleState.COMPLETED, RunLifecycleState.FAILED, RunLifecycleState.CANCELLED}),
+    RunLifecycleState.COMPLETED: frozenset(),
+    RunLifecycleState.FAILED: frozenset(),
+    RunLifecycleState.CANCELLED: frozenset(),
+}
+
+
+class CampaignStage(str, Enum):
+    SCREENING = "stage_a_screening"
+    CONFIRMATORY = "stage_b_confirmatory"
+    ROBUSTNESS = "stage_c_robustness"
+    INDEPENDENT_REPLAY = "stage_d_independent_replay"
+
+
+class FailureClass(str, Enum):
+    NONE = "NONE"
+    MODEL_FAILURE = "MODEL_FAILURE"
+    TIMEOUT = "TIMEOUT"
+    BUDGET_OVERRUN = "BUDGET_OVERRUN"
+    MISSING_PROBABILITIES = "MISSING_PROBABILITIES"
+    WORKER_OOM_HOST = "WORKER_OOM_HOST"
+    INFRA_CORRUPTION = "INFRA_CORRUPTION"
+    ARTIFACT_TRANSFER_FAILURE = "ARTIFACT_TRANSFER_FAILURE"
+    HARDWARE_INTERRUPT = "HARDWARE_INTERRUPT"
+    LEAKAGE_VIOLATION = "LEAKAGE_VIOLATION"
+
+
+ALLOWED_CONTINGENCY_FAILURE_CLASSES: frozenset[FailureClass] = frozenset(
+    {
+        FailureClass.WORKER_OOM_HOST,
+        FailureClass.INFRA_CORRUPTION,
+        FailureClass.ARTIFACT_TRANSFER_FAILURE,
+        FailureClass.HARDWARE_INTERRUPT,
+    }
+)
+
+
+class DataOfficiality(str, Enum):
+    OFFICIAL_SANDBOXED = "OFFICIAL_SANDBOXED"
+    DEMO_NON_OFFICIAL = "DEMO_NON_OFFICIAL"
+
+
+class CompetitorTrack(str, Enum):
+    MAIN_COMPLETE_AUTOML = "main_complete_automl"
+    TABULAR_FOUNDATION_MODELS = "track_b_tabular_foundation_models"
+    MODEL_ONLY_BASELINES = "track_c_model_only_baselines"
+    DISCOVERY_SYSTEMS = "track_d_discovery_systems"
+    HISTORICAL_OR_EXCLUDED = "historical_or_excluded"
+
+
+class TrustTier(str, Enum):
+    TIER_1_OPEN_SOURCE_CURATED = "tier_1_open_source_curated"
+    TIER_2_JVM_OR_COPYLEFT = "tier_2_jvm_or_copyleft_isolated"
+    TIER_3_UNTRUSTED_MICROVM = "tier_3_untrusted_microvm_required"
+
+
+def validate_state_transition(current: RunLifecycleState | str, target: RunLifecycleState | str) -> None:
+    """Enforce legal run state transitions; terminal states permit zero outgoing edges."""
+    cur_state = RunLifecycleState(current)
+    tgt_state = RunLifecycleState(target)
+    if tgt_state not in VALID_STATE_TRANSITIONS[cur_state]:
+        raise ValueError(f"Illegal run lifecycle transition: {cur_state.value} -> {tgt_state.value}")
+
+
+def validate_protocol_spec(raw: Mapping[str, Any]) -> list[str]:
+    """Validate a GC2 protocol definition mapping and return a list of errors (empty if valid)."""
+    errors: list[str] = []
+    if str(raw.get("protocol_version")) != GC2_PROTOCOL_VERSION:
+        errors.append(f"protocol_version must be {GC2_PROTOCOL_VERSION!r}, got {raw.get('protocol_version')!r}")
+
+    verdicts = set(raw.get("verdicts") or [])
+    expected_verdicts = {v.value for v in GC2Verdict}
+    if verdicts != expected_verdicts:
+        errors.append(f"verdicts mismatch: missing={sorted(expected_verdicts - verdicts)} extra={sorted(verdicts - expected_verdicts)}")
+
+    states = set(raw.get("run_lifecycle_states") or [])
+    expected_states = {s.value for s in RunLifecycleState}
+    if states != expected_states:
+        errors.append(f"run_lifecycle_states mismatch: missing={sorted(expected_states - states)}")
+
+    weights = raw.get("composite_weights")
+    if not isinstance(weights, Mapping) or not weights:
+        errors.append("composite_weights must be a non-empty mapping")
+    else:
+        total_w = 0.0
+        for k, v in weights.items():
+            if not isinstance(v, (int, float)) or not math.isfinite(float(v)) or float(v) < 0.0:
+                errors.append(f"Invalid weight for {k!r}: {v!r}")
+            else:
+                total_w += float(v)
+        if abs(total_w - 1.0) > 1e-6:
+            errors.append(f"composite_weights must sum to 1.0, got {total_w}")
+
+    thresholds = raw.get("statistical_thresholds") or {}
+    alpha = thresholds.get("alpha")
+    if not isinstance(alpha, (int, float)) or not (0.0 < float(alpha) < 0.5):
+        errors.append(f"statistical_thresholds.alpha must be in (0, 0.5), got {alpha!r}")
+    for key in ("rope_norm_score_delta", "min_rank_gap"):
+        val = thresholds.get(key)
+        if not isinstance(val, (int, float)) or float(val) < 0.0:
+            errors.append(f"statistical_thresholds.{key} must be >= 0, got {val!r}")
+
+    tiers = raw.get("compute_budget_tiers_s") or {}
+    for tier_name in ("small", "medium", "large"):
+        val = tiers.get(tier_name)
+        if not isinstance(val, (int, float)) or float(val) <= 0.0:
+            errors.append(f"compute_budget_tiers_s.{tier_name} must be > 0, got {val!r}")
+
+    budget = raw.get("campaign_budget") or {}
+    max_exec = budget.get("max_total_executions")
+    sched = budget.get("scheduled_executions")
+    cont = budget.get("contingency_reserve")
+    if max_exec != MAX_CAMPAIGN_EXECUTIONS:
+        errors.append(f"max_total_executions must be {MAX_CAMPAIGN_EXECUTIONS}, got {max_exec!r}")
+    if isinstance(sched, int) and isinstance(cont, int) and isinstance(max_exec, int):
+        if sched + cont != max_exec:
+            errors.append(f"scheduled ({sched}) + contingency ({cont}) != max_total_executions ({max_exec})")
+    else:
+        errors.append("campaign_budget must contain integer scheduled_executions and contingency_reserve")
+
+    return errors
