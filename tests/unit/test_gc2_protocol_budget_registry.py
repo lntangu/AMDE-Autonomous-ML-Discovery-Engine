@@ -34,12 +34,14 @@ class GC2ProtocolBudgetRegistryTests(unittest.TestCase):
 
     def test_optional_dependency_isolation(self) -> None:
         script = (
-            "import importlib, sys\n"
+            "import sys\n"
+            "for blocked in ('fastapi', 'uvicorn', 'starlette', 'pyarrow', 'openml'):\n"
+            "    sys.modules[blocked] = None\n"
             "class BlockWeb:\n"
             "    def find_spec(self, fullname, path=None, target=None):\n"
             "        top = fullname.split('.')[0]\n"
             "        if top in ('fastapi', 'uvicorn', 'starlette', 'pyarrow', 'openml'):\n"
-            "            raise ImportError(f'blocked {fullname}')\n"
+            "            raise ModuleNotFoundError(f'No module named {fullname!r}')\n"
             "        return None\n"
             "sys.meta_path.insert(0, BlockWeb())\n"
             "import amde.arena.gc2 as gc2\n"
