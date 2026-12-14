@@ -66,7 +66,7 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             AMDEV7DiscoveryEngine(cfg).discover(self.disc_tasks, ood_suite=opened)
 
-        # Fresh SealedOODSuite is opened strictly once at the end
+        # Fresh SealedOODSuite is opened strictly once at the end and never retunes LR
         fresh = SealedOODSuite()
         self.assertFalse(fresh.is_opened)
         out = AMDEV7DiscoveryEngine(cfg).discover(self.disc_tasks, validation_tasks=self.val_tasks, ood_suite=fresh)
@@ -74,6 +74,69 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         self.assertIsNotNone(out["sealed_ood"])
         self.assertTrue(out["sealed_ood"]["ood_suite_opened_once"])
         self.assertGreaterEqual(out["sealed_ood"]["sealed_ood_fitness"], 0.0)
+        self.assertEqual(out["sealed_ood"]["frozen_lr_source"], "validation")
+        self.assertEqual(out["sealed_ood"]["frozen_lr"], out["validation"]["validation_best_lr"])
+        self.assertEqual(out["sealed_ood"]["sealed_ood_best_lr"], out["validation"]["validation_best_lr"])
+        self.assertEqual(len(out["sealed_ood"]["sealed_ood_eval"]["per_lr_scores"]), 1)
+
+    def test_ood_freezes_validation_lr_never_retunes_on_ood(self) -> None:
+        lr_grid = (0.005, 0.02, 0.1, 0.5)
+        cfg = V7DiscoveryConfig(protocol="eval_budget", eval_budget=8, seed=11, lr_grid=lr_grid)
+
+        # Validation path freezes validation_best_lr across multi-LR grid
+        out_val = AMDEV7DiscoveryEngine(cfg).discover(
+            self.disc_tasks,
+            validation_tasks=self.val_tasks,
+            ood_suite=SealedOODSuite(),
+        )
+        ood_val = out_val["sealed_ood"]
+        self.assertEqual(ood_val["frozen_lr_source"], "validation")
+        self.assertEqual(ood_val["frozen_lr"], out_val["validation"]["validation_best_lr"])
+        self.assertEqual(ood_val["sealed_ood_best_lr"], out_val["validation"]["validation_best_lr"])
+        self.assertEqual(len(ood_val["sealed_ood_eval"]["per_lr_scores"]), 1)
+        self.assertEqual(
+            [float(item[0]) for item in ood_val["sealed_ood_eval"]["per_lr_scores"]],
+            [float(ood_val["frozen_lr"])],
+        )
+
+        # Without validation_tasks, discovery best_lr is frozen (never swept on OOD)
+        out_disc = AMDEV7DiscoveryEngine(cfg).discover(
+            self.disc_tasks,
+            validation_tasks=None,
+            ood_suite=SealedOODSuite(),
+        )
+        ood_disc = out_disc["sealed_ood"]
+        self.assertEqual(ood_disc["frozen_lr_source"], "discovery")
+        self.assertEqual(ood_disc["frozen_lr"], out_disc["best_eval"]["best_lr"])
+        self.assertEqual(ood_disc["sealed_ood_best_lr"], out_disc["best_eval"]["best_lr"])
+        self.assertEqual(
+            [float(item[0]) for item in ood_disc["sealed_ood_eval"]["per_lr_scores"]],
+            [float(ood_disc["frozen_lr"])],
+        )
+
+        # Pure-Python fallback reproduces identical frozen-LR contract
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2] / "src")
+        env["AMDE_DISABLE_NATIVE_BUILD"] = "1"
+        code = (
+            "from amde.v6.benchmarks import SealedOODSuite, build_discovery_tasks, build_validation_tasks; "
+            "from amde.v7.discovery import AMDEV7DiscoveryEngine, V7DiscoveryConfig; "
+            "cfg = V7DiscoveryConfig(protocol='eval_budget', eval_budget=8, seed=11, lr_grid=(0.005, 0.02, 0.1, 0.5)); "
+            "out = AMDEV7DiscoveryEngine(cfg).discover(build_discovery_tasks(), validation_tasks=build_validation_tasks(), ood_suite=SealedOODSuite()); "
+            "ood = out['sealed_ood']; "
+            "assert ood['frozen_lr_source'] == 'validation'; "
+            "assert ood['frozen_lr'] == out['validation']['validation_best_lr']; "
+            "assert ood['sealed_ood_best_lr'] == ood['frozen_lr']; "
+            "assert [float(x[0]) for x in ood['sealed_ood_eval']['per_lr_scores']] == [float(ood['frozen_lr'])]"
+        )
+        res = subprocess.run(
+            [sys.executable, "-c", code],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=120,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_stability_score_zero_fitness_cannot_get_lr_bonus(self) -> None:
         zero_res = {

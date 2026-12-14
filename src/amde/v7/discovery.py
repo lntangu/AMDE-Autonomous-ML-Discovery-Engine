@@ -1417,16 +1417,25 @@ class AMDEV7DiscoveryEngine:
 
         ood_report: Optional[dict[str, Any]] = None
         if ood_suite is not None:
+            if validation_report is not None and "validation_best_lr" in validation_report:
+                frozen_lr = float(validation_report["validation_best_lr"])
+                frozen_lr_source = "validation"
+            else:
+                frozen_lr = float(best_eval["best_lr"])
+                frozen_lr_source = "discovery"
             ood_tasks = ood_suite.open_tasks(ood_suite.token)
             ood_eval = native_eval_task_suite(
                 selected_program,
                 ood_tasks,
                 lr_grid=cfg.lr_grid,
+                fixed_lr=frozen_lr,
                 use_simd=cfg.use_simd,
             )
             ood_report = {
                 "sealed_ood_fitness": float(ood_eval["fitness"]),
                 "sealed_ood_best_lr": float(ood_eval["best_lr"]),
+                "frozen_lr": frozen_lr,
+                "frozen_lr_source": frozen_lr_source,
                 "sealed_ood_eval": ood_eval,
                 "ood_suite_opened_once": ood_suite.is_opened,
             }

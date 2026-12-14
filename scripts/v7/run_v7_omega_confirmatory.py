@@ -95,7 +95,8 @@ def _eval_confirmatory_record(
     *,
     seed: int,
 ) -> dict[str, Any]:
-    conf_res = native_eval_task_suite(prog, conf_tasks, use_simd=True)
+    frozen_lr = float(val_res["best_lr"])
+    conf_res = native_eval_task_suite(prog, conf_tasks, fixed_lr=frozen_lr, use_simd=True)
     per_task = {
         tid: round(float(info["score"]), 6)
         for tid, info in conf_res["per_task"].items()
@@ -110,6 +111,7 @@ def _eval_confirmatory_record(
         "evals_per_sec": round(int(raw["evals_consumed"]) / max(1e-6, float(wall_s)), 3),
         "discovery_fitness": float(raw["best_fitness"]),
         "validation_fitness": float(val_res["fitness"]),
+        "frozen_lr": frozen_lr,
         "confirmatory_ood_fitness": float(conf_res["fitness"]),
         "confirmatory_best_lr": float(conf_res["best_lr"]),
         "confirmatory_per_task": per_task,

@@ -656,11 +656,13 @@ def run_discovery_benchmark(
     for bname, bprog in make_baseline_programs().items():
         d_res = native_eval_task_suite(bprog, disc_tasks)
         v_res = native_eval_task_suite(bprog, val_tasks)
-        o_res = native_eval_task_suite(bprog, base_ood_tasks)
+        frozen_lr = float(v_res["best_lr"])
+        o_res = native_eval_task_suite(bprog, base_ood_tasks, fixed_lr=frozen_lr)
         human_baselines[bname] = {
             "discovery_fitness": float(d_res["fitness"]),
             "validation_fitness": float(v_res["fitness"]),
             "sealed_ood_fitness": float(o_res["fitness"]),
+            "frozen_lr": frozen_lr,
             "nodes": bprog.total_nodes(),
         }
 
@@ -746,7 +748,8 @@ def run_discovery_benchmark(
             win_prog, bundle = seed_winners[m]
             raw = bundle["raw"]
             val_res = bundle["val"]
-            ood_res = native_eval_task_suite(win_prog, ood_tasks)
+            frozen_lr = float(val_res["best_lr"])
+            ood_res = native_eval_task_suite(win_prog, ood_tasks, fixed_lr=frozen_lr)
             eval_records[m].append(
                 {
                     "seed": seed,
@@ -755,6 +758,7 @@ def run_discovery_benchmark(
                     "discovery_fitness": float(raw["best_fitness"]),
                     "validation_fitness": float(val_res["fitness"]),
                     "sealed_ood_fitness": float(ood_res["fitness"]),
+                    "frozen_lr": frozen_lr,
                     "selected_program_nodes": win_prog.total_nodes(),
                     "selected_program_hash": win_prog.structural_hash()[:16],
                     "surrogate_screened": int(raw.get("surrogate_screened", 0)),
@@ -858,7 +862,8 @@ def run_discovery_benchmark(
             win_prog, bundle = seed_winners_b[m]
             raw = bundle["raw"]
             val_res = bundle["val"]
-            ood_res = native_eval_task_suite(win_prog, ood_tasks)
+            frozen_lr = float(val_res["best_lr"])
+            ood_res = native_eval_task_suite(win_prog, ood_tasks, fixed_lr=frozen_lr)
             elapsed = max(1e-6, float(bundle["wall_s"]))
             rec = {
                 "seed": seed,
@@ -868,6 +873,7 @@ def run_discovery_benchmark(
                 "discovery_fitness": float(raw["best_fitness"]),
                 "validation_fitness": float(val_res["fitness"]),
                 "sealed_ood_fitness": float(ood_res["fitness"]),
+                "frozen_lr": frozen_lr,
                 "surrogate_screened": int(raw.get("surrogate_screened", 0)),
             }
             if m == "AMDE_V7_Compute":
