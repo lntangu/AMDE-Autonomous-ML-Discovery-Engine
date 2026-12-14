@@ -554,6 +554,56 @@ class ObservatoryStore:
             rows = conn.execute(f"SELECT payload_json FROM datasets {where} ORDER BY stage, category, dataset_id", params).fetchall()
         return [safe_json_loads(r["payload_json"]) for r in rows]
 
+    def get_dataset(self, dataset_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT payload_json FROM datasets WHERE dataset_id = ?", (dataset_id,)).fetchone()
+        return safe_json_loads(row["payload_json"]) if row else None
+
+    def list_campaigns(self, *, include_demo: bool = True) -> list[dict[str, Any]]:
+        clause = "" if include_demo else "WHERE officiality != ?"
+        params: list[Any] = [] if include_demo else [DataOfficiality.DEMO_NON_OFFICIAL.value]
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT campaign_id, protocol_version, officiality, status, max_budget, scheduled_budget, contingency_reserve, spec_json, created_utc FROM campaigns {clause} ORDER BY created_utc DESC",
+                params,
+            ).fetchall()
+        return [
+            {
+                "campaign_id": r["campaign_id"],
+                "protocol_version": r["protocol_version"],
+                "officiality": r["officiality"],
+                "status": r["status"],
+                "max_budget": int(r["max_budget"]),
+                "scheduled_budget": int(r["scheduled_budget"]),
+                "contingency_reserve": int(r["contingency_reserve"]),
+                "spec": safe_json_loads(r["spec_json"]),
+                "created_utc": r["created_utc"],
+            }
+            for r in rows
+        ]
+
+    def get_campaign(self, campaign_id: str, *, include_demo: bool = True) -> dict[str, Any] | None:
+        clause = "WHERE campaign_id = ?" if include_demo else "WHERE campaign_id = ? AND officiality != ?"
+        params: list[Any] = [campaign_id] if include_demo else [campaign_id, DataOfficiality.DEMO_NON_OFFICIAL.value]
+        with self._connect() as conn:
+            row = conn.execute(
+                f"SELECT campaign_id, protocol_version, officiality, status, max_budget, scheduled_budget, contingency_reserve, spec_json, created_utc FROM campaigns {clause}",
+                params,
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "campaign_id": row["campaign_id"],
+            "protocol_version": row["protocol_version"],
+            "officiality": row["officiality"],
+            "status": row["status"],
+            "max_budget": int(row["max_budget"]),
+            "scheduled_budget": int(row["scheduled_budget"]),
+            "contingency_reserve": int(row["contingency_reserve"]),
+            "spec": safe_json_loads(row["spec_json"]),
+            "created_utc": row["created_utc"],
+        }
+
     def list_runs(
         self,
         *,
@@ -772,12 +822,36 @@ def seed_demo_vertical_slice(
         },
         created_utc=t0.isoformat(),
     )
-    store.upsert_competitors(reg_data["entrants"])
+    qual_map: dict[str, Any] = {}
+    qual_path = registry_path.parent / "adapter_qualification_report.json"
+    if qual_path.exists():
+        qual_doc = safe_json_loads(qual_path.read_text(encoding="utf-8"))
+        qual_map = {str(q["entrant_id"]): q for q in qual_doc.get("entrants", []) if q.get("entrant_id")}
+    enriched_entrants = []
+    for ent in reg_data["entrants"]:
+        ecopy = dict(ent)
+        q = qual_map.get(str(ecopy["entrant_id"]))
+        if q:
+            ecopy["qualification_checks"] = q.get("checks")
+            ecopy["qualified"] = q.get("qualified")
+        enriched_entrants.append(ecopy)
+    store.upsert_competitors(enriched_entrants)
+
+    staging_map: dict[str, Any] = {}
+    ds_manifest_path = campaign_yaml_path.parent / "dataset_staging_manifest.json"
+    if ds_manifest_path.exists():
+        ds_manifest = safe_json_loads(ds_manifest_path.read_text(encoding="utf-8"))
+        staging_map = {str(d["dataset_id"]): d for d in ds_manifest.get("datasets", []) if d.get("dataset_id")}
 
     all_datasets: list[dict[str, Any]] = []
     for stage_key in ("stage_a_screening", "stage_b_confirmatory"):
         for ds in camp_data["stages"][stage_key]["datasets"]:
             row = dict(ds)
+            staged = staging_map.get(str(row["dataset_id"]))
+            if staged:
+                for k in ("content_sha256", "holdout_status", "split_meta", "split_sizes", "leakage_audit", "target_column", "version", "openml_data_id"):
+                    if k in staged:
+                        row[k] = staged[k]
             row["stage"] = stage_key
             cat = str(ds["category"])
             row["split_kind"] = (

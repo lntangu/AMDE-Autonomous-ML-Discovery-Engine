@@ -13,6 +13,7 @@ from ..artifacts.hashing import safe_json_dumps
 from .budget import validate_campaign_budget_spec
 from .protocol import validate_protocol_spec
 from .registry import validate_competitor_registry
+from .runner import evaluate_campaign_preflight, run_local_smoke_campaign
 from .store import ObservatoryStore, seed_demo_vertical_slice
 
 
@@ -41,12 +42,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_chain = sub.add_parser("verify-chain", help="Verify SHA-256 Observatory event hash chain")
     p_chain.add_argument("--db", required=True, type=Path)
 
-    p_srv = sub.add_parser("serve-observatory", help="Launch read-only FastAPI + SSE Observatory server")
+    p_srv = sub.add_parser("serve-observatory", help="Launch read-only FastAPI + SSE Observatory server (official-only by default)")
     p_srv.add_argument("--db", required=True, type=Path)
     p_srv.add_argument("--static-dir", type=Path, default=Path("web/observatory"))
+    p_srv.add_argument("--repo-root", type=Path, default=Path("."))
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8052)
-    p_srv.add_argument("--official-only", action="store_true", help="Exclude DEMO_NON_OFFICIAL records from API")
+    p_srv.add_argument("--include-demo", action="store_true", help="Explicitly include DEMO_NON_OFFICIAL records for local development")
+    p_srv.add_argument("--official-only", action="store_true", help="Exclude DEMO_NON_OFFICIAL records from API (default)")
+
+    p_pre = sub.add_parser("preflight", help="Run fail-closed 10-gate GC2 campaign readiness preflight check")
+    p_pre.add_argument("--repo-root", type=Path, default=Path("."))
+    p_pre.add_argument("--mode", default="OFFICIAL_SANDBOXED", choices=["OFFICIAL_SANDBOXED", "LOCAL_SMOKE_NON_OFFICIAL"])
+
+    p_smk = sub.add_parser("run-local-smoke", help="Run DEMO — NON-OFFICIAL local smoke campaign with real telemetry")
+    p_smk.add_argument("--db", required=True, type=Path)
+    p_smk.add_argument("--evidence-root", type=Path, default=None)
+    p_smk.add_argument("--repo-root", type=Path, default=Path("."))
+    p_smk.add_argument("--entrants", nargs="+", default=["amde_v7_1_automl"])
+    p_smk.add_argument("--budget-s", type=float, default=4.0)
 
     return parser
 
@@ -98,9 +112,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .api import create_observatory_app
 
         store = ObservatoryStore(args.db)
-        app = create_observatory_app(store, static_dir=args.static_dir, include_demo=not args.official_only)
+        include_demo = bool(args.include_demo) and not bool(args.official_only)
+        app = create_observatory_app(
+            store,
+            static_dir=args.static_dir,
+            include_demo=include_demo,
+            repo_root=args.repo_root.resolve(),
+        )
         uvicorn.run(app, host=args.host, port=args.port, log_level="info")
         return 0
+
+    if args.command == "preflight":
+        rep = evaluate_campaign_preflight(args.repo_root.resolve(), mode=args.mode)
+        print(safe_json_dumps(rep))
+        ok = rep["ready_for_local_smoke"] if args.mode == "LOCAL_SMOKE_NON_OFFICIAL" else rep["ready_for_official_campaign"]
+        return 0 if ok else 2
+
+    if args.command == "run-local-smoke":
+        res = run_local_smoke_campaign(
+            repo_root=args.repo_root.resolve(),
+            db_path=args.db,
+            evidence_root=args.evidence_root,
+            entrants=args.entrants,
+            budget_s=float(args.budget_s),
+        )
+        print(safe_json_dumps(res))
+        return 0 if res.get("event_chain_valid") else 1
 
     return 1
 

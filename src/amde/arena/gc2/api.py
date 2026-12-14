@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
+import json
 import re
 from pathlib import Path
 from typing import Any, AsyncIterator
 
 try:
     from fastapi import FastAPI, HTTPException, Query, Request
-    from fastapi.responses import JSONResponse, StreamingResponse
+    from fastapi.responses import JSONResponse, Response, StreamingResponse
     from fastapi.staticfiles import StaticFiles
 except ImportError as exc:
     raise ImportError(
@@ -42,18 +45,35 @@ def _validate_id(value: str, label: str) -> str:
     return value
 
 
-def _strict_json_response(payload: Any, status_code: int = 200) -> JSONResponse:
+def _strict_json_response(payload: Any, status_code: int = 200, cache_seconds: int = 0) -> JSONResponse:
     body = scrub_secrets(sanitize_rfc8259(payload))
-    return JSONResponse(content=body, status_code=status_code)
+    cc = f"public, max-age={int(cache_seconds)}" if cache_seconds > 0 else "no-store"
+    return JSONResponse(content=body, status_code=status_code, headers={"Cache-Control": cc})
+
+
+_VALID_BOARDS: frozenset[str] = frozenset(
+    {
+        "predictive_quality",
+        "classification",
+        "regression",
+        "generalization",
+        "compute_efficiency",
+        "reliability",
+        "robustness",
+        "overall_complete_automl",
+    }
+)
 
 
 def create_observatory_app(
     store: ObservatoryStore,
     *,
     static_dir: Path | None = None,
-    include_demo: bool = True,
+    include_demo: bool = False,
+    repo_root: Path | None = None,
 ) -> FastAPI:
     """Create a strictly read-only FastAPI app exposing Observatory JSON + SSE endpoints."""
+    resolved_root = (repo_root or Path(__file__).resolve().parents[4]).resolve()
     app = FastAPI(
         title="AMDE Global Championship II Observatory API",
         version=GC2_PROTOCOL_VERSION,
@@ -85,11 +105,58 @@ def create_observatory_app(
 
     @app.get("/api/v2/overview")
     def get_overview() -> JSONResponse:
-        return _strict_json_response(store.get_overview(include_demo=include_demo))
+        return _strict_json_response(store.get_overview(include_demo=include_demo), cache_seconds=15)
+
+    @app.get("/api/v2/campaigns")
+    def get_campaigns() -> JSONResponse:
+        items = store.list_campaigns(include_demo=include_demo)
+        return _strict_json_response({"count": len(items), "campaigns": items}, cache_seconds=15)
+
+    @app.get("/api/v2/campaigns/{campaign_id}")
+    def get_campaign_detail(campaign_id: str) -> JSONResponse:
+        cid = _validate_id(campaign_id, "campaign_id")
+        rec = store.get_campaign(cid, include_demo=include_demo)
+        if rec is None:
+            raise HTTPException(status_code=404, detail=f"Campaign {cid!r} not found.")
+        return _strict_json_response(rec, cache_seconds=15)
 
     @app.get("/api/v2/leaderboards")
     def get_leaderboards() -> JSONResponse:
-        return _strict_json_response(store.compute_leaderboards_and_statistics(include_demo=include_demo))
+        return _strict_json_response(store.compute_leaderboards_and_statistics(include_demo=include_demo), cache_seconds=15)
+
+    @app.get("/api/v2/export/{board}.csv")
+    def export_leaderboard_csv(board: str) -> Response:
+        bkey = _validate_id(board, "board")
+        if bkey not in _VALID_BOARDS:
+            raise HTTPException(status_code=404, detail=f"Unknown leaderboard {bkey!r}.")
+        res = store.compute_leaderboards_and_statistics(include_demo=include_demo)
+        rows = res.get("leaderboards", {}).get(bkey, [])
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(["rank", "entrant_id", "mean_score", "ci_low", "ci_high", "completion_rate", "mean_train_time_s", "composite_status", "verdict", "officiality"])
+        for row in rows:
+            writer.writerow(
+                [
+                    row.get("rank"),
+                    row.get("entrant_id"),
+                    row.get("mean_score"),
+                    row.get("ci_low"),
+                    row.get("ci_high"),
+                    row.get("completion_rate"),
+                    row.get("mean_train_time_s"),
+                    row.get("composite_status"),
+                    res.get("verdict"),
+                    res.get("officiality"),
+                ]
+            )
+        return Response(
+            content=buf.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="gc2_{bkey}.csv"',
+                "Cache-Control": "public, max-age=15",
+            },
+        )
 
     @app.get("/api/v2/statistics")
     def get_statistics() -> JSONResponse:
@@ -135,7 +202,31 @@ def create_observatory_app(
         if category is not None:
             _validate_id(category, "category")
         items = store.list_datasets(stage=stage, category=category)
-        return _strict_json_response({"count": len(items), "datasets": items})
+        if not items:
+            m_path = resolved_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
+            if m_path.exists():
+                raw_ds = json.loads(m_path.read_text(encoding="utf-8")).get("datasets", [])
+                items = [
+                    d
+                    for d in raw_ds
+                    if (stage is None or d.get("stage") == stage) and (category is None or d.get("category") == category)
+                ]
+        return _strict_json_response({"count": len(items), "datasets": items}, cache_seconds=15)
+
+    @app.get("/api/v2/datasets/{dataset_id}")
+    def get_dataset_detail(dataset_id: str) -> JSONResponse:
+        did = _validate_id(dataset_id, "dataset_id")
+        rec = store.get_dataset(did)
+        if rec is None:
+            m_path = resolved_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
+            if m_path.exists():
+                for d in json.loads(m_path.read_text(encoding="utf-8")).get("datasets", []):
+                    if d.get("dataset_id") == did:
+                        rec = d
+                        break
+        if rec is None:
+            raise HTTPException(status_code=404, detail=f"Dataset {did!r} not found.")
+        return _strict_json_response({"dataset": rec}, cache_seconds=15)
 
     @app.get("/api/v2/runs")
     def get_runs(
@@ -247,6 +338,54 @@ def create_observatory_app(
             },
         )
 
+    @app.get("/api/v2/historical")
+    def get_historical() -> JSONResponse:
+        off_root = resolved_root / "results" / "arena" / "official"
+        runs_meta: list[dict[str, Any]] = []
+        if off_root.is_dir():
+            for d in sorted(off_root.iterdir()):
+                mp = d / "manifest.json"
+                if d.is_dir() and mp.exists():
+                    try:
+                        m = json.loads(mp.read_text(encoding="utf-8"))
+                        runs_meta.append(
+                            {
+                                "archive_id": d.name,
+                                "championship": m.get("championship"),
+                                "officiality": m.get("officiality"),
+                                "protocol_version": m.get("protocol_version"),
+                                "immutable": True,
+                            }
+                        )
+                    except Exception:
+                        runs_meta.append({"archive_id": d.name, "immutable": True})
+        return _strict_json_response(
+            {
+                "immutable_baseline_tag": "v7.1.0",
+                "immutable_baseline_commit": "6289f3021ad5c7666b2d2522c030b33641661139",
+                "historical_eras": ["Championship Arena V1", "Championship Arena V2", "Championship Arena V2.1", "AMDE V6 Campaign 2", "AMDE V7 Alpha", "AMDE V7.1.0"],
+                "official_archives": runs_meta,
+            },
+            cache_seconds=15,
+        )
+
+    @app.get("/api/v2/releases")
+    def get_releases() -> JSONResponse:
+        sums_path = resolved_root / "SHA256SUMS.txt"
+        sha_count = len([ln for ln in sums_path.read_text(encoding="utf-8").splitlines() if ln.strip()]) if sums_path.exists() else 0
+        proto_path = resolved_root / "docs" / "championship" / "global-v2" / "protocol_version_draft.json"
+        proto = json.loads(proto_path.read_text(encoding="utf-8")) if proto_path.exists() else {}
+        return _strict_json_response(
+            {
+                "protocol_version": proto.get("protocol_version", GC2_PROTOCOL_VERSION),
+                "baseline_release": {"tag": "v7.1.0", "branch": "release-amde-automl", "commit": "6289f3021ad5c7666b2d2522c030b33641661139"},
+                "sha256sums_entry_count": sha_count,
+                "open_governance": True,
+                "protocol_metadata": proto.get("statistical_thresholds", {}),
+            },
+            cache_seconds=15,
+        )
+
     @app.get("/api/v2/governance")
     def get_governance() -> JSONResponse:
         return _strict_json_response(
@@ -262,8 +401,9 @@ def create_observatory_app(
                 "budget_cap": 1367,
                 "budget_breakdown": {"stage_a": 640, "stage_b": 600, "stage_c": 80, "stage_d": 30, "contingency": 17},
                 "verdicts": ["VERIFIED_WINNER", "VERIFIED_TIE", "INCONCLUSIVE", "INCOMPLETE", "NOT_ELIGIBLE", "INVALIDATED"],
-                "demo_isolation_rule": "DEMO_NON_OFFICIAL records are visibly watermarked and strictly separated from OFFICIAL_SANDBOXED tables.",
-            }
+                "demo_isolation_rule": "DEMO_NON_OFFICIAL records are visibly watermarked and excluded from default official API queries.",
+            },
+            cache_seconds=15,
         )
 
     if static_dir is not None and static_dir.is_dir():

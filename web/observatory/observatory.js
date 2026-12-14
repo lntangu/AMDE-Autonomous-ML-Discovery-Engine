@@ -213,13 +213,22 @@
     clearNode(tbody);
     const verLabel = lb.officiality === "OFFICIAL_SANDBOXED" ? "OFFICIAL_SANDBOXED" : "DEMO — NON-OFFICIAL";
 
+    const sumEl = document.getElementById("leaderboard-summary");
+    if (sumEl) {
+      const compStatus = (rows[0] && rows[0].composite_status) ? ` · Composite: ${rows[0].composite_status}` : "";
+      sumEl.textContent = `Board: ${boardKey} · Verdict: ${lb.verdict || "UNKNOWN"}${compStatus} · Fixed pre-registered skill baselines (cohort percentile viz-only)`;
+    }
+
     rows.forEach((r) => {
       const tr = document.createElement("tr");
-      const scoreVal = typeof r.composite_score === "number" ? r.composite_score : (r.mean_score ?? 0);
+      const scoreVal = r.composite_score !== undefined ? r.composite_score : r.mean_score;
       const cRank = el("td", r.rank); cRank.dataset.value = String(r.rank);
       const cEnt = el("td", r.entrant_id); cEnt.dataset.value = r.entrant_id;
       const cMR = el("td", typeof r.mean_rank === "number" ? r.mean_rank.toFixed(3) : "—"); cMR.dataset.value = String(r.mean_rank ?? 99);
-      const cSc = el("td", Number(scoreVal).toFixed(4)); cSc.dataset.value = String(scoreVal);
+      const scoreText = typeof scoreVal === "number"
+        ? (typeof r.viz_cohort_percentile === "number" ? `${scoreVal.toFixed(4)} (p${Math.round(r.viz_cohort_percentile * 100)})` : scoreVal.toFixed(4))
+        : `— (${r.composite_status || "INCOMPLETE"})`;
+      const cSc = el("td", scoreText); cSc.dataset.value = String(typeof scoreVal === "number" ? scoreVal : -1);
       const ciText = typeof r.ci_low === "number" ? `[${r.ci_low.toFixed(3)}, ${r.ci_high.toFixed(3)}]` : "—";
       const cCi = el("td", ciText);
       const bt = r.bradley_terry_rating ?? 1500;
@@ -228,7 +237,8 @@
       const cComp = el("td", `${compPct}% (${r.failures ?? 0} fail)`); cComp.dataset.value = String(r.completion_rate ?? 0);
       const tMean = r.mean_train_time_s ?? 0;
       const cTime = el("td", Number(tMean).toFixed(2)); cTime.dataset.value = String(tMean);
-      const cVer = el("td", verLabel);
+      const labelOut = r.composite_status ? `${verLabel} · ${r.composite_status}` : verLabel;
+      const cVer = el("td", labelOut);
 
       tr.append(cRank, cEnt, cMR, cSc, cCi, cBt, cComp, cTime, cVer);
       tbody.appendChild(tr);
@@ -414,6 +424,29 @@
     });
   }
 
+  function renderGovernanceExtras() {
+    const panel = document.getElementById("historical-releases-panel");
+    if (!panel) return;
+    clearNode(panel);
+    const hist = state.historical;
+    const rel = state.releases;
+    if (!hist && !rel) {
+      panel.textContent = "Historical baseline: v7.1.0 (commit 6289f3021ad5) · Read-only snapshot mode.";
+      return;
+    }
+    const items = [];
+    if (rel) {
+      items.push(`Manifest SHA-256 entries: ${rel.sha256sums_entry_count ?? "N/A"}`);
+      if (rel.baseline_release) {
+        items.push(`Baseline: ${rel.baseline_release.tag} (${String(rel.baseline_release.commit || "").slice(0, 12)})`);
+      }
+    }
+    if (hist && Array.isArray(hist.official_archives)) {
+      items.push(`Immutable V1/V2/V2.1 archives: ${hist.official_archives.length}`);
+    }
+    panel.textContent = items.join(" · ");
+  }
+
   function renderAll() {
     renderOverview();
     renderLiveCenter();
@@ -424,6 +457,7 @@
     renderStatisticsView();
     render3DView();
     renderEvidence();
+    renderGovernanceExtras();
   }
 
   function connectSSE() {
@@ -492,7 +526,28 @@
     setupTabs();
     setupSortableTable();
 
-    document.getElementById("board-select").addEventListener("change", renderLeaderboard);
+    document.getElementById("board-select").addEventListener("change", () => {
+      const bkey = document.getElementById("board-select").value;
+      const csvLink = document.getElementById("export-csv-link");
+      if (csvLink) {
+        csvLink.href = `/api/v2/export/${encodeURIComponent(bkey)}.csv`;
+        csvLink.download = `gc2_${bkey}.csv`;
+      }
+      renderLeaderboard();
+    });
+    const exportJsonBtn = document.getElementById("export-json-btn");
+    if (exportJsonBtn) {
+      exportJsonBtn.addEventListener("click", () => {
+        const bkey = document.getElementById("board-select").value;
+        const rows = (state.leaderboards && state.leaderboards.leaderboards && state.leaderboards.leaderboards[bkey]) || [];
+        openInspector(`Leaderboard JSON: ${bkey}`, {
+          board: bkey,
+          officiality: state.leaderboards && state.leaderboards.officiality,
+          verdict: state.leaderboards && state.leaderboards.verdict,
+          standings: rows,
+        });
+      });
+    }
     document.getElementById("track-filter").addEventListener("change", renderCompetitors);
     document.getElementById("dataset-stage-filter").addEventListener("change", renderDatasets);
     document.getElementById("run-state-filter").addEventListener("change", renderRuns);
@@ -539,7 +594,7 @@
 
     const pill = document.getElementById("sse-status-pill");
     try {
-      const [ov, lb, comp, ds, runs, evs, evid] = await Promise.all([
+      const [ov, lb, comp, ds, runs, evs, evid, hist, rel] = await Promise.all([
         fetchJson("/api/v2/overview"),
         fetchJson("/api/v2/leaderboards"),
         fetchJson("/api/v2/competitors"),
@@ -547,6 +602,8 @@
         fetchJson("/api/v2/runs?limit=200"),
         fetchJson("/api/v2/events?limit=200"),
         fetchJson("/api/v2/evidence"),
+        fetchJson("/api/v2/historical").catch(() => null),
+        fetchJson("/api/v2/releases").catch(() => null),
       ]);
       state.overview = ov;
       state.leaderboards = lb;
@@ -555,6 +612,8 @@
       state.runs = runs.runs || [];
       state.events = evs.events || [];
       state.evidence = evid;
+      state.historical = hist;
+      state.releases = rel;
       state.lastSeq = state.events.reduce((m, x) => Math.max(m, x.seq || 0), 0);
       renderAll();
       connectSSE();

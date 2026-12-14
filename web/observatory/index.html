@@ -152,9 +152,12 @@
             <option value="reliability">Reliability</option>
             <option value="robustness">Robustness (Stage C)</option>
           </select>
+          <a id="export-csv-link" class="btn btn-sm" href="/api/v2/export/overall_complete_automl.csv" download="gc2_overall_complete_automl.csv">Export CSV</a>
+          <button type="button" id="export-json-btn" class="btn btn-sm">Inspect JSON</button>
         </div>
       </div>
 
+      <div id="leaderboard-summary" class="muted mb-sm" role="status" aria-live="polite"></div>
       <div id="leaderboard-status" class="visually-hidden" role="status" aria-live="polite"></div>
       <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="leaderboard-caption">
         <table id="leaderboard-table">
@@ -391,14 +394,16 @@
           <div id="evidence-bundles-list" class="mt-md"></div>
         </article>
         <article class="card">
-          <h2>Methodology &amp; Open Governance</h2>
+          <h2>Methodology, Releases &amp; Open Governance</h2>
           <ul class="gov-list">
-            <li><strong>Protocol:</strong> Global Championship II (<code>2.0.0</code>), superseding V2.1 for wide-dataset campaigns while preserving all V1/V2/V2.1 historical artifacts.</li>
+            <li><strong>Protocol:</strong> Global Championship II (<code>2.0.0</code>), superseding V2.1 for wide-dataset campaigns while preserving all V1/V2/V2.1/V7.1 historical artifacts.</li>
             <li><strong>Hard Budget Cap:</strong> 1,367 total executions (640 Stage A + 600 Stage B + 80 Stage C + 30 Stage D + 17 contingency reserve).</li>
-            <li><strong>Composite Weights:</strong> 0.45 Predictive Quality + 0.20 Generalization + 0.15 Reliability + 0.10 Robustness + 0.10 Compute Efficiency.</li>
-            <li><strong>Statistical Guardrails:</strong> Dataset-clustered bootstrap, paired sign-flip + Holm-Bonferroni correction, ROPE minimum delta 0.01, failure penalty floor.</li>
-            <li><strong>Security &amp; Isolation:</strong> Read-only API, strict CSP, untrusted competitor code isolated from tokens/network/writeable datasets.</li>
+            <li><strong>Fixed-Baseline Skill Scoring:</strong> Primary inference uses cohort-independent skill relative to chance/prevalence/constant-probability/train-mean baselines; cohort-relative percentiles are visualization-only.</li>
+            <li><strong>Composite Policy:</strong> Fixed weights (0.45 Predictive Quality + 0.20 Generalization + 0.15 Reliability + 0.10 Robustness + 0.10 Compute Efficiency) with zero silent component substitution and two-part completion accounting.</li>
+            <li><strong>Statistical Guardrails:</strong> Dataset-clustered bootstrap, paired sign-flip + Holm-Bonferroni correction, ROPE minimum delta 0.01, explicit inconclusive/incomplete/tie verdicts.</li>
+            <li><strong>Security &amp; Isolation:</strong> Read-only API (official-only default), strict CSP, per-entrant containers isolated from tokens/network/writeable datasets.</li>
           </ul>
+          <div id="historical-releases-panel" class="mt-md muted"></div>
         </article>
       </div>
     </section>

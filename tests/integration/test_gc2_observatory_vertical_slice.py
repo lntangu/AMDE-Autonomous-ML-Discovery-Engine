@@ -37,6 +37,27 @@ def _seed_tmp_app(tmp_path: Path):
     return store, app, ev_root
 
 
+def test_observatory_default_official_only_excludes_demo_records(tmp_path: Path) -> None:
+    db = tmp_path / "obs_official_default.db"
+    ev_root = tmp_path / "evidence"
+    seed_demo_vertical_slice(
+        db_path=db,
+        evidence_root=ev_root,
+        registry_path=GC2_DOCS / "competitor_registry_draft.json",
+        campaign_yaml_path=GC2_DOCS / "benchmark_campaign_1367.yaml",
+        event_schema_path=GC2_DOCS / "observatory_event_schema.json",
+    )
+    store = ObservatoryStore(db)
+    # Default include_demo=False must exclude all DEMO_NON_OFFICIAL records
+    app_official = create_observatory_app(store, static_dir=OBS_WEB, repo_root=ROOT)
+    client = TestClient(app_official)
+    assert client.get("/api/v2/runs").json()["total"] == 0
+    assert client.get("/api/v2/events").json()["count"] == 0
+    assert client.get("/api/v2/campaigns").json()["count"] == 0
+    ov = client.get("/api/v2/overview").json()
+    assert ov["completed_jobs"] == 0
+
+
 def test_observatory_api_readonly_sse_security_and_concurrency(tmp_path: Path) -> None:
     _, app, ev_root = _seed_tmp_app(tmp_path)
     client = TestClient(app)
@@ -96,7 +117,38 @@ def test_observatory_api_readonly_sse_security_and_concurrency(tmp_path: Path) -
         assert "id: 4" in body2 and "id: 5" in body2
         assert "id: 1\n" not in body2
 
-    # 7. Concurrent read clients
+    # 7. New read-only campaign, dataset detail, historical, releases, and CSV export endpoints
+    camps = client.get("/api/v2/campaigns")
+    assert camps.status_code == 200
+    assert camps.json()["count"] >= 1
+    assert "max-age=" in camps.headers["cache-control"]
+    cid = camps.json()["campaigns"][0]["campaign_id"]
+    assert client.get(f"/api/v2/campaigns/{cid}").status_code == 200
+
+    ds_list = client.get("/api/v2/datasets").json()
+    assert ds_list["count"] > 0
+    did0 = ds_list["datasets"][0]["dataset_id"]
+    ds_det = client.get(f"/api/v2/datasets/{did0}")
+    assert ds_det.status_code == 200
+    assert ds_det.json()["dataset"]["dataset_id"] == did0
+
+    hist = client.get("/api/v2/historical")
+    assert hist.status_code == 200
+    assert hist.json()["immutable_baseline_tag"] == "v7.1.0"
+    assert len(hist.json()["official_archives"]) >= 1
+
+    rel = client.get("/api/v2/releases")
+    assert rel.status_code == 200
+    assert rel.json()["protocol_version"] == "2.0.0"
+    assert rel.json()["sha256sums_entry_count"] >= 1000
+
+    csv_resp = client.get("/api/v2/export/predictive_quality.csv")
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.headers["content-type"]
+    assert "rank,entrant_id,mean_score" in csv_resp.text
+    assert client.get("/api/v2/export/not_a_board.csv").status_code == 404
+
+    # 8. Concurrent read clients
     endpoints = ["/api/v2/overview", "/api/v2/leaderboards", "/api/v2/competitors", "/api/v2/datasets", "/api/v2/runs", "/api/v2/health"]
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(lambda ep: client.get(ep).status_code, endpoints * 3))
