@@ -1,9 +1,10 @@
-"""Export verified real AMDE v6.0.0 quickstart and Pareto demo data to web/data/demo_runs.json.
+"""Export verified real AMDE V7.1 Stable quickstart and Pareto demo data to web/data/demo_runs.json.
 
 This module executes the authentic local `examples/quickstart.py` workflow
-(AMDEClassifier on Breast Cancer Wisconsin + SE_QDM_Engine bounded symbolic
-discovery) and validates every non-dominated Pareto entry so placeholder
-``unknown`` / zero entries can never be published to the web portal.
+(AMDEClassifier on Breast Cancer Wisconsin, AMDERegressor on Diabetes, and
+SE_QDM_Engine bounded symbolic discovery) and validates every non-dominated
+Pareto entry so placeholder ``unknown`` / zero entries can never be published
+to the web portal.
 """
 
 from __future__ import annotations
@@ -21,12 +22,12 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from sklearn.datasets import load_breast_cancer  # noqa: E402
-from sklearn.metrics import accuracy_score, f1_score, roc_auc_score  # noqa: E402
+from sklearn.datasets import load_breast_cancer, load_diabetes  # noqa: E402
+from sklearn.metrics import accuracy_score, f1_score, mean_absolute_error, mean_squared_error, r2_score, roc_auc_score  # noqa: E402
 from sklearn.model_selection import train_test_split  # noqa: E402
 
 import amde  # noqa: E402
-from amde import AMDEClassifier, EventLedger, HardwareProfile  # noqa: E402
+from amde import AMDEClassifier, AMDERegressor, EventLedger, HardwareProfile  # noqa: E402
 from amde.v6 import SE_QDM_Engine, build_discovery_tasks  # noqa: E402
 
 
@@ -129,6 +130,16 @@ def validate_pareto_frontier_preview(entries: Sequence[dict[str, Any]]) -> None:
             )
 
 
+def _finite_round(value: Any, digits: int, default: float | None = None) -> float | None:
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(num):
+        return default
+    return round(num, digits)
+
+
 def _format_trials_preview(trial_history: Sequence[dict[str, Any]], limit: int = 12) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for row in (trial_history or ())[:limit]:
@@ -137,9 +148,9 @@ def _format_trials_preview(trial_history: Sequence[dict[str, Any]], limit: int =
                 "trial_id": int(row.get("trial_id", len(rows) + 1)),
                 "family": str(row.get("model_family") or "unknown"),
                 "strategy": str(row.get("strategy") or "unknown"),
-                "val_score": round(float(row.get("val_score", 0.0)), 4),
-                "inf_latency_ms": round(float(row.get("inf_latency_ms", 0.0)), 3),
-                "memory_mb": round(float(row.get("memory_mb", 0.0)), 2),
+                "val_score": _finite_round(row.get("val_score", 0.0), 4),
+                "inf_latency_ms": _finite_round(row.get("inf_latency_ms", 0.0), 3, default=0.0),
+                "memory_mb": _finite_round(row.get("memory_mb", 0.0), 2, default=0.0),
                 "status": str(row.get("status") or "completed"),
                 "candidate_hash": str(row.get("candidate_hash") or "")[:12],
             }
@@ -220,6 +231,72 @@ def build_demo_runs_payload(time_budget: int = 10, seed: int = 42, v6_seed: int 
             "pareto_frontier_preview": pareto_preview,
         }
 
+        Xr, yr = load_diabetes(return_X_y=True)
+        Xr_train, Xr_test, yr_train, yr_test = train_test_split(
+            Xr, yr, test_size=0.25, random_state=seed
+        )
+        reg_ledger_path = Path(tmp_dir) / "amde_regressor_quickstart_ledger.sqlite3"
+        reg = AMDERegressor(
+            time_budget=time_budget,
+            random_state=seed,
+            use_stacking=True,
+            ledger_path=reg_ledger_path,
+            verbose=0,
+        )
+        reg.fit(Xr_train, yr_train)
+        reg_preds = reg.predict(Xr_test)
+        reg_r2 = round(float(r2_score(yr_test, reg_preds)), 4)
+        reg_mae = round(float(mean_absolute_error(yr_test, reg_preds)), 4)
+        reg_rmse = round(float(mean_squared_error(yr_test, reg_preds) ** 0.5), 4)
+
+        with EventLedger(reg_ledger_path) as reg_ledger:
+            reg_chain_ok, reg_chain_msg = reg_ledger.verify_chain()
+            reg_ledger_sha = reg.ledger_sha256_ or reg_ledger.compute_ledger_sha256()
+
+        reg_bl = dict(reg.budget_ledger_ or {})
+        reg_pareto = extract_pareto_frontier_preview(reg.pareto_frontier_)
+        validate_pareto_frontier_preview(reg_pareto)
+        reg_trials = _format_trials_preview(reg.search_history_)
+
+        regression_run = {
+            "dataset": "sklearn.datasets.load_diabetes",
+            "train_samples": int(len(Xr_train)),
+            "test_samples": int(len(Xr_test)),
+            "n_features": int(Xr.shape[1]),
+            "config": {
+                "time_budget_s": int(time_budget),
+                "random_state": int(seed),
+                "use_stacking": True,
+                "metric": str(getattr(reg, "metric", "r2")),
+            },
+            "metrics": {
+                "test_r2": reg_r2,
+                "test_mae": reg_mae,
+                "test_rmse": reg_rmse,
+                "best_val_score": round(float(reg.best_val_score_), 4),
+                "stacking_active": bool(reg.is_stacking_active_),
+                "stacking_models_count": int(reg.stacking_models_count_),
+                "pareto_size": int(len(reg_pareto)),
+            },
+            "runtime": {
+                "cpu_physical_cores": int(hw.cpu_physical_cores),
+                "cpu_logical_cores": int(hw.cpu_logical_cores),
+                "total_wallclock_duration_s": round(float(reg_bl.get("total_wallclock_duration_s", 0.0)), 4),
+                "phases": {
+                    str(k): round(float(v), 4)
+                    for k, v in (reg_bl.get("phases") or {}).items()
+                },
+                "evaluations_completed": int(reg_bl.get("evaluations_completed", len(reg_trials))),
+            },
+            "provenance": {
+                "ledger_verified": bool(reg_chain_ok),
+                "ledger_message": str(reg_chain_msg),
+                "ledger_sha256": str(reg_ledger_sha),
+            },
+            "trials_preview": reg_trials,
+            "pareto_frontier_preview": reg_pareto,
+        }
+
     v6_tasks = build_discovery_tasks()[:2]
     v6_res = SE_QDM_Engine(method_label="quickstart_demo").run(
         v6_tasks, budget=v6_budget, seed=v6_seed
@@ -244,6 +321,7 @@ def build_demo_runs_payload(time_budget: int = 10, seed: int = 42, v6_seed: int 
         "execution_disclosure": "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON",
         "reproduce_command": "python examples/quickstart.py",
         "tabular_quickstart_run": tabular_run,
+        "tabular_regression_quickstart_run": regression_run,
         "symbolic_discovery_run": symbolic_run,
     }
 
@@ -255,7 +333,8 @@ def export_demo_runs(out_path: Path | None = None) -> Path:
     payload = build_demo_runs_payload()
     validate_pareto_frontier_preview(payload["tabular_quickstart_run"]["pareto_frontier_preview"])
     text = json.dumps(payload, indent=2, allow_nan=False) + "\n"
-    target.write_text(text, encoding="utf-8")
+    with target.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()[:12]
     pareto_n = len(payload["tabular_quickstart_run"]["pareto_frontier_preview"])
     print(f"Exported {target} ({target.stat().st_size} bytes, pareto={pareto_n}, sha256={digest})")

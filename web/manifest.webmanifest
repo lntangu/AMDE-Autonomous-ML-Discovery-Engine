@@ -1,7 +1,7 @@
 {
-  "name": "AMDE v6.0.0",
-  "short_name": "AMDE v6",
-  "description": "Autonomous ML & Method Discovery Engine v6.0.0 explorer, installation guide, and Championship Arena.",
+  "name": "AMDE V7.1 Stable (7.1.0)",
+  "short_name": "AMDE 7.1",
+  "description": "AMDE V7.1 Stable (7.1.0) tabular AutoML (classification & regression), SHA-256 EventLedger, confirmatory OOD discovery explorer, and preserved Championship Arena archive.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

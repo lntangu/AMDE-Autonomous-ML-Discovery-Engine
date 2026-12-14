@@ -626,23 +626,34 @@
       }
     });
 
-  // Demo track tabs & saved AMDEClassifier quickstart run renderer
+  // Demo track tabs & saved AMDEClassifier / AMDERegressor quickstart run renderer
   const tabTabular = document.getElementById("demo-tab-tabular");
+  const tabRegression = document.getElementById("demo-tab-regression");
   const tabSymbolic = document.getElementById("demo-tab-symbolic");
   const panelTabular = document.getElementById("demo-panel-tabular");
+  const panelRegression = document.getElementById("demo-panel-regression");
   const panelSymbolic = document.getElementById("demo-panel-symbolic");
 
   function activateDemoTab(mode) {
     const isTab = mode === "tabular";
+    const isReg = mode === "regression";
+    const isSym = mode === "symbolic";
     if (tabTabular) tabTabular.setAttribute("aria-selected", isTab ? "true" : "false");
-    if (tabSymbolic) tabSymbolic.setAttribute("aria-selected", isTab ? "false" : "true");
+    if (tabRegression) tabRegression.setAttribute("aria-selected", isReg ? "true" : "false");
+    if (tabSymbolic) tabSymbolic.setAttribute("aria-selected", isSym ? "true" : "false");
     if (panelTabular) panelTabular.hidden = !isTab;
-    if (panelSymbolic) panelSymbolic.hidden = isTab;
+    if (panelRegression) panelRegression.hidden = !isReg;
+    if (panelSymbolic) panelSymbolic.hidden = !isSym;
   }
 
   if (tabTabular) {
     tabTabular.addEventListener("click", function () {
       activateDemoTab("tabular");
+    });
+  }
+  if (tabRegression) {
+    tabRegression.addEventListener("click", function () {
+      activateDemoTab("regression");
     });
   }
   if (tabSymbolic) {
@@ -651,39 +662,11 @@
     });
   }
 
-  function renderDemoRuns(demo) {
-    const tRun = demo.tabular_quickstart_run || {};
-    const cfg = tRun.config || {};
-    const m = tRun.metrics || {};
-    const rt = tRun.runtime || {};
-    const prov = tRun.provenance || {};
-
-    const dsStatus = document.getElementById("demo-tabular-status");
-    if (dsStatus) {
-      dsStatus.textContent =
-        "Loaded precomputed local quickstart run (" +
-        (demo.execution_disclosure || "STATIC_PRECOMPUTED") +
-        ") · Reproduce via: " +
-        (demo.reproduce_command || "python examples/quickstart.py");
-    }
-
-    const setEl = function (id, txt) {
-      const el = document.getElementById(id);
-      if (el) el.textContent = String(txt);
-    };
-    setEl("demo-tab-dataset", (tRun.train_samples || 0) + "+" + (tRun.test_samples || 0) + " rows");
-    setEl("demo-tab-config", "breast_cancer (" + (tRun.n_features || 30) + " feats) · budget=" + (cfg.time_budget_s || 10) + "s");
-    setEl("demo-tab-acc", Number(m.test_accuracy || 0).toFixed(4) + " / " + Number(m.test_roc_auc || 0).toFixed(4));
-    setEl("demo-tab-f1", "F1=" + Number(m.test_f1 || 0).toFixed(4) + " · Val=" + Number(m.best_val_score || 0).toFixed(4));
-    setEl("demo-tab-wall", Number(rt.total_wallclock_duration_s || 0).toFixed(2) + "s wall");
-    setEl("demo-tab-stack", "Stacking=" + (m.stacking_active ? "active" : "single") + " (" + (m.stacking_models_count || 1) + ") · evals=" + (rt.evaluations_completed || 0));
-    setEl("demo-tab-ledger-status", prov.ledger_verified ? "VERIFIED" : "UNVERIFIED");
-    setEl("demo-tab-ledger-hash", String(prov.ledger_sha256 || "").slice(0, 14) + "... (" + (prov.ledger_message || "") + ")");
-
-    const trialsBody = document.getElementById("demo-trials-tbody");
+  function renderDemoTrialsAndPareto(runObj, trialsBodyId, paretoBodyId) {
+    const trialsBody = document.getElementById(trialsBodyId);
     if (trialsBody) {
       trialsBody.replaceChildren();
-      const rows = tRun.trials_preview || [];
+      const rows = runObj.trials_preview || [];
       if (!rows.length) {
         const tr = document.createElement("tr");
         const td = document.createElement("td");
@@ -694,12 +677,15 @@
         trialsBody.appendChild(tr);
       } else {
         rows.forEach(function (r) {
+          const valStr = r.val_score === null || r.val_score === undefined || !Number.isFinite(Number(r.val_score))
+            ? "—"
+            : Number(r.val_score).toFixed(4);
           trialsBody.appendChild(
             makeRow([
               r.trial_id,
               r.family,
               r.strategy,
-              Number(r.val_score || 0).toFixed(4),
+              valStr,
               Number(r.inf_latency_ms || 0).toFixed(2),
               r.candidate_hash || ""
             ])
@@ -708,10 +694,10 @@
       }
     }
 
-    const paretoBody = document.getElementById("demo-pareto-tbody");
+    const paretoBody = document.getElementById(paretoBodyId);
     if (paretoBody) {
       paretoBody.replaceChildren();
-      const rawPareto = Array.isArray(tRun.pareto_frontier_preview) ? tRun.pareto_frontier_preview : [];
+      const rawPareto = Array.isArray(runObj.pareto_frontier_preview) ? runObj.pareto_frontier_preview : [];
       const pRows = rawPareto.filter(function (p) {
         if (!p || typeof p !== "object") return false;
         const fam = String(p.family || "").trim().toLowerCase();
@@ -745,6 +731,128 @@
     }
   }
 
+  function renderDemoRuns(demo) {
+    const tRun = demo.tabular_quickstart_run || {};
+    const cfg = tRun.config || {};
+    const m = tRun.metrics || {};
+    const rt = tRun.runtime || {};
+    const prov = tRun.provenance || {};
+
+    const dsStatus = document.getElementById("demo-tabular-status");
+    if (dsStatus) {
+      dsStatus.textContent =
+        "Loaded precomputed local quickstart run (AMDE v" +
+        (demo.version || "7.1.0") + " · " +
+        (demo.execution_disclosure || "STATIC_PRECOMPUTED") +
+        ") · Reproduce via: " +
+        (demo.reproduce_command || "python examples/quickstart.py");
+    }
+
+    const setEl = function (id, txt) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(txt);
+    };
+    setEl("demo-tab-dataset", (tRun.train_samples || 0) + "+" + (tRun.test_samples || 0) + " rows");
+    setEl("demo-tab-config", "breast_cancer (" + (tRun.n_features || 30) + " feats) · budget=" + (cfg.time_budget_s || 10) + "s");
+    setEl("demo-tab-acc", Number(m.test_accuracy || 0).toFixed(4) + " / " + Number(m.test_roc_auc || 0).toFixed(4));
+    setEl("demo-tab-f1", "F1=" + Number(m.test_f1 || 0).toFixed(4) + " · Val=" + Number(m.best_val_score || 0).toFixed(4));
+    setEl("demo-tab-wall", Number(rt.total_wallclock_duration_s || 0).toFixed(2) + "s wall");
+    setEl("demo-tab-stack", "Stacking=" + (m.stacking_active ? "active" : "single") + " (" + (m.stacking_models_count || 1) + ") · evals=" + (rt.evaluations_completed || 0));
+    setEl("demo-tab-ledger-status", prov.ledger_verified ? "VERIFIED" : "UNVERIFIED");
+    setEl("demo-tab-ledger-hash", String(prov.ledger_sha256 || "").slice(0, 14) + "... (" + (prov.ledger_message || "") + ")");
+    renderDemoTrialsAndPareto(tRun, "demo-trials-tbody", "demo-pareto-tbody");
+
+    const rRun = demo.tabular_regression_quickstart_run || {};
+    const rCfg = rRun.config || {};
+    const rM = rRun.metrics || {};
+    const rRt = rRun.runtime || {};
+    const rProv = rRun.provenance || {};
+    const regStatus = document.getElementById("demo-reg-status");
+    if (regStatus) {
+      regStatus.textContent =
+        "Loaded precomputed AMDERegressor Diabetes run (AMDE v" +
+        (demo.version || "7.1.0") + " · " +
+        (demo.execution_disclosure || "STATIC_PRECOMPUTED") + ").";
+    }
+    setEl("demo-reg-dataset", (rRun.train_samples || 0) + "+" + (rRun.test_samples || 0) + " rows");
+    setEl("demo-reg-config", "diabetes (" + (rRun.n_features || 10) + " feats) · budget=" + (rCfg.time_budget_s || 10) + "s");
+    setEl("demo-reg-r2", "R2=" + Number(rM.test_r2 || 0).toFixed(4));
+    setEl("demo-reg-mae", "MAE=" + Number(rM.test_mae || 0).toFixed(2) + " · RMSE=" + Number(rM.test_rmse || 0).toFixed(2));
+    setEl("demo-reg-wall", Number(rRt.total_wallclock_duration_s || 0).toFixed(2) + "s wall");
+    setEl("demo-reg-stack", "Stacking=" + (rM.stacking_active ? "active" : "single") + " (" + (rM.stacking_models_count || 1) + ") · evals=" + (rRt.evaluations_completed || 0));
+    setEl("demo-reg-ledger-status", rProv.ledger_verified ? "VERIFIED" : "UNVERIFIED");
+    setEl("demo-reg-ledger-hash", String(rProv.ledger_sha256 || "").slice(0, 14) + "... (" + (rProv.ledger_message || "") + ")");
+    renderDemoTrialsAndPareto(rRun, "demo-reg-trials-tbody", "demo-reg-pareto-tbody");
+  }
+
+  function renderV71Confirmatory(v71) {
+    const statusEl = document.getElementById("v7-1-status");
+    const prov = v71.source_provenance || {};
+    if (statusEl) {
+      statusEl.textContent =
+        "Loaded AMDE V" + (v71.version || "7.1.0") +
+        " · Protocol: " + (v71.ood_lr_protocol || "validation_frozen_fixed_lr_all_methods_and_baselines") +
+        " · cuda_used=" + String(Boolean(v71.cuda_used)) +
+        " · native_rust=" + String(Boolean(v71.native_rust_available)) +
+        " · source SHA-256: " + String(prov.source_sha256 || "").slice(0, 12) + "...";
+    }
+
+    const protoABody = document.getElementById("v7-1-protocol-a-tbody");
+    if (protoABody) {
+      protoABody.replaceChildren();
+      const rows = (v71.protocol_a_eval_budget && v71.protocol_a_eval_budget.methods) || [];
+      rows.forEach(function (m) {
+        const p = m.paired_vs_v7_omega_ood;
+        const pStr = m.method === "V7_Omega"
+          ? "Reference"
+          : (p ? ("p_holm=" + Number(p.p_holm).toFixed(3) + " (" + p.verdict + ")") : "—");
+        protoABody.appendChild(
+          makeRow([
+            m.method,
+            Number(m.mean_discovery || 0).toFixed(4),
+            Number(m.mean_validation || 0).toFixed(4),
+            Number(m.mean_confirmatory_ood || 0).toFixed(4),
+            Number(m.mean_evals_per_sec || 0).toFixed(1),
+            pStr
+          ])
+        );
+      });
+    }
+
+    const hbBody = document.getElementById("v7-1-baselines-tbody");
+    if (hbBody) {
+      hbBody.replaceChildren();
+      (v71.human_baselines || []).forEach(function (b) {
+        hbBody.appendChild(
+          makeRow([
+            b.name,
+            String(b.frozen_lr),
+            Number(b.validation_fitness || 0).toFixed(4),
+            Number(b.confirmatory_ood_fitness || 0).toFixed(4),
+            String(b.nodes || 0)
+          ])
+        );
+      });
+    }
+
+    const protoBBody = document.getElementById("v7-1-protocol-b-tbody");
+    if (protoBBody) {
+      protoBBody.replaceChildren();
+      const bRows = (v71.protocol_b_compute_budget && v71.protocol_b_compute_budget.methods) || [];
+      bRows.forEach(function (m) {
+        protoBBody.appendChild(
+          makeRow([
+            m.method,
+            Number(m.mean_evals || 0).toFixed(1),
+            Number(m.mean_evals_per_sec || 0).toFixed(1),
+            Number(m.mean_validation || 0).toFixed(4),
+            Number(m.mean_confirmatory_ood || 0).toFixed(4)
+          ])
+        );
+      });
+    }
+  }
+
   fetch("./data/demo_runs.json")
     .then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -755,6 +863,19 @@
       const dsStatus = document.getElementById("demo-tabular-status");
       if (dsStatus) {
         dsStatus.textContent = "Failed to load saved demo runs JSON (" + err.message + ").";
+      }
+    });
+
+  fetch("./data/v7_1_confirmatory.json")
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(renderV71Confirmatory)
+    .catch(function (err) {
+      const v71Status = document.getElementById("v7-1-status");
+      if (v71Status) {
+        v71Status.textContent = "Failed to load V7.1 confirmatory OOD JSON (" + err.message + ").";
       }
     });
 })();

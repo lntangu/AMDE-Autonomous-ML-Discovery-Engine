@@ -1,4 +1,4 @@
-"""Verify the static AMDE v6.0.0 PWA bundle over local HTTP."""
+"""Verify the static AMDE V7.1 Stable (7.1.0) PWA bundle over local HTTP."""
 
 from __future__ import annotations
 
@@ -52,6 +52,7 @@ def main() -> int:
                 "/data/arena_display.json",
                 "/data/arena_leaderboard.json",
                 "/data/demo_runs.json",
+                "/data/v7_1_confirmatory.json",
             ]
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             fetched: dict[str, bytes] = {}
@@ -86,6 +87,10 @@ def main() -> int:
                 fetched["/data/demo_runs.json"].decode("utf-8"),
                 parse_constant=_reject_nonfinite_json,
             )
+            v71_data = json.loads(
+                fetched["/data/v7_1_confirmatory.json"].decode("utf-8"),
+                parse_constant=_reject_nonfinite_json,
+            )
 
             # Verify PNG and SVG signatures
             assert fetched["/icons/icon-192.png"][:8] == b"\x89PNG\r\n\x1a\n"
@@ -93,20 +98,33 @@ def main() -> int:
             assert fetched["/assets/og-card.png"][:8] == b"\x89PNG\r\n\x1a\n"
             assert "<svg" in fetched["/assets/architecture.svg"].decode("utf-8")
             assert demo_data["execution_disclosure"] == "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON"
-            assert demo_data["version"] == "6.0.0", f"Unexpected demo_runs version: {demo_data['version']}"
-            pareto_preview = demo_data["tabular_quickstart_run"]["pareto_frontier_preview"]
-            assert isinstance(pareto_preview, list) and len(pareto_preview) >= 1, "Expected valid non-empty Pareto preview"
-            for idx, p in enumerate(pareto_preview):
-                fam = str(p.get("family") or "").strip().lower()
-                assert fam and fam not in {"unknown", "none", "null"}, f"Placeholder Pareto family at {idx}: {p}"
-                assert float(p["latency_ms"]) > 0.0 and float(p["memory_mb"]) > 0.0, f"Invalid zero Pareto row at {idx}: {p}"
+            assert demo_data["version"] == "7.1.0", f"Unexpected demo_runs version: {demo_data['version']}"
+            assert v71_data["schema"] == "amde-v7-1-confirmatory-display-v1"
+            assert v71_data["version"] == "7.1.0", f"Unexpected v7_1_confirmatory version: {v71_data['version']}"
+            assert v71_data["cuda_used"] is False
+            assert len(v71_data["human_baselines"]) == 9
+            src_v71 = ROOT / "reports" / "v7" / "omega_confirmatory_v2_frozen_lr.json"
+            assert v71_data["source_provenance"]["source_sha256"] == hashlib.sha256(
+                src_v71.read_bytes().replace(b"\r\n", b"\n")
+            ).hexdigest()
+            for section_key in ("tabular_quickstart_run", "tabular_regression_quickstart_run"):
+                pareto_preview = demo_data[section_key]["pareto_frontier_preview"]
+                assert isinstance(pareto_preview, list) and len(pareto_preview) >= 1, f"Expected valid Pareto preview for {section_key}"
+                for idx, p in enumerate(pareto_preview):
+                    fam = str(p.get("family") or "").strip().lower()
+                    assert fam and fam not in {"unknown", "none", "null"}, f"Placeholder Pareto family at {idx}: {p}"
+                    assert float(p["latency_ms"]) > 0.0 and float(p["memory_mb"]) > 0.0, f"Invalid zero Pareto row at {idx}: {p}"
 
             # Verify compact browser Arena display dataset and zero 8.7 MiB precache bloat
             assert len(fetched["/data/arena_display.json"]) < 150_000, "arena_display.json exceeded 150 KB compact cap"
             expected_lb_sha = hashlib.sha256(fetched["/data/arena_leaderboard.json"]).hexdigest()
             assert arena_display["source_provenance"]["arena_leaderboard_sha256"] == expected_lb_sha
             assert "./data/arena_display.json" in sw_txt and "arena_leaderboard.json" not in sw_txt
+            assert "./data/v7_1_confirmatory.json" in sw_txt
+            assert "amde-v7-1-" in sw_txt, "Service worker cache name must be bumped for V7.1"
             assert 'fetch("./data/arena_display.json")' in js_txt and 'fetch("./data/arena_leaderboard.json")' not in js_txt
+            assert 'fetch("./data/v7_1_confirmatory.json")' in js_txt
+            assert "amde-automl==7.1.0" in html and "amde-automl==6.0.0" not in html
 
             # Verify manifest fields
             assert manifest["display"] == "standalone"
@@ -125,6 +143,7 @@ def main() -> int:
             required_ids = [
                 'id="landing"',
                 'id="overview"',
+                'id="v7-1-confirmatory"',
                 'id="dashboard"',
                 'id="experiments"',
                 'id="arena"',

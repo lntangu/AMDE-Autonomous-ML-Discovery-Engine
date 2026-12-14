@@ -1,15 +1,15 @@
-# AMDE User Guide
+# AMDE User Guide (V7.1 Stable · `7.1.0`)
 
-This guide covers all three user-facing interfaces in `amde-automl`:
-1. **Tabular AutoML (`AMDEClassifier` & `AMDE4Engine`)**
-2. **Symbolic Optimizer Discovery (`amde.v6` & `amde-v6`)**
+This guide covers all user-facing interfaces in `amde-automl==7.1.0` (and optional `amde-v7-native==7.1.0`):
+1. **Tabular AutoML Classification & Regression (`AMDEClassifier`, `AMDERegressor` & V6-compatible `AMDE4Engine`)**
+2. **Symbolic Optimizer Discovery (`amde.v7`/`amde-v7` & V6-compatible `amde.v6`/`amde-v6`)**
 3. **Championship Arena Benchmarking (`amde-arena`)**
 
 ---
 
-## 1. Tabular AutoML Classifier (`AMDEClassifier`)
+## 1. Tabular AutoML Classification & Regression (`AMDEClassifier` & `AMDERegressor`)
 
-`AMDEClassifier` follows the scikit-learn `BaseEstimator` and `ClassifierMixin` contract for binary and multiclass tabular classification.
+`AMDEClassifier` follows the scikit-learn `BaseEstimator` and `ClassifierMixin` contract for binary and multiclass tabular classification, while `AMDERegressor` follows `BaseEstimator` and `RegressorMixin` for continuous tabular regression.
 
 ```python
 from sklearn.datasets import load_wine
@@ -38,8 +38,24 @@ with EventLedger("wine_run.sqlite3") as ledger:
     print("Ledger chain:", ok, status)
 ```
 
-### Important Boundary
-- `AMDEClassifier` currently supports **classification only** (`binary` and `multiclass`). Regression targets are rejected with a clear error rather than silently mis-scored.
+### Regression Workflow (`AMDERegressor`) & Important Boundaries
+
+- **Continuous Regression (`AMDERegressor`):** Supports dense NumPy arrays and pandas DataFrames (including numeric/categorical/boolean columns, missing values, and `RidgeCV` meta-learning when `use_stacking=True`):
+
+```python
+from sklearn.datasets import load_diabetes
+from sklearn.model_selection import train_test_split
+from amde import AMDERegressor
+
+X, y = load_diabetes(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+reg = AMDERegressor(time_budget=15, random_state=42, ledger_path="diabetes_run.sqlite3")
+reg.fit(X_train, y_train)
+print("R2 score:", reg.score(X_test, y_test), "| Pareto size:", len(reg.pareto_frontier_))
+```
+
+- **Task Separation:** `AMDEClassifier` explicitly rejects continuous regression targets with a validation error rather than silently mis-scoring; use `AMDERegressor` for regression targets. Historical Arena V2 evaluated the V5 classification-only adapter (`amde_v5_classifier`).
 
 ---
 
@@ -122,3 +138,19 @@ amde-arena run automl --suite smoke --out results/arena/smoke_local
 ```
 
 > **Officiality Distinction:** Local runs outside a hardened offline container are labeled `SMOKE_NON_OFFICIAL` or `LOCAL_DEVELOPMENT`, never `OFFICIAL_SANDBOXED`.
+
+---
+
+## 5. V7.1 Native Diagnostics & Confirmatory OOD Discovery (`amde.v7` & `amde-v7`)
+
+`amde.v7` adds CUDA-free CPU-first native execution (when `amde-v7-native==7.1.0` is installed alongside `amde-automl==7.1.0`) and validation-frozen OOD discovery evaluation (`fixed_lr` frozen from validation before confirmatory OOD tasks):
+
+```bash
+amde-v7 --version
+amde-v7 info --json
+amde-v7 devices --json
+amde-v7 dispatch --dim 64 --steps 80 --json
+amde-v7 discover --protocol eval_budget --eval-budget 6 --seed 11 --json
+```
+
+If `native_rust` is `false` in `amde-v7 info --json`, `amde-automl` falls back cleanly to pure Python. Device listing in `amde-v7 devices --json` is discovery metadata only and does not claim verified GPU workload execution.

@@ -1,19 +1,25 @@
-name: Validate and Mirror Free Web Beta
+name: Verify AMDE V7.1 Static Web PWA
 
 on:
   push:
     branches:
       - release-amde-automl
-      - research/amde-v6-public-beta
+      - release/amde-v7-1-publication-polish
     paths:
       - 'web/**'
       - 'scripts/v6/export_web_data.py'
+      - 'scripts/v6/export_demo_runs.py'
       - 'scripts/v6/verify_web_pwa.py'
+      - 'scripts/release/verify_v7_1_public_surface.py'
+      - 'reports/v7/omega_confirmatory_v2_frozen_lr.json'
   pull_request:
     paths:
       - 'web/**'
       - 'scripts/v6/export_web_data.py'
+      - 'scripts/v6/export_demo_runs.py'
       - 'scripts/v6/verify_web_pwa.py'
+      - 'scripts/release/verify_v7_1_public_surface.py'
+      - 'reports/v7/omega_confirmatory_v2_frozen_lr.json'
   workflow_dispatch:
 
 permissions:
@@ -30,12 +36,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Verify exported data matches Campaign 2 artifacts and serve PWA locally
+      - name: Verify V7.1 public surface, exported data provenance, and serve PWA locally
         run: |
+          python scripts/release/verify_v7_1_public_surface.py
           python scripts/v6/verify_web_pwa.py
       - name: Upload verified static bundle artifact
         uses: actions/upload-artifact@v4
         with:
-          name: amde-v6-web-beta-bundle
+          name: amde-v7-1-web-pwa-bundle
           path: web/
           retention-days: 7

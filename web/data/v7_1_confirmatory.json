@@ -1,0 +1,330 @@
+{
+  "schema": "amde-v7-1-confirmatory-display-v1",
+  "version": "7.1.0",
+  "ood_lr_protocol": "validation_frozen_fixed_lr_all_methods_and_baselines",
+  "supersedes": "reports/v7/omega_confirmatory_v1.json",
+  "supersession_note": "Supersedes reports/v7/omega_confirmatory_v1.json where human baselines re-tuned LR on C1..C8; all V7/V6/search methods and all 9 human baselines evaluate C1..C8 strictly at their validation-frozen learning rates.",
+  "timestamp_utc": "2026-12-14T05:47:38Z",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.7",
+  "native_rust_available": true,
+  "cuda_used": false,
+  "confirmatory_suite_sha256": "1c937f30a31fcd907d3067503df40a9a21b7bb0f134f9bee13a890ba3c4eccff",
+  "confirmatory_task_ids": [
+    "C1_smoothed_l1_lasso",
+    "C2_highdim_l2_logreg",
+    "C3_poisson_glm_count",
+    "C4_iris_mlp_3class",
+    "C5_linnerud_multioutput_mlp",
+    "C6_aniso_zakharov",
+    "C7_shifted_styblinski_tang",
+    "C8_noisy_lowrank_completion"
+  ],
+  "guard_opened_once": true,
+  "omega_config_note": "omega_default activates Track 7.1 (VoI), 7.3 (ADV_* co-evolution), 7.4 (typed composition); Track 7.2 LSH kept opt-in after validation ablation.",
+  "source_provenance": {
+    "source_artifact": "reports/v7/omega_confirmatory_v2_frozen_lr.json",
+    "source_sha256": "614f974c0ed70d14c4307471fd2f8e844e5884f86041c47f3e6d29e4d353d657",
+    "source_bytes": 84258
+  },
+  "human_baselines": [
+    {
+      "name": "adam",
+      "frozen_lr": 0.1,
+      "val_best_lr": 0.1,
+      "confirmatory_best_lr": 0.1,
+      "discovery_fitness": 0.647545,
+      "validation_fitness": 0.58919,
+      "confirmatory_ood_fitness": 0.721323,
+      "nodes": 27
+    },
+    {
+      "name": "adamw",
+      "frozen_lr": 0.1,
+      "val_best_lr": 0.1,
+      "confirmatory_best_lr": 0.1,
+      "discovery_fitness": 0.649947,
+      "validation_fitness": 0.590552,
+      "confirmatory_ood_fitness": 0.720924,
+      "nodes": 31
+    },
+    {
+      "name": "adagrad",
+      "frozen_lr": 0.1,
+      "val_best_lr": 0.1,
+      "confirmatory_best_lr": 0.1,
+      "discovery_fitness": 0.438231,
+      "validation_fitness": 0.288207,
+      "confirmatory_ood_fitness": 0.699253,
+      "nodes": 9
+    },
+    {
+      "name": "rmsprop",
+      "frozen_lr": 0.1,
+      "val_best_lr": 0.1,
+      "confirmatory_best_lr": 0.1,
+      "discovery_fitness": 0.731085,
+      "validation_fitness": 0.700966,
+      "confirmatory_ood_fitness": 0.68254,
+      "nodes": 10
+    },
+    {
+      "name": "lion",
+      "frozen_lr": 0.1,
+      "val_best_lr": 0.1,
+      "confirmatory_best_lr": 0.1,
+      "discovery_fitness": 0.504036,
+      "validation_fitness": 0.400291,
+      "confirmatory_ood_fitness": 0.681315,
+      "nodes": 10
+    },
+    {
+      "name": "sign_sgd",
+      "frozen_lr": 0.1,
+      "val_best_lr": 0.1,
+      "confirmatory_best_lr": 0.1,
+      "discovery_fitness": 0.591616,
+      "validation_fitness": 0.590922,
+      "confirmatory_ood_fitness": 0.626402,
+      "nodes": 4
+    },
+    {
+      "name": "sgd",
+      "frozen_lr": 0.1,
+      "val_best_lr": 0.1,
+      "confirmatory_best_lr": 0.1,
+      "discovery_fitness": 0.243409,
+      "validation_fitness": 0.30205,
+      "confirmatory_ood_fitness": 0.548703,
+      "nodes": 3
+    },
+    {
+      "name": "momentum",
+      "frozen_lr": 0.01,
+      "val_best_lr": 0.01,
+      "confirmatory_best_lr": 0.01,
+      "discovery_fitness": 0.536471,
+      "validation_fitness": 0.59282,
+      "confirmatory_ood_fitness": 0.546301,
+      "nodes": 7
+    },
+    {
+      "name": "nesterov",
+      "frozen_lr": 0.003,
+      "val_best_lr": 0.003,
+      "confirmatory_best_lr": 0.003,
+      "discovery_fitness": 0.359397,
+      "validation_fitness": 0.53316,
+      "confirmatory_ood_fitness": 0.407196,
+      "nodes": 11
+    }
+  ],
+  "protocol_a_eval_budget": {
+    "eval_budget": 60,
+    "validation_top_k": 3,
+    "seeds": [
+      11,
+      23,
+      37,
+      53,
+      71
+    ],
+    "methods": [
+      {
+        "method": "Optuna_TPE_Parametric",
+        "mean_evals": 60.0,
+        "mean_elapsed_s": 0.7174,
+        "mean_evals_per_sec": 84.572,
+        "mean_discovery": 0.73096,
+        "mean_validation": 0.658582,
+        "mean_confirmatory_ood": 0.700826,
+        "std_confirmatory_ood": 0.00961,
+        "median_confirmatory_ood": 0.699665,
+        "mean_selected_nodes": 24.2,
+        "paired_vs_v7_omega_ood": {
+          "mean_diff": -0.087538,
+          "ci95_diff": [
+            -0.137995,
+            -0.02827
+          ],
+          "p_holm": 0.625,
+          "wins": 1,
+          "losses": 4,
+          "ties": 0,
+          "verdict": "INCONCLUSIVE_NO_SIGNIFICANT_DIFF"
+        }
+      },
+      {
+        "method": "V7_Baseline_ff4c195",
+        "mean_evals": 60.0,
+        "mean_elapsed_s": 0.9704,
+        "mean_evals_per_sec": 62.046,
+        "mean_discovery": 0.630845,
+        "mean_validation": 0.616382,
+        "mean_confirmatory_ood": 0.647722,
+        "std_confirmatory_ood": 0.071005,
+        "median_confirmatory_ood": 0.650879,
+        "mean_selected_nodes": 26.6,
+        "paired_vs_v7_omega_ood": {
+          "mean_diff": -0.034434,
+          "ci95_diff": [
+            -0.12025,
+            0.037896
+          ],
+          "p_holm": 1.0,
+          "wins": 2,
+          "losses": 3,
+          "ties": 0,
+          "verdict": "INCONCLUSIVE_NO_SIGNIFICANT_DIFF"
+        }
+      },
+      {
+        "method": "RegEvo_LionStyle",
+        "mean_evals": 60.0,
+        "mean_elapsed_s": 15.4988,
+        "mean_evals_per_sec": 3.883,
+        "mean_discovery": 0.614424,
+        "mean_validation": 0.55781,
+        "mean_confirmatory_ood": 0.61922,
+        "std_confirmatory_ood": 0.070183,
+        "median_confirmatory_ood": 0.637404,
+        "mean_selected_nodes": 27.2,
+        "paired_vs_v7_omega_ood": {
+          "mean_diff": -0.005931,
+          "ci95_diff": [
+            -0.105833,
+            0.093971
+          ],
+          "p_holm": 1.0,
+          "wins": 2,
+          "losses": 3,
+          "ties": 0,
+          "verdict": "INCONCLUSIVE_NO_SIGNIFICANT_DIFF"
+        }
+      },
+      {
+        "method": "V7_Omega",
+        "mean_evals": 60.0,
+        "mean_elapsed_s": 0.9517,
+        "mean_evals_per_sec": 63.082,
+        "mean_discovery": 0.605828,
+        "mean_validation": 0.601719,
+        "mean_confirmatory_ood": 0.613289,
+        "std_confirmatory_ood": 0.06793,
+        "median_confirmatory_ood": 0.616803,
+        "mean_selected_nodes": 14.2,
+        "paired_vs_v7_omega_ood": null
+      },
+      {
+        "method": "Random",
+        "mean_evals": 60.0,
+        "mean_elapsed_s": 12.3022,
+        "mean_evals_per_sec": 4.887,
+        "mean_discovery": 0.594163,
+        "mean_validation": 0.570982,
+        "mean_confirmatory_ood": 0.600861,
+        "std_confirmatory_ood": 0.036318,
+        "median_confirmatory_ood": 0.626402,
+        "mean_selected_nodes": 14.0,
+        "paired_vs_v7_omega_ood": {
+          "mean_diff": 0.012427,
+          "ci95_diff": [
+            -0.052798,
+            0.073127
+          ],
+          "p_holm": 1.0,
+          "wins": 3,
+          "losses": 2,
+          "ties": 0,
+          "verdict": "INCONCLUSIVE_NO_SIGNIFICANT_DIFF"
+        }
+      },
+      {
+        "method": "AMDE_V6_Full",
+        "mean_evals": 60.0,
+        "mean_elapsed_s": 12.6465,
+        "mean_evals_per_sec": 4.862,
+        "mean_discovery": 0.5988,
+        "mean_validation": 0.576022,
+        "mean_confirmatory_ood": 0.579633,
+        "std_confirmatory_ood": 0.119601,
+        "median_confirmatory_ood": 0.622138,
+        "mean_selected_nodes": 17.4,
+        "paired_vs_v7_omega_ood": {
+          "mean_diff": 0.033655,
+          "ci95_diff": [
+            -0.057769,
+            0.144948
+          ],
+          "p_holm": 1.0,
+          "wins": 3,
+          "losses": 2,
+          "ties": 0,
+          "verdict": "INCONCLUSIVE_NO_SIGNIFICANT_DIFF"
+        }
+      }
+    ]
+  },
+  "protocol_b_compute_budget": {
+    "time_budget_s": 2.0,
+    "seeds": [
+      11,
+      23,
+      37,
+      53,
+      71
+    ],
+    "methods": [
+      {
+        "method": "Optuna_TPE_Parametric",
+        "mean_evals": 162.0,
+        "mean_elapsed_s": 2.0088,
+        "mean_evals_per_sec": 80.644,
+        "mean_discovery": 0.735968,
+        "mean_validation": 0.660947,
+        "mean_confirmatory_ood": 0.70145,
+        "std_confirmatory_ood": 0.010822
+      },
+      {
+        "method": "V7_Omega_Compute",
+        "mean_evals": 493.0,
+        "mean_elapsed_s": 2.0076,
+        "mean_evals_per_sec": 245.556,
+        "mean_discovery": 0.711274,
+        "mean_validation": 0.64931,
+        "mean_confirmatory_ood": 0.690861,
+        "std_confirmatory_ood": 0.037107
+      },
+      {
+        "method": "V7_Baseline_Compute",
+        "mean_evals": 517.0,
+        "mean_elapsed_s": 2.0099,
+        "mean_evals_per_sec": 257.235,
+        "mean_discovery": 0.699519,
+        "mean_validation": 0.647745,
+        "mean_confirmatory_ood": 0.687521,
+        "std_confirmatory_ood": 0.013146
+      },
+      {
+        "method": "AMDE_V6_Full",
+        "mean_evals": 11.2,
+        "mean_elapsed_s": 2.0701,
+        "mean_evals_per_sec": 5.406,
+        "mean_discovery": 0.562056,
+        "mean_validation": 0.507108,
+        "mean_confirmatory_ood": 0.61314,
+        "std_confirmatory_ood": 0.076669
+      },
+      {
+        "method": "Random",
+        "mean_evals": 10.2,
+        "mean_elapsed_s": 2.0722,
+        "mean_evals_per_sec": 4.92,
+        "mean_discovery": 0.518618,
+        "mean_validation": 0.480147,
+        "mean_confirmatory_ood": 0.566384,
+        "std_confirmatory_ood": 0.086623
+      }
+    ]
+  }
+}

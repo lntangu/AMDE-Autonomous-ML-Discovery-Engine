@@ -1,6 +1,6 @@
 {
   "schema": "amde-web-demo-runs-v1",
-  "version": "6.0.0",
+  "version": "7.1.0",
   "execution_disclosure": "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON",
   "reproduce_command": "python examples/quickstart.py",
   "tabular_quickstart_run": {
@@ -15,42 +15,42 @@
       "metric": "balanced_accuracy"
     },
     "metrics": {
-      "test_accuracy": 0.972,
-      "test_f1": 0.978,
-      "test_roc_auc": 0.9956,
-      "best_val_score": 0.9688,
+      "test_accuracy": 0.965,
+      "test_f1": 0.9724,
+      "test_roc_auc": 0.9954,
+      "best_val_score": 0.9531,
       "stacking_active": true,
-      "stacking_models_count": 5,
-      "pareto_size": 5
+      "stacking_models_count": 3,
+      "pareto_size": 1
     },
     "runtime": {
-      "cpu_physical_cores": 3,
-      "cpu_logical_cores": 6,
-      "total_wallclock_duration_s": 7.1648,
+      "cpu_physical_cores": 6,
+      "cpu_logical_cores": 12,
+      "total_wallclock_duration_s": 6.7906,
       "phases": {
-        "initialization": 0.0003,
-        "data_preparation": 0.1478,
-        "preprocessing": 0.0031,
-        "hyperparameter_search": 4.7301,
-        "ensemble_stacking": 2.2825,
+        "initialization": 0.0008,
+        "data_preparation": 0.162,
+        "preprocessing": 0.0033,
+        "hyperparameter_search": 4.7511,
+        "ensemble_stacking": 1.8665,
         "model_fitting": 0.0,
-        "finalization": 0.001
+        "finalization": 0.0069
       },
-      "evaluations_completed": 9
+      "evaluations_completed": 3
     },
     "provenance": {
       "ledger_verified": true,
       "ledger_message": "VALID_2_EVENTS",
-      "ledger_sha256": "5126330912cb0baed14f4cf9e3e11e0585da12c9c4a0aead5db7826f6ed1bfc2"
+      "ledger_sha256": "3b456cd4555a83c8ae00dae3046922816640b37d996b36b0323040ebb7e4ced9"
     },
     "trials_preview": [
       {
         "trial_id": 1,
         "family": "xgboost",
         "strategy": "random_search",
-        "val_score": 0.9439,
-        "inf_latency_ms": 2.168,
-        "memory_mb": 305.14,
+        "val_score": 0.9531,
+        "inf_latency_ms": 2.461,
+        "memory_mb": 269.63,
         "status": "completed",
         "candidate_hash": "80a2e046cf13"
       },
@@ -59,8 +59,8 @@
         "family": "xgboost",
         "strategy": "evolutionary_elitist",
         "val_score": 0.9439,
-        "inf_latency_ms": 2.494,
-        "memory_mb": 492.39,
+        "inf_latency_ms": 2.537,
+        "memory_mb": 738.32,
         "status": "completed",
         "candidate_hash": "369f4fd0335d"
       },
@@ -68,108 +68,332 @@
         "trial_id": 3,
         "family": "xgboost",
         "strategy": "local_refinement",
-        "val_score": 0.9346,
-        "inf_latency_ms": 1.731,
-        "memory_mb": 492.41,
+        "val_score": 0.9531,
+        "inf_latency_ms": 2.528,
+        "memory_mb": 741.29,
         "status": "completed",
         "candidate_hash": "7428c0150d05"
-      },
-      {
-        "trial_id": 4,
-        "family": "lgbm",
-        "strategy": "bayesian_tpe",
-        "val_score": 0.5,
-        "inf_latency_ms": 2.33,
-        "memory_mb": 504.11,
-        "status": "completed",
-        "candidate_hash": "939025631c40"
-      },
-      {
-        "trial_id": 5,
-        "family": "xgboost",
-        "strategy": "local_refinement",
-        "val_score": 0.9439,
-        "inf_latency_ms": 1.299,
-        "memory_mb": 504.18,
-        "status": "completed",
-        "candidate_hash": "38f5d5ce1186"
-      },
-      {
-        "trial_id": 6,
-        "family": "lgbm",
-        "strategy": "evolutionary_elitist",
-        "val_score": 0.5,
-        "inf_latency_ms": 2.194,
-        "memory_mb": 504.2,
-        "status": "completed",
-        "candidate_hash": "d8d15b7f34e7"
-      },
-      {
-        "trial_id": 7,
-        "family": "xgboost",
-        "strategy": "evolutionary_elitist",
-        "val_score": 0.9688,
-        "inf_latency_ms": 2.571,
-        "memory_mb": 504.2,
-        "status": "completed",
-        "candidate_hash": "daabdbb34617"
-      },
-      {
-        "trial_id": 8,
-        "family": "xgboost",
-        "strategy": "local_refinement",
-        "val_score": 0.9688,
-        "inf_latency_ms": 2.402,
-        "memory_mb": 504.22,
-        "status": "completed",
-        "candidate_hash": "7e77bd0df3a2"
-      },
-      {
-        "trial_id": 9,
-        "family": "lgbm",
-        "strategy": "random_search",
-        "val_score": 0.9688,
-        "inf_latency_ms": 4.562,
-        "memory_mb": 504.5,
-        "status": "completed",
-        "candidate_hash": "018e505985eb"
       }
     ],
     "pareto_frontier_preview": [
       {
         "family": "xgboost",
-        "val_score": 0.9439,
-        "latency_ms": 2.168,
-        "memory_mb": 305.14,
+        "val_score": 0.9531,
+        "latency_ms": 2.461,
+        "memory_mb": 269.63,
         "candidate_hash": "80a2e046cf13"
+      }
+    ]
+  },
+  "tabular_regression_quickstart_run": {
+    "dataset": "sklearn.datasets.load_diabetes",
+    "train_samples": 331,
+    "test_samples": 111,
+    "n_features": 10,
+    "config": {
+      "time_budget_s": 10,
+      "random_state": 42,
+      "use_stacking": true,
+      "metric": "r2"
+    },
+    "metrics": {
+      "test_r2": 0.4845,
+      "test_mae": 41.9231,
+      "test_rmse": 53.3898,
+      "best_val_score": 0.468,
+      "stacking_active": true,
+      "stacking_models_count": 5,
+      "pareto_size": 21
+    },
+    "runtime": {
+      "cpu_physical_cores": 6,
+      "cpu_logical_cores": 12,
+      "total_wallclock_duration_s": 7.9646,
+      "phases": {
+        "initialization": 0.0001,
+        "data_preparation": 0.002,
+        "preprocessing": 0.0036,
+        "hyperparameter_search": 4.7855,
+        "ensemble_stacking": 3.1677,
+        "model_fitting": 0.0,
+        "finalization": 0.0057
+      },
+      "evaluations_completed": 80
+    },
+    "provenance": {
+      "ledger_verified": true,
+      "ledger_message": "VALID_2_EVENTS",
+      "ledger_sha256": "1e563d195edaf4264bfd621357112cd6f948a35154e1c49e28cbefbf1052c513"
+    },
+    "trials_preview": [
+      {
+        "trial_id": 1,
+        "family": "xgboost",
+        "strategy": "random_search",
+        "val_score": 0.3735,
+        "inf_latency_ms": 2.963,
+        "memory_mb": 745.84,
+        "status": "completed",
+        "candidate_hash": "34d653f4ecb4"
+      },
+      {
+        "trial_id": 2,
+        "family": "xgboost",
+        "strategy": "evolutionary_elitist",
+        "val_score": 0.3574,
+        "inf_latency_ms": 3.06,
+        "memory_mb": 745.85,
+        "status": "completed",
+        "candidate_hash": "096e221e189e"
+      },
+      {
+        "trial_id": 3,
+        "family": "xgboost",
+        "strategy": "local_refinement",
+        "val_score": 0.3517,
+        "inf_latency_ms": 2.893,
+        "memory_mb": 745.86,
+        "status": "completed",
+        "candidate_hash": "2d6fca432054"
+      },
+      {
+        "trial_id": 4,
+        "family": "lgbm",
+        "strategy": "bayesian_tpe",
+        "val_score": null,
+        "inf_latency_ms": 0.0,
+        "memory_mb": 0.0,
+        "status": "failed",
+        "candidate_hash": "b01d43e9cb7e"
+      },
+      {
+        "trial_id": 5,
+        "family": "xgboost",
+        "strategy": "local_refinement",
+        "val_score": 0.3755,
+        "inf_latency_ms": 3.275,
+        "memory_mb": 745.89,
+        "status": "completed",
+        "candidate_hash": "ea7abf9ffdea"
+      },
+      {
+        "trial_id": 6,
+        "family": "xgboost",
+        "strategy": "evolutionary_elitist",
+        "val_score": 0.3574,
+        "inf_latency_ms": 3.067,
+        "memory_mb": 746.49,
+        "status": "completed",
+        "candidate_hash": "f2ea4ab95ae2"
+      },
+      {
+        "trial_id": 7,
+        "family": "kernel_svc",
+        "strategy": "bayesian_tpe",
+        "val_score": 0.0417,
+        "inf_latency_ms": 3.313,
+        "memory_mb": 746.43,
+        "status": "completed",
+        "candidate_hash": "dc2a24e76a1a"
+      },
+      {
+        "trial_id": 8,
+        "family": "lgbm",
+        "strategy": "bayesian_tpe",
+        "val_score": null,
+        "inf_latency_ms": 0.0,
+        "memory_mb": 0.0,
+        "status": "failed",
+        "candidate_hash": "c64fbfb6b456"
+      },
+      {
+        "trial_id": 9,
+        "family": "catboost",
+        "strategy": "random_search",
+        "val_score": 0.4481,
+        "inf_latency_ms": 3.042,
+        "memory_mb": 762.16,
+        "status": "completed",
+        "candidate_hash": "ff527cbfc17d"
+      },
+      {
+        "trial_id": 10,
+        "family": "xgboost",
+        "strategy": "random_search",
+        "val_score": 0.3304,
+        "inf_latency_ms": 3.649,
+        "memory_mb": 771.84,
+        "status": "completed",
+        "candidate_hash": "632b60bd83e7"
+      },
+      {
+        "trial_id": 11,
+        "family": "kernel_svc",
+        "strategy": "random_search",
+        "val_score": -0.0757,
+        "inf_latency_ms": 1.049,
+        "memory_mb": 771.69,
+        "status": "completed",
+        "candidate_hash": "c2d70cedf330"
+      },
+      {
+        "trial_id": 12,
+        "family": "xgboost",
+        "strategy": "evolutionary_elitist",
+        "val_score": 0.326,
+        "inf_latency_ms": 3.804,
+        "memory_mb": 772.18,
+        "status": "completed",
+        "candidate_hash": "7b1081a4ef70"
+      }
+    ],
+    "pareto_frontier_preview": [
+      {
+        "family": "xgboost",
+        "val_score": 0.3735,
+        "latency_ms": 2.963,
+        "memory_mb": 745.84,
+        "candidate_hash": "34d653f4ecb4"
       },
       {
         "family": "xgboost",
-        "val_score": 0.9346,
-        "latency_ms": 1.731,
-        "memory_mb": 492.41,
-        "candidate_hash": "7428c0150d05"
+        "val_score": 0.3517,
+        "latency_ms": 2.893,
+        "memory_mb": 745.86,
+        "candidate_hash": "2d6fca432054"
       },
       {
         "family": "xgboost",
-        "val_score": 0.9439,
-        "latency_ms": 1.299,
-        "memory_mb": 504.18,
-        "candidate_hash": "38f5d5ce1186"
+        "val_score": 0.3755,
+        "latency_ms": 3.275,
+        "memory_mb": 745.89,
+        "candidate_hash": "ea7abf9ffdea"
       },
       {
-        "family": "xgboost",
-        "val_score": 0.9688,
-        "latency_ms": 2.571,
-        "memory_mb": 504.2,
-        "candidate_hash": "daabdbb34617"
+        "family": "catboost",
+        "val_score": 0.4481,
+        "latency_ms": 3.042,
+        "memory_mb": 762.16,
+        "candidate_hash": "ff527cbfc17d"
       },
       {
-        "family": "xgboost",
-        "val_score": 0.9688,
-        "latency_ms": 2.402,
-        "memory_mb": 504.22,
-        "candidate_hash": "7e77bd0df3a2"
+        "family": "kernel_svc",
+        "val_score": -0.0757,
+        "latency_ms": 1.049,
+        "memory_mb": 771.69,
+        "candidate_hash": "c2d70cedf330"
+      },
+      {
+        "family": "catboost",
+        "val_score": 0.4481,
+        "latency_ms": 2.762,
+        "memory_mb": 772.07,
+        "candidate_hash": "3367555859eb"
+      },
+      {
+        "family": "mlp",
+        "val_score": 0.4137,
+        "latency_ms": 0.896,
+        "memory_mb": 774.45,
+        "candidate_hash": "078f24e3db9a"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4658,
+        "latency_ms": 0.325,
+        "memory_mb": 774.74,
+        "candidate_hash": "7a3a8dcf5216"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4666,
+        "latency_ms": 0.401,
+        "memory_mb": 774.74,
+        "candidate_hash": "3f82562208d2"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4506,
+        "latency_ms": 0.306,
+        "memory_mb": 774.77,
+        "candidate_hash": "5052388953be"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4666,
+        "latency_ms": 0.308,
+        "memory_mb": 775.64,
+        "candidate_hash": "1378f429381d"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4655,
+        "latency_ms": 0.3,
+        "memory_mb": 775.64,
+        "candidate_hash": "7043825138a9"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.427,
+        "latency_ms": 0.299,
+        "memory_mb": 775.82,
+        "candidate_hash": "e4220ad4011b"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.0763,
+        "latency_ms": 0.298,
+        "memory_mb": 775.82,
+        "candidate_hash": "7945ad29ba3b"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.468,
+        "latency_ms": 0.384,
+        "memory_mb": 775.82,
+        "candidate_hash": "0cd435f11be9"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.468,
+        "latency_ms": 0.304,
+        "memory_mb": 775.83,
+        "candidate_hash": "d1e4fa1eda7e"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4679,
+        "latency_ms": 0.303,
+        "memory_mb": 775.83,
+        "candidate_hash": "08a44a031393"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4668,
+        "latency_ms": 0.3,
+        "memory_mb": 775.83,
+        "candidate_hash": "699565c85b92"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.468,
+        "latency_ms": 0.301,
+        "memory_mb": 775.91,
+        "candidate_hash": "1a468abb7547"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4677,
+        "latency_ms": 0.298,
+        "memory_mb": 775.91,
+        "candidate_hash": "0aa6d2ecb7e5"
+      },
+      {
+        "family": "linear",
+        "val_score": 0.4496,
+        "latency_ms": 0.293,
+        "memory_mb": 775.91,
+        "candidate_hash": "6d582070d5bd"
       }
     ]
   },
@@ -180,7 +404,7 @@
     "evals_consumed": 12,
     "best_fitness": 0.809011,
     "best_lr": 0.1,
-    "wall_time_s": 0.792,
+    "wall_time_s": 0.903,
     "algir_sha256": "765386d9f44b038b9cf9310f702792d5a1dbdafe91bbf48c6ee7097c7161c9b0",
     "program_pretty": "m_t     = add(max_abs(prev_g), sub(lr, prev_x))\nv_t     = 0\ndelta_t = clip_sym(div_pos(g, max(m, mean_abs(m))), log1p_abs(mean_dot(prev_g, x)))",
     "cli_command": "amde-v6 demo --budget 12 --seed 11 --json"

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "release/amde-v7-1-stable"
+      - "release/amde-v7-1-publication-polish"
     tags:
       - "v7.1.0"
 
@@ -49,12 +50,20 @@ jobs:
           if env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF_TYPE"] == "tag":
               assert env["GITHUB_REF"] == "refs/tags/v7.1.0"
           elif env["GITHUB_EVENT_NAME"] == "push":
-              assert env["GITHUB_REF"] == "refs/heads/release/amde-v7-1-stable"
+              assert env["GITHUB_REF"] in {
+                  "refs/heads/release/amde-v7-1-stable",
+                  "refs/heads/release/amde-v7-1-publication-polish",
+              }, env["GITHUB_REF"]
           print("V7_RELEASE_VERSION_VERIFIED", expected)
           PY
 
       - name: Verify source manifest integrity
         run: python scripts/verify_manifest.py
+
+      - name: Verify V7.1 public release surface and static web PWA
+        run: |
+          python scripts/release/verify_v7_1_public_surface.py
+          python scripts/v6/verify_web_pwa.py
 
       - name: Test release candidate provenance policy
         run: node --test .github/scripts/release-candidate-gate.test.cjs
@@ -65,7 +74,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const {
-              FEATURE_BRANCH,
+              FEATURE_BRANCHES,
               RELEASE_BRANCH,
               RELEASE_TAG,
               REQUIRED_WORKFLOWS,
@@ -108,20 +117,22 @@ jobs:
             );
 
             let evidence;
-            if (context.eventName === "push" && context.ref === `refs/heads/${FEATURE_BRANCH}`) {
-              const { data: branch } = await github.rest.git.getRef({ owner, repo, ref: `heads/${FEATURE_BRANCH}` });
+            const featureBranch = FEATURE_BRANCHES.find((b) => context.ref === `refs/heads/${b}`);
+            if (context.eventName === "push" && featureBranch) {
+              const { data: branch } = await github.rest.git.getRef({ owner, repo, ref: `heads/${featureBranch}` });
               evidence = {
                 eventName: context.eventName,
                 ref: context.ref,
                 sha,
                 featureBranchTip: branch.object.sha,
-                workflowRuns: await runsFor(sha, FEATURE_BRANCH),
+                workflowRuns: await runsFor(sha, featureBranch),
               };
             } else if (context.eventName === "push" && context.ref === `refs/tags/${RELEASE_TAG}`) {
               const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: sha });
-              const pull = pulls.find((p) => p.base.ref === RELEASE_BRANCH && p.head.ref === FEATURE_BRANCH && Boolean(p.merged_at));
+              const pull = pulls.find((p) => p.base.ref === RELEASE_BRANCH && FEATURE_BRANCHES.includes(p.head.ref) && Boolean(p.merged_at) && p.merge_commit_sha === sha)
+                || pulls.find((p) => p.base.ref === RELEASE_BRANCH && FEATURE_BRANCHES.includes(p.head.ref) && Boolean(p.merged_at));
               const merged = Boolean(pull && pull.state === "closed" && pull.merged_at);
-              if (!merged) throw new Error(`A merged PR from ${FEATURE_BRANCH} into ${RELEASE_BRANCH} for ${sha} is required before ${RELEASE_TAG} can pass candidate validation.`);
+              if (!merged) throw new Error(`A merged PR from ${FEATURE_BRANCHES.join(" or ")} into ${RELEASE_BRANCH} for ${sha} is required before ${RELEASE_TAG} can pass candidate validation.`);
               const { data: mergeCommit } = await github.rest.git.getCommit({ owner, repo, commit_sha: sha });
               const { data: releaseBranch } = await github.rest.git.getRef({ owner, repo, ref: `heads/${RELEASE_BRANCH}` });
               const comparison = await github.rest.repos.compareCommits({
@@ -144,7 +155,7 @@ jobs:
                 },
                 mergeCommitParents: mergeCommit.parents.map((parent) => parent.sha),
                 releaseBranchReachable: ["ahead", "identical"].includes(comparison.data.status),
-                featureWorkflowRuns: await runsFor(pull.head.sha, FEATURE_BRANCH),
+                featureWorkflowRuns: await runsFor(pull.head.sha, pull.head.ref),
                 releaseWorkflowRuns: await runsFor(sha, RELEASE_BRANCH),
               };
             } else {

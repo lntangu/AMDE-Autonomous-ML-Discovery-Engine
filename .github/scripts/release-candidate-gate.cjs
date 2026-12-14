@@ -1,6 +1,10 @@
 "use strict";
 
 const FEATURE_BRANCH = "release/amde-v7-1-stable";
+const FEATURE_BRANCHES = [
+  "release/amde-v7-1-stable",
+  "release/amde-v7-1-publication-polish",
+];
 const RELEASE_BRANCH = "release-amde-automl";
 const RELEASE_TAG = "v7.1.0";
 const REQUIRED_WORKFLOWS = ["ci.yml", "v7-rust-acr.yml"];
@@ -34,12 +38,14 @@ function validateCandidate(evidence) {
     fail(`Unsupported release event ${eventName}; only exact branch or release-tag pushes are accepted.`);
   }
 
-  if (ref === `refs/heads/${FEATURE_BRANCH}`) {
-    if (evidence.featureBranchTip !== sha) {
-      fail(`Feature candidate ${sha} is not the current ${FEATURE_BRANCH} tip.`);
+  for (const featureBranch of FEATURE_BRANCHES) {
+    if (ref === `refs/heads/${featureBranch}`) {
+      if (evidence.featureBranchTip !== sha) {
+        fail(`Feature candidate ${sha} is not the current ${featureBranch} tip.`);
+      }
+      requirePassingRuns(evidence.workflowRuns, sha, featureBranch, "feature candidate");
+      return { kind: "feature-branch", candidateSha: sha, releaseSha: null };
     }
-    requirePassingRuns(evidence.workflowRuns, sha, FEATURE_BRANCH, "feature candidate");
-    return { kind: "feature-branch", candidateSha: sha, releaseSha: null };
   }
 
   if (ref === `refs/tags/${RELEASE_TAG}`) {
@@ -47,7 +53,7 @@ function validateCandidate(evidence) {
     if (!pr || !Number.isInteger(pr.number) || pr.number <= 0 || pr.merged !== true) {
       fail("Merged release PR is not confirmed.");
     }
-    if (pr.headRef !== FEATURE_BRANCH || pr.baseRef !== RELEASE_BRANCH) {
+    if (!FEATURE_BRANCHES.includes(pr.headRef) || pr.baseRef !== RELEASE_BRANCH) {
       fail("Release PR source or target branch does not match the approved release branches.");
     }
     if (!pr.headSha || !/^[0-9a-f]{40}$/.test(pr.headSha)) {
@@ -63,16 +69,17 @@ function validateCandidate(evidence) {
       fail(`Tag target ${sha} is not verified reachable from ${RELEASE_BRANCH}.`);
     }
 
-    requirePassingRuns(evidence.featureWorkflowRuns, pr.headSha, FEATURE_BRANCH, "merged feature candidate");
+    requirePassingRuns(evidence.featureWorkflowRuns, pr.headSha, pr.headRef, "merged feature candidate");
     requirePassingRuns(evidence.releaseWorkflowRuns, sha, RELEASE_BRANCH, "release merge commit");
     return { kind: "release-tag", candidateSha: pr.headSha, releaseSha: sha };
   }
 
-  fail(`Unexpected ref ${ref}; expected ${FEATURE_BRANCH} or tag ${RELEASE_TAG}.`);
+  fail(`Unexpected ref ${ref}; expected ${FEATURE_BRANCHES.join(" or ")} or tag ${RELEASE_TAG}.`);
 }
 
 module.exports = {
   FEATURE_BRANCH,
+  FEATURE_BRANCHES,
   RELEASE_BRANCH,
   RELEASE_TAG,
   REQUIRED_WORKFLOWS,

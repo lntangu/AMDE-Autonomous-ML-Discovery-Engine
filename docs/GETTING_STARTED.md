@@ -1,16 +1,29 @@
-# Getting Started with AMDE (5-Minute Walkthrough)
+# Getting Started with AMDE V7.1 Stable (`7.1.0`) (5-Minute Walkthrough)
 
-This guide takes you from zero to verified Tabular AutoML runs (`AMDEClassifier` and `AMDERegressor`), an offline-verifiable SHA-256 `EventLedger` audit check, and a bounded symbolic optimizer discovery run on CPU.
+**Current Release:** AMDE V7.1 Stable (`7.1.0`) — `amde-automl==7.1.0` (plus optional CUDA-free native runtime `amde-v7-native==7.1.0`)
+
+This guide takes you from zero to verified Tabular AutoML runs (`AMDEClassifier` and `AMDERegressor`), an offline-verifiable SHA-256 `EventLedger` audit check, and a bounded symbolic optimizer discovery run on CPU. You do not need Rust, C++, CUDA, or prior knowledge of `AlgIR`/`EGraph` to use the standard tabular AutoML estimators.
+
+```bash
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate | Windows PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install amde-automl==7.1.0
+# Optional CUDA-free Rust/PyO3 native package (Windows AMD64 / Linux x86_64):
+python -m pip install amde-v7-native==7.1.0
+```
+
+When `amde-v7-native` is omitted, `amde-automl==7.1.0` runs cleanly via its built-in pure-Python fallback path.
 
 ---
 
 ## 1. Prerequisites
 
 - **Python:** 3.10, 3.11, 3.12, 3.13, or 3.14
-- **OS:** Linux (Ubuntu 22.04+, WSL2) or Windows 10/11 / Server 2022
+- **OS:** Linux (Ubuntu 22.04+ / WSL2 x86_64) or Windows 10/11 / Server 2022 (AMD64) for official combined wheels; macOS pure-Python/Rust source tested in CI
 - **Hardware:** Standard CPU (GPU optional; no CUDA required)
 
-See [Installation Guide](INSTALLATION.md) for virtual environment setup, extras, and troubleshooting.
+See [Installation Guide](INSTALLATION.md) for virtual environment setup, extras, and troubleshooting. See [Tiếng Việt](GETTING_STARTED_VI.md) for the Vietnamese walkthrough.
 
 ---
 
@@ -69,7 +82,9 @@ print("Regressor R2:", reg.score(Xr_te, yr_te), "| Pareto count:", len(reg.paret
 
 ---
 
-## 4. Explore V7 Experimental Discovery & CLIs
+## 4. Explore V7.1 Discovery, Native Diagnostics & V6 Compatibility CLIs
+
+Use `amde.v7` / `amde-v7` for V7.1 runtime diagnostics and bounded discovery (`AMDE_V6` compatibility APIs such as `AMDE4Engine` and `amde.v6` / `amde-v6` remain preserved for V6 workflows):
 
 ```python
 from amde.v6.benchmarks import build_discovery_tasks
@@ -81,21 +96,26 @@ print("Discovery fitness:", res["best_fitness"], "| Native Rust:", res["native_r
 ```
 
 ```bash
+# V7.1 native runtime & hardware diagnostics (strictly CUDA-free)
+amde-v7 --version
+amde-v7 info --json
+amde-v7 devices --json
+
 # Tabular runtime & hardware doctor
 amde doctor
 
-# Symbolic discovery CLI
+# V6-compatible symbolic discovery CLI (preserved)
 amde-v6 info --json
 amde-v6 baselines
 amde-v6 verify --baseline adam
 amde-v6 demo --budget 12 --seed 11
 
-# Championship Arena CLI
+# Championship Arena CLI (historical Protocol 1.0.0 bundle verifier)
 amde-arena doctor --json
 amde-arena championships list
 amde-arena verify --run-dir results/arena/official/official_automl_qual_v2 --json
 ```
 
 Next steps:
-- Read the [User Guide](USER_GUIDE.md) for `AMDE4Engine` and `SealedHoldoutTest` workflows.
-- Inspect honest empirical comparisons in [Benchmark Transparency](launch/BENCHMARK_TRANSPARENCY.md) and [Hash-Chained Ledger Architecture](v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md).
+- Read the [User Guide](USER_GUIDE.md) for `AMDEClassifier`, `AMDERegressor`, `AMDE4Engine`, `SealedHoldoutTest`, and `amde-v7` workflows.
+- Inspect honest empirical comparisons in [V7.1 Release Notes](releases/AMDE_7.1.0_RELEASE_NOTES.md), [Benchmark Transparency](launch/BENCHMARK_TRANSPARENCY.md), and [Hash-Chained Ledger Architecture](v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md).
