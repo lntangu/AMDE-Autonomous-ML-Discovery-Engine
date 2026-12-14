@@ -33,7 +33,7 @@ GENESIS_HASH = "0" * 64
 _SECRET_TOKEN_RE = re.compile(
     r"(gh[pousr]_[A-Za-z0-9_]{10,}|sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16})"
 )
-_ABS_WIN_PATH_RE = re.compile(r"[A-Za-z]:\\(?:[^\s\"'\\]+\\)*[^\s\"']*", re.IGNORECASE)
+_ABS_WIN_PATH_RE = re.compile(r"[A-Za-z]:[/\\](?:Users|Windows|ProgramData|Program Files|Temp|AppData|[^\s\"'\\/]+[/\\])[^\s\"']*", re.IGNORECASE)
 _ABS_POSIX_PATH_RE = re.compile(r"(?:/home/|/mnt/|/Users/|/var/|/tmp/|/opt/|/srv/)[^\s\"']+")
 _SENSITIVE_KEY_TOKENS = ("TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "API_KEY", "PRIVATE_KEY")
 
@@ -421,7 +421,7 @@ class ObservatoryStore:
                     "error": f"Sequence gap or tampering: expected seq={expected_seq}, got {seq_val}",
                 }
             payload = safe_json_loads(row["payload_json"])
-            for col in ("seq", "event_id", "campaign_id", "run_id", "officiality", "timestamp_utc", "entrant_id", "dataset_id", "state", "prev_event_hash"):
+            for col in ("seq", "event_id", "campaign_id", "run_id", "officiality", "timestamp_utc", "entrant_id", "dataset_id", "state", "prev_event_hash", "event_hash"):
                 if payload.get(col) != row[col]:
                     return {
                         "valid": False,
@@ -643,9 +643,13 @@ class ObservatoryStore:
             out.append(p)
         return out
 
-    def verify_evidence_bundle(self, bundle_id: str) -> dict[str, Any] | None:
+    def verify_evidence_bundle(self, bundle_id: str, *, include_demo: bool = True) -> dict[str, Any] | None:
+        sql = "SELECT bundle_dir, officiality, result_hash FROM evidence_bundles WHERE bundle_id = ?"
+        params: list[Any] = [bundle_id]
+        if not include_demo:
+            sql += " AND officiality = 'OFFICIAL_SANDBOXED'"
         with self._connect() as conn:
-            row = conn.execute("SELECT bundle_dir, officiality, result_hash FROM evidence_bundles WHERE bundle_id = ?", (bundle_id,)).fetchone()
+            row = conn.execute(sql, params).fetchone()
         if row is None:
             return None
         bdir = Path(row["bundle_dir"])
@@ -659,6 +663,11 @@ class ObservatoryStore:
                     rep["passed"] = False
                     rep["errors"].append(
                         f"Registered result_hash mismatch: db={row['result_hash']} disk={manifest_data.get('result_hash')}"
+                    )
+                if row["officiality"] == "OFFICIAL_SANDBOXED" and manifest_data.get("officiality") != "OFFICIAL_SANDBOXED":
+                    rep["passed"] = False
+                    rep["errors"].append(
+                        f"Officiality mismatch: db={row['officiality']} disk={manifest_data.get('officiality')}"
                     )
             except Exception as exc:
                 rep["passed"] = False

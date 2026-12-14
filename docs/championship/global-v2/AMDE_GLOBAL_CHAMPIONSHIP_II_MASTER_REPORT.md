@@ -37,10 +37,10 @@ AMDE Global Championship II evolves Championship Arena V2.1 (`1.0.0`) into a rig
    - Read-only FastAPI + SSE (`Last-Event-ID` cursor), SHA-256 hash-chained SQLite WAL events, strict CSP, 2D Pareto & CI plots, 3D Benchmark Universe & Live Activity with 2D fallback & reduced-motion support, and unmistakable `DEMO — NON-OFFICIAL` labeling.
 
 ## 3. Independent Review History (`INDEPENDENT_REVIEW_REPORT.md`)
-- **Pass 1 (`bc92e25`):** Independent read-only auditor (`f3e314ba-73ff-4b92-a3d5-0cb80aa3f268`) reported `FAIL` with 6 High and 6 Medium findings. All 6 High and 6 Medium findings were resolved, verified with expanded tests (`14/14` GC2 + `36/36` V2.1/V7.1), and submitted for Pass-2 re-audit.
+- **Pass 1 (`bc92e25`):** Independent read-only auditor (`f3e314ba-73ff-4b92-a3d5-0cb80aa3f268`) reported `FAIL` with 6 High and 6 Medium findings. All 6 High and 6 Medium findings were resolved, verified (`14/14` GC2 + `36/36` V2.1/V7.1), and committed at `3391d15`.
+- **Pass 2 (`3391d15`):** Fresh-context, read-only Pass-2 auditor (`60ae0401-ca96-4c9f-bf34-e6b6d7241d1e`) reported **`CONDITIONAL PASS`** with **zero Critical and zero High findings**, confirming all Pass-1 High/Medium/Low remediations and noting 2 minor Medium items (stale `0.0`/`~18.2h` doc lines and Stage C-only/missing-cell fallback edge cases) plus Phase 7–8 `NOT_YET_RUN`. Those 2 residual Medium and 4 Low notes were also resolved and re-verified prior to opening the Draft PR.
 
 ## 4. Exact Next Actions to Reach Live Campaign Qualification
-1. Complete independent read-only review (`INDEPENDENT_REVIEW_REPORT.md`) on this commit.
-2. Build and security-audit the 10 per-entrant Linux Docker containers (`amde-gc2-*`) and fix `load_openml_task_dataset` to preserve native categorical dtypes.
-3. Pre-stage all 62 disjoint Stage A/B datasets with SHA-256 checksums (sealing Stage B confirmatory test labels in the referee vault).
-4. Provision a 4-worker (`16` vCPU) Linux container fleet (~`18.2 hours` estimated wall time) to execute Stage A -> freeze policy -> Stage B -> Stage C -> Stage D.
+1. Implement the 6 planned Phase 7 `amde.arena.gc2.adapters.*` wrappers (`LightAutoML`, `MLJAR`, `FEDOT`, `PyCaret`, `BlueCast`, `TabICL`), align `H2OAutoMLAdapter`/`TPOTAutoMLAdapter` IDs & tier RAM caps, build & security-audit the 10 per-entrant Linux Docker containers (`amde-gc2-*`), and update `load_openml_task_dataset` to preserve native categorical dtypes.
+2. Pre-stage all 62 disjoint Stage A/B datasets with SHA-256 checksums (sealing Stage B confirmatory test labels in the referee vault).
+3. Provision a 4-worker (`16` vCPU) Linux container fleet (~`18.8 hours` estimated worst-case wall time) to execute Stage A -> freeze policy -> Stage B -> Stage C -> Stage D.

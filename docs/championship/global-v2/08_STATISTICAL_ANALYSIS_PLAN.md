@@ -23,7 +23,7 @@ Empirical measurement on V2 `official_automl_qual_v2/results.json` (`autogluon_t
 - **Regression:** Scale-invariant `norm_rmse_skill = clip(1.0 - rmse / max(rmse_dummy, 1e-12), -1.0, 1.0)` against train-mean baseline, alongside `rmse`, `mae`, `r2`.
 
 ## 3. Ranking, Failure Accounting, Multiple Testing & Verdict Rules
-- **Failure Floor:** Failed/timed-out/overrun runs receive `normalized_score = 0.0` in both rankings and paired hypothesis tests (preventing survival bias).
+- **Failure Floor:** Failed/timed-out/overrun/cancelled runs receive `normalized_score = -0.05` (strictly below the valid `[0.0, 1.0]` range) in both rankings and paired hypothesis tests (preventing survival bias and preventing crashed entrants from tying lowest-scoring valid entrants).
 - **Order-Invariant Ratings:** Bradley-Terry MLE (`compute_bradley_terry_mle`) replaces order-dependent sequential Elo.
 - **Paired Inference & CIs:** Dataset-clustered bootstrap (`2,000` replicates), paired sign-flip + Wilcoxon diagnostic, and Holm-Bonferroni correction across all competitors vs leader.
 - **Verdicts (`compute_gc2_leaderboards_and_verdict`):** `VERIFIED_WINNER` requires `p_adj <= 0.05`, `mean_diff >= 0.01` (ROPE), `ci_low > 0`, and `rank_gap >= 0.25`; `VERIFIED_TIE` requires the full 95% CI `[-rope_delta, +rope_delta]` and `rank_gap < 0.25`.

@@ -168,6 +168,16 @@ def test_verdict_logic_all_six_outcomes_and_anti_survival_bias() -> None:
     assert pq_rows["valid_ok"]["mean_rank"] < pq_rows["crasher"]["mean_rank"]
     assert pq_rows["valid_ok"]["bradley_terry_rating"] > pq_rows["crasher"]["bradley_terry_rating"]
 
+    # 5d. Stage C-only runs must never declare VERIFIED_WINNER
+    sc_only = compute_gc2_leaderboards_and_verdict(
+        [
+            {"entrant_id": ent, "dataset_id": f"cond_{i}", "stage": "stage_c_robustness", "task_type": "binary", "seed": s, "status": "ok", "score": 0.95 if ent == "a" else 0.55}
+            for i in range(8) for s in (101, 202) for ent in ("a", "b")
+        ],
+        bootstrap_reps=400,
+    )
+    assert sc_only["verdict"] == GC2Verdict.INCOMPLETE.value
+
     # 6. INCONCLUSIVE when leader wins 4/6 datasets (p_adj > 0.05)
     inc_recs = []
     for ds_i in range(6):

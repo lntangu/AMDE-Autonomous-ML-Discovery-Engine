@@ -278,7 +278,7 @@
     const tbody = document.getElementById("runs-tbody");
     clearNode(tbody);
     const st = document.getElementById("run-state-filter").value;
-    state.runs.filter((r) => !st || r.state === st).slice(0, 100).forEach((r) => {
+    state.runs.filter((r) => !st || st === "ALL" || r.state === st).slice(0, 100).forEach((r) => {
       const tr = document.createElement("tr");
       const btnCell = document.createElement("td");
       const btn = el("button", "Inspect JSON", "btn btn-sm");
@@ -452,8 +452,28 @@
               execution_stage_label: ev.execution_stage_label || ev.state,
               updated_utc: ev.timestamp_utc,
             };
+          } else {
+            state.runs.unshift({
+              run_id: ev.run_id,
+              campaign_id: ev.campaign_id,
+              officiality: ev.officiality,
+              stage: ev.stage,
+              entrant_id: ev.entrant_id,
+              dataset_id: ev.dataset_id,
+              task_type: ev.task_type,
+              seed: ev.seed,
+              state: ev.state,
+              execution_stage_label: ev.execution_stage_label || ev.state,
+              worker_id: ev.worker_id,
+              train_time_s: ev.telemetry ? ev.telemetry.elapsed_s : 0,
+              budget_s: ev.telemetry ? ev.telemetry.budget_s : 60,
+              peak_rss_mb: ev.telemetry ? ev.telemetry.ram_mb : 0,
+              cpu_pct: ev.telemetry ? ev.telemetry.cpu_pct : 0,
+              updated_utc: ev.timestamp_utc,
+            });
           }
           renderLiveCenter();
+          renderOverview();
           if (state.activityCtrl) state.activityCtrl.update(state.runs);
         }
       } catch (_) {}

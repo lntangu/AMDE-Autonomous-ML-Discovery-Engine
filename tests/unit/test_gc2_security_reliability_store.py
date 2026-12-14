@@ -128,10 +128,10 @@ def test_state_transitions_idempotency_hash_chain_and_demo_isolation(tmp_path: P
     assert col_tamper["valid"] is False
     assert "SQL column tampering" in col_tamper["error"]
 
-    # Restore column and tamper with payload_json directly
+    # Restore column and tamper with payload_json directly (including payload event_hash)
     with sqlite3.connect(str(db)) as conn:
         conn.execute("UPDATE events SET officiality = 'DEMO_NON_OFFICIAL' WHERE seq = 1")
-        conn.execute("UPDATE events SET payload_json = replace(payload_json, 'flaml_automl', 'tampered') WHERE seq = 1")
+        conn.execute("UPDATE events SET payload_json = replace(payload_json, '\"event_hash\": \"', '\"event_hash\": \"f') WHERE seq = 1")
     tamper_check = reloaded.verify_event_chain()
     assert tamper_check["valid"] is False
     assert "SQL column tampering" in tamper_check["error"] or "Hash mismatch" in tamper_check["error"]

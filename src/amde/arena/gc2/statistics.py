@@ -245,6 +245,7 @@ def _rank_board(
     *,
     score_extractor: Any,
     higher_is_better: bool = True,
+    missing_floor: float = -0.05,
     alpha: float = 0.05,
     bootstrap_reps: int = 1000,
     seed: int = 42,
@@ -281,7 +282,7 @@ def _rank_board(
     for ds in datasets:
         entries: list[tuple[str, float]] = []
         for ent in all_entrants:
-            vals = by_ds_ent[ds].get(ent) or [0.0]
+            vals = by_ds_ent[ds].get(ent) or [missing_floor]
             m = sum(vals) / len(vals)
             ds_means_per_ent[ent][ds] = m
             entries.append((ent, m))
@@ -387,9 +388,10 @@ def compute_gc2_leaderboards_and_verdict(
 
     norm_recs = _normalize_records_per_dataset(records)
 
-    # Strict separation: Stage B confirmatory inference never mixes with exploratory Stage A screening.
+    # Strict separation: Stage B confirmatory inference never mixes with exploratory Stage A or Stage C/D.
     stage_b_recs = [r for r in norm_recs if r.get("stage") == "stage_b_confirmatory"]
     stage_a_recs = [r for r in norm_recs if r.get("stage") == "stage_a_screening"]
+    non_confirmatory_only = False
     if stage_b_recs:
         primary_recs = stage_b_recs
         exploratory_only = False
@@ -397,8 +399,14 @@ def compute_gc2_leaderboards_and_verdict(
         primary_recs = stage_a_recs
         exploratory_only = True
     else:
-        primary_recs = [r for r in norm_recs if r.get("stage") != "stage_c_robustness"] or norm_recs
-        exploratory_only = False
+        untagged = [r for r in norm_recs if r.get("stage") is None]
+        if untagged:
+            primary_recs = untagged
+            exploratory_only = False
+        else:
+            primary_recs = norm_recs
+            exploratory_only = True
+            non_confirmatory_only = True
 
     def _eff_score(r: Mapping[str, Any]) -> float:
         return float(r.get("effective_score", -0.05))
@@ -424,7 +432,7 @@ def compute_gc2_leaderboards_and_verdict(
     reg_board = _rank_board(reg_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed) if reg_recs else {"standings": [], "n_datasets": 0}
     gen_board = _rank_board(gen_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed) if gen_recs else {"standings": [], "n_datasets": 0}
     ce_board = _rank_board(primary_recs, score_extractor=_compute_eff_score, bootstrap_reps=bootstrap_reps, seed=seed)
-    rel_board = _rank_board(norm_recs, score_extractor=_reliability_score, bootstrap_reps=bootstrap_reps, seed=seed)
+    rel_board = _rank_board(norm_recs, score_extractor=_reliability_score, missing_floor=0.0, bootstrap_reps=bootstrap_reps, seed=seed)
     rob_board = _rank_board(rob_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed) if rob_recs else {"standings": [], "n_datasets": 0}
 
     # 8. Overall Complete AutoML composite with pre-registered weights (0.45/0.20/0.15/0.10/0.10).
@@ -528,12 +536,17 @@ def compute_gc2_leaderboards_and_verdict(
         pairwise[opp_id].update(adj)
 
     if exploratory_only:
-        return {
-            "verdict": GC2Verdict.INCOMPLETE.value,
-            "reason": (
+        msg = (
+            "Stage C/D-only runs cannot declare a championship winner; Stage B confirmatory runs are required."
+            if non_confirmatory_only
+            else (
                 f"Stage A screening ({pq_board['n_datasets']} datasets) is exploratory only and cannot declare "
                 "a winner; Stage B confirmatory runs are required."
-            ),
+            )
+        )
+        return {
+            "verdict": GC2Verdict.INCOMPLETE.value,
+            "reason": msg,
             "exploratory_only": True,
             "leader": leader_id,
             "runner_up": runner_up_id,

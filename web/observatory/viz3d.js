@@ -115,7 +115,12 @@
     }
 
     canvas.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-    window.addEventListener("pointerup", () => { dragging = false; });
+    window.addEventListener("pointerup", () => {
+      if (dragging) {
+        dragging = false;
+        if (!motionPaused && !fallback2D && rafId === null) rafId = requestAnimationFrame(tick);
+      }
+    });
     canvas.addEventListener("pointermove", (e) => {
       if (!dragging || fallback2D) return;
       yaw += (e.clientX - lastX) * 0.01;
@@ -260,7 +265,7 @@
       });
 
       // Render real individual active jobs + capped terminal sample directly tied to real records
-      const activeRuns = currentRuns.filter((r) => ["QUEUED", "INITIALIZING", "RUNNING", "EVALUATING", "FAILED"].includes(r.state));
+      const activeRuns = currentRuns.filter((r) => ["QUEUED", "INITIALIZING", "RUNNING", "EVALUATING", "FAILED", "CANCELLED"].includes(r.state));
       activeRuns.forEach((r, idx) => {
         const hub = hubPos[r.state];
         if (!hub) return;

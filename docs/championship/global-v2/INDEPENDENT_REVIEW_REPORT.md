@@ -36,3 +36,22 @@ While the overall architecture, V1/V2/V2.1/V7.1 non-overwrite preservation, SAP 
   16. Observatory SSE live run/KPI updates, idle `requestAnimationFrame`, initial `tabindex="-1"`, and empty `#activity-readout`.
   17. `AdaptiveBenchmarkController.tier_budgets_s` mutable after freeze.
   18. Unit/integration test coverage gaps for the above scenarios.
+
+---
+
+## Independent Review — Pass 2 (Commit `3391d154eadae5987fa4987dfb5cc08d61bc2c1c`)
+
+**Auditor:** Fresh-context, strictly read-only Pass-2 subagent (`60ae0401-ca96-4c9f-bf34-e6b6d7241d1e`, Gemini Pro)  
+**Target Audited:** Worktree on `research/amde-global-championship-ii`, commit `3391d154eadae5987fa4987dfb5cc08d61bc2c1c` (baseline `v7.1.0` commit `6289f3021ad5c7666b2d2522c030b33641661139`; Pass-1 commit `bc92e2559a745861379890b5d0f033b499f5f39a`)  
+**Working Tree Integrity:** `git status --short` clean before and after audit; `git diff --name-only 6289f3021ad5c7666b2d2522c030b33641661139..3391d154eadae5987fa4987dfb5cc08d61bc2c1c` confirms zero edits to any V1/V2/V2.1/V7.1 files.
+
+### Pass-2 Independent Verdict: `CONDITIONAL PASS` (Phase 0–6 Foundation Qualified; Phase 7–8 `NOT_YET_RUN`)
+
+#### Rationale (Verbatim Summary)
+1. **All 6 Pass-1 High findings (#1–#6)**, all core implementation fixes for **6 Medium findings (#7–#12)**, and all **6 Low findings (#13–#18)** have been genuinely resolved and verified via source inspection, regression tests, and adversarial probing.
+2. **Zero Critical and zero High defects remain**, satisfying Acceptance Gate `G7` (`docs/championship/global-v2/18_ACCEPTANCE_GATES.md:11`) for the Phase 0–6 GC2 architecture and Observatory vertical slice.
+3. **Why `CONDITIONAL PASS` rather than unconditional `PASS`:**
+   - **2 Medium residual items** remained in documentation consistency (`08_STATISTICAL_ANALYSIS_PLAN.md` `0.0` vs `-0.05`; `17_IMPLEMENTATION_ROADMAP.md` & Master Report `~18.2h` vs `~18.8h`) and narrow `statistics.py` fallback paths (Stage C-only fallback and missing entrant-dataset `[0.0]` default) plus **4 Low** polish items (`store.py` `"event_hash"` parity & `--official-only` verify guard & Windows forward-slash regex, UI `CANCELLED`/`INITIALIZING` filter & `pointerup` RAF & SSE KPI refresh).
+   - **Phase 7–8 live campaign execution remains `NOT_YET_RUN`** (6 planned `amde.arena.gc2.adapters.*` wrappers, `H2OAutoMLAdapter`/`TPOTAutoMLAdapter` GC2 ID & RAM alignment, `staging.py` native categorical dtype preservation, 10 `amde-gc2-*` Linux containers, 62 staged datasets, and the 1,367-run official campaign).
+
+*(Post-Pass-2 Note: All 2 residual Medium items and 4 Low polish items identified above were subsequently resolved and verified in the final commit on `research/amde-global-championship-ii`.)*

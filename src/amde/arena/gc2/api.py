@@ -93,6 +93,7 @@ def create_observatory_app(
             {
                 "officiality": res.get("officiality"),
                 "verdict": res.get("verdict"),
+                "exploratory_only": res.get("exploratory_only", False),
                 "reason": res.get("reason"),
                 "leader": res.get("leader"),
                 "runner_up": res.get("runner_up"),
@@ -173,7 +174,7 @@ def create_observatory_app(
     @app.get("/api/v2/evidence/{bundle_id}/verify")
     def get_evidence_verify(bundle_id: str) -> JSONResponse:
         bid = _validate_id(bundle_id, "bundle_id")
-        rep = store.verify_evidence_bundle(bid)
+        rep = store.verify_evidence_bundle(bid, include_demo=include_demo)
         if rep is None:
             raise HTTPException(status_code=404, detail=f"Evidence bundle {bid!r} not found.")
         return _strict_json_response(rep)
