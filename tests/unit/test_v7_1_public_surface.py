@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -34,6 +35,20 @@ class V71PublicSurfaceVerificationTests(unittest.TestCase):
         self.assertIn("docs/V7_ALPHA_COMPARISON.md", mod.HISTORICAL_ALLOWLIST)
         self.assertIn("reports/v7/omega_confirmatory_v1.json", mod.HISTORICAL_ALLOWLIST)
         self.assertIn("results/arena/official/", mod.HISTORICAL_ALLOWLIST)
+
+    def test_python310_zero_dependency_toml_fallback_parser(self) -> None:
+        mod = _load_verifier()
+        with mock.patch.object(mod, "tomllib", None):
+            checked = mod.verify_version_metadata(ROOT)
+            self.assertIn("pyproject.toml", checked)
+            self.assertIn("rust/crates/amde_py/pyproject.toml", checked)
+            root_parsed = mod._load_toml_basic((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+            self.assertEqual(root_parsed["project"]["version"], "7.1.0")
+            self.assertIn("Development Status :: 5 - Production/Stable", root_parsed["project"]["classifiers"])
+            self.assertEqual(
+                root_parsed["project"]["urls"]["Homepage"],
+                "https://amde-autonomous-ml-discovery-engine.pages.dev/",
+            )
 
 
 if __name__ == "__main__":

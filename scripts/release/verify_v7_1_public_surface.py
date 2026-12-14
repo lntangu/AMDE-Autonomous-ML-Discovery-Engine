@@ -10,8 +10,11 @@ from typing import Sequence
 
 try:
     import tomllib  # type: ignore[import-not-found]
-except ModuleNotFoundError:  # pragma: no cover - Python 3.10
-    import tomli as tomllib  # type: ignore[import-not-found]
+except ModuleNotFoundError:  # pragma: no cover - Python 3.10 without tomli
+    try:
+        import tomli as tomllib  # type: ignore[import-not-found]
+    except ModuleNotFoundError:
+        tomllib = None  # type: ignore[assignment]
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_VERSION = "7.1.0"
@@ -43,11 +46,59 @@ def _read_text(root: Path, rel: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def _load_toml_basic(text: str) -> dict[str, object]:
+    """Parse needed [project] / [project.urls] metadata using stdlib when tomllib is absent."""
+    if tomllib is not None:
+        return tomllib.loads(text)
+
+    project: dict[str, object] = {}
+    urls: dict[str, str] = {}
+    section = ""
+    in_classifiers = False
+    classifiers: list[str] = []
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if in_classifiers:
+            for item in re.findall(r'"([^"]*)"', line):
+                classifiers.append(item)
+            if "]" in line:
+                project["classifiers"] = classifiers
+                in_classifiers = False
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1].strip()
+            continue
+        if "=" not in line:
+            continue
+        key, val = [part.strip() for part in line.split("=", 1)]
+        if section == "project" and key == "classifiers" and val.startswith("["):
+            classifiers = re.findall(r'"([^"]*)"', val)
+            if "]" in val:
+                project["classifiers"] = classifiers
+            else:
+                in_classifiers = True
+            continue
+        str_match = re.match(r'^"([^"]*)"', val)
+        if not str_match:
+            continue
+        parsed_val = str_match.group(1)
+        if section == "project":
+            project[key] = parsed_val
+        elif section == "project.urls":
+            urls[key] = parsed_val
+
+    project["urls"] = urls
+    return {"project": project}
+
+
 def verify_version_metadata(root: Path) -> list[str]:
     """Verify synchronized 7.1.0 version and public URLs across metadata files."""
     checked: list[str] = []
 
-    py_meta = tomllib.loads(_read_text(root, "pyproject.toml"))
+    py_meta = _load_toml_basic(_read_text(root, "pyproject.toml"))
     proj = py_meta["project"]
     assert proj["version"] == EXPECTED_VERSION, proj["version"]
     assert "Development Status :: 5 - Production/Stable" in proj["classifiers"]
@@ -55,7 +106,7 @@ def verify_version_metadata(root: Path) -> list[str]:
     assert REPO_URL in proj["urls"]["Repository"], proj["urls"]
     checked.append("pyproject.toml")
 
-    nat_meta = tomllib.loads(_read_text(root, "rust/crates/amde_py/pyproject.toml"))
+    nat_meta = _load_toml_basic(_read_text(root, "rust/crates/amde_py/pyproject.toml"))
     nat_proj = nat_meta["project"]
     assert nat_proj["version"] == EXPECTED_VERSION, nat_proj["version"]
     assert nat_proj["urls"]["Homepage"] == PAGES_URL, nat_proj["urls"]
