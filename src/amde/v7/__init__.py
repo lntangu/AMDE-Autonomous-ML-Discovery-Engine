@@ -1,4 +1,4 @@
-"""AMDE 7.0 Experimental Hardware-Adaptive Native Runtime & Discovery Package.
+"""AMDE V7.1 Stable Hardware-Adaptive Native Runtime & Discovery Package.
 
 Strictly CUDA-free. Uses PEP 562 lazy attribute loading so `import amde.v7`
 avoids importing heavyweight scientific/sklearn packages until requested.
@@ -9,7 +9,7 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-__version__ = "7.0.0a1"
+__version__ = "7.1.0"
 
 _LAZY_ATTRS: dict[str, tuple[str, str]] = {
     "AMDEComputeRuntime": ("amde.v7.runtime", "AMDEComputeRuntime"),

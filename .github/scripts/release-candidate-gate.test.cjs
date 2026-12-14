@@ -6,7 +6,7 @@ const { validateCandidate } = require("./release-candidate-gate.cjs");
 
 const candidateSha = "c".repeat(40);
 const mergeSha = "a".repeat(40);
-const feature = "research/amde-v7-rust-native-acr";
+const feature = "release/amde-v7-1-stable";
 const release = "release-amde-automl";
 const workflows = ["ci.yml", "v7-rust-acr.yml"];
 
@@ -24,10 +24,10 @@ function passingRuns(sha, branch) {
 function tagEvidence(overrides = {}) {
   return {
     eventName: "push",
-    ref: "refs/tags/v7.0.0a1",
+    ref: "refs/tags/v7.1.0",
     sha: mergeSha,
     pullRequest: {
-      number: 21,
+      number: 25,
       merged: true,
       headRef: feature,
       headSha: candidateSha,
@@ -62,13 +62,13 @@ test("accepts a tag for a merged PR after source and merge commit CI pass", () =
 });
 
 test("rejects a tag that points to a SHA other than the PR merge commit", () => {
-  assert.throws(() => validateCandidate(tagEvidence({ sha: "b".repeat(40) })), /does not equal PR #21 merge commit/);
+  assert.throws(() => validateCandidate(tagEvidence({ sha: "b".repeat(40) })), /does not equal PR #25 merge commit/);
 });
 
-test("rejects a tag when PR #21 is not merged", () => {
+test("rejects a tag when release PR is not merged", () => {
   assert.throws(() => validateCandidate(tagEvidence({
     pullRequest: { ...tagEvidence().pullRequest, merged: false },
-  })), /not confirmed merged/);
+  })), /Merged release PR is not confirmed/);
 });
 
 test("rejects a merge commit that does not contain the verified PR head", () => {

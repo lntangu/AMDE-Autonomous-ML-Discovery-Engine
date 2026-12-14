@@ -1,17 +1,17 @@
-name: Publish AMDE V7 Alpha
+name: Publish AMDE V7.1 Stable
 
 on:
   push:
     branches:
-      - "research/amde-v7-rust-native-acr"
+      - "release/amde-v7-1-stable"
     tags:
-      - "v7.0.0a1"
+      - "v7.1.0"
 
 permissions:
   contents: read
 
 concurrency:
-  group: amde-v7-alpha-release-${{ github.ref }}
+  group: amde-v7-1-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -40,16 +40,16 @@ jobs:
           import pathlib
           import tomllib
 
-          expected = "7.0.0a1"
+          expected = "7.1.0"
           root = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
           native = tomllib.loads(pathlib.Path("rust/crates/amde_py/pyproject.toml").read_text(encoding="utf-8"))
           assert root["project"]["version"] == expected, root["project"]["version"]
           assert native["project"]["version"] == expected, native["project"]["version"]
           env = __import__("os").environ
           if env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF_TYPE"] == "tag":
-              assert env["GITHUB_REF"] == "refs/tags/v7.0.0a1"
+              assert env["GITHUB_REF"] == "refs/tags/v7.1.0"
           elif env["GITHUB_EVENT_NAME"] == "push":
-              assert env["GITHUB_REF"] == "refs/heads/research/amde-v7-rust-native-acr"
+              assert env["GITHUB_REF"] == "refs/heads/release/amde-v7-1-stable"
           print("V7_RELEASE_VERSION_VERIFIED", expected)
           PY
 
@@ -118,9 +118,10 @@ jobs:
                 workflowRuns: await runsFor(sha, FEATURE_BRANCH),
               };
             } else if (context.eventName === "push" && context.ref === `refs/tags/${RELEASE_TAG}`) {
-              const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: 21 });
-              const merged = pull.state === "closed" && Boolean(pull.merged_at);
-              if (!merged) throw new Error("PR #21 must be merged before the V7 release tag can pass candidate validation.");
+              const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: sha });
+              const pull = pulls.find((p) => p.base.ref === RELEASE_BRANCH && p.head.ref === FEATURE_BRANCH && Boolean(p.merged_at));
+              const merged = Boolean(pull && pull.state === "closed" && pull.merged_at);
+              if (!merged) throw new Error(`A merged PR from ${FEATURE_BRANCH} into ${RELEASE_BRANCH} for ${sha} is required before ${RELEASE_TAG} can pass candidate validation.`);
               const { data: mergeCommit } = await github.rest.git.getCommit({ owner, repo, commit_sha: sha });
               const { data: releaseBranch } = await github.rest.git.getRef({ owner, repo, ref: `heads/${RELEASE_BRANCH}` });
               const comparison = await github.rest.repos.compareCommits({
@@ -198,7 +199,7 @@ jobs:
       CIBW_BUILD: "${{ matrix.python_tag }}-*"
       CIBW_SKIP: "*-win32 *-manylinux_i686 *-musllinux_*"
       CIBW_TEST_COMMAND: >-
-        python -c "import ctypes, pathlib; import amde; import amde.v6._algir_native as native; assert amde.__version__ == '7.0.0a1'; p=pathlib.Path(native.__file__).parent/'_native'; suffixes={'.dll'} if __import__('os').name=='nt' else {'.so','.dylib'}; libs=[x for x in p.glob('_algir_core.*') if x.suffix.lower() in suffixes]; assert len(libs)==1, list(p.iterdir()); lib=ctypes.CDLL(str(libs[0])); required=['amde_algir_step','amde_algir_instr_bytes','amde_algir_double_align']; missing=[s for s in required if not hasattr(lib,s)]; assert not missing, f'missing exported symbols: {missing}'; print('C99_EXTENSION_AND_PORTABLE_CORE_OK', native.__file__, libs[0], required)"
+        python -c "import ctypes, pathlib; import amde; import amde.v6._algir_native as native; assert amde.__version__ == '7.1.0'; p=pathlib.Path(native.__file__).parent/'_native'; suffixes={'.dll'} if __import__('os').name=='nt' else {'.so','.dylib'}; libs=[x for x in p.glob('_algir_core.*') if x.suffix.lower() in suffixes]; assert len(libs)==1, list(p.iterdir()); lib=ctypes.CDLL(str(libs[0])); required=['amde_algir_step','amde_algir_instr_bytes','amde_algir_double_align']; missing=[s for s in required if not hasattr(lib,s)]; assert not missing, f'missing exported symbols: {missing}'; print('C99_EXTENSION_AND_PORTABLE_CORE_OK', native.__file__, libs[0], required)"
     steps:
       - uses: actions/checkout@v6
         with:
@@ -374,7 +375,7 @@ jobs:
           import amde.v7.native as rust
           from sklearn.base import clone
           from amde.wrapper import AMDEClassifier, AMDERegressor
-          assert amde.__version__ == "7.0.0a1"
+          assert amde.__version__ == "7.1.0"
           assert isinstance(clone(AMDEClassifier()), AMDEClassifier)
           assert isinstance(clone(AMDERegressor()), AMDERegressor)
           assert rust.NATIVE_AVAILABLE, rust.get_native_runtime_info()
@@ -443,7 +444,7 @@ jobs:
           from amde.wrapper import AMDEClassifier, AMDERegressor
           assert pathlib.Path(c99.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
           assert pathlib.Path(rust.get_native_module().__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
-          assert amde.__version__ == "7.0.0a1"
+          assert amde.__version__ == "7.1.0"
           assert isinstance(clone(AMDEClassifier()), AMDEClassifier)
           assert isinstance(clone(AMDERegressor()), AMDERegressor)
           assert rust.NATIVE_AVAILABLE, rust.get_native_runtime_info()
@@ -499,9 +500,9 @@ jobs:
           assert len(rust_wheels) == 2, [p.name for p in rust_wheels]
           assert len(rust_sdist) == 1, [p.name for p in rust_sdist]
           files = sorted(py_wheels + py_sdist + rust_wheels + rust_sdist)
-          assert all("7.0.0a1" in p.name for p in files), [p.name for p in files]
-          (root / "AMDE_V7_ALPHA_BUILD_INFO.txt").write_text(
-              f"Version: 7.0.0a1\nSource commit: {os.environ['AMDE_SOURCE_SHA']}\n"
+          assert all("7.1.0" in p.name for p in files), [p.name for p in files]
+          (root / "AMDE_V7_1_STABLE_BUILD_INFO.txt").write_text(
+              f"Version: 7.1.0\nSource commit: {os.environ['AMDE_SOURCE_SHA']}\n"
               f"GitHub Actions run: {os.environ['AMDE_RUN_ID']}\n"
               "Root wheels: Linux x86_64 and Windows AMD64, CPython 3.10-3.14\n"
               "PyO3 wheels: Linux x86_64 and Windows AMD64, abi3-py310\n",
@@ -511,7 +512,7 @@ jobs:
           for path in files:
               digest = hashlib.sha256(path.read_bytes()).hexdigest()
               lines.append(f"{digest}  {path.relative_to(root).as_posix()}")
-          (root / "AMDE_V7_ALPHA_DISTRIBUTION_SHA256.txt").write_text(
+          (root / "AMDE_V7_1_STABLE_DISTRIBUTION_SHA256.txt").write_text(
               "\n".join(lines) + "\n", encoding="utf-8"
           )
           print("VERIFIED_DISTRIBUTIONS", len(files))
@@ -527,12 +528,12 @@ jobs:
 
   publish-python-package:
     name: Publish amde-automl to PyPI
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.0.0a1'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.0'
     needs: [publish-rust-package, prepare-release-assets]
     runs-on: ubuntu-22.04
     environment:
       name: pypi
-      url: https://pypi.org/project/amde-automl/7.0.0a1/
+      url: https://pypi.org/project/amde-automl/7.1.0/
     permissions:
       actions: read
       contents: read
@@ -548,8 +549,8 @@ jobs:
           packages-dir: dist/
 
   prepare-github-draft:
-    name: Prepare GitHub prerelease draft with verified artifacts
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.0.0a1'
+    name: Prepare GitHub release draft with verified artifacts
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.0'
     needs: [publish-python-package, publish-rust-package]
     runs-on: ubuntu-22.04
     permissions:
@@ -564,28 +565,27 @@ jobs:
         with:
           name: release-assets
           path: release-assets
-      - name: Create an unpublished GitHub prerelease draft
+      - name: Create an unpublished GitHub release draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
             release-assets/python/* \
             release-assets/rust/* \
-            release-assets/AMDE_V7_ALPHA_BUILD_INFO.txt \
-            release-assets/AMDE_V7_ALPHA_DISTRIBUTION_SHA256.txt \
-            --title "AMDE V7 Alpha Infinity (7.0.0a1)" \
+            release-assets/AMDE_V7_1_STABLE_BUILD_INFO.txt \
+            release-assets/AMDE_V7_1_STABLE_DISTRIBUTION_SHA256.txt \
+            --title "AMDE V7.1 Stable (7.1.0)" \
             --generate-notes \
-            --prerelease \
             --draft
 
   publish-rust-package:
     name: Publish amde-v7-native to PyPI
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.0.0a1'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.0'
     needs: [candidate-gate, build-rust-wheels, build-rust-sdist, smoke-installed-wheels, smoke-installed-sdists, prepare-release-assets]
     runs-on: ubuntu-22.04
     environment:
       name: pypi-amde-v7-native
-      url: https://pypi.org/project/amde-v7-native/7.0.0a1/
+      url: https://pypi.org/project/amde-v7-native/7.1.0/
     permissions:
       actions: read
       contents: read

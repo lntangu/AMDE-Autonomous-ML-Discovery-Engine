@@ -514,12 +514,15 @@ while True:
                 "--device", "cpu", "--campaign-stop-file", str(paths_c["classical_stop"]), "--isolated-stop"
             ])
             worker_c_pid = worker_c_proc.pid
+            worker_c_runtime_pid: int | None = None
 
             # Spawn sentinel process
             sentinel_c = subprocess.Popen([py, "-c", "import time; time.sleep(60)"])
             sentinel_c_pid = sentinel_c.pid
 
             try:
+                import psutil
+
                 # Condition-based readiness: wait for campaign.lock with exact worker PID & process identity
                 ready = False
                 deadline_ready = time.monotonic() + 15.0
@@ -531,22 +534,33 @@ while True:
                             lock_data = json.loads(wp_c["lock"].read_text(encoding="utf-8"))
                         except Exception:
                             lock_data = {}
-                        if (
-                            isinstance(lock_data, dict)
-                            and lock_data.get("pid") == worker_c_pid
-                            and amde2._pid_matches(worker_c_pid, t_c, str(wp_c["id"]), "research_campaign.py")
-                        ):
-                            ready = True
-                            break
+                        lock_pid = lock_data.get("pid") if isinstance(lock_data, dict) else None
+                        if isinstance(lock_pid, int):
+                            worker_c_runtime_pid = lock_pid
+                            try:
+                                launched_tree = {
+                                    worker_c_pid,
+                                    *(child.pid for child in psutil.Process(worker_c_pid).children(recursive=True)),
+                                }
+                            except psutil.Error:
+                                launched_tree = {worker_c_pid}
+                            if (
+                                lock_pid in launched_tree
+                                and amde2._pid_matches(lock_pid, t_c, str(wp_c["id"]), "research_campaign.py")
+                            ):
+                                ready = True
+                                break
                     time.sleep(0.1)
                 self.assertTrue(
                     ready,
-                    f"Orphan worker {worker_c_pid} did not acquire verified campaign.lock at {wp_c['lock']} (rc={worker_c_proc.poll()})",
+                    f"Launched process tree {worker_c_pid} did not acquire a campaign.lock owned by a verified "
+                    f"research_campaign.py interpreter at {wp_c['lock']} (lock_pid={worker_c_runtime_pid}, "
+                    f"rc={worker_c_proc.poll()})",
                 )
 
                 amde2._atomic_json(paths_c["state"], {
                     "schema_version": "amde-2-state-v1", "campaign_id": cid_c, "status": "stopped",
-                    "workers": {"classical": {"pid": worker_c_pid, "alive": True}},
+                    "workers": {"classical": {"pid": worker_c_runtime_pid, "alive": True}},
                 })
 
                 guardian_c = amde2.Guardian(t_c, cid_c)
@@ -555,15 +569,26 @@ while True:
                 self.assertTrue(ok, "Orphan recovery must succeed")
 
                 reap_deadline = time.monotonic() + 5.0
-                while time.monotonic() < reap_deadline and default_pid_alive(worker_c_pid):
+                while time.monotonic() < reap_deadline and default_pid_alive(worker_c_runtime_pid):
                     if worker_c_proc.poll() is not None:
                         break
                     time.sleep(0.1)
-                self.assertFalse(default_pid_alive(worker_c_pid), "Orphan worker process must be killed")
+                self.assertFalse(default_pid_alive(worker_c_runtime_pid), "Orphan worker interpreter must be killed")
                 self.assertTrue(default_pid_alive(sentinel_c_pid), "Unrelated sentinel process must stay alive")
                 print("  Path C PASS: Guardian detected orphan worker without manager, validated identity, forcefully terminated it.")
             finally:
+                # The launched Windows process can be a shim with an interpreter child.
+                # Reap descendants first so a failed assertion cannot leave the campaign running.
                 for p in (worker_c_proc, sentinel_c):
+                    try:
+                        descendants = psutil.Process(p.pid).children(recursive=True)
+                    except (psutil.NoSuchProcess, psutil.Error):
+                        descendants = []
+                    for child in reversed(descendants):
+                        try:
+                            child.kill()
+                        except psutil.Error:
+                            pass
                     if p.poll() is None:
                         p.kill()
                     try:
@@ -661,6 +686,7 @@ conn.close()
                 cur.execute("PRAGMA wal_checkpoint(TRUNCATE);")
                 check_conn.commit()
             finally:
+                cur.close()
                 check_conn.close()
 
             print("  SQLite Post-Kill Integrity PASS: Zero corruption, clean WAL recovery.")

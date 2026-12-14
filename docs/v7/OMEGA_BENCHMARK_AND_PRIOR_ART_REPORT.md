@@ -1,6 +1,6 @@
 # AMDE V7 Omega — Benchmark & Prior-Art Landscape Report
 
-**Artifact Provenance:** All quantitative measurements below are drawn verbatim from preserved JSON outputs in `reports/v7/`, `results/arena/official/`, and `research/v6/artifacts/`. Confirmatory OOD (`C1..C8`) was executed **once** (`reports/v7/omega_confirmatory_v1.json`) after all code and Omega track selections were frozen.
+**Artifact Provenance:** Quantitative measurements below are drawn verbatim from preserved JSON outputs in `reports/v7/`, `results/arena/official/`, and `research/v6/artifacts/`. Historical V7 Alpha confirmatory OOD (`reports/v7/omega_confirmatory_v1.json`, WSL2 Linux) is **preserved untouched as superseded historical evidence** after V7.1 forensic audit F-01 identified unfrozen human-baseline LR selection on `C1..C8`; current validation-frozen confirmatory evidence for **AMDE V7.1 (`7.1.0`)** is `reports/v7/omega_confirmatory_v2_frozen_lr.json`.
 
 ---
 
@@ -12,8 +12,8 @@ AMDE explicitly distinguishes systems **measured directly in code** from externa
 |---|---|---|---|---|
 | **AutoGluon (`autogluon_tabular`)** | Tabular AutoML (Complete) | **YES** (Arena V2 Docker) | Multi-layer stack ensembling (`LightGBM`/`XGB`/`CatBoost`/NN) | **#1 Complete AutoML on Arena V2** (`mean_rank=1.5714`, `40/40` ok on 8 OpenML tasks, `20s` CPU limit vs `AMDEClassifier` `2.2857`, `30/40`, $p=0.1406$ `INCONCLUSIVE`). Stronger multi-modality tabular preprocessing & time management; lacks hash-chained `EventLedger`. |
 | **FLAML (`flaml_automl`)** | Tabular AutoML (Complete) | **YES** (Arena V2 Docker) | Cost-Frugal Optimization (CFO) + BlendSearch | **#2 Complete AutoML on Arena V2** (`mean_rank=2.1429`, `40/40` ok, supports both classification & regression natively). Lighter weight than AutoGluon. |
-| **Optuna (`Optuna_TPE_Parametric`)** | Parametric HPO / Optimizer Tuning | **YES** (`C1..C8` Protocol A/B) | TPE surrogate over fixed human-parameterized Adam/Lion/RMSProp template | **Strongest automated baseline on `C1..C8`**: `0.712690` (Protocol A, `60` evals) and `0.713285` (Protocol B, `2.0s`, `143.4` evals). Search space embeds strong human inductive bias rather than zero-prior arbitrary graphs. |
-| **Random Search (`AlgIR`)** | Symbolic Zero-Prior Discovery | **YES** (`C1..C8` & Arena V2) | Uniform sampling of valid AST nodes + structural hash dedup | Confirmatory `C1..C8`: `0.670632` (Protocol A) / `0.602201` (Protocol B, `9.6` evals in Rust-free Python). Competitive at very low budgets (`budget=32` Arena V2 rank `2.25`). |
+| **Optuna (`Optuna_TPE_Parametric`)** | Parametric HPO / Optimizer Tuning | **YES** (`C1..C8` Protocol A/B, `v2_frozen_lr`) | TPE surrogate over fixed human-parameterized Adam/Lion/RMSProp template | **Strongest automated baseline on `C1..C8`**: `0.700826` (Protocol A, `60` evals) and `0.701450` (Protocol B, `2.0s`, `162` evals; superseded historical `v1`: `0.712690` / `0.713285`). Search space embeds strong human inductive bias rather than zero-prior arbitrary graphs. |
+| **Random Search (`AlgIR`)** | Symbolic Zero-Prior Discovery | **YES** (`C1..C8` & Arena V2) | Uniform sampling of valid AST nodes + structural hash dedup | Confirmatory `C1..C8` (`v2_frozen_lr`): `0.600861` (Protocol A) / `0.566384` (Protocol B, `10.2` evals in pure-Python fallback). Competitive at very low budgets (`budget=32` Arena V2 rank `2.25`). |
 | **OpenEvolve / ShinkaEvolve** | LLM Code Evolution | **NO** (`NOT_INSTALLED`) | Open-source evolutionary code mutation via external LLM APIs | Require external LLM inference keys/endpoints excluded from offline reproducible CPU runs; arbitrary Python code synthesis rather than CUDA-free Rust VM rollouts. |
 | **FunSearch** | LLM Combinatorial Search | **NO** (`PAPER_REFERENCE_ONLY`) | Island evolutionary program search with LLM priority functions | Frontier-LLM dependent; lacks offline zero-API algebraic E-Graph canonicalization. |
 | **AlphaEvolve / AlphaDev** | Proprietary Frontier Discovery | **NO** (`PAPER_REFERENCE_ONLY`) | Multi-evaluator frontier-LLM evolutionary cascade (AlphaEvolve) / Assembly RL (AlphaDev) | Closed proprietary compute/LLM infrastructure; **never** claimed beaten or matched without direct execution. |
@@ -95,50 +95,60 @@ Strictly `Discovery -> Validation` (`eval_budget = 40`, `5` seeds `[42, 101, 202
 
 ---
 
-## 5. Single Pristine Phase 6 Confirmatory OOD Evaluation (`C1..C8`, `reports/v7/omega_confirmatory_v1.json`)
+## 5. Validation-Frozen Confirmatory OOD Evaluation (`C1..C8`, `reports/v7/omega_confirmatory_v2_frozen_lr.json`)
 
-**Suite SHA-256:** `1c937f30a31fcd907d3067503df40a9a21b7bb0f134f9bee13a890ba3c4eccff` (`C1_smoothed_l1_lasso`, `C2_highdim_l2_logreg`, `C3_poisson_glm_count`, `C4_iris_mlp_3class`, `C5_linnerud_multioutput_mlp`, `C6_aniso_zakharov`, `C7_shifted_styblinski_tang`, `C8_noisy_lowrank_completion`). Executed **once** across `5` seeds `[11, 23, 37, 53, 71]`, `validation_top_k=3`, `workers=4`.
+> **Supersession Notice (V7.1 Finding F-01):** Earlier V7 Alpha confirmatory bundle [`reports/v7/omega_confirmatory_v1.json`](../../reports/v7/omega_confirmatory_v1.json) evaluated human reference baselines via `native_eval_task_suite(bprog, conf_tasks, use_simd=True)` without freezing validation `best_lr` (`fixed_lr`), inflating `nesterov` (`+0.252323`), `momentum` (`+0.112392`), `sign_sgd` (`+0.078780`), and `rmsprop` (`+0.033219`). `omega_confirmatory_v1.json` is preserved untouched as superseded historical evidence and replaced here by `omega_confirmatory_v2_frozen_lr.json` (`amde-v7-native==7.1.0` active on Windows 11 x86_64, Python 3.14), where **every method and all 9 human baselines** evaluate `C1..C8` strictly at their validation-frozen `fixed_lr`.
 
-### 5.1 Protocol A — Matched Sample Budget (`eval_budget = 60`)
+**Suite SHA-256:** `1c937f30a31fcd907d3067503df40a9a21b7bb0f134f9bee13a890ba3c4eccff` (`C1_smoothed_l1_lasso`, `C2_highdim_l2_logreg`, `C3_poisson_glm_count`, `C4_iris_mlp_3class`, `C5_linnerud_multioutput_mlp`, `C6_aniso_zakharov`, `C7_shifted_styblinski_tang`, `C8_noisy_lowrank_completion`). Executed across `5` seeds `[11, 23, 37, 53, 71]`, `validation_top_k=3`, `workers=4`, `native_rust_available=true`, `cuda_used=false`.
+
+### 5.1 Protocol A — Matched Sample Budget (`eval_budget = 60`, `v2_frozen_lr`)
 
 | Method | Time (`s`) | Evals/s | Mean Disc | Mean Val | Mean `C1..C8` | Std `C1..C8` | Median `C1..C8` | Nodes | Paired vs `V7_Omega` (`diff`, `p_raw`, `p_holm`, `Cliff δ`, `W/L/T`) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **`V7_Omega`** *(zero-prior)* | `1.3748` | `49.824` | `0.601514` | `0.593741` | `0.691043` | `0.012644` | `0.693088` | `13.8` | *Reference* |
-| `V7_Baseline_ff4c195` | `1.4076` | `50.141` | `0.662169` | `0.628309` | `0.683821` | `0.031027` | `0.690931` | `24.6` | `+0.007222`, `p=0.8125`, `p_holm=1.0`, `δ=+0.04` (`3/2/0`) |
-| `AMDE_V6_Full` | `13.8976` | `4.372` | `0.568783` | `0.548605` | `0.640544` | `0.096961` | `0.702541` | `13.0` | `+0.050498`, `p=0.5000`, `p_holm=1.0`, `δ=-0.04` (`2/2/1`) |
-| `Random` | `13.8792` | `4.399` | `0.594163` | `0.570982` | `0.670632` | `0.068524` | `0.705182` | `14.0` | `+0.020411`, `p=1.0000`, `p_holm=1.0`, `δ=-0.24` (`1/3/1`) |
-| `RegEvo_LionStyle` | `17.3864` | `3.478` | `0.613407` | `0.557810` | `0.637310` | `0.083157` | `0.695921` | `27.2` | `+0.053733`, `p=0.5000`, `p_holm=1.0`, `δ=+0.12` (`2/3/0`) |
-| `Optuna_TPE_Parametric` | `1.0985` | `59.184` | `0.730960` | `0.658582` | **`0.712690`** | `0.004987` | `0.714327` | `24.2` | `-0.021647`, `p=0.0625`, `p_holm=0.3125`, `δ=-1.00` (`0/5/0`) |
+| **`V7_Omega`** *(zero-prior)* | `0.9517` | `63.082` | `0.605828` | `0.601719` | `0.613289` | `0.067930` | `0.616803` | `14.2` | *Reference* |
+| `V7_Baseline_ff4c195` | `0.9704` | `62.046` | `0.630845` | `0.616382` | `0.647722` | `0.071005` | `0.650879` | `26.6` | `-0.034434`, `p=0.6250`, `p_holm=1.0`, `δ=-0.36` (`2/3/0`) |
+| `AMDE_V6_Full` | `12.6465` | `4.862` | `0.598800` | `0.576022` | `0.579633` | `0.119601` | `0.622138` | `17.4` | `+0.033655`, `p=0.7500`, `p_holm=1.0`, `δ=+0.04` (`3/2/0`) |
+| `Random` | `12.3022` | `4.887` | `0.594163` | `0.570982` | `0.600861` | `0.036318` | `0.626402` | `14.0` | `+0.012427`, `p=0.8125`, `p_holm=1.0`, `δ=+0.04` (`3/2/0`) |
+| `RegEvo_LionStyle` | `15.4988` | `3.883` | `0.614424` | `0.557810` | `0.619220` | `0.070183` | `0.637404` | `27.2` | `-0.005931`, `p=0.9375`, `p_holm=1.0`, `δ=-0.12` (`2/3/0`) |
+| `Optuna_TPE_Parametric` | `0.7174` | `84.572` | `0.730960` | `0.658582` | **`0.700826`** | `0.009610` | **`0.699665`** | `24.2` | `-0.087538`, `p=0.1250`, `p_holm=0.625`, `δ=-0.68` (`1/4/0`) |
 
-### 5.2 Protocol B — Matched Wall-Clock Compute Budget (`time_budget_s = 2.0`)
+### 5.2 Protocol B — Matched Wall-Clock Compute Budget (`time_budget_s = 2.0`, `v2_frozen_lr`)
 
 | Method | Mean Evals | Time (`s`) | Evals/s | Mean Disc | Mean Val | Mean `C1..C8` | Std `C1..C8` | Median `C1..C8` | Paired vs `V7_Omega_Compute` (`diff`, `p_raw`, `p_holm`, `Cliff δ`, `W/L/T`) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **`V7_Omega_Compute`** | `495.0` | `2.0117` | `246.063` | `0.710816` | `0.659892` | `0.690549` | `0.046830` | `0.709077` | *Reference* (`49.39x` vs V6 throughput) |
-| `V7_Baseline_Compute` | `527.2` | `2.0070` | **`262.709`** | `0.710797` | **`0.664453`** | `0.693974` | `0.024341` | `0.706884` | `-0.003426`, `p=0.9375`, `p_holm=1.0`, `δ=+0.20` (`3/2/0`) |
-| `AMDE_V6_Full` | `10.6` | `2.1294` | `4.982` | `0.518618` | `0.480147` | `0.602201` | `0.120766` | `0.656405` | `+0.088348`, `p=0.3125`, `p_holm=1.0`, `δ=+0.60` (`4/1/0`) |
-| `Random` | `9.6` | `2.0766` | `4.633` | `0.518618` | `0.480147` | `0.602201` | `0.120766` | `0.656405` | `+0.088348`, `p=0.3125`, `p_holm=1.0`, `δ=+0.60` (`4/1/0`) |
-| `Optuna_TPE_Parametric` | `143.4` | `2.0068` | `71.456` | `0.735090` | `0.659405` | **`0.713285`** | `0.005468` | **`0.714327`** | `-0.022736`, `p=0.3750`, `p_holm=1.0`, `δ=-0.28` (`2/3/0`) |
+| **`V7_Omega_Compute`** | `493.0` | `2.0076` | `245.556` | `0.711274` | `0.649310` | `0.690861` | `0.037107` | **`0.711933`** | *Reference* (`45.42x` vs V6 throughput) |
+| `V7_Baseline_Compute` | `517.0` | `2.0099` | **`257.235`** | `0.699519` | `0.647745` | `0.687521` | `0.013146` | `0.685155` | `+0.003340`, `p=0.8125`, `p_holm=1.0`, `δ=+0.20` (`3/2/0`) |
+| `AMDE_V6_Full` | `11.2` | `2.0701` | `5.406` | `0.562056` | `0.507108` | `0.613140` | `0.076669` | `0.626402` | `+0.077722`, `p=0.1875`, `p_holm=0.5625`, `δ=+0.84` (`4/1/0`) |
+| `Random` | `10.2` | `2.0722` | `4.920` | `0.518618` | `0.480147` | `0.566384` | `0.086623` | `0.626402` | `+0.124477`, `p=0.0625`, `p_holm=0.25`, `δ=+1.00` (`5/0/0`) |
+| `Optuna_TPE_Parametric` | `162.0` | `2.0088` | `80.644` | `0.735968` | `0.660947` | **`0.701450`** | `0.010822` | `0.704438` | `-0.010589`, `p=0.5000`, `p_holm=1.0`, `δ=+0.12` (`3/2/0`) |
 
-*(Effect size column reports non-parametric Cliff's $\delta$; paired Cohen's $d$ is stored alongside `cliffs_delta` in `reports/v7/omega_confirmatory_v1.json`.)*
+*(Effect size column reports non-parametric Cliff's $\delta$; paired Cohen's $d$ and 95% confidence intervals are stored verbatim in `reports/v7/omega_confirmatory_v2_frozen_lr.json`.)*
 
-### 5.3 Human-Designed Reference Optimizers on `C1..C8`
+### 5.3 Human-Designed Reference Optimizers on `C1..C8` (Validation-Frozen LR vs Superseded Unfrozen `v1`)
 
-`adam`: `0.721323` (`27` nodes), `adamw`: `0.720924` (`31` nodes), `rmsprop`: `0.715759` (`10` nodes), `sign_sgd`: `0.705182` (`4` nodes), `adagrad`: `0.699253` (`9` nodes), `nesterov`: `0.659519` (`11` nodes), `momentum`: `0.658693` (`7` nodes), `lion`: `0.681315` (`10` nodes), `sgd`: `0.548703` (`3` nodes).
+| Baseline | Validation `best_lr` (`fixed_lr`) | Confirmatory `best_lr` | `v2_frozen_lr` `C1..C8` | Superseded `v1` (Unfrozen) | Delta (`v2 - v1`) | Nodes |
+|---|---:|---:|---:|---:|---:|---:|
+| `adam` | `0.1` | `0.1` | **`0.721323`** | `0.721323` | `0.000000` | `27` |
+| `adamw` | `0.1` | `0.1` | `0.720924` | `0.720924` | `0.000000` | `31` |
+| `adagrad` | `0.1` | `0.1` | `0.699253` | `0.699253` | `0.000000` | `9` |
+| `rmsprop` | `0.1` | `0.1` | `0.682540` | `0.715759` *(OOD tuned `0.03`)* | `-0.033219` | `10` |
+| `lion` | `0.1` | `0.1` | `0.681315` | `0.681315` | `0.000000` | `10` |
+| `sign_sgd` | `0.1` | `0.1` | `0.626402` | `0.705182` *(OOD tuned `0.03`)* | `-0.078780` | `4` |
+| `sgd` | `0.1` | `0.1` | `0.548703` | `0.548703` | `0.000000` | `3` |
+| `momentum` | `0.01` | `0.01` | `0.546301` | `0.658693` *(OOD tuned `0.1`)* | `-0.112392` | `7` |
+| `nesterov` | `0.003` | `0.003` | `0.407196` | `0.659519` *(OOD tuned `0.1`)* | `-0.252323` | `11` |
 
-### 5.4 Honest Scientific Interpretation
+### 5.4 Honest Scientific Interpretation (`v2_frozen_lr`)
 
-1. **Throughput leap is real (`49.39x` Protocol B, `~10.1x` Protocol A):** Rust zero-copy bytecode VM + AVX2/SSE4.2 + Rayon turns 2-second symbolic search from `10.6` evaluations (`AMDE_V6_Full`) into `495.0` evaluations (`V7_Omega_Compute`).
-2. **Consistency & parsimony improved:** In Protocol A, `V7_Omega` had the highest mean `C1..C8` score among zero-prior symbolic searchers (`0.691043 ± 0.012644` with only `13.8` AST nodes vs V6 `0.640544 ± 0.096961` and V7 Baseline `0.683821 ± 0.031027`, `24.6` nodes).
-3. **Zero statistical superiority claim against baselines at `n=5`:** All Holm-adjusted permutation p-values vs baselines are `>= 0.3125` (`INCONCLUSIVE_NO_SIGNIFICANT_DIFF`).
-4. **`Optuna_TPE_Parametric` (`0.713`) and human `adam` (`0.721`) beat `V7_Omega` (`0.691`):** Parameterized tuning over known adaptive templates remains ahead of unconstrained zero-prior graph discovery at 60–500 evaluations. Closing this gap requires longer/richer multi-episode structural priors cleanly gated by Track 7.5's rollback ledger.
-5. **Hardware & Track Caveats:** AVX-512F and ARM NEON codepaths exist behind compile/runtime guards (`#[target_feature(...)]` + runtime CPUID / `is_aarch64_feature_detected!`) but were NOT executed on physical AVX-512 or ARM silicon locally; Track 7.2 approximate LSH deduplication was disabled in `omega_default()` after hurting Validation mean (`0.5828` vs `0.5898`).
+1. **Throughput leap is real (`45.42x` Protocol B, `~13.0x` Protocol A):** Rust zero-copy bytecode VM + AVX2/SSE4.2 + Rayon turns 2-second symbolic search on Windows x86_64 from `11.2` evaluations (`AMDE_V6_Full`, `5.406 evals/s`) into `493.0` evaluations (`V7_Omega_Compute`, `245.556 evals/s`). Historical WSL2 `v1` recorded `246.063 evals/s` vs `4.982` (`49.39x`).
+2. **Parsimony & Protocol B competitiveness:** `V7_Omega_Compute` (`0.690861`, median `0.711933`, `15.4` nodes) narrows the gap vs `Optuna_TPE_Parametric` (`0.701450`, median `0.704438`) and outperforms `AMDE_V6_Full` (`0.613140`) and `Random` (`0.566384`) descriptively on mean, while in low-budget Protocol A (`60` evals) `V7_Baseline_ff4c195` (`0.647722`) and `Optuna_TPE_Parametric` (`0.700826`) exceed `V7_Omega` (`0.613289`).
+3. **Zero statistical superiority claim at `n=5`:** All Holm-adjusted permutation p-values vs baselines are `>= 0.25` (`INCONCLUSIVE_NO_SIGNIFICANT_DIFF`).
+4. **`Optuna_TPE_Parametric` (`0.701`) and human `adam` (`0.721`) remain ahead of `V7_Omega` (`0.691`):** Parameterized tuning over known adaptive templates remains ahead of unconstrained zero-prior graph discovery at 60–500 evaluations.
+5. **Hardware & Track Caveats:** AVX-512F and ARM NEON codepaths exist behind compile/runtime guards (`#[target_feature(...)]` + runtime CPUID / `is_aarch64_feature_detected!`) but were NOT executed on physical AVX-512 or ARM silicon locally; Track 7.2 approximate LSH deduplication remains disabled in `omega_default()` after hurting Validation mean (`0.5828` vs `0.5898`).
 
 ### 5.5 Scientific Forensic Reconciliation
 
-- **Throughput Formula & Historical Comparison (`246.063` vs `4.982` vs `286.41 evals/s`):**
-  - In `reports/v7/omega_confirmatory_v1.json` (Protocol B, `time_budget_s=2.0`, 5 seeds `[11, 23, 37, 53, 71]`, `workers=4`), `V7_Omega_Compute` executed `[514, 523, 459, 493, 486]` evals (mean **`495.0`**) in `[2.0057, 2.0165, 2.0143, 2.0168, 2.0051] s` (mean **`2.0117 s`**), giving `mean_evals_per_sec = 246.063`, vs `AMDE_V6_Full` at `4.982 evals/s` (`10.6` evals in `2.1294 s`) -> **`49.39x` evaluation-throughput multiplier**. That `49.39x` is an engineering execution-rate multiplier, **not** `49.39x` better discovery quality.
-  - Historical **`286.41 evals/s`** (`reports/v7/discovery_benchmark_final.json`, Round 5, 2026-12-09, 10 seeds) measured pre-Omega `AMDE_V7_Compute` (`575.5` evals in `2.0093 s`) on the development-exposed `OOD1..OOD8` workflow. When re-evaluated in Phase 6 (`omega_confirmatory_v1.json`) on `C1..C8`, frozen pre-Omega `V7_Baseline_Compute` measured **`262.709 evals/s`** (`527.2` evals / `2.0070 s`), directly decomposing the gap vs `246.063` into ~`6.3%` Omega-track proposal/monitoring overhead (`262.7 -> 246.1`) and ~`8.3%` session/seed-subset variance (`286.4 -> 262.7`).
-- **Warmup Equivalence & Seed Variance under Protocol B:** Because `AMDE_V6_Full` only completed `10–11` evaluations in `2.0 s`, it remained inside initial random warmup (`init_*` programs), producing identical Discovery (`0.518618`), Validation (`0.480147`), and `C1..C8` (`0.602201`) scores to `Random` (`9–10` evals) across all 5 seeds. On `V7_Omega_Compute`, seed `53` fell to `0.607598` (`C7=0.155404`, `C8=0.613743`), pulling mean (`0.690549`) slightly below `V7_Baseline_Compute` (`0.693974`), even though `V7_Omega_Compute` median (`0.709077`) slightly exceeded `V7_Baseline_Compute` (`0.706884`).
-- **Statistical Power Floor (`n=5`):** With `n=5` paired seeds, the minimum possible two-sided exact sign-flip `p_raw` is $2/2^5 = 0.0625$; after Holm adjustment across 4–5 baselines, $p_{\text{holm}} < 0.05$ is mathematically unreachable ($p_{\text{holm}} \ge 0.25$ / `0.3125`), so **every paired confirmatory comparison is strictly `INCONCLUSIVE_NO_SIGNIFICANT_DIFF`**.
-- **Suite Separation & SHA-256 Scope:** Development Rounds 1–5 exposed `OOD1..OOD8`; Phase 4 track selection used strictly `Discovery -> Validation`; Phase 6 `C1..C8` (`CONFIRMATORY_SUITE_SHA256 = 1c937f30a31fcd907d3067503df40a9a21b7bb0f134f9bee13a890ba3c4eccff`) ran once (`guard_opened_once: true`). **SHA-256 hashing verifies suite definition identity and task-ID disjointness; it does NOT cryptographically prove that holdout code/problems were never accessed out-of-band on a local developer machine.**
+- **Throughput Formula:** In `omega_confirmatory_v2_frozen_lr.json` (Protocol B, `time_budget_s=2.0`, 5 seeds `[11, 23, 37, 53, 71]`, `workers=4`), `V7_Omega_Compute` averaged `493.0` evals in `2.0076 s` (`245.556 evals/s`) vs `AMDE_V6_Full` at `5.406 evals/s` (`11.2` evals in `2.0701 s`) -> **`45.42x`** evaluation-throughput multiplier (engineering execution rate, **not** `45.42x` better discovery quality).
+- **Superseded `v1` Provenance:** `reports/v7/omega_confirmatory_v1.json` remains preserved untouched in git history and the manifest as the pre-remediation V7 Alpha artifact; all comparisons for `v7.1.0` rely on `reports/v7/omega_confirmatory_v2_frozen_lr.json` where `val_best_lr == frozen_lr == confirmatory_best_lr` for all 9 human baselines and all candidate searches.
+- **Statistical Power Floor (`n=5`):** With `n=5` paired seeds, the minimum possible two-sided exact sign-flip `p_raw` is $2/2^5 = 0.0625$; after Holm adjustment across 4–5 baselines, $p_{\text{holm}} < 0.05$ is mathematically unreachable ($p_{\text{holm}} \ge 0.25$), so **every paired confirmatory comparison is strictly `INCONCLUSIVE_NO_SIGNIFICANT_DIFF`**.
+- **Suite Separation & SHA-256 Scope:** Development Rounds 1–5 exposed `OOD1..OOD8`; Phase 4 track selection used strictly `Discovery -> Validation`; Phase 6 `C1..C8` (`CONFIRMATORY_SUITE_SHA256 = 1c937f30a31fcd907d3067503df40a9a21b7bb0f134f9bee13a890ba3c4eccff`) ran with single-use `ConfirmatoryOODGuard`. **SHA-256 hashing verifies suite definition identity and task-ID disjointness; it does NOT cryptographically prove that holdout code/problems were never accessed out-of-band on a local developer machine.**

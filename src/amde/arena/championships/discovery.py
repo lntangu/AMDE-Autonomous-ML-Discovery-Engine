@@ -1,4 +1,14 @@
-"""Championship 02: Autonomous Algorithm Discovery System Championship runner."""
+"""Championship 02: Autonomous Algorithm Discovery System Championship runner.
+
+Protocol notice (AMDE V7.1 OOD methodological disclosure):
+    Arena Protocol 1.0.0 calls ``evaluate_program_on_tasks(..., ood_tasks)``
+    without ``fixed_lr`` so longitudinal V6/Arena scoreboard comparisons
+    remain comparable across historical runs. Because OOD LR grid sweeps can
+    overstate OOD performance relative to validation-frozen protocols, Arena v1
+    results carry ``ood_lr_protocol = "legacy_arena_v1_grid_sweep"`` and MUST NOT
+    be represented as validation-frozen confirmatory OOD evidence (use V7.1
+    ``ConfirmatoryOODGuard`` + ``fixed_lr`` for unbiased confirmatory claims).
+"""
 
 from __future__ import annotations
 
@@ -324,6 +334,12 @@ def run_discovery_championship(
     hw_payload = capture_environment_metadata(blas_threads=config.blas_threads, max_workers=1)
     results_payload = {
         "protocol_version": ARENA_PROTOCOL_VERSION,
+        "ood_lr_protocol": "legacy_arena_v1_grid_sweep",
+        "ood_lr_protocol_note": (
+            "Legacy Arena v1.0.0 grid-sweep OOD protocol retained for historical V6 "
+            "comparability; not validation-frozen confirmatory OOD evidence "
+            "(see AMDE V7.1 ConfirmatoryOODGuard fixed_lr protocol)."
+        ),
         "championship": ChampionshipType.DISCOVERY.value,
         "run_id": run_id,
         "officiality": config.officiality.value,
@@ -351,6 +367,12 @@ def run_discovery_championship(
     }
     manifest_payload = {
         "protocol_version": ARENA_PROTOCOL_VERSION,
+        "ood_lr_protocol": "legacy_arena_v1_grid_sweep",
+        "ood_lr_protocol_note": (
+            "Legacy Arena v1.0.0 grid-sweep OOD protocol retained for historical V6 "
+            "comparability; not validation-frozen confirmatory OOD evidence "
+            "(see AMDE V7.1 ConfirmatoryOODGuard fixed_lr protocol)."
+        ),
         "championship": ChampionshipType.DISCOVERY.value,
         "suite": config.suite,
         "officiality": config.officiality.value,

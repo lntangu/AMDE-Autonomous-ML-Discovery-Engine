@@ -95,7 +95,8 @@ def _eval_confirmatory_record(
     *,
     seed: int,
 ) -> dict[str, Any]:
-    conf_res = native_eval_task_suite(prog, conf_tasks, use_simd=True)
+    frozen_lr = float(val_res["best_lr"])
+    conf_res = native_eval_task_suite(prog, conf_tasks, fixed_lr=frozen_lr, use_simd=True)
     per_task = {
         tid: round(float(info["score"]), 6)
         for tid, info in conf_res["per_task"].items()
@@ -110,6 +111,7 @@ def _eval_confirmatory_record(
         "evals_per_sec": round(int(raw["evals_consumed"]) / max(1e-6, float(wall_s)), 3),
         "discovery_fitness": float(raw["best_fitness"]),
         "validation_fitness": float(val_res["fitness"]),
+        "frozen_lr": frozen_lr,
         "confirmatory_ood_fitness": float(conf_res["fitness"]),
         "confirmatory_best_lr": float(conf_res["best_lr"]),
         "confirmatory_per_task": per_task,
@@ -179,10 +181,24 @@ def run_confirmatory_benchmark(
     for bname, bprog in make_baseline_programs().items():
         d_res = native_eval_task_suite(bprog, disc_tasks, use_simd=True)
         v_res = native_eval_task_suite(bprog, val_tasks, use_simd=True)
-        c_res = native_eval_task_suite(bprog, conf_tasks, use_simd=True)
+        baseline_frozen_lr = float(v_res["best_lr"])
+        c_res = native_eval_task_suite(
+            bprog,
+            conf_tasks,
+            fixed_lr=baseline_frozen_lr,
+            use_simd=True,
+        )
+        if abs(float(c_res["best_lr"]) - baseline_frozen_lr) > 1e-12:
+            raise AssertionError(
+                f"Confirmatory OOD LR drift detected for baseline {bname}: "
+                f"expected frozen_lr={baseline_frozen_lr}, got {c_res['best_lr']}"
+            )
         human_baselines[bname] = {
             "discovery_fitness": float(d_res["fitness"]),
             "validation_fitness": float(v_res["fitness"]),
+            "val_best_lr": baseline_frozen_lr,
+            "frozen_lr": baseline_frozen_lr,
+            "confirmatory_best_lr": float(c_res["best_lr"]),
             "confirmatory_ood_fitness": float(c_res["fitness"]),
             "confirmatory_per_task": {tid: round(float(info["score"]), 6) for tid, info in c_res["per_task"].items()},
             "nodes": bprog.total_nodes(),
@@ -382,7 +398,14 @@ def run_confirmatory_benchmark(
     )
 
     return {
-        "schema_version": "amde.v7.confirmatory.v1",
+        "schema_version": "amde.v7.confirmatory.v2_frozen_lr",
+        "ood_lr_protocol": "validation_frozen_fixed_lr_all_methods_and_baselines",
+        "supersedes": "reports/v7/omega_confirmatory_v1.json",
+        "supersession_note": (
+            "Supersedes reports/v7/omega_confirmatory_v1.json where human baselines "
+            "re-tuned LR on C1..C8; all V7/V6/search methods and all 9 human baselines "
+            "evaluate C1..C8 strictly at their validation-frozen learning rates."
+        ),
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "platform": platform.platform(),
         "python": platform.python_version(),
@@ -420,7 +443,7 @@ def run_confirmatory_benchmark(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run single pristine Phase 6 confirmatory OOD evaluation (C1..C8).")
-    parser.add_argument("--output", type=Path, default=REPO_ROOT / "reports" / "v7" / "omega_confirmatory_v1.json")
+    parser.add_argument("--output", type=Path, default=REPO_ROOT / "reports" / "v7" / "omega_confirmatory_v2_frozen_lr.json")
     parser.add_argument("--force", action="store_true", help="Allow overwriting an existing report bundle.")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
