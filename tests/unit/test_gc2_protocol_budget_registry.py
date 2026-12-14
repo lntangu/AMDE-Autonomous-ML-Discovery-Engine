@@ -71,24 +71,52 @@ def test_campaign_1367_budget_validation_and_disjointness() -> None:
     with pytest.raises(BudgetValidationError, match="1367"):
         validate_campaign_budget_spec(bad_cap)
 
-    # Fair recalculation for alternative entrant counts
+    # Fair recalculation for K=10 and alternative entrant counts
+    alloc_10 = compute_fair_budget_allocation(10)
+    assert alloc_10["stage_a_datasets"] == 32
+    assert alloc_10["stage_b_datasets"] == 30
+    assert alloc_10["scheduled_executions"] == 1350
+    assert alloc_10["contingency_reserve"] == 17
+
     alloc_8 = compute_fair_budget_allocation(8)
     assert alloc_8["max_total_executions"] == 1367
     assert alloc_8["scheduled_executions"] + alloc_8["contingency_reserve"] == 1367
     assert alloc_8["stage_c_executions"] == 64
     assert alloc_8["stage_d_executions"] == 24
 
+    # Overlapping seeds or unknown contingency failure classes must fail
+    bad_seeds = copy.deepcopy(spec)
+    bad_seeds["stages"]["stage_b_confirmatory"]["seeds"] = [101, 404]
+    with pytest.raises(BudgetValidationError, match="disjoint"):
+        validate_campaign_budget_spec(bad_seeds)
+
+    bad_fc = copy.deepcopy(spec)
+    bad_fc["contingency_policy"]["allowed_failure_classes"].append("ARBITRARY_RERUN")
+    with pytest.raises(BudgetValidationError, match="Unrecognized"):
+        validate_campaign_budget_spec(bad_fc)
+
 
 def test_budget_enforcer_blocks_attempt_1368_and_forbids_model_retries() -> None:
     enforcer = CampaignBudgetEnforcer(max_total_executions=1367, scheduled_cap=1350, contingency_reserve=17)
 
-    # Consume all 1350 scheduled executions
+    # Cannot retry an unattempted primary key
+    with pytest.raises(BudgetValidationError, match="unattempted"):
+        enforcer.authorize_attempt(
+            stage=CampaignStage.SCREENING,
+            entrant_id="ent_0",
+            dataset_id="ds_0",
+            seed=101,
+            is_retry=True,
+            retry_reason=FailureClass.HARDWARE_INTERRUPT,
+        )
+
+    # Consume all 1350 scheduled executions (10 entrants x 135 tasks/seeds)
     for i in range(1350):
         auth = enforcer.authorize_attempt(
             stage=CampaignStage.SCREENING,
             entrant_id=f"ent_{i % 10}",
-            dataset_id=f"ds_{i // 10}",
-            seed=101 + (i % 2),
+            dataset_id=f"ds_{(i // 10) // 2}",
+            seed=101 + ((i // 10) % 2),
         )
         assert auth.attempt_index == i + 1
 
@@ -105,7 +133,7 @@ def test_budget_enforcer_blocks_attempt_1368_and_forbids_model_retries() -> None
     for forbidden in (FailureClass.MODEL_FAILURE, FailureClass.TIMEOUT, FailureClass.BUDGET_OVERRUN):
         with pytest.raises(BudgetValidationError):
             enforcer.authorize_attempt(
-                stage=CampaignStage.CONFIRMATORY,
+                stage=CampaignStage.SCREENING,
                 entrant_id="ent_0",
                 dataset_id="ds_0",
                 seed=101,
@@ -116,7 +144,7 @@ def test_budget_enforcer_blocks_attempt_1368_and_forbids_model_retries() -> None
     # Valid infra interruption consumes contingency reserve up to 17
     for r in range(17):
         auth = enforcer.authorize_attempt(
-            stage=CampaignStage.CONFIRMATORY,
+            stage=CampaignStage.SCREENING,
             entrant_id=f"ent_{r % 10}",
             dataset_id="ds_0",
             seed=101,
@@ -129,7 +157,7 @@ def test_budget_enforcer_blocks_attempt_1368_and_forbids_model_retries() -> None
     # Attempt #1368 must ALWAYS raise BudgetExceededError
     with pytest.raises(BudgetExceededError):
         enforcer.authorize_attempt(
-            stage=CampaignStage.CONFIRMATORY,
+            stage=CampaignStage.SCREENING,
             entrant_id="ent_0",
             dataset_id="ds_0",
             seed=101,
@@ -164,11 +192,13 @@ def test_amde_v7_1_adapter_runs_classification_and_regression() -> None:
         X_test=Xc[100:],
         task_type="binary",
         seed=11,
-        time_budget_s=4.0,
-        max_evals=3,
+        time_budget_s=14.0,
+        max_evals=5,
         max_workers=1,
+        budget_protocol="evaluation_budget",
     )
     assert res_cls.status == "ok", res_cls.error
+    assert res_cls.eval_trials >= 2
     assert res_cls.y_test_pred is not None and len(res_cls.y_test_pred) == 20
     assert res_cls.y_test_proba is not None and res_cls.y_test_proba.shape == (20, 2)
     assert res_cls.peak_rss_mb > 0.0

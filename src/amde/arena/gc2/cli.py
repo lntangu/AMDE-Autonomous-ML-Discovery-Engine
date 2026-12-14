@@ -46,6 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--static-dir", type=Path, default=Path("web/observatory"))
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8052)
+    p_srv.add_argument("--official-only", action="store_true", help="Exclude DEMO_NON_OFFICIAL records from API")
 
     return parser
 
@@ -97,7 +98,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .api import create_observatory_app
 
         store = ObservatoryStore(args.db)
-        app = create_observatory_app(store, static_dir=args.static_dir)
+        app = create_observatory_app(store, static_dir=args.static_dir, include_demo=not args.official_only)
         uvicorn.run(app, host=args.host, port=args.port, log_level="info")
         return 0
 

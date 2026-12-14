@@ -36,7 +36,10 @@ AMDE Global Championship II evolves Championship Arena V2.1 (`1.0.0`) into a rig
 4. **Observatory Vertical Slice (`web/observatory/` + `src/amde/arena/gc2/api.py`):**
    - Read-only FastAPI + SSE (`Last-Event-ID` cursor), SHA-256 hash-chained SQLite WAL events, strict CSP, 2D Pareto & CI plots, 3D Benchmark Universe & Live Activity with 2D fallback & reduced-motion support, and unmistakable `DEMO — NON-OFFICIAL` labeling.
 
-## 3. Exact Next Actions to Reach Live Campaign Qualification
+## 3. Independent Review History (`INDEPENDENT_REVIEW_REPORT.md`)
+- **Pass 1 (`bc92e25`):** Independent read-only auditor (`f3e314ba-73ff-4b92-a3d5-0cb80aa3f268`) reported `FAIL` with 6 High and 6 Medium findings. All 6 High and 6 Medium findings were resolved, verified with expanded tests (`14/14` GC2 + `36/36` V2.1/V7.1), and submitted for Pass-2 re-audit.
+
+## 4. Exact Next Actions to Reach Live Campaign Qualification
 1. Complete independent read-only review (`INDEPENDENT_REVIEW_REPORT.md`) on this commit.
 2. Build and security-audit the 10 per-entrant Linux Docker containers (`amde-gc2-*`) and fix `load_openml_task_dataset` to preserve native categorical dtypes.
 3. Pre-stage all 62 disjoint Stage A/B datasets with SHA-256 checksums (sealing Stage B confirmatory test labels in the referee vault).

@@ -128,43 +128,44 @@ class AMDEv71AutoMLAdapter:
         max_workers: int,
         budget_protocol: str = "compute_budget",
     ) -> AutoMLFitResult:
-        _ = (X_val, y_val, max_workers, budget_protocol)
+        from amde.v6.scheduler import scoped_thread_limits
         from amde.wrapper import AMDEClassifier, AMDERegressor
 
         t0 = time.perf_counter()
         cpu0 = time.process_time()
         eff_budget = max(2, int(round(time_budget_s)))
-        eff_evals = max(2, int(max_evals))
+        eff_evals = None if budget_protocol == "compute_budget" else max(2, int(max_evals))
 
         try:
-            if task_type == "regression":
-                est = AMDERegressor(
-                    time_budget=eff_budget,
-                    max_evaluations=eff_evals,
-                    seed=int(seed),
-                    holdout_size=0.0,
-                    verbose=0,
-                )
-            elif task_type in ("binary", "multiclass"):
-                est = AMDEClassifier(
-                    time_budget=eff_budget,
-                    max_evaluations=eff_evals,
-                    seed=int(seed),
-                    holdout_size=0.0,
-                    verbose=0,
-                )
-            else:
-                return AutoMLFitResult(
-                    entrant_id=self.entrant_id,
-                    status="unsupported_task",
-                    train_time_s=0.0,
-                    inference_time_s=0.0,
-                    peak_rss_mb=measure_peak_rss_mb(),
-                    eval_trials=0,
-                    error=f"Unsupported task_type: {task_type!r}",
-                )
+            with scoped_thread_limits(max(1, int(max_workers))):
+                if task_type == "regression":
+                    est = AMDERegressor(
+                        time_budget=eff_budget,
+                        max_evaluations=eff_evals,
+                        seed=int(seed),
+                        holdout_size=0.0,
+                        verbose=0,
+                    )
+                elif task_type in ("binary", "multiclass"):
+                    est = AMDEClassifier(
+                        time_budget=eff_budget,
+                        max_evaluations=eff_evals,
+                        seed=int(seed),
+                        holdout_size=0.0,
+                        verbose=0,
+                    )
+                else:
+                    return AutoMLFitResult(
+                        entrant_id=self.entrant_id,
+                        status="unsupported_task",
+                        train_time_s=0.0,
+                        inference_time_s=0.0,
+                        peak_rss_mb=measure_peak_rss_mb(),
+                        eval_trials=0,
+                        error=f"Unsupported task_type: {task_type!r}",
+                    )
 
-            est.fit(X_train, y_train)
+                est.fit(X_train, y_train)
             train_time_s = round(time.perf_counter() - t0, 4)
 
             t_inf0 = time.perf_counter()
@@ -184,7 +185,8 @@ class AMDEv71AutoMLAdapter:
                 if vp.ndim == 2:
                     y_val_proba = vp
 
-            n_trials = int(getattr(est, "n_evaluations_", 1) or 1)
+            ledger = getattr(est, "budget_ledger_", None) or {}
+            n_trials = int(ledger.get("evaluations_completed", 1) or 1)
             return AutoMLFitResult(
                 entrant_id=self.entrant_id,
                 status="ok",

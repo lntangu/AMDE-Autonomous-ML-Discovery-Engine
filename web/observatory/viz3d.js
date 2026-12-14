@@ -142,14 +142,18 @@
       draw();
     });
 
+    let rafId = null;
     function tick() {
+      rafId = null;
       if (!motionPaused && !dragging && !fallback2D) {
         yaw += 0.003;
         draw();
+        rafId = requestAnimationFrame(tick);
       }
-      requestAnimationFrame(tick);
     }
-    requestAnimationFrame(tick);
+    if (!motionPaused && !fallback2D) {
+      rafId = requestAnimationFrame(tick);
+    }
     draw();
 
     return {
@@ -166,8 +170,20 @@
         }
         draw();
       },
-      setFallback2D(flag) { fallback2D = !!flag; draw(); },
-      setMotionPaused(flag) { motionPaused = !!flag; },
+      setFallback2D(flag) {
+        fallback2D = !!flag;
+        if (!fallback2D && !motionPaused && rafId === null) rafId = requestAnimationFrame(tick);
+        draw();
+      },
+      setMotionPaused(flag) {
+        motionPaused = !!flag;
+        if (motionPaused && rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        } else if (!motionPaused && !fallback2D && rafId === null) {
+          rafId = requestAnimationFrame(tick);
+        }
+      },
       reset() { yaw = 0.65; pitch = 0.35; zoom = 1.05; draw(); },
     };
   }
@@ -192,6 +208,7 @@
         ctx.fillStyle = t.text;
         ctx.font = "13px system-ui, sans-serif";
         ctx.fillText("Idle: 0 active or recorded jobs (no decorative nodes rendered).", 20, H / 2);
+        if (readoutEl) readoutEl.textContent = "Idle: 0 active or recorded jobs.";
         return;
       }
 

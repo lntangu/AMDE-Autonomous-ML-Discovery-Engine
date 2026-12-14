@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from typing import Any, Mapping
 
@@ -40,10 +41,8 @@ def compute_fair_budget_allocation(n_entrants: int, cap: int = MAX_CAMPAIGN_EXEC
     if total_datasets < 4:
         raise BudgetValidationError(f"Insufficient budget for Stage A and Stage B datasets (k={k}, cap={cap})")
 
-    n_stage_a = min(32, (total_datasets + 1) // 2)
-    n_stage_b = min(30, total_datasets - n_stage_a)
-    if n_stage_a + n_stage_b < total_datasets and n_stage_b < 30:
-        n_stage_b = min(30, total_datasets - n_stage_a)
+    n_stage_b = min(30, total_datasets // 2)
+    n_stage_a = min(32, total_datasets - n_stage_b)
 
     stage_a_exec = k * n_stage_a * 2
     stage_b_exec = k * n_stage_b * 2
@@ -121,8 +120,10 @@ def validate_campaign_budget_spec(spec: Mapping[str, Any]) -> dict[str, Any]:
     sb_seeds = list(sb.get("seeds") or [])
     if len(sa_seeds) < 2 or len(sb_seeds) < 2:
         raise BudgetValidationError("Stage A and Stage B each require at least 2 seeds.")
-    if set(sa_seeds) != set(sa_seeds) or len(set(sa_seeds)) != len(sa_seeds) or len(set(sb_seeds)) != len(sb_seeds):
+    if len(set(sa_seeds)) != len(sa_seeds) or len(set(sb_seeds)) != len(sb_seeds):
         raise BudgetValidationError("Duplicate seeds forbidden.")
+    if set(sa_seeds) & set(sb_seeds):
+        raise BudgetValidationError(f"Stage A and Stage B seeds must be disjoint; overlap={sorted(set(sa_seeds) & set(sb_seeds))}")
 
     # Verify stratification counts match dataset records
     for stage_label, st_obj, ds_list in (("Stage A", sa, sa_datasets), ("Stage B", sb, sb_datasets)):
@@ -169,6 +170,10 @@ def validate_campaign_budget_spec(spec: Mapping[str, Any]) -> dict[str, Any]:
     if cont_policy.get("auto_consume", False) is not False:
         raise BudgetValidationError("contingency_policy.auto_consume must be false.")
     allowed_classes = {str(x) for x in cont_policy.get("allowed_failure_classes", ())}
+    valid_contingency_names = {c.value for c in ALLOWED_CONTINGENCY_FAILURE_CLASSES}
+    unknown_allowed = sorted(allowed_classes - valid_contingency_names)
+    if unknown_allowed:
+        raise BudgetValidationError(f"Unrecognized or forbidden contingency failure classes allowed: {unknown_allowed}")
     for bad in ("MODEL_FAILURE", "TIMEOUT", "BUDGET_OVERRUN", "SELECTIVE_RERUN"):
         if bad in allowed_classes:
             raise BudgetValidationError(f"Forbidden contingency failure class allowed: {bad}")
@@ -215,6 +220,7 @@ class CampaignBudgetEnforcer:
         self.contingency_attempts = 0
         self.seen_primary_keys: set[tuple[str, str, str, int]] = set()
         self.audit_log: list[dict[str, Any]] = []
+        self._lock = threading.Lock()
 
     @property
     def total_attempts(self) -> int:
@@ -232,51 +238,56 @@ class CampaignBudgetEnforcer:
     ) -> AttemptAuthorization:
         """Authorize a single execution attempt, enforcing hard total & contingency caps."""
         st = CampaignStage(stage)
-        if self.total_attempts + 1 > self.max_total_executions:
-            raise BudgetExceededError(
-                f"Campaign hard budget cap ({self.max_total_executions}) exhausted; attempt rejected."
+        with self._lock:
+            if self.total_attempts + 1 > self.max_total_executions:
+                raise BudgetExceededError(
+                    f"Campaign hard budget cap ({self.max_total_executions}) exhausted; attempt rejected."
+                )
+
+            key = (st.value, entrant_id, dataset_id, int(seed))
+            if not is_retry:
+                if key in self.seen_primary_keys:
+                    raise BudgetValidationError(
+                        f"Duplicate primary execution key {key} requires explicit contingency retry flag."
+                    )
+                if self.scheduled_attempts + 1 > self.scheduled_cap:
+                    raise BudgetExceededError(
+                        f"Scheduled execution cap ({self.scheduled_cap}) reached; cannot schedule extra primary runs."
+                    )
+                self.seen_primary_keys.add(key)
+                self.scheduled_attempts += 1
+            else:
+                if key not in self.seen_primary_keys:
+                    raise BudgetValidationError(
+                        f"Cannot authorize contingency retry for unattempted primary key {key}."
+                    )
+                if retry_reason is None:
+                    raise BudgetValidationError("Contingency retry requires explicit FailureClass reason.")
+                fc = FailureClass(retry_reason)
+                if fc not in ALLOWED_CONTINGENCY_FAILURE_CLASSES:
+                    raise BudgetValidationError(
+                        f"FailureClass {fc.value!r} is NOT eligible for contingency retry; "
+                        f"allowed={sorted(c.value for c in ALLOWED_CONTINGENCY_FAILURE_CLASSES)}"
+                    )
+                if self.contingency_attempts + 1 > self.contingency_reserve:
+                    raise BudgetExceededError(
+                        f"Contingency reserve ({self.contingency_reserve}) exhausted; retry rejected."
+                    )
+                self.contingency_attempts += 1
+
+            entry = {
+                "attempt_index": self.total_attempts,
+                "stage": st.value,
+                "entrant_id": entrant_id,
+                "dataset_id": dataset_id,
+                "seed": int(seed),
+                "is_retry": bool(is_retry),
+                "retry_reason": FailureClass(retry_reason).value if retry_reason else None,
+            }
+            self.audit_log.append(entry)
+            return AttemptAuthorization(
+                attempt_index=self.total_attempts,
+                is_contingency=bool(is_retry),
+                remaining_total=self.max_total_executions - self.total_attempts,
+                remaining_contingency=self.contingency_reserve - self.contingency_attempts,
             )
-
-        key = (st.value, entrant_id, dataset_id, int(seed))
-        if not is_retry:
-            if key in self.seen_primary_keys:
-                raise BudgetValidationError(
-                    f"Duplicate primary execution key {key} requires explicit contingency retry flag."
-                )
-            if self.scheduled_attempts + 1 > self.scheduled_cap:
-                raise BudgetExceededError(
-                    f"Scheduled execution cap ({self.scheduled_cap}) reached; cannot schedule extra primary runs."
-                )
-            self.seen_primary_keys.add(key)
-            self.scheduled_attempts += 1
-        else:
-            if retry_reason is None:
-                raise BudgetValidationError("Contingency retry requires explicit FailureClass reason.")
-            fc = FailureClass(retry_reason)
-            if fc not in ALLOWED_CONTINGENCY_FAILURE_CLASSES:
-                raise BudgetValidationError(
-                    f"FailureClass {fc.value!r} is NOT eligible for contingency retry; "
-                    f"allowed={sorted(c.value for c in ALLOWED_CONTINGENCY_FAILURE_CLASSES)}"
-                )
-            if self.contingency_attempts + 1 > self.contingency_reserve:
-                raise BudgetExceededError(
-                    f"Contingency reserve ({self.contingency_reserve}) exhausted; retry rejected."
-                )
-            self.contingency_attempts += 1
-
-        entry = {
-            "attempt_index": self.total_attempts,
-            "stage": st.value,
-            "entrant_id": entrant_id,
-            "dataset_id": dataset_id,
-            "seed": int(seed),
-            "is_retry": bool(is_retry),
-            "retry_reason": FailureClass(retry_reason).value if retry_reason else None,
-        }
-        self.audit_log.append(entry)
-        return AttemptAuthorization(
-            attempt_index=self.total_attempts,
-            is_contingency=bool(is_retry),
-            remaining_total=self.max_total_executions - self.total_attempts,
-            remaining_contingency=self.contingency_reserve - self.contingency_attempts,
-        )

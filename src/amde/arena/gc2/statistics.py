@@ -102,7 +102,8 @@ def evaluate_gc2_predictions(
             probs = probs / np.sum(probs, axis=1, keepdims=True)
             classes = np.unique(y_t)
             try:
-                ll = float(log_loss(y_t, probs, labels=classes if len(classes) == probs.shape[1] else None))
+                ll_labels = np.arange(probs.shape[1]) if np.issubdtype(y_t.dtype, np.integer) and int(np.max(y_t)) < probs.shape[1] and int(np.min(y_t)) >= 0 else classes
+                ll = float(log_loss(y_t, probs, labels=ll_labels))
             except Exception:
                 ll = None
             if task_type == "binary" and probs.shape[1] == 2 and len(classes) == 2:
@@ -122,7 +123,7 @@ def evaluate_gc2_predictions(
                 except Exception:
                     brier = None
                     ece = None
-            elif probs.shape[1] > 2:
+            elif probs.shape[1] > 2 and len(classes) >= 2:
                 try:
                     roc_auc = float(roc_auc_score(y_t, probs, multi_class="ovr", average="macro"))
                 except Exception:
@@ -139,8 +140,9 @@ def evaluate_gc2_predictions(
     }
     primary_val = metric_lookup.get(eff_metric)
     if primary_val is None or not math.isfinite(primary_val):
+        fail_status = "undefined_metric" if y_proba is not None else "missing_probabilities"
         return {
-            "status": "missing_probabilities",
+            "status": fail_status,
             "primary_metric_name": eff_metric,
             "primary_score": None,
             "accuracy": round(acc, 6),
@@ -211,9 +213,9 @@ def compute_bradley_terry_mle(
 def _normalize_records_per_dataset(
     records: Sequence[Mapping[str, Any]],
     *,
-    failure_floor: float = 0.0,
+    failure_floor: float = -0.05,
 ) -> list[dict[str, Any]]:
-    """Normalize completed scores to [0, 1] per dataset_id; assign penalized floor to failures."""
+    """Normalize completed scores to [0, 1] per dataset_id; assign penalized floor strictly below 0 to failures."""
     by_ds: dict[str, list[float]] = defaultdict(list)
     for rec in records:
         if rec.get("status") == "ok" and isinstance(rec.get("score"), (int, float)) and math.isfinite(float(rec["score"])):
@@ -385,21 +387,29 @@ def compute_gc2_leaderboards_and_verdict(
 
     norm_recs = _normalize_records_per_dataset(records)
 
-    # 1. Predictive Quality (all primary tasks in Stage A/B)
-    primary_recs = [r for r in norm_recs if r.get("stage") in ("stage_a_screening", "stage_b_confirmatory", None)]
-    if not primary_recs:
-        primary_recs = norm_recs
+    # Strict separation: Stage B confirmatory inference never mixes with exploratory Stage A screening.
+    stage_b_recs = [r for r in norm_recs if r.get("stage") == "stage_b_confirmatory"]
+    stage_a_recs = [r for r in norm_recs if r.get("stage") == "stage_a_screening"]
+    if stage_b_recs:
+        primary_recs = stage_b_recs
+        exploratory_only = False
+    elif stage_a_recs:
+        primary_recs = stage_a_recs
+        exploratory_only = True
+    else:
+        primary_recs = [r for r in norm_recs if r.get("stage") != "stage_c_robustness"] or norm_recs
+        exploratory_only = False
 
     def _eff_score(r: Mapping[str, Any]) -> float:
-        return float(r.get("effective_score", 0.0))
+        return float(r.get("effective_score", -0.05))
 
     def _compute_eff_score(r: Mapping[str, Any]) -> float:
         if r.get("status") != "ok":
-            return 0.0
+            return -0.05
         t = max(0.01, float(r.get("train_time_s", 1.0)))
         b = max(1.0, float(r.get("budget_s", 60.0)))
         speed_bonus = max(0.0, 1.0 - t / b)
-        return round(0.7 * float(r.get("effective_score", 0.0)) + 0.3 * speed_bonus, 6)
+        return round(0.7 * max(0.0, float(r.get("effective_score", 0.0))) + 0.3 * speed_bonus, 6)
 
     def _reliability_score(r: Mapping[str, Any]) -> float:
         return 1.0 if r.get("status") == "ok" else 0.0
@@ -417,37 +427,39 @@ def compute_gc2_leaderboards_and_verdict(
     rel_board = _rank_board(norm_recs, score_extractor=_reliability_score, bootstrap_reps=bootstrap_reps, seed=seed)
     rob_board = _rank_board(rob_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed) if rob_recs else {"standings": [], "n_datasets": 0}
 
-    # 8. Overall Complete AutoML composite with pre-registered weights (0.45/0.20/0.15/0.10/0.10)
+    # 8. Overall Complete AutoML composite with pre-registered weights (0.45/0.20/0.15/0.10/0.10).
+    # Never fabricate missing Generalization or Robustness scores from Predictive Quality.
     def _lookup(board: Mapping[str, Any]) -> dict[str, float]:
         return {row["entrant_id"]: float(row["mean_score"]) for row in board.get("standings", [])}
 
     pq_map = _lookup(pq_board)
-    gen_map = _lookup(gen_board) or pq_map
+    gen_map = _lookup(gen_board)
     rel_map = _lookup(rel_board)
-    rob_map = _lookup(rob_board) or pq_map
+    rob_map = _lookup(rob_board)
     ce_map = _lookup(ce_board)
+
+    weighted_components = [
+        ("predictive_quality", 0.45, pq_map),
+        ("generalization", 0.20, gen_map),
+        ("reliability", 0.15, rel_map),
+        ("robustness", 0.10, rob_map),
+        ("compute_efficiency", 0.10, ce_map),
+    ]
+    active_weight_sum = sum(w for _, w, mp in weighted_components if mp) or 1.0
 
     overall_rows: list[dict[str, Any]] = []
     pq_by_ent = {row["entrant_id"]: row for row in pq_board["standings"]}
     for ent in entrants_present:
-        comp = (
-            0.45 * pq_map.get(ent, 0.0)
-            + 0.20 * gen_map.get(ent, 0.0)
-            + 0.15 * rel_map.get(ent, 0.0)
-            + 0.10 * rob_map.get(ent, 0.0)
-            + 0.10 * ce_map.get(ent, 0.0)
-        )
+        comp = sum(w * mp.get(ent, 0.0) for _, w, mp in weighted_components if mp) / active_weight_sum
         base_row = dict(pq_by_ent.get(ent, {"entrant_id": ent, "mean_rank": len(entrants_present), "completion_rate": 0.0}))
         base_row["composite_score"] = round(comp, 6)
         base_row["components"] = {
-            "predictive_quality": pq_map.get(ent, 0.0),
-            "generalization": gen_map.get(ent, 0.0),
-            "reliability": rel_map.get(ent, 0.0),
-            "robustness": rob_map.get(ent, 0.0),
-            "compute_efficiency": ce_map.get(ent, 0.0),
+            name: (mp.get(ent, 0.0) if mp else None)
+            for name, _, mp in weighted_components
         }
+        base_row["active_weight_sum"] = round(active_weight_sum, 4)
         overall_rows.append(base_row)
-    overall_rows.sort(key=lambda r: (-r["composite_score"], r["mean_rank"]))
+    overall_rows.sort(key=lambda r: (-r["composite_score"], r["mean_rank"], -float(r.get("completion_rate", 0.0))))
     for pos, row in enumerate(overall_rows, start=1):
         row["rank"] = pos
 
@@ -479,6 +491,7 @@ def compute_gc2_leaderboards_and_verdict(
                 f"Insufficient qualified entrants ({len(qualified)}), datasets ({pq_board['n_datasets']}), "
                 f"or min_seeds ({min_seeds_observed}) for statistical verdict."
             ),
+            "exploratory_only": exploratory_only,
             "leader": standings[0]["entrant_id"] if standings else None,
             "runner_up": standings[1]["entrant_id"] if len(standings) > 1 else None,
             "leaderboards": leaderboards,
@@ -499,9 +512,9 @@ def compute_gc2_leaderboards_and_verdict(
         diffs = [leader_units[u] - opp_units[u] for u in shared]
         diff_ci = clustered_bootstrap_mean_ci({u: [leader_units[u] - opp_units[u]] for u in shared}, repetitions=bootstrap_reps, seed=seed)
         try:
-            w_stat, w_p = stats.wilcoxon(diffs) if any(abs(d) > 1e-12 for d in diffs) else (0.0, 1.0)
+            _, w_p = stats.wilcoxon(diffs) if any(abs(d) > 1e-12 for d in diffs) else (0.0, 1.0)
         except Exception:
-            w_stat, w_p = 0.0, 1.0
+            w_p = 1.0
         comp["ci_low"] = diff_ci["ci_low"]
         comp["ci_high"] = diff_ci["ci_high"]
         comp["wilcoxon_p"] = round(float(w_p), 6) if math.isfinite(float(w_p)) else 1.0
@@ -514,17 +527,41 @@ def compute_gc2_leaderboards_and_verdict(
     for opp_id, adj in holm.items():
         pairwise[opp_id].update(adj)
 
+    if exploratory_only:
+        return {
+            "verdict": GC2Verdict.INCOMPLETE.value,
+            "reason": (
+                f"Stage A screening ({pq_board['n_datasets']} datasets) is exploratory only and cannot declare "
+                "a winner; Stage B confirmatory runs are required."
+            ),
+            "exploratory_only": True,
+            "leader": leader_id,
+            "runner_up": runner_up_id,
+            "alpha": alpha,
+            "rope_delta": rope_delta,
+            "min_rank_gap": min_rank_gap,
+            "n_datasets": pq_board["n_datasets"],
+            "min_seeds_observed": min_seeds_observed,
+            "leaderboards": leaderboards,
+            "pairwise_vs_leader": pairwise,
+        }
+
     top_comp = pairwise[runner_up_id]
     p_adj = float(top_comp.get("p_adjusted", 1.0))
     mean_diff = float(top_comp.get("mean_diff", 0.0))
     ci_low = float(top_comp.get("ci_low", 0.0))
+    ci_high = float(top_comp.get("ci_high", 0.0))
     rank_gap = float(top_comp.get("rank_gap", 0.0))
 
-    ci_high = float(top_comp.get("ci_high", 0.0))
-    if p_adj <= alpha and mean_diff >= rope_delta and ci_low > 0.0 and rank_gap >= min_rank_gap:
+    beats_all_opponents = all(
+        float(c.get("p_adjusted", 1.0)) <= alpha and float(c.get("mean_diff", 0.0)) > 0.0 and float(c.get("ci_low", 0.0)) > 0.0
+        for c in pairwise.values()
+    )
+
+    if beats_all_opponents and p_adj <= alpha and mean_diff >= rope_delta and ci_low > 0.0 and rank_gap >= min_rank_gap:
         verdict = GC2Verdict.VERIFIED_WINNER.value
         reason = (
-            f"{leader_id} beats {runner_up_id} across {top_comp['n_units']} datasets "
+            f"{leader_id} beats {runner_up_id} (and all qualified entrants) across {top_comp['n_units']} datasets "
             f"(mean_diff={mean_diff:+.4f}, 95% CI=[{ci_low:.4f}, {ci_high:.4f}], "
             f"Holm p_adj={p_adj:.4f} <= {alpha}, rank_gap={rank_gap:.4f})."
         )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Mapping, Sequence
 
 from .protocol import CampaignStage
@@ -47,6 +48,7 @@ class AdaptiveBenchmarkController:
 
     def freeze_confirmatory_policy(self) -> None:
         """Lock adaptive policy before Stage B confirmatory evaluation begins."""
+        self.tier_budgets_s = MappingProxyType(dict(self.tier_budgets_s))  # type: ignore[assignment]
         self.frozen_confirmatory = True
         self.decision_log.append(
             {

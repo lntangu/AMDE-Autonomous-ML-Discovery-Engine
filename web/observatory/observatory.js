@@ -60,6 +60,9 @@
   function setupTabs() {
     const tabs = Array.from(document.querySelectorAll('.nav-tab[role="tab"]'));
     const panels = Array.from(document.querySelectorAll('.view-panel[role="tabpanel"]'));
+    tabs.forEach((tab) => {
+      tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
+    });
 
     function activate(viewName) {
       tabs.forEach((tab) => {
@@ -441,7 +444,17 @@
         if (!state.events.some((x) => x.event_id === ev.event_id)) {
           state.events.push(ev);
           state.lastSeq = Math.max(state.lastSeq, ev.seq || 0);
+          const idx = state.runs.findIndex((r) => r.run_id === ev.run_id);
+          if (idx >= 0) {
+            state.runs[idx] = {
+              ...state.runs[idx],
+              state: ev.state,
+              execution_stage_label: ev.execution_stage_label || ev.state,
+              updated_utc: ev.timestamp_utc,
+            };
+          }
           renderLiveCenter();
+          if (state.activityCtrl) state.activityCtrl.update(state.runs);
         }
       } catch (_) {}
     };
@@ -491,7 +504,13 @@
     document.getElementById("universe-reset-btn").addEventListener("click", () => {
       if (state.universeCtrl) state.universeCtrl.reset();
     });
-    document.getElementById("motion-toggle-btn").addEventListener("click", (e) => {
+    const motionBtn = document.getElementById("motion-toggle-btn");
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion && motionBtn) {
+      motionBtn.setAttribute("aria-pressed", "true");
+      motionBtn.textContent = "Resume Motion";
+    }
+    motionBtn.addEventListener("click", (e) => {
       const pressed = e.target.getAttribute("aria-pressed") === "true";
       e.target.setAttribute("aria-pressed", pressed ? "false" : "true");
       e.target.textContent = pressed ? "Pause Motion" : "Resume Motion";

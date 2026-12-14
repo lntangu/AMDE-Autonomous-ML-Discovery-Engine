@@ -111,7 +111,9 @@ def test_observatory_static_csp_and_playwright_live_render(tmp_path: Path) -> No
     assert "DEMO — NON-OFFICIAL" in html
     assert "skip-link" in html
 
-    snapshot = json.loads((OBS_WEB / "data" / "demo_snapshot.json").read_text(encoding="utf-8"))
+    snapshot_txt = (OBS_WEB / "data" / "demo_snapshot.json").read_text(encoding="utf-8")
+    assert "C:\\\\" not in snapshot_txt and "/home/" not in snapshot_txt and "AppData" not in snapshot_txt
+    snapshot = json.loads(snapshot_txt)
     assert snapshot["officiality"] == "DEMO_NON_OFFICIAL"
     assert len(snapshot["leaderboards"]["leaderboards"]) == 8
 
@@ -151,6 +153,8 @@ def test_observatory_static_csp_and_playwright_live_render(tmp_path: Path) -> No
             page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
             assert "DEMO — NON-OFFICIAL" in page.locator("#officiality-badge").inner_text()
             assert page.locator("#kpi-eligible").inner_text() == "10"
+            assert page.locator("#motion-toggle-btn").get_attribute("aria-pressed") == "true"
+            assert "Resume Motion" in page.locator("#motion-toggle-btn").inner_text()
 
             # Switch across tabs, test sortable leaderboard, dialog modal, 2D and 3D canvases
             page.click("#tab-leaderboard")

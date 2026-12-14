@@ -10,3 +10,4 @@
 | **D-006** | `2026-12-14` | Require full 95% CI inside `[-rope_delta, +rope_delta]` for `VERIFIED_TIE` | Prevents high-variance alternating wins (`mean_diff=0`, wide CI) from falsely declaring equivalence. |
 | **D-007** | `2026-12-14` | Use SSE (`GET /api/v2/events/stream`) + SQLite WAL over WebSockets | Minimum complexity for strictly read-only telemetry with `Last-Event-ID` cursor replay. |
 | **D-008** | `2026-12-14` | Report `25.00%` pure reuse / `33.64%` net effective savings (`150.0 PD`), refuting `~45%` | Empirical effort breakdown across 11 modules shows Observatory backend (`100%` new) and UI (`75%` new) dominate effort. |
+| **D-009** | `2026-12-14` | Enforce Stage A exploratory ceiling (`INCOMPLETE`), failure floor `-0.05`, and full SQL column parity in `verify_event_chain()` | Resolved Pass-1 independent audit (`bc92e25`) findings preventing Stage A winner declarations, valid `0.0` vs failed ties, and SQL column tampering. |

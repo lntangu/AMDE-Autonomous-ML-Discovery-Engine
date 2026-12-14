@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
@@ -32,9 +33,22 @@ GENESIS_HASH = "0" * 64
 _SECRET_TOKEN_RE = re.compile(
     r"(gh[pousr]_[A-Za-z0-9_]{10,}|sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16})"
 )
-_ABS_WIN_PATH_RE = re.compile(r"[A-Za-z]:\\(?:Users|Windows|ProgramData|Temp)[^\s\"']*", re.IGNORECASE)
-_ABS_POSIX_PATH_RE = re.compile(r"(?:/home/|/mnt/|/Users/|/var/folders/)[^\s\"']+")
+_ABS_WIN_PATH_RE = re.compile(r"[A-Za-z]:\\(?:[^\s\"'\\]+\\)*[^\s\"']*", re.IGNORECASE)
+_ABS_POSIX_PATH_RE = re.compile(r"(?:/home/|/mnt/|/Users/|/var/|/tmp/|/opt/|/srv/)[^\s\"']+")
 _SENSITIVE_KEY_TOKENS = ("TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "API_KEY", "PRIVATE_KEY")
+
+ALLOWED_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        "RUN_QUEUED",
+        "CONTAINER_INIT",
+        "FIT_STARTED",
+        "EVALUATION_STARTED",
+        "RUN_COMPLETED",
+        "RUN_FAILED",
+        "RUN_CANCELLED",
+        "HEARTBEAT",
+    }
+)
 
 
 def scrub_secrets(obj: Any) -> Any:
@@ -72,12 +86,31 @@ class ObservatoryStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
+    def _open_conn(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
         conn.execute("PRAGMA foreign_keys=ON")
         return conn
+
+    @contextlib.contextmanager
+    def _connect(self, *, immediate: bool = False):
+        conn = self._open_conn()
+        try:
+            conn.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
+            yield conn
+            if conn.in_transaction:
+                conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+            raise
+        finally:
+            conn.close()
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
@@ -320,13 +353,16 @@ class ObservatoryStore:
         """Idempotently append a scrubbed, SHA-256 hash-chained Observatory event."""
         clean = scrub_secrets(dict(event_data))
         event_id = str(clean["event_id"])
+        event_type = str(clean.get("event_type", ""))
+        if event_type not in ALLOWED_EVENT_TYPES:
+            raise ValueError(f"Unsupported event_type {event_type!r}; allowed={sorted(ALLOWED_EVENT_TYPES)}")
         # Honest progress rule: never fabricate progress_pct when progress_measurable is false
         if not bool(clean.get("progress_measurable", False)):
             clean["progress_pct"] = None
         officiality = DataOfficiality(str(clean["officiality"])).value
         RunLifecycleState(str(clean["state"]))
 
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             existing = conn.execute("SELECT payload_json FROM events WHERE event_id = ?", (event_id,)).fetchone()
             if existing is not None:
                 return safe_json_loads(existing["payload_json"])
@@ -364,27 +400,49 @@ class ObservatoryStore:
             return clean
 
     def verify_event_chain(self) -> dict[str, Any]:
-        """Verify every stored event links cleanly via prev_event_hash -> event_hash."""
+        """Verify every stored event links cleanly via prev_event_hash -> event_hash and SQL columns match payload."""
         with self._connect() as conn:
-            rows = conn.execute("SELECT seq, prev_event_hash, event_hash, payload_json FROM events ORDER BY seq ASC").fetchall()
+            rows = conn.execute(
+                """
+                SELECT seq, event_id, campaign_id, run_id, officiality, timestamp_utc,
+                       entrant_id, dataset_id, state, prev_event_hash, event_hash, payload_json
+                FROM events ORDER BY seq ASC
+                """
+            ).fetchall()
 
         expected_prev = GENESIS_HASH
+        expected_seq = 1
         for row in rows:
+            seq_val = int(row["seq"])
+            if seq_val != expected_seq:
+                return {
+                    "valid": False,
+                    "checked_events": seq_val,
+                    "error": f"Sequence gap or tampering: expected seq={expected_seq}, got {seq_val}",
+                }
             payload = safe_json_loads(row["payload_json"])
+            for col in ("seq", "event_id", "campaign_id", "run_id", "officiality", "timestamp_utc", "entrant_id", "dataset_id", "state", "prev_event_hash"):
+                if payload.get(col) != row[col]:
+                    return {
+                        "valid": False,
+                        "checked_events": seq_val,
+                        "error": f"SQL column tampering at seq={seq_val} column={col}: sql={row[col]!r} payload={payload.get(col)!r}",
+                    }
             if row["prev_event_hash"] != expected_prev:
                 return {
                     "valid": False,
-                    "checked_events": int(row["seq"]),
-                    "error": f"Chain break at seq={row['seq']}: expected prev={expected_prev}, got {row['prev_event_hash']}",
+                    "checked_events": seq_val,
+                    "error": f"Chain break at seq={seq_val}: expected prev={expected_prev}, got {row['prev_event_hash']}",
                 }
             recomputed = compute_event_hash(payload)
             if recomputed != row["event_hash"]:
                 return {
                     "valid": False,
-                    "checked_events": int(row["seq"]),
-                    "error": f"Hash mismatch at seq={row['seq']}: stored={row['event_hash']} computed={recomputed}",
+                    "checked_events": seq_val,
+                    "error": f"Hash mismatch at seq={seq_val}: stored={row['event_hash']} computed={recomputed}",
                 }
             expected_prev = str(row["event_hash"])
+            expected_seq += 1
 
         return {"valid": True, "checked_events": len(rows), "head_hash": expected_prev}
 
@@ -399,10 +457,10 @@ class ObservatoryStore:
         payload: Mapping[str, Any],
     ) -> dict[str, Any]:
         ver = verify_run_bundle(bundle_dir)
-        clean = scrub_secrets(dict(payload))
-        clean["verification"] = ver.to_dict()
-        # Store relative/safe display reference rather than leaking full local absolute path
+        ver_dict = ver.to_dict()
+        ver_dict["run_dir"] = bundle_dir.name
         safe_dir = bundle_dir.name
+        clean = scrub_secrets({**dict(payload), "verification": ver_dict})
         with self._connect() as conn:
             conn.execute(
                 """
@@ -422,7 +480,7 @@ class ObservatoryStore:
                     safe_json_dumps({"bundle_id": bundle_id, "bundle_name": safe_dir, **clean}, indent=None),
                 ),
             )
-        return ver.to_dict()
+        return ver_dict
 
     def get_overview(self, *, include_demo: bool = True) -> dict[str, Any]:
         where_off = "" if include_demo else "WHERE officiality = 'OFFICIAL_SANDBOXED'"
@@ -587,30 +645,43 @@ class ObservatoryStore:
 
     def verify_evidence_bundle(self, bundle_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
-            row = conn.execute("SELECT bundle_dir, officiality FROM evidence_bundles WHERE bundle_id = ?", (bundle_id,)).fetchone()
+            row = conn.execute("SELECT bundle_dir, officiality, result_hash FROM evidence_bundles WHERE bundle_id = ?", (bundle_id,)).fetchone()
         if row is None:
             return None
-        ver = verify_run_bundle(Path(row["bundle_dir"]))
+        bdir = Path(row["bundle_dir"])
+        ver = verify_run_bundle(bdir)
         rep = ver.to_dict()
-        # Redact local filesystem path before returning to API clients
-        rep["run_dir"] = Path(rep["run_dir"]).name
+        manifest_path = bdir / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                manifest_data = safe_json_loads(manifest_path.read_text(encoding="utf-8"))
+                if manifest_data.get("result_hash") != row["result_hash"]:
+                    rep["passed"] = False
+                    rep["errors"].append(
+                        f"Registered result_hash mismatch: db={row['result_hash']} disk={manifest_data.get('result_hash')}"
+                    )
+            except Exception as exc:
+                rep["passed"] = False
+                rep["errors"].append(f"Failed manifest check: {exc}")
+        rep["run_dir"] = bdir.name
         rep["gc2_officiality"] = row["officiality"]
         return rep
 
     def compute_leaderboards_and_statistics(self, *, include_demo: bool = True) -> dict[str, Any]:
         """Compute all 8 GC2 leaderboards and Holm-Bonferroni statistics from stored terminal runs."""
-        where = "WHERE state IN ('COMPLETED', 'FAILED')"
+        where = "WHERE state IN ('COMPLETED', 'FAILED', 'CANCELLED')"
         if not include_demo:
             where += " AND officiality = 'OFFICIAL_SANDBOXED'"
         with self._connect() as conn:
             rows = conn.execute(f"SELECT payload_json FROM runs {where}").fetchall()
-            comp_rows = conn.execute("SELECT entrant_id FROM competitors WHERE eligibility_status = 'ELIGIBLE'").fetchall()
-        eligible = [r["entrant_id"] for r in comp_rows]
+            comp_rows = conn.execute("SELECT eligibility_status, entrant_id FROM competitors").fetchall()
+        eligible = [r["entrant_id"] for r in comp_rows if r["eligibility_status"] == "ELIGIBLE"]
+        eff_eligible = eligible if len(comp_rows) > 0 else None
         if not rows:
             return {
                 "officiality": DataOfficiality.OFFICIAL_SANDBOXED.value if not include_demo else DataOfficiality.DEMO_NON_OFFICIAL.value,
                 "verdict": "INCOMPLETE",
-                "reason": "No completed/failed terminal runs recorded yet.",
+                "reason": "No completed, failed, or cancelled terminal runs recorded yet.",
                 "leaderboards": {},
                 "pairwise_vs_leader": {},
             }
@@ -620,6 +691,7 @@ class ObservatoryStore:
         for r in rows:
             rec = safe_json_loads(r["payload_json"])
             officialities.add(str(rec.get("officiality", DataOfficiality.DEMO_NON_OFFICIAL.value)))
+            st = str(rec["state"])
             stat_records.append(
                 {
                     "entrant_id": rec["entrant_id"],
@@ -628,14 +700,14 @@ class ObservatoryStore:
                     "task_type": rec["task_type"],
                     "split_kind": rec.get("split_kind", "iid"),
                     "seed": rec["seed"],
-                    "status": "ok" if rec["state"] == "COMPLETED" else "failed",
+                    "status": "ok" if st == "COMPLETED" else ("cancelled" if st == "CANCELLED" else "failed"),
                     "score": rec.get("score"),
                     "train_time_s": rec.get("train_time_s", 0.0),
                     "budget_s": rec.get("budget_s", 60.0),
                     "leakage_audit_passed": rec.get("leakage_audit_passed", True),
                 }
             )
-        res = compute_gc2_leaderboards_and_verdict(stat_records, eligible_entrants=eligible, bootstrap_reps=600, seed=42)
+        res = compute_gc2_leaderboards_and_verdict(stat_records, eligible_entrants=eff_eligible, bootstrap_reps=600, seed=42)
         res["officiality"] = (
             DataOfficiality.DEMO_NON_OFFICIAL.value
             if DataOfficiality.DEMO_NON_OFFICIAL.value in officialities
@@ -943,24 +1015,28 @@ def seed_demo_vertical_slice(
 
     if snapshot_output_path is not None:
         snapshot_output_path.parent.mkdir(parents=True, exist_ok=True)
-        snapshot = {
-            "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
-            "officiality_label": "DEMO — NON-OFFICIAL (Static Snapshot Fallback)",
-            "overview": store.get_overview(include_demo=True),
-            "leaderboards": stats_summary,
-            "competitors": store.list_competitors(),
-            "datasets": store.list_datasets(),
-            "runs": store.list_runs(include_demo=True, limit=200, offset=0),
-            "events": store.list_events(include_demo=True, since_seq=0, limit=200),
-            "evidence": store.list_evidence_bundles(include_demo=True),
-            "chain": chain,
-        }
+        snapshot = scrub_secrets(
+            {
+                "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+                "officiality_label": "DEMO — NON-OFFICIAL (Static Snapshot Fallback)",
+                "overview": store.get_overview(include_demo=True),
+                "leaderboards": stats_summary,
+                "competitors": store.list_competitors(),
+                "datasets": store.list_datasets(),
+                "runs": store.list_runs(include_demo=True, limit=200, offset=0),
+                "events": store.list_events(include_demo=True, since_seq=0, limit=200),
+                "evidence": store.list_evidence_bundles(include_demo=True),
+                "chain": chain,
+            }
+        )
         snapshot_output_path.write_text(safe_json_dumps(snapshot, indent=2) + "\n", encoding="utf-8")
 
-    return {
-        "campaign_id": campaign_id,
-        "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
-        "runs_seeded": run_counter + len(eligible_ids),
-        "events_verified": chain,
-        "bundle_verification": ver_rep,
-    }
+    return scrub_secrets(
+        {
+            "campaign_id": campaign_id,
+            "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+            "runs_seeded": run_counter + len(eligible_ids),
+            "events_verified": chain,
+            "bundle_verification": ver_rep,
+        }
+    )

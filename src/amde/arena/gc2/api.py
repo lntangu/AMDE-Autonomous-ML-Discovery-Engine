@@ -208,7 +208,7 @@ def create_observatory_app(
         poll_interval_s: float = Query(default=0.5, ge=0.05, le=10.0),
     ) -> StreamingResponse:
         last_id_hdr = request.headers.get("last-event-id")
-        cursor = int(last_id_hdr) if (last_id_hdr and last_id_hdr.isdigit()) else int(since_seq)
+        cursor = int(last_id_hdr) if (last_id_hdr and last_id_hdr.isascii() and last_id_hdr.isdigit()) else int(since_seq)
 
         async def _event_generator() -> AsyncIterator[str]:
             nonlocal cursor
