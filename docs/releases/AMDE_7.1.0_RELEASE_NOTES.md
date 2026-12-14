@@ -28,8 +28,14 @@ AMDE V7.1 (`7.1.0`) is a stabilization, reliability, scientific-methodology, and
 
 ### DEF-05 — OOD Learning-Rate Selection Leakage Fix (`src/amde/v7/discovery.py`, `scripts/v7/run_v7_benchmarks.py`, `scripts/v7/run_v7_omega_confirmatory.py`)
 - **Root Cause:** `AMDEV7DiscoveryEngine.discover()` and V7 benchmark/confirmatory runners evaluated `SealedOODSuite` / `ConfirmatoryOODGuard` without `fixed_lr=...`, allowing `native_eval_task_suite` to sweep the full `lr_grid` on the OOD suite.
-- **Fix:** Freezes `frozen_lr` from `validation_report["validation_best_lr"]` (or discovery `best_eval["best_lr"]` when `validation_tasks` is not supplied) and passes `fixed_lr=frozen_lr` into both Python and Rust evaluation paths so OOD evaluation strictly uses a single frozen learning rate (`len(per_lr_scores) == 1`).
-- **Regression Coverage:** Strengthened `test_zero_ood_leakage_barrier` and added `test_ood_freezes_validation_lr_never_retunes_on_ood` covering both active and pure-Python fallback execution (`tests/unit/test_v7_discovery_and_packaging.py`). Historical `7.0.0a1` OOD artifacts generated prior to this fix remain archived and should be interpreted as exploratory where OOD LR selection occurred.
+- **Fix:** Freezes `frozen_lr` from `validation_report["validation_best_lr"]` (or discovery `best_eval["best_lr"]` when `validation_tasks` is not supplied) and passes `fixed_lr=frozen_lr` into both Python and Rust evaluation paths so OOD evaluation strictly uses a single frozen learning rate (`len(per_lr_scores) == 1`), including all 9 human reference baselines in `scripts/v7/run_v7_omega_confirmatory.py`.
+- **Regression Coverage & Superseded Evidence:** Strengthened `test_zero_ood_leakage_barrier`, `test_ood_freezes_validation_lr_never_retunes_on_ood` (`tests/unit/test_v7_discovery_and_packaging.py`), and added 9-baseline + adversarial OOD + script AST invariant tests (`tests/unit/test_v7_confirmatory_suite.py`). Generated `reports/v7/omega_confirmatory_v2_frozen_lr.json` superseding the historical unfrozen-baseline `reports/v7/omega_confirmatory_v1.json` bundle, and labeled Arena Protocol 1.0.0 (`src/amde/arena/championships/discovery.py`) explicitly as `legacy_arena_v1_grid_sweep`.
+
+### Round 2 Forensic Hardening (`AMDE2Manager` & `Guardian`)
+- Made `AMDE2Manager._begin_shutdown()` failure-atomic (state rollback + best-effort trailing log + bounded `needs_attention` escalation on persistent fault).
+- Added bounded hard-deadline worker termination retries (`max_hard_termination_attempts = 3`) in `AMDE2Manager.run()`, checking both exceptions and `success=False`/live worker status and escalating fail-closed to `needs_attention` without false `"stopped"` or cooperative grace fallback.
+- Synchronized Guardian `needs_attention` persistence across `guardian.json` and `state.json`, enforced `resume_campaign --force-recover` gating, and restricted Guardian hard-deadline PID resolution to live owned handles or `_pid_matches`-verified `state.json["manager_pid"]`.
+- Converged `README.md`, `rust/crates/amde_py/README.md`, `docs/GETTING_STARTED_VI.md`, `docs/CITATION.cff`, and `amde.v7` CLI/package metadata to `7.1.0` Stable.
 
 ---
 
