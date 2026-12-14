@@ -1,8 +1,8 @@
 "use strict";
 
-const FEATURE_BRANCH = "research/amde-v7-rust-native-acr";
+const FEATURE_BRANCH = "release/amde-v7-1-stable";
 const RELEASE_BRANCH = "release-amde-automl";
-const RELEASE_TAG = "v7.0.0a1";
+const RELEASE_TAG = "v7.1.0";
 const REQUIRED_WORKFLOWS = ["ci.yml", "v7-rust-acr.yml"];
 
 function fail(message) {
@@ -44,20 +44,20 @@ function validateCandidate(evidence) {
 
   if (ref === `refs/tags/${RELEASE_TAG}`) {
     const pr = evidence.pullRequest;
-    if (!pr || pr.number !== 21 || pr.merged !== true) {
-      fail("PR #21 is not confirmed merged.");
+    if (!pr || !Number.isInteger(pr.number) || pr.number <= 0 || pr.merged !== true) {
+      fail("Merged release PR is not confirmed.");
     }
     if (pr.headRef !== FEATURE_BRANCH || pr.baseRef !== RELEASE_BRANCH) {
-      fail("PR #21 source or target branch does not match the approved release branches.");
+      fail("Release PR source or target branch does not match the approved release branches.");
     }
     if (!pr.headSha || !/^[0-9a-f]{40}$/.test(pr.headSha)) {
-      fail("PR #21 does not identify a valid merged feature candidate SHA.");
+      fail("Release PR does not identify a valid merged feature candidate SHA.");
     }
     if (pr.mergeCommitSha !== sha) {
-      fail(`Tag target ${sha} does not equal PR #21 merge commit ${pr.mergeCommitSha}.`);
+      fail(`Tag target ${sha} does not equal PR #${pr.number} merge commit ${pr.mergeCommitSha}.`);
     }
     if (!(evidence.mergeCommitParents || []).includes(pr.headSha)) {
-      fail(`PR #21 candidate ${pr.headSha} is not a parent of merge commit ${sha}.`);
+      fail(`PR #${pr.number} candidate ${pr.headSha} is not a parent of merge commit ${sha}.`);
     }
     if (evidence.releaseBranchReachable !== true) {
       fail(`Tag target ${sha} is not verified reachable from ${RELEASE_BRANCH}.`);

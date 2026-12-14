@@ -133,10 +133,10 @@ class TestProvenanceIntegrity(unittest.TestCase):
                 self.assertNotEqual(env_git["git"]["branch"], "unknown")
 
                 # 2. Editable installation classification
-                with patch("amde.runtime.provenance._detect_package_install_origin", return_value=("editable_install", "7.0.0a1")):
+                with patch("amde.runtime.provenance._detect_package_install_origin", return_value=("editable_install", "7.1.0")):
                     env_ed = capture_environment_fingerprint(repo_root=repo_root)
                     self.assertEqual(env_ed["source_origin"], "editable_install")
-                    self.assertEqual(env_ed["distribution_version"], "7.0.0a1")
+                    self.assertEqual(env_ed["distribution_version"], "7.1.0")
 
                 # 3. Missing executable fails closed without invented metadata.
                 with patch("subprocess.run", side_effect=FileNotFoundError("git missing")):
@@ -175,10 +175,10 @@ class TestProvenanceIntegrity(unittest.TestCase):
             self.assertEqual(env_empty["source_origin"], "unknown")
 
         # 6. Clean installed wheel classification (no source_root)
-        with patch("amde.runtime.provenance._detect_package_install_origin", return_value=("installed_wheel", "7.0.0a1")):
+        with patch("amde.runtime.provenance._detect_package_install_origin", return_value=("installed_wheel", "7.1.0")):
             env_whl = capture_environment_fingerprint()
             self.assertEqual(env_whl["source_origin"], "installed_wheel")
-            self.assertEqual(env_whl["distribution_version"], "7.0.0a1")
+            self.assertEqual(env_whl["distribution_version"], "7.1.0")
 
     def test_row_level_feature_hashes(self):
         """Finding 08: Deterministic row-level hashing with canonical element representation."""

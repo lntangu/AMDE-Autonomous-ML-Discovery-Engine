@@ -171,8 +171,8 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
             v7_native._NATIVE_MOD = orig_mod
 
     def test_v7_cli_subcommands_and_version_contract(self) -> None:
-        self.assertEqual(amde.__version__, "7.0.0a1")
-        self.assertEqual(amde.v7.__version__, "7.0.0a1")
+        self.assertEqual(amde.__version__, "7.1.0")
+        self.assertEqual(amde.v7.__version__, "7.1.0")
 
         for argv in (
             ["info", "--json"],
@@ -191,8 +191,8 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         repo_root = Path(__file__).resolve().parents[2]
         parsed = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
         project = parsed["project"]
-        self.assertEqual(project["version"], "7.0.0a1")
-        self.assertIn("Development Status :: 3 - Alpha", project["classifiers"])
+        self.assertEqual(project["version"], "7.1.0")
+        self.assertIn("Development Status :: 5 - Production/Stable", project["classifiers"])
         self.assertEqual(project["scripts"]["amde-v7"], "amde.v7.cli:main")
         self.assertEqual(parsed["tool"]["setuptools"]["package-data"]["amde.data"], ["*.json"])
 
@@ -209,7 +209,7 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             cfg = load_config(project_root=root)
-            self.assertEqual(cfg.get("engine_version"), "7.0.0a1")
+            self.assertEqual(cfg.get("engine_version"), "7.1.0")
             self.assertIsNone(cfg.source_path)
             policy = ResourcePolicy.load(root)
             self.assertIsNone(policy.source_path)
