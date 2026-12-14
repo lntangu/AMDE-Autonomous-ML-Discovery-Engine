@@ -1,11 +1,11 @@
-"""Pre-registered GC2 evaluation metrics, order-invariant Bradley-Terry MLE, and 8-board ranking."""
+"""Pre-registered GC2 evaluation metrics, fixed-baseline skill scoring, two-part failure accounting, and 8-board ranking."""
 
 from __future__ import annotations
 
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from statistics import mean, median
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import numpy as np
 from scipy import stats
@@ -25,7 +25,15 @@ from sklearn.metrics import (
 from ..statistics.bootstrap import clustered_bootstrap_mean_ci
 from ..statistics.multiple_comparisons import adjust_holm
 from ..statistics.paired_tests import paired_cluster_comparison
-from .protocol import GC2Verdict
+from .protocol import (
+    ALLOWED_CONTINGENCY_FAILURE_CLASSES,
+    FailureClass,
+    GC2Verdict,
+    RecordOutcomeKind,
+)
+
+
+_INFRA_FAILURE_NAMES: frozenset[str] = frozenset(fc.value for fc in ALLOWED_CONTINGENCY_FAILURE_CLASSES)
 
 
 def _compute_ece(y_true_bin: np.ndarray, probs: np.ndarray, n_bins: int = 10) -> float:
@@ -46,6 +54,114 @@ def _compute_ece(y_true_bin: np.ndarray, probs: np.ndarray, n_bins: int = 10) ->
     return float(ece)
 
 
+def compute_fixed_skill_score(
+    *,
+    metric_name: str,
+    raw_value: float,
+    baseline_value: float | None = None,
+    n_classes: int | None = None,
+    baseline_source: str = "fixed_reference",
+) -> dict[str, Any]:
+    """Convert a raw metric into a strictly cohort-independent skill score in [-1.0, 1.0].
+
+    `0.0` denotes the fixed dataset/task naive reference baseline; `1.0` denotes perfection;
+    negative values indicate performance strictly worse than the naive baseline.
+    """
+    if not math.isfinite(float(raw_value)):
+        return {"skill_score": None, "baseline_score": baseline_value, "baseline_source": baseline_source}
+
+    m = str(metric_name).strip().lower()
+    val = float(raw_value)
+
+    if m == "roc_auc":
+        skill = float(np.clip(2.0 * (val - 0.5), -1.0, 1.0))
+        return {"skill_score": round(skill, 6), "baseline_score": 0.5, "baseline_source": "fixed_chance_0.5"}
+
+    if m == "pr_auc":
+        pi = float(baseline_value) if baseline_value is not None else 0.5
+        if not math.isfinite(pi) or pi <= 1e-12 or pi >= 1.0 - 1e-12:
+            return {"skill_score": None, "baseline_score": baseline_value, "baseline_source": "degenerate_prevalence"}
+        if val >= pi:
+            skill = (val - pi) / (1.0 - pi)
+        else:
+            skill = (val - pi) / pi
+        return {
+            "skill_score": round(float(np.clip(skill, -1.0, 1.0)), 6),
+            "baseline_score": round(pi, 6),
+            "baseline_source": baseline_source,
+        }
+
+    if m in ("neg_log_loss", "log_loss"):
+        model_loss = -val if m == "neg_log_loss" else val
+        model_loss = max(0.0, float(model_loss))
+        if baseline_value is not None and math.isfinite(float(baseline_value)):
+            dummy_loss = float(baseline_value)
+            if m == "neg_log_loss" and dummy_loss < 0.0:
+                dummy_loss = -dummy_loss
+        else:
+            k = max(2, int(n_classes or 2))
+            dummy_loss = math.log(k)
+            baseline_source = "uniform_prior_fallback"
+        if dummy_loss <= 1e-12:
+            skill = 1.0 if model_loss <= 1e-12 else -1.0
+        else:
+            skill = 1.0 - (model_loss / dummy_loss)
+        return {
+            "skill_score": round(float(np.clip(skill, -1.0, 1.0)), 6),
+            "baseline_score": round(float(dummy_loss), 6),
+            "baseline_source": baseline_source,
+        }
+
+    if m == "norm_rmse_skill":
+        return {
+            "skill_score": round(float(np.clip(val, -1.0, 1.0)), 6),
+            "baseline_score": 0.0,
+            "baseline_source": baseline_source if baseline_source != "fixed_reference" else "train_mean_dummy_0.0",
+        }
+
+    if m == "balanced_accuracy":
+        k = max(2, int(n_classes or 2))
+        chance = 1.0 / k
+        skill = (val - chance) / max(1e-12, 1.0 - chance)
+        return {
+            "skill_score": round(float(np.clip(skill, -1.0, 1.0)), 6),
+            "baseline_score": round(chance, 6),
+            "baseline_source": "uniform_chance_1_over_c",
+        }
+
+    if m == "accuracy":
+        maj = float(baseline_value) if baseline_value is not None else (1.0 / max(2, int(n_classes or 2)))
+        if val >= maj:
+            skill = (val - maj) / max(1e-12, 1.0 - maj)
+        else:
+            skill = (val - maj) / max(1e-12, maj)
+        return {
+            "skill_score": round(float(np.clip(skill, -1.0, 1.0)), 6),
+            "baseline_score": round(maj, 6),
+            "baseline_source": baseline_source,
+        }
+
+    if m in ("f1_macro", "f1", "r2"):
+        return {
+            "skill_score": round(float(np.clip(val, -1.0, 1.0)), 6),
+            "baseline_score": 0.0,
+            "baseline_source": baseline_source,
+        }
+
+    if m == "neg_rmse":
+        if baseline_value is not None and float(baseline_value) > 1e-12:
+            rmse = max(0.0, -val)
+            skill = 1.0 - rmse / float(baseline_value)
+            return {
+                "skill_score": round(float(np.clip(skill, -1.0, 1.0)), 6),
+                "baseline_score": round(float(baseline_value), 6),
+                "baseline_source": baseline_source,
+            }
+        return {"skill_score": None, "baseline_score": baseline_value, "baseline_source": "missing_rmse_baseline"}
+
+    return {"skill_score": round(float(np.clip(val, -1.0, 1.0)), 6), "baseline_score": baseline_value, "baseline_source": baseline_source}
+
+
 def evaluate_gc2_predictions(
     *,
     task_type: str,
@@ -55,7 +171,7 @@ def evaluate_gc2_predictions(
     y_train: np.ndarray | None = None,
     primary_metric: str | None = None,
 ) -> dict[str, Any]:
-    """Compute GC2 metrics with scale-invariant regression skill and strict no-substitution rules."""
+    """Compute GC2 metrics, cohort-independent fixed skill score, and strict no-substitution status."""
     y_t = np.asarray(y_true)
     y_p = np.asarray(y_pred)
 
@@ -65,7 +181,12 @@ def evaluate_gc2_predictions(
         rmse = float(root_mean_squared_error(y_tf, y_pf))
         mae = float(mean_absolute_error(y_tf, y_pf))
         r2 = float(r2_score(y_tf, y_pf)) if len(y_tf) >= 2 and np.std(y_tf) > 1e-12 else 0.0
-        baseline_mean = float(np.mean(y_train.astype(np.float64))) if y_train is not None and len(y_train) > 0 else float(np.mean(y_tf))
+        if y_train is not None and len(y_train) > 0:
+            baseline_mean = float(np.mean(np.asarray(y_train, dtype=np.float64)))
+            baseline_source = "train_mean_dummy"
+        else:
+            baseline_mean = float(np.mean(y_tf))
+            baseline_source = "test_mean_fallback"
         rmse_dummy = float(np.sqrt(np.mean((y_tf - baseline_mean) ** 2)))
         if rmse_dummy <= 1e-12:
             norm_rmse_skill = 1.0 if rmse <= 1e-12 else -1.0
@@ -74,10 +195,19 @@ def evaluate_gc2_predictions(
 
         eff_metric = primary_metric or "norm_rmse_skill"
         primary_val = norm_rmse_skill if eff_metric == "norm_rmse_skill" else (-rmse if eff_metric == "neg_rmse" else r2)
+        skill_info = compute_fixed_skill_score(
+            metric_name=eff_metric,
+            raw_value=float(primary_val),
+            baseline_value=rmse_dummy if eff_metric == "neg_rmse" else 0.0,
+            baseline_source=baseline_source,
+        )
         return {
             "status": "ok",
             "primary_metric_name": eff_metric,
-            "primary_score": round(primary_val, 6),
+            "primary_score": round(float(primary_val), 6),
+            "skill_score": skill_info["skill_score"],
+            "baseline_score": round(rmse_dummy, 6) if eff_metric == "neg_rmse" else 0.0,
+            "baseline_source": baseline_source,
             "norm_rmse_skill": round(norm_rmse_skill, 6),
             "rmse": round(rmse, 6),
             "mae": round(mae, 6),
@@ -89,25 +219,34 @@ def evaluate_gc2_predictions(
     bal_acc = float(balanced_accuracy_score(y_t, y_p))
     f1_mac = float(f1_score(y_t, y_p, average="macro", zero_division=0))
 
+    classes_test = np.unique(y_t)
+    classes_ref = np.unique(y_train) if y_train is not None and len(y_train) > 0 else classes_test
+    n_classes = max(2, int(len(classes_ref)))
+
     roc_auc: float | None = None
     pr_auc: float | None = None
     ll: float | None = None
     brier: float | None = None
     ece: float | None = None
 
+    pos_prevalence = float(np.mean((y_t == classes_test[-1]).astype(np.float64))) if task_type == "binary" and len(classes_test) == 2 else None
+
     if y_proba is not None:
         probs = np.asarray(y_proba, dtype=np.float64)
         if probs.ndim == 2 and probs.shape[1] >= 2 and np.all(np.isfinite(probs)):
             probs = np.clip(probs, 1e-7, 1.0 - 1e-7)
             probs = probs / np.sum(probs, axis=1, keepdims=True)
-            classes = np.unique(y_t)
             try:
-                ll_labels = np.arange(probs.shape[1]) if np.issubdtype(y_t.dtype, np.integer) and int(np.max(y_t)) < probs.shape[1] and int(np.min(y_t)) >= 0 else classes
+                ll_labels = (
+                    np.arange(probs.shape[1])
+                    if np.issubdtype(y_t.dtype, np.integer) and int(np.max(y_t)) < probs.shape[1] and int(np.min(y_t)) >= 0
+                    else classes_test
+                )
                 ll = float(log_loss(y_t, probs, labels=ll_labels))
             except Exception:
                 ll = None
-            if task_type == "binary" and probs.shape[1] == 2 and len(classes) == 2:
-                pos_label = classes[-1]
+            if task_type == "binary" and probs.shape[1] == 2 and len(classes_test) == 2:
+                pos_label = classes_test[-1]
                 y_bin = (y_t == pos_label).astype(np.int64)
                 try:
                     roc_auc = float(roc_auc_score(y_bin, probs[:, 1]))
@@ -123,11 +262,27 @@ def evaluate_gc2_predictions(
                 except Exception:
                     brier = None
                     ece = None
-            elif probs.shape[1] > 2 and len(classes) >= 2:
+            elif probs.shape[1] > 2 and len(classes_test) >= 2:
                 try:
                     roc_auc = float(roc_auc_score(y_t, probs, multi_class="ovr", average="macro"))
                 except Exception:
                     roc_auc = None
+
+    # Constant-probability prior dummy baseline for log-loss & majority class for accuracy
+    if y_train is not None and len(y_train) > 0:
+        uniq_tr, cnts_tr = np.unique(y_train, return_counts=True)
+        # Laplace smoothing (alpha=1e-3) prevents log(0) when an unseen rare label occurs
+        prob_map = {lbl: (cnt + 1e-3) / (float(len(y_train)) + 1e-3 * max(n_classes, len(uniq_tr))) for lbl, cnt in zip(uniq_tr, cnts_tr)}
+        default_p = 1e-3 / (float(len(y_train)) + 1e-3 * max(n_classes, len(uniq_tr)))
+        dummy_ll = float(-np.mean([math.log(max(1e-7, prob_map.get(lbl, default_p))) for lbl in y_t]))
+        ll_source = "train_prior_dummy"
+        maj_rate = float(np.max(cnts_tr) / len(y_train))
+        maj_source = "train_majority_class"
+    else:
+        dummy_ll = math.log(max(2, probs.shape[1] if (y_proba is not None and np.asarray(y_proba).ndim == 2) else n_classes))
+        ll_source = "uniform_prior_fallback"
+        maj_rate = 1.0 / n_classes
+        maj_source = "uniform_fallback"
 
     # Strict no-substitution rule: probabilistic pre-registered metrics fail cleanly if probabilities missing
     metric_lookup: dict[str, float | None] = {
@@ -145,6 +300,9 @@ def evaluate_gc2_predictions(
             "status": fail_status,
             "primary_metric_name": eff_metric,
             "primary_score": None,
+            "skill_score": None,
+            "baseline_score": None,
+            "baseline_source": None,
             "accuracy": round(acc, 6),
             "balanced_accuracy": round(bal_acc, 6),
             "f1_macro": round(f1_mac, 6),
@@ -155,10 +313,33 @@ def evaluate_gc2_predictions(
             "ece": round(ece, 6) if ece is not None else None,
         }
 
+    b_val: float | None = None
+    b_src = "fixed_reference"
+    if eff_metric == "pr_auc":
+        b_val = pos_prevalence
+        b_src = "test_positive_prevalence"
+    elif eff_metric == "neg_log_loss":
+        b_val = dummy_ll
+        b_src = ll_source
+    elif eff_metric == "accuracy":
+        b_val = maj_rate
+        b_src = maj_source
+
+    skill_info = compute_fixed_skill_score(
+        metric_name=eff_metric,
+        raw_value=float(primary_val),
+        baseline_value=b_val,
+        n_classes=n_classes,
+        baseline_source=b_src,
+    )
+
     return {
         "status": "ok",
         "primary_metric_name": eff_metric,
         "primary_score": round(float(primary_val), 6),
+        "skill_score": skill_info["skill_score"],
+        "baseline_score": skill_info["baseline_score"],
+        "baseline_source": skill_info["baseline_source"],
         "accuracy": round(acc, 6),
         "balanced_accuracy": round(bal_acc, 6),
         "f1_macro": round(f1_mac, 6),
@@ -210,84 +391,169 @@ def compute_bradley_terry_mle(
     return {e: round(float(ratings[idx[e]]), 1) for e in entrants}
 
 
-def _normalize_records_per_dataset(
-    records: Sequence[Mapping[str, Any]],
-    *,
-    failure_floor: float = -0.05,
-) -> list[dict[str, Any]]:
-    """Normalize completed scores to [0, 1] per dataset_id; assign penalized floor strictly below 0 to failures."""
-    by_ds: dict[str, list[float]] = defaultdict(list)
-    for rec in records:
-        if rec.get("status") == "ok" and isinstance(rec.get("score"), (int, float)) and math.isfinite(float(rec["score"])):
-            by_ds[str(rec["dataset_id"])].append(float(rec["score"]))
+def classify_record_outcome(rec: Mapping[str, Any]) -> tuple[RecordOutcomeKind, str]:
+    """Classify a single execution record into VALID, ENTRANT_FAILURE, or INFRA_INVALID."""
+    err_cls = str(rec.get("failure_class") or rec.get("error_class") or "").strip().upper()
+    if err_cls in _INFRA_FAILURE_NAMES:
+        return RecordOutcomeKind.INFRA_INVALID, err_cls
 
-    bounds = {ds: (min(vals), max(vals)) for ds, vals in by_ds.items()}
-    out: list[dict[str, Any]] = []
-    for rec in records:
-        copy_rec = dict(rec)
-        ds = str(rec["dataset_id"])
-        is_ok = rec.get("status") == "ok" and isinstance(rec.get("score"), (int, float)) and math.isfinite(float(rec["score"]))
-        if is_ok and ds in bounds:
-            lo, hi = bounds[ds]
-            val = float(rec["score"])
-            norm = 1.0 if abs(hi - lo) <= 1e-12 else (val - lo) / (hi - lo)
-            copy_rec["normalized_score"] = round(norm, 6)
-            copy_rec["effective_score"] = round(norm, 6)
+    status = str(rec.get("status", "")).strip().lower()
+    if status == "ok":
+        # Must carry a finite metric/skill score to be counted valid
+        raw = rec.get("skill_score")
+        if raw is None:
+            raw = rec.get("score")
+        if isinstance(raw, (int, float)) and math.isfinite(float(raw)):
+            return RecordOutcomeKind.VALID, FailureClass.NONE.value
+        return RecordOutcomeKind.ENTRANT_FAILURE, FailureClass.INVALID_ARTIFACT.value
+
+    if err_cls:
+        return RecordOutcomeKind.ENTRANT_FAILURE, err_cls
+    status_map = {
+        "timeout": FailureClass.TIMEOUT.value,
+        "cancelled": FailureClass.CANCELLED.value,
+        "missing_probabilities": FailureClass.MISSING_PROBABILITIES.value,
+        "unsupported_task": FailureClass.UNSUPPORTED_TASK.value,
+        "not_installed": FailureClass.INSTALL_FAILURE.value,
+        "incompatible": FailureClass.UNSUPPORTED_TASK.value,
+    }
+    return RecordOutcomeKind.ENTRANT_FAILURE, status_map.get(status, FailureClass.MODEL_FAILURE.value)
+
+
+def _record_fixed_skill(rec: Mapping[str, Any]) -> float | None:
+    """Extract cohort-independent fixed-baseline skill score for a VALID record."""
+    if isinstance(rec.get("skill_score"), (int, float)) and math.isfinite(float(rec["skill_score"])):
+        return float(np.clip(float(rec["skill_score"]), -1.0, 1.0))
+
+    raw = rec.get("score")
+    if not isinstance(raw, (int, float)) or not math.isfinite(float(raw)):
+        return None
+    val = float(raw)
+
+    pm = rec.get("primary_metric_name") or rec.get("primary_metric")
+    if pm is None:
+        tt = str(rec.get("task_type", "")).lower()
+        if tt == "regression":
+            pm = "norm_rmse_skill"
+        elif tt == "multiclass" and val <= 0.0:
+            pm = "neg_log_loss"
+        elif tt in ("binary", "multiclass") and val >= 0.0:
+            pm = "roc_auc"
         else:
-            copy_rec["normalized_score"] = failure_floor
-            copy_rec["effective_score"] = failure_floor
-        out.append(copy_rec)
-    return out
+            pm = "norm_rmse_skill"
+
+    info = compute_fixed_skill_score(
+        metric_name=str(pm),
+        raw_value=val,
+        baseline_value=rec.get("baseline_score"),
+        n_classes=rec.get("n_classes"),
+        baseline_source=str(rec.get("baseline_source") or "fixed_reference"),
+    )
+    return float(info["skill_score"]) if info["skill_score"] is not None else None
+
+
+def _compute_viz_cohort_percentiles(
+    ds_skill_by_ent: Mapping[str, Mapping[str, float]],
+    all_entrants: Sequence[str],
+    datasets: Sequence[str],
+) -> dict[str, float | None]:
+    """Optional cohort-relative percentile strictly for visualization; NEVER used in official scoring/inference."""
+    pcts: dict[str, list[float]] = defaultdict(list)
+    for ds in datasets:
+        vals: list[tuple[str, float]] = []
+        for ent in all_entrants:
+            v = ds_skill_by_ent.get(ent, {}).get(ds)
+            if v is not None:
+                vals.append((ent, v))
+        if not vals:
+            continue
+        lo = min(v for _, v in vals)
+        hi = max(v for _, v in vals)
+        for ent, v in vals:
+            p = 1.0 if abs(hi - lo) <= 1e-12 else (v - lo) / (hi - lo)
+            pcts[ent].append(p)
+    return {ent: (round(mean(pcts[ent]), 6) if pcts[ent] else None) for ent in all_entrants}
 
 
 def _rank_board(
     records: Sequence[Mapping[str, Any]],
     *,
-    score_extractor: Any,
+    eligible_entrants: Sequence[str] | None = None,
+    score_extractor: Callable[[Mapping[str, Any]], float | None],
     higher_is_better: bool = True,
-    missing_floor: float = -0.05,
     alpha: float = 0.05,
     bootstrap_reps: int = 1000,
     seed: int = 42,
+    include_viz_percentile: bool = True,
 ) -> dict[str, Any]:
-    """Rank entrants on a subset of records using dataset-clustered mean, ranks, BT-MLE, and CIs."""
-    all_entrants = sorted({str(r["entrant_id"]) for r in records})
+    """Rank entrants using cohort-independent valid scores and two-part failure accounting."""
+    all_entrants = sorted(set(eligible_entrants or []) | {str(r["entrant_id"]) for r in records})
     if not all_entrants:
-        return {"standings": [], "bradley_terry": {}, "n_datasets": 0}
+        return {"standings": [], "bradley_terry": {}, "n_datasets": 0, "ds_means_per_ent": {}}
 
-    by_ds_ent: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
-    fail_counts: dict[str, int] = defaultdict(int)
+    all_datasets = sorted({str(r["dataset_id"]) for r in records})
+    valid_by_ds_ent: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    fail_by_ds_ent: dict[str, set[str]] = defaultdict(set)
+    infra_only_by_ds_ent: dict[str, set[str]] = defaultdict(set)
+
+    valid_counts: dict[str, int] = defaultdict(int)
+    entrant_fail_counts: dict[str, int] = defaultdict(int)
+    infra_invalid_counts: dict[str, int] = defaultdict(int)
     total_counts: dict[str, int] = defaultdict(int)
+    failure_breakdown: dict[str, Counter[str]] = defaultdict(Counter)
     wall_times: dict[str, list[float]] = defaultdict(list)
+    peak_rss: dict[str, list[float]] = defaultdict(list)
 
     for r in records:
         ent = str(r["entrant_id"])
         ds = str(r["dataset_id"])
+        outcome, fclass = classify_record_outcome(r)
         total_counts[ent] += 1
-        if isinstance(r.get("train_time_s"), (int, float)):
-            wall_times[ent].append(float(r["train_time_s"]))
-        if r.get("status") != "ok":
-            fail_counts[ent] += 1
-        val = score_extractor(r)
-        if isinstance(val, (int, float)) and math.isfinite(float(val)):
-            by_ds_ent[ds][ent].append(float(val))
-        else:
-            by_ds_ent[ds][ent].append(0.0)
 
-    datasets = sorted(by_ds_ent.keys())
+        if outcome == RecordOutcomeKind.INFRA_INVALID:
+            infra_invalid_counts[ent] += 1
+            failure_breakdown[ent][fclass] += 1
+            infra_only_by_ds_ent[ds].add(ent)
+            continue
+
+        if outcome == RecordOutcomeKind.VALID:
+            val = score_extractor(r)
+            if val is not None and math.isfinite(float(val)):
+                valid_counts[ent] += 1
+                valid_by_ds_ent[ds][ent].append(float(val))
+                if isinstance(r.get("train_time_s"), (int, float)) and float(r["train_time_s"]) >= 0.0:
+                    wall_times[ent].append(float(r["train_time_s"]))
+                if isinstance(r.get("peak_rss_mb"), (int, float)) and float(r["peak_rss_mb"]) > 0.0:
+                    peak_rss[ent].append(float(r["peak_rss_mb"]))
+            else:
+                entrant_fail_counts[ent] += 1
+                failure_breakdown[ent][FailureClass.INVALID_ARTIFACT.value] += 1
+                fail_by_ds_ent[ds].add(ent)
+        else:
+            entrant_fail_counts[ent] += 1
+            failure_breakdown[ent][fclass] += 1
+            fail_by_ds_ent[ds].add(ent)
+
     ranks_per_ent: dict[str, list[float]] = defaultdict(list)
-    ds_means_per_ent: dict[str, dict[str, float]] = defaultdict(dict)
+    ds_valid_means: dict[str, dict[str, float]] = defaultdict(dict)
     pairwise_wins: dict[str, dict[str, float]] = {a: {b: 0.0 for b in all_entrants if b != a} for a in all_entrants}
 
-    for ds in datasets:
-        entries: list[tuple[str, float]] = []
+    for ds in all_datasets:
+        valid_entries: list[tuple[str, float]] = []
+        failed_ents: list[str] = []
         for ent in all_entrants:
-            vals = by_ds_ent[ds].get(ent) or [missing_floor]
-            m = sum(vals) / len(vals)
-            ds_means_per_ent[ent][ds] = m
-            entries.append((ent, m))
+            vals = valid_by_ds_ent[ds].get(ent)
+            if vals:
+                m = sum(vals) / len(vals)
+                ds_valid_means[ent][ds] = m
+                valid_entries.append((ent, m))
+            elif ent in infra_only_by_ds_ent[ds] and ent not in fail_by_ds_ent[ds]:
+                # Infrastructure-invalidated cell is exempt from fault penalty
+                continue
+            else:
+                failed_ents.append(ent)
 
-        ordered = sorted(entries, key=lambda kv: kv[1], reverse=higher_is_better)
+        ordered = sorted(valid_entries, key=lambda kv: kv[1], reverse=higher_is_better)
         i = 0
         while i < len(ordered):
             j = i + 1
@@ -298,55 +564,124 @@ def _rank_board(
                 ranks_per_ent[ordered[k][0]].append(avg_rank)
             i = j
 
-        for idx_a, a in enumerate(all_entrants):
-            sa = ds_means_per_ent[a][ds]
-            for b in all_entrants[idx_a + 1 :]:
-                sb = ds_means_per_ent[b][ds]
-                diff = (sa - sb) if higher_is_better else (sb - sa)
-                if diff > 1e-9:
+        if failed_ents:
+            start_r = len(ordered) + 1
+            end_r = len(ordered) + len(failed_ents)
+            fail_avg_rank = sum(range(start_r, end_r + 1)) / len(failed_ents)
+            for ent in failed_ents:
+                ranks_per_ent[ent].append(fail_avg_rank)
+
+        # Pairwise ordinal outcomes per dataset: valid beats failed; valid ties excluded infra cells
+        participating = [e for e, _ in ordered] + failed_ents
+        valid_lookup = {e: v for e, v in ordered}
+        for idx_a, a in enumerate(participating):
+            for b in participating[idx_a + 1 :]:
+                va = valid_lookup.get(a)
+                vb = valid_lookup.get(b)
+                if va is not None and vb is not None:
+                    diff = (va - vb) if higher_is_better else (vb - va)
+                    if diff > 1e-9:
+                        pairwise_wins[a][b] += 1.0
+                    elif diff < -1e-9:
+                        pairwise_wins[b][a] += 1.0
+                    else:
+                        pairwise_wins[a][b] += 0.5
+                        pairwise_wins[b][a] += 0.5
+                elif va is not None and vb is None:
                     pairwise_wins[a][b] += 1.0
-                elif diff < -1e-9:
+                elif va is None and vb is not None:
                     pairwise_wins[b][a] += 1.0
                 else:
                     pairwise_wins[a][b] += 0.5
                     pairwise_wins[b][a] += 0.5
 
     bt_ratings = compute_bradley_terry_mle(pairwise_wins)
+    viz_pct = _compute_viz_cohort_percentiles(ds_valid_means, all_entrants, all_datasets) if include_viz_percentile else {}
+    n_expected_ds = len(all_datasets)
+
     standings: list[dict[str, Any]] = []
     for ent in all_entrants:
-        ds_map = {ds: [ds_means_per_ent[ent][ds]] for ds in datasets}
-        ci = clustered_bootstrap_mean_ci(ds_map, repetitions=bootstrap_reps, seed=seed, confidence=1.0 - alpha) if datasets else {
-            "mean": 0.0, "ci_low": 0.0, "ci_high": 0.0, "bootstrap_valid": False
-        }
-        tot = max(1, total_counts[ent])
-        fails = fail_counts[ent]
-        comp_rate = (tot - fails) / tot
-        r_list = ranks_per_ent.get(ent) or [float(len(all_entrants))]
+        v_map = ds_valid_means.get(ent, {})
+        if v_map:
+            ci = clustered_bootstrap_mean_ci(
+                {ds: [val] for ds, val in v_map.items()},
+                repetitions=bootstrap_reps,
+                seed=seed,
+                confidence=1.0 - alpha,
+            )
+            mean_sc: float | None = float(ci["mean"])
+            ci_low: float | None = float(ci["ci_low"])
+            ci_high: float | None = float(ci["ci_high"])
+            status_str = "OK"
+        else:
+            mean_sc = None
+            ci_low = None
+            ci_high = None
+            status_str = (
+                "NO_RECORDS"
+                if total_counts[ent] == 0
+                else ("INFRA_INVALID_ONLY" if entrant_fail_counts[ent] == 0 else "NO_VALID_RUNS")
+            )
+
+        v_cnt = valid_counts[ent]
+        ef_cnt = entrant_fail_counts[ent]
+        denom = v_cnt + ef_cnt
+        comp_rate = (v_cnt / denom) if denom > 0 else 0.0
+        rel_adj_skill = round(mean_sc * comp_rate, 6) if mean_sc is not None else 0.0
+
+        r_list = ranks_per_ent.get(ent)
+        m_rank = round(mean(r_list), 4) if r_list else float(len(all_entrants))
+        med_rank = round(median(r_list), 4) if r_list else float(len(all_entrants))
+
+        wt = sorted(wall_times[ent])
+        p95_wt = float(np.percentile(wt, 95)) if wt else 0.0
         standings.append(
             {
                 "entrant_id": ent,
-                "mean_rank": round(mean(r_list), 4),
-                "median_rank": round(median(r_list), 4),
-                "mean_score": ci["mean"],
-                "ci_low": ci["ci_low"],
-                "ci_high": ci["ci_high"],
+                "status": status_str,
+                "mean_rank": m_rank,
+                "median_rank": med_rank,
+                "mean_score": mean_sc,
+                "ci_low": ci_low,
+                "ci_high": ci_high,
+                "reliability_adjusted_skill": rel_adj_skill,
+                "viz_cohort_percentile": viz_pct.get(ent),
                 "bradley_terry_rating": bt_ratings.get(ent, 1500.0),
                 "completion_rate": round(comp_rate, 4),
-                "failures": fails,
-                "total_runs": tot,
-                "mean_train_time_s": round(mean(wall_times[ent]), 3) if wall_times[ent] else 0.0,
-                "n_datasets": len(datasets),
+                "valid_runs": v_cnt,
+                "failures": ef_cnt,
+                "infra_invalid_runs": infra_invalid_counts[ent],
+                "total_runs": total_counts[ent],
+                "valid_datasets": len(v_map),
+                "expected_datasets": n_expected_ds,
+                "dataset_coverage": round(len(v_map) / max(1, n_expected_ds), 4) if n_expected_ds > 0 else 0.0,
+                "failure_breakdown": dict(sorted(failure_breakdown[ent].items())),
+                "mean_train_time_s": round(mean(wt), 3) if wt else 0.0,
+                "median_train_time_s": round(median(wt), 3) if wt else 0.0,
+                "p95_train_time_s": round(p95_wt, 3),
+                "mean_peak_rss_mb": round(mean(peak_rss[ent]), 2) if peak_rss[ent] else 0.0,
+                "n_datasets": len(v_map),
             }
         )
 
-    standings.sort(key=lambda row: (row["mean_rank"], -row["mean_score"], -row["bradley_terry_rating"], -row["completion_rate"]))
+    standings.sort(
+        key=lambda row: (
+            row["valid_runs"] == 0,
+            row["mean_rank"],
+            -(row["mean_score"] if row["mean_score"] is not None else -999.0),
+            -row["bradley_terry_rating"],
+            -row["completion_rate"],
+            row["entrant_id"],
+        )
+    )
     for rank_pos, row in enumerate(standings, start=1):
         row["rank"] = rank_pos
+
     return {
         "standings": standings,
         "bradley_terry": bt_ratings,
-        "n_datasets": len(datasets),
-        "ds_means_per_ent": ds_means_per_ent,
+        "n_datasets": n_expected_ds,
+        "ds_means_per_ent": ds_valid_means,
     }
 
 
@@ -361,7 +696,7 @@ def compute_gc2_leaderboards_and_verdict(
     bootstrap_reps: int = 2000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Produce all 8 GC2 leaderboards, Holm-Bonferroni inference, and the 6-state GC2Verdict."""
+    """Produce all 8 GC2 leaderboards with fixed-baseline scoring, zero composite renormalization, and Holm inference."""
     if any(r.get("leakage_audit_passed") is False or r.get("invalidated") is True for r in records):
         return {
             "verdict": GC2Verdict.INVALIDATED.value,
@@ -370,7 +705,7 @@ def compute_gc2_leaderboards_and_verdict(
             "pairwise_vs_leader": {},
         }
 
-    entrants_present = sorted({str(r["entrant_id"]) for r in records})
+    entrants_present = sorted(set(eligible_entrants or []) | {str(r["entrant_id"]) for r in records})
     if eligible_entrants is not None and len(eligible_entrants) < 2:
         return {
             "verdict": GC2Verdict.NOT_ELIGIBLE.value,
@@ -381,16 +716,14 @@ def compute_gc2_leaderboards_and_verdict(
     if len(entrants_present) < 2:
         return {
             "verdict": GC2Verdict.INCOMPLETE.value,
-            "reason": f"Need at least 2 entrants in records, got {len(entrants_present)}.",
+            "reason": f"Need at least 2 entrants, got {len(entrants_present)}.",
             "leaderboards": {},
             "pairwise_vs_leader": {},
         }
 
-    norm_recs = _normalize_records_per_dataset(records)
-
-    # Strict separation: Stage B confirmatory inference never mixes with exploratory Stage A or Stage C/D.
-    stage_b_recs = [r for r in norm_recs if r.get("stage") == "stage_b_confirmatory"]
-    stage_a_recs = [r for r in norm_recs if r.get("stage") == "stage_a_screening"]
+    # Strict separation: Stage B confirmatory inference NEVER mixes with Stage A, C, or D.
+    stage_b_recs = [r for r in records if r.get("stage") == "stage_b_confirmatory"]
+    stage_a_recs = [r for r in records if r.get("stage") == "stage_a_screening"]
     non_confirmatory_only = False
     if stage_b_recs:
         primary_recs = stage_b_recs
@@ -399,52 +732,101 @@ def compute_gc2_leaderboards_and_verdict(
         primary_recs = stage_a_recs
         exploratory_only = True
     else:
-        untagged = [r for r in norm_recs if r.get("stage") is None]
+        untagged = [r for r in records if r.get("stage") is None]
         if untagged:
             primary_recs = untagged
             exploratory_only = False
         else:
-            primary_recs = norm_recs
+            primary_recs = list(records)
             exploratory_only = True
             non_confirmatory_only = True
 
-    def _eff_score(r: Mapping[str, Any]) -> float:
-        return float(r.get("effective_score", -0.05))
-
-    def _compute_eff_score(r: Mapping[str, Any]) -> float:
-        if r.get("status") != "ok":
-            return -0.05
+    def _compute_eff_score(r: Mapping[str, Any]) -> float | None:
+        sk = _record_fixed_skill(r)
+        if sk is None:
+            return None
         t = max(0.01, float(r.get("train_time_s", 1.0)))
         b = max(1.0, float(r.get("budget_s", 60.0)))
         speed_bonus = max(0.0, 1.0 - t / b)
-        return round(0.7 * max(0.0, float(r.get("effective_score", 0.0))) + 0.3 * speed_bonus, 6)
+        # Map skill [-1, 1] -> [0, 1] positively on skill above naive baseline
+        return round(0.7 * max(0.0, sk) + 0.3 * speed_bonus, 6)
 
-    def _reliability_score(r: Mapping[str, Any]) -> float:
-        return 1.0 if r.get("status") == "ok" else 0.0
+    def _reliability_extractor(r: Mapping[str, Any]) -> float | None:
+        outcome, _ = classify_record_outcome(r)
+        if outcome == RecordOutcomeKind.VALID:
+            return 1.0
+        if outcome == RecordOutcomeKind.ENTRANT_FAILURE:
+            return 0.0
+        return None
 
-    pq_board = _rank_board(primary_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed)
+    pq_board = _rank_board(
+        primary_recs,
+        eligible_entrants=entrants_present,
+        score_extractor=_record_fixed_skill,
+        alpha=alpha,
+        bootstrap_reps=bootstrap_reps,
+        seed=seed,
+    )
     cls_recs = [r for r in primary_recs if r.get("task_type") in ("binary", "multiclass")]
     reg_recs = [r for r in primary_recs if r.get("task_type") == "regression"]
     gen_recs = [r for r in primary_recs if r.get("split_kind") in ("temporal", "grouped", "shift") or r.get("track_scope") == "beyond_iid"]
-    rob_recs = [r for r in norm_recs if r.get("stage") == "stage_c_robustness"]
+    rob_recs = [r for r in records if r.get("stage") == "stage_c_robustness"]
 
-    cls_board = _rank_board(cls_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed) if cls_recs else {"standings": [], "n_datasets": 0}
-    reg_board = _rank_board(reg_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed) if reg_recs else {"standings": [], "n_datasets": 0}
-    gen_board = _rank_board(gen_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed) if gen_recs else {"standings": [], "n_datasets": 0}
-    ce_board = _rank_board(primary_recs, score_extractor=_compute_eff_score, bootstrap_reps=bootstrap_reps, seed=seed)
-    rel_board = _rank_board(norm_recs, score_extractor=_reliability_score, missing_floor=0.0, bootstrap_reps=bootstrap_reps, seed=seed)
-    rob_board = _rank_board(rob_recs, score_extractor=_eff_score, bootstrap_reps=bootstrap_reps, seed=seed) if rob_recs else {"standings": [], "n_datasets": 0}
+    cls_board = (
+        _rank_board(cls_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
+        if cls_recs
+        else {"standings": [], "n_datasets": 0}
+    )
+    reg_board = (
+        _rank_board(reg_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
+        if reg_recs
+        else {"standings": [], "n_datasets": 0}
+    )
+    gen_board = (
+        _rank_board(gen_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
+        if gen_recs
+        else {"standings": [], "n_datasets": 0}
+    )
+    ce_board = _rank_board(
+        primary_recs,
+        eligible_entrants=entrants_present,
+        score_extractor=_compute_eff_score,
+        alpha=alpha,
+        bootstrap_reps=bootstrap_reps,
+        seed=seed,
+        include_viz_percentile=False,
+    )
+    rel_board = _rank_board(
+        records,
+        eligible_entrants=entrants_present,
+        score_extractor=_reliability_extractor,
+        alpha=alpha,
+        bootstrap_reps=bootstrap_reps,
+        seed=seed,
+        include_viz_percentile=False,
+    )
+    rob_board = (
+        _rank_board(rob_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
+        if rob_recs
+        else {"standings": [], "n_datasets": 0}
+    )
 
-    # 8. Overall Complete AutoML composite with pre-registered weights (0.45/0.20/0.15/0.10/0.10).
-    # Never fabricate missing Generalization or Robustness scores from Predictive Quality.
-    def _lookup(board: Mapping[str, Any]) -> dict[str, float]:
-        return {row["entrant_id"]: float(row["mean_score"]) for row in board.get("standings", [])}
+    # 8. Fixed Overall Composite (0.45 / 0.20 / 0.15 / 0.10 / 0.10) — ZERO silent renormalization!
+    def _lookup_valid(board: Mapping[str, Any], *, use_completion: bool = False) -> dict[str, float | None]:
+        out: dict[str, float | None] = {}
+        for row in board.get("standings", []):
+            eid = row["entrant_id"]
+            if use_completion:
+                out[eid] = float(row["completion_rate"]) if row.get("total_runs", 0) > 0 else None
+            else:
+                out[eid] = float(row["mean_score"]) if row.get("mean_score") is not None else None
+        return out
 
-    pq_map = _lookup(pq_board)
-    gen_map = _lookup(gen_board)
-    rel_map = _lookup(rel_board)
-    rob_map = _lookup(rob_board)
-    ce_map = _lookup(ce_board)
+    pq_map = _lookup_valid(pq_board)
+    gen_map = _lookup_valid(gen_board)
+    rel_map = _lookup_valid(rel_board, use_completion=True)
+    rob_map = _lookup_valid(rob_board)
+    ce_map = _lookup_valid(ce_board)
 
     weighted_components = [
         ("predictive_quality", 0.45, pq_map),
@@ -453,21 +835,35 @@ def compute_gc2_leaderboards_and_verdict(
         ("robustness", 0.10, rob_map),
         ("compute_efficiency", 0.10, ce_map),
     ]
-    active_weight_sum = sum(w for _, w, mp in weighted_components if mp) or 1.0
 
     overall_rows: list[dict[str, Any]] = []
     pq_by_ent = {row["entrant_id"]: row for row in pq_board["standings"]}
     for ent in entrants_present:
-        comp = sum(w * mp.get(ent, 0.0) for _, w, mp in weighted_components if mp) / active_weight_sum
-        base_row = dict(pq_by_ent.get(ent, {"entrant_id": ent, "mean_rank": len(entrants_present), "completion_rate": 0.0}))
-        base_row["composite_score"] = round(comp, 6)
-        base_row["components"] = {
-            name: (mp.get(ent, 0.0) if mp else None)
-            for name, _, mp in weighted_components
-        }
-        base_row["active_weight_sum"] = round(active_weight_sum, 4)
+        comp_values = {name: mp.get(ent) for name, _, mp in weighted_components}
+        missing_components = [name for name, val in comp_values.items() if val is None]
+        avail_w = sum(w for name, w, _ in weighted_components if comp_values[name] is not None)
+        weighted_sum = sum(w * float(comp_values[name]) for name, w, _ in weighted_components if comp_values[name] is not None)
+        is_complete = len(missing_components) == 0
+
+        base_row = dict(pq_by_ent.get(ent, {"entrant_id": ent, "mean_rank": len(entrants_present), "completion_rate": 0.0, "total_runs": 0, "valid_runs": 0}))
+        base_row["composite_complete"] = is_complete
+        base_row["composite_status"] = "COMPLETE" if is_complete else "INCOMPLETE_COMPONENTS"
+        base_row["composite_score"] = round(weighted_sum, 6) if is_complete else None
+        base_row["provisional_weighted_contribution"] = round(weighted_sum, 6)
+        base_row["available_weight_coverage"] = round(avail_w, 4)
+        base_row["missing_components"] = missing_components
+        base_row["components"] = comp_values
         overall_rows.append(base_row)
-    overall_rows.sort(key=lambda r: (-r["composite_score"], r["mean_rank"], -float(r.get("completion_rate", 0.0))))
+
+    overall_rows.sort(
+        key=lambda r: (
+            not bool(r["composite_complete"]),
+            -(r["composite_score"] if r["composite_score"] is not None else r["provisional_weighted_contribution"]),
+            r["mean_rank"],
+            -float(r.get("completion_rate", 0.0)),
+            r["entrant_id"],
+        )
+    )
     for pos, row in enumerate(overall_rows, start=1):
         row["rank"] = pos
 
@@ -482,32 +878,41 @@ def compute_gc2_leaderboards_and_verdict(
         "overall_complete_automl": overall_rows,
     }
 
-    # Confirmatory statistical verdict computed on primary_recs (predictive quality)
+    # Confirmatory paired inference strictly on shared valid datasets (no arbitrary -0.05 floor)
     standings = pq_board["standings"]
     ds_means = pq_board["ds_means_per_ent"]
+    n_primary_ds = pq_board["n_datasets"]
+
     seeds_by_ds: dict[str, set[int]] = defaultdict(set)
     for r in primary_recs:
         if r.get("seed") is not None:
             seeds_by_ds[str(r["dataset_id"])].add(int(r["seed"]))
     min_seeds_observed = min((len(s) for s in seeds_by_ds.values()), default=0)
 
-    qualified = [r for r in standings if float(r["completion_rate"]) >= min_completion_rate]
-    if len(qualified) < 2 or pq_board["n_datasets"] < 2 or min_seeds_observed < 2:
+    qualified = [
+        r
+        for r in standings
+        if r.get("valid_datasets", 0) >= 2 and float(r["completion_rate"]) >= min_completion_rate
+    ]
+    if len(qualified) < 2 or n_primary_ds < 2 or min_seeds_observed < 2:
         return {
             "verdict": GC2Verdict.INCOMPLETE.value,
             "reason": (
-                f"Insufficient qualified entrants ({len(qualified)}), datasets ({pq_board['n_datasets']}), "
+                f"Insufficient qualified entrants ({len(qualified)}), datasets ({n_primary_ds}), "
                 f"or min_seeds ({min_seeds_observed}) for statistical verdict."
             ),
             "exploratory_only": exploratory_only,
             "leader": standings[0]["entrant_id"] if standings else None,
             "runner_up": standings[1]["entrant_id"] if len(standings) > 1 else None,
+            "normalization_method": "fixed_reference_baseline_skill",
             "leaderboards": leaderboards,
             "pairwise_vs_leader": {},
         }
 
-    leader_id = qualified[0]["entrant_id"]
-    runner_up_id = qualified[1]["entrant_id"]
+    leader_row = qualified[0]
+    runner_up_row = qualified[1]
+    leader_id = leader_row["entrant_id"]
+    runner_up_id = runner_up_row["entrant_id"]
     leader_units = ds_means[leader_id]
 
     pairwise: dict[str, Any] = {}
@@ -515,18 +920,45 @@ def compute_gc2_leaderboards_and_verdict(
     for opp in qualified[1:]:
         opp_id = opp["entrant_id"]
         opp_units = ds_means[opp_id]
-        comp = paired_cluster_comparison(leader_units, opp_units, n_seeds=min_seeds_observed, seed=seed)
         shared = sorted(set(leader_units) & set(opp_units))
+        paired_cov = len(shared) / max(1, n_primary_ds)
+        n_leader_only = len(set(leader_units) - set(opp_units))
+        n_opp_only = len(set(opp_units) - set(leader_units))
+
+        comp = paired_cluster_comparison(leader_units, opp_units, n_seeds=min_seeds_observed, seed=seed)
         diffs = [leader_units[u] - opp_units[u] for u in shared]
-        diff_ci = clustered_bootstrap_mean_ci({u: [leader_units[u] - opp_units[u]] for u in shared}, repetitions=bootstrap_reps, seed=seed)
+        if shared:
+            diff_ci = clustered_bootstrap_mean_ci(
+                {u: [leader_units[u] - opp_units[u]] for u in shared},
+                repetitions=bootstrap_reps,
+                seed=seed,
+                confidence=1.0 - alpha,
+            )
+            med_diff = float(median(diffs))
+            sd_diff = float(np.std(diffs, ddof=1)) if len(diffs) >= 2 else 0.0
+            cohens_dz = (float(mean(diffs)) / sd_diff) if sd_diff > 1e-12 else (99.0 if abs(mean(diffs)) > 1e-12 else 0.0)
+        else:
+            diff_ci = {"ci_low": 0.0, "ci_high": 0.0}
+            med_diff = 0.0
+            cohens_dz = 0.0
+
         try:
-            _, w_p = stats.wilcoxon(diffs) if any(abs(d) > 1e-12 for d in diffs) else (0.0, 1.0)
+            _, w_p = stats.wilcoxon(diffs) if len(diffs) >= 2 and any(abs(d) > 1e-12 for d in diffs) else (0.0, 1.0)
         except Exception:
             w_p = 1.0
+
         comp["ci_low"] = diff_ci["ci_low"]
         comp["ci_high"] = diff_ci["ci_high"]
+        comp["median_diff"] = round(med_diff, 6)
+        comp["cohens_dz"] = round(float(cohens_dz), 4)
         comp["wilcoxon_p"] = round(float(w_p), 6) if math.isfinite(float(w_p)) else 1.0
-        comp["rank_gap"] = round(abs(float(opp["mean_rank"]) - float(qualified[0]["mean_rank"])), 4)
+        comp["rank_gap"] = round(abs(float(opp["mean_rank"]) - float(leader_row["mean_rank"])), 4)
+        comp["n_total_datasets"] = n_primary_ds
+        comp["paired_coverage"] = round(paired_cov, 4)
+        comp["n_leader_only_valid"] = n_leader_only
+        comp["n_opp_only_valid"] = n_opp_only
+        comp["completion_delta"] = round(float(leader_row["completion_rate"]) - float(opp["completion_rate"]), 4)
+        comp["practical_significance"] = bool(abs(float(comp["mean_diff"])) >= rope_delta)
         pairwise[opp_id] = comp
         if comp["significance_valid"]:
             raw_p[opp_id] = float(comp["p_value"])
@@ -540,7 +972,7 @@ def compute_gc2_leaderboards_and_verdict(
             "Stage C/D-only runs cannot declare a championship winner; Stage B confirmatory runs are required."
             if non_confirmatory_only
             else (
-                f"Stage A screening ({pq_board['n_datasets']} datasets) is exploratory only and cannot declare "
+                f"Stage A screening ({n_primary_ds} datasets) is exploratory only and cannot declare "
                 "a winner; Stage B confirmatory runs are required."
             )
         )
@@ -548,12 +980,13 @@ def compute_gc2_leaderboards_and_verdict(
             "verdict": GC2Verdict.INCOMPLETE.value,
             "reason": msg,
             "exploratory_only": True,
+            "normalization_method": "fixed_reference_baseline_skill",
             "leader": leader_id,
             "runner_up": runner_up_id,
             "alpha": alpha,
             "rope_delta": rope_delta,
             "min_rank_gap": min_rank_gap,
-            "n_datasets": pq_board["n_datasets"],
+            "n_datasets": n_primary_ds,
             "min_seeds_observed": min_seeds_observed,
             "leaderboards": leaderboards,
             "pairwise_vs_leader": pairwise,
@@ -567,18 +1000,27 @@ def compute_gc2_leaderboards_and_verdict(
     rank_gap = float(top_comp.get("rank_gap", 0.0))
 
     beats_all_opponents = all(
-        float(c.get("p_adjusted", 1.0)) <= alpha and float(c.get("mean_diff", 0.0)) > 0.0 and float(c.get("ci_low", 0.0)) > 0.0
+        bool(c.get("significance_valid"))
+        and float(c.get("paired_coverage", 0.0)) >= min_completion_rate
+        and float(c.get("completion_delta", 0.0)) >= -0.10
+        and float(c.get("p_adjusted", 1.0)) <= alpha
+        and float(c.get("mean_diff", 0.0)) > 0.0
+        and float(c.get("ci_low", 0.0)) > 0.0
         for c in pairwise.values()
     )
 
     if beats_all_opponents and p_adj <= alpha and mean_diff >= rope_delta and ci_low > 0.0 and rank_gap >= min_rank_gap:
         verdict = GC2Verdict.VERIFIED_WINNER.value
         reason = (
-            f"{leader_id} beats {runner_up_id} (and all qualified entrants) across {top_comp['n_units']} datasets "
-            f"(mean_diff={mean_diff:+.4f}, 95% CI=[{ci_low:.4f}, {ci_high:.4f}], "
+            f"{leader_id} beats {runner_up_id} (and all qualified entrants) across {top_comp['n_units']} shared valid datasets "
+            f"(mean_diff={mean_diff:+.4f}, d_z={top_comp['cohens_dz']:+.2f}, 95% CI=[{ci_low:.4f}, {ci_high:.4f}], "
             f"Holm p_adj={p_adj:.4f} <= {alpha}, rank_gap={rank_gap:.4f})."
         )
-    elif max(abs(ci_low), abs(ci_high)) <= rope_delta and rank_gap < min_rank_gap:
+    elif (
+        float(top_comp.get("paired_coverage", 0.0)) >= min_completion_rate
+        and max(abs(ci_low), abs(ci_high)) <= rope_delta
+        and rank_gap < min_rank_gap
+    ):
         verdict = GC2Verdict.VERIFIED_TIE.value
         reason = (
             f"{leader_id} and {runner_up_id} 95% CI [{ci_low:+.4f}, {ci_high:+.4f}] lies strictly within "
@@ -587,19 +1029,21 @@ def compute_gc2_leaderboards_and_verdict(
     else:
         verdict = GC2Verdict.INCONCLUSIVE.value
         reason = (
-            f"{leader_id} leads {runner_up_id} numerically, but confirmatory Holm/ROPE criteria are not met "
-            f"(mean_diff={mean_diff:+.4f}, Holm p_adj={p_adj:.4f}, 95% CI=[{ci_low:.4f}, {ci_high:.4f}])."
+            f"{leader_id} leads {runner_up_id} numerically, but confirmatory Holm/ROPE/coverage criteria are not met "
+            f"(mean_diff={mean_diff:+.4f}, paired_cov={top_comp.get('paired_coverage', 0.0):.2f}, "
+            f"Holm p_adj={p_adj:.4f}, 95% CI=[{ci_low:.4f}, {ci_high:.4f}])."
         )
 
     return {
         "verdict": verdict,
         "reason": reason,
+        "normalization_method": "fixed_reference_baseline_skill",
         "leader": leader_id,
         "runner_up": runner_up_id,
         "alpha": alpha,
         "rope_delta": rope_delta,
         "min_rank_gap": min_rank_gap,
-        "n_datasets": pq_board["n_datasets"],
+        "n_datasets": n_primary_ds,
         "min_seeds_observed": min_seeds_observed,
         "leaderboards": leaderboards,
         "pairwise_vs_leader": pairwise,

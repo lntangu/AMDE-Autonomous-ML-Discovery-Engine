@@ -24,7 +24,7 @@ from .protocol import (
     RunLifecycleState,
     validate_state_transition,
 )
-from .statistics import compute_gc2_leaderboards_and_verdict
+from .statistics import compute_fixed_skill_score, compute_gc2_leaderboards_and_verdict
 
 
 GENESIS_HASH = "0" * 64
@@ -706,12 +706,18 @@ class ObservatoryStore:
                     "dataset_id": rec["dataset_id"],
                     "stage": rec["stage"],
                     "task_type": rec["task_type"],
+                    "primary_metric_name": rec.get("primary_metric_name"),
                     "split_kind": rec.get("split_kind", "iid"),
                     "seed": rec["seed"],
                     "status": "ok" if st == "COMPLETED" else ("cancelled" if st == "CANCELLED" else "failed"),
+                    "failure_class": rec.get("error_class") or rec.get("failure_class"),
                     "score": rec.get("score"),
+                    "skill_score": rec.get("skill_score"),
+                    "baseline_score": rec.get("baseline_score"),
+                    "n_classes": rec.get("n_classes"),
                     "train_time_s": rec.get("train_time_s", 0.0),
                     "budget_s": rec.get("budget_s", 60.0),
+                    "peak_rss_mb": rec.get("peak_rss_mb", 0.0),
                     "leakage_audit_passed": rec.get("leakage_audit_passed", True),
                 }
             )
@@ -858,6 +864,14 @@ def seed_demo_vertical_slice(
                     jitter = ((ds_idx * 17 + ent_idx * 13 + seed) % 19 - 9) * 0.004
                     raw_s = min(0.99, max(0.35, base_skill[eid] + jitter - (0.04 if ds["split_kind"] != "iid" else 0.0)))
                     score = round(-0.45 * (1.0 - raw_s) if ds["primary_metric"] == "neg_log_loss" else raw_s, 6)
+                    b_demo = 0.25 if ds["primary_metric"] == "pr_auc" else (1.1 if ds["primary_metric"] == "neg_log_loss" else None)
+                    sk_info = compute_fixed_skill_score(
+                        metric_name=ds["primary_metric"],
+                        raw_value=score,
+                        baseline_value=b_demo,
+                        n_classes=3 if ds["task_type"] == "multiclass" else 2,
+                        baseline_source="demo_fixed_reference",
+                    )
                     err_cls = None
                     err_sum = None
 
@@ -871,6 +885,7 @@ def seed_demo_vertical_slice(
                     "entrant_id": eid,
                     "dataset_id": ds["dataset_id"],
                     "task_type": ds["task_type"],
+                    "primary_metric_name": ds["primary_metric"],
                     "split_kind": ds["split_kind"],
                     "seed": seed,
                     "attempt_number": 1,
@@ -878,6 +893,8 @@ def seed_demo_vertical_slice(
                     "execution_stage_label": stage_lbl,
                     "worker_id": worker_id,
                     "score": score,
+                    "skill_score": sk_info["skill_score"] if target_state == RunLifecycleState.COMPLETED else None,
+                    "baseline_score": sk_info["baseline_score"] if target_state == RunLifecycleState.COMPLETED else None,
                     "train_time_s": train_s if target_state != RunLifecycleState.QUEUED else 0.0,
                     "budget_s": 60.0,
                     "peak_rss_mb": round(420.0 + (ent_idx * 45.0), 1),
@@ -961,6 +978,7 @@ def seed_demo_vertical_slice(
                 "entrant_id": eid,
                 "dataset_id": rob_cond,
                 "task_type": "binary",
+                "primary_metric_name": "roc_auc",
                 "split_kind": "shift",
                 "seed": 101,
                 "attempt_number": 1,
@@ -968,6 +986,8 @@ def seed_demo_vertical_slice(
                 "execution_stage_label": "COMPLETED",
                 "worker_id": "demo-worker-01",
                 "score": score,
+                "skill_score": compute_fixed_skill_score(metric_name="roc_auc", raw_value=score)["skill_score"],
+                "baseline_score": 0.5,
                 "train_time_s": round(base_time[eid] * 0.9, 2),
                 "budget_s": 60.0,
                 "peak_rss_mb": 460.0,

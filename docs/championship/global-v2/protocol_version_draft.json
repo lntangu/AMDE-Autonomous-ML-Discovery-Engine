@@ -78,6 +78,8 @@
   },
   "statistical_thresholds": {
     "alpha": 0.05,
+    "normalization_method": "fixed_reference_baseline_skill",
+    "composite_requires_all_components": true,
     "rope_norm_score_delta": 0.01,
     "min_rank_gap": 0.25,
     "min_completion_rate": 0.75,
