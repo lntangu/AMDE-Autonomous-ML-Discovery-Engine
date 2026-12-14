@@ -15,14 +15,26 @@
       "license_spdx": "Apache-2.0",
       "license_notes": "Pure open-source Apache-2.0 stack; excludes optional non-commercial TabPFN-3 presets under Main Track parity.",
       "python_requires": ">=3.10,<3.14",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-autogluon:1.6.3-py311",
-      "adapter_class": "amde.arena.adapters.automl.builtin.AutoGluonTabularAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "adapter_class": "amde.arena.gc2.adapters.GC2AutoGluonAdapter",
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Active Apache-2.0 tabular AutoML system supporting classification and regression offline on CPU.",
       "primary_sources": [
@@ -33,7 +45,13 @@
           "claim": "AutoGluon 1.6.x supports Python 3.10-3.13 under Apache-2.0 license.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "autogluon.tabular==1.6.3",
+        "libgomp1",
+        "torch CPU index"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "flaml_automl",
@@ -47,14 +65,26 @@
       "license_spdx": "MIT",
       "license_notes": "Permissive MIT license across full package.",
       "python_requires": ">=3.10,<3.15",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-flaml:2.8.0-py312",
-      "adapter_class": "amde.arena.adapters.automl.builtin.FLAMLAutoMLAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "adapter_class": "amde.arena.gc2.adapters.GC2FLAMLAdapter",
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Active MIT cost-frugal AutoML supporting classification and regression offline on Python 3.10-3.14.",
       "primary_sources": [
@@ -65,7 +95,12 @@
           "claim": "FLAML 2.8.0+ actively maintained under MIT supporting Python 3.11-3.14.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "flaml[automl]==2.8.0",
+        "libgomp1"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "lightautoml",
@@ -79,14 +114,26 @@
       "license_spdx": "Apache-2.0",
       "license_notes": "Open-source Apache-2.0 tabular AutoML.",
       "python_requires": ">=3.9,<3.14",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-lightautoml:0.4.2-py311",
       "adapter_class": "amde.arena.gc2.adapters.LightAutoMLAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Active Apache-2.0 system with pandas v2+ and LightGBM v4+ support across binary, multiclass, and regression.",
       "primary_sources": [
@@ -97,7 +144,13 @@
           "claim": "LightAutoML 0.4.2 licensed under Apache-2.0 supporting pandas 2+ and LightGBM 4+.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "lightautoml==0.4.2",
+        "libgomp1",
+        "torch CPU index"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "mljar_supervised",
@@ -106,19 +159,31 @@
       "track": "main_complete_automl",
       "eligibility_status": "ELIGIBLE",
       "repository_url": "https://github.com/mljar/mljar-supervised",
-      "pinned_version": "1.4.0",
-      "commit_sha": "release-1.4.0",
+      "pinned_version": "1.4.1",
+      "commit_sha": "release-1.4.1",
       "license_spdx": "MIT",
       "license_notes": "Permissive MIT license.",
       "python_requires": ">=3.11,<3.15",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
-      "container_image_spec": "amde-gc2-mljar:1.4.0-py312",
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
+      "container_image_spec": "amde-gc2-mljar:1.4.1-py312",
       "adapter_class": "amde.arena.gc2.adapters.MLJARSupervisedAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Active MIT AutoML framework with NumPy >= 2.0 and Python 3.11-3.14 compatibility.",
       "primary_sources": [
@@ -129,7 +194,12 @@
           "claim": "mljar-supervised 1.4.0 under MIT supports Python 3.11-3.14 and NumPy > 2.0.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "mljar-supervised==1.4.1",
+        "libgomp1"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "h2o_automl_oss",
@@ -143,14 +213,26 @@
       "license_spdx": "Apache-2.0",
       "license_notes": "Strictly pinned to final classic Apache-2.0 open-source line 3.46.0.12; 3.48.x enterprise license checks excluded.",
       "python_requires": ">=3.9,<3.13",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": true,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-h2o-oss:3.46.0.12-jre17",
-      "adapter_class": "amde.arena.adapters.automl.builtin.H2OAutoMLAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "adapter_class": "amde.arena.gc2.adapters.GC2H2OAutoMLAdapter",
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Strong JVM-backed AutoML; eligible via pinned Apache-2.0 3.46.0.12 image with OpenJDK 17.",
       "primary_sources": [
@@ -161,7 +243,12 @@
           "claim": "H2O-3 3.46.0.12 remains Apache-2.0 OSS for single-node AutoML without H2O_LICENSE_KEY.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "h2o==3.46.0.12",
+        "openjdk-17-jre-headless"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "fedot_automl",
@@ -175,14 +262,26 @@
       "license_spdx": "BSD-3-Clause",
       "license_notes": "Permissive BSD-3-Clause license.",
       "python_requires": ">=3.10,<3.13",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-fedot:0.7.5-py311",
       "adapter_class": "amde.arena.gc2.adapters.FEDOTAutoMLAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Active BSD-3-Clause structural composite AutoML supporting tabular classification and regression.",
       "primary_sources": [
@@ -193,7 +292,13 @@
           "claim": "FEDOT 0.7.5 released under BSD-3-Clause for evolutionary pipeline optimization.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "fedot==0.7.5",
+        "pandas>=2.0,<3.0",
+        "setuptools>=68,<82"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "tpot2_automl",
@@ -206,15 +311,27 @@
       "commit_sha": "release-1.1.0",
       "license_spdx": "LGPL-3.0-or-later",
       "license_notes": "LGPL-3.0; executed in isolated per-entrant container without linking into AMDE core.",
-      "python_requires": ">=3.10,<3.13",
-      "os_support": ["linux", "windows", "macos"],
+      "python_requires": ">=3.10,<3.14",
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
-      "container_image_spec": "amde-gc2-tpot:1.1.0-py311",
-      "adapter_class": "amde.arena.adapters.automl.builtin.TPOTAutoMLAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
+      "container_image_spec": "amde-gc2-tpot:1.1.0-py312",
+      "adapter_class": "amde.arena.gc2.adapters.GC2TPOT2Adapter",
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Modernized TPOT2 graph pipeline optimizer merged into main tpot 1.1.0 package.",
       "primary_sources": [
@@ -225,7 +342,14 @@
           "claim": "TPOT2 codebase merged into tpot 1.1.0 under LGPL-3.0 supporting scikit-learn 1.6+.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "tpot==1.1.0",
+        "scikit-learn>=1.5,<1.7",
+        "setuptools>=68,<82",
+        "libgomp1"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "pycaret_core",
@@ -234,19 +358,31 @@
       "track": "main_complete_automl",
       "eligibility_status": "ELIGIBLE",
       "repository_url": "https://github.com/pycaret/pycaret",
-      "pinned_version": "4.0.0",
-      "commit_sha": "pycaret-core-4.0",
+      "pinned_version": "3.5.0",
+      "commit_sha": "pycaret-core-3.5.0",
       "license_spdx": "MIT",
-      "license_notes": "MIT license.",
-      "python_requires": ">=3.11,<3.14",
-      "os_support": ["linux", "windows", "macos"],
+      "license_notes": "MIT license (requires six>=1.16 alongside pycaret-core==3.5.0).",
+      "python_requires": ">=3.10,<3.15",
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
-      "container_image_spec": "amde-gc2-pycaret:4.0-py312",
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
+      "container_image_spec": "amde-gc2-pycaret:3.5.0-py312",
       "adapter_class": "amde.arena.gc2.adapters.PyCaretCoreAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Community-revived pycaret-core under MIT with Python 3.11-3.13 support.",
       "primary_sources": [
@@ -257,7 +393,13 @@
           "claim": "pycaret-core provides MIT-licensed tabular classification and regression on Python 3.11-3.13.",
           "confidence": "MEDIUM"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "pycaret-core==3.5.0",
+        "six>=1.16",
+        "libgomp1"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "bluecast_automl",
@@ -266,19 +408,31 @@
       "track": "main_complete_automl",
       "eligibility_status": "ELIGIBLE",
       "repository_url": "https://github.com/ThomasMeissnerDS/BlueCast",
-      "pinned_version": "1.6.0",
-      "commit_sha": "release-1.6.0",
+      "pinned_version": "1.6.4",
+      "commit_sha": "release-1.6.4",
       "license_spdx": "GPL-3.0",
       "license_notes": "GPL-3.0; executed strictly inside isolated per-entrant container without core bundling.",
       "python_requires": ">=3.9,<3.13",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
-      "container_image_spec": "amde-gc2-bluecast:1.6.0-py311",
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
+      "container_image_spec": "amde-gc2-bluecast:1.6.4-py312",
       "adapter_class": "amde.arena.gc2.adapters.BlueCastAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 6144, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 6144,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Active XGBoost-centric tabular AutoML system supporting classification and regression.",
       "primary_sources": [
@@ -289,7 +443,13 @@
           "claim": "BlueCast supports Python >=3.9,<3.13 under GPL-3.0.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "bluecast==1.6.4",
+        "MPLBACKEND=Agg",
+        "libgomp1"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "amde_v7_1_automl",
@@ -303,14 +463,26 @@
       "license_spdx": "MIT",
       "license_notes": "MIT license; subjected to identical eligibility and compute rules as external entrants.",
       "python_requires": ">=3.10,<3.15",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-amde:7.1.0-py312",
       "adapter_class": "amde.arena.gc2.registry.AMDEv71AutoMLAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "AMDE 7.1.0 passes identical Main Track requirements via AMDEClassifier and AMDERegressor.",
       "primary_sources": [
@@ -321,7 +493,11 @@
           "claim": "AMDE v7.1.0 commit 6289f30 provides AMDEClassifier and AMDERegressor under MIT.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "amde==7.1.0"
+      ],
+      "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
     {
       "entrant_id": "tabpfn_v2",
@@ -330,19 +506,31 @@
       "track": "track_b_tabular_foundation_models",
       "eligibility_status": "TRACK_SEPARATED",
       "repository_url": "https://github.com/PriorLabs/TabPFN",
-      "pinned_version": "2.x",
-      "commit_sha": "latest-verified",
+      "pinned_version": "10.3.0",
+      "commit_sha": "release-10.3.0",
       "license_spdx": "Apache-2.0",
       "license_notes": "Code is Apache-2.0; model weights carry Prior Labs specific weight license terms.",
-      "python_requires": ">=3.10,<3.14",
-      "os_support": ["linux", "windows", "macos"],
+      "python_requires": ">=3.10,<3.15",
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": true,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
-      "container_image_spec": "amde-gc2-tabpfn:2.x-cuda",
-      "adapter_class": "amde.arena.adapters.automl.builtin.TabPFNAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 4096 },
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
+      "container_image_spec": "amde-gc2-tabpfn:10.3.0-cuda",
+      "adapter_class": "amde.arena.gc2.adapters.GC2TabPFNAdapter",
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 4096
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Tabular Foundation Model; evaluated strictly in Track B rather than Main Complete AutoML.",
       "primary_sources": [
@@ -353,7 +541,8 @@
           "claim": "TabPFN is a pretrained in-context transformer requiring pre-cached weights in offline mode.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "TRACK_SEPARATED"
     },
     {
       "entrant_id": "tabicl_v2",
@@ -362,19 +551,30 @@
       "track": "track_b_tabular_foundation_models",
       "eligibility_status": "TRACK_SEPARATED",
       "repository_url": "https://github.com/soda-inria/tabicl",
-      "pinned_version": "0.2.x",
-      "commit_sha": "latest-verified",
+      "pinned_version": "2.2.1",
+      "commit_sha": "release-2.2.1",
       "license_spdx": "BSD-3-Clause",
       "license_notes": "Open-source BSD-3-Clause code and weights.",
-      "python_requires": ">=3.10,<3.14",
-      "os_support": ["linux", "windows"],
+      "python_requires": ">=3.10,<3.15",
+      "os_support": [
+        "linux",
+        "windows"
+      ],
       "requires_jvm": false,
       "gpu_required": true,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
-      "container_image_spec": "amde-gc2-tabicl:0.2-cuda",
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
+      "container_image_spec": "amde-gc2-tabicl:2.2.1-cuda",
       "adapter_class": "amde.arena.gc2.adapters.TabICLAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 4096 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 4096
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "In-context learning tabular foundation model; evaluated strictly in Track B.",
       "primary_sources": [
@@ -385,7 +585,15 @@
           "claim": "TabICL provides open-source in-context tabular learning on PyPI.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "verified_runtime_pins": [
+        "tabicl==2.2.1",
+        "pandas>=2.0",
+        "libgomp1",
+        "HF_HUB_OFFLINE=1",
+        "offline_weights_required=true"
+      ],
+      "adapter_status": "TRACK_SEPARATED"
     },
     {
       "entrant_id": "lightgbm_model",
@@ -399,14 +607,26 @@
       "license_spdx": "MIT",
       "license_notes": "MIT license.",
       "python_requires": ">=3.9,<3.15",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-baselines:7.1.0-py312",
       "adapter_class": "amde.arena.adapters.automl.builtin.ModelOnlyAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Single-family GBDT reference baseline; strictly Track C.",
       "primary_sources": [
@@ -417,7 +637,8 @@
           "claim": "LightGBM 4.7.0 verified locally under MIT license.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "TRACK_SEPARATED"
     },
     {
       "entrant_id": "xgboost_model",
@@ -431,14 +652,26 @@
       "license_spdx": "Apache-2.0",
       "license_notes": "Apache-2.0 license.",
       "python_requires": ">=3.9,<3.15",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-baselines:7.1.0-py312",
       "adapter_class": "amde.arena.adapters.automl.builtin.ModelOnlyAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Single-family GBDT reference baseline; strictly Track C.",
       "primary_sources": [
@@ -449,7 +682,8 @@
           "claim": "XGBoost 2.1.4 verified locally under Apache-2.0 license.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "TRACK_SEPARATED"
     },
     {
       "entrant_id": "catboost_model",
@@ -463,14 +697,26 @@
       "license_spdx": "Apache-2.0",
       "license_notes": "Apache-2.0 license.",
       "python_requires": ">=3.9,<3.15",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "amde-gc2-baselines:7.1.0-py312",
       "adapter_class": "amde.arena.adapters.automl.builtin.ModelOnlyAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Single-family oblivious-tree GBDT reference baseline; strictly Track C.",
       "primary_sources": [
@@ -481,7 +727,8 @@
           "claim": "CatBoost 1.2.10 verified locally under Apache-2.0 license.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "TRACK_SEPARATED"
     },
     {
       "entrant_id": "amde_v7_discovery",
@@ -495,14 +742,24 @@
       "license_spdx": "MIT",
       "license_notes": "MIT license.",
       "python_requires": ">=3.10,<3.15",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["algorithm_discovery"],
+      "supported_tasks": [
+        "algorithm_discovery"
+      ],
       "container_image_spec": "amde-gc2-amde:7.1.0-py312",
       "adapter_class": "amde.arena.adapters.discovery.builtin.AMDEV6EngineAdapter",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Autonomous algorithm-discovery engine; evaluated strictly in Track D.",
       "primary_sources": [
@@ -513,7 +770,8 @@
           "claim": "AMDE v7.1.0 discovery engine executes in separate Discovery Championship track.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "TRACK_SEPARATED"
     },
     {
       "entrant_id": "amde_v5_classifier",
@@ -527,14 +785,25 @@
       "license_spdx": "MIT",
       "license_notes": "MIT license.",
       "python_requires": ">=3.10,<3.15",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass"],
+      "supported_tasks": [
+        "binary",
+        "multiclass"
+      ],
       "container_image_spec": "amde-arena-official:1.0.0",
       "adapter_class": "amde.arena.adapters.automl.builtin.AMDEv5ClassifierAdapter",
-      "hardware_requirements": { "cpu_cores": 2, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 2,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "maintenance_mode",
       "eligibility_rationale": "Ineligible for GC2 Main Track because AMDEClassifier lacks regression support; retained strictly for generational reference.",
       "primary_sources": [
@@ -545,7 +814,8 @@
           "claim": "AMDEv5ClassifierAdapter returns unsupported_task on regression tasks.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "REFERENCE_ONLY"
     },
     {
       "entrant_id": "h2o_secure_3_48",
@@ -559,14 +829,26 @@
       "license_spdx": "Proprietary-EULA",
       "license_notes": "Enforces H2O_LICENSE_KEY check on startup; disqualified from open reproducible offline execution.",
       "python_requires": ">=3.9,<3.13",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": true,
       "gpu_required": false,
       "offline_feasible": false,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "none",
       "adapter_class": "none",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "active",
       "eligibility_rationale": "Excluded because H2O 3.48+ requires enterprise license key verification at h2o.init().",
       "primary_sources": [
@@ -577,7 +859,8 @@
           "claim": "H2O-3 Secure 3.48.0.1+ enforces enterprise license key verification at startup.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "REFERENCE_ONLY"
     },
     {
       "entrant_id": "auto_sklearn",
@@ -591,14 +874,24 @@
       "license_spdx": "BSD-3-Clause",
       "license_notes": "BSD-3-Clause.",
       "python_requires": "<=3.9",
-      "os_support": ["linux"],
+      "os_support": [
+        "linux"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "legacy-py39-unsupported",
       "adapter_class": "none",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "stagnant",
       "eligibility_rationale": "Unmaintained since early 2023; locked to legacy Python <=3.9 / older SMAC and scikit-learn.",
       "primary_sources": [
@@ -609,7 +902,8 @@
           "claim": "Repository has seen virtually no active commits since early 2023 and fails on modern Python >=3.10.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "REFERENCE_ONLY"
     },
     {
       "entrant_id": "gama_automl",
@@ -623,14 +917,26 @@
       "license_spdx": "MIT",
       "license_notes": "MIT license.",
       "python_requires": ">=3.8,<3.12",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "none",
       "adapter_class": "none",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "archived",
       "eligibility_rationale": "Officially archived/discontinued by maintainers.",
       "primary_sources": [
@@ -641,7 +947,8 @@
           "claim": "Maintainers archived GAMA repository and ceased active maintenance.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "REFERENCE_ONLY"
     },
     {
       "entrant_id": "evalml",
@@ -655,14 +962,26 @@
       "license_spdx": "BSD-3-Clause",
       "license_notes": "BSD-3-Clause.",
       "python_requires": ">=3.9,<3.12",
-      "os_support": ["linux", "windows", "macos"],
+      "os_support": [
+        "linux",
+        "windows",
+        "macos"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "none",
       "adapter_class": "none",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 4096, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 4096,
+        "vram_mb": 0
+      },
       "maintenance_status": "maintenance_mode",
       "eligibility_rationale": "Moved out of active maintenance by Alteryx; incompatible with modern scientific stack.",
       "primary_sources": [
@@ -673,7 +992,8 @@
           "claim": "EvalML repository marked no longer actively maintained.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "REFERENCE_ONLY"
     },
     {
       "entrant_id": "auto_pytorch",
@@ -687,14 +1007,24 @@
       "license_spdx": "Apache-2.0",
       "license_notes": "Apache-2.0.",
       "python_requires": ">=3.8,<3.11",
-      "os_support": ["linux"],
+      "os_support": [
+        "linux"
+      ],
       "requires_jvm": false,
       "gpu_required": false,
       "offline_feasible": true,
-      "supported_tasks": ["binary", "multiclass", "regression"],
+      "supported_tasks": [
+        "binary",
+        "multiclass",
+        "regression"
+      ],
       "container_image_spec": "none",
       "adapter_class": "none",
-      "hardware_requirements": { "cpu_cores": 4, "ram_mb": 8192, "vram_mb": 0 },
+      "hardware_requirements": {
+        "cpu_cores": 4,
+        "ram_mb": 8192,
+        "vram_mb": 0
+      },
       "maintenance_status": "stagnant",
       "eligibility_rationale": "Legacy PyTorch + SMAC dependency pins prevent clean modern Python 3.11+ container builds.",
       "primary_sources": [
@@ -705,7 +1035,8 @@
           "claim": "Auto-PyTorch 0.2.x relies on older SMAC and PyTorch submodules.",
           "confidence": "HIGH"
         }
-      ]
+      ],
+      "adapter_status": "REFERENCE_ONLY"
     }
   ]
 }

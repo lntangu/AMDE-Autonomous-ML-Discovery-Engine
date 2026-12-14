@@ -485,6 +485,7 @@ def _rank_board(
     bootstrap_reps: int = 1000,
     seed: int = 42,
     include_viz_percentile: bool = True,
+    score_failures_with_extractor: bool = False,
 ) -> dict[str, Any]:
     """Rank entrants using cohort-independent valid scores and two-part failure accounting."""
     all_entrants = sorted(set(eligible_entrants or []) | {str(r["entrant_id"]) for r in records})
@@ -532,7 +533,14 @@ def _rank_board(
         else:
             entrant_fail_counts[ent] += 1
             failure_breakdown[ent][fclass] += 1
-            fail_by_ds_ent[ds].add(ent)
+            if score_failures_with_extractor:
+                fval = score_extractor(r)
+                if fval is not None and math.isfinite(float(fval)):
+                    valid_by_ds_ent[ds][ent].append(float(fval))
+                else:
+                    fail_by_ds_ent[ds].add(ent)
+            else:
+                fail_by_ds_ent[ds].add(ent)
 
     ranks_per_ent: dict[str, list[float]] = defaultdict(list)
     ds_valid_means: dict[str, dict[str, float]] = defaultdict(dict)
@@ -804,6 +812,7 @@ def compute_gc2_leaderboards_and_verdict(
         bootstrap_reps=bootstrap_reps,
         seed=seed,
         include_viz_percentile=False,
+        score_failures_with_extractor=True,
     )
     rob_board = (
         _rank_board(rob_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
@@ -847,7 +856,11 @@ def compute_gc2_leaderboards_and_verdict(
 
         base_row = dict(pq_by_ent.get(ent, {"entrant_id": ent, "mean_rank": len(entrants_present), "completion_rate": 0.0, "total_runs": 0, "valid_runs": 0}))
         base_row["composite_complete"] = is_complete
-        base_row["composite_status"] = "COMPLETE" if is_complete else "INCOMPLETE_COMPONENTS"
+        base_row["composite_status"] = (
+            ("PROVISIONAL_EXPLORATORY" if exploratory_only else "COMPLETE")
+            if is_complete
+            else "INCOMPLETE_COMPONENTS"
+        )
         base_row["composite_score"] = round(weighted_sum, 6) if is_complete else None
         base_row["provisional_weighted_contribution"] = round(weighted_sum, 6)
         base_row["available_weight_coverage"] = round(avail_w, 4)

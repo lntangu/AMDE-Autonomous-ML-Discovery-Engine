@@ -84,6 +84,20 @@
           },
           "container_image_spec": { "type": "string", "minLength": 3 },
           "adapter_class": { "type": "string", "minLength": 3 },
+          "adapter_status": {
+            "type": "string",
+            "enum": [
+              "IMPLEMENTED_QUALIFIED",
+              "IMPLEMENTED_UNQUALIFIED",
+              "TRACK_SEPARATED",
+              "REFERENCE_ONLY",
+              "PLANNED"
+            ]
+          },
+          "verified_runtime_pins": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
           "hardware_requirements": {
             "type": "object",
             "additionalProperties": false,

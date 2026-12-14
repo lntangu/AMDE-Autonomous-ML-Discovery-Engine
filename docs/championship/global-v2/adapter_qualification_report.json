@@ -1,0 +1,508 @@
+{
+  "schema_version": "gc2_adapter_qualification_report_v1",
+  "generated_for_protocol": "2.0.0",
+  "harness": "scripts/gc2_qualify_adapters.py",
+  "summary": {
+    "main_track_total": 10,
+    "main_track_qualified": 10,
+    "track_b_probed": 1,
+    "track_b_qualified_offline": 0
+  },
+  "entrants": [
+    {
+      "entrant_id": "amde_v7_1_automl",
+      "python_version": "3.12.15",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 6.3932,
+          "wall_s": 8.035,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.961722,
+          "skill_score": 0.923445,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 15.5483,
+          "log_loss": 0.473465,
+          "skill_score": 0.569275,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 12.8479,
+          "norm_rmse_skill": 0.966467,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "7.1.0",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "amde==7.1.0"
+      ]
+    },
+    {
+      "entrant_id": "autogluon_tabular",
+      "python_version": "3.11.17",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 9.8017,
+          "wall_s": 10.63,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.870813,
+          "skill_score": 0.741627,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 16.56,
+          "log_loss": 0.565642,
+          "skill_score": 0.485418,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 16.3328,
+          "norm_rmse_skill": 0.604773,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "1.6.3",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "autogluon.tabular==1.6.3",
+        "libgomp1",
+        "torch CPU index"
+      ]
+    },
+    {
+      "entrant_id": "bluecast_automl",
+      "python_version": "3.12.15",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 12.2919,
+          "wall_s": 14.491,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.856459,
+          "skill_score": 0.712919,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 12.7263,
+          "log_loss": 0.596359,
+          "skill_score": 0.457474,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 14.5989,
+          "norm_rmse_skill": 0.593409,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "1.6.4",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "bluecast==1.6.4",
+        "MPLBACKEND=Agg",
+        "libgomp1"
+      ]
+    },
+    {
+      "entrant_id": "fedot_automl",
+      "python_version": "3.11.17",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 30.6253,
+          "wall_s": 34.066,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.880383,
+          "skill_score": 0.760766,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 24.4629,
+          "log_loss": 0.611967,
+          "skill_score": 0.443276,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 28.5275,
+          "norm_rmse_skill": 0.472588,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "0.7.5",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "fedot==0.7.5",
+        "pandas>=2.0,<3.0",
+        "setuptools>=68,<82"
+      ]
+    },
+    {
+      "entrant_id": "flaml_automl",
+      "python_version": "3.12.15",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 11.9926,
+          "wall_s": 12.7,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.741627,
+          "skill_score": 0.483254,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 11.9985,
+          "log_loss": 0.803207,
+          "skill_score": 0.269298,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 11.9887,
+          "norm_rmse_skill": 0.497006,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "2.8.0",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "flaml[automl]==2.8.0",
+        "libgomp1"
+      ]
+    },
+    {
+      "entrant_id": "h2o_automl_oss",
+      "python_version": "3.11.9",
+      "platform": "win32",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 51.7078,
+          "wall_s": 53.228,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.875598,
+          "skill_score": 0.751196,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 50.4493,
+          "log_loss": 0.977024,
+          "skill_score": 0.111172,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 49.9589,
+          "norm_rmse_skill": 0.949143,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "3.46.0.12",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "h2o==3.46.0.12",
+        "openjdk-17-jre-headless"
+      ]
+    },
+    {
+      "entrant_id": "lightautoml",
+      "python_version": "3.11.17",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 9.0375,
+          "wall_s": 14.763,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.923445,
+          "skill_score": 0.84689,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 3.6759,
+          "log_loss": 0.437297,
+          "skill_score": 0.602178,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 2.8384,
+          "norm_rmse_skill": 0.961848,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "0.4.2",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "lightautoml==0.4.2",
+        "libgomp1",
+        "torch CPU index"
+      ]
+    },
+    {
+      "entrant_id": "mljar_supervised",
+      "python_version": "3.12.15",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 24.2364,
+          "wall_s": 26.697,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.889952,
+          "skill_score": 0.779904,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 15.6921,
+          "log_loss": 0.428104,
+          "skill_score": 0.610541,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 12.3692,
+          "norm_rmse_skill": 0.965789,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "1.4.1",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "mljar-supervised==1.4.1",
+        "libgomp1"
+      ]
+    },
+    {
+      "entrant_id": "pycaret_core",
+      "python_version": "3.12.15",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 7.8552,
+          "wall_s": 10.662,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.952153,
+          "skill_score": 0.904306,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 7.6846,
+          "log_loss": 0.868819,
+          "skill_score": 0.20961,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 6.433,
+          "norm_rmse_skill": 0.965765,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "3.5.0",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "pycaret-core==3.5.0",
+        "six>=1.16",
+        "libgomp1"
+      ]
+    },
+    {
+      "entrant_id": "tpot2_automl",
+      "python_version": "3.12.15",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 29.8417,
+          "wall_s": 32.112,
+          "budget_respected": true,
+          "thread_quota": true,
+          "roc_auc": 0.913876,
+          "skill_score": 0.827751,
+          "error": null
+        },
+        "multiclass": {
+          "status": "ok",
+          "prob_valid": true,
+          "train_time_s": 27.66,
+          "log_loss": 0.507748,
+          "skill_score": 0.538087,
+          "error": null
+        },
+        "regression": {
+          "status": "ok",
+          "train_time_s": 27.3588,
+          "norm_rmse_skill": 0.965405,
+          "error": null
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "1.1.0",
+      "qualified": true,
+      "track": "main_complete_automl",
+      "verified_runtime_pins": [
+        "tpot==1.1.0",
+        "scikit-learn>=1.5,<1.7",
+        "setuptools>=68,<82",
+        "libgomp1"
+      ]
+    },
+    {
+      "entrant_id": "tabicl_v2",
+      "python_version": "3.11.17",
+      "platform": "linux",
+      "checks": {
+        "binary": {
+          "status": "unavailable_external_access",
+          "prob_valid": false,
+          "train_time_s": 0.684,
+          "wall_s": 4.297,
+          "budget_respected": true,
+          "thread_quota": false,
+          "roc_auc": null,
+          "skill_score": null,
+          "error": "ValueError: Checkpoint 'tabicl-classifier-v2-20260212.ckpt' not cached and automatic download is disabled.\nSet allow_auto_download=True to download the checkpoint from Hugging Face Hub (jingang/TabICL)."
+        },
+        "multiclass": {
+          "status": "unavailable_external_access",
+          "prob_valid": false,
+          "train_time_s": 0.0015,
+          "log_loss": null,
+          "skill_score": null,
+          "error": "ValueError: Checkpoint 'tabicl-classifier-v2-20260212.ckpt' not cached and automatic download is disabled.\nSet allow_auto_download=True to download the checkpoint from Hugging Face Hub (jingang/TabICL)."
+        },
+        "regression": {
+          "status": "unavailable_external_access",
+          "train_time_s": 0.0009,
+          "norm_rmse_skill": null,
+          "error": "ValueError: Checkpoint 'tabicl-regressor-v2-20260212.ckpt' not cached and automatic download is disabled.\nSet allow_auto_download=True to download the checkpoint from Hugging Face Hub (jingang/TabICL)."
+        },
+        "structured_failure": {
+          "status": "unsupported_task",
+          "handled_cleanly": true,
+          "error": "ValueError: Unsupported task_type: 'ranking_invalid'"
+        }
+      },
+      "package_version": "2.2.1",
+      "qualified": false,
+      "track": "track_b_tabular_foundation_models",
+      "verified_runtime_pins": [
+        "tabicl==2.2.1",
+        "pandas>=2.0",
+        "libgomp1",
+        "HF_HUB_OFFLINE=1",
+        "offline_weights_required=true"
+      ],
+      "offline_weights_required": true,
+      "qualification_notes": "Track B only; offline check returned structured unavailable_external_access without auto-downloading weights."
+    }
+  ]
+}

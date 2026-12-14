@@ -226,6 +226,10 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         self.assertAlmostEqual(pq_mix["crasher"]["completion_rate"], 0.50, places=4)
         self.assertAlmostEqual(pq_mix["infra_hit"]["completion_rate"], 1.00, places=4)
         self.assertEqual(pq_mix["infra_hit"]["infra_invalid_runs"], 4)
+        rel_mix = {r["entrant_id"]: r for r in mix_res["leaderboards"]["reliability"]}
+        self.assertAlmostEqual(rel_mix["crasher"]["mean_score"], 0.50, places=6)
+        self.assertAlmostEqual(rel_mix["infra_hit"]["mean_score"], 1.00, places=6)
+        self.assertAlmostEqual(rel_mix["steady"]["mean_score"], 1.00, places=6)
 
     def test_adaptive_controller_fairness_and_anonymity(self) -> None:
         spec = yaml.safe_load((GC2_DOCS / "benchmark_campaign_1367.yaml").read_text(encoding="utf-8"))

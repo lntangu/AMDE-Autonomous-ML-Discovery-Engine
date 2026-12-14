@@ -66,6 +66,20 @@ def evaluate_entrant_eligibility(entrant: Mapping[str, Any]) -> dict[str, Any]:
         reasons.append(f"Maintenance status {maint!r} is not 'active'.")
     if not entrant.get("pinned_version") or str(entrant.get("container_image_spec", "")) == "none":
         reasons.append("Missing pinned version or container image specification.")
+    adapter_path = str(entrant.get("adapter_class", ""))
+    if track == CompetitorTrack.MAIN_COMPLETE_AUTOML.value:
+        if not adapter_path or adapter_path == "none" or "." not in adapter_path:
+            reasons.append(f"Missing implementable adapter_class: {adapter_path!r}")
+        else:
+            import importlib
+
+            try:
+                mod_name, cls_name = adapter_path.rsplit(".", 1)
+                mod = importlib.import_module(mod_name)
+                if not hasattr(mod, cls_name):
+                    reasons.append(f"Adapter symbol {adapter_path!r} does not exist.")
+            except Exception as exc:
+                reasons.append(f"Adapter import failed for {adapter_path!r}: {exc}")
 
     computed_eligible = len(reasons) == 0
     if declared_status == "ELIGIBLE" and not computed_eligible:
@@ -200,6 +214,11 @@ class AMDEv71AutoMLAdapter:
                 y_test_proba=y_test_proba,
                 eval_trials=n_trials,
                 metadata={
+                    "package_name": "amde-automl",
+                    "package_version": "7.1.0",
+                    "python_version": sys.version.split()[0],
+                    "max_workers": int(max_workers),
+                    "budget_protocol": budget_protocol,
                     "cpu_time_s": cpu_time_s,
                     "ledger_sha256": getattr(est, "ledger_sha256_", None),
                 },
