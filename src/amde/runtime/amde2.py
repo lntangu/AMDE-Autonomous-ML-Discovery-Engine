@@ -724,8 +724,8 @@ class AMDE2Manager:
             raise write_error
         try:
             self._log("campaign-scoped stop propagated to workers", reason=reason)
-        except Exception as exc:
-            raise exc
+        except Exception:
+            pass
 
     def _begin_shutdown(self, target_status: str, note: str) -> None:
         if self.target_status is not None:
@@ -733,11 +733,36 @@ class AMDE2Manager:
             priority = {"stopped": 1, "paused_resource": 2, "paused_storage": 3, "needs_attention": 4, "failed": 5}
             if priority.get(target_status, 0) <= priority.get(self.target_status, 0):
                 return
+        prev_target_status = self.target_status
+        prev_target_note = self.target_note
+        prev_shutdown_started = self.shutdown_started
         self.target_status = target_status
         self.target_note = note
         self.shutdown_started = self.shutdown_started or time.monotonic()
-        self._request_worker_stops(note)
-        self._write_state("stopping", note)
+        try:
+            self._request_worker_stops(note)
+            self._write_state("stopping", note)
+        except Exception:
+            self.target_status = prev_target_status
+            self.target_note = prev_target_note
+            self.shutdown_started = prev_shutdown_started
+            raise
+
+    def _escalate_needs_attention(self, note: str, remaining_live_pids: list[int] | None = None) -> int:
+        self.target_status = "needs_attention"
+        self.target_note = note
+        self.state["ended_at"] = utc_now()
+        if remaining_live_pids is not None:
+            self.state["remaining_live_pids"] = list(remaining_live_pids)
+        try:
+            self._log(note, level="ERROR", remaining_live_pids=remaining_live_pids)
+        except Exception:
+            pass
+        try:
+            self._write_state("needs_attention", note)
+        except Exception:
+            pass
+        return 2
 
     def _resource_check(self) -> None:
         now = time.monotonic()
@@ -824,6 +849,11 @@ class AMDE2Manager:
             expected_tokens=["python", worker.name, "research_campaign"],
             timeout=5.0,
         )
+        if bool(term_res.get("success", False)) and hasattr(process, "wait"):
+            try:
+                process.wait(timeout=1.0)
+            except Exception:
+                pass
         _safe_append_event(
             self.paths["events"],
             "forced_termination_completed",
@@ -1070,6 +1100,10 @@ class AMDE2Manager:
                     self._start_worker(worker)
             self._write_state("running", f"workers launched ({len(self.workers)})")
             deadline_backoff = _DeadlineRetryBackoff()
+            deadline_shutdown_failures = 0
+            max_deadline_shutdown_failures = 10
+            hard_term_failures = 0
+            max_hard_termination_attempts = 3
             deadline_parse_error_logged = False
             while True:
                 self.lock.heartbeat()
@@ -1094,7 +1128,7 @@ class AMDE2Manager:
                     if deadline_expired:
                         policy = str(self.plan.get("deadline_policy", "cooperative")).lower()
                         if policy == "hard":
-                            if deadline_backoff.failures == 0:
+                            if deadline_backoff.failures == 0 and hard_term_failures == 0 and deadline_shutdown_failures == 0:
                                 try:
                                     self._log(
                                         f"Manager detected persistent hard deadline reached ({self.plan.get('duration_hours')}h); terminating worker tree",
@@ -1103,41 +1137,88 @@ class AMDE2Manager:
                                 except Exception:
                                     pass
                             term_errors: list[str] = []
+                            remaining_live_pids: list[int] = []
                             for worker in self.workers:
                                 if worker.process is not None and worker.process.poll() is None:
                                     try:
-                                        self._terminate_unresponsive_worker(worker)
+                                        term_res = self._terminate_unresponsive_worker(worker)
                                     except Exception as term_exc:
                                         term_errors.append(f"{worker.name}: {type(term_exc).__name__}: {term_exc}")
-                            try:
-                                self._begin_shutdown(
-                                    "stopped",
-                                    f"persistent hard deadline reached ({self.plan.get('duration_hours')}h)",
-                                )
-                            except Exception as shutdown_exc:
-                                err_key = f"hard_shutdown:{type(shutdown_exc).__name__}:{shutdown_exc}"
+                                        if worker.process is not None and worker.process.poll() is None and worker.process.pid is not None:
+                                            remaining_live_pids.append(int(worker.process.pid))
+                                    else:
+                                        succeeded = True if term_res is None else bool(term_res.get("success", False))
+                                        still_alive = worker.process is not None and worker.process.poll() is None
+                                        if not succeeded:
+                                            detail = (
+                                                "; ".join(str(e) for e in term_res.get("errors", []))
+                                                if isinstance(term_res, dict) and term_res.get("errors")
+                                                else "termination returned success=False"
+                                            )
+                                            term_errors.append(f"{worker.name}: {detail}")
+                                        elif still_alive:
+                                            term_errors.append(
+                                                f"{worker.name}: worker process {worker.process.pid} remained alive after termination"
+                                            )
+                                        if (not succeeded or still_alive) and worker.process is not None and worker.process.pid is not None:
+                                            remaining_live_pids.append(int(worker.process.pid))
+                            if term_errors:
+                                hard_term_failures += 1
+                                err_summary = "; ".join(term_errors)
+                                if hard_term_failures >= max_hard_termination_attempts:
+                                    _safe_append_event(
+                                        self.paths["events"],
+                                        "hard_termination_escalated",
+                                        campaign_id=self.campaign_id,
+                                        attempts=hard_term_failures,
+                                        remaining_live_pids=remaining_live_pids,
+                                        errors=term_errors,
+                                    )
+                                    return self._escalate_needs_attention(
+                                        f"hard-deadline worker termination failed after {hard_term_failures} attempts: {err_summary}",
+                                        remaining_live_pids=remaining_live_pids,
+                                    )
+                                err_key = f"hard_term:{err_summary}"
                                 deadline_retry_sleep, should_log, suppressed = deadline_backoff.record_failure(err_key)
                                 if should_log:
                                     try:
                                         self._log(
-                                            f"Error initiating hard-deadline shutdown: {type(shutdown_exc).__name__}: {shutdown_exc}",
+                                            f"Hard-deadline worker termination attempt {hard_term_failures}/{max_hard_termination_attempts} incomplete: {err_summary}",
                                             level="WARNING",
                                             retry_in_seconds=deadline_retry_sleep,
                                             suppressed_logs=suppressed,
-                                            worker_term_errors=term_errors or None,
+                                            remaining_live_pids=remaining_live_pids,
                                         )
                                     except Exception:
                                         pass
                             else:
-                                if term_errors:
-                                    try:
-                                        self._log(
-                                            f"Hard-deadline worker termination encountered errors: {'; '.join(term_errors)}",
-                                            level="WARNING",
+                                hard_term_failures = 0
+                                try:
+                                    self._begin_shutdown(
+                                        "stopped",
+                                        f"persistent hard deadline reached ({self.plan.get('duration_hours')}h)",
+                                    )
+                                except Exception as shutdown_exc:
+                                    deadline_shutdown_failures += 1
+                                    if deadline_shutdown_failures >= max_deadline_shutdown_failures:
+                                        return self._escalate_needs_attention(
+                                            f"hard-deadline shutdown failed after {deadline_shutdown_failures} attempts: {type(shutdown_exc).__name__}: {shutdown_exc}"
                                         )
-                                    except Exception:
-                                        pass
-                                deadline_backoff.reset()
+                                    err_key = f"hard_shutdown:{type(shutdown_exc).__name__}:{shutdown_exc}"
+                                    deadline_retry_sleep, should_log, suppressed = deadline_backoff.record_failure(err_key)
+                                    if should_log:
+                                        try:
+                                            self._log(
+                                                f"Error initiating hard-deadline shutdown: {type(shutdown_exc).__name__}: {shutdown_exc}",
+                                                level="WARNING",
+                                                retry_in_seconds=deadline_retry_sleep,
+                                                suppressed_logs=suppressed,
+                                            )
+                                        except Exception:
+                                            pass
+                                else:
+                                    deadline_backoff.reset()
+                                    deadline_shutdown_failures = 0
                         else:
                             try:
                                 self._begin_shutdown(
@@ -1145,6 +1226,11 @@ class AMDE2Manager:
                                     f"persistent campaign deadline reached ({self.plan.get('duration_hours')}h)",
                                 )
                             except Exception as shutdown_exc:
+                                deadline_shutdown_failures += 1
+                                if deadline_shutdown_failures >= max_deadline_shutdown_failures:
+                                    return self._escalate_needs_attention(
+                                        f"cooperative-deadline shutdown failed after {deadline_shutdown_failures} attempts: {type(shutdown_exc).__name__}: {shutdown_exc}"
+                                    )
                                 err_key = f"coop_shutdown:{type(shutdown_exc).__name__}:{shutdown_exc}"
                                 deadline_retry_sleep, should_log, suppressed = deadline_backoff.record_failure(err_key)
                                 if should_log:
@@ -1159,7 +1245,8 @@ class AMDE2Manager:
                                         pass
                             else:
                                 deadline_backoff.reset()
-                if self.target_status is None:
+                                deadline_shutdown_failures = 0
+                if self.target_status is None and deadline_retry_sleep is None:
                     self._resource_check()
                 self._monitor_worker_heartbeats()
                 for worker in self.workers:
@@ -1210,7 +1297,8 @@ class AMDE2Manager:
                     if self.target_status is not None
                     else ("degraded" if any(w.status.startswith("degraded_retry") for w in self.workers) else "running")
                 )
-                self._write_state(current_status, "; ".join(f"{w.name}={w.status}" for w in self.workers))
+                if deadline_retry_sleep is None:
+                    self._write_state(current_status, "; ".join(f"{w.name}={w.status}" for w in self.workers))
                 sleep_dur = _select_poll_sleep(
                     self.plan.get("deadline_utc"),
                     active_stop_or_shutdown=(self.target_status is not None),
@@ -1462,7 +1550,9 @@ class Guardian:
                     _append_event(self.paths["events"], "process_tree_verified_exited", pid=pid, target="orphan_worker", worker=name, verified=t_res.get("success", False))
                 still_alive = [pid for _, pid, child_id, script, _ in remaining if _pid_matches(pid, self.root, child_id, script)]
                 if still_alive:
-                    self._write("needs_attention", note="orphan workers failed to terminate", orphan_pids=still_alive)
+                    fail_note = "orphan workers failed to terminate"
+                    self._write("needs_attention", note=fail_note, orphan_pids=still_alive)
+                    self._sync_terminal_state("needs_attention", fail_note, orphan_pids=still_alive)
                     return False
                 for _, pid, _, _, _ in remaining:
                     lock_p = worker_lock_paths.get(pid)
@@ -1477,6 +1567,27 @@ class Guardian:
             self.paths["classical_stop"].unlink(missing_ok=True)
             self.paths["quantum_stop"].unlink(missing_ok=True)
         return True
+
+    def _sync_terminal_state(self, status: str, note: str, **extra_state: Any) -> None:
+        try:
+            state_dict = _read_json(self.paths["state"], {})
+            if not isinstance(state_dict, dict):
+                state_dict = {}
+            state_dict["campaign_id"] = self.campaign_id
+            state_dict["status"] = status
+            state_dict["ended_at"] = utc_now()
+            state_dict["note"] = note
+            for key, value in extra_state.items():
+                state_dict[key] = value
+            _atomic_json(self.paths["state"], state_dict)
+        except Exception as state_write_exc:
+            try:
+                self._log(
+                    f"Could not update manager state after terminal transition ({status}): {type(state_write_exc).__name__}: {state_write_exc}",
+                    level="WARNING",
+                )
+            except Exception:
+                pass
 
     def run(self) -> int:
         plan = _read_plan(self.paths)
@@ -1507,9 +1618,18 @@ class Guardian:
                 self._write("stopped", note="cooperative stop marker present")
                 self._log("Stop marker present; guardian will not start manager")
                 return 0
-            if isinstance(existing_state, dict) and existing_state.get("status") in {"paused_storage", "paused_resource", "needs_attention", "failed", "manager_error"}:
-                terminal_status = str(existing_state.get("status"))
-                self._write(terminal_status, note="safety terminal state requires an explicit operator resume")
+            safety_terminal_states = {"paused_storage", "paused_resource", "needs_attention", "failed", "manager_error"}
+            existing_terminal = existing_state.get("status") if isinstance(existing_state, dict) else None
+            prior_guardian_terminal = prior_guardian.get("status") if isinstance(prior_guardian, dict) else None
+            terminal_status: str | None = None
+            if existing_terminal in safety_terminal_states:
+                terminal_status = str(existing_terminal)
+            elif existing_terminal != "resume_requested" and prior_guardian_terminal in {"needs_attention", "failed", "manager_error"}:
+                terminal_status = str(prior_guardian_terminal)
+            if terminal_status is not None:
+                safety_note = "safety terminal state requires an explicit operator resume"
+                self._write(terminal_status, note=safety_note)
+                self._sync_terminal_state(terminal_status, safety_note)
                 self._log(f"Campaign remains in safety terminal state={terminal_status}; explicit resume required")
                 return 0
             if plan.get("deadline_policy") == "hard":
@@ -1570,21 +1690,25 @@ class Guardian:
                                 deadline_utc=plan.get("deadline_utc"),
                             )
                             mgr_pid: int | None = None
-                            try:
-                                state_data = _read_json(self.paths["state"], {})
-                                if isinstance(state_data, dict) and state_data.get("manager_pid") is not None:
-                                    mgr_pid = int(state_data["manager_pid"])
-                            except Exception as state_exc:
+                            if self.child is not None and self.child.poll() is None:
+                                mgr_pid = int(self.child.pid)
+                            elif self.adopted_manager_pid is not None and _pid_alive(self.adopted_manager_pid):
+                                mgr_pid = int(self.adopted_manager_pid)
+                            else:
                                 try:
-                                    self._log(
-                                        f"State read fallback during hard deadline: {type(state_exc).__name__}: {state_exc}",
-                                        level="WARNING",
-                                    )
-                                except Exception:
-                                    pass
-                                mgr_pid = None
-                            if mgr_pid is None or not default_pid_alive(mgr_pid):
-                                mgr_pid = self.child.pid if (self.child and self.child.poll() is None) else self.adopted_manager_pid
+                                    state_data = _read_json(self.paths["state"], {})
+                                    candidate_pid = state_data.get("manager_pid") if isinstance(state_data, dict) else None
+                                    if candidate_pid is not None and _pid_matches(candidate_pid, self.root, self.campaign_id, "amde2.py"):
+                                        mgr_pid = int(candidate_pid)
+                                except Exception as state_exc:
+                                    try:
+                                        self._log(
+                                            f"State read fallback during hard deadline: {type(state_exc).__name__}: {state_exc}",
+                                            level="WARNING",
+                                        )
+                                    except Exception:
+                                        pass
+                                    mgr_pid = None
                             try:
                                 term_metrics = terminate_process_tree(
                                     mgr_pid,
@@ -1628,13 +1752,12 @@ class Guardian:
                                         )
                                     except Exception:
                                         pass
+                                    fail_note = f"hard deadline termination failed after {hard_term_failures} attempts: {err_detail}"
                                     try:
-                                        self._write(
-                                            "needs_attention",
-                                            note=f"hard deadline termination failed after {hard_term_failures} attempts: {err_detail}",
-                                        )
+                                        self._write("needs_attention", note=fail_note)
                                     except Exception:
                                         pass
+                                    self._sync_terminal_state("needs_attention", fail_note)
                                     if self.job is not None and hasattr(self.job, "close"):
                                         self.job.close()
                                     return 2
@@ -1657,21 +1780,7 @@ class Guardian:
                                     self._write("stopped", note=final_note)
                                 except Exception:
                                     pass
-                                try:
-                                    state_dict = _read_json(self.paths["state"], {})
-                                    if isinstance(state_dict, dict):
-                                        state_dict["status"] = "stopped"
-                                        state_dict["ended_at"] = utc_now()
-                                        state_dict["note"] = final_note
-                                        _atomic_json(self.paths["state"], state_dict)
-                                except Exception as state_write_exc:
-                                    try:
-                                        self._log(
-                                            f"Could not update manager state after hard termination: {type(state_write_exc).__name__}: {state_write_exc}",
-                                            level="WARNING",
-                                        )
-                                    except Exception:
-                                        pass
+                                self._sync_terminal_state("stopped", final_note)
                                 if self.job is not None and hasattr(self.job, "close"):
                                     self.job.close()
                                 return 0
@@ -1714,7 +1823,9 @@ class Guardian:
                 if self.child is None and self.adopted_manager_pid is not None:
                     if _pid_alive(self.adopted_manager_pid):
                         if not self._monitor_manager_heartbeat(self.adopted_manager_pid, plan):
-                            self._write("needs_attention", note="manager heartbeat stale and safe termination failed")
+                            stale_note = "manager heartbeat stale and safe termination failed"
+                            self._write("needs_attention", note=stale_note)
+                            self._sync_terminal_state("needs_attention", stale_note)
                             return 2
                         self._write(
                             "stopping" if self.paths["stop"].exists() else "monitoring",
@@ -1744,7 +1855,9 @@ class Guardian:
                     self._launch_manager()
                 if self.child.poll() is None:
                     if not self._monitor_manager_heartbeat(self.child.pid, plan):
-                        self._write("needs_attention", note="manager heartbeat stale and safe termination failed")
+                        stale_note = "manager heartbeat stale and safe termination failed"
+                        self._write("needs_attention", note=stale_note)
+                        self._sync_terminal_state("needs_attention", stale_note)
                         return 2
                 code = self.child.poll()
                 if code is None:
@@ -1771,8 +1884,9 @@ class Guardian:
                     self._write(str(status), manager_exit_code=code)
                     return 0 if status in {"stopped", "paused_storage", "paused_resource"} else 2
                 if int(code or 0) == 2 or status == "manager_error":
-                    self._write("needs_attention", manager_exit_code=code,
-                                note="manager exited with a configuration/runtime error; inspect manager.log before resume")
+                    err_note = "manager exited with a configuration/runtime error; inspect manager.log before resume"
+                    self._write("needs_attention", manager_exit_code=code, note=err_note)
+                    self._sync_terminal_state("needs_attention", err_note, manager_exit_code=code)
                     self._log("Manager returned a non-retryable error; guardian is stopping instead of entering a crash loop")
                     return 2
                 now = time.time()
@@ -2049,7 +2163,9 @@ def resume_campaign(args: argparse.Namespace) -> int:
         age = _path_age_seconds(paths["state"])
         if age is not None and age < 30:
             raise RuntimeError("state looks recently active; use status first. --force-recover is only for a verified orphaned manager.")
-    if isinstance(state, dict) and state.get("status") in {"needs_attention", "failed", "manager_error"} and not args.force_recover:
+    state_needs_attention = isinstance(state, dict) and state.get("status") in {"needs_attention", "failed", "manager_error"}
+    guardian_needs_attention = isinstance(guardian, dict) and guardian.get("status") in {"needs_attention", "failed", "manager_error"}
+    if (state_needs_attention or guardian_needs_attention) and not args.force_recover:
         raise RuntimeError("campaign is in a failed/needs_attention state; inspect logs and use --force-recover only after resolving the recorded cause, or create a new campaign with a corrected immutable plan")
     # Remove only this campaign's stop markers. Project-wide legacy markers are untouched.
     for marker in (paths["stop"], paths["classical_stop"], paths["quantum_stop"]):

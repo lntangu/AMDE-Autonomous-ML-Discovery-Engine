@@ -1761,6 +1761,395 @@ class AMDE2RuntimeTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertGreaterEqual(match_calls, 2)
 
+    def test_real_begin_shutdown_rolls_back_on_stop_marker_and_state_json_faults(self) -> None:
+        real_atomic_json = amde2._atomic_json
+
+        for idx, mode in enumerate((
+            "stop_marker_fault",
+            "state_json_fault",
+            "partial_multi_worker_stop_failure",
+            "persistent_failure_escalates_needs_attention",
+        )):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve()
+                deadline = datetime(2030, 1, 1, tzinfo=timezone.utc)
+                clock = {"now": deadline + timedelta(milliseconds=10), "mono": 500.0}
+                fake_dt = self._make_fake_datetime(clock)
+                fake_lock_cls = self._make_fake_lock_cls()
+                fake_job_cls = self._make_fake_job_cls()
+                args = self._plan_args(root, f"real_shutdown_{idx}")
+                args.mode = "hybrid" if mode == "partial_multi_worker_stop_failure" else "quantum"
+                args.duration_hours = 4.0 / 3600.0
+                args.deadline_policy = "cooperative" if mode == "persistent_failure_escalates_needs_attention" else "hard"
+                plan = amde2._make_plan(args, root)
+                plan["deadline_utc"] = deadline.isoformat().replace("+00:00", "Z")
+                with patch.object(amde2, "WindowsJobObject", fake_job_cls):
+                    manager = amde2.AMDE2Manager(root, args.campaign_id, plan)
+                manager.lock = fake_lock_cls()
+
+                c_worker = amde2.Worker(
+                    "classical",
+                    f"{args.campaign_id}_classical",
+                    root / "c_state.json",
+                    root / "c_lock.json",
+                    root / "classical.STOP",
+                    root / "classical.log",
+                    [],
+                )
+                q_worker = amde2.Worker(
+                    "quantum",
+                    f"{args.campaign_id}_quantum",
+                    root / "q_state.json",
+                    root / "q_lock.json",
+                    root / "quantum.STOP",
+                    root / "quantum.log",
+                    [],
+                )
+                workers = [c_worker, q_worker] if mode == "partial_multi_worker_stop_failure" else [q_worker]
+                sleep_calls: list[float] = []
+                observed_target_after_begin: list[str | None] = []
+                fault_count = 0
+
+                def flaky_atomic_json(path: Path, payload: dict[str, Any]) -> None:
+                    nonlocal fault_count
+                    resolved = Path(path).resolve()
+                    if mode == "stop_marker_fault" and resolved == q_worker.stop_path.resolve() and fault_count == 0:
+                        fault_count += 1
+                        raise OSError("injected stop marker write error")
+                    if mode == "partial_multi_worker_stop_failure" and resolved == q_worker.stop_path.resolve() and fault_count == 0:
+                        fault_count += 1
+                        raise OSError("injected second worker stop write error")
+                    if (
+                        mode == "state_json_fault"
+                        and resolved == manager.paths["state"].resolve()
+                        and payload.get("status") == "stopping"
+                        and fault_count == 0
+                    ):
+                        fault_count += 1
+                        raise OSError("injected state.json write error")
+                    if mode == "persistent_failure_escalates_needs_attention" and resolved == q_worker.stop_path.resolve():
+                        fault_count += 1
+                        raise OSError("persistent read-only stop marker path")
+                    real_atomic_json(path, payload)
+
+                orig_begin_shutdown = manager._begin_shutdown
+
+                def spy_real_begin_shutdown(status: str, note: str) -> None:
+                    try:
+                        orig_begin_shutdown(status, note)
+                    except Exception:
+                        observed_target_after_begin.append(manager.target_status)
+                        raise
+                    observed_target_after_begin.append(manager.target_status)
+
+                def fake_sleep(seconds: float) -> None:
+                    sleep_calls.append(seconds)
+                    clock["now"] += timedelta(seconds=seconds)
+                    clock["mono"] += seconds
+
+                with patch.object(amde2, "datetime", fake_dt), \
+                     patch.object(amde2, "WindowsJobObject", fake_job_cls), \
+                     patch.object(amde2, "_archive_reused_pid_lock"), \
+                     patch.object(amde2, "_atomic_json", side_effect=flaky_atomic_json), \
+                     patch.object(amde2.AMDE2Manager, "_resource_check"), \
+                     patch.object(amde2.AMDE2Manager, "_monitor_worker_heartbeats"), \
+                     patch.object(amde2.time, "monotonic", side_effect=lambda: clock["mono"]), \
+                     patch.object(amde2.time, "sleep", side_effect=fake_sleep):
+                    manager._build_workers = lambda: list(workers)
+                    manager._check_existing_worker = lambda wk: None
+                    manager._start_worker = lambda wk: None
+                    manager._worker_child_alive = lambda wk: None
+                    manager._log = lambda *args, **kwargs: None
+                    manager._begin_shutdown = spy_real_begin_shutdown
+                    rc = manager.run()
+
+                if mode == "persistent_failure_escalates_needs_attention":
+                    self.assertEqual(rc, 2)
+                    self.assertEqual(fault_count, 10)
+                    self.assertEqual(manager.target_status, "needs_attention")
+                    self.assertEqual(len(sleep_calls), 9)
+                    state_on_disk = amde2._read_json(manager.paths["state"], {})
+                    self.assertEqual(state_on_disk.get("status"), "needs_attention")
+                else:
+                    self.assertEqual(rc, 0)
+                    self.assertEqual(fault_count, 1)
+                    self.assertEqual(observed_target_after_begin, [None, "stopped"])
+                    self.assertEqual(sleep_calls, [0.05])
+                    self.assertEqual(manager.target_status, "stopped")
+                    for wk in workers:
+                        self.assertTrue(wk.stop_path.exists(), f"missing stop marker for {wk.name}")
+                    state_on_disk = amde2._read_json(manager.paths["state"], {})
+                    self.assertEqual(state_on_disk.get("status"), "stopped")
+
+    def test_real_manager_hard_deadline_worker_termination_retries_and_escalation(self) -> None:
+        class FakeWorkerProc:
+            def __init__(self, pid: int) -> None:
+                self.pid = pid
+                self.terminated = False
+
+            def poll(self) -> int | None:
+                return 137 if self.terminated else None
+
+            def wait(self, timeout: float | None = None) -> int:
+                return 137 if self.terminated else 0
+
+        for idx, mode in enumerate((
+            "transient_oserror_recovers",
+            "success_false_then_recovers",
+            "persistent_consecutive_exceptions_escalate",
+            "persistent_success_false_escalates_no_grace_fallback",
+            "mixed_multi_worker_and_sentinel_preservation",
+        )):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve()
+                deadline = datetime(2030, 1, 1, tzinfo=timezone.utc)
+                clock = {"now": deadline + timedelta(milliseconds=10), "mono": 700.0}
+                fake_dt = self._make_fake_datetime(clock)
+                fake_lock_cls = self._make_fake_lock_cls()
+                fake_job_cls = self._make_fake_job_cls()
+                args = self._plan_args(root, f"hard_term_{idx}")
+                args.mode = "hybrid" if mode == "mixed_multi_worker_and_sentinel_preservation" else "quantum"
+                args.duration_hours = 4.0 / 3600.0
+                args.deadline_policy = "hard"
+                plan = amde2._make_plan(args, root)
+                plan["deadline_utc"] = deadline.isoformat().replace("+00:00", "Z")
+                with patch.object(amde2, "WindowsJobObject", fake_job_cls):
+                    manager = amde2.AMDE2Manager(root, args.campaign_id, plan)
+                manager.lock = fake_lock_cls()
+
+                unrelated_sentinel_pid = 999991
+                w1 = amde2.Worker(
+                    "classical",
+                    f"{args.campaign_id}_classical",
+                    root / "c_state.json",
+                    root / "c_lock.json",
+                    root / "classical.STOP",
+                    root / "classical.log",
+                    [],
+                )
+                w2 = amde2.Worker(
+                    "quantum",
+                    f"{args.campaign_id}_quantum",
+                    root / "q_state.json",
+                    root / "q_lock.json",
+                    root / "quantum.STOP",
+                    root / "quantum.log",
+                    [],
+                )
+                w1_pid = 61001
+                w2_pid = 61002
+                w1.process = FakeWorkerProc(w1_pid)
+                w1.status = "running"
+                w2.process = FakeWorkerProc(w2_pid)
+                w2.status = "running"
+                workers = [w1, w2] if args.mode == "hybrid" else [w2]
+                sleep_calls: list[float] = []
+                terminated_calls: list[int] = []
+                attempts_by_pid: dict[int, int] = {}
+
+                def fake_terminate(pid: int, **kwargs: Any) -> dict[str, Any]:
+                    terminated_calls.append(pid)
+                    attempts_by_pid[pid] = attempts_by_pid.get(pid, 0) + 1
+                    n = attempts_by_pid[pid]
+                    if mode == "transient_oserror_recovers":
+                        if n == 1:
+                            raise OSError("transient handle error")
+                        w2.process.terminated = True
+                        return {"success": True, "pids_terminated": [pid], "mechanism": "test_job"}
+                    if mode == "success_false_then_recovers":
+                        if n == 1:
+                            return {"success": False, "pids_terminated": [], "mechanism": "none", "errors": ["still alive"]}
+                        w2.process.terminated = True
+                        return {"success": True, "pids_terminated": [pid], "mechanism": "test_job"}
+                    if mode == "persistent_consecutive_exceptions_escalate":
+                        raise OSError(f"persistent termination error #{n}")
+                    if mode == "persistent_success_false_escalates_no_grace_fallback":
+                        return {"success": False, "pids_terminated": [], "mechanism": "none", "errors": ["access denied"]}
+                    if mode == "mixed_multi_worker_and_sentinel_preservation":
+                        if pid == w1_pid:
+                            w1.process.terminated = True
+                            return {"success": True, "pids_terminated": [pid], "mechanism": "test_job"}
+                        if pid == w2_pid:
+                            if n == 1:
+                                return {"success": False, "pids_terminated": [], "mechanism": "none", "errors": ["w2 busy"]}
+                            w2.process.terminated = True
+                            return {"success": True, "pids_terminated": [pid], "mechanism": "test_job"}
+                    raise AssertionError(f"unexpected pid {pid}")
+
+                def fake_sleep(seconds: float) -> None:
+                    sleep_calls.append(seconds)
+                    clock["now"] += timedelta(seconds=seconds)
+                    clock["mono"] += seconds
+
+                with patch.object(amde2, "datetime", fake_dt), \
+                     patch.object(amde2, "WindowsJobObject", fake_job_cls), \
+                     patch.object(amde2, "_archive_reused_pid_lock"), \
+                     patch.object(amde2, "terminate_process_tree", side_effect=fake_terminate), \
+                     patch.object(amde2.AMDE2Manager, "_resource_check"), \
+                     patch.object(amde2.AMDE2Manager, "_monitor_worker_heartbeats"), \
+                     patch.object(amde2.time, "monotonic", side_effect=lambda: clock["mono"]), \
+                     patch.object(amde2.time, "sleep", side_effect=fake_sleep):
+                    manager._build_workers = lambda: list(workers)
+                    manager._check_existing_worker = lambda wk: None
+                    manager._start_worker = lambda wk: None
+                    manager._worker_child_alive = lambda wk: None
+                    manager._log = lambda *args, **kwargs: None
+                    rc = manager.run()
+
+                self.assertNotIn(unrelated_sentinel_pid, terminated_calls)
+                state_on_disk = amde2._read_json(manager.paths["state"], {})
+                if mode in ("transient_oserror_recovers", "success_false_then_recovers", "mixed_multi_worker_and_sentinel_preservation"):
+                    self.assertEqual(rc, 0)
+                    self.assertEqual(manager.target_status, "stopped")
+                    self.assertEqual(state_on_disk.get("status"), "stopped")
+                    self.assertEqual(sleep_calls, [0.05])
+                    for wk in workers:
+                        self.assertIsNone(wk.process)
+                        self.assertEqual(wk.last_exit_code, 137)
+                else:
+                    self.assertEqual(rc, 2)
+                    self.assertEqual(manager.target_status, "needs_attention")
+                    self.assertEqual(state_on_disk.get("status"), "needs_attention")
+                    self.assertEqual(attempts_by_pid[61002], 3)
+                    self.assertEqual(sleep_calls, [0.05, 0.1])
+                    self.assertIsNone(manager.shutdown_started)
+                    self.assertEqual(state_on_disk.get("remaining_live_pids"), [61002])
+
+    def test_guardian_needs_attention_sync_restart_and_stale_pid_rejection(self) -> None:
+        with self.subTest(mode="needs_attention_synced_and_restart_blocked"), tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            cid = "guard_needs_attn_sync"
+            deadline = datetime(2030, 1, 1, tzinfo=timezone.utc)
+            clock = {"now": deadline + timedelta(milliseconds=10), "mono": 800.0}
+            fake_dt = self._make_fake_datetime(clock)
+            fake_lock_cls = self._make_fake_lock_cls()
+            fake_job_cls = self._make_fake_job_cls()
+            args = self._plan_args(root, cid)
+            args.duration_hours = 4.0 / 3600.0
+            args.deadline_policy = "hard"
+            plan = amde2._make_plan(args, root)
+            plan_body = {k: v for k, v in plan.items() if k != "plan_hash"}
+            plan_body["deadline_utc"] = deadline.isoformat().replace("+00:00", "Z")
+            plan_body["plan_hash"] = amde2._json_hash(plan_body)
+            plan = plan_body
+            paths = amde2._paths(root, cid)
+            paths["base"].mkdir(parents=True, exist_ok=True)
+            amde2._atomic_json(paths["plan"], plan)
+            amde2._atomic_json(paths["state"], {"campaign_id": cid, "status": "running", "manager_pid": 52001})
+
+            class FakeChild:
+                pid = 52001
+
+                def poll(self) -> int | None:
+                    return None
+
+            def fake_sleep(seconds: float) -> None:
+                clock["now"] += timedelta(seconds=seconds)
+                clock["mono"] += seconds
+
+            with patch.object(amde2, "datetime", fake_dt), \
+                 patch.object(amde2, "WindowsJobObject", fake_job_cls), \
+                 patch.object(amde2, "SingleInstanceLock", fake_lock_cls), \
+                 patch.object(amde2, "_archive_reused_pid_lock"), \
+                 patch.object(amde2, "_set_windows_system_awake", return_value=False), \
+                 patch.object(amde2, "_pid_matches", return_value=False), \
+                 patch.object(amde2, "terminate_process_tree", return_value={"success": False, "pids_terminated": [], "mechanism": "none", "errors": ["access denied"]}), \
+                 patch.object(amde2.time, "monotonic", side_effect=lambda: clock["mono"]), \
+                 patch.object(amde2.time, "sleep", side_effect=fake_sleep):
+                guardian = amde2.Guardian(root, cid)
+                guardian.child = FakeChild()
+                guardian._monitor_manager_heartbeat = lambda *args, **kwargs: True
+                guardian._recover_orphan_workers = lambda *args, **kwargs: True
+                guardian._log = lambda *args, **kwargs: None
+                self.assertEqual(guardian.run(), 2)
+
+            self.assertEqual(amde2._read_json(paths["guardian"], {}).get("status"), "needs_attention")
+            self.assertEqual(amde2._read_json(paths["state"], {}).get("status"), "needs_attention")
+
+            # Even if state.json was lost or reset to 'running', restarted Guardian must honor guardian.json needs_attention
+            amde2._atomic_json(paths["state"], {"campaign_id": cid, "status": "running"})
+            restarted_launches = 0
+            with patch.object(amde2, "WindowsJobObject", fake_job_cls), \
+                 patch.object(amde2, "SingleInstanceLock", fake_lock_cls), \
+                 patch.object(amde2, "_archive_reused_pid_lock"), \
+                 patch.object(amde2, "_set_windows_system_awake", return_value=False), \
+                 patch.object(amde2, "_pid_matches", return_value=False):
+                guardian2 = amde2.Guardian(root, cid)
+                guardian2._recover_orphan_workers = lambda *args, **kwargs: True
+                guardian2._log = lambda *args, **kwargs: None
+
+                def count_launch() -> None:
+                    nonlocal restarted_launches
+                    restarted_launches += 1
+
+                guardian2._launch_manager = count_launch
+                self.assertEqual(guardian2.run(), 0)
+            self.assertEqual(restarted_launches, 0)
+            self.assertEqual(amde2._read_json(paths["state"], {}).get("status"), "needs_attention")
+
+            # resume_campaign without --force-recover refuses when needs_attention is set
+            with patch.object(amde2, "_pid_matches", return_value=False):
+                with self.assertRaisesRegex(RuntimeError, "force-recover"):
+                    amde2.resume_campaign(argparse.Namespace(root=str(root), campaign_id=cid, force_recover=False))
+
+            # resume_campaign --force-recover requests resume so Guardian is permitted to proceed
+            with patch.object(amde2, "_pid_matches", return_value=False), \
+                 patch.object(amde2, "_start_registered_scheduled_task", return_value=False), \
+                 patch.object(amde2, "launch_guardian", return_value=0) as mock_launch_g:
+                rc_resume = amde2.resume_campaign(argparse.Namespace(root=str(root), campaign_id=cid, force_recover=True))
+            self.assertEqual(rc_resume, 0)
+            mock_launch_g.assert_called_once()
+            self.assertEqual(amde2._read_json(paths["state"], {}).get("status"), "resume_requested")
+
+        with self.subTest(mode="stale_unrelated_pid_in_state_json_rejected"), tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            cid = "guard_stale_pid"
+            deadline = datetime(2030, 1, 1, tzinfo=timezone.utc)
+            clock = {"now": deadline + timedelta(milliseconds=10), "mono": 900.0}
+            fake_dt = self._make_fake_datetime(clock)
+            fake_lock_cls = self._make_fake_lock_cls()
+            fake_job_cls = self._make_fake_job_cls()
+            paths = amde2._paths(root, cid)
+            paths["base"].mkdir(parents=True, exist_ok=True)
+            stale_unrelated_pid = 777777
+            amde2._atomic_json(paths["state"], {"campaign_id": cid, "status": "running", "manager_pid": stale_unrelated_pid})
+            plan = {
+                "root": str(root),
+                "deadline_utc": deadline.isoformat().replace("+00:00", "Z"),
+                "deadline_policy": "hard",
+                "shutdown_grace_seconds": 1,
+            }
+            observed_term_pids: list[int | None] = []
+
+            class ExitedChild:
+                pid = 52002
+
+                def poll(self) -> int | None:
+                    return 0
+
+            def capture_term(pid: int | None, **kwargs: Any) -> dict[str, Any]:
+                observed_term_pids.append(pid)
+                return {"success": True, "pids_terminated": [], "mechanism": "test_job"}
+
+            with patch.object(amde2, "datetime", fake_dt), \
+                 patch.object(amde2, "WindowsJobObject", fake_job_cls), \
+                 patch.object(amde2, "SingleInstanceLock", fake_lock_cls), \
+                 patch.object(amde2, "_read_plan", return_value=plan), \
+                 patch.object(amde2, "_archive_reused_pid_lock"), \
+                 patch.object(amde2, "_set_windows_system_awake", return_value=False), \
+                 patch.object(amde2, "_pid_matches", return_value=False), \
+                 patch.object(amde2, "_pid_alive", side_effect=lambda p: p == stale_unrelated_pid), \
+                 patch.object(amde2, "terminate_process_tree", side_effect=capture_term):
+                guardian = amde2.Guardian(root, cid)
+                guardian.child = ExitedChild()
+                guardian._monitor_manager_heartbeat = lambda *args, **kwargs: True
+                guardian._recover_orphan_workers = lambda *args, **kwargs: True
+                guardian._log = lambda *args, **kwargs: None
+                self.assertEqual(guardian.run(), 0)
+
+            self.assertEqual(observed_term_pids, [None])
+            self.assertNotIn(stale_unrelated_pid, observed_term_pids)
+
 
 if __name__ == "__main__":
     unittest.main()
