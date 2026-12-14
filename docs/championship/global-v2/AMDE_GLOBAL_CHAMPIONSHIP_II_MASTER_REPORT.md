@@ -31,5 +31,5 @@ AMDE Global Championship II evolves Championship Arena V2.1 (`1.0.0`) into an op
 6. **Fail-Closed Preflight Runner & Completed Observatory (`b17b58a`..`HEAD`):** Implemented `src/amde/arena/gc2/runner.py` & `scripts/gc2_container_worker.py`, updated `api.py` (official-only `include_demo=False` default, `/campaigns`, `/datasets/{id}`, `/historical`, `/releases`, `/export/{board}.csv`), `cli.py`, and `web/observatory/` (`34/34` unit + `3/3` integration + V7.1 surface + PWA green).
 
 ## 3. Remaining Prerequisites for Official 1,367-Run Campaign
-1. Fresh exact-SHA independent read-only audit (Phase 8) targeting the final Commit G SHA.
-2. Linux host with active Docker Engine (and gVisor `runsc` / Kata microVM if external untrusted submissions are admitted) to execute `docker/gc2/build_and_qualify.py --build` so gates `G6` and `G11` can transition from `BLOCKED` to `PASS`.
+1. ~~Fresh exact-SHA independent read-only audit~~ — **Completed (`G10: PASS` on exact code SHA `32a8928b0028e446df492f89c8d7c97f3eb25276` via Pass-6 auditor `beef4df0-5b9f-4744-9597-4f3db3c33ec0`).** Full details in [`GC2_FINAL_COMPLETION_REPORT.md`](./GC2_FINAL_COMPLETION_REPORT.md) and [`INDEPENDENT_REVIEW_REPORT.md`](./INDEPENDENT_REVIEW_REPORT.md).
+2. Linux host with active Docker Engine (and gVisor `runsc` / Kata microVM if external untrusted submissions are admitted) to execute `docker/gc2/build_and_qualify.py --build` so gates `G6`, `G11`, and `G12` can transition from `BLOCKED`/`NOT_RUN` to `PASS`.

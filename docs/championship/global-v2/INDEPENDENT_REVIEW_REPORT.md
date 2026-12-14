@@ -55,3 +55,93 @@ While the overall architecture, V1/V2/V2.1/V7.1 non-overwrite preservation, SAP 
    - **Phase 7–8 live campaign execution remains `NOT_YET_RUN`** (6 planned `amde.arena.gc2.adapters.*` wrappers, `H2OAutoMLAdapter`/`TPOTAutoMLAdapter` GC2 ID & RAM alignment, `staging.py` native categorical dtype preservation, 10 `amde-gc2-*` Linux containers, 62 staged datasets, and the 1,367-run official campaign).
 
 *(Post-Pass-2 Note: All 2 residual Medium items and 4 Low polish items identified above were subsequently resolved and verified in the final commit on `research/amde-global-championship-ii`.)*
+
+---
+
+## Independent Review — Pass 3 (Commit `6af7aa9837bc815f29073549b30b50cbfe024f4d`)
+
+**Auditor:** Fresh-context, strictly read-only Pass-3 subagent (`a1493f70-1c84-4c8c-b561-7ad8ef891404`, Gemini Pro)  
+**Target Audited:** Worktree on `research/amde-global-championship-ii`, commit `6af7aa9837bc815f29073549b30b50cbfe024f4d`  
+**Working Tree Integrity:** `git status --short` clean before and after audit. Verified `9/9` official historical bundles intact (`passed=True`), `1,311/1,311` `SHA256SUMS.txt`, `34/34` GC2/manifest unit tests OK, `3/3` Playwright/API integration tests passed.
+
+### Pass-3 Independent Verdict: `FAIL`
+
+#### Pass-3 Findings Summary (`0` Critical, `2` High, `3` Medium, `4` Low)
+- **High (2):**
+  1. `src/amde/arena/gc2/runner.py:370,394` referenced non-existent `FailureClass.FRAMEWORK_ERROR` and `FailureClass.MISSING_PROBABILITY_OUTPUT` (`AttributeError`), and `registry.py`/`statistics.py` omitted `failure_class` metadata on failure paths.
+  2. `src/amde/arena/gc2/runner.py:353-366` lacked hardened `docker run` container dispatch in `OFFICIAL_SANDBOXED` mode.
+- **Medium (3):**
+  1. `statistics.py:899-903`: `seeds_by_ds[ds]` pooled seeds across entrants instead of per `(entrant_id, dataset_id)`.
+  2. Stale roadmap/architecture doc claims (`00`, `10`, `17`, `18`).
+  3. `observatory.js:281,350-353`: rendered `undefined` for `d.source_suite` and synthetic `0.5` fallback in 3D universe table.
+- **Low (4):**
+  1. Multiclass string `log_loss` when a rare class is absent from `y_test` (`statistics.py:240-245`).
+  2. Dead `to_numpy(dtype=np.int64)` line in `datasets.py:216` crashing `temporal_generalization` on non-integer index.
+  3. Missing CSV formula-prefix neutralization (`api.py:127-159`) and empty official DB banner defaulting to `DEMO_NON_OFFICIAL` (`store.py:501-513`).
+  4. Upstream OpenML natural duplicate disclosure (`07_BENCHMARK_PROTOCOL_1367.md`) and `h2o_automl_oss` `win32` qualification note (`06_COMPETITOR_ELIGIBILITY.md`).
+
+*(All Pass-3 findings resolved in `ecba09fc8186ed8dc23c0414da49c9c4ed1e72d8` + Python 3.10 `pyarrow` `ModuleNotFoundError` CI fix in `d068389286e2e773f2b2427074e78663123a9fbc`.)*
+
+---
+
+## Independent Review — Pass 4 (Commit `d068389286e2e773f2b2427074e78663123a9fbc`)
+
+**Auditor:** Fresh-context, strictly read-only Pass-4 subagent (`2b8eefbb-60bf-4de2-884b-673a84e97060`, Gemini Pro)  
+**Target Audited:** Worktree on `research/amde-global-championship-ii`, commit `d068389286e2e773f2b2427074e78663123a9fbc`  
+**Verification:** Confirmed all **12 Pass-3 items `RESOLVED`**; `1,312/1,312` `SHA256SUMS.txt` verified, `31/31` GC2 unit, `3/3` Playwright/API, `18+18` V2.1/V7.1 unit, PWA & surface checks passed, zero edits to historical bundles.
+
+### Pass-4 Independent Verdict: `FAIL`
+
+#### Pass-4 Findings Summary (`0` Critical, `6` High, `2` Medium, `4` Low/Informational)
+- **High (6):**
+  1. `runner.py:439-446`: `OFFICIAL_SANDBOXED` `docker run` omitted `--entrypoint python`.
+  2. `runner.py:392-397`: host `TemporaryDirectory()` `0700`/`0755` permissions blocked `--user 10001:10001` `/output` writes on Linux.
+  3. `runner.py:308-310` & `scripts/gc2_container_worker.py:22-46`: CSV roundtrip without `dtype=str` corrupted 229 digit-string categoricals to `NaN`.
+  4. `adapters.py:62-68`: `_to_numeric_matrix()` lacked `.fillna("__NA__")`, crashing on `oml_adult_shift`, `oml_ames_housing_grp`, and `oml_moneyball`.
+  5. `store.py:14`: eager `import yaml` triggered on worker import (`10/11` Dockerfiles omit `PyYAML`).
+  6. `statistics.py:926-934,965-975`: single 1-seed timeout (`59/60`) collapsed entire Stage B verdict to `INCOMPLETE`.
+- **Medium (2):**
+  7. 1-based integer multiclass `log_loss` when highest class absent (`statistics.py:240-250`).
+  8. `datasets.py:120` `csv_gz` missing `dtype=str`; `runner.py:423-424` `--cpus=1 --memory=4g` below Rulebook tiers.
+- **Low/Informational (4):** Gate 10 `(?is)` regex crossing lines (`runner.py:185`), Observatory `NO_OFFICIAL_RUNS_RECORDED` badge + SSE KPIs + `viz2d` negative skill range, minor doc count sync, `shutil.rmtree` on write-once `evb_{run_id}`.
+
+*(All 12 Pass-4 findings resolved in `7c98efef371495bd2223f3aebe46c746ea2de5d0`.)*
+
+---
+
+## Independent Review — Pass 5 (Commit `7c98efef371495bd2223f3aebe46c746ea2de5d0`)
+
+**Auditor:** Fresh-context, strictly read-only Pass-5 subagent (`ed93c8d2-9851-4ec6-a1d1-ee3236bce101`, Gemini Pro)  
+**Target Audited:** Worktree on `research/amde-global-championship-ii`, commit `7c98efef371495bd2223f3aebe46c746ea2de5d0`  
+**Verification:** Empirically confirmed all **12/12 Pass-4 items `RESOLVED`**, including `62/62` real staged datasets (`231` digit-categorical cols, `21` NA cat/str cols, `0` roundtrip mismatches, `62/62` `_to_numeric_matrix` ok, `4/4` live AMDE staged runs ok), `34/34` GC2 unit, `3/3` Playwright/API, `1,312/1,312` `SHA256SUMS.txt` ok.
+
+### Pass-5 Independent Verdict: `FAIL` (`G10`) + `BLOCKED` (`G6` -> `G11`/`G12`)
+
+#### Pass-5 Findings Summary (`0` Critical, `1` High, `1` Medium, `3` Low, `1` Informational)
+- **High (1):** `runner.py:267` constructed `<tag>@sha256:<local_.Id>`, which triggers remote pull failure on unpushed local images lacking registry `RepoDigests`.
+- **Medium (1):** `tests/unit/test_gc2_adapters.py:162-185` duplicate/shadowed `test_to_numeric_matrix_handles_nan_in_categorical_and_string_columns` splice silently dropped part of `test_amde_v71_live_binary_and_regression`.
+- **Low (3):** Residual wording in `web/observatory/index.html:141` & docs; `datasets.py:89,125` `csv_gz` fallback missing `na_rep="__GC2_NA__"`/`keep_default_na=False`; `statistics.py:274,363` non-finite multiclass `roc_auc` returning `NaN` instead of `None` + `observatory.js:237` `-1` sort collision.
+- **Informational (1):** `build_and_qualify.py` smoke flags `--cpus=2 --memory=4g` vs `runner.py` `--cpus=4 --memory=8g` and untested POSIX `os.chmod` branch on Windows host.
+
+*(All 5 actionable Pass-5 findings resolved in `32a8928b0028e446df492f89c8d7c97f3eb25276`.)*
+
+---
+
+## Independent Review — Pass 6 (Commit `32a8928b0028e446df492f89c8d7c97f3eb25276`)
+
+**Auditor:** Fresh-context, strictly read-only Pass-6 subagent (`beef4df0-5b9f-4744-9597-4f3db3c33ec0`, Gemini Pro)  
+**Target Audited:** Worktree on `research/amde-global-championship-ii`, exact commit SHA `32a8928b0028e446df492f89c8d7c97f3eb25276` (baseline `v7.1.0^{commit}` / `origin/release-amde-automl`: `6289f3021ad5c7666b2d2522c030b33641661139`)  
+**Working Tree Integrity:** `git status --short` clean before and after audit; zero modifications to V1/V2/V2.1 historical bundles (`results/arena/official/*`), V7.1 core PWA (`web/index.html`, `web/app.js`), or `release-amde-automl`.
+
+### Pass-6 Independent Verdicts (Verbatim)
+- **Code & Foundation Qualification (Gate `G10`): `PASS`**
+  - All `5/5` Pass-5 findings (`HIGH-1`, `MEDIUM-2`, `LOW-3`, `LOW-4`, `LOW-5`) are **`RESOLVED`** and verified.
+  - **`0` Critical** and **`0` High** findings remain across code, tests, architecture, security, and statistics.
+  - Executed verification on `32a8928b0028e446df492f89c8d7c97f3eb25276`: `34/34` GC2 unit tests (`37.963s`), `3/3` Observatory Playwright/API integration tests (`22.57s`), `6/6` manifest completeness tests (`3.907s`), `1,312/1,312` `SHA256SUMS.txt` verified, `verify_v7_1_public_surface.py` PASS (`31` surfaces), `verify_web_pwa.py` PASS (`19` routes HTTP 200), `cli validate-protocol` / `validate-registry` / `validate-budget` exit `0`.
+- **Live Container Build & Official Campaign Execution (`G6` -> `G11` / `G12`): `BLOCKED` / `NOT_RUN` (External Host Blocker, Not Code Defect)**
+  - Host Linux Docker Engine unavailable (`docker/gc2/image_manifest.json` -> `BLOCKED_DOCKER_DAEMON_UNAVAILABLE`); `evaluate_campaign_preflight(..., mode="OFFICIAL_SANDBOXED")` fails closed cleanly.
+
+#### Pass-6 Remaining Observations (`0` Critical, `0` High, `1` Medium non-blocking, `2` Low, `3` Informational)
+- **Medium (1, non-blocking for `G10`; `0/62` impact on staged OpenML datasets & `0` impact on container worker staging):** `datasets.py:56-66,141-147` integer-backed `pd.Categorical` containing `NaN` loses non-null values on `load_dataframe_preserving_dtypes` (all 62 OpenML staged datasets use string nominal categories and `runner.py`/`gc2_container_worker.py` use `category_value_type`, both confirmed clean).
+- **Low (2):** `datasets.py:155-159` nullable `Int64` degrades to `float64` in `csv_gz` fallback; direct calls to `evaluate_gc2_predictions` with `NaN` in `y_pred` raise `ValueError` (safely caught by `GC2CampaignRunner.execute_attempt` -> `FAILED`/`INVALID_ARTIFACT`).
+- **Informational (3):** `17_IMPLEMENTATION_ROADMAP.md` `Pass-1..Pass-4` label; local `refs/heads/release-amde-automl` vs `origin/release-amde-automl`; `api.py` CSV export omitting dedicated `composite_score` column on `overall_complete_automl`.
