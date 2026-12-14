@@ -1,0 +1,141 @@
+"""Unit and manifest tests for GC2 dataset staging, native categoricals, splits, and disjointness (Step 5)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+from amde.arena.gc2.budget import BudgetValidationError, validate_campaign_budget_spec
+from amde.arena.gc2.datasets import (
+    HONEST_HOLDOUT_STATUS,
+    audit_dataset_quality,
+    build_split_indices,
+    is_open_licence,
+    load_dataframe_preserving_dtypes,
+    serialize_dataframe_preserving_dtypes,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+GC2_DOCS = ROOT / "docs" / "championship" / "global-v2"
+
+
+class GC2DatasetsTests(unittest.TestCase):
+    """Tests for 62-dataset staging manifest, identity disjointness, dtype preservation, and splits."""
+
+    def test_staging_manifest_and_yaml_are_verified_62_and_disjoint(self) -> None:
+        manifest_path = GC2_DOCS / "dataset_staging_manifest.json"
+        self.assertTrue(manifest_path.exists(), msg="Missing dataset_staging_manifest.json")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(manifest["total_datasets"], 62)
+        self.assertEqual(manifest["stage_a_count"], 32)
+        self.assertEqual(manifest["stage_b_count"], 30)
+        self.assertEqual(manifest["holdout_status"], HONEST_HOLDOUT_STATUS)
+
+        datasets = manifest["datasets"]
+        self.assertEqual(len(datasets), 62)
+
+        ids = [d["dataset_id"] for d in datasets]
+        tids = [d["openml_task_id"] for d in datasets]
+        dids = [d["openml_data_id"] for d in datasets]
+        fams = [d["dataset_family_key"] for d in datasets]
+        self.assertEqual(len(set(ids)), 62)
+        self.assertEqual(len(set(tids)), 62)
+        self.assertEqual(len(set(dids)), 62)
+        self.assertEqual(len(set(fams)), 62)
+
+        for d in datasets:
+            self.assertEqual(d["source"], "OpenML")
+            self.assertTrue(is_open_licence(d["licence"]), msg=f"Non-open licence on {d['dataset_id']}: {d['licence']}")
+            self.assertRegex(d["content_sha256"], r"^[0-9a-f]{64}$")
+            self.assertEqual(d["holdout_status"], HONEST_HOLDOUT_STATUS)
+            self.assertNotIn("beyondarena", json.dumps(d).lower())
+            self.assertIn("exact_train_test_row_overlap", d["leakage_audit"])
+            if d["category"] == "grouped_generalization":
+                self.assertEqual(d["split_meta"]["group_overlap"], 0)
+                self.assertGreaterEqual(d["split_meta"]["n_groups_total"], 6)
+            elif d["category"] == "distribution_shift":
+                self.assertGreater(d["split_meta"]["standardized_mean_shift"], 0.25)
+
+        spec = yaml.safe_load((GC2_DOCS / "benchmark_campaign_1367.yaml").read_text(encoding="utf-8"))
+        summary = validate_campaign_budget_spec(spec)
+        self.assertEqual(summary["max_total_executions"], 1367)
+
+        # OpenML data ID overlap between Stage A and Stage B must be rejected
+        bad_data_overlap = copy.deepcopy(spec)
+        bad_data_overlap["stages"]["stage_b_confirmatory"]["datasets"][0]["openml_data_id"] = (
+            bad_data_overlap["stages"]["stage_a_screening"]["datasets"][0]["openml_data_id"]
+        )
+        with self.assertRaisesRegex(BudgetValidationError, "openml_data_id"):
+            validate_campaign_budget_spec(bad_data_overlap)
+
+        # Duplicate family key across stages must be rejected
+        bad_fam_overlap = copy.deepcopy(spec)
+        bad_fam_overlap["stages"]["stage_b_confirmatory"]["datasets"][0]["dataset_family_key"] = (
+            bad_fam_overlap["stages"]["stage_a_screening"]["datasets"][0]["dataset_family_key"]
+        )
+        with self.assertRaisesRegex(BudgetValidationError, "dataset_family_key"):
+            validate_campaign_budget_spec(bad_fam_overlap)
+
+    def test_native_categorical_and_string_dtype_preservation(self) -> None:
+        df = pd.DataFrame(
+            {
+                "cat_feat": pd.Categorical(["low", "med", "high", "low", "high", "med"], categories=["low", "med", "high"], ordered=True),
+                "str_feat": pd.Series(["alpha", "beta", None, "gamma", "alpha", "beta"], dtype="string"),
+                "num_feat": np.array([1.0, 2.5, 3.0, 4.5, 5.0, 6.5], dtype=np.float64),
+                "flag_feat": [True, False, True, False, True, False],
+                "target": [0, 1, 0, 1, 0, 1],
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            info = serialize_dataframe_preserving_dtypes(df, Path(tmp), name="sample")
+            loaded = load_dataframe_preserving_dtypes(info["parquet_path"], info["schema_path"])
+            self.assertIsInstance(loaded["cat_feat"].dtype, pd.CategoricalDtype)
+            self.assertTrue(loaded["cat_feat"].cat.ordered)
+            self.assertEqual(list(loaded["cat_feat"].cat.categories), ["low", "med", "high"])
+            self.assertTrue(pd.api.types.is_string_dtype(loaded["str_feat"].dtype))
+            self.assertTrue(pd.api.types.is_bool_dtype(loaded["flag_feat"].dtype))
+            self.assertRegex(info["content_sha256"], r"^[0-9a-f]{64}$")
+
+    def test_all_five_split_generators_and_leakage_audit(self) -> None:
+        rng = np.random.default_rng(77)
+        n = 120
+        df = pd.DataFrame(
+            {
+                "num": rng.normal(size=n),
+                "time_step": np.arange(n, dtype=np.int64),
+                "grp": np.repeat([f"G{i}" for i in range(12)], n // 12),
+                "domain_x": np.linspace(0.0, 10.0, n),
+                "y_cls": np.tile([0, 1], n // 2),
+                "y_reg": np.linspace(1.0, 20.0, n) + rng.normal(scale=0.1, size=n),
+            }
+        )
+
+        s_cls = build_split_indices(df, target_col="y_cls", task_type="binary", category="iid_classification", seed=101)
+        s_reg = build_split_indices(df, target_col="y_reg", task_type="regression", category="iid_regression", seed=101)
+        s_tmp = build_split_indices(df, target_col="y_reg", task_type="regression", category="temporal_generalization", seed=101, split_config={"temporal_col": "time_step"})
+        s_grp = build_split_indices(df, target_col="y_cls", task_type="binary", category="grouped_generalization", seed=101, split_config={"group_col": "grp"})
+        s_shf = build_split_indices(df, target_col="y_reg", task_type="regression", category="distribution_shift", seed=101, split_config={"shift_col": "domain_x"})
+
+        for sp in (s_cls, s_reg, s_tmp, s_grp, s_shf):
+            self.assertEqual(len(sp["train_idx"]) + len(sp["val_idx"]) + len(sp["test_idx"]), n)
+
+        self.assertLessEqual(df.iloc[s_tmp["train_idx"]]["time_step"].max(), df.iloc[s_tmp["val_idx"]]["time_step"].min())
+        self.assertLessEqual(df.iloc[s_tmp["val_idx"]]["time_step"].max(), df.iloc[s_tmp["test_idx"]]["time_step"].min())
+        self.assertEqual(s_grp["split_meta"]["group_overlap"], 0)
+        self.assertGreater(s_shf["split_meta"]["standardized_mean_shift"], 1.5)
+
+        audit = audit_dataset_quality(df, target_col="y_cls", task_type="binary", splits=s_cls)
+        self.assertEqual(audit["exact_train_test_row_overlap"], 0)
+        self.assertEqual(audit["constant_columns"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

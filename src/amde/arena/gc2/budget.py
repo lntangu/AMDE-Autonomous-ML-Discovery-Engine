@@ -111,6 +111,26 @@ def validate_campaign_budget_spec(spec: Mapping[str, Any]) -> dict[str, Any]:
     if ext_overlap:
         raise BudgetValidationError(f"Stage A and Stage B share external_id: {ext_overlap}")
 
+    sa_data_ids = [str(d["openml_data_id"]) for d in sa_datasets if d.get("openml_data_id") is not None]
+    sb_data_ids = [str(d["openml_data_id"]) for d in sb_datasets if d.get("openml_data_id") is not None]
+    if len(set(sa_data_ids)) != len(sa_data_ids):
+        raise BudgetValidationError("Duplicate openml_data_id detected inside Stage A.")
+    if len(set(sb_data_ids)) != len(sb_data_ids):
+        raise BudgetValidationError("Duplicate openml_data_id detected inside Stage B.")
+    data_overlap = sorted(set(sa_data_ids) & set(sb_data_ids))
+    if data_overlap:
+        raise BudgetValidationError(f"Stage A and Stage B share openml_data_id: {data_overlap}")
+
+    sa_families = [str(d["dataset_family_key"]) for d in sa_datasets if d.get("dataset_family_key")]
+    sb_families = [str(d["dataset_family_key"]) for d in sb_datasets if d.get("dataset_family_key")]
+    if len(set(sa_families)) != len(sa_families):
+        raise BudgetValidationError("Duplicate dataset_family_key detected inside Stage A.")
+    if len(set(sb_families)) != len(sb_families):
+        raise BudgetValidationError("Duplicate dataset_family_key detected inside Stage B.")
+    family_overlap = sorted(set(sa_families) & set(sb_families))
+    if family_overlap:
+        raise BudgetValidationError(f"Stage A and Stage B share dataset_family_key: {family_overlap}")
+
     if len(sa_datasets) != int(sa.get("n_datasets", -1)):
         raise BudgetValidationError(f"Stage A dataset count {len(sa_datasets)} != n_datasets {sa.get('n_datasets')}")
     if len(sb_datasets) != int(sb.get("n_datasets", -1)):
