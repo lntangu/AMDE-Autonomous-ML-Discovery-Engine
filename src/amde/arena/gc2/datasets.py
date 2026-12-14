@@ -10,8 +10,6 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
-import pyarrow as pa
-import pyarrow.parquet as pq
 from sklearn.model_selection import GroupShuffleSplit, StratifiedShuffleSplit, ShuffleSplit
 
 from amde.arena.gc2.store import scrub_secrets
@@ -47,9 +45,8 @@ def is_open_licence(licence: str | None) -> bool:
 
 
 def serialize_dataframe_preserving_dtypes(df: pd.DataFrame, out_dir: Path, name: str = "dataset") -> dict[str, Any]:
-    """Write DataFrame to Parquet + explicit dtype schema JSON without coercing categoricals or strings."""
+    """Write DataFrame to Parquet (or csv.gz fallback if pyarrow is absent) + explicit dtype schema JSON."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    parquet_path = out_dir / f"{name}.parquet"
     schema_path = out_dir / f"{name}_schema.json"
 
     schema_records: list[dict[str, Any]] = []
@@ -66,7 +63,6 @@ def serialize_dataframe_preserving_dtypes(df: pd.DataFrame, out_dir: Path, name:
                     "categories": categories,
                 }
             )
-            # Store canonical string codes safely in Parquet, reconstruct CategoricalDtype on load
             df_copy[col] = ser.astype("string")
         elif pd.api.types.is_bool_dtype(ser.dtype):
             schema_records.append({"column": str(col), "kind": "bool"})
@@ -80,11 +76,22 @@ def serialize_dataframe_preserving_dtypes(df: pd.DataFrame, out_dir: Path, name:
         else:
             schema_records.append({"column": str(col), "kind": str(ser.dtype)})
 
-    table = pa.Table.from_pandas(df_copy, preserve_index=False)
-    pq.write_table(table, str(parquet_path), compression="snappy")
+    try:
+        import pyarrow as pa  # type: ignore
+        import pyarrow.parquet as pq  # type: ignore
+
+        data_path = out_dir / f"{name}.parquet"
+        table = pa.Table.from_pandas(df_copy, preserve_index=False)
+        pq.write_table(table, str(data_path), compression="snappy")
+        fmt = "parquet"
+    except ImportError:
+        data_path = out_dir / f"{name}.csv.gz"
+        df_copy.to_csv(data_path, index=False, compression="gzip")
+        fmt = "csv_gz"
 
     schema_doc = {
         "schema_version": "gc2_dataset_dtype_schema_v1",
+        "format": fmt,
         "n_rows": int(len(df)),
         "n_cols": int(df.shape[1]),
         "columns": schema_records,
@@ -94,11 +101,11 @@ def serialize_dataframe_preserving_dtypes(df: pd.DataFrame, out_dir: Path, name:
 
     h = hashlib.sha256()
     h.update(schema_bytes)
-    h.update(parquet_path.read_bytes())
+    h.update(data_path.read_bytes())
     content_sha256 = h.hexdigest()
 
     return {
-        "parquet_path": parquet_path,
+        "parquet_path": data_path,
         "schema_path": schema_path,
         "content_sha256": content_sha256,
         "schema": schema_doc,
@@ -106,9 +113,15 @@ def serialize_dataframe_preserving_dtypes(df: pd.DataFrame, out_dir: Path, name:
 
 
 def load_dataframe_preserving_dtypes(parquet_path: Path, schema_path: Path) -> pd.DataFrame:
-    """Restore DataFrame from Parquet + dtype schema JSON preserving native categoricals/strings/bools."""
+    """Restore DataFrame from Parquet or csv.gz + dtype schema JSON preserving native categoricals/strings/bools."""
     schema_doc = json.loads(schema_path.read_text(encoding="utf-8"))
-    df = pq.read_table(str(parquet_path)).to_pandas()
+    fmt = schema_doc.get("format") or ("csv_gz" if str(parquet_path).endswith(".csv.gz") else "parquet")
+    if fmt == "csv_gz":
+        df = pd.read_csv(parquet_path, compression="gzip")
+    else:
+        import pyarrow.parquet as pq  # type: ignore
+
+        df = pq.read_table(str(parquet_path)).to_pandas()
     for spec in schema_doc.get("columns", []):
         col = spec["column"]
         kind = spec["kind"]
@@ -128,6 +141,13 @@ def load_dataframe_preserving_dtypes(parquet_path: Path, schema_path: Path) -> p
                 df[col] = df[col].astype("boolean")
             else:
                 df[col] = df[col].astype(bool)
+        elif kind == "int":
+            target_dt = spec.get("dtype")
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+            if target_dt and not df[col].isna().any():
+                df[col] = df[col].astype(target_dt)
+        elif kind == "float":
+            df[col] = pd.to_numeric(df[col], errors="coerce").astype("float64")
     return df
 
 

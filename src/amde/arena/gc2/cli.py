@@ -13,7 +13,6 @@ from ..artifacts.hashing import safe_json_dumps
 from .budget import validate_campaign_budget_spec
 from .protocol import validate_protocol_spec
 from .registry import validate_competitor_registry
-from .runner import evaluate_campaign_preflight, run_local_smoke_campaign
 from .store import ObservatoryStore, seed_demo_vertical_slice
 
 
@@ -123,12 +122,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "preflight":
+        from .runner import evaluate_campaign_preflight
+
         rep = evaluate_campaign_preflight(args.repo_root.resolve(), mode=args.mode)
         print(safe_json_dumps(rep))
         ok = rep["ready_for_local_smoke"] if args.mode == "LOCAL_SMOKE_NON_OFFICIAL" else rep["ready_for_official_campaign"]
         return 0 if ok else 2
 
     if args.command == "run-local-smoke":
+        from .runner import run_local_smoke_campaign
+
         res = run_local_smoke_campaign(
             repo_root=args.repo_root.resolve(),
             db_path=args.db,
