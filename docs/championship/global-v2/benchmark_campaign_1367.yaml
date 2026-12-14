@@ -1,0 +1,158 @@
+schema_version: "2.0.0"
+campaign_id: "amde-gc2-official-001"
+protocol_version: "2.0.0"
+mission_id: "AMDE-GC2-ULTIMATE-001"
+budget_cap:
+  max_total_executions: 1367
+  scheduled_executions: 1350
+  contingency_reserve: 17
+  n_entrants: 10
+
+entrants_main_track:
+  - autogluon_tabular
+  - flaml_automl
+  - lightautoml
+  - mljar_supervised
+  - h2o_automl_oss
+  - fedot_automl
+  - tpot2_automl
+  - pycaret_core
+  - bluecast_automl
+  - amde_v7_1_automl
+
+stages:
+  stage_a_screening:
+    exploratory_only: true
+    must_not_declare_winner: true
+    n_datasets: 32
+    seeds: [101, 202]
+    expected_executions: 640
+    stratification:
+      iid_classification: 10
+      iid_regression: 10
+      temporal_generalization: 4
+      grouped_generalization: 4
+      distribution_shift: 4
+    datasets:
+      # IID Classification (10)
+      - { dataset_id: "cc18_credit_g", source_suite: "OpenML-CC18", external_id: "task:31", category: "iid_classification", task_type: "binary", primary_metric: "roc_auc", tier: "small" }
+      - { dataset_id: "cc18_diabetes", source_suite: "OpenML-CC18", external_id: "task:37", category: "iid_classification", task_type: "binary", primary_metric: "roc_auc", tier: "small" }
+      - { dataset_id: "cc18_blood_transfusion", source_suite: "OpenML-CC18", external_id: "task:10101", category: "iid_classification", task_type: "binary", primary_metric: "pr_auc", tier: "small" }
+      - { dataset_id: "cc18_kc1", source_suite: "OpenML-CC18", external_id: "task:3917", category: "iid_classification", task_type: "binary", primary_metric: "pr_auc", tier: "small" }
+      - { dataset_id: "cc18_phoneme", source_suite: "OpenML-CC18", external_id: "task:9952", category: "iid_classification", task_type: "binary", primary_metric: "roc_auc", tier: "medium" }
+      - { dataset_id: "cc18_cmc", source_suite: "OpenML-CC18", external_id: "task:23", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "small" }
+      - { dataset_id: "cc18_car", source_suite: "OpenML-CC18", external_id: "task:146821", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "small" }
+      - { dataset_id: "cc18_segment", source_suite: "OpenML-CC18", external_id: "task:146822", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "medium" }
+      - { dataset_id: "cc18_mfeat_factors", source_suite: "OpenML-CC18", external_id: "task:12", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "medium" }
+      - { dataset_id: "cc18_adult", source_suite: "OpenML-CC18", external_id: "task:7592", category: "iid_classification", task_type: "binary", primary_metric: "roc_auc", tier: "large" }
+      # IID Regression (10)
+      - { dataset_id: "ctr23_abalone", source_suite: "OpenML-CTR23", external_id: "task:361234", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "small" }
+      - { dataset_id: "ctr23_kin8nm", source_suite: "OpenML-CTR23", external_id: "task:361243", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "ctr23_airfoil_self_noise", source_suite: "OpenML-CTR23", external_id: "task:361235", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "small" }
+      - { dataset_id: "ctr23_concrete_compressive", source_suite: "OpenML-CTR23", external_id: "task:361236", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "small" }
+      - { dataset_id: "ctr23_energy_efficiency", source_suite: "OpenML-CTR23", external_id: "task:361237", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "small" }
+      - { dataset_id: "ctr23_california_housing", source_suite: "OpenML-CTR23", external_id: "task:361255", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "ctr23_cpu_activity", source_suite: "OpenML-CTR23", external_id: "task:361241", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "ctr23_superconductivity", source_suite: "OpenML-CTR23", external_id: "task:361258", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "large" }
+      - { dataset_id: "ctr23_miami_housing", source_suite: "OpenML-CTR23", external_id: "task:361260", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "ctr23_diamonds", source_suite: "OpenML-CTR23", external_id: "task:361257", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "large" }
+      # Temporal Generalization (4)
+      - { dataset_id: "beyond_electricity_temporal", source_suite: "BeyondArena/OpenML", external_id: "task:219", category: "temporal_generalization", task_type: "binary", primary_metric: "roc_auc", tier: "large" }
+      - { dataset_id: "beyond_bike_sharing_temporal", source_suite: "BeyondArena/OpenML", external_id: "task:361251", category: "temporal_generalization", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "beyond_airlines_delay_temporal", source_suite: "BeyondArena/OpenML", external_id: "task:189354", category: "temporal_generalization", task_type: "binary", primary_metric: "roc_auc", tier: "large" }
+      - { dataset_id: "beyond_power_consumption_temporal", source_suite: "BeyondArena/OpenML", external_id: "task:361273", category: "temporal_generalization", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      # Grouped Generalization (4)
+      - { dataset_id: "beyond_rossmann_store_grouped", source_suite: "BeyondArena", external_id: "beyond:grouped_rossmann", category: "grouped_generalization", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "large" }
+      - { dataset_id: "beyond_eeg_subject_grouped", source_suite: "BeyondArena/OpenML", external_id: "task:14951", category: "grouped_generalization", task_type: "binary", primary_metric: "roc_auc", tier: "medium" }
+      - { dataset_id: "beyond_har_subject_grouped", source_suite: "BeyondArena/OpenML", external_id: "task:14970", category: "grouped_generalization", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "medium" }
+      - { dataset_id: "beyond_hospital_readmit_grouped", source_suite: "BeyondArena", external_id: "beyond:grouped_readmit", category: "grouped_generalization", task_type: "binary", primary_metric: "pr_auc", tier: "large" }
+      # Distribution Shift (4)
+      - { dataset_id: "beyond_covertype_shift", source_suite: "BeyondArena/OpenML", external_id: "task:7593", category: "distribution_shift", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "large" }
+      - { dataset_id: "beyond_acs_income_state_shift", source_suite: "TabArena/Folktables", external_id: "folktables:acsincome", category: "distribution_shift", task_type: "binary", primary_metric: "roc_auc", tier: "large" }
+      - { dataset_id: "beyond_wine_region_shift", source_suite: "BeyondArena", external_id: "beyond:shift_wine", category: "distribution_shift", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "small" }
+      - { dataset_id: "beyond_assistments_school_shift", source_suite: "BeyondArena", external_id: "beyond:shift_assistments", category: "distribution_shift", task_type: "binary", primary_metric: "roc_auc", tier: "medium" }
+
+  stage_b_confirmatory:
+    disjoint_from_stage_a: true
+    sealed_holdout_governance: "Confirmatory test labels sealed inside referee vault until post-freeze scoring."
+    n_datasets: 30
+    seeds: [303, 404]
+    expected_executions: 600
+    stratification:
+      iid_classification: 10
+      iid_regression: 10
+      temporal_generalization: 4
+      grouped_generalization: 3
+      distribution_shift: 3
+    datasets:
+      # IID Classification (10, strictly disjoint from Stage A)
+      - { dataset_id: "conf_cc18_bank_marketing", source_suite: "OpenML-CC18", external_id: "task:14965", category: "iid_classification", task_type: "binary", primary_metric: "pr_auc", tier: "large" }
+      - { dataset_id: "conf_cc18_kr_vs_kp", source_suite: "OpenML-CC18", external_id: "task:3", category: "iid_classification", task_type: "binary", primary_metric: "roc_auc", tier: "small" }
+      - { dataset_id: "conf_cc18_spambase", source_suite: "OpenML-CC18", external_id: "task:43", category: "iid_classification", task_type: "binary", primary_metric: "roc_auc", tier: "medium" }
+      - { dataset_id: "conf_cc18_churn", source_suite: "OpenML-CC18", external_id: "task:167141", category: "iid_classification", task_type: "binary", primary_metric: "pr_auc", tier: "medium" }
+      - { dataset_id: "conf_cc18_steel_plates", source_suite: "OpenML-CC18", external_id: "task:167120", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "small" }
+      - { dataset_id: "conf_cc18_satimage", source_suite: "OpenML-CC18", external_id: "task:167125", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "medium" }
+      - { dataset_id: "conf_cc18_optdigits", source_suite: "OpenML-CC18", external_id: "task:28", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "medium" }
+      - { dataset_id: "conf_cc18_jungle_chess", source_suite: "OpenML-CC18", external_id: "task:167119", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "large" }
+      - { dataset_id: "conf_cc18_vehicle", source_suite: "OpenML-CC18", external_id: "task:53", category: "iid_classification", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "small" }
+      - { dataset_id: "conf_cc18_qsar_biodeg", source_suite: "OpenML-CC18", external_id: "task:9957", category: "iid_classification", task_type: "binary", primary_metric: "roc_auc", tier: "small" }
+      # IID Regression (10, strictly disjoint from Stage A)
+      - { dataset_id: "conf_ctr23_cars", source_suite: "OpenML-CTR23", external_id: "task:361238", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "small" }
+      - { dataset_id: "conf_ctr23_fish_toxicity", source_suite: "OpenML-CTR23", external_id: "task:361239", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "small" }
+      - { dataset_id: "conf_ctr23_white_wine", source_suite: "OpenML-CTR23", external_id: "task:361249", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "conf_ctr23_red_wine", source_suite: "OpenML-CTR23", external_id: "task:361250", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "small" }
+      - { dataset_id: "conf_ctr23_naval_propulsion", source_suite: "OpenML-CTR23", external_id: "task:361244", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "conf_ctr23_power_plant", source_suite: "OpenML-CTR23", external_id: "task:361242", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "conf_ctr23_pumadyn32nh", source_suite: "OpenML-CTR23", external_id: "task:361247", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      - { dataset_id: "conf_ctr23_kings_county", source_suite: "OpenML-CTR23", external_id: "task:361261", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "large" }
+      - { dataset_id: "conf_ctr23_sarcos", source_suite: "OpenML-CTR23", external_id: "task:361256", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "large" }
+      - { dataset_id: "conf_ctr23_pol", source_suite: "OpenML-CTR23", external_id: "task:361254", category: "iid_regression", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "large" }
+      # Temporal Generalization (4, strictly disjoint)
+      - { dataset_id: "conf_beyond_chicago_crime_temporal", source_suite: "BeyondArena", external_id: "beyond:temporal_crime", category: "temporal_generalization", task_type: "binary", primary_metric: "roc_auc", tier: "large" }
+      - { dataset_id: "conf_beyond_ny_taxi_temporal", source_suite: "BeyondArena", external_id: "beyond:temporal_taxi", category: "temporal_generalization", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "large" }
+      - { dataset_id: "conf_beyond_weather_aus_temporal", source_suite: "BeyondArena", external_id: "beyond:temporal_weather", category: "temporal_generalization", task_type: "binary", primary_metric: "roc_auc", tier: "medium" }
+      - { dataset_id: "conf_beyond_retail_demand_temporal", source_suite: "BeyondArena", external_id: "beyond:temporal_retail", category: "temporal_generalization", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+      # Grouped Generalization (3, strictly disjoint)
+      - { dataset_id: "conf_beyond_airbnb_city_grouped", source_suite: "BeyondArena", external_id: "beyond:grouped_airbnb", category: "grouped_generalization", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "large" }
+      - { dataset_id: "conf_beyond_fraud_merchant_grouped", source_suite: "BeyondArena", external_id: "beyond:grouped_fraud", category: "grouped_generalization", task_type: "binary", primary_metric: "pr_auc", tier: "large" }
+      - { dataset_id: "conf_beyond_acoustic_sensor_grouped", source_suite: "BeyondArena", external_id: "beyond:grouped_acoustic", category: "grouped_generalization", task_type: "multiclass", primary_metric: "neg_log_loss", tier: "medium" }
+      # Distribution Shift (3, strictly disjoint)
+      - { dataset_id: "conf_beyond_acs_mobility_shift", source_suite: "TabArena/Folktables", external_id: "folktables:acsmobility", category: "distribution_shift", task_type: "binary", primary_metric: "roc_auc", tier: "large" }
+      - { dataset_id: "conf_beyond_physionet_hospital_shift", source_suite: "BeyondArena", external_id: "beyond:shift_physionet", category: "distribution_shift", task_type: "binary", primary_metric: "pr_auc", tier: "large" }
+      - { dataset_id: "conf_beyond_housing_metro_shift", source_suite: "BeyondArena", external_id: "beyond:shift_housing", category: "distribution_shift", task_type: "regression", primary_metric: "norm_rmse_skill", tier: "medium" }
+
+  stage_c_robustness:
+    reported_separately: true
+    n_conditions: 8
+    expected_executions: 80
+    conditions:
+      - { condition_id: "missing_values_mcar_mar_30pct", description: "30% MCAR/MAR missingness injected into feature matrix", acceptance_metric: "relative_retention_ratio >= 0.85" }
+      - { condition_id: "class_imbalance_10_to_1", description: "10:1 minority subsampling on training/test preserving calibration", acceptance_metric: "pr_auc_retention >= 0.80" }
+      - { condition_id: "label_noise_10pct_train_only", description: "10% symmetric label flips applied strictly to train split only", acceptance_metric: "clean_test_retention >= 0.90" }
+      - { condition_id: "outliers_5pct_8iqr_train_only", description: "5% extreme +/-8 IQR numerical feature spikes in train split", acceptance_metric: "clean_test_retention >= 0.88" }
+      - { condition_id: "high_dimensional_plus500_noise", description: "Append 500 pure Gaussian/categorical noise columns", acceptance_metric: "relative_retention_ratio >= 0.90" }
+      - { condition_id: "high_cardinality_1000_levels", description: "Inject 3 high-cardinality categorical columns with 1000 unique IDs", acceptance_metric: "zero_oom_and_retention >= 0.88" }
+      - { condition_id: "near_duplicate_15pct_jitter", description: "15% near-duplicate train rows with 1e-3 jitter; test remains strictly disjoint", acceptance_metric: "zero_leakage_and_retention >= 0.90" }
+      - { condition_id: "distribution_shift_covariate", description: "Monotonic covariate shift on top 3 predictive features in test set", acceptance_metric: "ece_and_score_retention >= 0.75" }
+
+  stage_d_independent_replay:
+    n_cases_per_entrant: 3
+    expected_executions: 30
+    cases:
+      - "clean_worker_replay_iid_classification"
+      - "clean_worker_replay_iid_regression"
+      - "clean_worker_replay_beyond_iid_temporal"
+
+contingency_policy:
+  reserved_executions: 17
+  auto_consume: false
+  allowed_failure_classes:
+    - "WORKER_OOM_HOST"
+    - "INFRA_CORRUPTION"
+    - "ARTIFACT_TRANSFER_FAILURE"
+    - "HARDWARE_INTERRUPT"
+  forbidden_uses:
+    - "MODEL_FAILURE"
+    - "TIMEOUT"
+    - "BUDGET_OVERRUN"
+    - "SELECTIVE_RERUN"

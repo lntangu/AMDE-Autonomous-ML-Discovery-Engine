@@ -1,0 +1,100 @@
+{
+  "schema_version": "2.0.0",
+  "protocol_version": "2.0.0",
+  "mission_id": "AMDE-GC2-ULTIMATE-001",
+  "title": "AMDE Global Championship II Protocol",
+  "supersedes_for_gc2": "1.0.0",
+  "historical_v2_1_preserved": true,
+  "baseline": {
+    "repository": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+    "stable_branch": "release-amde-automl",
+    "stable_tag": "v7.1.0",
+    "stable_commit": "6289f3021ad5c7666b2d2522c030b33641661139",
+    "research_branch": "research/amde-global-championship-ii"
+  },
+  "tracks": [
+    {
+      "track_id": "main_complete_automl",
+      "title": "Main Track — Complete Tabular AutoML",
+      "primary_championship": true,
+      "required_tasks": ["binary", "multiclass", "regression"],
+      "hardware_policy": "cpu_only_parity"
+    },
+    {
+      "track_id": "track_b_tabular_foundation_models",
+      "title": "Track B — Tabular Foundation Models",
+      "primary_championship": false,
+      "required_tasks": ["binary", "multiclass", "regression"],
+      "hardware_policy": "disclosed_cpu_or_gpu"
+    },
+    {
+      "track_id": "track_c_model_only_baselines",
+      "title": "Track C — Model-Only Baselines",
+      "primary_championship": false,
+      "required_tasks": ["binary", "multiclass", "regression"],
+      "hardware_policy": "cpu_only_parity"
+    },
+    {
+      "track_id": "track_d_discovery_systems",
+      "title": "Track D — Discovery Systems",
+      "primary_championship": false,
+      "required_tasks": ["algorithm_discovery"],
+      "hardware_policy": "cpu_only_parity"
+    }
+  ],
+  "verdicts": [
+    "VERIFIED_WINNER",
+    "VERIFIED_TIE",
+    "INCONCLUSIVE",
+    "INCOMPLETE",
+    "NOT_ELIGIBLE",
+    "INVALIDATED"
+  ],
+  "run_lifecycle_states": [
+    "QUEUED",
+    "INITIALIZING",
+    "RUNNING",
+    "EVALUATING",
+    "COMPLETED",
+    "FAILED",
+    "CANCELLED"
+  ],
+  "leaderboards": [
+    "predictive_quality",
+    "classification",
+    "regression",
+    "generalization",
+    "compute_efficiency",
+    "reliability",
+    "robustness",
+    "overall_complete_automl"
+  ],
+  "composite_weights": {
+    "predictive_quality": 0.45,
+    "generalization": 0.20,
+    "reliability": 0.15,
+    "robustness": 0.10,
+    "compute_efficiency": 0.10
+  },
+  "statistical_thresholds": {
+    "alpha": 0.05,
+    "rope_norm_score_delta": 0.01,
+    "min_rank_gap": 0.25,
+    "min_completion_rate": 0.75,
+    "min_independent_units": 2,
+    "min_seeds": 2,
+    "bootstrap_repetitions": 2000,
+    "multiple_comparison_method": "holm_bonferroni"
+  },
+  "compute_budget_tiers_s": {
+    "small": 60,
+    "medium": 180,
+    "large": 300
+  },
+  "campaign_budget": {
+    "max_total_executions": 1367,
+    "scheduled_executions": 1350,
+    "contingency_reserve": 17,
+    "initial_competitor_target": 10
+  }
+}
