@@ -720,13 +720,12 @@ class AMDE2Manager:
             except Exception as exc:
                 if write_error is None:
                     write_error = exc
+        if write_error is not None:
+            raise write_error
         try:
             self._log("campaign-scoped stop propagated to workers", reason=reason)
         except Exception as exc:
-            if write_error is None:
-                write_error = exc
-        if write_error is not None:
-            raise write_error
+            raise exc
 
     def _begin_shutdown(self, target_status: str, note: str) -> None:
         if self.target_status is not None:
@@ -1095,13 +1094,14 @@ class AMDE2Manager:
                     if deadline_expired:
                         policy = str(self.plan.get("deadline_policy", "cooperative")).lower()
                         if policy == "hard":
-                            try:
-                                self._log(
-                                    f"Manager detected persistent hard deadline reached ({self.plan.get('duration_hours')}h); terminating worker tree",
-                                    level="CRITICAL",
-                                )
-                            except Exception:
-                                pass
+                            if deadline_backoff.failures == 0:
+                                try:
+                                    self._log(
+                                        f"Manager detected persistent hard deadline reached ({self.plan.get('duration_hours')}h); terminating worker tree",
+                                        level="CRITICAL",
+                                    )
+                                except Exception:
+                                    pass
                             term_errors: list[str] = []
                             for worker in self.workers:
                                 if worker.process is not None and worker.process.poll() is None:
@@ -1548,20 +1548,21 @@ class Guardian:
                     if deadline_expired:
                         policy = str(plan.get("deadline_policy", "cooperative")).lower()
                         if policy == "hard":
-                            try:
-                                self._log(
-                                    f"Guardian detected persistent hard deadline reached ({plan.get('duration_hours')}h); executing operating-system process-tree termination",
-                                    level="CRITICAL",
+                            if deadline_backoff.failures == 0:
+                                try:
+                                    self._log(
+                                        f"Guardian detected persistent hard deadline reached ({plan.get('duration_hours')}h); executing operating-system process-tree termination",
+                                        level="CRITICAL",
+                                    )
+                                except Exception:
+                                    pass
+                                _safe_append_event(
+                                    self.paths["events"],
+                                    "hard_deadline_reached",
+                                    campaign_id=self.campaign_id,
+                                    deadline_utc=plan.get("deadline_utc"),
+                                    policy="hard",
                                 )
-                            except Exception:
-                                pass
-                            _safe_append_event(
-                                self.paths["events"],
-                                "hard_deadline_reached",
-                                campaign_id=self.campaign_id,
-                                deadline_utc=plan.get("deadline_utc"),
-                                policy="hard",
-                            )
                             _safe_append_event(
                                 self.paths["events"],
                                 "hard_termination_requested",
@@ -1676,10 +1677,11 @@ class Guardian:
                                 return 0
                         else:
                             try:
-                                try:
-                                    self._log(f"Guardian detected persistent deadline reached ({plan.get('duration_hours')}h); requesting cooperative stop")
-                                except Exception:
-                                    pass
+                                if deadline_backoff.failures == 0:
+                                    try:
+                                        self._log(f"Guardian detected persistent deadline reached ({plan.get('duration_hours')}h); requesting cooperative stop")
+                                    except Exception:
+                                        pass
                                 self.paths["stop"].parent.mkdir(parents=True, exist_ok=True)
                                 _atomic_json(self.paths["stop"], {
                                     "requested_at": utc_now(),
