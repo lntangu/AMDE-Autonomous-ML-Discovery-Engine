@@ -49,7 +49,7 @@ python -m pip install --upgrade pip
 python -m pip install amde-automl==7.1.0
 ```
 Normal installation uses prebuilt distributions on supported platforms without requiring Rust, Cargo, maturin, or a C compiler. Optional extras:
-- `amde-automl[native]` / `amde-v7-native==7.1.0`: optional CUDA-free Rust PyO3 extension (`_amde_v7_native`). Pure-Python fallback remains active when native C99 (`amde.v6._algir_native`, `_algir_core`) or Rust modules are absent.
+- `amde-v7-native==7.1.0` (separate optional distribution): optional CUDA-free Rust PyO3 extension (`_amde_v7_native`). Pure-Python fallback remains active when native C99 (`amde.v6._algir_native`, `_algir_core`) or Rust modules are absent.
 - `amde-automl[arena]`: Championship Arena CLI/YAML support (`PyYAML`).
 - `amde-automl[dev]`: test, packaging, and audit tooling.
 
