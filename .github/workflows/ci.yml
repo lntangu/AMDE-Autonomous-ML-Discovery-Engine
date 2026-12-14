@@ -59,6 +59,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
+      - name: Verify V7.1 public release surface and static web PWA
+        run: |
+          python scripts/release/verify_v7_1_public_surface.py
+          python scripts/v6/verify_web_pwa.py
       - name: Build package distribution
         run: |
           python -m pip install --upgrade pip build twine
@@ -72,6 +76,7 @@ jobs:
           clean_env/bin/python -m pip install "$WHL_FILE"[all] "xgboost>=2.0.0" "catboost>=1.2.0"
           clean_env/bin/python -c "import amde; print('AMDE version:', amde.__version__); assert amde.__version__ == '7.1.0'"
           clean_env/bin/python -c "from amde import SearchSpace, AMDE4Engine, DynamicStackingEnsemble; s = SearchSpace(); e = AMDE4Engine(); print('Clean package smoke test PASSED')"
+          clean_env/bin/python -c "import numpy as np; from amde import AMDEClassifier, AMDERegressor; X = np.array([[0.0, 1.0], [1.0, 0.0], [0.2, 0.8], [0.8, 0.2], [0.1, 0.9], [0.9, 0.1]]); clf = AMDEClassifier(time_budget=5, max_evaluations=2, use_stacking=False, random_state=42).fit(X, np.array([0, 1, 0, 1, 0, 1])); assert clf.predict(X[:2]).shape == (2,); reg = AMDERegressor(time_budget=5, max_evaluations=2, use_stacking=False, random_state=42).fit(X, np.array([0.0, 1.0, 0.2, 0.8, 0.1, 0.9])); assert reg.predict(X[:2]).shape == (2,); print('Classifier & Regressor smoke PASSED')"
           clean_env/bin/python -c "import amde.v6; from amde.v6 import cli; assert cli.main(['info', '--json']) == 0"
           clean_env/bin/amde-v6 info --json
           clean_env/bin/amde-v7 --version

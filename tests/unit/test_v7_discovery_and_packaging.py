@@ -214,6 +214,9 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         citation = (repo_root / "docs" / "CITATION.cff").read_text(encoding="utf-8")
         self.assertIn("version: 7.1.0", citation)
         self.assertNotIn("5.0.0", citation)
+        root_citation = (repo_root / "CITATION.cff").read_text(encoding="utf-8")
+        self.assertIn("version: 7.1.0", root_citation)
+        self.assertNotIn("5.1.1", root_citation)
 
         v7_init = (repo_root / "src" / "amde" / "v7" / "__init__.py").read_text(encoding="utf-8")
         v7_cli = (repo_root / "src" / "amde" / "v7" / "cli.py").read_text(encoding="utf-8")

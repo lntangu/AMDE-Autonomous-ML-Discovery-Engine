@@ -88,17 +88,35 @@ class WebDataIntegrityTests(unittest.TestCase):
         self.assertNotIn("/mnt/", raw_text)
         self.assertNotIn("/home/", raw_text)
         data = json.loads(raw_text, parse_constant=_reject_constants)
-        self.assertEqual(data["version"], "6.0.0")
+        self.assertEqual(data["version"], "7.1.0")
         self.assertEqual(
             data["execution_disclosure"],
             "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON",
         )
-        t_run = data["tabular_quickstart_run"]
-        self.assertTrue(t_run["provenance"]["ledger_verified"])
-        self.assertGreaterEqual(len(t_run["trials_preview"]), 1)
-        pareto = t_run["pareto_frontier_preview"]
-        self.assertGreaterEqual(len(pareto), 1)
-        mod.validate_pareto_frontier_preview(pareto)
+        for key in ("tabular_quickstart_run", "tabular_regression_quickstart_run"):
+            self.assertIn(key, data)
+            t_run = data[key]
+            self.assertTrue(t_run["provenance"]["ledger_verified"])
+            self.assertGreaterEqual(len(t_run["trials_preview"]), 1)
+            pareto = t_run["pareto_frontier_preview"]
+            self.assertGreaterEqual(len(pareto), 1)
+            mod.validate_pareto_frontier_preview(pareto)
+
+    def test_checked_in_v7_1_confirmatory_matches_source_hash(self) -> None:
+        disp_path = ROOT / "web" / "data" / "v7_1_confirmatory.json"
+        src_path = ROOT / "reports" / "v7" / "omega_confirmatory_v2_frozen_lr.json"
+        self.assertTrue(disp_path.is_file(), "web/data/v7_1_confirmatory.json missing")
+        self.assertLess(disp_path.stat().st_size, 50_000)
+        disp = json.loads(disp_path.read_text(encoding="utf-8"), parse_constant=_reject_constants)
+        self.assertEqual(disp["schema"], "amde-v7-1-confirmatory-display-v1")
+        self.assertEqual(disp["version"], "7.1.0")
+        self.assertFalse(disp["cuda_used"])
+        self.assertEqual(len(disp["human_baselines"]), 9)
+        for row in disp["human_baselines"]:
+            self.assertEqual(row["frozen_lr"], row["val_best_lr"])
+            self.assertEqual(row["frozen_lr"], row["confirmatory_best_lr"])
+        expected_sha = hashlib.sha256(src_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        self.assertEqual(disp["source_provenance"]["source_sha256"], expected_sha)
 
     def test_checked_in_arena_display_compact_and_matches_source_hashes(self) -> None:
         disp_path = ROOT / "web" / "data" / "arena_display.json"

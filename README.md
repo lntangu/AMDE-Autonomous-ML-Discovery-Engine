@@ -8,10 +8,13 @@ AMDE is an open-source Python project for **automated machine learning on struct
 
 > **Scope & Scientific Integrity:** AMDE V7.1 (`7.1.0`) is a stabilization, reliability, scientific-hygiene, and packaging release. It is not a claim that AMDE is universally more accurate or faster than V6, Optuna, FLAML, AutoGluon, or other AutoML systems outside preregistered protocols. Research modules (`AlgIR` / `E-Graph` / optional `wgpu` ACR device discovery) retain clear capability boundaries, and CPU execution does not require CUDA.
 
+- **Official Website / Portal:** <https://amde-autonomous-ml-discovery-engine.pages.dev/>
+- **PyPI Packages:** <https://pypi.org/project/amde-automl/> · <https://pypi.org/project/amde-v7-native/>
 - **GitHub repository:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine>
+- **Getting Started (EN / VI):** [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md)
+- **Installation & Extras:** [`docs/INSTALLATION.md`](docs/INSTALLATION.md)
 - **V7.1 Stable release notes:** [`docs/releases/AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md)
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
-- **Vietnamese getting-started guide:** [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md)
 - **V7.1 Stable product requirements:** [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
 - **Historical V7.0 Alpha reference (`7.0.0a1`):** [`docs/V7_ALPHA_COMPARISON.md`](docs/V7_ALPHA_COMPARISON.md), [`docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md`](docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md)
 - **Issues and bug reports:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues>
@@ -59,7 +62,7 @@ AMDE searches and evaluates candidate pipelines using its configured evaluation 
 
 ## 2. Release status
 
-- **Current Stable release target:** `7.1.0` (`amde-automl==7.1.0`, optional `amde-v7-native==7.1.0`, tag `v7.1.0` upon official release approval) — [`docs/releases/AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md)
+- **Current Stable release:** `7.1.0` (`amde-automl==7.1.0`, optional `amde-v7-native==7.1.0`, Git tag `v7.1.0`) — [`docs/releases/AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md)
 - **Historical V7 Alpha release:** `7.0.0a1` (Git tag `v7.0.0a1`, 12 December 2026, preserved for historical traceability)
 - **Historical V6 Stable baseline:** `6.0.0` (Git tag `v6.0.0`, preserved immutable)
 
@@ -330,7 +333,7 @@ Do not treat a proposed roadmap feature, a passing unit test, or a device detect
 | V9 | Explore autonomous computational discovery and synthesis under rigorous validation | Research direction |
 | SECS | Longer-term Self-Evolving Computational Substrate vision beyond current AutoML scope | Long-term research vision |
 
-V7.1 targets `7.1.0 Stable`. Stable does not mean bug-free; it means that defined release gates, hard-deadline SLAs, three-path termination integrity, OOD leakage controls, compatibility promises, and documented limitations have been verified on the exact release candidate.
+V7.1 (`7.1.0` Stable) means that defined release gates, hard-deadline SLAs, three-path termination integrity, OOD leakage controls, compatibility promises, and documented limitations have been verified on the exact release candidate rather than claiming bug-free perfection.
 
 ### Why SECS?
 

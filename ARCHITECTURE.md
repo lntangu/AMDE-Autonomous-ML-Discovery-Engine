@@ -1,13 +1,13 @@
 # AMDE System Architecture and Evolution Roadmap
 
-**Document status:** Living architecture overview  
-**Current implementation baseline:** AMDE V7 Alpha Infinity, `7.0.0a1`  
-**V7 source baseline:** `9340a38d588914171a86f7b437abdaae40192453`  
-**Updated:** 2026-12-13
+**Document status:** Living architecture overview
+**Current implementation baseline:** AMDE V7.1 Stable, `7.1.0`
+**Historical V7.0 Alpha reference:** `7.0.0a1` at `9340a38d588914171a86f7b437abdaae40192453`
+**Updated:** 2026-12-14
 
-This document is the top-level architecture map for AMDE. It separates the capabilities documented for the V7 Alpha baseline from proposed work for V7.1, V7.5, V8 and V9. Roadmap items are not claims that those capabilities already exist.
+This document is the top-level architecture map for AMDE. It separates the capabilities stabilized in AMDE V7.1 (`7.1.0`) from proposed future work for V7.5, V8, V9, and SECS. Roadmap items are not claims that those capabilities already exist.
 
-For implementation-specific V7 details, see [V7_ALPHA_ARCHITECTURE.md](V7_ALPHA_ARCHITECTURE.md). For V7.1 release gates, see [docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
+For historical V7 Alpha implementation notes, see [V7_ALPHA_ARCHITECTURE.md](V7_ALPHA_ARCHITECTURE.md). For V7.1 release notes and requirements, see [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md) and [docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
 
 ---
 
@@ -25,9 +25,9 @@ AMDE is a computational discovery and AutoML system. Its architecture should:
 
 The system should be judged by correctness, reproducibility, usability and demonstrated utility, not by subsystem count or model size.
 
-## 2. Current V7 Alpha architecture
+## 2. Current V7.1 Stable architecture
 
-V7 Alpha has two related but distinct paths.
+AMDE V7.1 (`7.1.0`) stabilizes two related but distinct paths on top of the hardened `amde.runtime.amde2` lifecycle governor:
 
 ### 2.1 User-facing tabular AutoML
 
@@ -53,19 +53,19 @@ These components are not necessarily traversed by every estimator call. Device d
 
 The project includes a local SQLite/WAL event ledger with a SHA-256 hash chain. This can help detect changes relative to stored hashes. It is not external immutable storage, an independent trusted timestamp service, or protection against an actor able to rewrite the complete local database and recompute its chain.
 
-### 2.4 V7 Alpha limitations that remain explicit
+### 2.4 V7.1 Stable capabilities & remaining explicit boundaries
 
-- The OOD learning-rate selection issue documented in the V7 architecture must be corrected before affected OOD scores can be treated as unbiased generalization evidence.
-- The in-process holdout workflow is not an OS sandbox.
-- ACR memory fields described as advisory are not hard process memory limits.
-- Optional device discovery must not be represented as completed GPU execution.
-- Native build and wheel availability remain specific to the tested OS, architecture, compiler and Python ABI combinations.
+- **OOD learning-rate selection remediated in V7.1:** V7.1 freezes `fixed_lr` strictly from validation before held-out OOD/confirmatory evaluation across `AMDEV7DiscoveryEngine` and all 9 human reference baselines (`reports/v7/omega_confirmatory_v2_frozen_lr.json`, superseding historical `omega_confirmatory_v1.json`).
+- **The in-process holdout workflow is not an OS sandbox.**
+- **ACR memory fields described as advisory are not hard process memory limits.**
+- **Optional device discovery must not be represented as completed GPU execution.**
+- **Native build and wheel availability remain specific to the tested OS, architecture, compiler and Python ABI combinations (`Windows AMD64` and `Linux x86_64`, CPython `3.10`–`3.14`).**
 
-The V7 Alpha implementation boundary and known limitations remain documented in [V7_ALPHA_ARCHITECTURE.md](V7_ALPHA_ARCHITECTURE.md) and [V7_ALPHA_KNOWN_LIMITATIONS.md](V7_ALPHA_KNOWN_LIMITATIONS.md).
+The historical V7 Alpha boundary and limitations remain preserved in [V7_ALPHA_ARCHITECTURE.md](V7_ALPHA_ARCHITECTURE.md) and [V7_ALPHA_KNOWN_LIMITATIONS.md](V7_ALPHA_KNOWN_LIMITATIONS.md).
 
 ## 3. Target logical architecture
 
-The following diagram is a forward-looking target. The agent and model layers shown here are not part of the V7 Alpha implementation.
+The following diagram is a forward-looking target. The agent and model layers shown here are not part of the V7.1 Stable implementation.
 
 ```mermaid
 flowchart TD
@@ -241,6 +241,7 @@ For AIM specifically, V8 acceptance requires an independently held-out AMDE task
 
 ## 8. Related documents
 
+- **Release notes V7.1 Stable (`7.1.0`):** [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md)
 - [V7 Alpha architecture and implementation limits](V7_ALPHA_ARCHITECTURE.md)
 - [V7 Alpha known limitations](V7_ALPHA_KNOWN_LIMITATIONS.md)
 - [V7.1 Stable product requirements](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
@@ -248,4 +249,4 @@ For AIM specifically, V8 acceptance requires an independently held-out AMDE task
 - [Vietnamese getting-started guide](docs/GETTING_STARTED_VI.md)
 
 ---
-**Status note:** Sections 2 and 3 describe the V7 Alpha architecture baseline. Sections 5.2 through 5.5 describe proposed future work. A roadmap entry is not evidence of implementation or release qualification.
+**Status note:** Sections 2 and 3 describe the V7.1 Stable architecture baseline. Sections 5.2 through 5.5 describe proposed future work. A roadmap entry is not evidence of implementation or release qualification.

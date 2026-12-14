@@ -53,15 +53,17 @@ AMDE organizes three cleanly separated subsystems under `src/amde/` so stable ta
 
 | Package Path | Role | Details Reference |
 |---|---|---|
-| `src/amde/__init__.py` | PEP 562 lazy root exports (`__version__`, `AMDEClassifier`, `AMDE4Engine`, etc.) | [`src/amde/__init__.py`](../src/amde/__init__.py) |
-| `src/amde/wrapper.py` | `AMDEClassifier`, `DynamicStackingEnsemble`, phase budget ledger (`budget_ledger_`) | [`docs/AMDE_5_ARCHITECTURE.md`](AMDE_5_ARCHITECTURE.md) |
+| `src/amde/__init__.py` | PEP 562 lazy root exports (`__version__` `"7.1.0"`, `AMDEClassifier`, `AMDERegressor`, `AMDE4Engine`, etc.) | [`src/amde/__init__.py`](../src/amde/__init__.py) |
+| `src/amde/wrapper.py` | `AMDEClassifier`, `AMDERegressor`, `DynamicStackingEnsemble`, `DynamicStackingRegressor`, phase budget ledger | [`docs/AMDE_5_ARCHITECTURE.md`](AMDE_5_ARCHITECTURE.md) |
 | `src/amde/engine.py` | Multi-objective search orchestrator (`AMDE4Engine`) | [`docs/AMDE_5_ARCHITECTURE.md`](AMDE_5_ARCHITECTURE.md) |
+| `src/amde/runtime/amde2.py` | `AMDE2Manager` & `Guardian` lifecycle, hard-deadline enforcement, fault backoff, failure-atomic shutdown & Job Object cleanup | [`docs/AMDE2_ARCHITECTURE.md`](AMDE2_ARCHITECTURE.md) |
 | `src/amde/hardware/profile.py` | Fast-path `HardwareProfile.detect()` (avoids cold `import torch` during CPU CLI/search) | [`docs/launch/PERFORMANCE_PROFILE.md`](launch/PERFORMANCE_PROFILE.md) |
-| `src/amde/ledger/event_ledger.py` | Async SQLite WAL event logger with cumulative SHA-256 hashing | [`src/amde/ledger/event_ledger.py`](../src/amde/ledger/event_ledger.py) |
+| `src/amde/ledger/event_ledger.py` | Async SQLite WAL event logger with cumulative SHA-256 hashing | [`docs/v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md`](v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md) |
 | `src/amde/evaluation/` | `StandardEvaluationPipeline` + single-use `SealedHoldoutTest` | [`src/amde/evaluation/pipeline.py`](../src/amde/evaluation/pipeline.py) |
-| `src/amde/v6/` | Experimental SE-QDM symbolic discovery, `AlgIR`, `EGraph`, `AdaptiveExecutionPlanner` | [`docs/AMDE_V6_ARCHITECTURE.md`](AMDE_V6_ARCHITECTURE.md) |
+| `src/amde/v6/` | Experimental SE-QDM symbolic discovery, `AlgIR`, `EGraph`, `AdaptiveExecutionPlanner`, portable C99 kernel | [`docs/AMDE_V6_ARCHITECTURE.md`](AMDE_V6_ARCHITECTURE.md) |
+| `src/amde/v7/` & `rust/crates/amde_py/` | V7.1 CUDA-free Rust/PyO3 native bridge (`amde-v7-native`), validation-frozen OOD discovery, ACR dispatch & Python fallback | [`../ARCHITECTURE.md`](../ARCHITECTURE.md) |
 | `src/amde/arena/` | Category-separated AutoML/Discovery/Novelty Championship runner, verifier, leaderboard builder | [`docs/championship/MASTER_RULEBOOK.md`](championship/MASTER_RULEBOOK.md) |
-| `web/` | 100% static Cloudflare Pages PWA (`research_results.json`, `arena_leaderboard.json`, `demo_runs.json`) | [`web/README.md`](../web/README.md) |
+| `web/` | 100% static Cloudflare Pages PWA (`v7_1_confirmatory.json`, `demo_runs.json`, historical `research_results.json` & `arena_display.json`) | [`web/README.md`](../web/README.md) |
 
 ---
 

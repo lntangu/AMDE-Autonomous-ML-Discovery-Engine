@@ -1,4 +1,4 @@
-const CACHE_NAME = "amde-v6-stable-v9";
+const CACHE_NAME = "amde-v7-1-stable-v1";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -15,7 +15,8 @@ const SHELL_ASSETS = [
   "./assets/og-card.png",
   "./data/research_results.json",
   "./data/arena_display.json",
-  "./data/demo_runs.json"
+  "./data/demo_runs.json",
+  "./data/v7_1_confirmatory.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -54,7 +55,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname.endsWith("/index.html") ||
     url.pathname.endsWith("/research_results.json") ||
     url.pathname.endsWith("/arena_display.json") ||
-    url.pathname.endsWith("/demo_runs.json");
+    url.pathname.endsWith("/demo_runs.json") ||
+    url.pathname.endsWith("/v7_1_confirmatory.json");
 
   if (isNetworkFirst) {
     event.respondWith(

@@ -247,11 +247,13 @@ def export_all() -> Path:
     out_path = WEB / "data" / "research_results.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     clean_payload = _sanitize_rfc8259(payload)
-    out_path.write_text(json.dumps(clean_payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    with out_path.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(clean_payload, indent=2, allow_nan=False) + "\n")
     _write_png_icon(WEB / "icons" / "icon-192.png", 192)
     _write_png_icon(WEB / "icons" / "icon-512.png", 512)
     print(f"Exported {out_path} ({out_path.stat().st_size} bytes, sha256={hashlib.sha256(out_path.read_bytes()).hexdigest()[:12]})")
     export_arena_display()
+    export_v7_1_confirmatory()
     return out_path
 
 
@@ -524,7 +526,131 @@ def export_arena_display(
 
     dst.parent.mkdir(parents=True, exist_ok=True)
     clean = _sanitize_rfc8259(display_payload)
-    dst.write_text(json.dumps(clean, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    with dst.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(clean, indent=2, allow_nan=False) + "\n")
+    digest = hashlib.sha256(dst.read_bytes()).hexdigest()[:12]
+    print(f"Exported {dst} ({dst.stat().st_size} bytes, sha256={digest})")
+    return dst
+
+
+def export_v7_1_confirmatory(
+    source_path: Path | None = None,
+    out_path: Path | None = None,
+) -> Path:
+    """Export compact browser-safe V7.1 confirmatory OOD JSON with exact provenance."""
+    src = source_path or (ROOT / "reports" / "v7" / "omega_confirmatory_v2_frozen_lr.json")
+    dst = out_path or (WEB / "data" / "v7_1_confirmatory.json")
+    raw_bytes = src.read_bytes()
+    canonical_bytes = raw_bytes.replace(b"\r\n", b"\n")
+    data = json.loads(raw_bytes.decode("utf-8"))
+
+    hb_rows = []
+    for name, b in (data.get("human_baselines") or {}).items():
+        hb_rows.append(
+            {
+                "name": name,
+                "frozen_lr": float(b["frozen_lr"]),
+                "val_best_lr": float(b["val_best_lr"]),
+                "confirmatory_best_lr": float(b["confirmatory_best_lr"]),
+                "discovery_fitness": round(float(b["discovery_fitness"]), 6),
+                "validation_fitness": round(float(b["validation_fitness"]), 6),
+                "confirmatory_ood_fitness": round(float(b["confirmatory_ood_fitness"]), 6),
+                "nodes": int(b["nodes"]),
+            }
+        )
+    hb_rows.sort(key=lambda row: row["confirmatory_ood_fitness"], reverse=True)
+
+    proto_a = data.get("protocol_a_eval_budget") or {}
+    paired_ood = ((proto_a.get("paired_stats_v7_omega_vs_baselines") or {}).get(
+        "V7_Omega_vs_baselines_confirmatory_ood_fitness"
+    ) or {})
+    a_methods = []
+    for m_name, m_val in (proto_a.get("summary") or {}).items():
+        p_row = paired_ood.get(m_name)
+        a_methods.append(
+            {
+                "method": m_name,
+                "mean_evals": float(m_val["mean_evals"]),
+                "mean_elapsed_s": round(float(m_val["mean_elapsed_s"]), 4),
+                "mean_evals_per_sec": round(float(m_val["mean_evals_per_sec"]), 3),
+                "mean_discovery": round(float(m_val["mean_discovery"]), 6),
+                "mean_validation": round(float(m_val["mean_validation"]), 6),
+                "mean_confirmatory_ood": round(float(m_val["mean_confirmatory_ood"]), 6),
+                "std_confirmatory_ood": round(float(m_val["std_confirmatory_ood"]), 6),
+                "median_confirmatory_ood": round(float(m_val["median_confirmatory_ood"]), 6),
+                "mean_selected_nodes": round(float(m_val["mean_selected_nodes"]), 2),
+                "paired_vs_v7_omega_ood": (
+                    {
+                        "mean_diff": round(float(p_row["mean_diff"]), 6),
+                        "ci95_diff": [round(float(p_row["ci95_diff"][0]), 6), round(float(p_row["ci95_diff"][1]), 6)],
+                        "p_holm": round(float(p_row["p_holm"]), 6),
+                        "wins": int(p_row["wins"]),
+                        "losses": int(p_row["losses"]),
+                        "ties": int(p_row["ties"]),
+                        "verdict": str(p_row["verdict"]),
+                    }
+                    if p_row
+                    else None
+                ),
+            }
+        )
+    a_methods.sort(key=lambda row: row["mean_confirmatory_ood"], reverse=True)
+
+    proto_b = data.get("protocol_b_compute_budget") or {}
+    b_methods = []
+    for m_name, m_val in (proto_b.get("summary") or {}).items():
+        b_methods.append(
+            {
+                "method": m_name,
+                "mean_evals": round(float(m_val["mean_evals"]), 2),
+                "mean_elapsed_s": round(float(m_val["mean_elapsed_s"]), 4),
+                "mean_evals_per_sec": round(float(m_val["mean_evals_per_sec"]), 3),
+                "mean_discovery": round(float(m_val["mean_discovery"]), 6),
+                "mean_validation": round(float(m_val["mean_validation"]), 6),
+                "mean_confirmatory_ood": round(float(m_val["mean_confirmatory_ood"]), 6),
+                "std_confirmatory_ood": round(float(m_val["std_confirmatory_ood"]), 6),
+            }
+        )
+    b_methods.sort(key=lambda row: row["mean_confirmatory_ood"], reverse=True)
+
+    payload = {
+        "schema": "amde-v7-1-confirmatory-display-v1",
+        "version": "7.1.0",
+        "ood_lr_protocol": data.get("ood_lr_protocol"),
+        "supersedes": data.get("supersedes"),
+        "supersession_note": data.get("supersession_note"),
+        "timestamp_utc": data.get("timestamp_utc"),
+        "platform": data.get("platform"),
+        "python": data.get("python"),
+        "native_rust_available": bool(data.get("native_rust_available")),
+        "cuda_used": bool(data.get("cuda_used")),
+        "confirmatory_suite_sha256": data.get("confirmatory_suite_sha256"),
+        "confirmatory_task_ids": list(data.get("confirmatory_task_ids") or []),
+        "guard_opened_once": bool(data.get("guard_opened_once")),
+        "omega_config_note": data.get("omega_config_note"),
+        "source_provenance": {
+            "source_artifact": "reports/v7/omega_confirmatory_v2_frozen_lr.json",
+            "source_sha256": hashlib.sha256(canonical_bytes).hexdigest(),
+            "source_bytes": len(canonical_bytes),
+        },
+        "human_baselines": hb_rows,
+        "protocol_a_eval_budget": {
+            "eval_budget": int(proto_a.get("eval_budget") or 0),
+            "validation_top_k": int(proto_a.get("validation_top_k") or 0),
+            "seeds": list(proto_a.get("seeds") or []),
+            "methods": a_methods,
+        },
+        "protocol_b_compute_budget": {
+            "time_budget_s": float(proto_b.get("time_budget_s") or 0.0),
+            "seeds": list(proto_b.get("seeds") or []),
+            "methods": b_methods,
+        },
+    }
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    clean = _sanitize_rfc8259(payload)
+    with dst.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(clean, indent=2, allow_nan=False) + "\n")
     digest = hashlib.sha256(dst.read_bytes()).hexdigest()[:12]
     print(f"Exported {dst} ({dst.stat().st_size} bytes, sha256={digest})")
     return dst

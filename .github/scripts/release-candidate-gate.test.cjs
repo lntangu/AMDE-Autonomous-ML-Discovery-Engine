@@ -90,3 +90,27 @@ test("rejects missing exact-SHA native ACR push CI", () => {
 test("rejects a merge commit that is not reachable from the release branch", () => {
   assert.throws(() => validateCandidate(tagEvidence({ releaseBranchReachable: false })), /not verified reachable/);
 });
+
+test("accepts release/amde-v7-1-publication-polish branch-gate and tag-gate", () => {
+  const polish = "release/amde-v7-1-publication-polish";
+  const branchRes = validateCandidate({
+    eventName: "push",
+    ref: `refs/heads/${polish}`,
+    sha: candidateSha,
+    featureBranchTip: candidateSha,
+    workflowRuns: passingRuns(candidateSha, polish),
+  });
+  assert.equal(branchRes.kind, "feature-branch");
+  const tagRes = validateCandidate(tagEvidence({
+    pullRequest: { ...tagEvidence().pullRequest, number: 26, headRef: polish },
+    featureWorkflowRuns: passingRuns(candidateSha, polish),
+  }));
+  assert.equal(tagRes.kind, "release-tag");
+  assert.equal(tagRes.candidateSha, candidateSha);
+});
+
+test("rejects an unapproved source branch PR on release tag", () => {
+  assert.throws(() => validateCandidate(tagEvidence({
+    pullRequest: { ...tagEvidence().pullRequest, headRef: "feature/random-branch" },
+  })), /does not match the approved release branches/);
+});

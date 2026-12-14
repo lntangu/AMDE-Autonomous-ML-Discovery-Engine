@@ -1,8 +1,10 @@
 # AMDE V7.1 Stable (`7.1.0`) Release Notes
 
-**Release Version:** `7.1.0`  
-**Release Type:** Production/Stable Stabilization Release  
-**Baseline:** AMDE V7 Alpha (`7.0.0a1`) / V6 Stable (`6.0.0`, preserved immutable)  
+**Release Version:** `7.1.0`
+**Release Type:** Production/Stable Stabilization Release
+**Baseline:** AMDE V7 Alpha (`7.0.0a1`) / V6 Stable (`6.0.0`, preserved immutable)
+**Official Portal:** <https://amde-autonomous-ml-discovery-engine.pages.dev/>
+**PyPI:** <https://pypi.org/project/amde-automl/7.1.0/> · <https://pypi.org/project/amde-v7-native/7.1.0/>
 **Maintainer:** LNTA (<dutubelnta@gmail.com>)
 
 AMDE V7.1 (`7.1.0`) is a stabilization, reliability, scientific-methodology, and packaging release that hardens the V7 Alpha baseline into an installable, reproducible, SLA-compliant Stable distribution without introducing speculative future-version (`V7.5`/`V8`/`V9`) features.
@@ -68,7 +70,7 @@ from amde import AMDEClassifier
 X, y = load_breast_cancer(return_X_y=True)
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
 
-clf = AMDEClassifier(time_budget_s=15, random_state=42)
+clf = AMDEClassifier(time_budget=15, random_state=42)
 clf.fit(X_train, y_train)
 preds = clf.predict(X_test)
 ```

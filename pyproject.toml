@@ -73,9 +73,9 @@ all = ["openml>=0.14.0", "pyarrow>=14.0", "optuna>=3.6.0", "flaml>=2.1.0", "xgbo
 dev = ["pytest>=7", "psutil>=5.9", "ruff>=0.5", "coverage>=7", "build>=1.0", "nbformat>=5.9", "tomli>=2; python_version < '3.11'"]
 
 [project.urls]
-Homepage = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
-Documentation = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine#readme"
-Repository = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git"
+Homepage = "https://amde-autonomous-ml-discovery-engine.pages.dev/"
+Documentation = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/docs/GETTING_STARTED.md"
+Repository = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
 Issues = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues"
 
 [project.scripts]
