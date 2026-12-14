@@ -1,0 +1,332 @@
+{
+  "schema_version": "gc2_container_image_manifest_v1",
+  "protocol_version": "2.0.0",
+  "qualification_status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE",
+  "runtime_isolation_tier": "UNQUALIFIED_NO_LINUX_DOCKER_ENGINE",
+  "docker_daemon_available": false,
+  "docker_probe_detail": "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.",
+  "gvisor_runsc_available": false,
+  "host_measurements": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "cpu_model": "Intel Core i7-8850H (6 cores / 12 logical threads measured)",
+    "windows_ram_gib": 31.78,
+    "wsl2_ubuntu_vcpus": 6,
+    "wsl2_ubuntu_ram_gib": 11.0,
+    "wsl2_disk_free_gib": 896.0
+  },
+  "trust_boundary_statement": "Hardened non-root Linux containers (--network=none, --read-only, --cap-drop=ALL, --security-opt=no-new-privileges, --pids-limit=256) satisfy Tier-1 vetted open-source entrant isolation. Arbitrary untrusted third-party contributor code requires gVisor (runsc) or Firecracker/Kata microVM isolation and must not be executed under ordinary Docker or host CI.",
+  "default_runtime_flags": [
+    "--network=none",
+    "--read-only",
+    "--tmpfs",
+    "/tmp:rw,noexec,nosuid,size=1g",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--pids-limit=256",
+    "--cpus=2",
+    "--memory=4g",
+    "--user",
+    "10001:10001"
+  ],
+  "static_validation_passed": true,
+  "images": [
+    {
+      "entrant_id": "autogluon_tabular",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.autogluon_tabular",
+      "dockerfile_sha256": "83fb8075d607d05a423144a6902dc064d10a53990fd4aaf31990924dab4b41b8",
+      "python_base": "3.11-slim-bookworm",
+      "verified_pins": [
+        "autogluon.tabular==1.6.3",
+        "torch==2.6.0+cpu",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "Pure offline OSS presets; TabPFN-3 excluded from Main Track parity.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-autogluon_tabular:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "flaml_automl",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.flaml_automl",
+      "dockerfile_sha256": "5422b64097707c92c825597a0f9a1bcf40488cecbc4111e349887f311f8b6e96",
+      "python_base": "3.12-slim-bookworm",
+      "verified_pins": [
+        "flaml[automl]==2.8.0",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "Pure CPU offline execution verified.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-flaml_automl:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "h2o_automl_oss",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.h2o_automl_oss",
+      "dockerfile_sha256": "2c37de8c01837c5509b1497717995de2d1f389a5b3a8e50f5ca6e2240e202481",
+      "python_base": "3.11-slim-bookworm",
+      "verified_pins": [
+        "h2o==3.46.0.12",
+        "openjdk-17-jre-headless",
+        "libgomp1"
+      ],
+      "requires_jvm": true,
+      "offline_notes": "Strictly pinned to classic Apache-2.0 OSS release (<3.48).",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-h2o_automl_oss:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "lightautoml",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.lightautoml",
+      "dockerfile_sha256": "47e6a82fc20b9b0ca5f53ed51984f215faa8e47da48942683b44d820dccb7632",
+      "python_base": "3.11-slim-bookworm",
+      "verified_pins": [
+        "lightautoml==0.4.2",
+        "torch==2.6.0+cpu",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "CPU-only execution (`gpu_ids=None`).",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-lightautoml:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "mljar_supervised",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.mljar_supervised",
+      "dockerfile_sha256": "205e562410af536494116a384f9b7d9884fc398e9264addb57f431aed2f75542",
+      "python_base": "3.12-slim-bookworm",
+      "verified_pins": [
+        "mljar-supervised==1.4.1",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "Outputs strictly isolated under /tmp.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-mljar_supervised:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "fedot_automl",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.fedot_automl",
+      "dockerfile_sha256": "ca12c7a97a5efa09efb25686bc75b8bc50dbb2d7c26b3da07cf19aba42deb3d3",
+      "python_base": "3.11-slim-bookworm",
+      "verified_pins": [
+        "fedot==0.7.5",
+        "pandas>=2.0,<3.0",
+        "setuptools>=68,<82",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "Pandas <3.0 avoids DataFrame.applymap removal; setuptools <82 preserves pkg_resources.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-fedot_automl:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "tpot2_automl",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.tpot2_automl",
+      "dockerfile_sha256": "f44c3124553f658ca718038c37ac1d401b8a1c6b9297baf620904d552b2fca93",
+      "python_base": "3.12-slim-bookworm",
+      "verified_pins": [
+        "tpot==1.1.0",
+        "scikit-learn>=1.5,<1.7",
+        "setuptools>=68,<82",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "Scikit-learn <1.7 preserves PassiveAggressiveClassifier; setuptools <82 preserves stopit.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-tpot2_automl:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "pycaret_core",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.pycaret_core",
+      "dockerfile_sha256": "53bccef9c1c9000bb8606db0f44c6412e86ac7e0dfdf258ad10d7602056ab55c",
+      "python_base": "3.12-slim-bookworm",
+      "verified_pins": [
+        "pycaret-core==3.5.0",
+        "six>=1.16",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "six>=1.16 required by transitive mljar-scikit-plot import.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-pycaret_core:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "bluecast_automl",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.bluecast_automl",
+      "dockerfile_sha256": "af38b6a9dc30e3a86a458f445cd34eb94cbe7dad17aa22bda50c1d10b8725466",
+      "python_base": "3.12-slim-bookworm",
+      "verified_pins": [
+        "bluecast==1.6.4",
+        "MPLBACKEND=Agg",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "Headless Agg matplotlib backend + .fit() entrypoint avoids GUI epoll deadlock.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-bluecast_automl:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "amde_v7_1_automl",
+      "track": "main_complete_automl",
+      "dockerfile": "docker/gc2/Dockerfile.amde_v7_1_automl",
+      "dockerfile_sha256": "4bdf613fe4cd562c563f35ccb35425318321ec1743e8c2f0e6de5bae0c4ca99d",
+      "python_base": "3.12-slim-bookworm",
+      "verified_pins": [
+        "amde-automl==7.1.0",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "Subject to identical container resource caps, mounts, and quotas as external entrants.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-amde_v7_1_automl:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    },
+    {
+      "entrant_id": "tabicl_v2",
+      "track": "track_b_tabular_foundation_models",
+      "dockerfile": "docker/gc2/Dockerfile.tabicl_v2",
+      "dockerfile_sha256": "81df399c6921b94be9604551a66000485a65a1795a54c9c24410e0ef430fe84e",
+      "python_base": "3.11-slim-bookworm",
+      "verified_pins": [
+        "tabicl==2.2.1",
+        "torch==2.6.0+cpu",
+        "pandas>=2.0,<3.1",
+        "HF_HUB_OFFLINE=1",
+        "libgomp1"
+      ],
+      "requires_jvm": false,
+      "offline_notes": "Track B only. Requires pre-staged Hugging Face checkpoint bundle under offline mode.",
+      "non_root_uid_gid": "10001:10001",
+      "static_security_ok": true,
+      "static_security_issues": [],
+      "image_tag": "amde/gc2-tabicl_v2:2.0.0",
+      "image_digest": null,
+      "sbom_packages": [],
+      "container_smoke_passed": false,
+      "isolation_checks": {
+        "network_none": false,
+        "read_only_root": false,
+        "no_host_secrets": false
+      },
+      "status": "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
+    }
+  ]
+}

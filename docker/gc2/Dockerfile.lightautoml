@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    OMP_NUM_THREADS=2 \
+    OPENBLAS_NUM_THREADS=2 \
+    MKL_NUM_THREADS=2 \
+    PYTHONPATH=/opt/amde/src
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+    torch==2.6.0 \
+    && pip install --no-cache-dir \
+    "lightautoml==0.4.2" \
+    "scikit-learn>=1.5,<1.9" \
+    "pandas>=2.0,<3.0" \
+    "psutil>=5.9" \
+    "threadpoolctl>=3.1"
+
+RUN groupadd --gid 10001 gc2worker \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin gc2worker
+
+WORKDIR /work
+USER 10001:10001
+
+ENTRYPOINT ["python", "/opt/amde/scripts/gc2_qualify_adapters.py", "--entrant", "lightautoml"]

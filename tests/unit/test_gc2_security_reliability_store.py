@@ -180,6 +180,40 @@ class GC2SecurityReliabilityStoreTests(unittest.TestCase):
             self.assertTrue(chain["valid"])
             self.assertEqual(chain["checked_events"], 24)
 
+    def test_container_dockerfiles_and_image_manifest_security(self) -> None:
+        import hashlib
+        import json
+
+        repo_root = Path(__file__).resolve().parents[2]
+        docker_dir = repo_root / "docker" / "gc2"
+        manifest_path = docker_dir / "image_manifest.json"
+        self.assertTrue(manifest_path.exists(), msg="Missing docker/gc2/image_manifest.json")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertTrue(manifest.get("static_validation_passed"))
+        images = manifest.get("images", [])
+        self.assertEqual(len(images), 11)
+
+        registry = json.loads(
+            (repo_root / "docs" / "championship" / "global-v2" / "competitor_registry_draft.json").read_text(encoding="utf-8")
+        )
+        pinned_by_id = {e["entrant_id"]: e["pinned_version"] for e in registry.get("entrants", [])}
+
+        for item in images:
+            eid = item["entrant_id"]
+            df_path = repo_root / item["dockerfile"]
+            self.assertTrue(df_path.exists(), msg=f"Missing {item['dockerfile']}")
+            df_bytes = df_path.read_bytes()
+            self.assertEqual(hashlib.sha256(df_bytes).hexdigest(), item["dockerfile_sha256"])
+            text = df_bytes.decode("utf-8")
+            self.assertIn("USER 10001:10001", text)
+            self.assertRegex(text, r"FROM python:3\.(11|12)-slim-bookworm")
+            for forbidden in ("GITHUB_TOKEN", "PYPI_TOKEN", "CLOUDFLARE_", "AWS_SECRET", "BEGIN PRIVATE KEY"):
+                self.assertNotIn(forbidden, text)
+            if eid in pinned_by_id:
+                self.assertIn(pinned_by_id[eid], text, msg=f"{eid} version pin mismatch in {df_path.name}")
+            if item.get("container_smoke_passed"):
+                self.assertIsNotNone(item.get("image_digest"), msg=f"{eid} cannot claim smoke pass without digest")
+
 
 if __name__ == "__main__":
     unittest.main()
