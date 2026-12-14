@@ -11,7 +11,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-import jsonschema
 import yaml
 
 from ..artifacts.hashing import canonical_json_sha256, safe_json_dumps, safe_json_loads
@@ -742,7 +741,12 @@ def seed_demo_vertical_slice(
     reg_data = json.loads(registry_path.read_text(encoding="utf-8"))
     camp_data = yaml.safe_load(campaign_yaml_path.read_text(encoding="utf-8"))
     ev_schema = json.loads(event_schema_path.read_text(encoding="utf-8")) if event_schema_path else None
-    ev_validator = jsonschema.Draft202012Validator(ev_schema) if ev_schema else None
+    if ev_schema is not None:
+        import jsonschema
+
+        ev_validator = jsonschema.Draft202012Validator(ev_schema)
+    else:
+        ev_validator = None
 
     campaign_id = "demo_gc2_vertical_slice_001"
     t0 = datetime(2026, 12, 14, 10, 0, 0, tzinfo=timezone.utc)

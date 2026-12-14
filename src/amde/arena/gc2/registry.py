@@ -7,7 +7,6 @@ import sys
 import time
 from typing import Any, Mapping
 
-import jsonschema
 import numpy as np
 
 from ..adapters.automl.base import AutoMLFitResult
@@ -20,6 +19,8 @@ DISQUALIFYING_LICENSES = frozenset({"proprietary", "proprietary-eula", "unknown"
 
 def validate_competitor_registry(registry_data: Mapping[str, Any], schema_data: Mapping[str, Any]) -> dict[str, Any]:
     """Validate competitor registry against Draft 2020-12 JSON Schema and uniqueness invariants."""
+    import jsonschema
+
     validator = jsonschema.Draft202012Validator(dict(schema_data))
     schema_errors = [err.message for err in sorted(validator.iter_errors(dict(registry_data)), key=lambda e: list(e.path))]
     if schema_errors:

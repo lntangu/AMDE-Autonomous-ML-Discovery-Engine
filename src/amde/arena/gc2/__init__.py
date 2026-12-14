@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from .adaptive import AdaptiveBenchmarkController, ScheduledJob
-from .api import create_observatory_app
 from .budget import (
     BudgetExceededError,
     BudgetValidationError,
@@ -62,3 +61,16 @@ __all__ = [
     "validate_protocol_spec",
     "validate_state_transition",
 ]
+
+
+def __getattr__(name: str) -> object:
+    """Lazily import optional web-server bindings so core GC2 stays lightweight."""
+    if name == "create_observatory_app":
+        try:
+            from .api import create_observatory_app
+        except ImportError as exc:
+            raise ImportError(
+                "Observatory API requires optional dependencies: pip install 'amde-automl[observatory]'"
+            ) from exc
+        return create_observatory_app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

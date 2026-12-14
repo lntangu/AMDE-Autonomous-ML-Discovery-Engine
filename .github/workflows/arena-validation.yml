@@ -7,7 +7,12 @@ on:
       - "benchmarks/arena/**"
       - "submissions/**"
       - "tests/unit/test_arena_*.py"
+      - "tests/unit/test_gc2_*.py"
       - "tests/integration/test_arena_championships.py"
+      - "tests/integration/test_gc2_*.py"
+      - "docs/championship/global-v2/**"
+      - "web/observatory/**"
+      - "docker/gc2/**"
       - ".github/workflows/arena-validation.yml"
   push:
     branches:
@@ -57,4 +62,28 @@ jobs:
             tests/unit/test_arena_statistics_scoring.py \
             tests/unit/test_arena_novelty.py \
             tests/unit/test_arena_cli_and_artifacts.py \
-            tests/unit/test_arena_adversarial.py -v
+            tests/unit/test_arena_adversarial.py \
+            tests/unit/test_gc2_protocol_budget_registry.py \
+            tests/unit/test_gc2_statistics_and_adaptive.py \
+            tests/unit/test_gc2_security_reliability_store.py -v
+
+  gc2-observatory-integration:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify optional-dependency isolation before installing observatory extra
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,arena]"
+          python -c "import amde.arena.gc2 as gc2; from amde.arena.gc2 import protocol, budget, statistics, store, adaptive, cli; print('GC2 core imports OK without FastAPI')"
+      - name: Install optional observatory dependencies and run GC2 integration tests + CLI validators
+        run: |
+          python -m pip install -e ".[dev,arena,observatory]"
+          python -m pytest tests/unit/test_gc2_*.py tests/integration/test_gc2_observatory_vertical_slice.py -ra
+          python -m amde.arena.gc2.cli validate-protocol --file docs/championship/global-v2/protocol_version_draft.json
+          python -m amde.arena.gc2.cli validate-registry --file docs/championship/global-v2/competitor_registry_draft.json --schema docs/championship/global-v2/competitor_registry.schema.json
+          python -m amde.arena.gc2.cli validate-budget --file docs/championship/global-v2/benchmark_campaign_1367.yaml

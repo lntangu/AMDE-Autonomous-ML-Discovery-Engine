@@ -7,9 +7,14 @@ import re
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, StreamingResponse
-from fastapi.staticfiles import StaticFiles
+try:
+    from fastapi import FastAPI, HTTPException, Query, Request
+    from fastapi.responses import JSONResponse, StreamingResponse
+    from fastapi.staticfiles import StaticFiles
+except ImportError as exc:
+    raise ImportError(
+        "Observatory API requires optional dependencies: pip install 'amde-automl[observatory]'"
+    ) from exc
 
 from ..artifacts.hashing import safe_json_dumps, sanitize_rfc8259
 from .protocol import GC2_PROTOCOL_VERSION
