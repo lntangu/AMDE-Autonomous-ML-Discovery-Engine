@@ -6,7 +6,7 @@
 **Recorded score:** **70.9/100 (7.09/10)** under the project’s internal OMEGA v3.0 scorecard  
 **Disposition:** V7.1.0 requires stabilization. These results do not establish general superiority over the selected baselines.
 
-> **Scope and limitations.** This is an internal project benchmark, not third-party certification, peer review, or external reproduction. The score is specific to the OMEGA v3.0 rubric, not an industry ranking. We publish positive and negative results. The OMEGA execution harness (`amde_omega_engine.py`) and all source datasets/split hashes were not included in the supplied publication bundle; therefore the exact score formula, every harness metric choice, and full end-to-end reproduction cannot be independently verified from this repository page alone.
+> **Scope and limitations.** This is an internal project benchmark, not third-party certification, peer review, or an independent reproduction. The 70.9/100 result is the output of the project's OMEGA v3.0 scorecard, not an industry ranking. The original Kaggle runner was supplied for a post-run source audit, which confirmed the score formulas, prediction metrics, baseline configurations, and timeout logic described below. However, the text export available for review contains quote/newline corruption and does not parse as supplied; we cannot establish that it is byte-identical to the executable Kaggle file. We therefore do **not** publish that export as runnable benchmark source. The repository contains the 75-row result matrix and a supplemental API inspector, but not the verified executable runner, complete telemetry bundle, a frozen dependency lock, or per-dataset/split hashes. Treat this as a transparent internal benchmark report with a reproducibility gap, not a fully self-contained reproduction package.
 
 ## Executive result
 
@@ -34,10 +34,21 @@ A `PASS` is an execution/harness status. It does **not** mean predictive quality
 | GPU | 2 × NVIDIA Tesla T4, 15,360 MB VRAM each |
 | NVIDIA driver | 580.178.04 |
 | AMDE | `amde-automl==7.1.0` |
-| Baselines available | HistGradientBoosting (HGB), LightGBM, XGBoost, CatBoost |
+| Fixed-configuration reference models | HistGradientBoosting, LightGBM, XGBoost, CatBoost (when installed and successfully run) |
 | Main nominal budget | 45 seconds per run |
 
 Stable source reference: tag `v7.1.0`, source commit `6289f3021ad5c7666b2d2522c030b33641661139`. This report does not modify that tag or source code.
+
+The comparators are **fixed-configuration reference models**, not four independently tuned end-to-end AutoML systems and not a representation of the best achievable performance of those libraries:
+
+| Comparator | Configuration used by the runner |
+|---|---|
+| HistGradientBoosting | `max_iter=150` |
+| LightGBM | `n_estimators=200`, `n_jobs=-1` |
+| XGBoost | `n_estimators=200`, `tree_method="hist"`, `n_jobs=-1` |
+| CatBoost | `iterations=250`; skipped when the preprocessed feature count exceeds 600 |
+
+LightGBM, XGBoost, and CatBoost fit exceptions are caught and silently ignored by the runner. Consequently, a missing comparator score can mean that the comparator was unavailable, ineligible, or failed; the published matrix does not always expose the reason. The reported “best baseline” is the maximum among comparator scores that were actually recorded for that run. These results should not be described as a head-to-head win against four tuned SOTA AutoML products.
 
 ## 2. Benchmark composition
 
@@ -63,9 +74,28 @@ Three concurrent-worker contention tests and a separate Production Engineering A
 | Production engineering | 15.0 | 15 |
 | **Total** | **70.9** | **100** |
 
-The original conversion formula for category scores was not included in the supplied artifacts. We preserve the recorded `0/20` predictive-quality score rather than reverse-engineering or changing it after seeing individual wins.
+### 3.1. Exact scorecard calculation confirmed from the runner
+
+The following formulas are implemented by `compute_omega_scorecard()`. They explain the recorded 70.9/100; they are disclosed so readers can assess the rubric rather than treating the total as an external quality rating.
+
+| Pillar | Implemented calculation | Interpretation / caveat |
+|---|---|---|
+| API features (10) | 4 base points + 2 points for each of 3 feature groups containing at least one `OK` result; capped at 10 | Measures the presence of selected feature evidence, not feature depth or correctness across all cases. |
+| Predictive quality (20) | On `HW_MATRIX` rows with harness status `PASS` and a recorded delta: `win_rate = fraction(delta >= -0.008)`; `avg_delta = mean(delta)`; score = `clip(16 × win_rate + clip(80 × avg_delta, -4, 4), 0, 20)` | The recorded result is 0/20. The lower clip can produce zero despite individual wins or ties; this is not evidence that AMDE won no workload. |
+| Hardware & parallel (20) | 9 × hardware-matrix PASS share; if a GPU is detected, up to 6 more points for GPU-related PASS rows with utilization >= 5% **or** VRAM delta >= 50 MB (otherwise +3 on a no-GPU machine); plus 5 × parallel-pair PASS share | This telemetry proxy can award GPU points from VRAM allocation alone. It does not prove GPU model-training kernels ran. |
+| Dirty-data robustness (20) | 20 × qualifying dirty-case share. Most `PASS` rows count; constant-target `PASS`/`GRACEFUL_REJECT` count; leakage-trap `PASS` counts only when auxiliary balanced accuracy is in [0.38, 0.62]. | This measures the runner's status rule, not predictive quality for every trap. In particular, the constant-target branch sets status `PASS` and score 1.0 after calling `predict()` without comparing predictions against the constant target. |
+| Scaling & budget (15) | 9 × scaling PASS share + `max(0, 4 - 1.2 × timeout_count - 0.3 × overrun_count)` + seed points | An “overrun” is only counted when AMDE training time exceeds 1.6 × budget (72 s at a 45 s budget), not when it merely exceeds 45 s. Seed points are 2 at population SD <= 0.015, 1 at <= 0.04, otherwise 0 (with a separate fallback for available seed scores). |
+| Production (15) | Up to 2.5 serialization; 1.5 bit-exact round trip; 2.5 p95 latency; 2.5 thread safety + bit-exact; 3 deterministic repeat; 3 RSS slope | VRAM slope and native serialization are not score components in this formula. |
+
+For this run, the published pillar values were API 8.0, quality 0.0, hardware/parallel 20.0, dirty 20.0, scaling/budget 7.9, and production 15.0. In particular, the hardware 20/20 is the rubric's telemetry-and-contention result, not proof of GPU acceleration. The scaling 7.9 is consistent with 15/18 scaling PASS (7.5 points), three timeouts (0.4 remaining budget points), no counted >72 s AMDE overrun, and zero seed-stability points for the B5 population SD of 0.04458.
+
+The 0/20 predictive-quality score must be read alongside the individual wins and losses in this report. It is a clipped aggregate under this particular formula, not a universal statement about AMDE's predictive ability.
 
 ## 4. Where AMDE passed or performed well
+
+### 4.0. Prediction metrics used
+
+The runner's primary classification score is **Macro-F1** with `zero_division=0`; balanced accuracy is recorded as the auxiliary metric. For regression, the primary score is **R²** and the auxiliary metric is **RMSE**. These metrics are applied to the held-out predictions produced by the benchmark worker. The constant-target case is a special exception: its worker assigns score 1.0 directly rather than calculating Macro-F1/R² from the predictions.
 
 ### 4.1. Dirty-data execution robustness
 
@@ -166,13 +196,13 @@ The pipeline completed, but the numerical result is unacceptable. The specific r
 
 ### 5.4. Ultra-wide timeout and budget overruns
 
-`S6_UltraWide_10k_x_2000` timed out in all three tested modes after approximately 171.06–171.13 seconds, against a nominal budget of 45 seconds. No final score was produced. The evidence establishes the timeout, not its precise algorithmic cause.
+`S6_UltraWide_10k_x_2000` timed out in all three tested modes after approximately 171.06–171.13 seconds. The runner sets its **outer worker watchdog** to `max(budget × 2.8 + 45, 115)`, which is 171 seconds for a 45-second budget. Within each worker, the HGB and any eligible LightGBM/XGBoost/CatBoost baselines run **before** AMDE. The watchdog therefore covers the entire worker, not only AMDE. Because the timeout kills the subprocess before its result JSON is written, the available evidence cannot establish whether a given S6 timeout occurred during a baseline or AMDE. `wall_s` is total worker wall time; `amde_train_s` is recorded only around the AMDE fit after the baseline phase. The defensible finding is an outer-worker timeout and missing score, not a confirmed AMDE-only 171-second fit.
 
 Twenty of the 75 main runs recorded AMDE training time above 45 seconds. Notable examples include Digits (46.86–47.55 s), B3 multiclass (45.01–63.04 s), S4 (51.18–53.33 s), and S5 (57.62–58.26 s).
 
 ### 5.5. GPU execution is not demonstrated
 
-GPU peak telemetry across the 75 main runs was 0–4%, with an approximate per-run mean of 2.11%. VRAM delta was commonly about 105 MB in GPU-related modes. This telemetry does not prove meaningful GPU kernel execution; it also does not, by itself, prove absolutely no GPU work occurred. Profiler/kernel traces and verified device routing are required before claiming GPU acceleration.
+GPU peak telemetry across the 75 main runs was 0–4%, with an approximate per-run mean of 2.11%. VRAM delta was commonly about 105 MB in GPU-related modes. The scorecard's GPU test awards its telemetry points when utilization is at least 5% **or** VRAM delta is at least 50 MB; therefore VRAM allocation alone can satisfy the rubric despite low utilization. The reported 20/20 hardware score is not proof that AMDE's estimator trained on GPU. No profiler/kernel trace demonstrating AMDE training kernels or verified estimator-to-device routing is included. It also would be too strong to conclude from this telemetry alone that absolutely no GPU work occurred.
 
 ### 5.6. Seed sensitivity
 
@@ -201,7 +231,7 @@ Mean 0.7341; population standard deviation 0.04458; range 0.1221. This is one da
 | B7 Mixed Enterprise | 0.7796 | 0.7800 | 0.7796 | 0.7794 | 0.9192 |
 | B8 Temporal Drift | 0.4218 | 0.4092 | 0.5084 | 0.5169 | 0.4573 |
 
-The reported classification score metric is not relabelled as Macro-F1 because the OMEGA harness source was not supplied and the exact per-task metric selection cannot be verified from the raw bundle. Preserve the original score values as reported.
+Classification scores in this matrix are Macro-F1; balanced accuracy is the auxiliary metric. Regression scores are R²; RMSE is auxiliary. Preserve the special constant-target handling described above when interpreting D13.
 
 ## 7. Scaling ladder
 
@@ -233,12 +263,13 @@ Three parallel tests completed: CPU + GPU0 (50.99 s), HYBRID + CPU (50.72 s), an
 
 ## 10. Method limitations and interpretation
 
-1. The OMEGA execution harness `amde_omega_engine.py` was not included in the supplied publication artifacts. The exact scoring formula, detailed `PASS` semantics and every per-phase metric selection cannot be independently audited from this publication alone.
-2. The original artifacts report `score`, `best_base_score` and `amde_score`. API forensics shows the AMDEClassifier default metric signature as `balanced_accuracy`, but does not establish the metric selected by the benchmark harness for every test. Classification numbers are therefore labelled as scores; do not silently relabel every one as Macro-F1.
-3. The OMEGA scorecard's 0/20 predictive-quality category is preserved as recorded. Its complete conversion formula was not supplied and is not reconstructed here.
-4. This is not third-party certification or external reproduction. The supplied bundle does not include all source datasets, split hashes and the execution harness.
-5. `PASS` means the harness completed according to its status rules; it does not imply quality, budget compliance, no fallback or GPU acceleration.
-6. Root causes for multiclass collapse, D06 and S6 remain open until source-level reproduction identifies them.
+1. **Runner provenance gap.** The post-run text export supplied for review contains quote/newline corruption and does not parse as pasted. It is not published as a runnable script, and its identity with the exact Kaggle executable has not been established. The verified original `amde_omega_engine.py` is still needed for source-level reproduction.
+2. **Incomplete reproduction bundle.** This repository contains the 75-row CSV and report, but not the complete `telemetry_full.json`, `api_forensics.json`, original runner, frozen dependency lock, or per-dataset/split hashes. A reader cannot reproduce every recorded run from this repository alone.
+3. **Comparator limitations.** HGB/LightGBM/XGBoost/CatBoost were run with fixed iteration/estimator counts, not optimized budgets or exhaustive tuning. LightGBM/XGBoost/CatBoost exceptions are silently swallowed; missing comparator scores may therefore have no recorded explanation. These are reference baselines, not proof of performance relative to SOTA AutoML systems.
+4. **Metric and status semantics.** Classification uses Macro-F1 (balanced accuracy auxiliary); regression uses R² (RMSE auxiliary). `PASS` is an execution/status label and is not a quality threshold. D06 and D11 illustrate that distinction. The D13 constant-target worker records `PASS` and 1.0 after `predict()` without checking that predicted values match the target, so that score is not an independently verified accuracy result.
+5. **Scorecard proxy risks.** The full formula is disclosed in §3.1. GPU points can be awarded on VRAM delta alone; the quality score is clipped at zero; and feature/production points reflect only the checks implemented in this runner. None should be presented as an external certification.
+6. **Budget interpretation.** The nominal per-run budget is 45 s, but the scale penalty counts AMDE training overruns only above 1.6 × budget (72 s). Twenty runs exceeded 45 s; this is not reflected one-for-one in the overrun penalty. The outer ~171 s timeout includes baseline execution before AMDE.
+7. **External validity.** These observations come from one Kaggle environment, one benchmark design, and five seed runs on B5 only. They do not establish population-level significance or general superiority.
 
 ## 11. Supplemental Colab inspector
 
@@ -253,4 +284,4 @@ V7.1.0 remains the immutable historical reference. V7.1 Final will be compared u
 - [75-row benchmark matrix (CSV)](benchmark_matrix.csv) — row-level scores, timing, RAM, CPU/GPU telemetry and timeout records.
 - [Supplemental Colab package/API inspector](../../../tools/colab/AMDE_V71_DEEP_FEATURE_ARCHITECTURE_INSPECTOR.py) — auxiliary inspection utility, not the OMEGA runner.
 
-This publication commits the row-level matrix and the supplemental inspector directly. The original telemetry/API-forensics ZIP was supplied for this audit but is not included in this Git commit. The source commit, package version, hardware, run modes and raw matrix are provided so readers can inspect the available evidence rather than rely on the headline score.
+This publication commits the row-level matrix and the supplemental inspector directly. The inspector is **not** the OMEGA runner and does not reproduce the 75 runs. The original telemetry/API-forensics ZIP was supplied for this audit but is not included in this Git commit. The malformed runner text export is intentionally not presented as executable source. The immutable AMDE source commit, package version, hardware, run modes, row-level matrix, metric definitions, score formulas, and known methodological limitations are provided so readers can inspect the available evidence rather than rely on the headline score.
