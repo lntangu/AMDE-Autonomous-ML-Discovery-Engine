@@ -319,7 +319,7 @@
       "entrant_id": "amde_v7_1_automl",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.amde_v7_1_automl",
-      "dockerfile_sha256": "f97c625ff70ba9a6456cb6863e95e439d3e6d4febceda9e510cd0f9e9e5d5e6e",
+      "dockerfile_sha256": "3ba10a5744ea4f49c566e35567cc0b911136aeb01d42524ffe9f789d5dba9ae8",
       "python_base": "3.12-slim-bookworm",
       "verified_pins": [
         "amde-automl==7.1.0",
