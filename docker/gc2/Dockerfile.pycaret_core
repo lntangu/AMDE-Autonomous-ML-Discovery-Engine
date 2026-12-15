@@ -13,12 +13,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Verified runtime constraints for pycaret-core==3.5.0: six>=1.16 required by mljar-scikit-plot
-RUN pip install --no-cache-dir \
+# Verified runtime constraints for pycaret-core==3.5.0 on Python 3.12 (<3.13 required by mljar-scikit-plot):
+RUN pip install --no-cache-dir --retries 5 --timeout 120 \
     "pycaret-core==3.5.0" \
     "six>=1.16" \
-    "scikit-learn>=1.5,<1.9" \
-    "pandas>=2.0,<3.1" \
+    "scikit-learn>=1.4,<1.5" \
+    "pandas>=2.0,<2.2" \
     "psutil>=5.9" \
     "threadpoolctl>=3.1"
 

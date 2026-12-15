@@ -14,10 +14,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir \
+RUN pip install --no-cache-dir --retries 5 --timeout 120 \
     "bluecast==1.6.4" \
-    "scikit-learn>=1.5,<1.9" \
-    "pandas>=2.0,<3.1" \
+    "pyarrow>=14.0,<20.0" \
+    "scikit-learn>=1.5,<1.7" \
+    "pandas>=2.0,<3.0" \
     "psutil>=5.9" \
     "threadpoolctl>=3.1"
 

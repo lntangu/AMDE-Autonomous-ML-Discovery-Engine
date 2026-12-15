@@ -439,7 +439,7 @@ def qualify_container_fleet(
         if build and docker_ok and not sec_issues:
             tag = entry["image_tag"]
             b_proc = subprocess.run(
-                ["docker", "build", "-f", str(df_path), "-t", tag, str(docker_dir)],
+                ["docker", "build", "--progress=plain", "-f", str(df_path), "-t", tag, str(docker_dir)],
                 capture_output=True,
                 text=True,
                 timeout=1800,
@@ -467,7 +467,7 @@ def qualify_container_fleet(
                     entry["status"] = "MISSING_IMAGE_DIGEST"
             else:
                 entry["status"] = "DOCKER_BUILD_FAILED"
-                entry["build_stderr_tail"] = (b_proc.stderr or "")[-800:]
+                entry["build_stderr_tail"] = (b_proc.stderr or "")[-3000:]
         elif not docker_ok:
             entry["status"] = "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
 

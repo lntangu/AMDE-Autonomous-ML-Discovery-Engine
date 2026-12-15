@@ -7,6 +7,7 @@ import importlib.metadata
 import inspect
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import time
@@ -437,7 +438,7 @@ class GC2H2OAutoMLAdapter:
         max_evals: int,
         max_workers: int,
         budget_protocol: str = "compute_budget",
-        max_mem_mb: int = 2048,
+        max_mem_mb: int = 1536,
     ) -> AutoMLFitResult:
         try:
             import h2o  # type: ignore
@@ -471,6 +472,7 @@ class GC2H2OAutoMLAdapter:
 
         t0 = time.perf_counter()
         cpu0 = time.process_time()
+        ice_tmp: Optional[tempfile.TemporaryDirectory[str]] = None
         try:
             y_tr, y_va = _validate_inputs(
                 X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, X_test=X_test, task_type=task_type
@@ -480,8 +482,21 @@ class GC2H2OAutoMLAdapter:
             df_tr["__target__"] = y_tr
             df_va["__target__"] = y_va
 
-            mem_gb = max(1, int(max_mem_mb) // 1024)
-            h2o.init(nthreads=max(1, int(max_workers)), max_mem_size=f"{mem_gb}G", verbose=False)
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.bind(("127.0.0.1", 0))
+                h2o_port = int(sock.getsockname()[1])
+            ice_tmp = tempfile.TemporaryDirectory(prefix="gc2_h2o_")
+            mem_mb = max(512, min(1536, int(max_mem_mb)))
+            h2o.init(
+                ip="127.0.0.1",
+                port=h2o_port,
+                start_h2o=True,
+                strict_version_check=False,
+                ice_root=ice_tmp.name,
+                nthreads=max(1, int(max_workers)),
+                max_mem_size=f"{mem_mb}M",
+                verbose=False,
+            )
 
             hf_tr = h2o.H2OFrame(df_tr)
             hf_va = h2o.H2OFrame(df_va) if len(df_va) else None
@@ -546,7 +561,7 @@ class GC2H2OAutoMLAdapter:
                     budget_protocol=budget_protocol,
                     time_budget_s=time_budget_s,
                     max_workers=max_workers,
-                    extra={"leader_id": getattr(aml.leader, "model_id", None), "max_mem_size": f"{mem_gb}G"},
+                    extra={"leader_id": getattr(aml.leader, "model_id", None), "max_mem_size": f"{mem_mb}M", "port": h2o_port},
                 ),
             )
         except Exception as exc:
@@ -557,6 +572,9 @@ class GC2H2OAutoMLAdapter:
                     h2o.cluster().shutdown(prompt=False)
             except Exception:
                 pass
+            time.sleep(1.0)
+            if ice_tmp is not None:
+                ice_tmp.cleanup()
 
 
 class LightAutoMLAdapter:

@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OMP_NUM_THREADS=4 \
     OPENBLAS_NUM_THREADS=4 \
     MKL_NUM_THREADS=4 \
-    JAVA_TOOL_OPTIONS="-Xmx2g" \
+    JAVA_TOOL_OPTIONS="-Xmx1536m" \
     PYTHONPATH=/opt/amde/src
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Strictly pinned to classic Apache-2.0 OSS release line (< 3.48)
-RUN pip install --no-cache-dir \
+RUN pip install --no-cache-dir --retries 5 --timeout 120 \
     "h2o==3.46.0.12" \
     "scikit-learn>=1.5,<1.9" \
     "pandas>=2.0,<3.1" \

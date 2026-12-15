@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Subject to identical quota, read-only input mount, and isolation rules as external entrants
-RUN pip install --no-cache-dir \
+RUN pip install --no-cache-dir --retries 5 --timeout 120 \
     "amde-automl==7.1.0" \
     "lightgbm>=4.3" \
     "xgboost>=2.0" \
