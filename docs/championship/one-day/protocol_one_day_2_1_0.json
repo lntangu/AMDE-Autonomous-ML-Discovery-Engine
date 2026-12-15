@@ -1,0 +1,211 @@
+{
+  "schema_version": "2.1.0-one-day",
+  "protocol_version": "2.1.0-one-day",
+  "mission_id": "AMDE-GC2-ONE-DAY-001",
+  "title": "AMDE GC2 One-Day Championship Protocol",
+  "derived_from_protocol": "2.0.0",
+  "historical_v2_0_0_preserved": true,
+  "baseline": {
+    "repository": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+    "stable_branch": "release-amde-automl",
+    "stable_tag": "v7.1.0",
+    "stable_commit": "6289f3021ad5c7666b2d2522c030b33641661139",
+    "research_branch": "research/amde-gc2-one-day"
+  },
+  "tracks": [
+    {
+      "track_id": "main_complete_automl",
+      "title": "Main Track — Complete Tabular AutoML (One-Day Adaptive Championship)",
+      "primary_championship": true,
+      "required_tasks": ["binary", "multiclass", "regression"],
+      "hardware_policy": "cpu_only_single_active_parity"
+    },
+    {
+      "track_id": "track_b_tabular_foundation_models",
+      "title": "Track B — Tabular Foundation Models (GPU Separate Track)",
+      "primary_championship": false,
+      "required_tasks": ["binary", "multiclass", "regression"],
+      "hardware_policy": "gpu_separate_track_disclosed"
+    }
+  ],
+  "verdicts": [
+    "CERTIFIED_WINNER",
+    "VERIFIED_TIE",
+    "INCONCLUSIVE",
+    "FAILED_INTEGRITY"
+  ],
+  "run_lifecycle_states": [
+    "QUEUED",
+    "INITIALIZING",
+    "RUNNING",
+    "EVALUATING",
+    "COMPLETED",
+    "FAILED",
+    "CANCELLED"
+  ],
+  "leaderboards": [
+    "predictive_quality",
+    "classification",
+    "regression",
+    "generalization",
+    "compute_efficiency",
+    "reliability",
+    "robustness",
+    "overall_complete_automl"
+  ],
+  "composite_weights": {
+    "predictive_quality": 0.45,
+    "generalization": 0.20,
+    "reliability": 0.15,
+    "robustness": 0.10,
+    "compute_efficiency": 0.10
+  },
+  "statistical_thresholds": {
+    "fwer_alpha": 0.01,
+    "alpha_elim": 0.005,
+    "alpha_conf": 0.005,
+    "alpha_elim_skill": 0.004,
+    "alpha_elim_reliability": 0.001,
+    "normalization_method": "fixed_reference_baseline_skill",
+    "composite_requires_all_components": true,
+    "composite_gate_role": "conservative_downgrade_only",
+    "rope_norm_score_delta": 0.01,
+    "min_completion_rate": 0.75,
+    "min_paired_coverage": 0.75,
+    "max_completion_deficit": -0.10,
+    "min_exploration_datasets_before_elim": 8,
+    "min_confirmation_datasets": 12,
+    "min_independent_units": 2,
+    "min_seeds": 2,
+    "inference_method": "anytime_valid_betting_confidence_sequence",
+    "unit_of_inference": "dataset_mean_across_seeds"
+  },
+  "fidelity_budgets_s": {
+    "low": {
+      "small": 20.0,
+      "medium": 30.0,
+      "large": 45.0
+    },
+    "medium": {
+      "small": 40.0,
+      "medium": 80.0,
+      "large": 135.0
+    },
+    "high": {
+      "small": 60.0,
+      "medium": 180.0,
+      "large": 300.0
+    }
+  },
+  "resource_policy_by_fidelity": {
+    "low": {
+      "small": {
+        "time_budget_s": 20.0,
+        "hard_wall_grace_s": 75.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "4g",
+        "memory_swap": "4g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=1g"
+      },
+      "medium": {
+        "time_budget_s": 30.0,
+        "hard_wall_grace_s": 75.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "8g",
+        "memory_swap": "8g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=2g"
+      },
+      "large": {
+        "time_budget_s": 45.0,
+        "hard_wall_grace_s": 75.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "8g",
+        "memory_swap": "8g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=2g"
+      }
+    },
+    "medium": {
+      "small": {
+        "time_budget_s": 40.0,
+        "hard_wall_grace_s": 75.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "4g",
+        "memory_swap": "4g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=1g"
+      },
+      "medium": {
+        "time_budget_s": 80.0,
+        "hard_wall_grace_s": 75.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "8g",
+        "memory_swap": "8g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=2g"
+      },
+      "large": {
+        "time_budget_s": 135.0,
+        "hard_wall_grace_s": 75.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "8g",
+        "memory_swap": "8g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=2g"
+      }
+    },
+    "high": {
+      "small": {
+        "time_budget_s": 60.0,
+        "hard_wall_grace_s": 60.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "4g",
+        "memory_swap": "4g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=1g"
+      },
+      "medium": {
+        "time_budget_s": 180.0,
+        "hard_wall_grace_s": 60.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "8g",
+        "memory_swap": "8g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=2g"
+      },
+      "large": {
+        "time_budget_s": 300.0,
+        "hard_wall_grace_s": 60.0,
+        "cpus": 4,
+        "threads": 4,
+        "memory": "8g",
+        "memory_swap": "8g",
+        "pids_limit": 256,
+        "tmpfs": "/tmp:rw,noexec,nosuid,size=2g"
+      }
+    }
+  },
+  "execution_policy": {
+    "max_wall_clock_s": 86400.0,
+    "max_concurrent_main_entrants": 1,
+    "gpu_separate_track": true,
+    "low_medium_skill_elimination_allowed": false,
+    "never_force_winner_on_deadline": true,
+    "phase2_reservation_fraction_floor": 0.45,
+    "dataset_ordering_policy": "deterministic_stratified_balanced_non_outcome_adaptive",
+    "initial_competitor_target": 10,
+    "stage_a_exploration_datasets": 32,
+    "stage_b_confirmation_datasets": 30,
+    "stage_c_robustness_conditions": 8
+  }
+}

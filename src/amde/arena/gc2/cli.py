@@ -61,6 +61,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_smk.add_argument("--entrants", nargs="+", default=["amde_v7_1_automl"])
     p_smk.add_argument("--budget-s", type=float, default=4.0)
 
+    p_od_val = sub.add_parser("validate-one-day", help="Validate One-Day protocol (2.1.0-one-day) and campaign YAML")
+    p_od_val.add_argument("--protocol", type=Path, default=Path("docs/championship/one-day/protocol_one_day_2_1_0.json"))
+    p_od_val.add_argument("--campaign", type=Path, default=Path("docs/championship/one-day/campaign_one_day.yaml"))
+
+    p_od_pre = sub.add_parser("one-day-preflight", help="Run fail-closed One-Day (2.1.0-one-day) campaign readiness preflight check")
+    p_od_pre.add_argument("--repo-root", type=Path, default=Path("."))
+    p_od_pre.add_argument("--mode", default="OFFICIAL_SANDBOXED", choices=["OFFICIAL_SANDBOXED", "DEMO_NON_OFFICIAL"])
+    p_od_pre.add_argument("--staging-dir", type=Path, default=None)
+    p_od_pre.add_argument("--require-review-report", action="store_true", default=None)
+
     return parser
 
 
@@ -79,7 +89,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         schema = json.loads(args.schema.read_text(encoding="utf-8"))
         summary = validate_competitor_registry(reg, schema)
         print(safe_json_dumps({"valid": summary["valid"], "eligible_main_track_count": summary["eligible_main_track_count"], "eligible_main_track_ids": summary["eligible_main_track_ids"]}))
-        return 0
+        return 0 if summary["valid"] else 1
 
     if args.command == "validate-budget":
         spec = yaml.safe_load(args.file.read_text(encoding="utf-8"))
@@ -141,6 +151,53 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         print(safe_json_dumps(res))
         return 0 if res.get("event_chain_valid") else 1
+
+    if args.command == "validate-one-day":
+        from .one_day_protocol import (
+            GC2_ONE_DAY_PROTOCOL_VERSION,
+            load_one_day_spec_file,
+            validate_one_day_campaign_spec,
+            validate_one_day_protocol_spec,
+        )
+
+        proto_raw = load_one_day_spec_file(args.protocol)
+        proto_errors = validate_one_day_protocol_spec(proto_raw)
+        camp_summary: dict[str, object] | None = None
+        camp_error: str | None = None
+        try:
+            camp_raw = load_one_day_spec_file(args.campaign)
+            camp_summary = validate_one_day_campaign_spec(camp_raw)
+        except Exception as exc:
+            camp_error = str(exc)
+
+        valid = (len(proto_errors) == 0) and (camp_summary is not None)
+        print(
+            safe_json_dumps(
+                {
+                    "valid": valid,
+                    "protocol_version": GC2_ONE_DAY_PROTOCOL_VERSION,
+                    "protocol_valid": len(proto_errors) == 0,
+                    "protocol_errors": proto_errors,
+                    "campaign_valid": camp_summary is not None,
+                    "campaign_summary": camp_summary,
+                    "campaign_error": camp_error,
+                }
+            )
+        )
+        return 0 if valid else 1
+
+    if args.command == "one-day-preflight":
+        from .one_day_runner import evaluate_one_day_preflight
+
+        rep = evaluate_one_day_preflight(
+            args.repo_root.resolve(),
+            mode=args.mode,
+            staging_dir=args.staging_dir,
+            require_review_report=args.require_review_report,
+        )
+        print(safe_json_dumps(rep))
+        ok = rep["ready_for_demo"] if args.mode == "DEMO_NON_OFFICIAL" else rep["ready_for_official_campaign"]
+        return 0 if ok else 2
 
     return 1
 

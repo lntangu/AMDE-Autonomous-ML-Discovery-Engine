@@ -410,6 +410,56 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
                     time_budget_s=5.0,
                 )
 
+    def test_official_container_timeout_forces_named_container_cleanup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = ObservatoryStore(root / "timeout.db")
+            runner = GC2CampaignRunner(
+                repo_root=root,
+                store=store,
+                evidence_root=root / "evidence",
+                campaign_id="timeout-cleanup",
+                officiality=DataOfficiality.OFFICIAL_SANDBOXED.value,
+            )
+            calls: list[list[str]] = []
+
+            def fake_docker_run(cmd, **kwargs):  # type: ignore[no-untyped-def]
+                calls.append(list(cmd))
+                if cmd[1:3] == ["image", "inspect"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="sha256:" + "a" * 64 + "\n", stderr="")
+                if cmd[1] == "run":
+                    raise subprocess.TimeoutExpired(cmd=cmd, timeout=1.0)
+                if cmd[1:3] == ["rm", "--force"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="gc2-test\n", stderr="")
+                raise AssertionError(f"Unexpected docker command: {cmd}")
+
+            with (
+                mock.patch("amde.arena.gc2.runner._resolve_qualified_image_ref", return_value=("image-ref", "sha256:" + "a" * 64)),
+                mock.patch("amde.arena.gc2.runner.stage_minimal_runtime_payload", return_value={"payload_sha256": "b" * 64}),
+                mock.patch("amde.arena.gc2.runner._stage_container_inputs"),
+                mock.patch("amde.arena.gc2.runner.subprocess.run", side_effect=fake_docker_run),
+            ):
+                result = runner._execute_in_official_container(
+                    entrant_id="flaml_automl",
+                    task_type="binary",
+                    seed=101,
+                    budget_tier="small",
+                    time_budget_s=1.0,
+                    max_evals=1,
+                    max_workers=1,
+                    X_train=[0],
+                    y_train=[0],
+                    X_val=[0],
+                    y_val=[0],
+                    X_test=[0],
+                )
+
+            self.assertEqual(result.status, "timeout")
+            self.assertEqual(result.metadata["timeout_cleanup_status"], "removed")
+            run_cmd = next(cmd for cmd in calls if len(cmd) > 1 and cmd[1] == "run")
+            rm_cmd = next(cmd for cmd in calls if len(cmd) > 2 and cmd[1:3] == ["rm", "--force"])
+            self.assertEqual(run_cmd[run_cmd.index("--name") + 1], rm_cmd[-1])
+
     def test_stage_container_inputs_and_worker_preserve_digit_categoricals_and_na(self) -> None:
         import pandas as pd
         from scripts.gc2_container_worker import main as worker_main

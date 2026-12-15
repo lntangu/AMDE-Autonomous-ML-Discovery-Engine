@@ -1,0 +1,88 @@
+{
+  "schema_version": "gc2_one_day_sap_v1",
+  "protocol_version": "2.1.0-one-day",
+  "readiness_status": "NO_GO",
+  "selection_error_guarantee_justified": false,
+  "independent_reviewer_signoff": null,
+  "target_fwer": 0.01,
+  "frozen_specification": {
+    "protocol_file": "protocol_one_day_2_1_0.json",
+    "hash_algorithm": "SHA-256 after CRLF-to-LF text normalization",
+    "frozen_protocol_sha256": "a41ebd485e77b8b61a97f68cb769864ad243cfcc3fa1084ae0ae890a7680f55d",
+    "campaign_file": "campaign_one_day.yaml",
+    "frozen_campaign_sha256": "8de4957117eca71228b6bed1520465f9f572bdfe8bdd94168c11934772847274",
+    "composite_weights": {
+      "predictive_quality": 0.45,
+      "generalization": 0.20,
+      "reliability": 0.15,
+      "robustness": 0.10,
+      "compute_efficiency": 0.10
+    },
+    "predictive_quality_skill_scale": [-1.0, 1.0],
+    "practical_superiority_margin": 0.01,
+    "margin_interpretation": "Predictive-quality skill scale only; not validated as a margin for the five-component composite.",
+    "stage_a_datasets": 32,
+    "stage_b_datasets": 30,
+    "stage_a_seeds": [101, 202],
+    "stage_b_seeds": [303, 404]
+  },
+  "estimand": {
+    "status": "UNDEFINED_FOR_SELECTION_RISK",
+    "description": "The current campaign names a fixed, deterministically allocated set of 62 public OpenML tasks. It does not define a randomized dataset draw, probability distribution over future tasks, or randomized Stage A/Stage B allocation. A probability of selecting the wrong unique champion is therefore not identified by the current design.",
+    "inference_unit": "One dataset-level score after averaging the prescribed nested seeds.",
+    "seed_handling": "Seeds are nested within datasets and are not independent inference units.",
+    "generalization_scope": "No claim beyond the fixed benchmark frame is supported by the present design."
+  },
+  "conditional_error_control_argument": {
+    "status": "CONDITIONAL_NOT_ESTABLISHED_FOR_THIS_CAMPAIGN",
+    "argument": "If, and only if, each pairwise dataset-level score difference is a bounded predictable observation with the stated conditional mean under the null, an anytime-valid nonnegative betting supermartingale remains valid under optional stopping. Allocating alpha_pair = alpha / choose(K, 2) over the fixed unordered pairs and applying a union bound controls the family-wise probability of any pairwise false elimination by alpha. Splitting the total 0.01 into 0.005 for screening and 0.005 for confirmation would then control their union by 0.01, provided the stages are independent by design and the tested estimand is the same in both stages.",
+    "assumptions_not_verified": [
+      "The Stage A and Stage B dataset sequences are independent draws from a defined population or a valid randomized finite-population design.",
+      "Pairwise dataset-level score differences satisfy the bounded conditional-mean null at every adaptive look.",
+      "Missingness and failures are non-informative or are incorporated into the declared estimand without conditioning on successful runs.",
+      "The confidence-sequence numerical inversion returns a conservative superset over the full parameter continuum; current finite-grid inversion has no certified global root-isolation proof.",
+      "The same scalar estimand is used for elimination, confirmation, and the declared five-component championship winner."
+    ],
+    "alpha_allocation": {
+      "phase_1_skill": 0.004,
+      "phase_1_dataset_completion": 0.001,
+      "phase_2_pairwise_confirmation": 0.005,
+      "total": 0.01
+    }
+  },
+  "scoring_and_margin_review": {
+    "weights_preserved": true,
+    "empirical_between_dataset_variance_review": "NOT_COMPLETED_FOR_ONE_DAY_CANDIDATE",
+    "within_dataset_seed_variance_review": "Existing GC2 reports are historical context only; no candidate-specific calibration is included.",
+    "component_scale_review": "INCOMPLETE: predictive quality and robustness/generalization skills use [-1,1]; reliability and compute efficiency use [0,1].",
+    "composite_dominance_sensitivity": "NOT_COMPLETED",
+    "margin_sensitivity": "NOT_COMPLETED",
+    "decision": "Keep the GC2 weights and 0.01 predictive-quality margin frozen as references. Do not claim that the margin is meaningful on the five-component composite or tune it with Stage B outcomes."
+  },
+  "implementation_guards": {
+    "dataset_unit_reliability": "Implemented in the candidate: seed outcomes are averaged within dataset before the reliability confidence bound.",
+    "duplicate_confirmation_runs": "Rejected by the candidate evaluator.",
+    "incomplete_confirmatory_coverage": "Cannot certify without explicit expected seeds and datasets. Observed rows are never used to define their own expected coverage frame.",
+    "conservative_failure_penalty_comparison": "Required alongside valid-only separation for a unique-winner result.",
+    "production_certification": "Disabled in the current implementation. The evaluator exposes no caller-supplied boolean to enable certification; no winner or tie can be certified until the estimand and assumptions are resolved and independently reviewed in a later candidate."
+  },
+  "simulation_limits": {
+    "role": "Implementation diagnostics only; not proof of a universal 1% guarantee.",
+    "finite_zero_error_upper_bound": "For zero mistakes in N independent replications, the approximate 95% rule-of-three upper bound is 3/N; the existing 150-replication and 60-replication checks cannot establish a 1% bound.",
+    "current_candidate_diagnostic": {
+      "artifact": "reports/generated/gc2_one_day_simulation_validation_50.json",
+      "replications_per_regime": 50,
+      "observed_unique_winner_rate": 0.0,
+      "observed_inconclusive_rate": 1.0,
+      "interpretation": "No false unique winner was observed because the candidate certified no winners. This is vacuous for error-rate estimation and demonstrates no useful winner-identification power in these simulated regimes."
+    },
+    "distribution_shift": "Monte Carlo regimes do not establish validity under an unmodeled dataset population or distribution shift."
+  },
+  "required_resolution": [
+    "Define a finite-population randomized allocation or a defensible target-population sampling model before any confirmatory outcomes are observed.",
+    "Choose one scalar champion estimand and align elimination, confirmation, and the practical margin to it, or explicitly limit the guarantee to predictive quality and make the composite a non-inferential descriptive board.",
+    "Pre-register a dataset-level missingness/failure estimand and numerical confidence-sequence inversion with a proof of conservativeness.",
+    "Complete pre-confirmatory score-scale, variance, composite-dominance, and margin sensitivity analyses.",
+    "Obtain independent review against the exact candidate SHA and satisfy the official preflight SAP gate."
+  ]
+}

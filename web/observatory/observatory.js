@@ -135,6 +135,10 @@
 
   function renderOverview() {
     const ov = state.overview || {};
+    const protocolMeta = document.getElementById("protocol-meta");
+    if (protocolMeta) {
+      protocolMeta.textContent = `Protocol ${ov.protocol_version || "unknown"} · ${ov.max_budget ?? "—"}-Run Design`;
+    }
     const banner = document.getElementById("officiality-banner");
     const badge = document.getElementById("officiality-badge");
     const bText = document.getElementById("officiality-text");
@@ -188,7 +192,7 @@
         const card = el("article", null, "card");
         card.appendChild(el("strong", `${r.entrant_id} · ${r.dataset_id}`));
         card.appendChild(el("div", `State: ${r.execution_stage_label} (seed ${r.seed})`, "muted"));
-        card.appendChild(el("div", `Worker: ${r.worker_id} · CPU: ${r.cpu_pct}% · RAM: ${r.peak_rss_mb} MiB · Elapsed: ${r.train_time_s}s / ${r.budget_s}s`, "muted"));
+        card.appendChild(el("div", `Worker: ${r.worker_id} · Last orchestrator sample: CPU ${r.cpu_pct}% · RSS ${r.peak_rss_mb} MiB · Elapsed ${r.train_time_s}s / ${r.budget_s}s · ${r.updated_utc}`, "muted"));
         grid.appendChild(card);
       });
     }
@@ -492,7 +496,7 @@
     }
     const es = new EventSource(`/api/v2/events/stream?since_seq=${state.lastSeq}`);
     es.onopen = () => {
-      pill.textContent = "SSE Live";
+      pill.textContent = "Event Stream Connected";
       pill.className = "pill pill-ok";
     };
     const handleEvent = (e) => {
@@ -504,10 +508,15 @@
           state.lastSeq = Math.max(state.lastSeq, ev.seq || 0);
           const idx = state.runs.findIndex((r) => r.run_id === ev.run_id);
           if (idx >= 0) {
+            const telemetry = ev.telemetry || {};
             state.runs[idx] = {
               ...state.runs[idx],
               state: ev.state,
               execution_stage_label: ev.execution_stage_label || ev.state,
+              train_time_s: telemetry.elapsed_s ?? state.runs[idx].train_time_s,
+              budget_s: telemetry.budget_s ?? state.runs[idx].budget_s,
+              peak_rss_mb: telemetry.ram_mb ?? state.runs[idx].peak_rss_mb,
+              cpu_pct: telemetry.cpu_pct ?? state.runs[idx].cpu_pct,
               updated_utc: ev.timestamp_utc,
             };
           } else {

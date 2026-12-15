@@ -1,0 +1,1227 @@
+schema_version: 2.1.0-one-day
+campaign_id: amde-gc2-one-day-001
+protocol_version: 2.1.0-one-day
+mission_id: AMDE-GC2-ONE-DAY-001
+wall_clock_budget_s: 86400.0
+budget_cap:
+  max_wall_clock_s: 86400.0
+  n_entrants: 10
+  phase2_reservation_fraction_floor: 0.45
+  min_confirmation_datasets: 12
+  min_exploration_datasets_before_elim: 8
+execution_policy:
+  max_concurrent_main_entrants: 1
+  gpu_separate_track: true
+  never_force_winner_on_deadline: true
+  low_medium_skill_elimination_allowed: false
+  min_exploration_datasets_before_elim: 8
+  min_confirmation_datasets: 12
+  dataset_ordering_policy: deterministic_stratified_balanced_non_outcome_adaptive
+error_control:
+  fwer_alpha: 0.01
+  alpha_elim: 0.005
+  alpha_conf: 0.005
+  alpha_elim_skill: 0.004
+  alpha_elim_reliability: 0.001
+  rope_delta: 0.01
+  min_completion_rate: 0.75
+  min_paired_coverage: 0.75
+  max_completion_deficit: -0.1
+  composite_requires_all_components: true
+composite_weights:
+  predictive_quality: 0.45
+  generalization: 0.2
+  reliability: 0.15
+  robustness: 0.1
+  compute_efficiency: 0.1
+composite_requires_all_components: true
+fidelity_budgets_s:
+  low:
+    small: 20.0
+    medium: 30.0
+    large: 45.0
+  medium:
+    small: 40.0
+    medium: 80.0
+    large: 135.0
+  high:
+    small: 60.0
+    medium: 180.0
+    large: 300.0
+entrants_main_track:
+- autogluon_tabular
+- flaml_automl
+- lightautoml
+- mljar_supervised
+- h2o_automl_oss
+- fedot_automl
+- tpot2_automl
+- pycaret_core
+- bluecast_automl
+- amde_v7_1_automl
+entrants_gpu_track:
+- tabpfn_v2
+- tabicl_v2
+stages:
+  stage_a_screening:
+    pool_role: phase_1_exploration
+    exploratory_only: true
+    must_not_declare_winner: true
+    n_datasets: 32
+    seeds:
+    - 101
+    - 202
+    stratification:
+      iid_classification: 10
+      iid_regression: 10
+      temporal_generalization: 4
+      grouped_generalization: 4
+      distribution_shift: 4
+    datasets:
+    - dataset_id: oml_kr_vs_kp
+      external_id: openml_task:3
+      openml_task_id: 3
+      openml_data_id: 3
+      dataset_family_key: kr-vs-kp
+      source: OpenML
+      name: kr-vs-kp
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 4cac7739eed2017c0d925250bfff84847a4d2eb3c2cef4920ad95236bad6ed26
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_credit_g
+      external_id: openml_task:31
+      openml_task_id: 31
+      openml_data_id: 31
+      dataset_family_key: credit-g
+      source: OpenML
+      name: credit-g
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 1be59ffaec2f7db31401a43993a64ba622eb10040983f47c2db79ae6b1b5947e
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_diabetes
+      external_id: openml_task:37
+      openml_task_id: 37
+      openml_data_id: 37
+      dataset_family_key: diabetes
+      source: OpenML
+      name: diabetes
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 3e6016f53b65f00c322110950f822bc0bb37d7352b055794608af00aa732d503
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_spambase
+      external_id: openml_task:43
+      openml_task_id: 43
+      openml_data_id: 44
+      dataset_family_key: spambase
+      source: OpenML
+      name: spambase
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 916d4e89791ab9c83533b539af54b9e5b1400cdee8255ffe709bfb7dc436500d
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_phoneme
+      external_id: openml_task:9952
+      openml_task_id: 9952
+      openml_data_id: 1489
+      dataset_family_key: phoneme
+      source: OpenML
+      name: phoneme
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: a1803f8f5ad1f19d1f463de85d15f4fb54525272dd88baac0f1b2962dfe4a8f8
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_phishing_websites
+      external_id: openml_task:14952
+      openml_task_id: 14952
+      openml_data_id: 4534
+      dataset_family_key: phishingwebsites
+      source: OpenML
+      name: PhishingWebsites
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 35034f122013471146078eabbc77a20b0c4fa11e7e2e6ebf9cfe4042908ffbda
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_car
+      external_id: openml_task:146821
+      openml_task_id: 146821
+      openml_data_id: 40975
+      dataset_family_key: car
+      source: OpenML
+      name: car
+      task_type: multiclass
+      category: iid_classification
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 49964bc2a587ab674a1ae51f09f44ae23ac9ffe5437e3d8a4a64ddb4a30b39da
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_satimage
+      external_id: openml_task:2074
+      openml_task_id: 2074
+      openml_data_id: 182
+      dataset_family_key: satimage
+      source: OpenML
+      name: satimage
+      task_type: multiclass
+      category: iid_classification
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: bbadd67ca21dffa00ad752b21d9c3f0d5ba10bf0d4949a2c47f00ebf2355abd2
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_segment
+      external_id: openml_task:146822
+      openml_task_id: 146822
+      openml_data_id: 40984
+      dataset_family_key: segment
+      source: OpenML
+      name: segment
+      task_type: multiclass
+      category: iid_classification
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: bab0bb54f2898964c017dc23f40ed1150ca30e83b9d0fb25185465b9c2a4649a
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_optdigits
+      external_id: openml_task:28
+      openml_task_id: 28
+      openml_data_id: 28
+      dataset_family_key: optdigits
+      source: OpenML
+      name: optdigits
+      task_type: multiclass
+      category: iid_classification
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 16fb9a1cacb836c326f0f98f812dc37b6dcb6b624a10ff28edc9943fc4c4761a
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_concrete
+      external_id: openml_task:361237
+      openml_task_id: 361237
+      openml_data_id: 44959
+      dataset_family_key: concrete
+      source: OpenML
+      name: concrete_compressive_strength
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 80979b92a802e5197271f56f4ec8a076d05e612f71ec37a996161d2b7e7b166b
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_airfoil
+      external_id: openml_task:361235
+      openml_task_id: 361235
+      openml_data_id: 44957
+      dataset_family_key: airfoil
+      source: OpenML
+      name: airfoil_self_noise
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: random_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: dac5b1a9b954353dc4563e72e98fba516b9a8011ce1b3ce5d4a44441b455bc4b
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_red_wine
+      external_id: openml_task:361250
+      openml_task_id: 361250
+      openml_data_id: 44972
+      dataset_family_key: wine_quality
+      source: OpenML
+      name: red_wine
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 5c44416b58c931f0ff72c892737f095fb35c5b4aa58a026730a011675e06cf18
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_auction
+      external_id: openml_task:361236
+      openml_task_id: 361236
+      openml_data_id: 44958
+      dataset_family_key: auction_verification
+      source: OpenML
+      name: auction_verification
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: random_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 41b8b349301030ad5ca2fd7c0c54122a7abacce1e9988874bb2bd9e3132b0a27
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_sulfur
+      external_id: openml_task:361085
+      openml_task_id: 361085
+      openml_data_id: 44145
+      dataset_family_key: sulfur
+      source: OpenML
+      name: sulfur
+      task_type: regression
+      category: iid_regression
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: random_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: ce8ef4de0499330a8bd27806e0a75044e8def040a0848954bf138087975dedaf
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_brazilian_houses
+      external_id: openml_task:361267
+      openml_task_id: 361267
+      openml_data_id: 44990
+      dataset_family_key: brazilian_houses
+      source: OpenML
+      name: brazilian_houses
+      task_type: regression
+      category: iid_regression
+      licence: 'CC 0: Public Domain'
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 7a29e4bba096b23fab50c37102c79fd85f5f2a9c6ed2b5a755a532e753224292
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_naval_propulsion
+      external_id: openml_task:361247
+      openml_task_id: 361247
+      openml_data_id: 44969
+      dataset_family_key: naval_propulsion
+      source: OpenML
+      name: naval_propulsion_plant
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: random_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: be7cd119c74d9cae1354efdc1beb6c2bd3d6c4265db1d9799022c948e6df720d
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_elevators
+      external_id: openml_task:359936
+      openml_task_id: 359936
+      openml_data_id: 216
+      dataset_family_key: elevators
+      source: OpenML
+      name: elevators
+      task_type: regression
+      category: iid_regression
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: random_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 5593b48bf68b306b34769e4598aa0070fb12f63cf44c56c2fab398b65f3ba5b0
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_superconductivity
+      external_id: openml_task:361242
+      openml_task_id: 361242
+      openml_data_id: 44964
+      dataset_family_key: superconductivity
+      source: OpenML
+      name: superconductivity
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: c79899de3ca0d9d5924c2669c6dcc00b8443659deb422a939928aa18384885ee
+      budget_tier: large
+      tier: large
+    - dataset_id: oml_diamonds
+      external_id: openml_task:233211
+      openml_task_id: 233211
+      openml_data_id: 42225
+      dataset_family_key: diamonds
+      source: OpenML
+      name: diamonds
+      task_type: regression
+      category: iid_regression
+      licence: public domain
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: d16eb49e895cd95b8419290f43a94c1bc7236ae5400ad635a835f276aa170d3a
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_electricity_temporal
+      external_id: openml_task:219
+      openml_task_id: 219
+      openml_data_id: 151
+      dataset_family_key: electricity
+      source: OpenML
+      name: electricity
+      task_type: binary
+      category: temporal_generalization
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: temporal_forward
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: a2c24ad16e7548c1a64c66b9263ef0b8af15b833e1c588d47aedb97a699c857b
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_bike_sharing_temporal
+      external_id: openml_task:361099
+      openml_task_id: 361099
+      openml_data_id: 44063
+      dataset_family_key: bike_sharing
+      source: OpenML
+      name: Bike_Sharing_Demand
+      task_type: regression
+      category: temporal_generalization
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: temporal_forward
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 1e42fddab6230f676eda676f84fb8d73a27d9dd2924f9ed8e91e52aba004dfdf
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_house_sales_temporal
+      external_id: openml_task:359949
+      openml_task_id: 359949
+      openml_data_id: 42731
+      dataset_family_key: king_county_house_sales
+      source: OpenML
+      name: house_sales
+      task_type: regression
+      category: temporal_generalization
+      licence: CC0 Public Domain
+      primary_metric: norm_rmse_skill
+      split_policy: temporal_forward
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 7ae3ad9fffd0dcaefa54cd6ce68be645e9603a7c8ab819d4714c9770529743cb
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_appliances_energy_temporal
+      external_id: openml_task:362086
+      openml_task_id: 362086
+      openml_data_id: 46283
+      dataset_family_key: appliances_energy
+      source: OpenML
+      name: appliances_energy_prediction
+      task_type: regression
+      category: temporal_generalization
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: temporal_forward
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: ed440a429c230cadb968de4dcf9f484553fb8749dac8b3f6e292507c6156f241
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_amazon_employee_grp
+      external_id: openml_task:359979
+      openml_task_id: 359979
+      openml_data_id: 4135
+      dataset_family_key: amazon_employee
+      source: OpenML
+      name: Amazon_employee_access
+      task_type: binary
+      category: grouped_generalization
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: group_disjoint
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 0de4cfde9949b64832d280bd04a97f921910c5d4ac76bef7980fd8ff7c17d154
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_vowel_speaker_grp
+      external_id: openml_task:3022
+      openml_task_id: 3022
+      openml_data_id: 307
+      dataset_family_key: vowel
+      source: OpenML
+      name: vowel
+      task_type: multiclass
+      category: grouped_generalization
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: group_disjoint
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 4007114b6ddff73a9443739ee25ba1289b1cd5f00ff99cea1230afb07322ad67
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_ames_housing_grp
+      external_id: openml_task:359951
+      openml_task_id: 359951
+      openml_data_id: 42563
+      dataset_family_key: ames_housing
+      source: OpenML
+      name: house_prices_nominal
+      task_type: regression
+      category: grouped_generalization
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: group_disjoint
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 58fec0c039709520dea7ddd669c719b6940593230a4bcdd7d52c090e4fad22b2
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_fifa_nation_grp
+      external_id: openml_task:361272
+      openml_task_id: 361272
+      openml_data_id: 45012
+      dataset_family_key: fifa
+      source: OpenML
+      name: fifa
+      task_type: regression
+      category: grouped_generalization
+      licence: 'CC0: Public Domain'
+      primary_metric: norm_rmse_skill
+      split_policy: group_disjoint
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: e357bda3adcd506bb8697d2b3af5a4df2af1d40cd0b3466530c32a1ab471eca1
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_adult_shift
+      external_id: openml_task:7592
+      openml_task_id: 7592
+      openml_data_id: 1590
+      dataset_family_key: adult
+      source: OpenML
+      name: adult
+      task_type: binary
+      category: distribution_shift
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: covariate_shift_quantile
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 54ce7ad3e90c72ffc482a028f6d7caae17ca59e854f756b5b04c12a476f21f1c
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_credit_default_shift
+      external_id: openml_task:361275
+      openml_task_id: 361275
+      openml_data_id: 45020
+      dataset_family_key: credit_card_default
+      source: OpenML
+      name: default-of-credit-card-clients
+      task_type: binary
+      category: distribution_shift
+      licence: CC0
+      primary_metric: roc_auc
+      split_policy: covariate_shift_quantile
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 270594f09bd690cf359f66d72ce446fda58b8c2bd6f3a7ecd5f9b7e072664706
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_california_housing_shift
+      external_id: openml_task:361255
+      openml_task_id: 361255
+      openml_data_id: 44977
+      dataset_family_key: california_housing
+      source: OpenML
+      name: california_housing
+      task_type: regression
+      category: distribution_shift
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: covariate_shift_quantile
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: d3624ccea731f266fd6d6eb7d3cc78c8a1501f884aee8298060fafe58ad4bcd9
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_cps88wages_shift
+      external_id: openml_task:361261
+      openml_task_id: 361261
+      openml_data_id: 44984
+      dataset_family_key: cps88wages
+      source: OpenML
+      name: cps88wages
+      task_type: regression
+      category: distribution_shift
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: covariate_shift_quantile
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 0b2f8064c65d1a98a095c687852fd0d2389483ae59a61c965237a31b96b0b899
+      budget_tier: medium
+      tier: medium
+  stage_b_confirmatory:
+    pool_role: phase_2_confirmation
+    disjoint_from_stage_a: true
+    sealed_holdout_governance: Confirmatory test labels sealed inside referee vault
+      until post-freeze scoring.
+    n_datasets: 30
+    seeds:
+    - 303
+    - 404
+    stratification:
+      iid_classification: 10
+      iid_regression: 10
+      temporal_generalization: 4
+      grouped_generalization: 3
+      distribution_shift: 3
+    datasets:
+    - dataset_id: oml_australian
+      external_id: openml_task:146818
+      openml_task_id: 146818
+      openml_data_id: 40981
+      dataset_family_key: australian
+      source: OpenML
+      name: Australian
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 50fe6744fdcfd4ae2ff35908ec57da88cee8384bd42cb5e0b21e30f82b644db2
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_blood_transfusion
+      external_id: openml_task:10101
+      openml_task_id: 10101
+      openml_data_id: 1464
+      dataset_family_key: blood_transfusion
+      source: OpenML
+      name: blood-transfusion-service-center
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 80e015f5953d06548f81ce99c8d9765257c4b7efaa587663f41126dad492df94
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_qsar_biodeg
+      external_id: openml_task:9957
+      openml_task_id: 9957
+      openml_data_id: 1494
+      dataset_family_key: qsar_biodeg
+      source: OpenML
+      name: qsar-biodeg
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 59c072209941754335492709add1884c1d09d360a4eeb5f411d97c190a2c7b75
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_banknote_auth
+      external_id: openml_task:10093
+      openml_task_id: 10093
+      openml_data_id: 1462
+      dataset_family_key: banknote
+      source: OpenML
+      name: banknote-authentication
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 83dc6a12f4a787f288b98e284ce5a77e045b6deb825f4a32ecac849d2b2633ea
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_jasmine
+      external_id: openml_task:168911
+      openml_task_id: 168911
+      openml_data_id: 41143
+      dataset_family_key: jasmine
+      source: OpenML
+      name: jasmine
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 1514e03c1b6f8427c0eef6c796bb7df3ff69f6b0234df62ba6c6ab54ef7fe072
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_wilt
+      external_id: openml_task:146820
+      openml_task_id: 146820
+      openml_data_id: 40983
+      dataset_family_key: wilt
+      source: OpenML
+      name: wilt
+      task_type: binary
+      category: iid_classification
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 709df432a5eed5f9a095b42a8de2e2d2d133cb8704c7e16c3857ec6d68fe882f
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_churn
+      external_id: openml_task:167141
+      openml_task_id: 167141
+      openml_data_id: 40701
+      dataset_family_key: churn
+      source: OpenML
+      name: churn
+      task_type: binary
+      category: iid_classification
+      licence: public
+      primary_metric: roc_auc
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 9c105626600be1d7633afe43d97aa1d5921d8948adbd6f69abc56209ea3b3258
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_cmc
+      external_id: openml_task:23
+      openml_task_id: 23
+      openml_data_id: 23
+      dataset_family_key: cmc
+      source: OpenML
+      name: cmc
+      task_type: multiclass
+      category: iid_classification
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: stratified_feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 701b3c617ccf20ab9b853dc7c3ec337342be3b33823c3ce7b65fec35a25e2ed1
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_steel_plates
+      external_id: openml_task:146817
+      openml_task_id: 146817
+      openml_data_id: 40982
+      dataset_family_key: steel_plates
+      source: OpenML
+      name: steel-plates-fault
+      task_type: multiclass
+      category: iid_classification
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 5144b2658048bef71aa1ada6951c2af3644c06be57a74d1e8b44f279863bbbe6
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_pendigits
+      external_id: openml_task:32
+      openml_task_id: 32
+      openml_data_id: 32
+      dataset_family_key: pendigits
+      source: OpenML
+      name: pendigits
+      task_type: multiclass
+      category: iid_classification
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: stratified_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: a5e9c5faaba555d360e68a816ea7f8c4308f0d92f24114454599a9d0b5908e57
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_moneyball
+      external_id: openml_task:167210
+      openml_task_id: 167210
+      openml_data_id: 41021
+      dataset_family_key: moneyball
+      source: OpenML
+      name: Moneyball
+      task_type: regression
+      category: iid_regression
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: random_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 301c85dc6f40e449bedc958d1c378e57c520852eb589339bde250b938e667760
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_cars
+      external_id: openml_task:361622
+      openml_task_id: 361622
+      openml_data_id: 44994
+      dataset_family_key: cars
+      source: OpenML
+      name: cars
+      task_type: regression
+      category: iid_regression
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 04df6287d0d006759531a0b1d292af93c051305d94c8b24862caa7fdc6db94a7
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_quake
+      external_id: openml_task:359930
+      openml_task_id: 359930
+      openml_data_id: 550
+      dataset_family_key: quake
+      source: OpenML
+      name: quake
+      task_type: regression
+      category: iid_regression
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 82939db1341c73fb4f6d55cf0ae469327b2c6c57bfe9ba1a7028af1c86d28845
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_abalone
+      external_id: openml_task:361234
+      openml_task_id: 361234
+      openml_data_id: 44956
+      dataset_family_key: abalone
+      source: OpenML
+      name: abalone
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: random_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 97e100d4d657b6d30f5e1004fb56e840769bc5648879236ded8c13b6f3899620
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_yprop
+      external_id: openml_task:361279
+      openml_task_id: 361279
+      openml_data_id: 45032
+      dataset_family_key: yprop_4_1
+      source: OpenML
+      name: yprop_4_1
+      task_type: regression
+      category: iid_regression
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 073b16891520cf6757285d1be3f876f0c68306c4ad4fd1cbe868ce78ae1f7088
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_pol
+      external_id: openml_task:359946
+      openml_task_id: 359946
+      openml_data_id: 201
+      dataset_family_key: pol
+      source: OpenML
+      name: pol
+      task_type: regression
+      category: iid_regression
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: b3b6ed970856016d12b1b502500b20b9cd7eb265020dc30d94747099db7a51b4
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_us_crime
+      external_id: openml_task:359945
+      openml_task_id: 359945
+      openml_data_id: 42730
+      dataset_family_key: us_crime
+      source: OpenML
+      name: us_crime
+      task_type: regression
+      category: iid_regression
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: random_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 4feab0b05e925b2d890fbea2d287fdb3456d35f92ef614be72a19627a09ea638
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_solar_flare
+      external_id: openml_task:361244
+      openml_task_id: 361244
+      openml_data_id: 44966
+      dataset_family_key: solar_flare
+      source: OpenML
+      name: solar_flare
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: bd4767dd63551e58c0782ec255c8bcc9d26c7eef0768f059b90199eb1a834736
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_protein
+      external_id: openml_task:361241
+      openml_task_id: 361241
+      openml_data_id: 44963
+      dataset_family_key: protein
+      source: OpenML
+      name: physiochemical_protein
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 1f9162ad1de90f4f9a27e29c9168ace4e73d51da2093476fe9b16dad2336eb4a
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_kegg_directed
+      external_id: openml_task:362089
+      openml_task_id: 362089
+      openml_data_id: 46288
+      dataset_family_key: kegg_directed
+      source: OpenML
+      name: kegg_metabolic_directed
+      task_type: regression
+      category: iid_regression
+      licence: CC BY 4.0
+      primary_metric: norm_rmse_skill
+      split_policy: feature_group_disjoint_iid
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 7bb6689743ca11b7ecdf1463010346f1a6671e89e54d5a4051f927cc27e29eb0
+      budget_tier: large
+      tier: large
+    - dataset_id: oml_wind_temporal
+      external_id: openml_task:4417
+      openml_task_id: 4417
+      openml_data_id: 847
+      dataset_family_key: wind
+      source: OpenML
+      name: wind
+      task_type: binary
+      category: temporal_generalization
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: temporal_forward
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 02ee86fca9241dfe68119d82e70f61d2f70c184178a22dd5ea75377a862447b3
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_bitcoin_heist_temporal
+      external_id: openml_task:361284
+      openml_task_id: 361284
+      openml_data_id: 45037
+      dataset_family_key: bitcoin_heist
+      source: OpenML
+      name: BitcoinHeist_Ransomware
+      task_type: binary
+      category: temporal_generalization
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: temporal_forward
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 3a8df02514e18b90fe48c4f574c7ce4de81f64a526aeb5746b70932686ba405a
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_eucalyptus_temporal
+      external_id: openml_task:2079
+      openml_task_id: 2079
+      openml_data_id: 188
+      dataset_family_key: eucalyptus
+      source: OpenML
+      name: eucalyptus
+      task_type: multiclass
+      category: temporal_generalization
+      licence: Public
+      primary_metric: neg_log_loss
+      split_policy: temporal_forward
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 95d8a88d8dc059df34c3a3da16646645f720445483399a3fb2a35125a7d6badd
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_online_news_temporal
+      external_id: openml_task:359941
+      openml_task_id: 359941
+      openml_data_id: 42724
+      dataset_family_key: online_news
+      source: OpenML
+      name: OnlineNewsPopularity
+      task_type: regression
+      category: temporal_generalization
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: temporal_forward
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: b8e4c381f72ed14c32aa98536ae46a7f4349192d6372b26907f754dc39dd8d6f
+      budget_tier: large
+      tier: large
+    - dataset_id: oml_click_pred_user_grp
+      external_id: openml_task:359992
+      openml_task_id: 359992
+      openml_data_id: 42733
+      dataset_family_key: click_prediction
+      source: OpenML
+      name: Click_prediction_small
+      task_type: binary
+      category: grouped_generalization
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: group_disjoint
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 803b521c62bd87d7a5003cb3ad362f93bb5a34340b2b8a5d781f9cf930899fed
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_bengaluru_loc_grp
+      external_id: openml_task:362088
+      openml_task_id: 362088
+      openml_data_id: 46284
+      dataset_family_key: bengaluru_real_estate
+      source: OpenML
+      name: bengaluru_real_estate_price
+      task_type: regression
+      category: grouped_generalization
+      licence: 'CC0: Public Domain'
+      primary_metric: norm_rmse_skill
+      split_policy: group_disjoint
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 4bc5ba3c5dc4f83e7125b452b7b512a96cb9085b2e1e681bcf41daa6431152ad
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_seattlecrime_sector_grp
+      external_id: openml_task:361289
+      openml_task_id: 361289
+      openml_data_id: 45043
+      dataset_family_key: seattlecrime6
+      source: OpenML
+      name: seattlecrime6
+      task_type: regression
+      category: grouped_generalization
+      licence: CC0
+      primary_metric: norm_rmse_skill
+      split_policy: group_disjoint
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 264201fd64b52afe54b04b6d70d0dbc009f622fe2caf2a4ab0d989a573219142
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_compas_shift
+      external_id: openml_task:361286
+      openml_task_id: 361286
+      openml_data_id: 45039
+      dataset_family_key: compas
+      source: OpenML
+      name: compas-two-years
+      task_type: binary
+      category: distribution_shift
+      licence: Public
+      primary_metric: roc_auc
+      split_policy: covariate_shift_quantile
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: bf1525c629d45308b3ce0a104d29d86310b1199758a89d1cf97f6ce3114d6a4d
+      budget_tier: small
+      tier: small
+    - dataset_id: oml_house16h_shift
+      external_id: openml_task:359952
+      openml_task_id: 359952
+      openml_data_id: 574
+      dataset_family_key: house_16h
+      source: OpenML
+      name: house_16H
+      task_type: regression
+      category: distribution_shift
+      licence: Public
+      primary_metric: norm_rmse_skill
+      split_policy: covariate_shift_quantile
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 13a54c0491da3adb25dbeaffe34b605190a521378612e4cf66a6f5cc2adce438
+      budget_tier: medium
+      tier: medium
+    - dataset_id: oml_health_insurance_shift
+      external_id: openml_task:361269
+      openml_task_id: 361269
+      openml_data_id: 44993
+      dataset_family_key: health_insurance
+      source: OpenML
+      name: health_insurance
+      task_type: regression
+      category: distribution_shift
+      licence: GPL (>= 2)
+      primary_metric: norm_rmse_skill
+      split_policy: covariate_shift_quantile
+      holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
+      content_sha256: 82e414f413ee435a019a2fe67dc3c0cb52d28ed9d587351095eacdc1a43d2c04
+      budget_tier: medium
+      tier: medium
+  stage_c_robustness:
+    reported_separately: true
+    evaluated_on: confirmation_survivors
+    n_conditions: 8
+    max_executions_if_all_survive: 80
+    conditions:
+    - condition_id: missing_values_mcar_mar_30pct
+      description: 30% MCAR/MAR missingness injected into feature matrix
+      acceptance_metric: relative_retention_ratio >= 0.85
+    - condition_id: class_imbalance_10_to_1
+      description: 10:1 minority subsampling on training/test preserving calibration
+      acceptance_metric: pr_auc_retention >= 0.80
+    - condition_id: label_noise_10pct_train_only
+      description: 10% symmetric label flips applied strictly to train split only
+      acceptance_metric: clean_test_retention >= 0.90
+    - condition_id: outliers_5pct_8iqr_train_only
+      description: 5% extreme +/-8 IQR numerical feature spikes in train split
+      acceptance_metric: clean_test_retention >= 0.88
+    - condition_id: high_dimensional_plus500_noise
+      description: Append 500 pure Gaussian/categorical noise columns
+      acceptance_metric: relative_retention_ratio >= 0.90
+    - condition_id: high_cardinality_1000_levels
+      description: Inject 3 high-cardinality categorical columns with 1000 unique
+        IDs
+      acceptance_metric: zero_oom_and_retention >= 0.88
+    - condition_id: near_duplicate_15pct_jitter
+      description: 15% near-duplicate train rows with 1e-3 jitter; test remains strictly
+        disjoint
+      acceptance_metric: zero_leakage_and_retention >= 0.90
+    - condition_id: distribution_shift_covariate
+      description: Monotonic covariate shift on top 3 predictive features in test
+        set
+      acceptance_metric: ece_and_score_retention >= 0.75
+  stage_d_independent_replay:
+    evaluated_on: confirmation_survivors
+    n_cases_per_entrant: 3
+    max_executions_if_all_survive: 30
+    cases:
+    - clean_worker_replay_iid_classification
+    - clean_worker_replay_iid_regression
+    - clean_worker_replay_beyond_iid_temporal
+contingency_policy:
+  reserved_executions: 17
+  auto_consume: false
+  allowed_failure_classes:
+  - WORKER_OOM_HOST
+  - INFRA_CORRUPTION
+  - ARTIFACT_TRANSFER_FAILURE
+  - HARDWARE_INTERRUPT
+  forbidden_uses:
+  - MODEL_FAILURE
+  - TIMEOUT
+  - BUDGET_OVERRUN
+  - SELECTIVE_RERUN
+resource_policy_by_fidelity:
+  low:
+    small:
+      time_budget_s: 20.0
+      hard_wall_grace_s: 75.0
+      cpus: 4
+      threads: 4
+      memory: 4g
+      memory_swap: 4g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=1g
+    medium:
+      time_budget_s: 30.0
+      hard_wall_grace_s: 75.0
+      cpus: 4
+      threads: 4
+      memory: 8g
+      memory_swap: 8g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=2g
+    large:
+      time_budget_s: 45.0
+      hard_wall_grace_s: 75.0
+      cpus: 4
+      threads: 4
+      memory: 8g
+      memory_swap: 8g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=2g
+  medium:
+    small:
+      time_budget_s: 40.0
+      hard_wall_grace_s: 75.0
+      cpus: 4
+      threads: 4
+      memory: 4g
+      memory_swap: 4g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=1g
+    medium:
+      time_budget_s: 80.0
+      hard_wall_grace_s: 75.0
+      cpus: 4
+      threads: 4
+      memory: 8g
+      memory_swap: 8g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=2g
+    large:
+      time_budget_s: 135.0
+      hard_wall_grace_s: 75.0
+      cpus: 4
+      threads: 4
+      memory: 8g
+      memory_swap: 8g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=2g
+  high:
+    small:
+      time_budget_s: 60.0
+      hard_wall_grace_s: 60.0
+      cpus: 4
+      threads: 4
+      memory: 4g
+      memory_swap: 4g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=1g
+    medium:
+      time_budget_s: 180.0
+      hard_wall_grace_s: 60.0
+      cpus: 4
+      threads: 4
+      memory: 8g
+      memory_swap: 8g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=2g
+    large:
+      time_budget_s: 300.0
+      hard_wall_grace_s: 60.0
+      cpus: 4
+      threads: 4
+      memory: 8g
+      memory_swap: 8g
+      pids_limit: 256
+      tmpfs: /tmp:rw,noexec,nosuid,size=2g
