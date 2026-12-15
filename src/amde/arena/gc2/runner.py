@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -269,6 +270,44 @@ _ALLOWED_GC2_RUNTIME_FILES: tuple[str, ...] = (
     "statistics.py",
     "store.py",
 )
+_OVERLAY_EXTEND_PATH_INITS: tuple[str, ...] = (
+    "src/amde/__init__.py",
+    "src/amde/arena/__init__.py",
+    "src/amde/v6/__init__.py",
+)
+
+
+def _inject_overlay_extend_path(init_path: Path) -> None:
+    """Extend __path__ on staged package __init__.py so wheel modules remain importable."""
+    text = init_path.read_text(encoding="utf-8")
+    tree = ast.parse(text)
+    insert_after = 0
+    for idx, node in enumerate(tree.body):
+        if (
+            idx == 0
+            and isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        ):
+            insert_after = node.end_lineno or insert_after
+            continue
+        if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+            insert_after = node.end_lineno or insert_after
+            continue
+        break
+
+    lines = text.splitlines(keepends=True)
+    if insert_after > 0 and not lines[insert_after - 1].endswith("\n"):
+        lines[insert_after - 1] += "\n"
+    snippet = (
+        "\n"
+        "from pkgutil import extend_path as _gc2_extend_path\n"
+        "\n"
+        "__path__ = _gc2_extend_path(__path__, __name__)\n"
+        "del _gc2_extend_path\n"
+    )
+    updated = "".join([*lines[:insert_after], snippet, *lines[insert_after:]])
+    init_path.write_text(updated, encoding="utf-8")
 
 
 def stage_minimal_runtime_payload(
@@ -324,6 +363,9 @@ def stage_minimal_runtime_payload(
 
     for name in _ALLOWED_GC2_RUNTIME_FILES:
         _copy_file(arena_dir / "gc2" / name, f"src/amde/arena/gc2/{name}")
+
+    for init_rel in _OVERLAY_EXTEND_PATH_INITS:
+        _inject_overlay_extend_path(payload_dir / init_rel)
 
     h = hashlib.sha256()
     for rel in sorted(rel_files):

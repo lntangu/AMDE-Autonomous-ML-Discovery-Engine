@@ -223,6 +223,37 @@ Path("/output/isolation_probe.json").write_text(
 print("ISOLATION_PROBE_OK")
 """.strip()
 
+_AMDE_ORIGIN_PROBE_PY = """
+import json
+from pathlib import Path
+import amde
+import amde.wrapper
+import amde.v6
+import amde.v6._algir_native
+import amde.v6.backends
+import amde.arena.gc2.adapters
+
+native_info = amde.v6.backends.native_backend_info()
+data = {
+    "amde_file": getattr(amde, "__file__", None),
+    "amde_path": list(getattr(amde, "__path__", [])),
+    "amde_v6_path": list(getattr(amde.v6, "__path__", [])),
+    "amde_wrapper_file": getattr(amde.wrapper, "__file__", None),
+    "native_ext_file": getattr(amde.v6._algir_native, "__file__", None),
+    "native_backend_info": native_info,
+    "gc2_adapters_file": getattr(amde.arena.gc2.adapters, "__file__", None),
+}
+Path("/output/module_origins.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+assert str(data["amde_file"]).startswith("/opt/amde/src/amde/"), data["amde_file"]
+assert any("site-packages" in p for p in data["amde_path"]), data["amde_path"]
+assert "site-packages" in str(data["amde_wrapper_file"]), data["amde_wrapper_file"]
+assert "site-packages" in str(data["native_ext_file"]), data["native_ext_file"]
+assert native_info.get("available") is True and native_info.get("provider") == "cpython_ext", native_info
+assert str(data["gc2_adapters_file"]).startswith("/opt/amde/src/amde/arena/gc2/"), data["gc2_adapters_file"]
+print("MODULE_ORIGINS_OK")
+""".strip()
+
 
 def _qualify_Built_Image(
     spec: dict[str, Any],
@@ -299,6 +330,20 @@ def _qualify_Built_Image(
         iso_file = out_dir / "isolation_probe.json"
         iso_data = json.loads(iso_file.read_text(encoding="utf-8")) if iso_file.exists() else {}
 
+        origin_proc = None
+        origin_data: dict[str, Any] = {}
+        origins_ok = True
+        if eid == "amde_v7_1_automl":
+            origin_proc = subprocess.run(
+                ["docker", "run", "--rm", *base_mounts, "-c", _AMDE_ORIGIN_PROBE_PY],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            origin_file = out_dir / "module_origins.json"
+            origin_data = json.loads(origin_file.read_text(encoding="utf-8")) if origin_file.exists() else {}
+            origins_ok = origin_proc.returncode == 0 and bool(origin_data)
+
         worker_proc = subprocess.run(
             [
                 "docker",
@@ -359,8 +404,15 @@ def _qualify_Built_Image(
             "writable_output_mount",
             "missing_y_test_contract",
         ))
-        all_ok = iso_passed and worker_ok and smoke_ok
-        return {
+        all_ok = iso_passed and worker_ok and smoke_ok and origins_ok
+        logs_tail: dict[str, Any] = {
+            "isolation_stderr": (iso_proc.stderr or "")[-400:],
+            "worker_stderr": (worker_proc.stderr or "")[-400:],
+            "smoke_stderr": (smoke.stderr or "")[-600:],
+        }
+        if origin_proc is not None:
+            logs_tail["origin_stderr"] = (origin_proc.stderr or "")[-400:]
+        result: dict[str, Any] = {
             "container_smoke_passed": all_ok,
             "isolation_checks": {
                 "non_root": bool(iso_data.get("non_root")),
@@ -373,17 +425,16 @@ def _qualify_Built_Image(
             },
             "worker_smoke_status": worker_payload.get("status"),
             "qualification_report": qual_data,
-            "logs_tail": {
-                "isolation_stderr": (iso_proc.stderr or "")[-400:],
-                "worker_stderr": (worker_proc.stderr or "")[-400:],
-                "smoke_stderr": (smoke.stderr or "")[-600:],
-            },
+            "logs_tail": logs_tail,
             "status": (
                 "QUALIFIED_LINUX_CONTAINER"
                 if (all_ok and not is_track_b)
                 else ("QUALIFIED_TRACK_B_OFFLINE_GUARD" if all_ok else "BUILD_OR_SMOKE_FAILED")
             ),
         }
+        if eid == "amde_v7_1_automl":
+            result["module_origins"] = origin_data
+        return result
 
 
 def qualify_container_fleet(

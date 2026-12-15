@@ -543,6 +543,86 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, msg=f"Payload import failed: {proc.stderr}")
             self.assertIn("PAYLOAD_OK", proc.stdout)
 
+    def test_stage_minimal_runtime_payload_coexists_with_installed_wheel(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            payload = Path(tmp) / "payload"
+            payload.mkdir()
+            stage_minimal_runtime_payload(ROOT, payload, include_qualify_harness=True)
+
+            fake_site = Path(tmp) / "fake_site"
+            (fake_site / "amde" / "v6").mkdir(parents=True, exist_ok=True)
+            (fake_site / "amde" / "arena" / "championships").mkdir(parents=True, exist_ok=True)
+            (fake_site / "amde" / "wrapper.py").write_text('WHEEL_SENTINEL = "from_wheel"\n', encoding="utf-8")
+            (fake_site / "amde" / "v6" / "_algir_native.py").write_text(
+                'NATIVE_SENTINEL = "from_wheel_native"\n', encoding="utf-8"
+            )
+            (fake_site / "amde" / "arena" / "championships" / "__init__.py").write_text(
+                'ARENA_WHEEL_SENTINEL = "from_wheel_arena"\n', encoding="utf-8"
+            )
+
+            sub_env = dict(os.environ)
+            sub_env["PYTHONPATH"] = f"{payload / 'src'}{os.pathsep}{fake_site}"
+            probe = """
+import json
+import amde
+import amde.wrapper
+import amde.v6
+import amde.v6._algir_native
+import amde.arena
+import amde.arena.championships
+import amde.arena.gc2.adapters
+print(json.dumps({
+    "amde_file": amde.__file__,
+    "amde_path": list(amde.__path__),
+    "wrapper_file": amde.wrapper.__file__,
+    "wrapper_sentinel": amde.wrapper.WHEEL_SENTINEL,
+    "native_file": amde.v6._algir_native.__file__,
+    "native_sentinel": amde.v6._algir_native.NATIVE_SENTINEL,
+    "arena_champ_file": amde.arena.championships.__file__,
+    "arena_champ_sentinel": amde.arena.championships.ARENA_WHEEL_SENTINEL,
+    "gc2_adapters_file": amde.arena.gc2.adapters.__file__,
+    "leaked_helper": [
+        "_gc2_extend_path" in dir(amde),
+        "_gc2_extend_path" in dir(amde.v6),
+        "_gc2_extend_path" in dir(amde.arena),
+    ],
+}))
+""".strip()
+            proc = subprocess.run(
+                [sys.executable, "-c", probe],
+                cwd=str(tmp),
+                env=sub_env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f"Coexistence probe failed: {proc.stderr}")
+            data = json.loads(proc.stdout.strip())
+            self.assertTrue(Path(data["amde_file"]).resolve().is_relative_to((payload / "src" / "amde").resolve()))
+            resolved_paths = [Path(p).resolve() for p in data["amde_path"]]
+            self.assertIn((payload / "src" / "amde").resolve(), resolved_paths)
+            self.assertIn((fake_site / "amde").resolve(), resolved_paths)
+            self.assertEqual(Path(data["wrapper_file"]).resolve(), (fake_site / "amde" / "wrapper.py").resolve())
+            self.assertEqual(data["wrapper_sentinel"], "from_wheel")
+            self.assertEqual(Path(data["native_file"]).resolve(), (fake_site / "amde" / "v6" / "_algir_native.py").resolve())
+            self.assertEqual(data["native_sentinel"], "from_wheel_native")
+            self.assertEqual(
+                Path(data["arena_champ_file"]).resolve(),
+                (fake_site / "amde" / "arena" / "championships" / "__init__.py").resolve(),
+            )
+            self.assertEqual(data["arena_champ_sentinel"], "from_wheel_arena")
+            self.assertEqual(
+                Path(data["gc2_adapters_file"]).resolve(),
+                (payload / "src" / "amde" / "arena" / "gc2" / "adapters.py").resolve(),
+            )
+            self.assertEqual(data["leaked_helper"], [False, False, False])
+
+            # Repo source __init__.py files must remain unmodified; only staged copies are extended.
+            for init_rel in ("src/amde/__init__.py", "src/amde/arena/__init__.py", "src/amde/v6/__init__.py"):
+                self.assertNotIn("_gc2_extend_path", (ROOT / init_rel).read_text(encoding="utf-8"))
+                self.assertIn("_gc2_extend_path", (payload / init_rel).read_text(encoding="utf-8"))
+
     def test_frozen_resource_parity_across_policy_dockerfiles_and_yaml(self) -> None:
         from docker.gc2.build_and_qualify import DEFAULT_DOCKER_RUN_FLAGS
 
