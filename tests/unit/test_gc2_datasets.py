@@ -58,6 +58,18 @@ class GC2DatasetsTests(unittest.TestCase):
             self.assertEqual(d["holdout_status"], HONEST_HOLDOUT_STATUS)
             self.assertNotIn("beyondarena", json.dumps(d).lower())
             self.assertIn("exact_train_test_row_overlap", d["leakage_audit"])
+            self.assertEqual(
+                d["leakage_audit"]["exact_train_test_row_overlap"],
+                0,
+                msg=f"Cross-split train/test duplicate overlap found on {d['dataset_id']}",
+            )
+            for forensic_key in (
+                "exact_xy_duplicate_rows",
+                "conflicting_label_feature_groups",
+                "conflicting_label_rows",
+                "exact_train_val_row_overlap",
+            ):
+                self.assertIn(forensic_key, d["leakage_audit"], msg=f"Missing {forensic_key} on {d['dataset_id']}")
             if d["category"] == "grouped_generalization":
                 self.assertEqual(d["split_meta"]["group_overlap"], 0)
                 self.assertGreaterEqual(d["split_meta"]["n_groups_total"], 6)
@@ -178,6 +190,42 @@ class GC2DatasetsTests(unittest.TestCase):
             self.assertTrue(pd.isna(loaded["zero_str"].iloc[3]))
             self.assertEqual(loaded["cat_num"].iloc[:3].tolist(), ["1", "NA", "1"])
             self.assertTrue(pd.isna(loaded["cat_num"].iloc[3]))
+
+    def test_integer_categorical_with_na_roundtrip_parquet_and_csv_gz(self) -> None:
+        df_int = pd.DataFrame(
+            {
+                "int_cat": pd.Categorical([10, 20, None, 10], categories=[10, 20]),
+                "target": [0, 1, 0, 1],
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            info_pq = serialize_dataframe_preserving_dtypes(df_int, Path(tmp), name="int_cat_pq")
+            loaded_pq = load_dataframe_preserving_dtypes(info_pq["parquet_path"], info_pq["schema_path"])
+            self.assertIsInstance(loaded_pq["int_cat"].dtype, pd.CategoricalDtype)
+            self.assertEqual(int(loaded_pq["int_cat"].iloc[0]), 10)
+            self.assertEqual(int(loaded_pq["int_cat"].iloc[1]), 20)
+            self.assertTrue(pd.isna(loaded_pq["int_cat"].iloc[2]))
+            self.assertEqual(int(loaded_pq["int_cat"].iloc[3]), 10)
+
+            import builtins
+            real_import = builtins.__import__
+
+            def _no_pyarrow(name, *args, **kwargs):  # type: ignore[no-untyped-def]
+                if name.startswith("pyarrow"):
+                    raise ModuleNotFoundError("blocked pyarrow")
+                return real_import(name, *args, **kwargs)
+
+            builtins.__import__ = _no_pyarrow
+            try:
+                info_csv = serialize_dataframe_preserving_dtypes(df_int, Path(tmp), name="int_cat_csv_gz")
+                loaded_csv = load_dataframe_preserving_dtypes(info_csv["parquet_path"], info_csv["schema_path"])
+            finally:
+                builtins.__import__ = real_import
+            self.assertIsInstance(loaded_csv["int_cat"].dtype, pd.CategoricalDtype)
+            self.assertEqual(int(loaded_csv["int_cat"].iloc[0]), 10)
+            self.assertEqual(int(loaded_csv["int_cat"].iloc[1]), 20)
+            self.assertTrue(pd.isna(loaded_csv["int_cat"].iloc[2]))
+            self.assertEqual(int(loaded_csv["int_cat"].iloc[3]), 10)
 
 
 if __name__ == "__main__":

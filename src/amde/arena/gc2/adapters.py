@@ -87,8 +87,10 @@ def _validate_inputs(
 ) -> tuple[np.ndarray, np.ndarray]:
     if task_type not in _VALID_TASK_TYPES:
         raise ValueError(f"Unsupported task_type: {task_type!r}")
-    if len(X_train) < 4 or len(X_test) < 1:
-        raise ValueError(f"Insufficient rows: n_train={len(X_train)}, n_test={len(X_test)}")
+    if len(X_train) < 4:
+        raise ValueError(f"Insufficient training rows: n_train={len(X_train)}")
+    if X_test is None:
+        raise ValueError("X_test must be provided for post-fit prediction.")
     y_tr = np.asarray(y_train)
     y_va = np.asarray(y_val)
     if len(y_tr) != len(X_train) or len(y_va) != len(X_val):
@@ -236,7 +238,6 @@ class GC2AutoGluonAdapter:
             )
             df_tr, cols = _to_dataframe(X_train)
             df_va, _ = _to_dataframe(X_val, cols)
-            df_te, _ = _to_dataframe(X_test, cols)
             df_tr["__target__"] = y_tr
             df_va["__target__"] = y_va
 
@@ -275,6 +276,7 @@ class GC2AutoGluonAdapter:
                         val_proba = _align_and_validate_proba(vp[list(classes)] if all(c in vp.columns for c in classes) else vp, n_samples=len(df_va), classes=classes)
 
                     t_inf0 = time.perf_counter()
+                    df_te, _ = _to_dataframe(X_test, cols)
                     test_pred = np.asarray(predictor.predict(df_te, as_pandas=False))
                     test_proba = None
                     if task_type in ("binary", "multiclass"):
@@ -343,7 +345,6 @@ class GC2FLAMLAdapter:
             )
             X_tr_arr, enc = _to_numeric_matrix(X_train)
             X_va_arr, _ = _to_numeric_matrix(X_val, enc)
-            X_te_arr, _ = _to_numeric_matrix(X_test, enc)
 
             task_str = "regression" if task_type == "regression" else "classification"
             metric = "rmse" if task_type == "regression" else ("roc_auc" if task_type == "binary" else "log_loss")
@@ -379,6 +380,7 @@ class GC2FLAMLAdapter:
                     else None
                 )
                 t_inf0 = time.perf_counter()
+                X_te_arr, _ = _to_numeric_matrix(X_test, enc)
                 test_pred = np.asarray(automl.predict(X_te_arr))
                 test_proba = (
                     _align_and_validate_proba(automl.predict_proba(X_te_arr), n_samples=len(X_te_arr), classes=classes, estimator_classes=est_classes)
@@ -475,7 +477,6 @@ class GC2H2OAutoMLAdapter:
             )
             df_tr, cols = _to_dataframe(X_train)
             df_va, _ = _to_dataframe(X_val, cols)
-            df_te, _ = _to_dataframe(X_test, cols)
             df_tr["__target__"] = y_tr
             df_va["__target__"] = y_va
 
@@ -484,7 +485,6 @@ class GC2H2OAutoMLAdapter:
 
             hf_tr = h2o.H2OFrame(df_tr)
             hf_va = h2o.H2OFrame(df_va) if len(df_va) else None
-            hf_te = h2o.H2OFrame(df_te)
             if task_type in ("binary", "multiclass"):
                 hf_tr["__target__"] = hf_tr["__target__"].asfactor()
                 if hf_va is not None:
@@ -516,6 +516,8 @@ class GC2H2OAutoMLAdapter:
                     val_proba = _align_and_validate_proba(vpdf.iloc[:, 1:].to_numpy(dtype=np.float64), n_samples=len(df_va), classes=classes)
 
             t_inf0 = time.perf_counter()
+            df_te, _ = _to_dataframe(X_test, cols)
+            hf_te = h2o.H2OFrame(df_te)
             tpdf = aml.leader.predict(hf_te).as_data_frame()
             inf_time_s = round(time.perf_counter() - t_inf0, 5)
             cpu_time_s = time.process_time() - cpu0
@@ -592,7 +594,6 @@ class LightAutoMLAdapter:
             )
             df_tr, cols = _to_dataframe(X_train)
             df_va, _ = _to_dataframe(X_val, cols)
-            df_te, _ = _to_dataframe(X_test, cols)
 
             classes = np.unique(y_tr)
             if task_type == "regression":
@@ -640,6 +641,7 @@ class LightAutoMLAdapter:
 
                 val_pred, val_proba = _extract(automl.predict(df_va), len(df_va)) if len(df_va) else (None, None)
                 t_inf0 = time.perf_counter()
+                df_te, _ = _to_dataframe(X_test, cols)
                 test_pred, test_proba = _extract(automl.predict(df_te), len(df_te))
                 inf_time_s = round(time.perf_counter() - t_inf0, 5)
                 cpu_time_s = time.process_time() - cpu0
@@ -704,7 +706,6 @@ class MLJARSupervisedAdapter:
             )
             df_tr, cols = _to_dataframe(X_train)
             df_va, _ = _to_dataframe(X_val, cols)
-            df_te, _ = _to_dataframe(X_test, cols)
 
             ml_task = "regression" if task_type == "regression" else ("binary_classification" if task_type == "binary" else "multiclass_classification")
             metric = "rmse" if task_type == "regression" else "logloss"
@@ -743,6 +744,7 @@ class MLJARSupervisedAdapter:
                         else None
                     )
                     t_inf0 = time.perf_counter()
+                    df_te, _ = _to_dataframe(X_test, cols)
                     test_pred = np.asarray(automl.predict(df_te))
                     test_proba = (
                         _align_and_validate_proba(automl.predict_proba(df_te), n_samples=len(df_te), classes=classes)
@@ -811,7 +813,6 @@ class FEDOTAutoMLAdapter:
             )
             X_tr_arr, enc = _to_numeric_matrix(X_train)
             X_va_arr, _ = _to_numeric_matrix(X_val, enc)
-            X_te_arr, _ = _to_numeric_matrix(X_test, enc)
             problem = "regression" if task_type == "regression" else "classification"
             classes = np.unique(y_tr)
 
@@ -834,6 +835,7 @@ class FEDOTAutoMLAdapter:
                     val_proba = _align_and_validate_proba(vp, n_samples=len(X_va_arr), classes=classes)
 
                 t_inf0 = time.perf_counter()
+                X_te_arr, _ = _to_numeric_matrix(X_test, enc)
                 test_pred = np.asarray(model.predict(features=X_te_arr)).reshape(-1)
                 test_proba = None
                 if task_type in ("binary", "multiclass"):
@@ -900,7 +902,6 @@ class GC2TPOT2Adapter:
             )
             X_tr_arr, enc = _to_numeric_matrix(X_train)
             X_va_arr, _ = _to_numeric_matrix(X_val, enc)
-            X_te_arr, _ = _to_numeric_matrix(X_test, enc)
 
             cls = TPOTRegressor if task_type == "regression" else TPOTClassifier
             sig = inspect.signature(cls.__init__)
@@ -936,6 +937,7 @@ class GC2TPOT2Adapter:
                     else None
                 )
                 t_inf0 = time.perf_counter()
+                X_te_arr, _ = _to_numeric_matrix(X_test, enc)
                 test_pred = np.asarray(est.predict(X_te_arr))
                 test_proba = (
                     _align_and_validate_proba(est.predict_proba(X_te_arr), n_samples=len(X_te_arr), classes=classes, estimator_classes=est_classes)
@@ -1006,7 +1008,6 @@ class PyCaretCoreAdapter:
             )
             df_tr, cols = _to_dataframe(X_train)
             df_va, _ = _to_dataframe(X_val, cols)
-            df_te, _ = _to_dataframe(X_test, cols)
             df_tr["__target__"] = y_tr
 
             classes = np.unique(y_tr)
@@ -1063,6 +1064,7 @@ class PyCaretCoreAdapter:
 
                 val_pred, val_proba = _predict_exp(df_va) if len(df_va) else (None, None)
                 t_inf0 = time.perf_counter()
+                df_te, _ = _to_dataframe(X_test, cols)
                 test_pred, test_proba = _predict_exp(df_te)
                 inf_time_s = round(time.perf_counter() - t_inf0, 5)
                 cpu_time_s = time.process_time() - cpu0
@@ -1134,7 +1136,6 @@ class BlueCastAdapter:
             )
             df_tr, cols = _to_dataframe(X_train)
             df_va, _ = _to_dataframe(X_val, cols)
-            df_te, _ = _to_dataframe(X_test, cols)
             df_tr["__target__"] = y_tr
 
             tc = TrainingConfig()
@@ -1159,6 +1160,7 @@ class BlueCastAdapter:
                     val_pred = np.asarray(model.predict(df_va.copy()), dtype=np.float64).reshape(-1) if len(df_va) else None
                     val_proba = None
                     t_inf0 = time.perf_counter()
+                    df_te, _ = _to_dataframe(X_test, cols)
                     test_pred = np.asarray(model.predict(df_te.copy()), dtype=np.float64).reshape(-1)
                     test_proba = None
                 else:
@@ -1174,6 +1176,7 @@ class BlueCastAdapter:
 
                     val_pred, val_proba = _cls_pred(df_va) if len(df_va) else (None, None)
                     t_inf0 = time.perf_counter()
+                    df_te, _ = _to_dataframe(X_test, cols)
                     test_pred, test_proba = _cls_pred(df_te)
 
                 inf_time_s = round(time.perf_counter() - t_inf0, 5)
@@ -1238,7 +1241,6 @@ class TabICLAdapter:
             )
             X_tr_arr, enc = _to_numeric_matrix(X_train)
             X_va_arr, _ = _to_numeric_matrix(X_val, enc)
-            X_te_arr, _ = _to_numeric_matrix(X_test, enc)
 
             classes = np.unique(y_tr)
             cls = TabICLRegressor if task_type == "regression" else TabICLClassifier
@@ -1261,6 +1263,7 @@ class TabICLAdapter:
                     else None
                 )
                 t_inf0 = time.perf_counter()
+                X_te_arr, _ = _to_numeric_matrix(X_test, enc)
                 test_pred = np.asarray(est.predict(X_te_arr))
                 test_proba = (
                     _align_and_validate_proba(est.predict_proba(X_te_arr), n_samples=len(X_te_arr), classes=classes, estimator_classes=getattr(est, "classes_", None))
@@ -1333,7 +1336,6 @@ class GC2TabPFNAdapter:
             )
             X_tr_arr, enc = _to_numeric_matrix(X_train)
             X_va_arr, _ = _to_numeric_matrix(X_val, enc)
-            X_te_arr, _ = _to_numeric_matrix(X_test, enc)
             classes = np.unique(y_tr)
 
             with scoped_thread_limits(max(1, int(max_workers))), warnings.catch_warnings():
@@ -1349,6 +1351,7 @@ class GC2TabPFNAdapter:
                     else None
                 )
                 t_inf0 = time.perf_counter()
+                X_te_arr, _ = _to_numeric_matrix(X_test, enc)
                 test_pred = np.asarray(est.predict(X_te_arr))
                 test_proba = (
                     _align_and_validate_proba(est.predict_proba(X_te_arr), n_samples=len(X_te_arr), classes=classes, estimator_classes=getattr(est, "classes_", None))

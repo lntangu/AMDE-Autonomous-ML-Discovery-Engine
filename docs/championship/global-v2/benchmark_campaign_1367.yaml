@@ -93,7 +93,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: roc_auc
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 916d4e89791ab9c83533b539af54b9e5b1400cdee8255ffe709bfb7dc436500d
       budget_tier: medium
@@ -109,7 +109,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: roc_auc
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: a1803f8f5ad1f19d1f463de85d15f4fb54525272dd88baac0f1b2962dfe4a8f8
       budget_tier: small
@@ -125,7 +125,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: roc_auc
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 35034f122013471146078eabbc77a20b0c4fa11e7e2e6ebf9cfe4042908ffbda
       budget_tier: medium
@@ -173,7 +173,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: neg_log_loss
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: bab0bb54f2898964c017dc23f40ed1150ca30e83b9d0fb25185465b9c2a4649a
       budget_tier: small
@@ -205,7 +205,7 @@ stages:
       category: iid_regression
       licence: CC BY 4.0
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 80979b92a802e5197271f56f4ec8a076d05e612f71ec37a996161d2b7e7b166b
       budget_tier: small
@@ -237,7 +237,7 @@ stages:
       category: iid_regression
       licence: CC BY 4.0
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 5c44416b58c931f0ff72c892737f095fb35c5b4aa58a026730a011675e06cf18
       budget_tier: small
@@ -285,7 +285,7 @@ stages:
       category: iid_regression
       licence: 'CC 0: Public Domain'
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 7a29e4bba096b23fab50c37102c79fd85f5f2a9c6ed2b5a755a532e753224292
       budget_tier: small
@@ -333,7 +333,7 @@ stages:
       category: iid_regression
       licence: CC BY 4.0
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: c79899de3ca0d9d5924c2669c6dcc00b8443659deb422a939928aa18384885ee
       budget_tier: large
@@ -349,7 +349,7 @@ stages:
       category: iid_regression
       licence: public domain
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: d16eb49e895cd95b8419290f43a94c1bc7236ae5400ad635a835f276aa170d3a
       budget_tier: medium
@@ -589,7 +589,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: roc_auc
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 80e015f5953d06548f81ce99c8d9765257c4b7efaa587663f41126dad492df94
       budget_tier: small
@@ -605,7 +605,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: roc_auc
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 59c072209941754335492709add1884c1d09d360a4eeb5f411d97c190a2c7b75
       budget_tier: small
@@ -621,7 +621,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: roc_auc
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 83dc6a12f4a787f288b98e284ce5a77e045b6deb825f4a32ecac849d2b2633ea
       budget_tier: small
@@ -653,7 +653,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: roc_auc
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 709df432a5eed5f9a095b42a8de2e2d2d133cb8704c7e16c3857ec6d68fe882f
       budget_tier: small
@@ -685,7 +685,7 @@ stages:
       category: iid_classification
       licence: Public
       primary_metric: neg_log_loss
-      split_policy: stratified_iid
+      split_policy: stratified_feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 701b3c617ccf20ab9b853dc7c3ec337342be3b33823c3ce7b65fec35a25e2ed1
       budget_tier: small
@@ -749,7 +749,7 @@ stages:
       category: iid_regression
       licence: Public
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 04df6287d0d006759531a0b1d292af93c051305d94c8b24862caa7fdc6db94a7
       budget_tier: small
@@ -765,7 +765,7 @@ stages:
       category: iid_regression
       licence: Public
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 82939db1341c73fb4f6d55cf0ae469327b2c6c57bfe9ba1a7028af1c86d28845
       budget_tier: small
@@ -797,7 +797,7 @@ stages:
       category: iid_regression
       licence: Public
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 073b16891520cf6757285d1be3f876f0c68306c4ad4fd1cbe868ce78ae1f7088
       budget_tier: medium
@@ -813,7 +813,7 @@ stages:
       category: iid_regression
       licence: Public
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: b3b6ed970856016d12b1b502500b20b9cd7eb265020dc30d94747099db7a51b4
       budget_tier: medium
@@ -845,7 +845,7 @@ stages:
       category: iid_regression
       licence: CC BY 4.0
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: bd4767dd63551e58c0782ec255c8bcc9d26c7eef0768f059b90199eb1a834736
       budget_tier: small
@@ -861,7 +861,7 @@ stages:
       category: iid_regression
       licence: CC BY 4.0
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 1f9162ad1de90f4f9a27e29c9168ace4e73d51da2093476fe9b16dad2336eb4a
       budget_tier: medium
@@ -877,7 +877,7 @@ stages:
       category: iid_regression
       licence: CC BY 4.0
       primary_metric: norm_rmse_skill
-      split_policy: random_iid
+      split_policy: feature_group_disjoint_iid
       holdout_status: PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED
       content_sha256: 7bb6689743ca11b7ecdf1463010346f1a6671e89e54d5a4051f927cc27e29eb0
       budget_tier: large
@@ -1094,3 +1094,31 @@ contingency_policy:
   - TIMEOUT
   - BUDGET_OVERRUN
   - SELECTIVE_RERUN
+resource_policy_by_tier:
+  small:
+    time_budget_s: 60
+    hard_wall_grace_s: 60
+    cpus: 4
+    threads: 4
+    memory: 4g
+    memory_swap: 4g
+    pids_limit: 256
+    tmpfs: /tmp:rw,noexec,nosuid,size=1g
+  medium:
+    time_budget_s: 180
+    hard_wall_grace_s: 60
+    cpus: 4
+    threads: 4
+    memory: 8g
+    memory_swap: 8g
+    pids_limit: 256
+    tmpfs: /tmp:rw,noexec,nosuid,size=2g
+  large:
+    time_budget_s: 300
+    hard_wall_grace_s: 60
+    cpus: 4
+    threads: 4
+    memory: 8g
+    memory_swap: 8g
+    pids_limit: 256
+    tmpfs: /tmp:rw,noexec,nosuid,size=2g

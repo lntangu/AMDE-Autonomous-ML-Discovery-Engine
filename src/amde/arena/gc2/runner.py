@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -30,6 +32,8 @@ from amde.arena.gc2.protocol import (
     DataOfficiality,
     FailureClass,
     RunLifecycleState,
+    build_hardened_docker_resource_flags,
+    get_tier_resource_policy,
     validate_protocol_spec,
 )
 from amde.arena.gc2.statistics import evaluate_gc2_predictions
@@ -251,6 +255,100 @@ def _resolve_metric_failure_class(metrics: Mapping[str, Any] | None) -> str:
     return FailureClass.INVALID_ARTIFACT.value
 
 
+_ALLOWED_AMDE_ROOT_FILES: tuple[str, ...] = ("__init__.py", "errors.py", "util.py")
+_ALLOWED_ARENA_ROOT_FILES: tuple[str, ...] = ("__init__.py", "config.py", "manifests.py", "protocol.py", "registry.py")
+_ALLOWED_AMDE_SUBTREES: tuple[str, ...] = ("core", "ledger", "research", "v6")
+_ALLOWED_ARENA_SUBTREES: tuple[str, ...] = ("adapters", "artifacts", "runners", "scoring", "statistics")
+_ALLOWED_GC2_RUNTIME_FILES: tuple[str, ...] = (
+    "__init__.py",
+    "adapters.py",
+    "adaptive.py",
+    "budget.py",
+    "protocol.py",
+    "registry.py",
+    "statistics.py",
+    "store.py",
+)
+
+
+def stage_minimal_runtime_payload(
+    repo_root: Path,
+    payload_dir: Path,
+    *,
+    include_qualify_harness: bool = False,
+) -> dict[str, Any]:
+    """Copy ONLY required worker scripts and whitelisted AMDE Python runtime modules.
+
+    Explicitly excludes .git, credentials, configs, docs, tests, results, web,
+    container host orchestrators (`runner.py`, `datasets.py`, `api.py`, `cli.py`),
+    and all non-Python artifacts.
+    """
+    src_root = Path(repo_root) / "src" / "amde"
+    scripts_src = Path(repo_root) / "scripts"
+    rel_files: list[str] = []
+
+    def _copy_file(src: Path, rel_dest: str) -> None:
+        if not src.is_file():
+            raise FileNotFoundError(f"Required GC2 runtime payload module missing: {src}")
+        dst = payload_dir / rel_dest
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        rel_files.append(rel_dest.replace("\\", "/"))
+
+    _copy_file(scripts_src / "gc2_container_worker.py", "scripts/gc2_container_worker.py")
+    if include_qualify_harness:
+        _copy_file(scripts_src / "gc2_qualify_adapters.py", "scripts/gc2_qualify_adapters.py")
+
+    for name in _ALLOWED_AMDE_ROOT_FILES:
+        _copy_file(src_root / name, f"src/amde/{name}")
+
+    for sub in _ALLOWED_AMDE_SUBTREES:
+        sub_dir = src_root / sub
+        for py in sorted(sub_dir.rglob("*.py")):
+            if "__pycache__" in py.parts:
+                continue
+            rel = py.relative_to(Path(repo_root)).as_posix()
+            _copy_file(py, rel)
+
+    arena_dir = src_root / "arena"
+    for name in _ALLOWED_ARENA_ROOT_FILES:
+        _copy_file(arena_dir / name, f"src/amde/arena/{name}")
+
+    for sub in _ALLOWED_ARENA_SUBTREES:
+        sub_dir = arena_dir / sub
+        for py in sorted(sub_dir.rglob("*.py")):
+            if "__pycache__" in py.parts:
+                continue
+            rel = py.relative_to(Path(repo_root)).as_posix()
+            _copy_file(py, rel)
+
+    for name in _ALLOWED_GC2_RUNTIME_FILES:
+        _copy_file(arena_dir / "gc2" / name, f"src/amde/arena/gc2/{name}")
+
+    h = hashlib.sha256()
+    for rel in sorted(rel_files):
+        h.update(rel.encode("utf-8"))
+        h.update(b"\n")
+        h.update((payload_dir / rel).read_bytes())
+
+    if os.name != "nt":
+        for root_dir, dirs, files in os.walk(payload_dir):
+            try:
+                os.chmod(root_dir, 0o755)
+                for d in dirs:
+                    os.chmod(Path(root_dir) / d, 0o755)
+                for fn in files:
+                    os.chmod(Path(root_dir) / fn, 0o644)
+            except OSError:
+                pass
+
+    return {
+        "file_count": len(rel_files),
+        "files": sorted(rel_files),
+        "payload_sha256": h.hexdigest(),
+    }
+
+
 def _resolve_qualified_image_ref(repo_root: Path, entrant_id: str) -> tuple[str, str]:
     manifest_path = repo_root / "docker" / "gc2" / "image_manifest.json"
     if not manifest_path.exists():
@@ -406,11 +504,10 @@ class GC2CampaignRunner:
         entrant_id: str,
         task_type: str,
         seed: int,
-        time_budget_s: float,
+        budget_tier: str = "medium",
+        time_budget_s: float | None = None,
         max_evals: int,
-        max_workers: int,
-        container_cpus: int | None = None,
-        container_memory: str = "8g",
+        max_workers: int | None = None,
         X_train: Any,
         y_train: Any,
         X_val: Any,
@@ -419,22 +516,29 @@ class GC2CampaignRunner:
     ) -> AutoMLFitResult:
         """Run entrant inside an isolated non-root, --network=none, --read-only Docker container."""
         image_ref, image_digest = _resolve_qualified_image_ref(self.repo_root, entrant_id)
-        eff_cpus = int(container_cpus) if container_cpus is not None else max(4, int(max_workers))
+        pol = get_tier_resource_policy(budget_tier)
+        eff_budget_s = float(time_budget_s) if time_budget_s is not None else float(pol["time_budget_s"])
+        eff_cpus = int(pol["cpus"])
+        eff_threads = int(pol["threads"])
+        kill_timeout_s = eff_budget_s + float(pol["hard_wall_grace_s"])
         t0 = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="gc2_container_") as tmp:
             root_tmp = Path(tmp)
             in_dir = root_tmp / "input"
             out_dir = root_tmp / "output"
+            payload_dir = root_tmp / "runtime_payload"
             in_dir.mkdir(parents=True, exist_ok=True)
             out_dir.mkdir(parents=True, exist_ok=True)
+            payload_dir.mkdir(parents=True, exist_ok=True)
+            payload_info = stage_minimal_runtime_payload(self.repo_root, payload_dir, include_qualify_harness=False)
             _stage_container_inputs(
                 in_dir,
                 entrant_id=entrant_id,
                 task_type=task_type,
                 seed=seed,
-                time_budget_s=time_budget_s,
+                time_budget_s=eff_budget_s,
                 max_evals=max_evals,
-                max_workers=eff_cpus,
+                max_workers=eff_threads,
                 X_train=X_train,
                 y_train=y_train,
                 X_val=X_val,
@@ -454,17 +558,7 @@ class GC2CampaignRunner:
                 "docker",
                 "run",
                 "--rm",
-                "--network=none",
-                "--read-only",
-                "--tmpfs",
-                "/tmp:rw,noexec,nosuid,size=1g",
-                "--cap-drop=ALL",
-                "--security-opt=no-new-privileges",
-                "--pids-limit=256",
-                f"--cpus={eff_cpus}",
-                f"--memory={container_memory}",
-                "--user",
-                "10001:10001",
+                *build_hardened_docker_resource_flags(budget_tier),
                 "-e",
                 "PYTHONPATH=/opt/amde/src",
                 "-e",
@@ -476,7 +570,7 @@ class GC2CampaignRunner:
                 "-v",
                 f"{out_dir}:/output:rw",
                 "-v",
-                f"{self.repo_root}:/opt/amde:ro",
+                f"{payload_dir}:/opt/amde:ro",
                 "--entrypoint",
                 "python",
                 image_ref,
@@ -504,7 +598,7 @@ class GC2CampaignRunner:
                     cmd,
                     capture_output=True,
                     text=True,
-                    timeout=float(time_budget_s) + 60.0,
+                    timeout=kill_timeout_s,
                     env=clean_env,
                 )
             except subprocess.TimeoutExpired:
@@ -515,12 +609,17 @@ class GC2CampaignRunner:
                     inference_time_s=0.0,
                     peak_rss_mb=0.0,
                     eval_trials=0,
-                    error=f"Container execution exceeded hard wall cap ({float(time_budget_s) + 60.0:.1f}s).",
+                    error=f"Container execution exceeded hard wall cap ({kill_timeout_s:.1f}s).",
                     metadata={
                         "failure_class": FailureClass.TIMEOUT.value,
                         "image_ref": image_ref,
                         "image_digest": image_digest,
                         "execution_mode": "docker_isolated",
+                        "budget_tier": budget_tier,
+                        "container_cpus": eff_cpus,
+                        "container_memory": pol["memory"],
+                        "container_memory_swap": pol["memory_swap"],
+                        "payload_sha256": payload_info["payload_sha256"],
                     },
                 )
 
@@ -613,11 +712,10 @@ class GC2CampaignRunner:
         y_test: Any,
         primary_metric: str,
         split_kind: str = "iid",
+        budget_tier: str = "medium",
         time_budget_s: float = 12.0,
         max_evals: int = 5,
         max_workers: int = 1,
-        container_cpus: int | None = None,
-        container_memory: str = "8g",
         worker_id: str = "local_worker_1",
         is_contingency_retry: bool = False,
         failure_class: FailureClass | None = None,
@@ -701,11 +799,10 @@ class GC2CampaignRunner:
                     entrant_id=entrant_id,
                     task_type=task_type,
                     seed=seed,
+                    budget_tier=budget_tier,
                     time_budget_s=time_budget_s,
                     max_evals=max_evals,
                     max_workers=max_workers,
-                    container_cpus=container_cpus,
-                    container_memory=container_memory,
                     X_train=X_train,
                     y_train=y_train,
                     X_val=X_val,

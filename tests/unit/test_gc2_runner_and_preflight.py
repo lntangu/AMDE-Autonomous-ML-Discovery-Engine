@@ -2,18 +2,39 @@
 
 from __future__ import annotations
 
+import inspect
 import json
+import os
+import re
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import numpy as np
+import pandas as pd
+import yaml
 from sklearn.datasets import make_classification
 
-from amde.arena.gc2.protocol import CampaignStage, DataOfficiality, FailureClass
-from amde.arena.gc2.runner import GC2CampaignRunner, evaluate_campaign_preflight, run_local_smoke_campaign
+from amde.arena.gc2.adapters import GC2_ADAPTER_REGISTRY
+from amde.arena.gc2.protocol import (
+    FROZEN_TIER_RESOURCE_POLICY,
+    CampaignStage,
+    DataOfficiality,
+    FailureClass,
+    build_hardened_docker_resource_flags,
+    get_tier_resource_policy,
+)
+from amde.arena.gc2.registry import AMDEv71AutoMLAdapter
+from amde.arena.gc2.runner import (
+    GC2CampaignRunner,
+    evaluate_campaign_preflight,
+    run_local_smoke_campaign,
+    stage_minimal_runtime_payload,
+)
 from amde.arena.gc2.store import ObservatoryStore
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -192,6 +213,13 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fake_repo = Path(tmp) / "repo"
             (fake_repo / "docker" / "gc2").mkdir(parents=True, exist_ok=True)
+            shutil.copytree(ROOT / "src", fake_repo / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            shutil.copytree(ROOT / "scripts", fake_repo / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            (fake_repo / ".git").mkdir(parents=True, exist_ok=True)
+            (fake_repo / ".git" / "config").write_text("[core]\n\trepositoryformatversion = 0\n", encoding="utf-8")
+            (fake_repo / ".env").write_text("SECRET_TOKEN=supersecret\n", encoding="utf-8")
+            (fake_repo / "docs").mkdir(parents=True, exist_ok=True)
+            (fake_repo / "docs" / "private.md").write_text("private notes\n", encoding="utf-8")
             manifest = {
                 "docker_daemon_available": True,
                 "qualification_status": "QUALIFIED_CONTAINER_FLEET",
@@ -210,6 +238,7 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
             captured_cmds: list[list[str]] = []
             inspect_cmds: list[list[str]] = []
             y_test_staged: list[bool] = []
+            payload_checks: list[dict[str, object]] = []
 
             def fake_docker_run(cmd, **kwargs):  # type: ignore[no-untyped-def]
                 if len(cmd) >= 3 and cmd[:3] == ["docker", "image", "inspect"]:
@@ -218,6 +247,21 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
                 captured_cmds.append(list(cmd))
                 in_mount = [arg.split(":/input:ro")[0] for arg in cmd if isinstance(arg, str) and arg.endswith(":/input:ro")][0]
                 out_mount = [arg.split(":/output:rw")[0] for arg in cmd if isinstance(arg, str) and arg.endswith(":/output:rw")][0]
+                amde_mount = [arg.split(":/opt/amde:ro")[0] for arg in cmd if isinstance(arg, str) and arg.endswith(":/opt/amde:ro")][0]
+                amde_root = Path(amde_mount)
+                payload_checks.append(
+                    {
+                        "same_as_repo": amde_root.resolve() == fake_repo.resolve(),
+                        "has_worker": (amde_root / "scripts" / "gc2_container_worker.py").is_file(),
+                        "has_git": (amde_root / ".git").exists(),
+                        "has_env": (amde_root / ".env").exists(),
+                        "has_docs": (amde_root / "docs").exists(),
+                        "has_runner": (amde_root / "src" / "amde" / "arena" / "gc2" / "runner.py").exists(),
+                        "has_datasets": (amde_root / "src" / "amde" / "arena" / "gc2" / "datasets.py").exists(),
+                        "has_api": (amde_root / "src" / "amde" / "arena" / "gc2" / "api.py").exists(),
+                        "has_cli": (amde_root / "src" / "amde" / "arena" / "gc2" / "cli.py").exists(),
+                    }
+                )
                 in_files = {p.name for p in Path(in_mount).iterdir()}
                 y_test_staged.append("y_test.json" in in_files or "y_test" in in_files)
                 probs = [[0.9, 0.1] if int(v) == 0 else [0.1, 0.9] for v in y_test]
@@ -282,6 +326,10 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
                 "10001:10001",
                 "--cpus=4",
                 "--memory=8g",
+                "--memory-swap=8g",
+                "OMP_NUM_THREADS=4",
+                "OPENBLAS_NUM_THREADS=4",
+                "MKL_NUM_THREADS=4",
                 "--entrypoint",
             ):
                 self.assertIn(required_flag, cmd)
@@ -292,6 +340,22 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
             self.assertEqual(cmd[ep_idx + 2], expected_digest)
             self.assertEqual(cmd[img_idx + 1], "/opt/amde/scripts/gc2_container_worker.py")
             self.assertEqual(y_test_staged, [False])
+            self.assertEqual(
+                payload_checks,
+                [
+                    {
+                        "same_as_repo": False,
+                        "has_worker": True,
+                        "has_git": False,
+                        "has_env": False,
+                        "has_docs": False,
+                        "has_runner": False,
+                        "has_datasets": False,
+                        "has_api": False,
+                        "has_cli": False,
+                    }
+                ],
+            )
             self.assertGreater(res["skill_score"], 0.9)
 
             # Digest mismatch on docker image inspect must fail closed cleanly
@@ -428,6 +492,152 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
             with mock.patch("amde.arena.gc2.runner._current_head_sha", return_value=fake_sha):
                 pf = evaluate_campaign_preflight(fake_repo, mode="OFFICIAL_SANDBOXED")
             self.assertEqual(pf["gates"]["independent_readiness_audit"]["status"], "NOT_RUN")
+
+    def test_stage_minimal_runtime_payload_excludes_secrets_and_imports_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_repo = Path(tmp) / "repo"
+            shutil.copytree(ROOT / "src", fake_repo / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            shutil.copytree(ROOT / "scripts", fake_repo / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            for rel, body in (
+                (".git/config", "[core]\n\tbare = false\n"),
+                (".env", "CF_API_TOKEN=secret\n"),
+                ("secrets.json", '{"token": "ghp_123"}\n'),
+                ("docs/secret.md", "confidential\n"),
+                ("tests/test_x.py", "x = 1\n"),
+            ):
+                p = fake_repo / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(body, encoding="utf-8")
+
+            payload = Path(tmp) / "payload"
+            payload.mkdir()
+            meta = stage_minimal_runtime_payload(fake_repo, payload, include_qualify_harness=False)
+            self.assertGreater(meta["file_count"], 10)
+            self.assertRegex(meta["payload_sha256"], r"^[0-9a-f]{64}$")
+            for forbidden in (
+                ".git",
+                ".env",
+                "secrets.json",
+                "docs",
+                "tests",
+                "scripts/gc2_qualify_adapters.py",
+                "src/amde/arena/gc2/runner.py",
+                "src/amde/arena/gc2/datasets.py",
+                "src/amde/arena/gc2/api.py",
+                "src/amde/arena/gc2/cli.py",
+            ):
+                self.assertFalse((payload / forbidden).exists(), msg=f"Forbidden path leaked into payload: {forbidden}")
+
+            # Verify staged payload supports standalone adapter & container worker imports
+            sub_env = dict(os.environ)
+            sub_env["PYTHONPATH"] = f"{payload / 'src'}{os.pathsep}{payload}"
+            proc = subprocess.run(
+                [sys.executable, "-c", "import amde.arena.gc2.adapters, scripts.gc2_container_worker; print('PAYLOAD_OK')"],
+                cwd=str(payload),
+                env=sub_env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=f"Payload import failed: {proc.stderr}")
+            self.assertIn("PAYLOAD_OK", proc.stdout)
+
+    def test_frozen_resource_parity_across_policy_dockerfiles_and_yaml(self) -> None:
+        from docker.gc2.build_and_qualify import DEFAULT_DOCKER_RUN_FLAGS
+
+        spec = yaml.safe_load((ROOT / "docs" / "championship" / "global-v2" / "benchmark_campaign_1367.yaml").read_text(encoding="utf-8"))
+        yaml_tiers = spec["resource_policy_by_tier"]
+        self.assertEqual(set(yaml_tiers.keys()), set(FROZEN_TIER_RESOURCE_POLICY.keys()))
+
+        for tier in ("small", "medium", "large"):
+            pol = get_tier_resource_policy(tier)
+            self.assertEqual(pol["memory_swap"], pol["memory"])
+            self.assertEqual(pol["cpus"], 4)
+            self.assertEqual(pol["threads"], 4)
+            self.assertEqual(yaml_tiers[tier]["time_budget_s"], pol["time_budget_s"])
+            self.assertEqual(yaml_tiers[tier]["cpus"], pol["cpus"])
+            self.assertEqual(yaml_tiers[tier]["memory"], pol["memory"])
+            self.assertEqual(yaml_tiers[tier]["memory_swap"], pol["memory_swap"])
+            self.assertEqual(yaml_tiers[tier]["threads"], pol["threads"])
+
+            flags = build_hardened_docker_resource_flags(tier)
+            self.assertIn(f"--cpus={pol['cpus']}", flags)
+            self.assertIn(f"--memory={pol['memory']}", flags)
+            self.assertIn(f"--memory-swap={pol['memory_swap']}", flags)
+            self.assertIn(f"OMP_NUM_THREADS={pol['threads']}", flags)
+
+        self.assertEqual(DEFAULT_DOCKER_RUN_FLAGS, build_hardened_docker_resource_flags("small"))
+        self.assertIn("--memory-swap=4g", DEFAULT_DOCKER_RUN_FLAGS)
+        self.assertIn("--cpus=4", DEFAULT_DOCKER_RUN_FLAGS)
+        self.assertIn("OMP_NUM_THREADS=4", DEFAULT_DOCKER_RUN_FLAGS)
+
+        dockerfiles = sorted((ROOT / "docker" / "gc2").glob("Dockerfile.*"))
+        self.assertEqual(len(dockerfiles), 11)
+        for df in dockerfiles:
+            txt = df.read_text(encoding="utf-8")
+            self.assertIn("OMP_NUM_THREADS=4", txt, msg=df.name)
+            self.assertIn("OPENBLAS_NUM_THREADS=4", txt, msg=df.name)
+            self.assertIn("MKL_NUM_THREADS=4", txt, msg=df.name)
+
+    def test_post_fit_x_test_boundary_for_all_adapters(self) -> None:
+        # 1. Verify source ordering: every external GC2 adapter calls .fit()/.train() strictly before X_test conversion
+        external_ids = [k for k in GC2_ADAPTER_REGISTRY if k != "amde_v7_1_automl"]
+        for eid in external_ids:
+            cls = GC2_ADAPTER_REGISTRY[eid]
+            src = inspect.getsource(cls.run_task)
+            m_fit = re.search(r"\b(?:fit|fit_predict|train|run|compare_models)\s*\(", src)
+            m_te = re.search(r"(?:_to_dataframe|_to_numeric_matrix)\(\s*X_test\b", src)
+            self.assertIsNotNone(m_fit, msg=f"Missing fit call in {eid}")
+            self.assertIsNotNone(m_te, msg=f"Missing X_test conversion in {eid}")
+            assert m_fit is not None and m_te is not None
+            self.assertGreater(m_te.start(), m_fit.start(), msg=f"{eid} inspects X_test before fitting completes")
+
+        # 2. Live _XTestGuard proxy on AMDEv71AutoMLAdapter verifying fit completes before X_test access
+        X, y = make_classification(n_samples=60, n_features=6, random_state=7)
+        fit_state = {"done": False}
+        X_test_arr = X[48:]
+
+        class _XTestGuard:
+            def __array__(self, dtype=None):  # type: ignore[no-untyped-def]
+                if not fit_state["done"]:
+                    raise AssertionError("X_test coerced before estimator fit completed!")
+                return np.asarray(X_test_arr, dtype=dtype) if dtype is not None else np.asarray(X_test_arr)
+
+            def __len__(self) -> int:
+                if not fit_state["done"]:
+                    raise AssertionError("len(X_test) queried before estimator fit completed!")
+                return len(X_test_arr)
+
+            def __getattr__(self, item: str):  # type: ignore[no-untyped-def]
+                if not fit_state["done"]:
+                    raise AssertionError(f"X_test.{item} accessed before estimator fit completed!")
+                return getattr(X_test_arr, item)
+
+        from amde.wrapper import AMDEClassifier
+
+        orig_fit = AMDEClassifier.fit
+
+        def tracked_fit(self_est, X_tr, y_tr, *args, **kwargs):  # type: ignore[no-untyped-def]
+            out = orig_fit(self_est, X_tr, y_tr, *args, **kwargs)
+            fit_state["done"] = True
+            return out
+
+        with mock.patch.object(AMDEClassifier, "fit", tracked_fit):
+            res = AMDEv71AutoMLAdapter().run_task(
+                X_train=X[:36],
+                y_train=y[:36],
+                X_val=X[36:48],
+                y_val=y[36:48],
+                X_test=_XTestGuard(),  # type: ignore[arg-type]
+                task_type="binary",
+                seed=101,
+                time_budget_s=2.0,
+                max_evals=2,
+                max_workers=1,
+            )
+        self.assertEqual(res.status, "ok", msg=f"Unexpected failure: {res.error}")
+        self.assertTrue(fit_state["done"])
 
 
 if __name__ == "__main__":

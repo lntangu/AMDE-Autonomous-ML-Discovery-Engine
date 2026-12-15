@@ -214,6 +214,24 @@ class GC2SecurityReliabilityStoreTests(unittest.TestCase):
             if item.get("container_smoke_passed"):
                 self.assertIsNotNone(item.get("image_digest"), msg=f"{eid} cannot claim smoke pass without digest")
 
+    def test_store_upsert_run_rejects_missing_or_invalid_stage(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ObservatoryStore(Path(tmp) / "stage_check.db")
+            for bad_stage in (None, "", "untagged", "stage_z_unknown"):
+                rec = {
+                    "run_id": f"r_{bad_stage}",
+                    "campaign_id": "cmp_test",
+                    "entrant_id": "amde_v7_1_automl",
+                    "dataset_id": "oml_kr_vs_kp",
+                    "seed": 101,
+                    "state": RunLifecycleState.COMPLETED.value,
+                    "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+                }
+                if bad_stage is not None:
+                    rec["stage"] = bad_stage
+                with self.assertRaises(ValueError, msg=f"Expected ValueError for stage={bad_stage!r}"):
+                    store.upsert_run(rec)
+
 
 if __name__ == "__main__":
     unittest.main()

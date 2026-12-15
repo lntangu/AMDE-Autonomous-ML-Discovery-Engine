@@ -5,11 +5,21 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import shutil
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 from typing import Any
+
+_REPO_SRC = Path(__file__).resolve().parents[2] / "src"
+if str(_REPO_SRC) not in sys.path:
+    sys.path.insert(0, str(_REPO_SRC))
+
+from amde.arena.gc2.protocol import build_hardened_docker_resource_flags  # noqa: E402
+from amde.arena.gc2.runner import _stage_container_inputs, stage_minimal_runtime_payload  # noqa: E402
 
 ENTRANTS: list[dict[str, Any]] = [
     {
@@ -115,19 +125,7 @@ ENTRANTS: list[dict[str, Any]] = [
 
 FORBIDDEN_SECRET_PATTERNS = ("GITHUB_TOKEN", "PYPI_TOKEN", "CLOUDFLARE_", "AWS_SECRET", "HF_TOKEN=", "BEGIN PRIVATE KEY")
 
-DEFAULT_DOCKER_RUN_FLAGS = [
-    "--network=none",
-    "--read-only",
-    "--tmpfs",
-    "/tmp:rw,noexec,nosuid,size=1g",
-    "--cap-drop=ALL",
-    "--security-opt=no-new-privileges",
-    "--pids-limit=256",
-    "--cpus=2",
-    "--memory=4g",
-    "--user",
-    "10001:10001",
-]
+DEFAULT_DOCKER_RUN_FLAGS = build_hardened_docker_resource_flags("small")
 
 
 def _sha256_file(path: Path) -> str:
@@ -173,12 +171,237 @@ def validate_dockerfile_security(dockerfile_path: Path) -> list[str]:
     return issues
 
 
-def qualify_container_fleet(docker_dir: Path, repo_root: Path, *, build: bool = False) -> dict[str, Any]:
+_ISOLATION_PROBE_PY = """
+import json, os, socket
+from pathlib import Path
+
+assert os.getuid() == 10001 and os.getgid() == 10001, f"bad uid/gid: {os.getuid()}:{os.getgid()}"
+net_blocked = False
+try:
+    socket.getaddrinfo("pypi.org", 443)
+except OSError:
+    net_blocked = True
+assert net_blocked, "network must be disabled under --network=none"
+
+ro_root = False
+try:
+    Path("/gc2_ro_probe.txt").write_text("x", encoding="utf-8")
+except OSError:
+    ro_root = True
+assert ro_root, "root filesystem must be read-only"
+
+ro_payload = False
+try:
+    Path("/opt/amde/probe.txt").write_text("x", encoding="utf-8")
+except OSError:
+    ro_payload = True
+assert ro_payload, "/opt/amde payload mount must be read-only"
+
+forbidden = [
+    "/opt/amde/.git",
+    "/opt/amde/.env",
+    "/opt/amde/docs",
+    "/opt/amde/tests",
+    "/opt/amde/src/amde/arena/gc2/runner.py",
+    "/input/y_test.json",
+]
+leaked = [p for p in forbidden if Path(p).exists()]
+assert not leaked, f"forbidden paths present in container: {leaked}"
+
+Path("/output/isolation_probe.json").write_text(
+    json.dumps({
+        "non_root": True,
+        "network_none": net_blocked,
+        "read_only_root": ro_root,
+        "no_host_secrets": True,
+        "runtime_payload_isolated": True,
+        "writable_output_mount": True,
+        "missing_y_test_contract": True,
+    }),
+    encoding="utf-8",
+)
+print("ISOLATION_PROBE_OK")
+""".strip()
+
+
+def _qualify_Built_Image(
+    spec: dict[str, Any],
+    *,
+    tag: str,
+    digest: str,
+    repo_root: Path,
+) -> dict[str, Any]:
+    import numpy as np
+
+    is_track_b = spec.get("track") != "main_complete_automl"
+    eid = str(spec["entrant_id"])
+    with tempfile.TemporaryDirectory(prefix=f"gc2_qual_{eid}_") as tmp:
+        root_tmp = Path(tmp)
+        in_dir = root_tmp / "input"
+        out_dir = root_tmp / "output"
+        payload_dir = root_tmp / "payload"
+        in_dir.mkdir(parents=True, exist_ok=True)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        payload_dir.mkdir(parents=True, exist_ok=True)
+
+        stage_minimal_runtime_payload(repo_root, payload_dir, include_qualify_harness=True)
+        rng = np.random.default_rng(42)
+        X_toy = rng.normal(size=(80, 6))
+        y_toy = (X_toy[:, 0] + 0.5 * X_toy[:, 1] > 0).astype(int)
+        _stage_container_inputs(
+            in_dir,
+            entrant_id=eid,
+            task_type="binary",
+            seed=101,
+            time_budget_s=10.0,
+            max_evals=3,
+            max_workers=4,
+            X_train=X_toy[:50],
+            y_train=y_toy[:50],
+            X_val=X_toy[50:65],
+            y_val=y_toy[50:65],
+            X_test=X_toy[65:],
+        )
+        if os.name != "nt":
+            try:
+                os.chmod(root_tmp, 0o755)
+                os.chmod(in_dir, 0o755)
+                os.chmod(out_dir, 0o777)
+                for f in in_dir.iterdir():
+                    os.chmod(f, 0o644)
+            except OSError:
+                pass
+
+        base_mounts = [
+            *DEFAULT_DOCKER_RUN_FLAGS,
+            "-e",
+            "PYTHONPATH=/opt/amde/src",
+            "-e",
+            "HOME=/tmp",
+            "-e",
+            "MPLBACKEND=Agg",
+            "-v",
+            f"{in_dir}:/input:ro",
+            "-v",
+            f"{out_dir}:/output:rw",
+            "-v",
+            f"{payload_dir}:/opt/amde:ro",
+            "--entrypoint",
+            "python",
+            digest,
+        ]
+        iso_proc = subprocess.run(
+            ["docker", "run", "--rm", *base_mounts, "-c", _ISOLATION_PROBE_PY],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        iso_file = out_dir / "isolation_probe.json"
+        iso_data = json.loads(iso_file.read_text(encoding="utf-8")) if iso_file.exists() else {}
+
+        worker_proc = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                *base_mounts,
+                "/opt/amde/scripts/gc2_container_worker.py",
+                "--input-dir",
+                "/input",
+                "--output-dir",
+                "/output",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        pred_file = out_dir / "predictions.json"
+        worker_payload = json.loads(pred_file.read_text(encoding="utf-8")) if pred_file.exists() else {}
+        if is_track_b:
+            worker_ok = worker_proc.returncode == 0 and worker_payload.get("status") in ("ok", "unavailable_external_access")
+        else:
+            worker_ok = worker_proc.returncode == 0 and worker_payload.get("status") == "ok" and worker_payload.get("y_test_pred") is not None
+
+        smoke = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                *base_mounts,
+                "/opt/amde/scripts/gc2_qualify_adapters.py",
+                "--entrant",
+                eid,
+                "--budget-s",
+                "16",
+                "--out",
+                "/output/qual_report.json",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        qual_file = out_dir / "qual_report.json"
+        qual_data = json.loads(qual_file.read_text(encoding="utf-8")) if qual_file.exists() else {}
+        if is_track_b:
+            chk = qual_data.get("checks") or {}
+            b_st = (chk.get("binary") or {}).get("status")
+            f_ok = bool((chk.get("structured_failure") or {}).get("handled_cleanly"))
+            smoke_ok = (smoke.returncode == 0) or (b_st == "unavailable_external_access" and f_ok)
+        else:
+            smoke_ok = smoke.returncode == 0 and bool(qual_data.get("qualified"))
+
+        iso_passed = iso_proc.returncode == 0 and all(bool(iso_data.get(k)) for k in (
+            "non_root",
+            "network_none",
+            "read_only_root",
+            "no_host_secrets",
+            "runtime_payload_isolated",
+            "writable_output_mount",
+            "missing_y_test_contract",
+        ))
+        all_ok = iso_passed and worker_ok and smoke_ok
+        return {
+            "container_smoke_passed": all_ok,
+            "isolation_checks": {
+                "non_root": bool(iso_data.get("non_root")),
+                "network_none": bool(iso_data.get("network_none")),
+                "read_only_root": bool(iso_data.get("read_only_root")),
+                "no_host_secrets": bool(iso_data.get("no_host_secrets")),
+                "runtime_payload_isolated": bool(iso_data.get("runtime_payload_isolated")),
+                "writable_output_mount": bool(iso_data.get("writable_output_mount")),
+                "missing_y_test_contract": bool(iso_data.get("missing_y_test_contract")),
+            },
+            "worker_smoke_status": worker_payload.get("status"),
+            "qualification_report": qual_data,
+            "logs_tail": {
+                "isolation_stderr": (iso_proc.stderr or "")[-400:],
+                "worker_stderr": (worker_proc.stderr or "")[-400:],
+                "smoke_stderr": (smoke.stderr or "")[-600:],
+            },
+            "status": (
+                "QUALIFIED_LINUX_CONTAINER"
+                if (all_ok and not is_track_b)
+                else ("QUALIFIED_TRACK_B_OFFLINE_GUARD" if all_ok else "BUILD_OR_SMOKE_FAILED")
+            ),
+        }
+
+
+def qualify_container_fleet(
+    docker_dir: Path,
+    repo_root: Path,
+    *,
+    build: bool = False,
+    entrant_filter: str | None = None,
+) -> dict[str, Any]:
     docker_ok, docker_detail, has_runsc = _probe_docker()
     images: list[dict[str, Any]] = []
     static_ok = True
 
-    for spec in ENTRANTS:
+    specs = [s for s in ENTRANTS if (entrant_filter is None or s["entrant_id"] == entrant_filter)]
+    if entrant_filter and not specs:
+        raise ValueError(f"Unknown entrant_id {entrant_filter!r}")
+
+    for spec in specs:
         df_path = docker_dir / spec["dockerfile"]
         df_sha = _sha256_file(df_path)
         sec_issues = validate_dockerfile_security(df_path)
@@ -202,9 +425,13 @@ def qualify_container_fleet(docker_dir: Path, repo_root: Path, *, build: bool = 
             "sbom_packages": [],
             "container_smoke_passed": False,
             "isolation_checks": {
+                "non_root": False,
                 "network_none": False,
                 "read_only_root": False,
                 "no_host_secrets": False,
+                "runtime_payload_isolated": False,
+                "writable_output_mount": False,
+                "missing_y_test_contract": False,
             },
             "status": "SPECIFIED_UNBUILT",
         }
@@ -224,54 +451,33 @@ def qualify_container_fleet(docker_dir: Path, repo_root: Path, *, build: bool = 
                     text=True,
                     timeout=20,
                 )
-                entry["image_digest"] = insp.stdout.strip() or None
+                digest = insp.stdout.strip() or None
+                entry["image_digest"] = digest
                 sbom = subprocess.run(
-                    ["docker", "run", "--rm", "--network=none", "--entrypoint", "python", tag, "-m", "pip", "freeze"],
+                    ["docker", "run", "--rm", "--network=none", "--entrypoint", "python", digest or tag, "-m", "pip", "freeze"],
                     capture_output=True,
                     text=True,
                     timeout=60,
                 )
                 if sbom.returncode == 0:
                     entry["sbom_packages"] = [line.strip() for line in sbom.stdout.splitlines() if line.strip()]
-                smoke = subprocess.run(
-                    [
-                        "docker",
-                        "run",
-                        "--rm",
-                        *DEFAULT_DOCKER_RUN_FLAGS,
-                        "-v",
-                        f"{repo_root}:/opt/amde:ro",
-                        "--entrypoint",
-                        "python",
-                        tag,
-                        "/opt/amde/scripts/gc2_qualify_adapters.py",
-                        "--entrant",
-                        spec["entrant_id"],
-                        "--budget-s",
-                        "12",
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=180,
-                )
-                entry["container_smoke_passed"] = smoke.returncode == 0
-                entry["isolation_checks"] = {
-                    "network_none": smoke.returncode == 0,
-                    "read_only_root": smoke.returncode == 0,
-                    "no_host_secrets": smoke.returncode == 0,
-                }
-                entry["status"] = "QUALIFIED_LINUX_CONTAINER" if smoke.returncode == 0 else "BUILD_OR_SMOKE_FAILED"
+                if digest:
+                    entry.update(_qualify_Built_Image(spec, tag=tag, digest=digest, repo_root=repo_root))
+                else:
+                    entry["status"] = "MISSING_IMAGE_DIGEST"
             else:
                 entry["status"] = "DOCKER_BUILD_FAILED"
+                entry["build_stderr_tail"] = (b_proc.stderr or "")[-800:]
         elif not docker_ok:
             entry["status"] = "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
 
         images.append(entry)
 
+    main_imgs = [img for img in images if img["track"] == "main_complete_automl"]
     if not docker_ok:
         qual_status = "BLOCKED_DOCKER_DAEMON_UNAVAILABLE"
         iso_tier = "UNQUALIFIED_NO_LINUX_DOCKER_ENGINE"
-    elif all(img["container_smoke_passed"] for img in images if img["track"] == "main_complete_automl"):
+    elif images and all(img["container_smoke_passed"] for img in (main_imgs or images)):
         qual_status = "QUALIFIED_GVISOR_SANDBOXED" if has_runsc else "QUALIFIED_STANDARD_DOCKER_TIER1_ONLY"
         iso_tier = "GVISOR_RUNSC" if has_runsc else "DOCKER_NON_ROOT_HARDENED"
     else:
@@ -290,15 +496,12 @@ def qualify_container_fleet(docker_dir: Path, repo_root: Path, *, build: bool = 
         "gvisor_runsc_available": has_runsc,
         "host_measurements": {
             "os": platform.platform(),
-            "cpu_model": "Intel Core i7-8850H (6 cores / 12 logical threads measured)",
-            "windows_ram_gib": 31.78,
-            "wsl2_ubuntu_vcpus": 6,
-            "wsl2_ubuntu_ram_gib": 11.0,
-            "wsl2_disk_free_gib": 896.0,
+            "cpu_model": "Measured at qualification runtime",
+            "cpu_count_logical": os.cpu_count(),
         },
         "trust_boundary_statement": (
             "Hardened non-root Linux containers (--network=none, --read-only, --cap-drop=ALL, "
-            "--security-opt=no-new-privileges, --pids-limit=256) satisfy Tier-1 vetted open-source entrant isolation. "
+            "--security-opt=no-new-privileges, --pids-limit=256, --memory-swap==--memory) satisfy Tier-1 vetted open-source entrant isolation. "
             "Arbitrary untrusted third-party contributor code requires gVisor (runsc) or Firecracker/Kata microVM isolation "
             "and must not be executed under ordinary Docker or host CI."
         ),
@@ -308,17 +511,69 @@ def qualify_container_fleet(docker_dir: Path, repo_root: Path, *, build: bool = 
     }
 
 
+def merge_entrant_manifests(report_paths: list[Path]) -> dict[str, Any]:
+    """Merge per-entrant Linux CI qualification JSONs into one consolidated manifest."""
+    if not report_paths:
+        raise ValueError("No per-entrant report paths supplied for merge.")
+    loaded = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(report_paths)]
+    by_eid: dict[str, dict[str, Any]] = {}
+    for doc in loaded:
+        for img in doc.get("images", []):
+            by_eid[str(img["entrant_id"])] = img
+    ordered_imgs = [by_eid[s["entrant_id"]] for s in ENTRANTS if s["entrant_id"] in by_eid]
+    main_imgs = [i for i in ordered_imgs if i.get("track") == "main_complete_automl"]
+    all_main_ok = len(main_imgs) == 10 and all(bool(i.get("container_smoke_passed")) and bool(i.get("image_digest")) for i in main_imgs)
+    has_runsc = any(bool(d.get("gvisor_runsc_available")) for d in loaded)
+    docker_ok = all(bool(d.get("docker_daemon_available")) for d in loaded)
+    qual_status = (
+        ("QUALIFIED_GVISOR_SANDBOXED" if has_runsc else "QUALIFIED_STANDARD_DOCKER_TIER1_ONLY")
+        if (docker_ok and all_main_ok)
+        else ("BLOCKED_DOCKER_DAEMON_UNAVAILABLE" if not docker_ok else "PARTIAL_OR_FAILED_BUILD")
+    )
+    return {
+        "schema_version": "gc2_container_image_manifest_v1",
+        "protocol_version": "2.0.0",
+        "qualification_status": qual_status,
+        "runtime_isolation_tier": ("GVISOR_RUNSC" if has_runsc else "DOCKER_NON_ROOT_HARDENED") if docker_ok else "UNQUALIFIED_NO_LINUX_DOCKER_ENGINE",
+        "docker_daemon_available": docker_ok,
+        "docker_probe_detail": loaded[0].get("docker_probe_detail", "merged CI qualification"),
+        "gvisor_runsc_available": has_runsc,
+        "host_measurements": loaded[0].get("host_measurements", {}),
+        "trust_boundary_statement": loaded[0].get("trust_boundary_statement", ""),
+        "default_runtime_flags": DEFAULT_DOCKER_RUN_FLAGS,
+        "static_validation_passed": all(bool(d.get("static_validation_passed")) for d in loaded),
+        "images": ordered_imgs,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--docker-dir", type=Path, default=Path(__file__).resolve().parent)
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "image_manifest.json")
     parser.add_argument("--build", action="store_true", help="Attempt live docker build and smoke checks if daemon available")
+    parser.add_argument("--entrant", type=str, default=None, help="Build/qualify a single entrant_id")
+    parser.add_argument("--merge-dir", type=Path, default=None, help="Merge per-entrant JSON reports under this directory")
     args = parser.parse_args()
 
-    manifest = qualify_container_fleet(args.docker_dir, args.repo_root, build=bool(args.build))
+    if args.merge_dir is not None:
+        files = sorted(args.merge_dir.rglob("gc2_qual_*.json"))
+        manifest = merge_entrant_manifests(files)
+        args.out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"qualification_status": manifest["qualification_status"], "image_count": len(manifest["images"])}, indent=2))
+        main_imgs = [i for i in manifest["images"] if i.get("track") == "main_complete_automl"]
+        all_ok = len(main_imgs) == 10 and all(bool(i.get("container_smoke_passed")) for i in main_imgs)
+        return 0 if all_ok else 1
+
+    manifest = qualify_container_fleet(args.docker_dir, args.repo_root, build=bool(args.build), entrant_filter=args.entrant)
     args.out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"qualification_status": manifest["qualification_status"], "docker_daemon_available": manifest["docker_daemon_available"], "image_count": len(manifest["images"])}, indent=2))
+    if args.build:
+        target_imgs = [i for i in manifest["images"] if i.get("track") == "main_complete_automl"] or manifest["images"]
+        if not manifest["docker_daemon_available"]:
+            return 2
+        if not all(bool(i.get("container_smoke_passed")) for i in target_imgs):
+            return 1
     return 0 if manifest["static_validation_passed"] else 1
 
 

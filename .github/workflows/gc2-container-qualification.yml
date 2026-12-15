@@ -1,0 +1,99 @@
+name: GC2 Linux Container Qualification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "docker/gc2/**"
+      - "scripts/gc2_container_worker.py"
+      - "scripts/gc2_qualify_adapters.py"
+      - "src/amde/arena/gc2/adapters.py"
+      - "src/amde/arena/gc2/protocol.py"
+      - "src/amde/arena/gc2/registry.py"
+      - "src/amde/arena/gc2/runner.py"
+      - ".github/workflows/gc2-container-qualification.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  qualify-entrant:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        entrant:
+          - amde_v7_1_automl
+          - flaml_automl
+          - lightautoml
+          - mljar_supervised
+          - h2o_automl_oss
+          - fedot_automl
+          - tpot2_automl
+          - pycaret_core
+          - bluecast_automl
+          - autogluon_tabular
+          - tabicl_v2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install host qualification orchestrator deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy pandas psutil pyyaml scikit-learn scipy
+      - name: Verify Docker Engine availability
+        run: |
+          docker version
+          docker info --format '{{json .Runtimes}}'
+      - name: Build and qualify isolated Linux container for ${{ matrix.entrant }}
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          mkdir -p artifacts
+          python docker/gc2/build_and_qualify.py \
+            --build \
+            --entrant "${{ matrix.entrant }}" \
+            --out "artifacts/gc2_qual_${{ matrix.entrant }}.json"
+      - name: Upload per-entrant container qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gc2-qual-${{ matrix.entrant }}
+          path: artifacts/gc2_qual_${{ matrix.entrant }}.json
+          if-no-files-found: warn
+
+  aggregate-manifest:
+    needs: qualify-entrant
+    if: always()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install host manifest deps
+        run: python -m pip install numpy pandas psutil pyyaml scikit-learn scipy
+      - name: Download all per-entrant qualification reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gc2-qual-*
+          path: ci_reports
+      - name: Merge and verify Linux container manifest
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          python docker/gc2/build_and_qualify.py \
+            --merge-dir ci_reports \
+            --out image_manifest_linux_ci.json
+      - name: Upload consolidated Linux container manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gc2-linux-image-manifest
+          path: image_manifest_linux_ci.json
+          if-no-files-found: error

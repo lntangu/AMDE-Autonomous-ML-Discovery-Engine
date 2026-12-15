@@ -27,7 +27,7 @@ Measured on the current development host (`2026-12-14`) — not assumed to be a 
 ## 3. Parallel Fleet Sizing for 1–3 Day Campaign Target
 Adding `~15s` container setup/teardown overhead per attempt across `1,367` runs adds `5.70` single-worker hours (`~56.72` worst-case single-worker hours total; empirical median runs are expected to complete faster when early stopping triggers).
 
-| Linux Docker Host Capacity (each worker `2–4` vCPU, `8–16` GiB RAM) | Worst-Case Wall Time | Fits 1–3 Day Window? | Status on Current Windows Host |
+| Linux Docker Host Capacity (each worker `4` vCPU, `4` threads, `4–8` GiB RAM per `FROZEN_TIER_RESOURCE_POLICY`, `--memory-swap == --memory`) | Worst-Case Wall Time | Fits 1–3 Day Window? | Status on Current Windows Host |
 |---|---:|---|---|
 | **Single worker** | `~56.7 hours` (`2.36 days`) | Borderline (no margin) | **Blocked** (Docker daemon stopped) |
 | **2 workers** | **`~28.4 hours` (`1.18 days`)** | Yes | Requires Linux Docker host (`>= 32 GiB` RAM recommended) |

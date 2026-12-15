@@ -4,12 +4,91 @@ from __future__ import annotations
 
 import math
 from enum import Enum
+from types import MappingProxyType
 from typing import Any, Mapping
 
 
 GC2_PROTOCOL_VERSION = "2.0.0"
 GC2_MISSION_ID = "AMDE-GC2-ULTIMATE-001"
 MAX_CAMPAIGN_EXECUTIONS = 1367
+
+
+FROZEN_TIER_RESOURCE_POLICY: Mapping[str, Mapping[str, Any]] = MappingProxyType(
+    {
+        "small": MappingProxyType(
+            {
+                "time_budget_s": 60.0,
+                "hard_wall_grace_s": 60.0,
+                "cpus": 4,
+                "threads": 4,
+                "memory": "4g",
+                "memory_swap": "4g",
+                "pids_limit": 256,
+                "tmpfs": "/tmp:rw,noexec,nosuid,size=1g",
+            }
+        ),
+        "medium": MappingProxyType(
+            {
+                "time_budget_s": 180.0,
+                "hard_wall_grace_s": 60.0,
+                "cpus": 4,
+                "threads": 4,
+                "memory": "8g",
+                "memory_swap": "8g",
+                "pids_limit": 256,
+                "tmpfs": "/tmp:rw,noexec,nosuid,size=2g",
+            }
+        ),
+        "large": MappingProxyType(
+            {
+                "time_budget_s": 300.0,
+                "hard_wall_grace_s": 60.0,
+                "cpus": 4,
+                "threads": 4,
+                "memory": "8g",
+                "memory_swap": "8g",
+                "pids_limit": 256,
+                "tmpfs": "/tmp:rw,noexec,nosuid,size=2g",
+            }
+        ),
+    }
+)
+
+
+def get_tier_resource_policy(tier: str) -> dict[str, Any]:
+    """Return a copy of the immutable frozen resource parity policy for a task tier."""
+    key = str(tier or "").strip().lower()
+    if key not in FROZEN_TIER_RESOURCE_POLICY:
+        raise ValueError(f"Unknown GC2 compute budget tier: {tier!r}. Expected one of {sorted(FROZEN_TIER_RESOURCE_POLICY)}.")
+    return dict(FROZEN_TIER_RESOURCE_POLICY[key])
+
+
+def build_hardened_docker_resource_flags(tier: str) -> list[str]:
+    """Build identical security and resource Docker CLI flags for every competitor in a tier."""
+    pol = get_tier_resource_policy(tier)
+    threads = str(int(pol["threads"]))
+    return [
+        "--network=none",
+        "--read-only",
+        "--tmpfs",
+        str(pol["tmpfs"]),
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        f"--pids-limit={int(pol['pids_limit'])}",
+        f"--cpus={int(pol['cpus'])}",
+        f"--memory={pol['memory']}",
+        f"--memory-swap={pol['memory_swap']}",
+        "--user",
+        "10001:10001",
+        "-e",
+        f"OMP_NUM_THREADS={threads}",
+        "-e",
+        f"OPENBLAS_NUM_THREADS={threads}",
+        "-e",
+        f"MKL_NUM_THREADS={threads}",
+        "-e",
+        f"NUMEXPR_NUM_THREADS={threads}",
+    ]
 
 
 class GC2Verdict(str, Enum):

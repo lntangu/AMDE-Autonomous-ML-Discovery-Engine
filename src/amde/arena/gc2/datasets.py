@@ -10,7 +10,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupShuffleSplit, StratifiedShuffleSplit, ShuffleSplit
+from sklearn.model_selection import GroupShuffleSplit, ShuffleSplit, StratifiedGroupKFold, StratifiedShuffleSplit
 
 from amde.arena.gc2.store import scrub_secrets
 
@@ -54,16 +54,32 @@ def serialize_dataframe_preserving_dtypes(df: pd.DataFrame, out_dir: Path, name:
     for col in df_copy.columns:
         ser = df_copy[col]
         if isinstance(ser.dtype, pd.CategoricalDtype):
+            cat_dt = ser.cat.categories.dtype
+            if pd.api.types.is_integer_dtype(cat_dt):
+                cat_vtype = "int"
+            elif pd.api.types.is_float_dtype(cat_dt):
+                cat_vtype = "float"
+            elif pd.api.types.is_bool_dtype(cat_dt):
+                cat_vtype = "bool"
+            else:
+                cat_vtype = "str"
             categories = [str(c) for c in ser.cat.categories.tolist()]
             schema_records.append(
                 {
                     "column": str(col),
                     "kind": "categorical",
+                    "category_value_type": cat_vtype,
                     "ordered": bool(ser.cat.ordered),
                     "categories": categories,
                 }
             )
-            df_copy[col] = ser.astype("string")
+            # Map via cat.codes so int/bool categories containing NaNs never float-promote ('10' -> '10.0')
+            codes = ser.cat.codes.tolist()
+            df_copy[col] = pd.Series(
+                [pd.NA if int(code) < 0 else categories[int(code)] for code in codes],
+                index=df_copy.index,
+                dtype="string",
+            )
         elif pd.api.types.is_bool_dtype(ser.dtype):
             schema_records.append({"column": str(col), "kind": "bool"})
         elif pd.api.types.is_integer_dtype(ser.dtype):
@@ -139,12 +155,24 @@ def load_dataframe_preserving_dtypes(parquet_path: Path, schema_path: Path) -> p
         if col not in df.columns:
             continue
         if kind == "categorical":
-            cats = spec.get("categories", [])
+            raw_cats = spec.get("categories", [])
             ordered = bool(spec.get("ordered", False))
-            str_vals = df[col].astype("object").where(df[col].notna(), None)
-            str_vals = str_vals.map(lambda v: str(v) if v is not None else None)
+            cat_vtype = spec.get("category_value_type", "str")
+            raw_objs = df[col].astype("object").where(df[col].notna(), None).tolist()
+            if cat_vtype == "int":
+                cats: list[Any] = [int(float(c)) for c in raw_cats]
+                vals: list[Any] = [int(float(v)) if v is not None else None for v in raw_objs]
+            elif cat_vtype == "float":
+                cats = [float(c) for c in raw_cats]
+                vals = [float(v) if v is not None else None for v in raw_objs]
+            elif cat_vtype == "bool":
+                cats = [str(c).strip().lower() in ("true", "1") if not isinstance(c, bool) else c for c in raw_cats]
+                vals = [(str(v).strip().lower() in ("true", "1") if not isinstance(v, bool) else v) if v is not None else None for v in raw_objs]
+            else:
+                cats = [str(c) for c in raw_cats]
+                vals = [str(v) if v is not None else None for v in raw_objs]
             dtype = pd.CategoricalDtype(categories=cats, ordered=ordered)
-            df[col] = pd.Series(pd.Categorical(str_vals, categories=cats, ordered=ordered), index=df.index, dtype=dtype)
+            df[col] = pd.Series(pd.Categorical(vals, categories=cats, ordered=ordered), index=df.index, dtype=dtype)
         elif kind == "string":
             df[col] = df[col].astype("string")
         elif kind == "bool":
@@ -171,6 +199,12 @@ def _to_numeric_for_shift(series: pd.Series) -> np.ndarray:
     return codes
 
 
+def _feature_signature_groups(df: pd.DataFrame, target_col: str) -> np.ndarray:
+    """Hash feature rows deterministically so identical feature vectors share a split group."""
+    feat_cols = [c for c in df.columns if c != target_col]
+    return pd.util.hash_pandas_object(df[feat_cols], index=False).to_numpy(dtype=np.uint64)
+
+
 def build_split_indices(
     df: pd.DataFrame,
     *,
@@ -188,23 +222,59 @@ def build_split_indices(
 
     y = df[target_col]
     idx_all = np.arange(n, dtype=np.int64)
+    feat_groups = _feature_signature_groups(df, target_col)
+    has_dup_features = int(len(np.unique(feat_groups))) < n
 
     if category == "iid_classification":
         y_str = y.astype("string").fillna("__NA__").to_numpy()
-        sss1 = StratifiedShuffleSplit(n_splits=1, test_size=0.20, random_state=int(seed))
-        trv_pos, test_pos = next(sss1.split(idx_all, y_str))
-        sss2 = StratifiedShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed) + 1)
-        tr_rel, val_rel = next(sss2.split(trv_pos, y_str[trv_pos]))
-        train_idx, val_idx, test_idx = trv_pos[tr_rel], trv_pos[val_rel], test_pos
-        meta: dict[str, Any] = {"policy": "stratified_iid"}
+        if has_dup_features:
+            assigned = False
+            try:
+                sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=int(seed))
+                folds = [test_f for _, test_f in sgkf.split(idx_all, y_str, groups=feat_groups)]
+                if len(folds) == 5 and all(len(f) > 0 for f in folds):
+                    test_idx = folds[0]
+                    val_idx = folds[1]
+                    train_idx = np.concatenate(folds[2:])
+                    if len(np.unique(y_str[train_idx])) == len(np.unique(y_str)) and len(np.unique(y_str[test_idx])) >= 2:
+                        assigned = True
+            except Exception:
+                assigned = False
+            if assigned:
+                meta: dict[str, Any] = {
+                    "policy": "stratified_feature_group_disjoint_iid",
+                    "feature_group_disjoint": True,
+                }
+            else:
+                gss1 = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=int(seed))
+                trv_pos, test_pos = next(gss1.split(idx_all, y_str, groups=feat_groups))
+                gss2 = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed) + 1)
+                tr_rel, val_rel = next(gss2.split(trv_pos, y_str[trv_pos], groups=feat_groups[trv_pos]))
+                train_idx, val_idx, test_idx = trv_pos[tr_rel], trv_pos[val_rel], test_pos
+                meta = {"policy": "feature_group_disjoint_iid", "feature_group_disjoint": True}
+        else:
+            sss1 = StratifiedShuffleSplit(n_splits=1, test_size=0.20, random_state=int(seed))
+            trv_pos, test_pos = next(sss1.split(idx_all, y_str))
+            sss2 = StratifiedShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed) + 1)
+            tr_rel, val_rel = next(sss2.split(trv_pos, y_str[trv_pos]))
+            train_idx, val_idx, test_idx = trv_pos[tr_rel], trv_pos[val_rel], test_pos
+            meta = {"policy": "stratified_iid", "feature_group_disjoint": True}
 
     elif category == "iid_regression":
-        ss1 = ShuffleSplit(n_splits=1, test_size=0.20, random_state=int(seed))
-        trv_pos, test_pos = next(ss1.split(idx_all))
-        ss2 = ShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed) + 1)
-        tr_rel, val_rel = next(ss2.split(trv_pos))
-        train_idx, val_idx, test_idx = trv_pos[tr_rel], trv_pos[val_rel], test_pos
-        meta = {"policy": "random_iid"}
+        if has_dup_features:
+            gss1 = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=int(seed))
+            trv_pos, test_pos = next(gss1.split(idx_all, groups=feat_groups))
+            gss2 = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed) + 1)
+            tr_rel, val_rel = next(gss2.split(trv_pos, groups=feat_groups[trv_pos]))
+            train_idx, val_idx, test_idx = trv_pos[tr_rel], trv_pos[val_rel], test_pos
+            meta = {"policy": "feature_group_disjoint_iid", "feature_group_disjoint": True}
+        else:
+            ss1 = ShuffleSplit(n_splits=1, test_size=0.20, random_state=int(seed))
+            trv_pos, test_pos = next(ss1.split(idx_all))
+            ss2 = ShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed) + 1)
+            tr_rel, val_rel = next(ss2.split(trv_pos))
+            train_idx, val_idx, test_idx = trv_pos[tr_rel], trv_pos[val_rel], test_pos
+            meta = {"policy": "random_iid", "feature_group_disjoint": True}
 
     elif category == "temporal_generalization":
         t_col = cfg.get("temporal_col") or "__row_order__"
@@ -271,14 +341,36 @@ def build_split_indices(
         vals = _to_numeric_for_shift(df[s_col])
         order = np.argsort(vals, kind="mergesort")
         if bool(cfg.get("shift_low_tail", False)):
-            test_idx = order[: max(1, int(0.20 * n))]
-            trv_pos = order[len(test_idx) :]
+            raw_cut = max(1, int(0.20 * n))
+            min_cut, max_cut = max(1, int(0.10 * n)), max(2, int(0.35 * n))
+            cand_cuts = [c for c in range(min_cut, min(n, max_cut + 1)) if vals[order[c - 1]] < vals[order[c]]]
+            cut = min(cand_cuts, key=lambda c: abs(c - raw_cut)) if cand_cuts else raw_cut
+            test_idx = order[:cut]
+            trv_pos = order[cut:]
         else:
-            split_cut = int(0.80 * n)
+            raw_cut = int(0.80 * n)
+            min_cut, max_cut = max(2, int(0.65 * n)), min(n - 1, int(0.90 * n))
+            cand_cuts = [c for c in range(min_cut, max_cut + 1) if vals[order[c - 1]] < vals[order[c]]]
+            split_cut = min(cand_cuts, key=lambda c: abs(c - raw_cut)) if cand_cuts else raw_cut
             trv_pos = order[:split_cut]
             test_idx = order[split_cut:]
-        # Deterministic 75/25 split of in-domain portion -> 60% train / 20% val
-        if task_type in ("binary", "multiclass"):
+        # Deterministic 75/25 split of in-domain portion -> feature-disjoint train / val
+        trv_groups = feat_groups[trv_pos]
+        if int(len(np.unique(trv_groups))) < len(trv_pos):
+            if task_type in ("binary", "multiclass"):
+                y_trv = y.iloc[trv_pos].astype("string").fillna("__NA__").to_numpy()
+                try:
+                    sgkf_tv = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=int(seed))
+                    folds_tv = [val_r for _, val_r in sgkf_tv.split(trv_pos, y_trv, groups=trv_groups)]
+                    val_rel = folds_tv[0]
+                    tr_rel = np.concatenate(folds_tv[1:])
+                except Exception:
+                    gss_tv = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed))
+                    tr_rel, val_rel = next(gss_tv.split(trv_pos, groups=trv_groups))
+            else:
+                gss_tv = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed))
+                tr_rel, val_rel = next(gss_tv.split(trv_pos, groups=trv_groups))
+        elif task_type in ("binary", "multiclass"):
             y_trv = y.iloc[trv_pos].astype("string").fillna("__NA__").to_numpy()
             if pd.Series(y_trv).value_counts().min() >= 2:
                 sss = StratifiedShuffleSplit(n_splits=1, test_size=0.25, random_state=int(seed))
@@ -300,6 +392,7 @@ def build_split_indices(
             "shift_col": s_col,
             "shift_mode": "COVARIATE_SHIFT_DOMAIN_SPLIT",
             "standardized_mean_shift": round(float(smd), 4),
+            "boundary_tie_disjoint": True,
         }
     else:
         raise ValueError(f"Unsupported GC2 dataset category: {category!r}")
@@ -360,10 +453,20 @@ def audit_dataset_quality(
                     if np.isfinite(corr) and corr >= 0.995:
                         high_corr_cols.append(str(c))
 
-    # Feature-level exact train/test row overlap
-    tr_hashes = set(pd.util.hash_pandas_object(df.iloc[splits["train_idx"]][feat_cols], index=False).tolist())
-    te_hashes = pd.util.hash_pandas_object(df.iloc[splits["test_idx"]][feat_cols], index=False).tolist()
+    # Feature-level & (X, y) duplicate / conflicting-label forensics across train/val/test
+    x_all_h = pd.util.hash_pandas_object(df[feat_cols], index=False).to_numpy()
+    xy_all_h = pd.util.hash_pandas_object(df[feat_cols + [target_col]], index=False).to_numpy()
+    exact_xy_dup_rows = int(n_rows - len(np.unique(xy_all_h)))
+    tmp_conf = pd.DataFrame({"xh": x_all_h, "y": df[target_col].astype("string").fillna("__NA__")})
+    y_per_x = tmp_conf.groupby("xh")["y"].nunique()
+    conflicting_groups = int((y_per_x > 1).sum())
+    conflicting_rows = int(tmp_conf["xh"].isin(y_per_x[y_per_x > 1].index).sum())
+
+    tr_hashes = set(x_all_h[splits["train_idx"]].tolist())
+    va_hashes = x_all_h[splits["val_idx"]].tolist()
+    te_hashes = x_all_h[splits["test_idx"]].tolist()
     exact_overlap = int(sum(1 for h in te_hashes if h in tr_hashes))
+    exact_tr_va_overlap = int(sum(1 for h in va_hashes if h in tr_hashes))
 
     imbalance_ratio: float | None = None
     n_classes: int | None = None
@@ -381,6 +484,10 @@ def audit_dataset_quality(
         "categorical_columns": cat_cols[:25],
         "missing_rate": round(missing_rate, 6),
         "exact_duplicate_row_rate": round(dup_rate, 6),
+        "exact_xy_duplicate_rows": exact_xy_dup_rows,
+        "conflicting_label_feature_groups": conflicting_groups,
+        "conflicting_label_rows": conflicting_rows,
+        "exact_train_val_row_overlap": exact_tr_va_overlap,
         "exact_train_test_row_overlap": exact_overlap,
         "constant_columns": const_cols,
         "id_like_columns": id_like_cols,

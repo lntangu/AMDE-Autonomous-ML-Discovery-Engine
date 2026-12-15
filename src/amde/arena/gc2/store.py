@@ -16,6 +16,7 @@ from ..artifacts.manifest import write_immutable_run_bundle
 from ..artifacts.verifier import verify_run_bundle
 from ..protocol import RunOfficiality
 from .protocol import (
+    CampaignStage,
     DataOfficiality,
     FailureClass,
     GC2_PROTOCOL_VERSION,
@@ -286,6 +287,8 @@ class ObservatoryStore:
         run_id = str(clean["run_id"])
         target_state = RunLifecycleState(str(clean["state"]))
         officiality = DataOfficiality(str(clean["officiality"])).value
+        stage_val = CampaignStage(str(clean.get("stage"))).value
+        clean["stage"] = stage_val
 
         with self._connect() as conn:
             row = conn.execute("SELECT state FROM runs WHERE run_id = ?", (run_id,)).fetchone()

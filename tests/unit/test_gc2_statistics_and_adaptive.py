@@ -325,6 +325,56 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         self.assertEqual(res_59["verdict"], GC2Verdict.VERIFIED_WINNER.value)
         self.assertEqual(res_59["leader"], "a")
 
+    def test_stage_fail_closed_blocks_untagged_malformed_and_non_stage_b(self) -> None:
+        # (a) Untagged records (stage=None/omitted) across 30 datasets x 2 seeds MUST NOT confirm a winner
+        untagged_recs = []
+        for ds_i in range(30):
+            for s in (303, 404):
+                untagged_recs.append({"entrant_id": "a", "dataset_id": f"ds_{ds_i}", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": "iid", "seed": s, "status": "ok", "score": 0.95})
+                untagged_recs.append({"entrant_id": "b", "dataset_id": f"ds_{ds_i}", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": "iid", "seed": s, "status": "ok", "score": 0.65})
+        res_untagged = compute_gc2_leaderboards_and_verdict(untagged_recs, bootstrap_reps=200)
+        self.assertEqual(res_untagged["verdict"], GC2Verdict.INCOMPLETE.value)
+        self.assertTrue(res_untagged["exploratory_only"])
+        self.assertTrue(res_untagged["has_invalid_stage_records"])
+        self.assertIsNone(res_untagged["leader"])
+
+        # (b) Unknown/malformed stage strings MUST fail closed
+        bad_stage_recs = [{**r, "stage": "stage_z_injected"} for r in untagged_recs]
+        res_bad = compute_gc2_leaderboards_and_verdict(bad_stage_recs, bootstrap_reps=200)
+        self.assertEqual(res_bad["verdict"], GC2Verdict.INCOMPLETE.value)
+        self.assertTrue(res_bad["exploratory_only"])
+        self.assertTrue(res_bad["has_invalid_stage_records"])
+
+        # (c) Mixed valid Stage B records + 1 untagged/malformed record MUST fail closed
+        valid_stage_b = [{**r, "stage": CampaignStage.CONFIRMATORY.value} for r in untagged_recs]
+        mixed_untagged = valid_stage_b + [
+            {"entrant_id": "a", "dataset_id": "ds_extra", "stage": None, "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": "iid", "seed": 303, "status": "ok", "score": 0.95}
+        ]
+        res_mixed = compute_gc2_leaderboards_and_verdict(mixed_untagged, bootstrap_reps=200)
+        self.assertEqual(res_mixed["verdict"], GC2Verdict.INCOMPLETE.value)
+        self.assertTrue(res_mixed["exploratory_only"])
+        self.assertTrue(res_mixed["has_invalid_stage_records"])
+
+        # (d) Stage A alone, Stage C alone, Stage D alone, and Stage C+D MUST remain INCOMPLETE
+        for st in (
+            CampaignStage.SCREENING.value,
+            CampaignStage.ROBUSTNESS.value,
+            CampaignStage.INDEPENDENT_REPLAY.value,
+        ):
+            recs_st = [{**r, "stage": st} for r in untagged_recs]
+            out = compute_gc2_leaderboards_and_verdict(recs_st, bootstrap_reps=200)
+            self.assertEqual(out["verdict"], GC2Verdict.INCOMPLETE.value, msg=f"Stage {st} must not declare winner")
+            self.assertTrue(out["exploratory_only"])
+            self.assertFalse(out["has_invalid_stage_records"])
+
+        recs_cd = (
+            [{**r, "stage": CampaignStage.ROBUSTNESS.value} for r in untagged_recs[:20]]
+            + [{**r, "stage": CampaignStage.INDEPENDENT_REPLAY.value} for r in untagged_recs[20:40]]
+        )
+        out_cd = compute_gc2_leaderboards_and_verdict(recs_cd, bootstrap_reps=200)
+        self.assertEqual(out_cd["verdict"], GC2Verdict.INCOMPLETE.value)
+        self.assertTrue(out_cd["exploratory_only"])
+
 
 if __name__ == "__main__":
     unittest.main()

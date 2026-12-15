@@ -27,6 +27,7 @@ from ..statistics.multiple_comparisons import adjust_holm
 from ..statistics.paired_tests import paired_cluster_comparison
 from .protocol import (
     ALLOWED_CONTINGENCY_FAILURE_CLASSES,
+    CampaignStage,
     FailureClass,
     GC2Verdict,
     RecordOutcomeKind,
@@ -748,25 +749,28 @@ def compute_gc2_leaderboards_and_verdict(
             "pairwise_vs_leader": {},
         }
 
-    # Strict separation: Stage B confirmatory inference NEVER mixes with Stage A, C, or D.
-    stage_b_recs = [r for r in records if r.get("stage") == "stage_b_confirmatory"]
-    stage_a_recs = [r for r in records if r.get("stage") == "stage_a_screening"]
+    # Fail-closed stage attribution:
+    # - Untagged, malformed, or unknown stages NEVER enter confirmatory inference and NEVER declare a winner.
+    # - Stage A, Stage C, and Stage D alone (or combined without Stage B) remain exploratory/non-confirmatory.
+    # - Only explicit Stage B ("stage_b_confirmatory") records participate in primary confirmatory inference.
+    valid_stages = {s.value for s in CampaignStage}
+    invalid_stage_recs = [r for r in records if r.get("stage") not in valid_stages]
+    stage_b_recs = [r for r in records if r.get("stage") == CampaignStage.CONFIRMATORY.value]
+    stage_a_recs = [r for r in records if r.get("stage") == CampaignStage.SCREENING.value]
     non_confirmatory_only = False
-    if stage_b_recs:
+    has_invalid_stage = len(invalid_stage_recs) > 0
+
+    if stage_b_recs and not has_invalid_stage:
         primary_recs = stage_b_recs
         exploratory_only = False
-    elif stage_a_recs:
+    elif stage_a_recs and not has_invalid_stage:
         primary_recs = stage_a_recs
         exploratory_only = True
+        non_confirmatory_only = False
     else:
-        untagged = [r for r in records if r.get("stage") is None]
-        if untagged:
-            primary_recs = untagged
-            exploratory_only = False
-        else:
-            primary_recs = list(records)
-            exploratory_only = True
-            non_confirmatory_only = True
+        primary_recs = [r for r in records if r.get("stage") in valid_stages] or list(records)
+        exploratory_only = True
+        non_confirmatory_only = True
 
     def _compute_eff_score(r: Mapping[str, Any]) -> float | None:
         sk = _record_fixed_skill(r)
@@ -823,8 +827,13 @@ def compute_gc2_leaderboards_and_verdict(
         seed=seed,
         include_viz_percentile=False,
     )
+    rel_recs = (
+        primary_recs + ([r for r in records if r.get("stage") == CampaignStage.ROBUSTNESS.value] if rob_recs else [])
+        if (stage_b_recs and not has_invalid_stage)
+        else primary_recs
+    )
     rel_board = _rank_board(
-        records,
+        rel_recs,
         eligible_entrants=entrants_present,
         score_extractor=_reliability_extractor,
         alpha=alpha,
@@ -954,22 +963,36 @@ def compute_gc2_leaderboards_and_verdict(
         else min(all_ent_ds_seed_counts, default=0)
     )
     if (
-        len(qualified) < 2
+        has_invalid_stage
+        or exploratory_only
+        or non_confirmatory_only
+        or len(qualified) < 2
         or n_primary_ds < 2
         or min_multi_seed_ds < 2
         or min_multi_seed_rate < min_completion_rate
         or min_seeds_observed < 2
     ):
+        reason_msg = (
+            f"Untagged, malformed, or unknown stage provenance detected on {len(invalid_stage_recs)} record(s); fail-closed to INCOMPLETE."
+            if has_invalid_stage
+            else (
+                "Non-confirmatory stages only (Stage A screening / Stage C robustness / Stage D replay cannot declare a winner)."
+                if (exploratory_only or non_confirmatory_only)
+                else (
+                    f"Insufficient qualified entrants ({len(qualified)}), datasets ({n_primary_ds}), "
+                    f"or multi-seed coverage (min_seeds={min_seeds_observed}, min_multi_seed_ds={min_multi_seed_ds}) "
+                    f"per (entrant, dataset) for statistical verdict."
+                )
+            )
+        )
         return {
             "verdict": GC2Verdict.INCOMPLETE.value,
-            "reason": (
-                f"Insufficient qualified entrants ({len(qualified)}), datasets ({n_primary_ds}), "
-                f"or multi-seed coverage (min_seeds={min_seeds_observed}, min_multi_seed_ds={min_multi_seed_ds}) "
-                f"per (entrant, dataset) for statistical verdict."
-            ),
+            "reason": reason_msg,
             "exploratory_only": exploratory_only,
-            "leader": standings[0]["entrant_id"] if standings else None,
-            "runner_up": standings[1]["entrant_id"] if len(standings) > 1 else None,
+            "has_invalid_stage_records": has_invalid_stage,
+            "invalid_stage_record_count": len(invalid_stage_recs),
+            "leader": None if has_invalid_stage else (standings[0]["entrant_id"] if standings else None),
+            "runner_up": None if has_invalid_stage else (standings[1]["entrant_id"] if len(standings) > 1 else None),
             "normalization_method": "fixed_reference_baseline_skill",
             "leaderboards": leaderboards,
             "pairwise_vs_leader": {},
@@ -1047,21 +1070,33 @@ def compute_gc2_leaderboards_and_verdict(
         pairwise[opp_id].update(adj)
 
     if exploratory_only:
-        msg = (
-            "Stage C/D-only runs cannot declare a championship winner; Stage B confirmatory runs are required."
-            if non_confirmatory_only
-            else (
+        if has_invalid_stage:
+            msg = (
+                f"Found {len(invalid_stage_recs)} record(s) with missing or unknown stage attribution; "
+                "fail-closed statistical protocol blocks confirmatory inference."
+            )
+            out_leader = None
+            out_runner_up = None
+        elif non_confirmatory_only:
+            msg = "Stage C/D-only runs cannot declare a championship winner; Stage B confirmatory runs are required."
+            out_leader = leader_id
+            out_runner_up = runner_up_id
+        else:
+            msg = (
                 f"Stage A screening ({n_primary_ds} datasets) is exploratory only and cannot declare "
                 "a winner; Stage B confirmatory runs are required."
             )
-        )
+            out_leader = leader_id
+            out_runner_up = runner_up_id
         return {
             "verdict": GC2Verdict.INCOMPLETE.value,
             "reason": msg,
             "exploratory_only": True,
+            "has_invalid_stage_records": has_invalid_stage,
+            "invalid_stage_record_count": len(invalid_stage_recs),
             "normalization_method": "fixed_reference_baseline_skill",
-            "leader": leader_id,
-            "runner_up": runner_up_id,
+            "leader": out_leader,
+            "runner_up": out_runner_up,
             "alpha": alpha,
             "rope_delta": rope_delta,
             "min_rank_gap": min_rank_gap,
@@ -1116,6 +1151,9 @@ def compute_gc2_leaderboards_and_verdict(
     return {
         "verdict": verdict,
         "reason": reason,
+        "exploratory_only": False,
+        "has_invalid_stage_records": has_invalid_stage,
+        "invalid_stage_record_count": len(invalid_stage_recs),
         "normalization_method": "fixed_reference_baseline_skill",
         "leader": leader_id,
         "runner_up": runner_up_id,
