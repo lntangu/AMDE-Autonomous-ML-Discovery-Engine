@@ -1,52 +1,52 @@
 # AMDE V7.1.0 — OMEGA v3.0 Benchmark & Engineering Audit
 
 **Test date:** 2026-12-15  
-**Package:** \`amde-automl==7.1.0\`  
-**Preset:** \`OMEGA\`; nominal budget: 45 seconds per run  
+**Package:** `amde-automl==7.1.0`  
+**Preset:** `OMEGA`; nominal budget: 45 seconds per run  
 **Recorded score:** **70.9/100 (7.09/10)** under the project’s internal OMEGA v3.0 scorecard  
 **Disposition:** V7.1.0 requires stabilization. These results do not establish general superiority over the selected baselines.
 
-> **Scope and limitations.** This is an internal project benchmark, not third-party certification, peer review, or external reproduction. The score is specific to the OMEGA v3.0 rubric, not an industry ranking. We publish positive and negative results. The OMEGA execution harness (\`amde_omega_engine.py\`) and all source datasets/split hashes were not included in the supplied publication bundle; therefore the exact score formula, every harness metric choice, and full end-to-end reproduction cannot be independently verified from this repository page alone.
+> **Scope and limitations.** This is an internal project benchmark, not third-party certification, peer review, or external reproduction. The score is specific to the OMEGA v3.0 rubric, not an industry ranking. We publish positive and negative results. The OMEGA execution harness (`amde_omega_engine.py`) and all source datasets/split hashes were not included in the supplied publication bundle; therefore the exact score formula, every harness metric choice, and full end-to-end reproduction cannot be independently verified from this repository page alone.
 
 ## Executive result
 
 | Measure | Observed result |
 |---|---:|
 | Main benchmark runs | 75 |
-| Runs reported \`PASS\` by the harness | 72 |
-| Ultra-wide runs reported \`TIMEOUT\` | 3 |
+| Runs reported `PASS` by the harness | 72 |
+| Ultra-wide runs reported `TIMEOUT` | 3 |
 | Dirty-data cases completed without a recorded crash | 20/20 |
 | Production engineering audit | 15/15 |
 | Overall OMEGA score | 70.9/100 |
 | Additional parallel-contention tests | 3/3 completed |
 | AMDE training times above nominal 45-second budget | 20/75 |
 
-A \`PASS\` is an execution/harness status. It does **not** mean predictive quality was acceptable, the 45-second training budget was met, stacking completed without fallback, or GPU kernels were used.
+A `PASS` is an execution/harness status. It does **not** mean predictive quality was acceptable, the 45-second training budget was met, stacking completed without fallback, or GPU kernels were used.
 
 ## 1. Test environment
 
 | Parameter | Recorded configuration |
 |---|---|
-| OS | Linux \`6.18.55+\`, x86_64, glibc 2.39 |
+| OS | Linux `6.18.55+`, x86_64, glibc 2.39 |
 | Python | 3.13.16 |
 | CPU allocation | 4 threads |
 | RAM | 31.3 GB |
 | GPU | 2 × NVIDIA Tesla T4, 15,360 MB VRAM each |
 | NVIDIA driver | 580.178.04 |
-| AMDE | \`amde-automl==7.1.0\` |
+| AMDE | `amde-automl==7.1.0` |
 | Baselines available | HistGradientBoosting (HGB), LightGBM, XGBoost, CatBoost |
 | Main nominal budget | 45 seconds per run |
 
-Stable source reference: tag \`v7.1.0\`, source commit \`6289f3021ad5c7666b2d2522c030b33641661139\`. This report does not modify that tag or source code.
+Stable source reference: tag `v7.1.0`, source commit `6289f3021ad5c7666b2d2522c030b33641661139`. This report does not modify that tag or source code.
 
 ## 2. Benchmark composition
 
 | Group | Runs | Coverage |
 |---|---:|---|
-| \`HW_MATRIX\` | 32 | 8 datasets × CPU/GPU/HYBRID/MULTI_GPU |
-| \`DIRTY_TORTURE\` | 20 | 20 adversarial data conditions, HYBRID |
-| \`SCALING_LADDER\` | 18 | 6 scale profiles × CPU/GPU/HYBRID |
-| \`SEED_VARIANCE\` | 5 | B5 under seeds 42, 7, 1337, 2026, 9999 |
+| `HW_MATRIX` | 32 | 8 datasets × CPU/GPU/HYBRID/MULTI_GPU |
+| `DIRTY_TORTURE` | 20 | 20 adversarial data conditions, HYBRID |
+| `SCALING_LADDER` | 18 | 6 scale profiles × CPU/GPU/HYBRID |
+| `SEED_VARIANCE` | 5 | B5 under seeds 42, 7, 1337, 2026, 9999 |
 | **Total** | **75** | |
 
 Three concurrent-worker contention tests and a separate Production Engineering Audit were performed in addition to the 75 main runs.
@@ -63,7 +63,7 @@ Three concurrent-worker contention tests and a separate Production Engineering A
 | Production engineering | 15.0 | 15 |
 | **Total** | **70.9** | **100** |
 
-The original conversion formula for category scores was not included in the supplied artifacts. We preserve the recorded \`0/20\` predictive-quality score rather than reverse-engineering or changing it after seeing individual wins.
+The original conversion formula for category scores was not included in the supplied artifacts. We preserve the recorded `0/20` predictive-quality score rather than reverse-engineering or changing it after seeing individual wins.
 
 ## 4. Where AMDE passed or performed well
 
@@ -112,7 +112,7 @@ Inference measurements in the tested production workload: p50 10.16 ms, p95 12.7
 
 ### 4.3. One-million-row workload
 
-The \`S5_1M_x_50\` workload completed in about 57.62–58.26 seconds with approximately 3.41–3.53 GB peak RSS. This demonstrates execution at this scale on the tested machine, but it exceeded the nominal 45-second budget and remained below the best baseline in score.
+The `S5_1M_x_50` workload completed in about 57.62–58.26 seconds with approximately 3.41–3.53 GB peak RSS. This demonstrates execution at this scale on the tested machine, but it exceeded the nominal 45-second budget and remained below the best baseline in score.
 
 ### 4.4. Specific baseline wins and ties
 
@@ -158,15 +158,15 @@ The collapse was observed across all four B2 hardware modes. The exact root caus
 
 On D06 Extreme Outliers:
 
-- Best selected baseline score: \`-99,917,754,429.7425\`.
-- AMDE score: \`-2.944493554386873e+164\`.
-- AMDE auxiliary metric: \`2.6109925400846252e+84\`.
+- Best selected baseline score: `-99,917,754,429.7425`.
+- AMDE score: `-2.944493554386873e+164`.
+- AMDE auxiliary metric: `2.6109925400846252e+84`.
 
 The pipeline completed, but the numerical result is unacceptable. The specific root cause has not been isolated.
 
 ### 5.4. Ultra-wide timeout and budget overruns
 
-\`S6_UltraWide_10k_x_2000\` timed out in all three tested modes after approximately 171.06–171.13 seconds, against a nominal budget of 45 seconds. No final score was produced. The evidence establishes the timeout, not its precise algorithmic cause.
+`S6_UltraWide_10k_x_2000` timed out in all three tested modes after approximately 171.06–171.13 seconds, against a nominal budget of 45 seconds. No final score was produced. The evidence establishes the timeout, not its precise algorithmic cause.
 
 Twenty of the 75 main runs recorded AMDE training time above 45 seconds. Notable examples include Digits (46.86–47.55 s), B3 multiclass (45.01–63.04 s), S4 (51.18–53.33 s), and S5 (57.62–58.26 s).
 
@@ -233,16 +233,16 @@ Three parallel tests completed: CPU + GPU0 (50.99 s), HYBRID + CPU (50.72 s), an
 
 ## 10. Method limitations and interpretation
 
-1. The OMEGA execution harness \`amde_omega_engine.py\` was not included in the supplied publication artifacts. The exact scoring formula, detailed \`PASS\` semantics and every per-phase metric selection cannot be independently audited from this publication alone.
-2. The original artifacts report \`score\`, \`best_base_score\` and \`amde_score\`. API forensics shows the AMDEClassifier default metric signature as \`balanced_accuracy\`, but does not establish the metric selected by the benchmark harness for every test. Classification numbers are therefore labelled as scores; do not silently relabel every one as Macro-F1.
+1. The OMEGA execution harness `amde_omega_engine.py` was not included in the supplied publication artifacts. The exact scoring formula, detailed `PASS` semantics and every per-phase metric selection cannot be independently audited from this publication alone.
+2. The original artifacts report `score`, `best_base_score` and `amde_score`. API forensics shows the AMDEClassifier default metric signature as `balanced_accuracy`, but does not establish the metric selected by the benchmark harness for every test. Classification numbers are therefore labelled as scores; do not silently relabel every one as Macro-F1.
 3. The OMEGA scorecard's 0/20 predictive-quality category is preserved as recorded. Its complete conversion formula was not supplied and is not reconstructed here.
 4. This is not third-party certification or external reproduction. The supplied bundle does not include all source datasets, split hashes and the execution harness.
-5. \`PASS\` means the harness completed according to its status rules; it does not imply quality, budget compliance, no fallback or GPU acceleration.
+5. `PASS` means the harness completed according to its status rules; it does not imply quality, budget compliance, no fallback or GPU acceleration.
 6. Root causes for multiclass collapse, D06 and S6 remain open until source-level reproduction identifies them.
 
 ## 11. Supplemental Colab inspector
 
-\`tools/colab/AMDE_V71_DEEP_FEATURE_ARCHITECTURE_INSPECTOR.py\` is a supplemental package/API inspector supplied by the project maintainer and reported as drafted with Gemini 4 Neon High. It is **not** the OMEGA benchmark runner and does not reproduce the 75 OMEGA runs. Its installer uses \`amde-automl==7.1.*\` and can fall back to upgrading to the latest package; it is not a strictly pinned reproducibility script. It also dynamically attempts to invoke discovered zero-argument and one-argument methods. Review the calls before running it outside a disposable Colab session.
+`tools/colab/AMDE_V71_DEEP_FEATURE_ARCHITECTURE_INSPECTOR.py` is a supplemental package/API inspector supplied by the project maintainer and reported as drafted with Gemini 4 Neon High. It is **not** the OMEGA benchmark runner and does not reproduce the 75 OMEGA runs. Its installer uses `amde-automl==7.1.*` and can fall back to upgrading to the latest package; it is not a strictly pinned reproducibility script. It also dynamically attempts to invoke discovered zero-argument and one-argument methods. Review the calls before running it outside a disposable Colab session.
 
 ## 12. Stabilization and rebenchmark policy
 
