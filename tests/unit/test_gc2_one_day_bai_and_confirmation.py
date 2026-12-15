@@ -230,22 +230,49 @@ class GC2OneDayBAIAndConfirmationTests(unittest.TestCase):
                     )
             return recs
 
-        # 1. Clear winner with full 5 components -> CERTIFIED_WINNER
+        def _coverage_spec(n_ds: int) -> dict[str, object]:
+            return {
+                "expected_seeds": [303, 404],
+                "expected_confirmation_datasets": [f"sb_{i}" for i in range(n_ds)],
+            }
+
+        # 1. Even clean separation cannot certify while no reviewed sampling model exists.
         win_res = evaluate_one_day_confirmation(
             _make_confirm_records(0.90, -0.40, n_ds=18, include_stage_c=True),
             eligible_entrants=["a", "b"],
             phase1_survivors=["a", "b"],
-            statistical_assumptions_validated=True,
+            **_coverage_spec(18),
         )
-        self.assertEqual(win_res["verdict"], OneDayVerdict.CERTIFIED_WINNER.value)
+        self.assertEqual(win_res["verdict"], OneDayVerdict.INCONCLUSIVE.value)
         self.assertEqual(win_res["leader"], "a")
+        self.assertTrue(win_res["pq_separation_passed"])
+        self.assertFalse(win_res["statistical_assumptions_validated"])
 
-        # 2. Missing Stage C ROB component -> composite_score=None, downgrades PQ winner to INCONCLUSIVE
+        # A direct caller cannot turn certification on with a boolean.
+        with self.assertRaises(TypeError):
+            evaluate_one_day_confirmation(
+                _make_confirm_records(0.90, -0.40, n_ds=18, include_stage_c=True),
+                eligible_entrants=["a", "b"],
+                phase1_survivors=["a", "b"],
+                statistical_assumptions_validated=True,
+            )
+
+        # Observed rows cannot define their own expected coverage frame.
+        inferred_coverage = evaluate_one_day_confirmation(
+            _make_confirm_records(0.90, -0.40, n_ds=18, include_stage_c=True),
+            eligible_entrants=["a", "b"],
+            phase1_survivors=["a", "b"],
+        )
+        self.assertFalse(inferred_coverage["confirmation_coverage_complete"])
+        self.assertFalse(inferred_coverage["audit"]["confirmation_coverage_specified"])
+        self.assertEqual(inferred_coverage["verdict"], OneDayVerdict.INCONCLUSIVE.value)
+
+        # 2. Missing Stage C ROB component -> composite_score=None, downgrades to INCONCLUSIVE
         no_rob = evaluate_one_day_confirmation(
             _make_confirm_records(0.90, -0.40, n_ds=18, include_stage_c=False),
             eligible_entrants=["a", "b"],
             phase1_survivors=["a", "b"],
-            statistical_assumptions_validated=True,
+            **_coverage_spec(18),
         )
         self.assertEqual(no_rob["verdict"], OneDayVerdict.INCONCLUSIVE.value)
 
@@ -260,7 +287,7 @@ class GC2OneDayBAIAndConfirmationTests(unittest.TestCase):
             recs_comp_mismatch,
             eligible_entrants=["a", "b"],
             phase1_survivors=["a", "b"],
-            statistical_assumptions_validated=True,
+            **_coverage_spec(60),
         )
         self.assertEqual(comp_mismatch["verdict"], OneDayVerdict.INCONCLUSIVE.value)
         self.assertTrue(comp_mismatch.get("composite_gate_downgraded"))
@@ -270,16 +297,17 @@ class GC2OneDayBAIAndConfirmationTests(unittest.TestCase):
             _make_confirm_records(0.850, 0.850, n_ds=16, include_stage_c=True),
             eligible_entrants=["a", "b"],
             phase1_survivors=["a", "b"],
-            statistical_assumptions_validated=True,
+            **_coverage_spec(16),
         )
         # Note: verify exact verdict under [-2, 2] CS width at n=16 vs n=30
-        self.assertIn(tie_res["verdict"], {OneDayVerdict.VERIFIED_TIE.value, OneDayVerdict.INCONCLUSIVE.value})
+        self.assertEqual(tie_res["verdict"], OneDayVerdict.INCONCLUSIVE.value)
 
         # 5. Underpowered (< 12 datasets) or deadline_reached without separation -> INCONCLUSIVE
         short_res = evaluate_one_day_confirmation(
             _make_confirm_records(0.90, -0.40, n_ds=8, include_stage_c=True),
             eligible_entrants=["a", "b"],
             phase1_survivors=["a", "b"],
+            **_coverage_spec(8),
             deadline_reached=True,
         )
         self.assertEqual(short_res["verdict"], OneDayVerdict.INCONCLUSIVE.value)
@@ -324,7 +352,6 @@ class GC2OneDayBAIAndConfirmationTests(unittest.TestCase):
             phase1_survivors=["a", "b"],
             expected_seeds=[303, 404],
             expected_confirmation_datasets=[f"sb_{i}" for i in range(16)],
-            statistical_assumptions_validated=True,
         )
         self.assertFalse(incomplete["confirmation_coverage_complete"])
         self.assertNotEqual(incomplete["verdict"], OneDayVerdict.CERTIFIED_WINNER.value)

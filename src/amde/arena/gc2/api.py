@@ -95,7 +95,12 @@ def create_observatory_app(
     @app.middleware("http")
     async def enforce_readonly_and_csp(request: Request, call_next: Any) -> Any:
         if request.method not in ("GET", "HEAD", "OPTIONS"):
-            return _strict_json_response({"error": "Observatory API is strictly read-only."}, status_code=405)
+            headers = {"Cache-Control": "no-store", **_SECURITY_HEADERS}
+            return JSONResponse(
+                content={"error": "Observatory API is strictly read-only."},
+                status_code=405,
+                headers=headers,
+            )
         response = await call_next(request)
         for hk, hv in _SECURITY_HEADERS.items():
             response.headers[hk] = hv

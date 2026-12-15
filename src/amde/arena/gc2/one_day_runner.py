@@ -487,6 +487,12 @@ def _sha256_file_crlf_variants(path: Path) -> tuple[str, str, str]:
     return raw_h.hexdigest(), lf_h.hexdigest(), crlf_h.hexdigest()
 
 
+def _sha256_file_canonical_lf(path: Path) -> str:
+    """Hash a text artifact after canonicalizing CRLF to LF for cross-platform freezes."""
+    canonical_bytes = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(canonical_bytes).hexdigest()
+
+
 def _verify_sha256sums_manifest(repo_root: Path) -> tuple[bool, str, dict[str, Any]]:
     manifest_path = repo_root / "SHA256SUMS.txt"
     if not manifest_path.is_file():
@@ -555,6 +561,71 @@ def _verify_sha256sums_manifest(repo_root: Path) -> tuple[bool, str, dict[str, A
         "total": len(expected),
         "error_count": 0,
     }
+
+
+def _check_git_tree_integrity(repo_root: Path) -> dict[str, Any]:
+    """Require a clean checkout and a complete manifest identical to the committed inventory."""
+    try:
+        inside = subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+        ).stdout.strip()
+        if inside != "true":
+            return {"status": "FAIL", "detail": "Repository path is not inside a Git worktree."}
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        ).stdout
+        if status.strip():
+            return {"status": "FAIL", "detail": "Git worktree has tracked or untracked changes."}
+
+        tracked_raw = subprocess.run(
+            ["git", "ls-files", "-z"],
+            cwd=repo_root,
+            capture_output=True,
+            timeout=10,
+            check=True,
+        ).stdout
+        tracked = {p.decode("utf-8") for p in tracked_raw.split(b"\0") if p}
+        manifest_path = repo_root / "SHA256SUMS.txt"
+        manifest_entries = {
+            line.split("  ", 1)[1]
+            for line in manifest_path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and "  " in line
+        }
+        expected = tracked - {"SHA256SUMS.txt"}
+        if manifest_entries != expected:
+            missing = sorted(expected - manifest_entries)
+            extra = sorted(manifest_entries - expected)
+            return {
+                "status": "FAIL",
+                "detail": f"Manifest inventory differs from tracked files (missing={missing[:8]}, extra={extra[:8]}).",
+            }
+
+        committed_manifest = subprocess.run(
+            ["git", "show", "HEAD:SHA256SUMS.txt"],
+            cwd=repo_root,
+            capture_output=True,
+            timeout=5,
+            check=True,
+        ).stdout
+        working_manifest = manifest_path.read_bytes()
+        if working_manifest.replace(b"\r\n", b"\n") != committed_manifest.replace(b"\r\n", b"\n"):
+            return {"status": "FAIL", "detail": "Working SHA256SUMS.txt differs from the committed manifest."}
+        return {
+            "status": "PASS",
+            "detail": f"Clean Git tree; committed manifest covers all {len(expected)} tracked files.",
+        }
+    except Exception as exc:
+        return {"status": "FAIL", "detail": f"Git tree integrity check failed: {type(exc).__name__}: {exc}"}
 
 
 def _probe_docker_daemon() -> dict[str, Any]:
@@ -802,15 +873,15 @@ def evaluate_one_day_preflight(
     else:
         gates["competitor_registry_valid"] = {"status": "FAIL", "detail": "Missing competitor registry or schema."}
 
-    # Statistical claims are release-gated by a frozen SAP tied to the exact protocol/campaign bytes.
+    # Statistical claims are release-gated by a frozen SAP tied to canonical LF text hashes.
     sap_path = one_day_docs / "statistical_analysis_plan.json"
     if sap_path.is_file() and proto_path.is_file() and camp_path.is_file():
         try:
             sap_doc = json.loads(sap_path.read_text(encoding="utf-8"))
             frozen_spec = sap_doc.get("frozen_specification") or {}
             frozen_hashes_match = (
-                str(frozen_spec.get("frozen_protocol_sha256", "")).lower() == _sha256_file(proto_path)
-                and str(frozen_spec.get("frozen_campaign_sha256", "")).lower() == _sha256_file(camp_path)
+                str(frozen_spec.get("frozen_protocol_sha256", "")).lower() == _sha256_file_canonical_lf(proto_path)
+                and str(frozen_spec.get("frozen_campaign_sha256", "")).lower() == _sha256_file_canonical_lf(camp_path)
             )
             assumptions_justified = (
                 sap_doc.get("readiness_status") == "JUSTIFIED"
@@ -939,7 +1010,7 @@ def evaluate_one_day_preflight(
     else:
         gates["docker_daemon_available"] = {"status": "ADVISORY", "detail": docker_probe["detail"]}
 
-    # 6. SHA256SUMS.txt verification
+    # 6. SHA256SUMS.txt verification and exact clean source-tree identity
     sha_ok, sha_detail, _ = _verify_sha256sums_manifest(root)
     if sha_ok:
         gates["sha256_manifest_verified"] = {"status": "PASS", "detail": sha_detail}
@@ -948,6 +1019,7 @@ def evaluate_one_day_preflight(
             "status": "FAIL" if is_official else "ADVISORY",
             "detail": sha_detail,
         }
+    gates["git_tree_integrity"] = _check_git_tree_integrity(root)
 
     # 7. INDEPENDENT_REVIEW_REPORT.md bound to exact HEAD SHA
     head_sha = _current_head_sha(root)
@@ -1223,6 +1295,7 @@ class OneDayCampaignRunner:
                 (self.alpha_elim_skill, ONE_DAY_ALPHA_ELIM_SKILL),
                 (self.alpha_elim_reliability, ONE_DAY_ALPHA_ELIM_RELIABILITY),
                 (self.alpha_conf, ONE_DAY_ALPHA_CONF),
+                (self.min_datasets_before_elim, ONE_DAY_MIN_EXPLORATION_DATASETS_BEFORE_ELIM),
                 (self.rope_delta, ONE_DAY_ROPE_DELTA),
                 (self.min_completion_rate, ONE_DAY_MIN_COMPLETION_RATE),
                 (self.min_paired_coverage, ONE_DAY_MIN_PAIRED_COVERAGE),
@@ -1273,7 +1346,12 @@ class OneDayCampaignRunner:
         }
         if spec:
             base_spec.update(dict(spec))
-        self.store.upsert_campaign(
+        register = (
+            self.store.create_campaign_once
+            if self.mode == ExecutionMode.OFFICIAL_SANDBOXED
+            else self.store.upsert_campaign
+        )
+        register(
             campaign_id=self.campaign_id,
             protocol_version=GC2_ONE_DAY_PROTOCOL_VERSION,
             officiality=self.officiality,
@@ -1363,7 +1441,13 @@ class OneDayCampaignRunner:
             "split_kind": str(splits["split_meta"].get("policy", category)),
         }
 
-    def execute_attempt(
+    def execute_attempt(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Execute one demo attempt; official attempts are only callable by the campaign orchestrator."""
+        if self.mode == ExecutionMode.OFFICIAL_SANDBOXED:
+            raise RuntimeError("Direct execute_attempt is unavailable in OFFICIAL_SANDBOXED mode.")
+        return self._execute_attempt(*args, **kwargs)
+
+    def _execute_attempt(
         self,
         *,
         stage: CampaignStage | str,
@@ -1400,6 +1484,11 @@ class OneDayCampaignRunner:
         pol = get_one_day_tier_resource_policy(fid.value, tier_key)
         eff_budget_s = float(time_budget_s) if time_budget_s is not None else float(pol["time_budget_s"])
         eff_workers = int(max_workers) if max_workers is not None else int(pol["threads"])
+        hard_wall_grace_s = float(pol["hard_wall_grace_s"])
+        # The official container timeout is budget + hard-wall grace. Reserve
+        # its bounded image-inspection call too; the campaign flush buffer is
+        # withheld independently by the wall-clock enforcer.
+        reserved_runtime_s = eff_budget_s + hard_wall_grace_s + 10.0
 
         auth = self.enforcer.authorize_attempt(
             stage=st,
@@ -1410,7 +1499,7 @@ class OneDayCampaignRunner:
             is_retry=is_contingency_retry,
             retry_reason=failure_class or retry_reason,
             active_survivors_count=active_survivors_count,
-            estimated_duration_s=0.0,
+            estimated_duration_s=reserved_runtime_s,
         )
         attempt_no = auth.attempt_index
         run_id = f"{self.campaign_id}_{st.value}_{fid.value}_{entrant_id}_{dataset_id}_s{seed}_a{attempt_no}"
@@ -2045,7 +2134,7 @@ class OneDayCampaignRunner:
                     if self.enforcer.should_stop_phase1_for_reserve(n_survivors=max(2, len(bai.active_entrants))):
                         break
                     try:
-                        rec = self.execute_attempt(
+                        rec = self._execute_attempt(
                             stage=CampaignStage.SCREENING,
                             fidelity=cal_fid,
                             entrant_id=eid,
@@ -2122,7 +2211,7 @@ class OneDayCampaignRunner:
                         reserved_hit = True
                         break
                     try:
-                        rec = self.execute_attempt(
+                        rec = self._execute_attempt(
                             stage=CampaignStage.SCREENING,
                             fidelity="high",
                             entrant_id=eid,
@@ -2194,7 +2283,7 @@ class OneDayCampaignRunner:
                 splits = _get_splits(ds, seed_val)
                 for eid in survivors:
                     try:
-                        rec = self.execute_attempt(
+                        rec = self._execute_attempt(
                             stage=CampaignStage.CONFIRMATORY,
                             fidelity="high",
                             entrant_id=eid,
@@ -2268,7 +2357,7 @@ class OneDayCampaignRunner:
                 )
                 for eid in survivors:
                     try:
-                        rec = self.execute_attempt(
+                        rec = self._execute_attempt(
                             stage=CampaignStage.ROBUSTNESS,
                             fidelity="high",
                             entrant_id=eid,
@@ -2308,7 +2397,7 @@ class OneDayCampaignRunner:
                     break
                 for eid in survivors:
                     try:
-                        rec = self.execute_attempt(
+                        rec = self._execute_attempt(
                             stage=CampaignStage.INDEPENDENT_REPLAY,
                             fidelity="high",
                             entrant_id=eid,

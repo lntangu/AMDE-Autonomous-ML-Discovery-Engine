@@ -7,9 +7,10 @@
   "target_fwer": 0.01,
   "frozen_specification": {
     "protocol_file": "protocol_one_day_2_1_0.json",
+    "hash_algorithm": "SHA-256 after CRLF-to-LF text normalization",
     "frozen_protocol_sha256": "a41ebd485e77b8b61a97f68cb769864ad243cfcc3fa1084ae0ae890a7680f55d",
     "campaign_file": "campaign_one_day.yaml",
-    "frozen_campaign_sha256": "850a9b490928247390dd0dc59aa01a09776f6292e04f7bc4495328e3d4aa2a29",
+    "frozen_campaign_sha256": "8de4957117eca71228b6bed1520465f9f572bdfe8bdd94168c11934772847274",
     "composite_weights": {
       "predictive_quality": 0.45,
       "generalization": 0.20,
@@ -61,9 +62,9 @@
   "implementation_guards": {
     "dataset_unit_reliability": "Implemented in the candidate: seed outcomes are averaged within dataset before the reliability confidence bound.",
     "duplicate_confirmation_runs": "Rejected by the candidate evaluator.",
-    "incomplete_confirmatory_coverage": "Cannot certify a winner; expected seed and dataset coverage is checked by the campaign runner.",
+    "incomplete_confirmatory_coverage": "Cannot certify without explicit expected seeds and datasets. Observed rows are never used to define their own expected coverage frame.",
     "conservative_failure_penalty_comparison": "Required alongside valid-only separation for a unique-winner result.",
-    "production_certification": "Disabled by default; the runner does not attest the missing sampling assumptions. The evaluator returns INCONCLUSIVE unless an independently justified model is explicitly supplied."
+    "production_certification": "Disabled in the current implementation. The evaluator exposes no caller-supplied boolean to enable certification; no winner or tie can be certified until the estimand and assumptions are resolved and independently reviewed in a later candidate."
   },
   "simulation_limits": {
     "role": "Implementation diagnostics only; not proof of a universal 1% guarantee.",

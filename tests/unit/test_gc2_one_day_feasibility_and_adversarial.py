@@ -231,6 +231,105 @@ class GC2OneDayFeasibilityAndAdversarialTests(unittest.TestCase):
         self.assertIn("gates", pf_demo)
         self.assertTrue(pf_demo.get("ready_for_demo"))
 
+    def test_official_runner_freezes_exploration_floor_blocks_public_attempt_and_reuse(self) -> None:
+        from amde.arena.gc2.one_day_runner import OneDayCampaignRunner
+        from amde.arena.gc2.store import ObservatoryStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = ObservatoryStore(root / "observatory.db")
+            for override in (7, 9):
+                with self.assertRaisesRegex(RuntimeError, "frozen One-Day statistical thresholds"):
+                    OneDayCampaignRunner(
+                        repo_root=ROOT,
+                        store=store,
+                        campaign_id=f"invalid-floor-{override}",
+                        mode="OFFICIAL_SANDBOXED",
+                        min_datasets_before_elim=override,
+                    )
+
+            runner = OneDayCampaignRunner(
+                repo_root=ROOT,
+                store=store,
+                campaign_id="official-insert-once",
+                mode="OFFICIAL_SANDBOXED",
+            )
+            with self.assertRaisesRegex(RuntimeError, "Direct execute_attempt is unavailable"):
+                runner.execute_attempt()
+
+            runner.register_campaign(spec={"audit_marker": "first"})
+            before = store.get_campaign("official-insert-once")
+            self.assertEqual(before["spec"]["audit_marker"], "first")
+            with self.assertRaisesRegex(ValueError, "cannot resume or overwrite"):
+                runner.register_campaign(status="CANCELLED", spec={"audit_marker": "second"})
+            after = store.get_campaign("official-insert-once")
+            self.assertEqual(after["status"], "ACTIVE")
+            self.assertEqual(after["spec"]["audit_marker"], "first")
+
+    def test_one_day_attempt_admission_reserves_container_runtime(self) -> None:
+        from unittest.mock import patch
+
+        from amde.arena.gc2.budget import BudgetExceededError
+        from amde.arena.gc2.one_day_runner import OneDayCampaignRunner
+        from amde.arena.gc2.store import ObservatoryStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runner = OneDayCampaignRunner(
+                repo_root=ROOT,
+                store=ObservatoryStore(root / "observatory.db"),
+                campaign_id="runtime-reservation",
+                mode="OFFICIAL_SANDBOXED",
+                max_wall_clock_s=300.0,
+            )
+            with patch.object(runner, "_assert_mode_authorized"):
+                with patch.object(runner.enforcer, "authorize_attempt", side_effect=BudgetExceededError("capture")) as auth:
+                    with self.assertRaisesRegex(BudgetExceededError, "capture"):
+                        runner._execute_attempt(
+                            stage="stage_b_confirmatory",
+                            fidelity="high",
+                            entrant_id="amde_v7_1_automl",
+                            dataset_id="dataset_fixture",
+                            task_type="binary",
+                            seed=101,
+                            X_train=[0],
+                            y_train=[0],
+                            X_val=[0],
+                            y_val=[0],
+                            X_test=[0],
+                            y_test=[0],
+                            primary_metric="roc_auc",
+                            budget_tier="medium",
+                        )
+                    self.assertEqual(auth.call_args.kwargs["estimated_duration_s"], 250.0)
+
+    def test_frozen_sap_hashes_are_line_ending_portable(self) -> None:
+        import hashlib
+
+        from amde.arena.gc2.one_day_runner import _sha256_file_canonical_lf
+
+        sap = json.loads((ONE_DAY_DOCS / "statistical_analysis_plan.json").read_text(encoding="utf-8"))
+        frozen = sap["frozen_specification"]
+        self.assertEqual(
+            frozen["frozen_protocol_sha256"],
+            _sha256_file_canonical_lf(ONE_DAY_DOCS / frozen["protocol_file"]),
+        )
+        self.assertEqual(
+            frozen["frozen_campaign_sha256"],
+            _sha256_file_canonical_lf(ONE_DAY_DOCS / frozen["campaign_file"]),
+        )
+
+        canonical = b"line one\nline two\n"
+        expected = hashlib.sha256(canonical).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            crlf_path = root / "crlf.txt"
+            lf_path = root / "lf.txt"
+            crlf_path.write_bytes(canonical.replace(b"\n", b"\r\n"))
+            lf_path.write_bytes(canonical)
+            self.assertEqual(_sha256_file_canonical_lf(crlf_path), expected)
+            self.assertEqual(_sha256_file_canonical_lf(lf_path), expected)
+
     def test_cli_validate_one_day_accepts_valid_and_rejects_overlapping_configs(self) -> None:
         from amde.arena.gc2.cli import main as cli_main
 

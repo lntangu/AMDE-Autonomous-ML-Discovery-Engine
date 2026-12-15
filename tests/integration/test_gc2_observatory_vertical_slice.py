@@ -74,6 +74,9 @@ def test_observatory_api_readonly_sse_security_and_concurrency(tmp_path: Path) -
     for method in ("post", "put", "delete", "patch"):
         r = getattr(client, method)("/api/v2/runs")
         assert r.status_code == 405
+        assert "default-src 'self'" in r.headers["content-security-policy"]
+        assert r.headers["x-frame-options"] == "DENY"
+        assert r.headers["x-content-type-options"] == "nosniff"
 
     # 2. Path traversal and invalid identifier rejection
     for bad_id in ("..%2Fetc", "a..b", "bad$id"):

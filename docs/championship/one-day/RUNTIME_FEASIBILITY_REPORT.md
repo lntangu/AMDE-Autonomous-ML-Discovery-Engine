@@ -11,7 +11,7 @@
 - Staged data directory contained 64 task directories and was marked ready. The 62 campaign data/schema pairs passed byte-level SHA-256 verification; the staged source bytes are approximately 0.18 GB.
 - Thermal sensors were not measurable. Do not infer thermal headroom from the short pilot.
 
-See `reports/generated/gc2_one_day_hardware_probe.json` for the probe details and `reports/generated/gc2_one_day_rehearsal.json` for the non-official pilot.
+See `reports/generated/gc2_one_day_hardware_probe.json` for the probe details, `reports/generated/gc2_one_day_rehearsal.json` for the non-official pilot, and `reports/generated/gc2_one_day_simulation.json` / `reports/generated/gc2_one_day_simulation_validation_50.json` for the integrated simulation outputs.
 
 ## Bounded local rehearsal (measured)
 
@@ -27,10 +27,10 @@ The local model used 1,000 Monte Carlo repetitions per regime and the declared s
 | Moderate gap | 17.12 h | 18.97 h | 19.93 h | 623 | 0/1,000 |
 | Ten-way tie | 34.25 h | 35.80 h | 36.10 h | 1,173 | 1,000/1,000 |
 
-The zero/one Monte Carlo estimates are model outputs. A zero count in 1,000 simulations does not establish zero risk or meet the 1% target. In a ten-way tie, the 24-hour wall cap must halt work and return `VERIFIED_TIE` or `INCONCLUSIVE`; exhaustive evaluation is not feasible within that cap under this model. The existing GC2 2.0.0 budget is 1,367 attempts, but attempt count alone is not a runtime comparison because the protocols allocate runs differently and serially.
+The zero/one Monte Carlo estimates are model outputs. A zero count in 1,000 simulations does not establish zero risk or meet the 1% target. The separate integrated 500-rep simulation reports approximately 850 attempts and 23.83 hours in the clear-winner regime, with zero certified winners and 100% `INCONCLUSIVE`. That contradicts the feasibility model's 469 attempts and 12.42-hour clear-winner median. The two simulations use different decision/workload assumptions; the feasibility model is optimistic and is not a validated forecast until reconciled against the integrated execution model. Under the current candidate, statistical assumptions are not established, so confirmation returns `INCONCLUSIVE`; tie certification is also disabled. The existing GC2 2.0.0 budget is 1,367 attempts, but attempt count alone is not a runtime comparison because the protocols allocate runs differently and serially.
 
 ## Bottlenecks and disposition
 
 The largest modeled cost is serial execution of the ten Main Track entrants, followed by the 640-run Stage A work when no candidate can be eliminated, up to 300 Stage B runs, Stage C/D work, and per-container startup. The deterministic stratified scheduler does not optimize expected information per compute, and its calibration ordering currently uses estimated runtime rather than a validated information-gain objective. No claim of information-optimal allocation is made.
 
-**Disposition:** the model supports likely completion for clear and moderate separation under its assumptions, but fails the adversarial tie case. No 24-hour all-regime guarantee is established. A longer defensible deadline would need to cover the measured P90 of the tie model plus safety margin; 35.8 hours is only the current model's P90, not a certified operational bound. Recalibrate from full Docker adapter pilots before revising any deadline.
+**Disposition:** the feasibility model and integrated simulation disagree materially even in the clear-winner regime. Neither establishes operational feasibility. The tie model's 35.8-hour P90 is not a certified bound, and the current confirmation path remains inconclusive because the statistical plan is NO-GO. Reconcile the two models and run full Docker adapter pilots before revising any deadline.

@@ -243,6 +243,48 @@ class ObservatoryStore:
                 ),
             )
 
+    def create_campaign_once(
+        self,
+        *,
+        campaign_id: str,
+        protocol_version: str,
+        officiality: DataOfficiality | str,
+        status: str,
+        max_budget: int,
+        scheduled_budget: int,
+        contingency_reserve: int,
+        spec: Mapping[str, Any],
+        created_utc: str,
+    ) -> None:
+        """Insert a campaign atomically and reject reused IDs instead of overwriting prior state."""
+        clean_spec = scrub_secrets(dict(spec))
+        off = DataOfficiality(officiality).value
+        try:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO campaigns (
+                        campaign_id, protocol_version, officiality, status,
+                        max_budget, scheduled_budget, contingency_reserve, spec_json, created_utc
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        campaign_id,
+                        protocol_version,
+                        off,
+                        status,
+                        int(max_budget),
+                        int(scheduled_budget),
+                        int(contingency_reserve),
+                        safe_json_dumps(clean_spec, indent=None),
+                        created_utc,
+                    ),
+                )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(
+                f"Campaign ID {campaign_id!r} already exists; official campaign runs cannot resume or overwrite state."
+            ) from exc
+
     def upsert_competitors(self, entrants: Sequence[Mapping[str, Any]]) -> None:
         with self._connect() as conn:
             for ent in entrants:

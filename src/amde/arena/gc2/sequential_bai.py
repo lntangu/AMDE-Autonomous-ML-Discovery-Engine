@@ -1,4 +1,4 @@
-"""Theorem-backed anytime-valid sequential best-arm identification for AMDE GC2 One-Day."""
+"""Conditional betting-based sequential BAI components for AMDE GC2 One-Day."""
 
 from __future__ import annotations
 
@@ -165,7 +165,7 @@ def betting_confidence_sequence(
     grid_size: int = 1001,
     bisection_tol: float = 1e-4,
 ) -> dict[str, Any]:
-    """Compute anytime-valid hedged ONS betting confidence sequence on bounded differences.
+    """Compute a hedged ONS betting confidence-sequence candidate on bounded differences.
 
     Rescales observations from [lower_bound, upper_bound] to [0, 1] and tracks predictable
     clamped betting strategies:
@@ -174,8 +174,10 @@ def betting_confidence_sequence(
     ensuring every wealth factor >= 0.25 > 0 a.s., and hedged wealth
     K_t(m) = 0.5 * K_t^+(m) + 0.5 * K_t^-(m).
 
-    Uses outward conservative bracketing [min unrejected m, max unrejected m] without
-    assuming unimodality, refined outward via bisection to bisection_tol.
+    The betting-process argument is conditional on the predictable bounded-mean assumptions
+    documented in the One-Day SAP. The finite grid scan and bisection do not yet have a
+    certified global root-isolation proof, so this candidate interval is not release evidence
+    for the 1% selection-risk target. It uses outward bracketing without assuming unimodality.
     """
     lo_b = float(lower_bound)
     hi_b = float(upper_bound)
@@ -441,13 +443,15 @@ class _EntrantDatasetUnit:
 
 
 class SequentialBAIEngine:
-    """Theorem-backed Phase-1 sequential BAI engine with unit-completion filtration and dual dominance.
+    """Phase-1 sequential BAI engine with dataset-unit filtration and dual dominance.
 
-    Guarantees Lemma 1 (P(false elimination of non-dominated arm) <= alpha_elim_skill + alpha_elim_reliability)
-    by enforcing:
+    The conditional error-control outline uses:
       1. High-fidelity-only skill elimination (low/medium fidelities never enter skill martingales).
       2. Unordered-pair two-sided betting CS at alpha_pair = alpha_elim_skill / C(K, 2).
       3. Anytime-valid Bernoulli reliability UCB at alpha_rel = alpha_elim_reliability / K.
+
+    This does not establish the advertised risk bound for the fixed deterministic dataset frame:
+    the sampling/conditional-mean assumptions and numerical inversion proof remain unresolved.
       4. Minimum datasets before elimination >= 8 high-fidelity datasets.
       5. Unit-completion filtration rule (dataset enters once after all scheduled seeds complete; immutable).
       6. Dual dominance (both valid_only and conservative -1.0 failure-penalized CS must clear 0.0)
@@ -922,7 +926,7 @@ class SequentialBAIEngine:
         }
 
     def evaluate_eliminations(self) -> list[dict[str, Any]]:
-        """Run anytime-valid skill dominance and reliability UCB checks across active entrants."""
+        """Run conditional betting-based skill and reliability checks across active entrants."""
         new_elims: list[dict[str, Any]] = []
         active_now = self.active_entrants
         if len(active_now) <= 1:

@@ -830,6 +830,17 @@ def _simulate_one_day_regime(
                                     "outcome_kind": "ENTRANT_FAILURE",
                                     "category": cat,
                                 })
+                            else:
+                                recs.append({
+                                    "stage": "stage_b_confirmatory",
+                                    "fidelity": "high",
+                                    "entrant_id": ENTRANTS[e_idx],
+                                    "dataset_id": f"ds_b_{dd}",
+                                    "seed": 303 + s_idx * 101,
+                                    "status": "infra_invalid",
+                                    "outcome_kind": "INFRA_INVALID",
+                                    "category": cat,
+                                })
                 for c_idx in range(8):
                     for e_idx in surv_idx:
                         oc = int(sc_outcomes[r_idx, c_idx, e_idx])
@@ -847,6 +858,9 @@ def _simulate_one_day_regime(
                     recs,
                     eligible_entrants=[ENTRANTS[e] for e in surv_idx],
                     phase1_survivors=[ENTRANTS[e] for e in surv_idx],
+                    phase1_datasets=[f"ds_a_{i}" for i in range(n_a)],
+                    expected_seeds=[303, 404],
+                    expected_confirmation_datasets=[f"ds_b_{i}" for i in range(d + 1)],
                     deadline_reached=False,
                 )
                 if res["verdict"] in ("CERTIFIED_WINNER", "VERIFIED_TIE"):
@@ -1169,6 +1183,9 @@ def _verify_engine_parity(seed: int) -> dict[str, Any]:
         eligible_entrants=ENTRANTS,
         phase1_survivors=top2,
         phase1_leader=eng.get_empirical_leader(),
+        phase1_datasets=[f"parity_a_{i}" for i in range(24)],
+        expected_seeds=[303, 404],
+        expected_confirmation_datasets=[f"parity_b_{i}" for i in range(12)],
     )
     return {
         "parity_checked": True,

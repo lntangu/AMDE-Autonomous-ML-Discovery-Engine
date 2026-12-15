@@ -563,6 +563,7 @@ class GC2CampaignRunner:
         eff_cpus = int(pol["cpus"])
         eff_threads = int(pol["threads"])
         kill_timeout_s = eff_budget_s + float(pol["hard_wall_grace_s"])
+        container_name = f"gc2-{uuid.uuid4().hex}"
         t0 = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="gc2_container_") as tmp:
             root_tmp = Path(tmp)
@@ -600,6 +601,8 @@ class GC2CampaignRunner:
                 "docker",
                 "run",
                 "--rm",
+                "--name",
+                container_name,
                 *build_hardened_docker_resource_flags(budget_tier),
                 "-e",
                 "PYTHONPATH=/opt/amde/src",
@@ -644,6 +647,20 @@ class GC2CampaignRunner:
                     env=clean_env,
                 )
             except subprocess.TimeoutExpired:
+                cleanup_status = "failed"
+                cleanup_detail = "docker rm --force did not complete"
+                try:
+                    cleanup = subprocess.run(
+                        ["docker", "rm", "--force", "--volumes", container_name],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        env=clean_env,
+                    )
+                    cleanup_status = "removed" if cleanup.returncode == 0 else "already_absent_or_failed"
+                    cleanup_detail = scrub_secrets(cleanup.stderr.strip())[:500]
+                except Exception as cleanup_exc:
+                    cleanup_detail = scrub_secrets(f"{type(cleanup_exc).__name__}: {cleanup_exc}")[:500]
                 return AutoMLFitResult(
                     entrant_id=entrant_id,
                     status="timeout",
@@ -662,6 +679,9 @@ class GC2CampaignRunner:
                         "container_memory": pol["memory"],
                         "container_memory_swap": pol["memory_swap"],
                         "payload_sha256": payload_info["payload_sha256"],
+                        "container_name": container_name,
+                        "timeout_cleanup_status": cleanup_status,
+                        "timeout_cleanup_detail": cleanup_detail,
                     },
                 )
 

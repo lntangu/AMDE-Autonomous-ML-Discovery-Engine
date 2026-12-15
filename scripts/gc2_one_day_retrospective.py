@@ -206,6 +206,8 @@ def _replay_official_qual_archive(name: str, path: Path) -> dict[str, Any]:
         phase1_survivors=survivors,
         phase1_leader=phase1_leader,
         phase1_datasets=p1_ds_ids,
+        expected_seeds=p2_seeds,
+        expected_confirmation_datasets=p2_ds_ids,
         min_confirmation_datasets=ONE_DAY_MIN_CONFIRMATION_DATASETS,
     )
     one_day_archive_adapted = evaluate_one_day_confirmation(
@@ -214,6 +216,8 @@ def _replay_official_qual_archive(name: str, path: Path) -> dict[str, Any]:
         phase1_survivors=survivors,
         phase1_leader=phase1_leader,
         phase1_datasets=p1_ds_ids,
+        expected_seeds=p2_seeds,
+        expected_confirmation_datasets=p2_ds_ids,
         min_confirmation_datasets=len(p2_ds_ids),
     )
 
@@ -560,6 +564,8 @@ def _replay_calibrated_62_dataset_campaign(
         phase1_survivors=survivors,
         phase1_leader=phase1_leader,
         phase1_datasets=p1_ds_used,
+        expected_seeds=sb_seeds,
+        expected_confirmation_datasets=p2_ds_used,
         deadline_reached=deadline_reached,
     )
 

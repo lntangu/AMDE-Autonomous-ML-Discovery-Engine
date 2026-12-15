@@ -368,11 +368,16 @@ def _check_confirmation_integrity(
             },
         )
 
-    expected_ds = {str(d) for d in (expected_confirmation_datasets or ()) if str(d)}
+    declared_expected_ds = {
+        str(d) for d in (expected_confirmation_datasets or ()) if str(d)
+    }
+    declared_expected_seeds = {int(s) for s in (expected_seeds or ())}
+    coverage_specified = bool(declared_expected_ds) and bool(declared_expected_seeds)
+    expected_ds = set(declared_expected_ds)
     if not expected_ds:
         all_observed = [stage_b_datasets_by_ent.get(e, set()) for e in survivor_set]
         expected_ds = set().union(*all_observed) if all_observed else set()
-    expected_seed_set = {int(s) for s in (expected_seeds or ())}
+    expected_seed_set = set(declared_expected_seeds)
     coverage_gaps: list[dict[str, Any]] = []
     for ent in sorted(survivor_set):
         for ds in sorted(expected_ds):
@@ -396,7 +401,8 @@ def _check_confirmation_integrity(
         "stage_a_datasets_observed": sorted(stage_a_ds),
         "stage_b_datasets_observed": sorted(stage_b_ds),
         "expected_confirmation_datasets": sorted(expected_ds),
-        "confirmation_coverage_complete": not coverage_gaps,
+        "confirmation_coverage_specified": coverage_specified,
+        "confirmation_coverage_complete": coverage_specified and not coverage_gaps,
         "confirmation_coverage_gaps": coverage_gaps,
     }
 
@@ -415,10 +421,9 @@ def evaluate_one_day_confirmation(
     min_completion_rate: float = ONE_DAY_MIN_COMPLETION_RATE,
     min_paired_coverage: float = ONE_DAY_MIN_PAIRED_COVERAGE,
     min_confirmation_datasets: int = ONE_DAY_MIN_CONFIRMATION_DATASETS,
-    statistical_assumptions_validated: bool = False,
     deadline_reached: bool = False,
 ) -> dict[str, Any]:
-    """Evaluate reserved Phase-2 confirmation outcomes under global FWER <= 0.01 architecture.
+    """Evaluate reserved Phase-2 outcomes; current candidate cannot certify winners or ties.
 
     Strict rules enforced:
       - Fail-closed integrity checks -> FAILED_INTEGRITY.
@@ -427,10 +432,14 @@ def evaluate_one_day_confirmation(
       - Conservative 5-component overall_complete_automl composite gate (no silent renormalization):
         can only downgrade a PQ-separated champion to INCONCLUSIVE, never promote a non-PQ winner.
       - Never forces a winner when deadline_reached=True.
+
+    Statistical certification is deliberately disabled for this candidate. There is no public
+    boolean or caller-supplied flag that can attest away the unresolved sampling assumptions.
     """
     if not (0.0 < float(alpha_conf) < 1.0) or not math.isfinite(float(alpha_conf)):
         raise ValueError(f"alpha_conf must be in (0, 1), got {alpha_conf!r}")
 
+    statistical_assumptions_validated = False
     ok_integrity, integrity_reason, integrity_meta = _check_confirmation_integrity(
         records,
         eligible_entrants=eligible_entrants,
@@ -761,7 +770,7 @@ def evaluate_one_day_confirmation(
             f"paired_cov={top_pw['paired_coverage']:.2f}, sign_flip_p={top_pw['sign_flip_p_value']:.4g}, "
             f"composite={leader_overall['composite_score']:.4f} #1)."
         )
-    elif pq_beats_all and not statistical_assumptions_validated:
+    elif pq_beats_all and composite_gate_passed and not statistical_assumptions_validated:
         verdict = OneDayVerdict.INCONCLUSIVE.value
         reason = (
             "Predictive-quality comparisons meet the numerical thresholds, but no reviewed sampling model "
