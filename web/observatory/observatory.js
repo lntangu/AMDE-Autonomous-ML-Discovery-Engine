@@ -135,6 +135,10 @@
 
   function renderOverview() {
     const ov = state.overview || {};
+    const protocolMeta = document.getElementById("protocol-meta");
+    if (protocolMeta) {
+      protocolMeta.textContent = `Protocol ${ov.protocol_version || "unknown"} · ${ov.max_budget ?? "—"}-Run Design`;
+    }
     const banner = document.getElementById("officiality-banner");
     const badge = document.getElementById("officiality-badge");
     const bText = document.getElementById("officiality-text");

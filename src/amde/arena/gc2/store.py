@@ -76,6 +76,17 @@ def compute_event_hash(event_payload: Mapping[str, Any]) -> str:
     return canonical_json_sha256(clean)
 
 
+def _db_metric(value: Any, *, default: float = 0.0) -> float:
+    """Return finite numeric storage value; unavailable metrics remain null in payload_json."""
+    if value is None or isinstance(value, bool):
+        return float(default)
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return float(default)
+    return parsed if math.isfinite(parsed) else float(default)
+
+
 class ObservatoryStore:
     """Append-only SQLite WAL telemetry & run registry store for AMDE Global Championship II."""
 
@@ -336,12 +347,12 @@ class ObservatoryStore:
                     str(clean.get("execution_stage_label", target_state.value)),
                     str(clean.get("worker_id", "worker-01")),
                     score_val,
-                    float(clean.get("train_time_s", 0.0)),
-                    float(clean.get("budget_s", 60.0)),
-                    float(clean.get("peak_rss_mb", 0.0)),
-                    float(clean.get("cpu_pct", 0.0)),
-                    float(clean.get("gpu_pct", 0.0)),
-                    float(clean.get("vram_mb", 0.0)),
+                    _db_metric(clean.get("train_time_s", 0.0)),
+                    _db_metric(clean.get("budget_s", 60.0)),
+                    _db_metric(clean.get("peak_rss_mb")),
+                    _db_metric(clean.get("cpu_pct")),
+                    _db_metric(clean.get("gpu_pct")),
+                    _db_metric(clean.get("vram_mb")),
                     clean.get("error_class"),
                     clean.get("error_summary"),
                     str(clean["updated_utc"]),
@@ -513,7 +524,7 @@ class ObservatoryStore:
             officiality_banner = DataOfficiality.DEMO_NON_OFFICIAL.value
             officiality_label = "DEMO — NON-OFFICIAL (Development Qualification Slice)"
         return {
-            "protocol_version": GC2_PROTOCOL_VERSION,
+            "protocol_version": str(campaign.get("protocol_version") or GC2_PROTOCOL_VERSION),
             "campaign_id": camp_rows[0]["campaign_id"] if camp_rows else "none",
             "campaign_status": camp_rows[0]["status"] if camp_rows else "NO_CAMPAIGN",
             "officiality": officiality_banner,

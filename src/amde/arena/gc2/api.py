@@ -104,10 +104,11 @@ def create_observatory_app(
     @app.get("/api/v2/health")
     def get_health() -> JSONResponse:
         chain = store.verify_event_chain()
+        overview = store.get_overview(include_demo=include_demo)
         return _strict_json_response(
             {
                 "status": "ok" if chain["valid"] else "degraded",
-                "protocol_version": GC2_PROTOCOL_VERSION,
+                "protocol_version": overview.get("protocol_version", GC2_PROTOCOL_VERSION),
                 "read_only": True,
                 "event_chain": chain,
             }
@@ -398,9 +399,11 @@ def create_observatory_app(
 
     @app.get("/api/v2/governance")
     def get_governance() -> JSONResponse:
+        overview = store.get_overview(include_demo=include_demo)
+        campaign_meta = overview.get("campaign_meta") or {}
         return _strict_json_response(
             {
-                "protocol_version": GC2_PROTOCOL_VERSION,
+                "protocol_version": overview.get("protocol_version", GC2_PROTOCOL_VERSION),
                 "open_by_default": True,
                 "tracks": [
                     "main_complete_automl",
@@ -408,8 +411,11 @@ def create_observatory_app(
                     "track_c_model_only_baselines",
                     "track_d_discovery_systems",
                 ],
-                "budget_cap": 1367,
-                "budget_breakdown": {"stage_a": 640, "stage_b": 600, "stage_c": 80, "stage_d": 30, "contingency": 17},
+                "budget_cap": overview.get("max_budget", 1367),
+                "budget_breakdown": campaign_meta.get(
+                    "budget_breakdown",
+                    {"stage_a": 640, "stage_b": 600, "stage_c": 80, "stage_d": 30, "contingency": 17},
+                ),
                 "verdicts": ["VERIFIED_WINNER", "VERIFIED_TIE", "INCONCLUSIVE", "INCOMPLETE", "NOT_ELIGIBLE", "INVALIDATED"],
                 "demo_isolation_rule": "DEMO_NON_OFFICIAL records are visibly watermarked and excluded from default official API queries.",
             },
