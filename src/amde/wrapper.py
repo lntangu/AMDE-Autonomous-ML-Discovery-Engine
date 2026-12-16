@@ -573,6 +573,26 @@ def _populate_polyglot_telemetry(
     estimator.hardware_telemetry_ = hw_tel
 
 
+def _fit_with_state_guard(estimator: Any, fit_impl: Any, X: Any, y: Any) -> Any:
+    """Preserves prior fitted estimator state atomically if a repeated fit fails at any phase."""
+    was_fitted = bool(getattr(estimator, "is_fitted_", False))
+    prev_state = estimator.__dict__.copy() if was_fitted else None
+    try:
+        return fit_impl(X, y)
+    except Exception:
+        if was_fitted and prev_state is not None:
+            new_engine = estimator.__dict__.get("engine_")
+            old_engine = prev_state.get("engine_")
+            if new_engine is not None and new_engine is not old_engine and hasattr(new_engine, "close"):
+                try:
+                    new_engine.close()
+                except Exception:
+                    pass
+            estimator.__dict__.clear()
+            estimator.__dict__.update(prev_state)
+        raise
+
+
 def _validate_fit_inputs(
     estimator: Any, X: Any, y: Any, *, is_classification: bool
 ) -> tuple[Any, np.ndarray]:
@@ -1427,6 +1447,9 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
 
     def fit(self, X: Any, y: Any = None) -> "AMDEClassifier":
         """Fits the AMDE AutoML engine on X, y and constructs the Super Learner ensemble."""
+        return _fit_with_state_guard(self, self._fit_impl, X, y)
+
+    def _fit_impl(self, X: Any, y: Any = None) -> "AMDEClassifier":
         fit_start_t = time.monotonic()
         start_timestamp_iso = utc_now_iso()
 
@@ -1635,12 +1658,9 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         preprocessor_val = TabularPreprocessor(add_missing_indicators=True)
         X_train = preprocessor_val.fit_transform(X_train_raw, y=y_train)
         X_val = preprocessor_val.transform(X_val_raw)
-        if not preprocessor_val.high_cardinality_columns_:
-            X_dev = np.empty((len(y_dev), X_train.shape[1]), dtype=np.float32)
-            X_dev[train_idx] = X_train
-            X_dev[val_idx] = X_val
-        else:
-            X_dev = preprocessor_val.transform(X_dev_raw)
+        X_dev = np.empty((len(y_dev), X_train.shape[1]), dtype=np.float32)
+        X_dev[train_idx] = X_train
+        X_dev[val_idx] = X_val
         phase_t1 = time.monotonic()
         preprocessing_duration = phase_t1 - phase_t0
 
@@ -2580,6 +2600,10 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         return np.ascontiguousarray(X_arr, dtype=np.float32), y_arr
 
     def fit(self, X: Any, y: Any = None) -> "AMDERegressor":
+        """Fits the AMDE AutoML regression engine on X, y and builds the ensemble."""
+        return _fit_with_state_guard(self, self._fit_impl, X, y)
+
+    def _fit_impl(self, X: Any, y: Any = None) -> "AMDERegressor":
         fit_start_t = time.monotonic()
         start_timestamp_iso = utc_now_iso()
 
@@ -2777,12 +2801,9 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         preprocessor_val = TabularPreprocessor(add_missing_indicators=True)
         X_train = preprocessor_val.fit_transform(X_train_raw, y=y_train)
         X_val = preprocessor_val.transform(X_val_raw)
-        if not preprocessor_val.high_cardinality_columns_:
-            X_dev = np.empty((len(y_dev), X_train.shape[1]), dtype=np.float32)
-            X_dev[train_idx] = X_train
-            X_dev[val_idx] = X_val
-        else:
-            X_dev = preprocessor_val.transform(X_dev_raw)
+        X_dev = np.empty((len(y_dev), X_train.shape[1]), dtype=np.float32)
+        X_dev[train_idx] = X_train
+        X_dev[val_idx] = X_val
         phase_t1 = time.monotonic()
         preprocessing_duration = phase_t1 - phase_t0
 

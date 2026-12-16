@@ -3,8 +3,8 @@
 **Target Version:** `7.1.1` (Patch Stabilization Release)
 **Repository:** `/home/lnta/teamwork_projects/amde_7_1_1`
 **Branch / Baseline SHA:** `stabilization/amde-v7.1.1` @ `20aada9e491cbb28c97492c481b9b749451c75ae`
-**Code Candidate Commit SHA:** `4eadededb1a5fb0e5d3572f075e6f8a28bcd0625` (prior `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` / M9–M11 `ec8511d5132a15242add9f53ab856ccd276101f5`)
-**Engineering Readiness Status:** **CANDIDATE READY FOR FINAL GATE 1 & GATE 2 RE-VERIFICATION** — all P0 (`3/3`), P1 (`14/14`, including `BUG-CHAL-01..04`, `e065ec5` repairs, and `4eadede` Gate 1 repair: `tabular.py` `_normalize_c99_provider('cpython_ext')`, tuple dict unpacking, 128-row threshold, and `test_setup_native_build.py` 4-symbol Windows DLL expectation), and P2 (`5/5`) items are resolved; Cargo `7.1.1` (`20/20`), C99 ASan/UBSan (`C99_ASAN_UBSAN_PASS`), 6 `4eadede` distributions (`twine check --strict`), clean Venv A (`20/20` `v7` native + `5/5` `test_arena_core.py`) / Venv B (`17/17`, `0` skips, `c99_provider=c99_pep3118`, `c99_sanitize_calls=32`) / Venv C + GC2 contract (`/home/lnta/gc2_envs` untouched), and `SHA256SUMS.txt` are verified. Final Gate 1 & Gate 2 re-verification runs on this updated commit.
+**Code Candidate Commit SHA:** Final exact-SHA recorded in git `HEAD` on `stabilization/amde-v7.1.1` (superseding `4eadededb1a5fb0e5d3572f075e6f8a28bcd0625`, `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c`, and `ec8511d5132a15242add9f53ab856ccd276101f5`)
+**Engineering Readiness Status:** **CANDIDATE FINALIZED FOR EXACT-SHA FULL QUALIFICATION** — includes `4eadede` C99/DLL repairs plus post-audit hardening: atomic `_fit_with_state_guard` mid-refit rollback (`BUG-CHAL-04`), high-cardinality OOF `X_dev` stitching, shared-deadline multi-worker timeout cleanup (`BUG-CHAL-02`), `TPEStrategy` candidate observation + `xgboost`/`catboost` KDE modeling, tight-budget hybrid CatBoost GPU warmup (`iterations=60`), `docs/engineering/*` failure intelligence, and `tests/unit/test_v7_1_1_preventive_hardening.py`.
 
 ---
 

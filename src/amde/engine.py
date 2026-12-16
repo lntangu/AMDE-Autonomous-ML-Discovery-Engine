@@ -608,7 +608,8 @@ class AMDE4Engine:
             if self._cuda_probe.get("xgboost_gpu") and "xgboost" in avail:
                 gpu_pool.append({"family": "xgboost", "n_estimators": 140, "max_depth": 6, "learning_rate": 0.08, "subsample": 0.85, "colsample_bytree": 0.85})
             if self._cuda_probe.get("catboost_gpu") and "catboost" in avail:
-                gpu_pool.append({"family": "catboost", "iterations": 140, "depth": 6, "learning_rate": 0.1, "l2_leaf_reg": 3.0})
+                cb_iters = 60 if float(timeout_seconds) <= 10.0 else 140
+                gpu_pool.append({"family": "catboost", "iterations": cb_iters, "depth": 6, "learning_rate": 0.1, "l2_leaf_reg": 3.0})
             cpu_pool: list[dict[str, Any]] = [
                 m for m in (
                     {"family": "lgbm", "n_estimators": 140, "max_depth": 8, "learning_rate": 0.08, "num_leaves": 31, "subsample": 0.85},
@@ -791,6 +792,12 @@ class AMDE4Engine:
         )
         if strategy is not None:
             strategy.record_feedback(c_hash, val_score, improved=improved)
+        for strat_obj in self.portfolio.strategies.values():
+            if hasattr(strat_obj, "record_observation"):
+                try:
+                    strat_obj.record_observation(cand, val_score)
+                except Exception:
+                    pass
         safe_incumbent = float(self.incumbent_score) if np.isfinite(self.incumbent_score) else 0.0
         trajectory.append(round(safe_incumbent, 5))
 
@@ -1291,22 +1298,39 @@ class AMDE4Engine:
                         pending = still_pending
 
                     if pending:
-                        # Hard deadline expired while workers were running: terminate/kill cleanly
-                        for idx, w_idx, submit_ts in pending:
-                            worker = workers[w_idx]
-                            proc = worker["proc"]
+                        # Hard deadline expired while workers were running: terminate/kill cleanly under shared deadlines
+                        for _, w_idx, _ in pending:
+                            proc = workers[w_idx]["proc"]
                             if proc.is_alive():
                                 try:
                                     proc.terminate()
-                                    proc.join(timeout=0.3)
                                 except Exception:
                                     pass
-                                if proc.is_alive():
-                                    try:
-                                        proc.kill()
-                                        proc.join(timeout=0.3)
-                                    except Exception:
-                                        pass
+                        term_deadline = time.monotonic() + 0.25
+                        for _, w_idx, _ in pending:
+                            proc = workers[w_idx]["proc"]
+                            if proc.is_alive():
+                                try:
+                                    proc.join(timeout=max(0.0, term_deadline - time.monotonic()))
+                                except Exception:
+                                    pass
+                        for _, w_idx, _ in pending:
+                            proc = workers[w_idx]["proc"]
+                            if proc.is_alive():
+                                try:
+                                    proc.kill()
+                                except Exception:
+                                    pass
+                        for _, w_idx, _ in pending:
+                            proc = workers[w_idx]["proc"]
+                            if proc.is_alive():
+                                try:
+                                    proc.join(timeout=0.1)
+                                except Exception:
+                                    pass
+                        for idx, w_idx, submit_ts in pending:
+                            worker = workers[w_idx]
+                            proc = worker["proc"]
                             worker["alive"] = False
                             item = prepared_batch[idx]
                             now_ts = time.time()
