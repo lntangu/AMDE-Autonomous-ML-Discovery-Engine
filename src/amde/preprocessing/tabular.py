@@ -90,10 +90,12 @@ def _normalize_c99_provider(raw: Optional[str]) -> str:
     if not raw:
         return "c99_pep3118"
     low = str(raw).lower()
-    if "numpy" in low or "python" in low or "fallback" in low:
-        return "numpy_fallback"
     if "ctypes" in low:
         return "c99_ctypes"
+    if "c99" in low or "cpython" in low or "pep3118" in low:
+        return "c99_pep3118"
+    if "numpy" in low or "pure_python" in low or "fallback" in low:
+        return "numpy_fallback"
     return "c99_pep3118"
 
 
@@ -107,7 +109,7 @@ def _try_c99_sanitize_clip_f64(
     """Routes 1-D contiguous float64 sanitization & clipping through C99 when available."""
     if os.environ.get("AMDE_DISABLE_NATIVE_BUILD") == "1":
         return None
-    if arr_1d.ndim != 1 or len(arr_1d) < 256:
+    if arr_1d.ndim != 1 or len(arr_1d) < 128:
         return None
     try:
         from amde.v6 import backends as _v6_backends
@@ -145,9 +147,15 @@ def _try_c99_sanitize_clip_f64(
     elif isinstance(res, tuple):
         ints = [x for x in res if isinstance(x, (int, np.integer)) and not isinstance(x, bool)]
         strs = [x for x in res if isinstance(x, str)]
+        dicts = [x for x in res if isinstance(x, dict)]
         arrs = [x for x in res if isinstance(x, np.ndarray)]
         if arrs:
             out_arr = arrs[0]
+        if dicts:
+            meta = dicts[0]
+            inf_cnt = int(meta.get("inf_count", inf_cnt))
+            ovf_cnt = int(meta.get("overflow_count", meta.get("clipped_count", ovf_cnt)))
+            raw_prov = meta.get("provider", raw_prov)
         if len(ints) >= 2:
             inf_cnt, ovf_cnt = int(ints[0]), int(ints[1])
         elif len(ints) == 1:
@@ -179,7 +187,7 @@ def _apply_numeric_clip_bounds(
     out = arr
     copied = False
     f32_safe_max = _float32_safe_max()
-    if out.shape[0] >= 256:
+    if out.shape[0] >= 128:
         used_c99 = False
         for j in range(out.shape[1]):
             lo, hi = bounds.get(j, (-_FLOAT32_SAFE_CEILING, _FLOAT32_SAFE_CEILING))
@@ -673,7 +681,7 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                 return self.fit(df, y=y)
             arr = np.asarray(X_arr, dtype=np.float64)
             f32_safe_max = _float32_safe_max()
-            if arr.shape[0] >= 256:
+            if arr.shape[0] >= 128:
                 arr = arr.copy()
                 for j in range(arr.shape[1]):
                     c99_res = _try_c99_sanitize_clip_f64(arr[:, j], abs_limit=f32_safe_max, clip_lo=None, clip_hi=None)
@@ -914,7 +922,7 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         c99_stats_arr: dict[str, Any] = {"calls": 0, "provider": "numpy_fallback"}
         arr = np.asarray(X_arr, dtype=np.float64)
         f32_safe_max = _float32_safe_max()
-        if arr.shape[0] >= 256:
+        if arr.shape[0] >= 128:
             arr = arr.copy()
             for j in range(arr.shape[1]):
                 c99_res = _try_c99_sanitize_clip_f64(arr[:, j], abs_limit=f32_safe_max, clip_lo=None, clip_hi=None)
