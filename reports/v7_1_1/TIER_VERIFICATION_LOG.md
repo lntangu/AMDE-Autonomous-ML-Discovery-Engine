@@ -1,7 +1,7 @@
 # AMDE 7.1.1 Tier 1–5 Verification & Regression Test Evidence (Deliverable 14)
 
-**Version:** `7.1.1` · **Branch / Candidate SHA:** `stabilization/amde-v7.1.1` @ `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` (prior `ec8511d5132a15242add9f53ab856ccd276101f5`, baseline `20aada9e491cbb28c97492c481b9b749451c75ae`)
-**Verification Status:** **M9–M12 & `e065ec5` REPAIRS VERIFIED — FINAL GATE 1 & GATE 2 RE-VERIFICATION RUNS ON THIS UPDATED COMMIT**
+**Version:** `7.1.1` · **Branch / Candidate SHA:** `stabilization/amde-v7.1.1` @ `4eadededb1a5fb0e5d3572f075e6f8a28bcd0625` (prior `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` / `ec8511d5132a15242add9f53ab856ccd276101f5`, baseline `20aada9e491cbb28c97492c481b9b749451c75ae`)
+**Verification Status:** **M9–M12, `e065ec5` & `4eadede` REPAIRS VERIFIED — FINAL GATE 1 & GATE 2 RE-VERIFICATION RUNS ON THIS UPDATED COMMIT**
 
 ---
 
@@ -34,7 +34,7 @@
 | Suite | Command / Environment | Result |
 |---|---|---|
 | `tests/unit/test_v7_1_1_parallel_and_budgets.py` | `PYTHONPATH=src python3 -m unittest ... -v` | **PASS** (`6/6` passed: `BackendCapability` 9 sub-families, concurrent worker PIDs + phase timings, hybrid CPU+GPU + no-GPU fallback, `ThreadBudgetPolicy` nested cap, ultra-wide hard wallclock, explicit unavailable backend failure) |
-| `tests/unit/test_v7_1_1_native_and_hardware.py` | `PYTHONPATH=src python3 -m unittest ... -v` | **PASS** (`6/6` in Python `3.12` `Venv B` with `_algir_native` + `_algir_core.so` + `_amde_v7_native`; `5 passed, 1 skipped` on system Python `3.14` lacking `Python.h`) |
+| `tests/unit/test_v7_1_1_native_and_hardware.py` | `PYTHONPATH=src python3 -m unittest ... -v` | **PASS** (`17/17` across native suites in Python `3.12` `Venv B` with `0` skips, `c99_provider=c99_pep3118`, `c99_sanitize_calls=32`; `5 passed, 1 skipped` on system Python `3.14` lacking `Python.h`) |
 | Polyglot & Section 7 GPU Probes | `GPU_HYBRID_TELEMETRY.json`, `NATIVE_RUNTIME_BENCHMARK.json`, `PARALLEL_AND_BUDGET_EVIDENCE.json` | **PASS** (**L0** default CPU; **L5/L6** opt-in GPU on `Quadro P2000` + separate `4999.05 ms` / `4395.73 ms` hybrid CPU+GPU overlap; `py.detach` GIL release `52` ticks; C99 `2.80x`–`4.62x`; Rust dup groups `2.69x`–`5.53x`; absent ISA/hardware marked `NOT VERIFIED`) |
 
 ---
@@ -53,8 +53,8 @@
 
 | Check | Result |
 |---|---|
-| `amde_automl-7.1.1` (`cp312` wheel `b6c85337...`, `py3-none-any` `d27f94ac...`, `py3-none-linux_x86_64` `4ec6b030...`, `tar.gz` `1a808dc9...`) + `amde_v7_native-7.1.1` (`cp310-abi3` `d4edc066...`, `tar.gz` `9dc07867...`) built from `e065ec5` | **PASS** (`6/6` passed `twine check --strict`; exact sizes & SHA-256 digests in `PACKAGING_AND_SUPPORT_MATRIX.md`) |
-| Venv A (Py `3.14.4`: combined native + Rust + GC2 contract) | **PASS** (`20/20` `v7` native tests PASS in isolated `Venv A` vs stale pre-`7.1.1` `_amde_v7_native` in host `~/.local`; GC2 contract `holdout_size=0`, `budget_ledger_`, `ledger_sha256_`, `scoped_thread_limits(2)`, mixed DataFrame non-mutation, `lightgbm` via `torch/lib/libgomp.so.1` preload without importing `torch`; `/home/lnta/gc2_envs` untouched) |
-| Venv B (Py `3.12`: full C99 `_algir_native` + `_algir_core.so` + `_amde_v7_native`) | **PASS** (`3/3` native backends active, `0` skipped) |
+| `amde_automl-7.1.1` (`cp312` wheel `dc72ffee...`, `py3-none-any` `3f0be828...`, `py3-none-linux_x86_64` `e6ccb982...`, `tar.gz` `30690707...`) + `amde_v7_native-7.1.1` (`cp310-abi3` `d4edc066...`, `tar.gz` `9dc07867...`) built from `4eadede` | **PASS** (`6/6` passed `twine check --strict`; exact sizes & SHA-256 digests in `PACKAGING_AND_SUPPORT_MATRIX.md`) |
+| Venv A (Py `3.14.4`: combined native + Rust + GC2 contract) | **PASS** (`20/20` `v7` native tests PASS + `test_arena_core.py` `5/5` with `pyyaml` in isolated `Venv A` vs stale pre-`7.1.1` `_amde_v7_native` in host `~/.local`; GC2 contract `holdout_size=0`, `budget_ledger_`, `ledger_sha256_`, `scoped_thread_limits(2)`, mixed DataFrame non-mutation, `lightgbm` via `torch/lib/libgomp.so.1` preload without importing `torch`; `/home/lnta/gc2_envs` untouched) |
+| Venv B (Py `3.12`: full C99 `_algir_native` + `_algir_core.so` + `_amde_v7_native`) | **PASS** (`17/17` native tests PASS, `0` skipped, `c99_provider=c99_pep3118`, `c99_sanitize_calls=32` after `4eadede` tuple-unpacking repair) |
 | Venv C (Py `3.14.4`: `AMDE_DISABLE_NATIVE_BUILD=1` `py3-none-any.whl` + `sdist`) | **PASS** (`0` native binaries, full pure-Python fallback) |
 | `SHA256SUMS.txt` (`scripts/generate_manifest.py`, `scripts/verify_manifest.py`, `tests/unit/test_manifest_completeness.py`) | **PASS** (regenerated & verified on updated M12 report commit; final Gate 1 & Gate 2 re-verification runs on this updated commit) |

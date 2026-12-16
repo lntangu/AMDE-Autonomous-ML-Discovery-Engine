@@ -1,6 +1,6 @@
 # AMDE 7.1.1 Packaging, Supply-Chain Audit & Support Matrix (Deliverable 12)
 
-**Version:** `7.1.1` · **Branch / Candidate SHA:** `stabilization/amde-v7.1.1` @ `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` (prior `ec8511d5132a15242add9f53ab856ccd276101f5`, baseline `20aada9e491cbb28c97492c481b9b749451c75ae`)
+**Version:** `7.1.1` · **Branch / Candidate SHA:** `stabilization/amde-v7.1.1` @ `4eadededb1a5fb0e5d3572f075e6f8a28bcd0625` (prior `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` / `ec8511d5132a15242add9f53ab856ccd276101f5`, baseline `20aada9e491cbb28c97492c481b9b749451c75ae`)
 **Build Tooling Verified:** `build 1.6.1`, `setuptools 78.1.1` / `84.2.1`, `wheel 0.48.0`, `maturin 1.16.0`, `twine 7.0.0`, `uv` clean virtualenvs.
 
 ---
@@ -22,14 +22,14 @@
 
 ## 2. Final Release-Candidate Distributions (`twine check --strict`: 6/6 PASSED)
 
-Built from committed candidate `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` into scratch (`/home/lnta/.gemini/antigravity/scratch/teamwork_tmp/2459aab5-da50-4b4d-9715-bbaee5ec429c/dist_rc/`):
+Built from committed candidate `4eadededb1a5fb0e5d3572f075e6f8a28bcd0625` into scratch (`/home/lnta/.gemini/antigravity/scratch/teamwork_tmp/2459aab5-da50-485a-9071-178e50c4858b/dist_rc/`):
 
 | Distribution Artifact | Size (Bytes) | SHA-256 Digest | Contents / `twine check --strict` |
 |---|---|---|---|
-| `amde_automl-7.1.1-cp312-cp312-linux_x86_64.whl` | `683341` | `b6c85337743d869097258d15af0fe72bcec02e3e672bdf85bb691a3462f542e4` | Full C99 CPython extension `_algir_native.cpython-312-x86_64-linux-gnu.so` + `_algir_core.so` (**PASSED**) |
-| `amde_automl-7.1.1-py3-none-any.whl` | `630202` | `d27f94ac8b2e843bec7186cd430c0a8019914d9f6d932c2c00d9a082b174198a` | Pure-Python wheel (`AMDE_DISABLE_NATIVE_BUILD=1`), `0` `.so`/`.pyd`/`.dll` binaries (**PASSED**) |
-| `amde_automl-7.1.1-py3-none-linux_x86_64.whl` | `648271` | `4ec6b030827a98f8ca2de7055b49f0e3d7d5f9b12ae2d1f26c83b03d51ca5833` | Python package + `_algir_core.so` (`amde_algir_step`, `amde_algir_instr_bytes`, `amde_algir_double_align`) + C99 sources (**PASSED**) |
-| `amde_automl-7.1.1.tar.gz` | `628310` | `1a808dc9cf75184b6c1021634b4e52d08e415cdc517e15e07d51f69d6f126929` | Source distribution (`src/`, `config/`, `rust/`, `setup.py`, `pyproject.toml`, `LICENSE`) (**PASSED**) |
+| `amde_automl-7.1.1-cp312-cp312-linux_x86_64.whl` | `683425` | `dc72ffee03c5cff415224c1158a11efe78e05f89d89da12876e9d018bf922a33` | Full C99 CPython extension `_algir_native.cpython-312-x86_64-linux-gnu.so` + `_algir_core.so` (**PASSED**) |
+| `amde_automl-7.1.1-py3-none-any.whl` | `630285` | `3f0be828a9e322eb8fb68407c99a5133fd1acb8c53b86fd6c2080f3360e21e44` | Pure-Python wheel (`AMDE_DISABLE_NATIVE_BUILD=1`), `0` `.so`/`.pyd`/`.dll` binaries (**PASSED**) |
+| `amde_automl-7.1.1-py3-none-linux_x86_64.whl` | `648355` | `e6ccb98224a5875dba655e918424a310dd17d8ebf05ce58e2b2b18bf3002817a` | Python package + `_algir_core.so` (`amde_algir_step`, `amde_algir_instr_bytes`, `amde_algir_double_align`) + C99 sources (**PASSED**) |
+| `amde_automl-7.1.1.tar.gz` | `628421` | `30690707198e1744273c1c1c2ee778e9ee07ca59bcaf7862d45a33020ed94e99` | Source distribution (`src/`, `config/`, `rust/`, `setup.py`, `pyproject.toml`, `LICENSE`) (**PASSED**) |
 | `amde_v7_native-7.1.1-cp310-abi3-linux_x86_64.whl` | `2176998` | `d4edc0667676e5513e02db9e63eeea57b73ebf805dbed430d32ea018c8645f89` | Rust/PyO3 `abi3-py310` `_amde_v7_native` (`7.1.1`, `avx2+fma`, CUDA-free) (**PASSED**) |
 | `amde_v7_native-7.1.1.tar.gz` | `68332` | `9dc078673d7a833031540f7e6ec721a98b9fe024c3b4c2d43d4545b177dd4c4f` | Rust workspace source distribution (`version = "7.1.1"`) (**PASSED**) |
 
@@ -39,8 +39,8 @@ Built from committed candidate `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` into s
 
 | Clean Venv Scenario | Verification Outcome |
 |---|---|
-| **Venv A (Python `3.14.4` Combined Native + Rust + GC2 Contract)** | Installed `amde_automl-7.1.1-py3-none-linux_x86_64.whl` + `amde_v7_native-7.1.1-cp310-abi3-linux_x86_64.whl`. Verified `AMDEClassifier` & `AMDERegressor` GC2 contract (`time_budget`, `max_evaluations`, `seed`, `holdout_size=0`, `verbose=0`), mixed Pandas DataFrame inputs without caller mutation, `predict`, `predict_proba` (finite, sum-to-1, `classes_` aligned), `budget_ledger_`, `ledger_sha256_` (64-hex SHA-256), `scoped_thread_limits(2)` (`from amde.v6.scheduler import scoped_thread_limits`, positional `int`, clean restoration on exit), `sklearn`/`xgboost`/`catboost` execution, `lightgbm` via `torch/lib/libgomp.so.1` preload without importing `torch`, and **`20/20` `v7` native tests PASS** inside isolated `Venv A` (whereas host `~/.local` carries a stale pre-`7.1.1` `_amde_v7_native` shared library outside isolated venvs). |
-| **Venv B (Python `3.12` Full C99 + Rust Build)** | Installed `amde_automl-7.1.1-cp312-cp312-linux_x86_64.whl` + `amde_v7_native-7.1.1-cp310-abi3-linux_x86_64.whl`. Verified `_algir_native` + `_algir_core.so` + `_amde_v7_native` (`3/3` native backends active, `0` skipped in `test_v7_1_1_native_and_hardware.py`). |
+| **Venv A (Python `3.14.4` Combined Native + Rust + GC2 Contract)** | Installed `amde_automl-7.1.1-py3-none-linux_x86_64.whl` + `amde_v7_native-7.1.1-cp310-abi3-linux_x86_64.whl`. Verified `AMDEClassifier` & `AMDERegressor` GC2 contract (`time_budget`, `max_evaluations`, `seed`, `holdout_size=0`, `verbose=0`), mixed Pandas DataFrame inputs without caller mutation, `predict`, `predict_proba` (finite, sum-to-1, `classes_` aligned), `budget_ledger_`, `ledger_sha256_` (64-hex SHA-256), `scoped_thread_limits(2)` (`from amde.v6.scheduler import scoped_thread_limits`, positional `int`, clean restoration on exit), `sklearn`/`xgboost`/`catboost` execution, `lightgbm` via `torch/lib/libgomp.so.1` preload without importing `torch`, **`20/20` `v7` native tests PASS**, and **`test_arena_core.py` `5/5` PASS** (with `pyyaml`) inside isolated `Venv A` (whereas host `~/.local` carries a stale pre-`7.1.1` `_amde_v7_native` shared library outside isolated venvs). |
+| **Venv B (Python `3.12` Full C99 + Rust Build)** | Installed `amde_automl-7.1.1-cp312-cp312-linux_x86_64.whl` + `amde_v7_native-7.1.1-cp310-abi3-linux_x86_64.whl`. Verified `_algir_native` + `_algir_core.so` + `_amde_v7_native` (`17/17` tests PASS, `0` skipped in `test_v7_1_1_native_and_hardware.py` & native suites, with `c99_provider=c99_pep3118` and `c99_sanitize_calls=32`). |
 | **Venv C (Python `3.14.4` Pure-Python Wheel & Sdist Fallback)** | Installed `amde_automl-7.1.1-py3-none-any.whl` and built `amde_automl-7.1.1.tar.gz` with `AMDE_DISABLE_NATIVE_BUILD=1 --no-cache`: `0` native binaries, full pure-Python/NumPy fallback **PASS**. |
 
 ### 3.1 GC2 Pin Update Readiness (Zero Modification to `/home/lnta/gc2_envs`)

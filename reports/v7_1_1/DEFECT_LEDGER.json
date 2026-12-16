@@ -6,8 +6,8 @@
     "p0_total": 3,
     "p0_resolved": 3,
     "p0_unresolved": 0,
-    "p1_total": 13,
-    "p1_resolved": 13,
+    "p1_total": 14,
+    "p1_resolved": 14,
     "p1_unresolved": 0,
     "p2_total": 5,
     "p2_resolved": 5,
@@ -250,6 +250,19 @@
       "verification": "Controlled dev re-checks on e065ec5: D06=0.9615, B5=0.9144, B4=0.4520, B6=0.9716; Venv A 20/20 v7 native tests PASS; 6/6 twine check --strict PASS."
     },
     {
+      "id": "P1-10",
+      "omega_ref": "R4 / Gate 1",
+      "severity": "P1",
+      "title": "4eadede Gate 1 C99 PEP 3118 metadata tuple unpacking & Windows DLL 4-symbol test sync",
+      "root_cause": "tabular.py omitted _normalize_c99_provider(\"cpython_ext\"), c99_sanitize_clip_f64 tuple dict unpacking, and 128-row threshold; test_setup_native_build.py checked stale Windows DLL symbol count.",
+      "fix_files": [
+        "src/amde/preprocessing/tabular.py",
+        "tests/unit/test_setup_native_build.py"
+      ],
+      "status": "RESOLVED_AND_VERIFIED",
+      "verification": "Venv B 17/17 PASS (0 skips, c99_provider=c99_pep3118, c99_sanitize_calls=32); Venv A test_arena_core.py 5/5 PASS (with pyyaml); 6/6 twine check --strict PASS."
+    },
+    {
       "id": "P2-01",
       "omega_ref": "OMEGA-05",
       "severity": "P2",
@@ -318,7 +331,11 @@
       "verification": "llvmpipe explicitly rejected for implicit GPU benchmarks; Section 7 L0 Rust SIMD CPU fallback verified (L3-capable on physical Vulkan/WGPU)"
     }
   ],
-  "candidate_commit_sha": "e065ec5bd97c15c53cc2d3147f9fbb9777624a8c",
-  "prior_candidate_commit_sha": "ec8511d5132a15242add9f53ab856ccd276101f5",
-  "baseline_commit_sha": "20aada9e491cbb28c97492c481b9b749451c75ae"
+  "candidate_commit_sha": "4eadededb1a5fb0e5d3572f075e6f8a28bcd0625",
+  "prior_candidate_commit_sha": "e065ec5bd97c15c53cc2d3147f9fbb9777624a8c",
+  "baseline_commit_sha": "20aada9e491cbb28c97492c481b9b749451c75ae",
+  "prior_candidate_commit_shas": [
+    "e065ec5bd97c15c53cc2d3147f9fbb9777624a8c",
+    "ec8511d5132a15242add9f53ab856ccd276101f5"
+  ]
 }

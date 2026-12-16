@@ -3,8 +3,8 @@
 **Target Version:** `7.1.1` (Patch Stabilization Release)
 **Repository:** `/home/lnta/teamwork_projects/amde_7_1_1`
 **Branch / Baseline SHA:** `stabilization/amde-v7.1.1` @ `20aada9e491cbb28c97492c481b9b749451c75ae`
-**Code Candidate Commit SHA:** `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` (prior M9–M11 SHA `ec8511d5132a15242add9f53ab856ccd276101f5`)
-**Engineering Readiness Status:** **CANDIDATE READY FOR FINAL GATE 1 & GATE 2 RE-VERIFICATION** — all P0 (`3/3`), P1 (`12/12`, including `BUG-CHAL-01..04`), and P2 (`5/5`) items plus Gate 1/2 repairs on `e065ec5` (`SearchSpace.mutate_candidate`, `_UniformProbabilityMetaLearner.n_features_in_`, small-N `blocking_family` threshold, inlier-aware `AMDERegressor` OOF guard, Section 7 L0–L6 runtime labels, `setup.py`, legacy `7.1.0` test pins) are resolved; Cargo `7.1.1` (`20/20`), C99 ASan/UBSan (`C99_ASAN_UBSAN_PASS`), 6 `e065ec5` distributions (`twine check --strict`), clean venvs A (`20/20` `v7` native tests)/B/C + GC2 contract (`/home/lnta/gc2_envs` untouched), and `SHA256SUMS.txt` are verified. Final Gate 1 & Gate 2 re-verification runs on this updated commit.
+**Code Candidate Commit SHA:** `4eadededb1a5fb0e5d3572f075e6f8a28bcd0625` (prior `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` / M9–M11 `ec8511d5132a15242add9f53ab856ccd276101f5`)
+**Engineering Readiness Status:** **CANDIDATE READY FOR FINAL GATE 1 & GATE 2 RE-VERIFICATION** — all P0 (`3/3`), P1 (`14/14`, including `BUG-CHAL-01..04`, `e065ec5` repairs, and `4eadede` Gate 1 repair: `tabular.py` `_normalize_c99_provider('cpython_ext')`, tuple dict unpacking, 128-row threshold, and `test_setup_native_build.py` 4-symbol Windows DLL expectation), and P2 (`5/5`) items are resolved; Cargo `7.1.1` (`20/20`), C99 ASan/UBSan (`C99_ASAN_UBSAN_PASS`), 6 `4eadede` distributions (`twine check --strict`), clean Venv A (`20/20` `v7` native + `5/5` `test_arena_core.py`) / Venv B (`17/17`, `0` skips, `c99_provider=c99_pep3118`, `c99_sanitize_calls=32`) / Venv C + GC2 contract (`/home/lnta/gc2_envs` untouched), and `SHA256SUMS.txt` are verified. Final Gate 1 & Gate 2 re-verification runs on this updated commit.
 
 ---
 
@@ -36,9 +36,9 @@ AMDE 7.1.1 coordinates Python, C99, Rust/PyO3, and optional CUDA GBDT/PyTorch ru
 
 ---
 
-## 3. OMEGA v3.1 Headline Results (`ec8511d5` Full Run + `e065ec5` Delta & Controlled Re-Checks)
+## 3. OMEGA v3.1 Headline Results (`ec8511d5` Full Run + `e065ec5` / `4eadede` Delta & Re-Checks)
 
-- **Scope Note (`ec8511d5` -> `e065ec5`):** `benchmarks/OMEGA/v3.1/*` records the full 39-row run executed on `ec8511d5132a15242add9f53ab856ccd276101f5`. Code candidate `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` differs from `ec8511d5` only in `SearchSpace.mutate_candidate` (`search_space.py`), `_UniformProbabilityMetaLearner.n_features_in_` (`wrapper.py`), small-N `mlp`/`kernel_svc` `blocking_family` subprocess threshold (`pipeline.py`/`engine.py` via `search_space`/`wrapper`), inlier-aware `AMDERegressor` OOF guard (`wrapper.py`), Section 7 L0–L6 runtime labels (`hardware/profile.py`, `v6/hardware.py`, `v7/runtime.py`), `setup.py`, and test pins (`test_amde4_hardening_regressions.py`, `test_v5_1_1_ci_repair.py`, `test_v7_1_1_native_and_hardware.py`, `test_v7_discovery_and_packaging.py`, `test_web_data_integrity.py`, `verify_web_pwa.py`), with controlled dev re-checks on `e065ec5` measuring **`D06 = 0.9615`**, **`B5 = 0.9144`**, **`B4 = 0.4520`**, **`B6 = 0.9716`**.
+- **Scope Note (`ec8511d5` -> `e065ec5` -> `4eadede`):** `benchmarks/OMEGA/v3.1/*` records the full 39-row run executed on `ec8511d5132a15242add9f53ab856ccd276101f5`. Commit `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` added `SearchSpace.mutate_candidate`, `_UniformProbabilityMetaLearner.n_features_in_`, small-N `mlp`/`kernel_svc` `blocking_family` threshold, inlier-aware `AMDERegressor` OOF guard, Section 7 L0–L6 runtime labels, `setup.py`, and test pins (`D06 = 0.9615`, `B5 = 0.9144`, `B4 = 0.4520`, `B6 = 0.9716`). Commit `4eadededb1a5fb0e5d3572f075e6f8a28bcd0625` added `_normalize_c99_provider('cpython_ext')`, `c99_sanitize_clip_f64` metadata tuple unpacking, and a 128-row threshold in `src/amde/preprocessing/tabular.py` plus 4-symbol Windows DLL expectation alignment in `tests/unit/test_setup_native_build.py` (verified in Venv B `17/17`, `0` skips, `c99_provider=c99_pep3118`, `c99_sanitize_calls=32`).
 - **M10 Closed-Loop Intelligence Summary (Dev Tasks Only, Zero GC2 Holdout Tuning):**
   - **Integrated:** H1 (opt-in `add_missing_indicators` on `TabularPreprocessor`, enabled in wrapper), H2 (short-budget reserve ratios, adaptive caps, `DynamicStackingRegressor` strict `sum(pos_coef)>1e-6` + `stack_r2 > best_refit_r2` guard), H3 (CatBoost/XGBoost/LGBM/SVR warmup diversity, `>=10`-class `>=100k`-cell isolation, backup-candidate fallback, `RobustScaler` guard).
   - **Reverted (Negative/Regression Guard):** Overly aggressive `0.60` reserve on `>=10`-class tasks and `linear(l2)` regression warmup.
@@ -61,10 +61,10 @@ AMDE 7.1.1 coordinates Python, C99, Rust/PyO3, and optional CUDA GBDT/PyTorch ru
 
 ---
 
-## 4. Packaging, Clean Venv & GC2 Readiness Summary (`e065ec5`)
+## 4. Packaging, Clean Venv & GC2 Readiness Summary (`4eadede`)
 
-- **6/6 Release Candidate Distributions (`twine check --strict` PASS on `e065ec5`):** See [`PACKAGING_AND_SUPPORT_MATRIX.md`](PACKAGING_AND_SUPPORT_MATRIX.md) for exact byte sizes and SHA-256 digests (`amde_automl-7.1.1` cp312 wheel `b6c85337...`, py3-none-any wheel `d27f94ac...`, py3-none-linux_x86_64 wheel `4ec6b030...`, sdist `1a808dc9...`; `amde_v7_native-7.1.1` cp310-abi3 wheel `d4edc066...`, sdist `9dc07867...`).
-- **Clean Venv A (Py 3.14, `20/20` `v7` native tests PASS vs host `~/.local` stale pre-`7.1.1` `_amde_v7_native`), Venv B (Py 3.12 full native `3/3`), Venv C (Py 3.14 pure-Python fallback):** All verified PASS, including AMDE-side GC2 contract (`holdout_size=0`, `budget_ledger_`, `ledger_sha256_`, `scoped_thread_limits(2)`). **`/home/lnta/gc2_envs` was NOT modified.**
+- **6/6 Release Candidate Distributions (`twine check --strict` PASS on `4eadede`):** See [`PACKAGING_AND_SUPPORT_MATRIX.md`](PACKAGING_AND_SUPPORT_MATRIX.md) for exact byte sizes and SHA-256 digests (`amde_automl-7.1.1` cp312 wheel `dc72ffee...`, py3-none-any wheel `3f0be828...`, py3-none-linux_x86_64 wheel `e6ccb982...`, sdist `30690707...`; `amde_v7_native-7.1.1` cp310-abi3 wheel `d4edc066...`, sdist `9dc07867...`).
+- **Clean Venv A (Py 3.14, `20/20` `v7` native tests PASS + `test_arena_core.py` `5/5` with `pyyaml`, vs host `~/.local` stale pre-`7.1.1` `_amde_v7_native`), Venv B (Py 3.12 full native `17/17`, `0` skips, `c99_provider=c99_pep3118`, `c99_sanitize_calls=32`), Venv C (Py 3.14 pure-Python fallback):** All verified PASS, including AMDE-side GC2 contract (`holdout_size=0`, `budget_ledger_`, `ledger_sha256_`, `scoped_thread_limits(2)`). **`/home/lnta/gc2_envs` was NOT modified.**
 
 ---
 
@@ -72,7 +72,7 @@ AMDE 7.1.1 coordinates Python, C99, Rust/PyO3, and optional CUDA GBDT/PyTorch ru
 
 | Gate / Reviewer | Status | Scope |
 |---|---|---|
-| **Gate 1 (Critic / Challenger / Auditor)** | **PENDING FINAL RE-VERIFICATION ON UPDATED COMMIT** | Candidate `e065ec5` + updated M12 reports/manifest ready for final independent Gate 1 re-verification (`pytest tests/unit -q`, `verify_v7_1_public_surface.py`, `git diff --check`). |
+| **Gate 1 (Critic / Challenger / Auditor)** | **PENDING FINAL RE-VERIFICATION ON UPDATED COMMIT** | Candidate `4eadede` + updated M12 reports/manifest ready for final independent Gate 1 re-verification (`pytest tests/unit -q`, `verify_v7_1_public_surface.py`, `git diff --check`). |
 | **Gate 2 (Release Audit & Final GO/NO-GO)** | **PENDING FINAL RE-VERIFICATION ON UPDATED COMMIT** | Final `SHA256SUMS.txt` regenerated cleanly and verified (`scripts/verify_manifest.py` + `test_manifest_completeness.py`), awaiting final Gate 2 sign-off on this updated commit. |
 
 ---
