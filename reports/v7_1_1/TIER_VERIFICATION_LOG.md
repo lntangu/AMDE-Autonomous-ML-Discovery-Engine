@@ -1,7 +1,7 @@
 # AMDE 7.1.1 Tier 1–5 Verification & Regression Test Evidence (Deliverable 14)
 
-**Version:** `7.1.1` · **Branch / Candidate SHA:** `stabilization/amde-v7.1.1` @ `ec8511d5132a15242add9f53ab856ccd276101f5`
-**Verification Status:** **M9–M12 VERIFIED — READY FOR INDEPENDENT GATE 1 & GATE 2 SIGN-OFF**
+**Version:** `7.1.1` · **Branch / Candidate SHA:** `stabilization/amde-v7.1.1` @ `e065ec5bd97c15c53cc2d3147f9fbb9777624a8c` (prior `ec8511d5132a15242add9f53ab856ccd276101f5`, baseline `20aada9e491cbb28c97492c481b9b749451c75ae`)
+**Verification Status:** **M9–M12 & `e065ec5` REPAIRS VERIFIED — FINAL GATE 1 & GATE 2 RE-VERIFICATION RUNS ON THIS UPDATED COMMIT**
 
 ---
 
@@ -43,7 +43,7 @@
 
 | Suite / Run | Command / Environment | Result |
 |---|---|---|
-| `benchmarks/OMEGA/v3.1/run_omega_v3_1.py` (Main 39-Row, M12 Re-Run on `ec8511d5`) | `PYTHONPATH=src python3 benchmarks/OMEGA/v3.1/run_omega_v3_1.py --mode quick --budget 12 --scale-factor 0.5 --n-jobs 2` | **39/39 completed**, **`35/39` nominal `<= 12.0s`**, **`38/39` qualified `<= 15.3s`**, **`39/39` quality**, **`38/39` pass** (`S5_1M_x_50` `15.7705s` logged honestly as `budget_ok=False, pass=False`), `HW_MATRIX mean_delta=+0.001989` (`7/8` wins/ties) |
+| `benchmarks/OMEGA/v3.1/run_omega_v3_1.py` (Main 39-Row on `ec8511d5` + `e065ec5` Dev Re-Checks) | `--mode quick --budget 12 --scale-factor 0.5 --n-jobs 2` (`ec8511d5`); controlled dev re-checks on `e065ec5` | **39/39 completed**, `35/39` nominal `<= 12.0s`, `38/39` qualified `<= 15.3s`, `39/39` quality, `38/39` pass (`S5_1M_x_50` `15.7705s` logged honestly as `budget_ok=False, pass=False`), `HW_MATRIX mean_delta=+0.001989` (`7/8` wins/ties). Controlled dev re-checks on `e065ec5`: `D06=0.9615`, `B5=0.9144`, `B4=0.4520`, `B6=0.9716`. |
 | Standalone Full `S6_UltraWide_10k_x_2000` (M12 Re-Run on `ec8511d5`) | `--mode full --tracks SCALING_LADDER --datasets S6_UltraWide_10k_x_2000 --scale-factor 1.0 --budget 15 --n-jobs 2` | **PASS** (`0.779499` Macro-F1, `fit_s=15.8318s <= 18.75s`, `peak_rss_mb=462.45`, all 4 baselines `BaselineHardTimeout: Exceeded 120.0s`) |
 | `tests/unit/test_v7_1_1_omega_and_packaging.py` | `PYTHONPATH=src python3 -m unittest ... -v` | **PASS** (`3/3`: `test_omega_v3_0_artifacts_remain_immutable`, `test_package_metadata_and_runtime_version_are_consistent`, `test_omega_v3_1_runner_and_provenance_contract` — schema keys `dataset_and_split_hashes` & `reconstructable_command` aligned) |
 
@@ -53,8 +53,8 @@
 
 | Check | Result |
 |---|---|
-| `amde_automl-7.1.1` (4 artifacts: `cp312` wheel, `py3-none-any` wheel, `py3-none-linux_x86_64` wheel, `tar.gz`) + `amde_v7_native-7.1.1` (`cp310-abi3` wheel, `tar.gz`) | **PASS** (`6/6` passed `twine check --strict`; exact SHA-256 digests in `PACKAGING_AND_SUPPORT_MATRIX.md`) |
-| Venv A (Py `3.14.4`: combined native + Rust + GC2 contract) | **PASS** (`AMDEClassifier`/`AMDERegressor` GC2 contract: `holdout_size=0`, `budget_ledger_`, `ledger_sha256_`, `scoped_thread_limits(2)`, mixed DataFrame non-mutation, `lightgbm` via `torch/lib/libgomp.so.1` preload without importing `torch`; `/home/lnta/gc2_envs` untouched) |
+| `amde_automl-7.1.1` (`cp312` wheel `b6c85337...`, `py3-none-any` `d27f94ac...`, `py3-none-linux_x86_64` `4ec6b030...`, `tar.gz` `1a808dc9...`) + `amde_v7_native-7.1.1` (`cp310-abi3` `d4edc066...`, `tar.gz` `9dc07867...`) built from `e065ec5` | **PASS** (`6/6` passed `twine check --strict`; exact sizes & SHA-256 digests in `PACKAGING_AND_SUPPORT_MATRIX.md`) |
+| Venv A (Py `3.14.4`: combined native + Rust + GC2 contract) | **PASS** (`20/20` `v7` native tests PASS in isolated `Venv A` vs stale pre-`7.1.1` `_amde_v7_native` in host `~/.local`; GC2 contract `holdout_size=0`, `budget_ledger_`, `ledger_sha256_`, `scoped_thread_limits(2)`, mixed DataFrame non-mutation, `lightgbm` via `torch/lib/libgomp.so.1` preload without importing `torch`; `/home/lnta/gc2_envs` untouched) |
 | Venv B (Py `3.12`: full C99 `_algir_native` + `_algir_core.so` + `_amde_v7_native`) | **PASS** (`3/3` native backends active, `0` skipped) |
 | Venv C (Py `3.14.4`: `AMDE_DISABLE_NATIVE_BUILD=1` `py3-none-any.whl` + `sdist`) | **PASS** (`0` native binaries, full pure-Python fallback) |
-| `SHA256SUMS.txt` (`scripts/generate_manifest.py`, `scripts/verify_manifest.py`, `tests/unit/test_manifest_completeness.py`) | **PASS** (regenerated & verified after M12 staging) |
+| `SHA256SUMS.txt` (`scripts/generate_manifest.py`, `scripts/verify_manifest.py`, `tests/unit/test_manifest_completeness.py`) | **PASS** (regenerated & verified on updated M12 report commit; final Gate 1 & Gate 2 re-verification runs on this updated commit) |
