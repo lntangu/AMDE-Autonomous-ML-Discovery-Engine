@@ -42,17 +42,20 @@ class CheckpointManager:
             "checksum": hash_json(state_snapshot),
             "state": state_snapshot,
         }
-        if self.latest.exists():
+        if self.latest.exists() and not self.latest.is_symlink():
             try:
                 previous = read_json(self.latest)
-                prev_gen = int(previous.get("generation", 0))
-                backup = self.backup_dir / f"gen_{prev_gen:08d}_{int(time.time() * 1000)}.json"
-                if not backup.exists():
-                    atomic_write_json(backup, previous)
+                if isinstance(previous, dict):
+                    prev_gen = int(previous.get("generation", 0))
+                    backup = self.backup_dir / f"gen_{prev_gen:08d}_{int(time.time() * 1000)}.json"
+                    if not backup.exists():
+                        atomic_write_json(backup, previous)
             except Exception:
                 # Keep running: the new checkpoint is still valid, and corrupt
                 # old files are not silently deleted.
                 pass
+        if self.latest.is_symlink():
+            raise CheckpointError(f"refusing to overwrite symlink checkpoint: {self.latest}")
         atomic_write_json(self.latest, wrapped)
         # Verify immediately after the atomic rename.
         written = read_json(self.latest)
@@ -93,12 +96,18 @@ class CheckpointManager:
 
     def load(self) -> dict[str, Any] | None:
         candidates: list[Path] = []
-        if self.latest.exists():
+        if self.latest.exists() and self.latest.is_file() and not self.latest.is_symlink():
             candidates.append(self.latest)
         if self.backup_dir.exists():
-            candidates.extend(
-                sorted(self.backup_dir.glob("gen_*.json"), key=lambda path: path.stat().st_mtime, reverse=True)
-            )
+            backup_entries: list[tuple[int, str, Path]] = []
+            for path in self.backup_dir.glob("gen_*.json"):
+                try:
+                    if path.is_file() and not path.is_symlink():
+                        backup_entries.append((path.stat().st_mtime_ns, path.name, path))
+                except OSError:
+                    continue
+            backup_entries.sort(key=lambda item: (item[0], item[1]), reverse=True)
+            candidates.extend(item[2] for item in backup_entries)
         errors: list[str] = []
         for path in candidates:
             try:
@@ -129,10 +138,12 @@ class CheckpointManager:
     def list_checksums(self) -> list[dict[str, Any]]:
         result = []
         for path in [self.latest, *sorted(self.backup_dir.glob("gen_*.json"))]:
-            if not path.exists():
+            if not path.exists() or path.is_symlink() or not path.is_file():
                 continue
             try:
                 wrapped = read_json(path)
+                if not isinstance(wrapped, dict):
+                    raise CheckpointError("checkpoint envelope is not a JSON object")
                 result.append(
                     {
                         "path": str(path),

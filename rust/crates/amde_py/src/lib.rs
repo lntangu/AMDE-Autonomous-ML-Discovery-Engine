@@ -20,7 +20,7 @@ use pyo3::exceptions::{PyNotImplementedError, PyOverflowError, PyRuntimeError, P
 use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyBytes};
 use rayon::prelude::*;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 const MAX_PROGRAM_JSON_BYTES: usize = 64 * 1024;
@@ -89,45 +89,54 @@ fn build_compiled(
 }
 
 #[pyfunction]
-fn runtime_info_json() -> PyResult<String> {
+fn runtime_info_json(py: Python<'_>) -> PyResult<String> {
     guard_panic(|| {
-        let cpu = detect_cpu_features();
-        let devices = enumerate_devices();
-        let supported_simd: Vec<&'static str> = [
-            if is_simd_isa_supported(SimdIsa::Scalar) {
-                Some("scalar")
-            } else {
-                None
-            },
-            if is_simd_isa_supported(SimdIsa::Sse42) {
-                Some("sse4.2")
-            } else {
-                None
-            },
-            if is_simd_isa_supported(SimdIsa::Avx2Fma) {
-                Some("avx2+fma")
-            } else {
-                None
-            },
-            if is_simd_isa_supported(SimdIsa::Avx512f) {
-                Some("avx512f")
-            } else {
-                None
-            },
-            if is_simd_isa_supported(SimdIsa::Neon) {
-                Some("neon")
-            } else {
-                None
-            },
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+        let (cpu, devices, supported_simd, active_isa, simd_avail) = py.detach(|| {
+            let cpu = detect_cpu_features();
+            let devices = enumerate_devices();
+            let supported_simd: Vec<&'static str> = [
+                if is_simd_isa_supported(SimdIsa::Scalar) {
+                    Some("scalar")
+                } else {
+                    None
+                },
+                if is_simd_isa_supported(SimdIsa::Sse42) {
+                    Some("sse4.2")
+                } else {
+                    None
+                },
+                if is_simd_isa_supported(SimdIsa::Avx2Fma) {
+                    Some("avx2+fma")
+                } else {
+                    None
+                },
+                if is_simd_isa_supported(SimdIsa::Avx512f) {
+                    Some("avx512f")
+                } else {
+                    None
+                },
+                if is_simd_isa_supported(SimdIsa::Neon) {
+                    Some("neon")
+                } else {
+                    None
+                },
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            (
+                cpu,
+                devices,
+                supported_simd,
+                active_simd_isa().as_str(),
+                cpu_simd_available(),
+            )
+        });
         let payload = serde_json::json!({
             "native_rust": true,
             "cuda_used": false,
-            "cpu_simd_avx2": cpu_simd_available(),
-            "active_simd_isa": active_simd_isa().as_str(),
+            "cpu_simd_avx2": simd_avail,
+            "active_simd_isa": active_isa,
             "supported_simd_isas": supported_simd,
             "cpu_features": cpu,
             "wgpu_devices": devices,
@@ -138,29 +147,31 @@ fn runtime_info_json() -> PyResult<String> {
 }
 
 #[pyfunction]
-fn acr_dispatch_json(spec_json: &str) -> PyResult<String> {
+fn acr_dispatch_json(py: Python<'_>, spec_json: &str) -> PyResult<String> {
     guard_panic(|| {
         let spec: AcrWorkloadSpec =
             serde_json::from_str(spec_json).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        let dec = dispatch(&spec);
+        let dec = py.detach(move || dispatch(&spec));
         serde_json::to_string(&dec).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
 }
 
 #[pyfunction]
 fn acr_gpu_benchmark_json(
+    py: Python<'_>,
     adapter_index: Option<usize>,
     elements: usize,
     steps: usize,
 ) -> PyResult<String> {
     guard_panic(|| {
-        let rep = benchmark_gpu_adapter(adapter_index, elements, steps);
+        let rep = py.detach(move || benchmark_gpu_adapter(adapter_index, elements, steps));
         serde_json::to_string(&rep).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
 }
 
 #[pyfunction]
 fn acr_concurrent_benchmark_json(
+    py: Python<'_>,
     adapter_index: Option<usize>,
     elements: usize,
     steps: usize,
@@ -168,8 +179,9 @@ fn acr_concurrent_benchmark_json(
     cpu_threads: usize,
 ) -> PyResult<String> {
     guard_panic(|| {
-        let rep =
-            benchmark_concurrent_cpu_gpu(adapter_index, elements, steps, gpu_fraction, cpu_threads);
+        let rep = py.detach(move || {
+            benchmark_concurrent_cpu_gpu(adapter_index, elements, steps, gpu_fraction, cpu_threads)
+        });
         serde_json::to_string(&rep).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     })
 }
@@ -244,199 +256,206 @@ impl NativeAlgirProgram {
         use_simd: bool,
         forced_isa: Option<&str>,
     ) -> PyResult<()> {
-        let isa = if let Some(name) = forced_isa {
-            Some(parse_simd_isa(name)?)
-        } else {
-            Some(if use_simd {
-                active_simd_isa()
+        // Note: PyO3 enforces exclusive `&mut self` borrowing via PyRefMut (preventing
+        // concurrent re-entry on the same instance across Python threads), and the GIL is
+        // intentionally held continuously across zero-copy PyByteArray borrows with zero
+        // Python callbacks or buffer resizing. Wrap in `guard_panic` strictly as a last-resort
+        // FFI abort guard (all validation errors are returned as typed PyResult errors).
+        guard_panic(|| {
+            let isa = if let Some(name) = forced_isa {
+                Some(parse_simd_isa(name)?)
             } else {
-                SimdIsa::Scalar
-            })
-        };
+                Some(if use_simd {
+                    active_simd_isa()
+                } else {
+                    SimdIsa::Scalar
+                })
+            };
 
-        // Check distinct PyObject* identity for output buffers vs each other and all inputs (zero aliasing UB).
-        let in_ptrs = [
-            g_ba.as_ptr(),
-            x_ba.as_ptr(),
-            m_ba.as_ptr(),
-            v_ba.as_ptr(),
-            pg_ba.as_ptr(),
-            px_ba.as_ptr(),
-        ];
-        let out_ptrs = [
-            ox_ba.as_ptr(),
-            om_ba.as_ptr(),
-            ov_ba.as_ptr(),
-            od_ba.as_ptr(),
-        ];
-        for (i, &optr) in out_ptrs.iter().enumerate() {
-            for (j, &optr2) in out_ptrs.iter().enumerate() {
-                if i != j && optr == optr2 {
+            // Check distinct PyObject* identity for output buffers vs each other and all inputs (zero aliasing UB).
+            let in_ptrs = [
+                g_ba.as_ptr(),
+                x_ba.as_ptr(),
+                m_ba.as_ptr(),
+                v_ba.as_ptr(),
+                pg_ba.as_ptr(),
+                px_ba.as_ptr(),
+            ];
+            let out_ptrs = [
+                ox_ba.as_ptr(),
+                om_ba.as_ptr(),
+                ov_ba.as_ptr(),
+                od_ba.as_ptr(),
+            ];
+            for (i, &optr) in out_ptrs.iter().enumerate() {
+                for (j, &optr2) in out_ptrs.iter().enumerate() {
+                    if i != j && optr == optr2 {
+                        return Err(PyValueError::new_err(
+                            "Output bytearrays must be distinct objects",
+                        ));
+                    }
+                }
+                if in_ptrs.contains(&optr) {
                     return Err(PyValueError::new_err(
-                        "Output bytearrays must be distinct objects",
+                        "Output bytearrays must not alias input bytearrays",
                     ));
                 }
             }
-            if in_ptrs.contains(&optr) {
+
+            // GIL is held continuously across these slice borrows with zero Python callbacks or resizing.
+            let (gb, xb, mb, vb, pgb, pxb) = unsafe {
+                (
+                    g_ba.as_bytes(),
+                    x_ba.as_bytes(),
+                    m_ba.as_bytes(),
+                    v_ba.as_bytes(),
+                    pg_ba.as_bytes(),
+                    px_ba.as_bytes(),
+                )
+            };
+            let n_bytes = xb.len();
+            if n_bytes == 0 || n_bytes % 8 != 0 {
                 return Err(PyValueError::new_err(
-                    "Output bytearrays must not alias input bytearrays",
+                    "bytearray byte length must be positive multiple of 8",
                 ));
             }
-        }
-
-        // GIL is held continuously across these slice borrows with zero Python callbacks or resizing.
-        let (gb, xb, mb, vb, pgb, pxb) = unsafe {
-            (
-                g_ba.as_bytes(),
-                x_ba.as_bytes(),
-                m_ba.as_bytes(),
-                v_ba.as_bytes(),
-                pg_ba.as_bytes(),
-                px_ba.as_bytes(),
-            )
-        };
-        let n_bytes = xb.len();
-        if n_bytes == 0 || n_bytes % 8 != 0 {
-            return Err(PyValueError::new_err(
-                "bytearray byte length must be positive multiple of 8",
-            ));
-        }
-        let dim = n_bytes / 8;
-        if gb.len() != n_bytes
-            || mb.len() != n_bytes
-            || vb.len() != n_bytes
-            || pgb.len() != n_bytes
-            || pxb.len() != n_bytes
-        {
-            return Err(PyValueError::new_err(
-                "Input bytearray lengths do not match",
-            ));
-        }
-
-        let (oxb, omb, ovb, odb) = unsafe {
-            (
-                ox_ba.as_bytes_mut(),
-                om_ba.as_bytes_mut(),
-                ov_ba.as_bytes_mut(),
-                od_ba.as_bytes_mut(),
-            )
-        };
-        if oxb.len() != n_bytes
-            || omb.len() != n_bytes
-            || ovb.len() != n_bytes
-            || odb.len() != n_bytes
-        {
-            return Err(PyValueError::new_err(
-                "Output bytearray lengths do not match",
-            ));
-        }
-
-        let in_bytes = [gb, xb, mb, vb, pgb, pxb];
-        let all_aligned_in = in_bytes
-            .iter()
-            .all(|s| (s.as_ptr() as usize) % std::mem::align_of::<f64>() == 0);
-        let out_aligned = (oxb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
-            && (omb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
-            && (ovb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
-            && (odb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0;
-
-        let copy_bytes_to_f64 = |src: &[u8], dst: &mut Vec<f64>| {
-            if dst.len() != dim {
-                dst.resize(dim, 0.0);
-            }
-            for (d_elem, chunk) in dst.iter_mut().zip(src.chunks_exact(8)) {
-                *d_elem = f64::from_le_bytes(chunk.try_into().unwrap());
-            }
-        };
-
-        let (gs, xs, ms, vs, pgs, pxs): (&[f64], &[f64], &[f64], &[f64], &[f64], &[f64]) =
-            if all_aligned_in {
-                unsafe {
-                    (
-                        std::slice::from_raw_parts(gb.as_ptr().cast::<f64>(), dim),
-                        std::slice::from_raw_parts(xb.as_ptr().cast::<f64>(), dim),
-                        std::slice::from_raw_parts(mb.as_ptr().cast::<f64>(), dim),
-                        std::slice::from_raw_parts(vb.as_ptr().cast::<f64>(), dim),
-                        std::slice::from_raw_parts(pgb.as_ptr().cast::<f64>(), dim),
-                        std::slice::from_raw_parts(pxb.as_ptr().cast::<f64>(), dim),
-                    )
-                }
-            } else {
-                for (slot, src) in self.scratch_in.iter_mut().zip(in_bytes.iter()) {
-                    copy_bytes_to_f64(src, slot);
-                }
-                (
-                    &self.scratch_in[0],
-                    &self.scratch_in[1],
-                    &self.scratch_in[2],
-                    &self.scratch_in[3],
-                    &self.scratch_in[4],
-                    &self.scratch_in[5],
-                )
-            };
-
-        if out_aligned {
-            let (oxs, oms, ovs, ods) = unsafe {
-                (
-                    std::slice::from_raw_parts_mut(oxb.as_mut_ptr().cast::<f64>(), dim),
-                    std::slice::from_raw_parts_mut(omb.as_mut_ptr().cast::<f64>(), dim),
-                    std::slice::from_raw_parts_mut(ovb.as_mut_ptr().cast::<f64>(), dim),
-                    std::slice::from_raw_parts_mut(odb.as_mut_ptr().cast::<f64>(), dim),
-                )
-            };
-            step_vm_into_isa(
-                &self.prog,
-                &mut self.ws,
-                gs,
-                xs,
-                ms,
-                vs,
-                pgs,
-                pxs,
-                t_val,
-                lr,
-                oxs,
-                oms,
-                ovs,
-                ods,
-                isa,
-            )
-            .map_err(algir_err_to_py)
-        } else {
-            for slot in self.scratch_out.iter_mut() {
-                if slot.len() != dim {
-                    slot.resize(dim, 0.0);
-                }
-            }
-            let [ref mut s0, ref mut s1, ref mut s2, ref mut s3] = self.scratch_out;
-            step_vm_into_isa(
-                &self.prog,
-                &mut self.ws,
-                gs,
-                xs,
-                ms,
-                vs,
-                pgs,
-                pxs,
-                t_val,
-                lr,
-                s0,
-                s1,
-                s2,
-                s3,
-                isa,
-            )
-            .map_err(algir_err_to_py)?;
-            for (dst_b, src_f) in [oxb, omb, ovb, odb]
-                .into_iter()
-                .zip(self.scratch_out.iter())
+            let dim = n_bytes / 8;
+            if gb.len() != n_bytes
+                || mb.len() != n_bytes
+                || vb.len() != n_bytes
+                || pgb.len() != n_bytes
+                || pxb.len() != n_bytes
             {
-                for (chunk, &val) in dst_b.chunks_exact_mut(8).zip(src_f.iter()) {
-                    chunk.copy_from_slice(&val.to_le_bytes());
-                }
+                return Err(PyValueError::new_err(
+                    "Input bytearray lengths do not match",
+                ));
             }
-            Ok(())
-        }
+
+            let (oxb, omb, ovb, odb) = unsafe {
+                (
+                    ox_ba.as_bytes_mut(),
+                    om_ba.as_bytes_mut(),
+                    ov_ba.as_bytes_mut(),
+                    od_ba.as_bytes_mut(),
+                )
+            };
+            if oxb.len() != n_bytes
+                || omb.len() != n_bytes
+                || ovb.len() != n_bytes
+                || odb.len() != n_bytes
+            {
+                return Err(PyValueError::new_err(
+                    "Output bytearray lengths do not match",
+                ));
+            }
+
+            let in_bytes = [gb, xb, mb, vb, pgb, pxb];
+            let all_aligned_in = in_bytes
+                .iter()
+                .all(|s| (s.as_ptr() as usize) % std::mem::align_of::<f64>() == 0);
+            let out_aligned = (oxb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
+                && (omb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
+                && (ovb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0
+                && (odb.as_ptr() as usize) % std::mem::align_of::<f64>() == 0;
+
+            let copy_bytes_to_f64 = |src: &[u8], dst: &mut Vec<f64>| {
+                if dst.len() != dim {
+                    dst.resize(dim, 0.0);
+                }
+                for (d_elem, chunk) in dst.iter_mut().zip(src.chunks_exact(8)) {
+                    *d_elem = f64::from_le_bytes(chunk.try_into().unwrap());
+                }
+            };
+
+            let (gs, xs, ms, vs, pgs, pxs): (&[f64], &[f64], &[f64], &[f64], &[f64], &[f64]) =
+                if all_aligned_in {
+                    unsafe {
+                        (
+                            std::slice::from_raw_parts(gb.as_ptr().cast::<f64>(), dim),
+                            std::slice::from_raw_parts(xb.as_ptr().cast::<f64>(), dim),
+                            std::slice::from_raw_parts(mb.as_ptr().cast::<f64>(), dim),
+                            std::slice::from_raw_parts(vb.as_ptr().cast::<f64>(), dim),
+                            std::slice::from_raw_parts(pgb.as_ptr().cast::<f64>(), dim),
+                            std::slice::from_raw_parts(pxb.as_ptr().cast::<f64>(), dim),
+                        )
+                    }
+                } else {
+                    for (slot, src) in self.scratch_in.iter_mut().zip(in_bytes.iter()) {
+                        copy_bytes_to_f64(src, slot);
+                    }
+                    (
+                        &self.scratch_in[0],
+                        &self.scratch_in[1],
+                        &self.scratch_in[2],
+                        &self.scratch_in[3],
+                        &self.scratch_in[4],
+                        &self.scratch_in[5],
+                    )
+                };
+
+            if out_aligned {
+                let (oxs, oms, ovs, ods) = unsafe {
+                    (
+                        std::slice::from_raw_parts_mut(oxb.as_mut_ptr().cast::<f64>(), dim),
+                        std::slice::from_raw_parts_mut(omb.as_mut_ptr().cast::<f64>(), dim),
+                        std::slice::from_raw_parts_mut(ovb.as_mut_ptr().cast::<f64>(), dim),
+                        std::slice::from_raw_parts_mut(odb.as_mut_ptr().cast::<f64>(), dim),
+                    )
+                };
+                step_vm_into_isa(
+                    &self.prog,
+                    &mut self.ws,
+                    gs,
+                    xs,
+                    ms,
+                    vs,
+                    pgs,
+                    pxs,
+                    t_val,
+                    lr,
+                    oxs,
+                    oms,
+                    ovs,
+                    ods,
+                    isa,
+                )
+                .map_err(algir_err_to_py)
+            } else {
+                for slot in self.scratch_out.iter_mut() {
+                    if slot.len() != dim {
+                        slot.resize(dim, 0.0);
+                    }
+                }
+                let [ref mut s0, ref mut s1, ref mut s2, ref mut s3] = self.scratch_out;
+                step_vm_into_isa(
+                    &self.prog,
+                    &mut self.ws,
+                    gs,
+                    xs,
+                    ms,
+                    vs,
+                    pgs,
+                    pxs,
+                    t_val,
+                    lr,
+                    s0,
+                    s1,
+                    s2,
+                    s3,
+                    isa,
+                )
+                .map_err(algir_err_to_py)?;
+                for (dst_b, src_f) in [oxb, omb, ovb, odb]
+                    .into_iter()
+                    .zip(self.scratch_out.iter())
+                {
+                    for (chunk, &val) in dst_b.chunks_exact_mut(8).zip(src_f.iter()) {
+                        chunk.copy_from_slice(&val.to_le_bytes());
+                    }
+                }
+                Ok(())
+            }
+        })
     }
 }
 
@@ -984,6 +1003,245 @@ fn eval_programs_json_batch(
     })
 }
 
+struct SyncSlicePtr<T>(*const T, usize);
+unsafe impl<T: Sync> Send for SyncSlicePtr<T> {}
+impl<T> SyncSlicePtr<T> {
+    #[inline]
+    unsafe fn as_slice(&self) -> &[T] {
+        std::slice::from_raw_parts(self.0, self.1)
+    }
+}
+
+#[inline(always)]
+fn mix64(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    x ^ (x >> 31)
+}
+
+#[inline(always)]
+fn canon_f64_bits(v: f64) -> u64 {
+    if v == 0.0 {
+        0.0_f64.to_bits()
+    } else if v.is_nan() {
+        0x7ff8_0000_0000_0000_u64
+    } else {
+        v.to_bits()
+    }
+}
+
+#[inline(always)]
+fn hash_row_f64(row: &[f64]) -> u128 {
+    let mut h1: u64 = 0x243f_6a88_85a3_08d3 ^ (row.len() as u64);
+    let mut h2: u64 = 0x1319_8a2e_0370_7344 ^ ((row.len() as u64).rotate_left(32));
+    for &v in row {
+        let bits = canon_f64_bits(v);
+        h1 = h1.rotate_left(13).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ bits;
+        h2 = h2.rotate_left(29).wrapping_mul(0xbf58_476d_1ce4_e5b9) ^ mix64(bits);
+    }
+    ((mix64(h1) as u128) << 64) | (mix64(h2) as u128)
+}
+
+#[inline(always)]
+fn hash_row_u64(row: &[u64]) -> u128 {
+    let mut h1: u64 = 0x243f_6a88_85a3_08d3 ^ (row.len() as u64);
+    let mut h2: u64 = 0x1319_8a2e_0370_7344 ^ ((row.len() as u64).rotate_left(32));
+    for &bits in row {
+        h1 = h1.rotate_left(13).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ bits;
+        h2 = h2.rotate_left(29).wrapping_mul(0xbf58_476d_1ce4_e5b9) ^ mix64(bits);
+    }
+    ((mix64(h1) as u128) << 64) | (mix64(h2) as u128)
+}
+
+#[inline]
+fn rows_equal_f64(a: &[f64], b: &[f64]) -> bool {
+    a.iter()
+        .zip(b.iter())
+        .all(|(&x, &y)| canon_f64_bits(x) == canon_f64_bits(y))
+}
+
+fn prepare_2d_numpy<'py, T>(
+    py: Python<'py>,
+    arr: &Bound<'py, PyAny>,
+    expected_dtype: &str,
+) -> PyResult<(Bound<'py, PyModule>, Bound<'py, PyAny>, usize, usize, usize)> {
+    let np = py.import("numpy")?;
+    let ndim: usize = arr
+        .getattr("ndim")
+        .map_err(|_| PyValueError::new_err("Input must be a 2D numpy.ndarray"))?
+        .extract()?;
+    if ndim != 2 {
+        return Err(PyValueError::new_err(format!(
+            "Expected 2D array, got ndim={ndim}"
+        )));
+    }
+    let dtype_obj = arr.getattr("dtype")?;
+    let dtype_name: String = dtype_obj.getattr("name")?.extract()?;
+    if dtype_name != expected_dtype {
+        return Err(PyValueError::new_err(format!(
+            "Expected dtype={expected_dtype}, got {dtype_name}"
+        )));
+    }
+    let shape: (usize, usize) = arr.getattr("shape")?.extract()?;
+    let (n_samples, n_cols) = shape;
+    if n_samples == 0 || n_cols == 0 {
+        return Ok((np, arr.clone(), n_samples, n_cols, 0));
+    }
+
+    let c_contig: bool = arr.getattr("flags")?.getattr("c_contiguous")?.extract()?;
+    let byteorder: String = dtype_obj.getattr("byteorder")?.extract()?;
+    let native_order = byteorder == "=" || byteorder == "|";
+
+    let mut owner = if c_contig && native_order {
+        arr.clone()
+    } else {
+        np.call_method1("ascontiguousarray", (arr, expected_dtype))?
+    };
+
+    let iface = owner.getattr("__array_interface__")?;
+    let (mut data_ptr, _ro): (usize, bool) = iface.get_item("data")?.extract()?;
+    if data_ptr == 0 || data_ptr % std::mem::align_of::<T>() != 0 {
+        owner = owner.call_method0("copy")?;
+        let iface2 = owner.getattr("__array_interface__")?;
+        let (ptr2, _): (usize, bool) = iface2.get_item("data")?.extract()?;
+        if ptr2 == 0 || ptr2 % std::mem::align_of::<T>() != 0 {
+            return Err(PyRuntimeError::new_err(
+                "Failed to obtain aligned contiguous numpy buffer",
+            ));
+        }
+        data_ptr = ptr2;
+    }
+
+    let total_elems = n_samples
+        .checked_mul(n_cols)
+        .ok_or_else(|| PyOverflowError::new_err("Array element count overflows usize"))?;
+    let total_bytes = total_elems
+        .checked_mul(std::mem::size_of::<T>())
+        .ok_or_else(|| PyOverflowError::new_err("Array byte size overflows usize"))?;
+    if total_bytes > isize::MAX as usize {
+        return Err(PyOverflowError::new_err("Array byte size exceeds isize::MAX"));
+    }
+
+    Ok((np, owner, n_samples, n_cols, data_ptr))
+}
+
+#[pyfunction]
+fn compute_duplicate_groups_f64<'py>(
+    py: Python<'py>,
+    arr: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    guard_panic(|| {
+        let (np, owner, n_samples, n_cols, data_ptr) =
+            prepare_2d_numpy::<f64>(py, arr, "float64")?;
+        if n_samples == 0 {
+            return np.call_method1("empty", (0usize, "int64"));
+        }
+        if n_cols == 0 {
+            return np.call_method1("zeros", (n_samples, "int64"));
+        }
+
+        let total_elems = n_samples * n_cols;
+        let sync_ptr = SyncSlicePtr(data_ptr as *const f64, total_elems);
+        let groups = py.detach(move || {
+            let slice = unsafe { sync_ptr.as_slice() };
+            let row_hashes: Vec<u128> = slice.par_chunks_exact(n_cols).map(hash_row_f64).collect();
+            let mut buckets: HashMap<u128, Vec<(usize, i64)>> =
+                HashMap::with_capacity(n_samples.min(4096));
+            let mut groups = vec![0i64; n_samples];
+            let mut next_gid: i64 = 0;
+            for (row_idx, &h) in row_hashes.iter().enumerate() {
+                let row_a = &slice[row_idx * n_cols..(row_idx + 1) * n_cols];
+                let entry = buckets.entry(h).or_default();
+                let mut found: Option<i64> = None;
+                for &(rep_idx, gid) in entry.iter() {
+                    let row_b = &slice[rep_idx * n_cols..(rep_idx + 1) * n_cols];
+                    if rows_equal_f64(row_a, row_b) {
+                        found = Some(gid);
+                        break;
+                    }
+                }
+                let gid = match found {
+                    Some(g) => g,
+                    None => {
+                        let g = next_gid;
+                        next_gid += 1;
+                        entry.push((row_idx, g));
+                        g
+                    }
+                };
+                groups[row_idx] = gid;
+            }
+            groups
+        });
+        drop(owner);
+
+        let byte_len = groups.len() * std::mem::size_of::<i64>();
+        let bytes_slice =
+            unsafe { std::slice::from_raw_parts(groups.as_ptr().cast::<u8>(), byte_len) };
+        let ba = PyByteArray::new(py, bytes_slice);
+        np.call_method1("frombuffer", (ba, "int64"))
+    })
+}
+
+#[pyfunction]
+fn compute_duplicate_groups_u64<'py>(
+    py: Python<'py>,
+    arr: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyAny>> {
+    guard_panic(|| {
+        let (np, owner, n_samples, n_cols, data_ptr) =
+            prepare_2d_numpy::<u64>(py, arr, "uint64")?;
+        if n_samples == 0 {
+            return np.call_method1("empty", (0usize, "int64"));
+        }
+        if n_cols == 0 {
+            return np.call_method1("zeros", (n_samples, "int64"));
+        }
+
+        let total_elems = n_samples * n_cols;
+        let sync_ptr = SyncSlicePtr(data_ptr as *const u64, total_elems);
+        let groups = py.detach(move || {
+            let slice = unsafe { sync_ptr.as_slice() };
+            let row_hashes: Vec<u128> = slice.par_chunks_exact(n_cols).map(hash_row_u64).collect();
+            let mut buckets: HashMap<u128, Vec<(usize, i64)>> =
+                HashMap::with_capacity(n_samples.min(4096));
+            let mut groups = vec![0i64; n_samples];
+            let mut next_gid: i64 = 0;
+            for (row_idx, &h) in row_hashes.iter().enumerate() {
+                let row_a = &slice[row_idx * n_cols..(row_idx + 1) * n_cols];
+                let entry = buckets.entry(h).or_default();
+                let mut found: Option<i64> = None;
+                for &(rep_idx, gid) in entry.iter() {
+                    let row_b = &slice[rep_idx * n_cols..(rep_idx + 1) * n_cols];
+                    if row_a == row_b {
+                        found = Some(gid);
+                        break;
+                    }
+                }
+                let gid = match found {
+                    Some(g) => g,
+                    None => {
+                        let g = next_gid;
+                        next_gid += 1;
+                        entry.push((row_idx, g));
+                        g
+                    }
+                };
+                groups[row_idx] = gid;
+            }
+            groups
+        });
+        drop(owner);
+
+        let byte_len = groups.len() * std::mem::size_of::<i64>();
+        let bytes_slice =
+            unsafe { std::slice::from_raw_parts(groups.as_ptr().cast::<u8>(), byte_len) };
+        let ba = PyByteArray::new(py, bytes_slice);
+        np.call_method1("frombuffer", (ba, "int64"))
+    })
+}
+
 #[pymodule]
 fn _amde_v7_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<NativeAlgirProgram>()?;
@@ -1001,5 +1259,7 @@ fn _amde_v7_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(egraph_canonicalize_batch_json, m)?)?;
     m.add_function(wrap_pyfunction!(screen_candidates_batch_json, m)?)?;
     m.add_function(wrap_pyfunction!(eval_programs_json_batch, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_duplicate_groups_f64, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_duplicate_groups_u64, m)?)?;
     Ok(())
 }

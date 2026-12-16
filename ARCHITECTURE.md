@@ -1,13 +1,13 @@
 # AMDE System Architecture and Evolution Roadmap
 
 **Document status:** Living architecture overview
-**Current implementation baseline:** AMDE V7.1 Stable, `7.1.0`
+**Current implementation baseline:** AMDE V7.1 Stable, `7.1.1`
 **Historical V7.0 Alpha reference:** `7.0.0a1` at `9340a38d588914171a86f7b437abdaae40192453`
-**Updated:** 2026-12-14
+**Updated:** 2026-12-16
 
-This document is the top-level architecture map for AMDE. It separates the capabilities stabilized in AMDE V7.1 (`7.1.0`) from proposed future work for V7.5, V8, V9, and SECS. Roadmap items are not claims that those capabilities already exist.
+This document is the top-level architecture map for AMDE. It separates the capabilities stabilized in AMDE V7.1 (`7.1.1`) from proposed future work for V7.5, V8, V9, and SECS. Roadmap items are not claims that those capabilities already exist.
 
-For historical V7 Alpha implementation notes, see [V7_ALPHA_ARCHITECTURE.md](V7_ALPHA_ARCHITECTURE.md). For V7.1 release notes and requirements, see [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md) and [docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
+For historical V7 Alpha implementation notes, see [V7_ALPHA_ARCHITECTURE.md](V7_ALPHA_ARCHITECTURE.md). For V7.1 release notes and requirements, see [docs/releases/AMDE_7.1.1_RELEASE_NOTES.md](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md), [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md), and [docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
 
 ---
 
@@ -27,7 +27,7 @@ The system should be judged by correctness, reproducibility, usability and demon
 
 ## 2. Current V7.1 Stable architecture
 
-AMDE V7.1 (`7.1.0`) stabilizes two related but distinct paths on top of the hardened `amde.runtime.amde2` lifecycle governor:
+AMDE V7.1 (`7.1.1`) stabilizes two related but distinct paths on top of the hardened `amde.runtime.amde2` lifecycle governor:
 
 ### 2.1 User-facing tabular AutoML
 
@@ -241,7 +241,7 @@ For AIM specifically, V8 acceptance requires an independently held-out AMDE task
 
 ## 8. Related documents
 
-- **Release notes V7.1 Stable (`7.1.0`):** [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md)
+- **Release notes V7.1 Stable (`7.1.1`):** [docs/releases/AMDE_7.1.1_RELEASE_NOTES.md](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md) (previous: [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md))
 - [V7 Alpha architecture and implementation limits](V7_ALPHA_ARCHITECTURE.md)
 - [V7 Alpha known limitations](V7_ALPHA_KNOWN_LIMITATIONS.md)
 - [V7.1 Stable product requirements](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md)

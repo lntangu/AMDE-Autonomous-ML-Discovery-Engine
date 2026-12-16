@@ -1,4 +1,4 @@
-"""Durable verification of AMDE V7.1 Stable (7.1.0) public release surfaces."""
+"""Durable verification of AMDE V7.1 Stable (7.1.1) public release surfaces."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 without tomli
         tomllib = None  # type: ignore[assignment]
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPECTED_VERSION = "7.1.0"
+EXPECTED_VERSION = "7.1.1"
 PAGES_URL = "https://amde-autonomous-ml-discovery-engine.pages.dev/"
 REPO_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
 
@@ -26,6 +26,7 @@ REPO_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
 HISTORICAL_ALLOWLIST = (
     "docs/AMDE_V6_",
     "docs/releases/AMDE_5.",
+    "docs/releases/AMDE_7.1.0_RELEASE_NOTES.md",
     "docs/ANNOUNCEMENT_V7_ALPHA_INFINITY",
     "docs/V7_ALPHA_COMPARISON.md",
     "docs/v7/",
@@ -95,7 +96,7 @@ def _load_toml_basic(text: str) -> dict[str, object]:
 
 
 def verify_version_metadata(root: Path) -> list[str]:
-    """Verify synchronized 7.1.0 version and public URLs across metadata files."""
+    """Verify synchronized 7.1.1 version and public URLs across metadata files."""
     checked: list[str] = []
 
     py_meta = _load_toml_basic(_read_text(root, "pyproject.toml"))
@@ -112,6 +113,10 @@ def verify_version_metadata(root: Path) -> list[str]:
     assert nat_proj["urls"]["Homepage"] == PAGES_URL, nat_proj["urls"]
     assert "research/amde-v7-rust-native-acr" not in _read_text(root, "rust/crates/amde_py/pyproject.toml")
     checked.append("rust/crates/amde_py/pyproject.toml")
+
+    cargo_ws = _read_text(root, "rust/Cargo.toml")
+    assert f'version = "{EXPECTED_VERSION}"' in cargo_ws, "rust/Cargo.toml"
+    checked.append("rust/Cargo.toml")
 
     cargo_py = _read_text(root, "rust/crates/amde_py/Cargo.toml")
     assert 'homepage = "https://amde-autonomous-ml-discovery-engine.pages.dev/"' in cargo_py
@@ -131,8 +136,8 @@ def verify_version_metadata(root: Path) -> list[str]:
 
     for cff_rel in ("CITATION.cff", "docs/CITATION.cff"):
         cff = _read_text(root, cff_rel)
-        assert "version: 7.1.0" in cff, cff_rel
-        assert "date-released: 2026-12-14" in cff, cff_rel
+        assert f"version: {EXPECTED_VERSION}" in cff, cff_rel
+        assert "date-released: 2026-12-16" in cff, cff_rel
         assert "5.1.1" not in cff and "5.0.0" not in cff, cff_rel
         checked.append(cff_rel)
 
@@ -144,80 +149,86 @@ def verify_active_documentation(root: Path) -> list[str]:
     checked: list[str] = []
 
     readme = _read_text(root, "README.md")
-    assert "**Current release: AMDE V7.1 Stable (`7.1.0`)**" in readme
-    assert "amde-automl==7.1.0" in readme
+    assert f"**Current release: AMDE V7.1 Stable (`{EXPECTED_VERSION}`)**" in readme
+    assert f"amde-automl=={EXPECTED_VERSION}" in readme
     assert PAGES_URL in readme
     assert "Current public release: AMDE V7 Alpha" not in readme
     assert "amde_automl-7.0.0a1" not in readme
     checked.append("README.md")
 
     nat_readme = _read_text(root, "rust/crates/amde_py/README.md")
-    assert "`amde-v7-native` (`7.1.0`)" in nat_readme
-    assert "amde-v7-native==7.1.0" in nat_readme
+    assert f"`amde-v7-native` (`{EXPECTED_VERSION}`)" in nat_readme
+    assert f"amde-v7-native=={EXPECTED_VERSION}" in nat_readme
     assert "This is an Alpha component" not in nat_readme
     checked.append("rust/crates/amde_py/README.md")
 
     rel_notes = _read_text(root, "RELEASE_NOTES.md")
     assert rel_notes.startswith("# AMDE Release Notes Index")
-    assert "Version 7.1.0 (Stable)" in rel_notes
+    assert f"Version {EXPECTED_VERSION} (Stable)" in rel_notes
     assert "Historical Archive — Version 2.0.1" in rel_notes
     assert not rel_notes.lstrip().startswith("# AMDE Release Notes — Version 2.0.1")
     checked.append("RELEASE_NOTES.md")
 
     inst = _read_text(root, "docs/INSTALLATION.md")
-    assert "amde-automl==7.1.0" in inst
-    assert "amde-v7-native==7.1.0" in inst
+    assert f"amde-automl=={EXPECTED_VERSION}" in inst
+    assert f"amde-v7-native=={EXPECTED_VERSION}" in inst
     assert "amde-automl==6.0.0" in inst
     assert "amde-automl==5.0.1" not in inst
     checked.append("docs/INSTALLATION.md")
 
     gs = _read_text(root, "docs/GETTING_STARTED.md")
-    assert "AMDE V7.1 Stable (`7.1.0`)" in gs
-    assert "amde-automl==7.1.0" in gs
+    assert f"AMDE V7.1 Stable (`{EXPECTED_VERSION}`)" in gs
+    assert f"amde-automl=={EXPECTED_VERSION}" in gs
     assert "amde-v7 --version" in gs
     checked.append("docs/GETTING_STARTED.md")
 
     gs_vi = _read_text(root, "docs/GETTING_STARTED_VI.md")
-    assert "AMDE V7.1 Stable (`7.1.0`)" in gs_vi
-    assert "amde-automl==7.1.0" in gs_vi
+    assert f"AMDE V7.1 Stable (`{EXPECTED_VERSION}`)" in gs_vi
+    assert f"amde-automl=={EXPECTED_VERSION}" in gs_vi
     assert "amde_automl-7.0.0a1" not in gs_vi
     checked.append("docs/GETTING_STARTED_VI.md")
 
     ug = _read_text(root, "docs/USER_GUIDE.md")
     assert "AMDERegressor" in ug
+    assert f"amde-automl=={EXPECTED_VERSION}" in ug
     assert "amde-v7 --version" in ug
     checked.append("docs/USER_GUIDE.md")
 
     faq = _read_text(root, "docs/FAQ.md")
     assert "AMDERegressor" in faq
     assert "omega_confirmatory_v2_frozen_lr.json" in faq
-    assert "amde-v7-native==7.1.0" in faq
+    assert f"amde-v7-native=={EXPECTED_VERSION}" in faq
     checked.append("docs/FAQ.md")
 
     arch = _read_text(root, "ARCHITECTURE.md")
-    assert "AMDE V7.1 Stable, `7.1.0`" in arch
+    assert f"AMDE V7.1 Stable, `{EXPECTED_VERSION}`" in arch
     assert "Current implementation baseline:** AMDE V7 Alpha Infinity" not in arch
     checked.append("ARCHITECTURE.md")
 
-    rn_71 = _read_text(root, "docs/releases/AMDE_7.1.0_RELEASE_NOTES.md")
-    assert PAGES_URL in rn_71
-    assert "AMDEClassifier(time_budget=15" in rn_71
+    rn_710 = _read_text(root, "docs/releases/AMDE_7.1.0_RELEASE_NOTES.md")
+    assert PAGES_URL in rn_710
+    assert "AMDEClassifier(time_budget=15" in rn_710
     checked.append("docs/releases/AMDE_7.1.0_RELEASE_NOTES.md")
+
+    rn_711 = _read_text(root, "docs/releases/AMDE_7.1.1_RELEASE_NOTES.md")
+    assert PAGES_URL in rn_711
+    assert EXPECTED_VERSION in rn_711
+    checked.append("docs/releases/AMDE_7.1.1_RELEASE_NOTES.md")
 
     return checked
 
 
 def verify_web_portal_surface(root: Path) -> list[str]:
-    """Verify static website/PWA assets reflect AMDE V7.1 Stable (7.1.0)."""
+    """Verify static website/PWA assets reflect AMDE V7.1 Stable (7.1.1)."""
     checked: list[str] = []
 
     index_html = _read_text(root, "web/index.html")
-    assert "AMDE V7.1 Stable (7.1.0)" in index_html
-    assert "amde-automl==7.1.0" in index_html
-    assert "amde-v7-native==7.1.0" in index_html
+    assert f"AMDE V7.1 Stable ({EXPECTED_VERSION})" in index_html
+    assert f"amde-automl=={EXPECTED_VERSION}" in index_html
+    assert f"amde-v7-native=={EXPECTED_VERSION}" in index_html
     assert "AMDERegressor" in index_html
     assert 'id="v7-1-confirmatory"' in index_html
-    assert "releases/tag/v7.1.0" in index_html
+    assert f"releases/tag/v{EXPECTED_VERSION}" in index_html
     assert "amde-automl==6.0.0" not in index_html
     assert "releases/tag/v6.0.0" not in index_html
     assert "Classification only in v6.0.0" not in index_html
@@ -225,13 +236,13 @@ def verify_web_portal_surface(root: Path) -> list[str]:
     checked.append("web/index.html")
 
     html_404 = _read_text(root, "web/404.html")
-    assert "7.1.0" in html_404
+    assert EXPECTED_VERSION in html_404
     assert "v6.0.0" not in html_404
     assert 'style="' not in html_404
     checked.append("web/404.html")
 
     manifest = json.loads(_read_text(root, "web/manifest.webmanifest"))
-    assert "7.1.0" in manifest["name"]
+    assert EXPECTED_VERSION in manifest["name"]
     assert "v6" not in manifest["short_name"].lower()
     checked.append("web/manifest.webmanifest")
 
@@ -242,7 +253,7 @@ def verify_web_portal_surface(root: Path) -> list[str]:
     checked.append("web/sw.js")
 
     web_readme = _read_text(root, "web/README.md")
-    assert "AMDE V7.1 Stable (`7.1.0`)" in web_readme
+    assert f"AMDE V7.1 Stable (`{EXPECTED_VERSION}`)" in web_readme
     assert "v7_1_confirmatory.json" in web_readme
     checked.append("web/README.md")
 
@@ -264,7 +275,7 @@ def verify_web_portal_surface(root: Path) -> list[str]:
 
 
 def verify_notebooks(root: Path) -> list[str]:
-    """Verify active notebooks use 7.1.0 install guidance without stale branches."""
+    """Verify active notebooks use 7.1.1 install guidance without stale branches."""
     checked: list[str] = []
     notebook_paths = (
         "notebooks/AMDE_Colab_Quickstart.ipynb",
@@ -278,20 +289,23 @@ def verify_notebooks(root: Path) -> list[str]:
         assert "research/amde-v7-rust-native-acr" not in txt, rel
         assert "release-amde-final" not in txt, rel
         if rel != "notebooks/AMDE_Real_World_Demo.ipynb":
-            assert "amde-automl==7.1.0" in txt, rel
-            assert "amde-v7-native==7.1.0" in txt, rel
+            assert f"amde-automl=={EXPECTED_VERSION}" in txt, rel
+            assert f"amde-v7-native=={EXPECTED_VERSION}" in txt, rel
         checked.append(rel)
     return checked
 
 
 def verify_workflows(root: Path) -> list[str]:
-    """Verify PyPI OIDC workflow filename preservation and v7.1.0 tag boundaries."""
+    """Verify PyPI OIDC workflow filename preservation and v7.1.1 tag boundaries."""
     checked: list[str] = []
 
     v7_pub = _read_text(root, ".github/workflows/publish-v7-alpha.yml")
-    assert '"v7.1.0"' in v7_pub
+    assert f'"v{EXPECTED_VERSION}"' in v7_pub
     assert "release/amde-v7-1-publication-polish" in v7_pub
     checked.append(".github/workflows/publish-v7-alpha.yml")
+
+    ci_yml = _read_text(root, ".github/workflows/ci.yml")
+    assert f"amde.__version__ == '{EXPECTED_VERSION}'" in ci_yml
 
     v6_pub = _read_text(root, ".github/workflows/publish-pypi.yml")
     assert "'v6.*'" in v6_pub

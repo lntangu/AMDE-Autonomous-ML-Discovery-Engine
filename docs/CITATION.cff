@@ -3,9 +3,9 @@ message: "If you use this software in your experimental research, please cite it
 authors:
   - name: "LNTA"
   - name: "AMDE Contributors"
-title: "AMDE: Autonomous Machine Learning Discovery Engine (Version 7.1.0 Stable)"
-version: 7.1.0
-date-released: 2026-12-14
+title: "AMDE: Autonomous Machine Learning Discovery Engine (Version 7.1.1 Stable)"
+version: 7.1.1
+date-released: 2026-12-16
 url: "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
 repository-code: "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
 license: "MIT"

@@ -72,6 +72,33 @@ class HardwareCapabilities:
         payload["tier"] = self.tier.value
         return payload
 
+    def subsystem_gpu_levels(self) -> dict[str, dict[str, Any]]:
+        """Honest L0-L6 GPU classification separating detected hardware from actual subsystem execution."""
+        has_gpu = bool(self.gpu_available)
+        return {
+            "core_automl_tabular": {
+                "level": "L0",
+                "hardware_gpu_detected": has_gpu,
+                "gpu_backend": "none",
+                "notes": "AMDEClassifier/AMDERegressor execute strictly on CPU in 7.1.1 (zero mandatory CUDA).",
+            },
+            "amde2_torch_trainer": {
+                "level": "L2" if (has_gpu and self.gpu_backend == "cuda") else "L0",
+                "hardware_gpu_detected": has_gpu,
+                "gpu_backend": self.gpu_backend if self.gpu_backend == "cuda" else "cpu",
+            },
+            "v6_algir_torch_gpu": {
+                "level": "L2" if has_gpu else "L0",
+                "hardware_gpu_detected": has_gpu,
+                "gpu_backend": self.gpu_backend if has_gpu else "cpu",
+            },
+            "v7_acr_wgpu": {
+                "level": "L4-capable",
+                "cuda_used": False,
+                "notes": "Requires physical Vulkan/DX12/Metal adapter; falls back to L0 CPU when only software adapters (llvmpipe) exist.",
+            },
+        }
+
 
 _CACHED_CAPABILITIES: Optional[HardwareCapabilities] = None
 
@@ -259,6 +286,12 @@ def _detect_native_c_available() -> bool:
         return True
     except Exception:
         pass
+    try:
+        import _algir_native as _algir_native_top  # type: ignore  # noqa: F401
+
+        return True
+    except Exception:
+        pass
     native_dir = Path(__file__).resolve().parent / "_native"
     for lib_name in ("_algir_core.so", "_algir_core.dll", "_algir_core.dylib"):
         candidate = native_dir / lib_name
@@ -292,7 +325,12 @@ def _detect_gpu(*, probe_gpu: bool) -> tuple[bool, bool, str, Optional[str], Opt
                 total_mb = round(props.total_memory / (1024.0 * 1024.0), 1)
                 usable_mb = round(total_mb * 0.75, 1)
                 cc = f"{props.major}.{props.minor}"
-                return True, True, "cuda", str(torch_mod.cuda.get_device_name(0)), total_mb, usable_mb, cc
+                try:
+                    probe_val = float((torch_mod.ones(1, dtype=torch_mod.float32, device="cuda:0") + 1.0).item())
+                    if probe_val == 2.0:
+                        return True, True, "cuda", str(torch_mod.cuda.get_device_name(0)), total_mb, usable_mb, cc
+                except Exception as k_exc:
+                    return True, False, "none", f"{torch_mod.cuda.get_device_name(0)} (PyTorch CUDA kernel unavailable for sm_{props.major}{props.minor}: {type(k_exc).__name__})", total_mb, None, cc
             mps = getattr(getattr(torch_mod, "backends", None), "mps", None)
             if mps is not None and mps.is_available():
                 return True, True, "mps", "Apple MPS", None, None, "mps"
@@ -334,14 +372,20 @@ def _detect_gpu(*, probe_gpu: bool) -> tuple[bool, bool, str, Optional[str], Opt
                             return True, False, "none", f"{gpu_name} (PyTorch {torch_ver} CPU-only build)", mem_mb, None, cc
                     except Exception:
                         pass
-                    # Verify the installed torch build actually supports CUDA.
+                    # Verify the installed torch build actually supports CUDA and has runnable kernels for this GPU.
                     try:
                         import torch  # type: ignore
 
                         if hasattr(torch, "cuda") and torch.cuda.is_available():
                             props = torch.cuda.get_device_properties(0)
                             t_mb = round(props.total_memory / (1024.0 * 1024.0), 1)
-                            return True, True, "cuda", str(torch.cuda.get_device_name(0)), t_mb, round(t_mb * 0.75, 1), f"{props.major}.{props.minor}"
+                            cc_str = f"{props.major}.{props.minor}"
+                            try:
+                                probe_val = float((torch.ones(1, dtype=torch.float32, device="cuda:0") + 1.0).item())
+                                if probe_val == 2.0:
+                                    return True, True, "cuda", str(torch.cuda.get_device_name(0)), t_mb, round(t_mb * 0.75, 1), cc_str
+                            except Exception as k_exc:
+                                return True, False, "none", f"{gpu_name} (PyTorch CUDA kernel unavailable for sm_{props.major}{props.minor}: {type(k_exc).__name__})", mem_mb, None, cc_str
                         return True, False, "none", f"{gpu_name} (PyTorch CUDA unavailable)", mem_mb, None, cc
                     except Exception:
                         return True, False, "none", f"{gpu_name} (PyTorch CUDA probe failed)", mem_mb, None, cc

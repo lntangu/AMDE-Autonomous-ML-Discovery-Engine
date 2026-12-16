@@ -780,4 +780,64 @@ AMDE_API int amde_algir_double_align(void) {
     return (int)AMDE_DOUBLE_ALIGN;
 }
 
+AMDE_API int amde_c99_sanitize_clip_f64(
+    const double *in_buf,
+    double *out_buf,
+    size_t n,
+    double abs_limit,
+    double clip_lo,
+    double clip_hi,
+    size_t *out_nan_count,
+    size_t *out_inf_count,
+    size_t *out_clipped_count
+) {
+    if (in_buf == NULL || out_buf == NULL || n == 0) {
+        return -1;
+    }
+    if (!isfinite(abs_limit) || !(abs_limit > 0.0) ||
+        !isfinite(clip_lo) || !isfinite(clip_hi) || !(clip_lo <= clip_hi)) {
+        return -1;
+    }
+    if (n > SIZE_MAX / sizeof(double)) {
+        return -1;
+    }
+    size_t n_bytes = n * sizeof(double);
+    if (in_buf != out_buf && amde_ptrs_overlap(in_buf, n_bytes, out_buf, n_bytes)) {
+        return -1;
+    }
+
+    size_t nan_cnt = 0;
+    size_t inf_cnt = 0;
+    size_t clip_cnt = 0;
+    for (size_t i = 0; i < n; ++i) {
+        double v = in_buf[i];
+        if (isnan(v)) {
+            out_buf[i] = NAN;
+            nan_cnt++;
+        } else if (!isfinite(v) || fabs(v) > abs_limit) {
+            out_buf[i] = NAN;
+            inf_cnt++;
+        } else if (v < clip_lo) {
+            out_buf[i] = clip_lo;
+            clip_cnt++;
+        } else if (v > clip_hi) {
+            out_buf[i] = clip_hi;
+            clip_cnt++;
+        } else {
+            out_buf[i] = v;
+        }
+    }
+
+    if (out_nan_count != NULL) {
+        *out_nan_count = nan_cnt;
+    }
+    if (out_inf_count != NULL) {
+        *out_inf_count = inf_cnt;
+    }
+    if (out_clipped_count != NULL) {
+        *out_clipped_count = clip_cnt;
+    }
+    return 0;
+}
+
 #endif /* AMDE_ALGIR_CORE_C */

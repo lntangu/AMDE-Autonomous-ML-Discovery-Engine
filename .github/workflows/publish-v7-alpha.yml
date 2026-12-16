@@ -6,7 +6,7 @@ on:
       - "release/amde-v7-1-stable"
       - "release/amde-v7-1-publication-polish"
     tags:
-      - "v7.1.0"
+      - "v7.1.1"
 
 permissions:
   contents: read
@@ -41,14 +41,14 @@ jobs:
           import pathlib
           import tomllib
 
-          expected = "7.1.0"
+          expected = "7.1.1"
           root = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
           native = tomllib.loads(pathlib.Path("rust/crates/amde_py/pyproject.toml").read_text(encoding="utf-8"))
           assert root["project"]["version"] == expected, root["project"]["version"]
           assert native["project"]["version"] == expected, native["project"]["version"]
           env = __import__("os").environ
           if env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF_TYPE"] == "tag":
-              assert env["GITHUB_REF"] == "refs/tags/v7.1.0"
+              assert env["GITHUB_REF"] == "refs/tags/v7.1.1"
           elif env["GITHUB_EVENT_NAME"] == "push":
               assert env["GITHUB_REF"] in {
                   "refs/heads/release/amde-v7-1-stable",
@@ -210,7 +210,7 @@ jobs:
       CIBW_BUILD: "${{ matrix.python_tag }}-*"
       CIBW_SKIP: "*-win32 *-manylinux_i686 *-musllinux_*"
       CIBW_TEST_COMMAND: >-
-        python -c "import ctypes, pathlib; import amde; import amde.v6._algir_native as native; assert amde.__version__ == '7.1.0'; p=pathlib.Path(native.__file__).parent/'_native'; suffixes={'.dll'} if __import__('os').name=='nt' else {'.so','.dylib'}; libs=[x for x in p.glob('_algir_core.*') if x.suffix.lower() in suffixes]; assert len(libs)==1, list(p.iterdir()); lib=ctypes.CDLL(str(libs[0])); required=['amde_algir_step','amde_algir_instr_bytes','amde_algir_double_align']; missing=[s for s in required if not hasattr(lib,s)]; assert not missing, f'missing exported symbols: {missing}'; print('C99_EXTENSION_AND_PORTABLE_CORE_OK', native.__file__, libs[0], required)"
+        python -c "import ctypes, pathlib; import amde; import amde.v6._algir_native as native; assert amde.__version__ == '7.1.1'; p=pathlib.Path(native.__file__).parent/'_native'; suffixes={'.dll'} if __import__('os').name=='nt' else {'.so','.dylib'}; libs=[x for x in p.glob('_algir_core.*') if x.suffix.lower() in suffixes]; assert len(libs)==1, list(p.iterdir()); lib=ctypes.CDLL(str(libs[0])); required=['amde_algir_step','amde_algir_instr_bytes','amde_algir_double_align']; missing=[s for s in required if not hasattr(lib,s)]; assert not missing, f'missing exported symbols: {missing}'; print('C99_EXTENSION_AND_PORTABLE_CORE_OK', native.__file__, libs[0], required)"
     steps:
       - uses: actions/checkout@v6
         with:
@@ -386,7 +386,7 @@ jobs:
           import amde.v7.native as rust
           from sklearn.base import clone
           from amde.wrapper import AMDEClassifier, AMDERegressor
-          assert amde.__version__ == "7.1.0"
+          assert amde.__version__ == "7.1.1"
           assert isinstance(clone(AMDEClassifier()), AMDEClassifier)
           assert isinstance(clone(AMDERegressor()), AMDERegressor)
           assert rust.NATIVE_AVAILABLE, rust.get_native_runtime_info()
@@ -455,7 +455,7 @@ jobs:
           from amde.wrapper import AMDEClassifier, AMDERegressor
           assert pathlib.Path(c99.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
           assert pathlib.Path(rust.get_native_module().__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
-          assert amde.__version__ == "7.1.0"
+          assert amde.__version__ == "7.1.1"
           assert isinstance(clone(AMDEClassifier()), AMDEClassifier)
           assert isinstance(clone(AMDERegressor()), AMDERegressor)
           assert rust.NATIVE_AVAILABLE, rust.get_native_runtime_info()
@@ -511,9 +511,9 @@ jobs:
           assert len(rust_wheels) == 2, [p.name for p in rust_wheels]
           assert len(rust_sdist) == 1, [p.name for p in rust_sdist]
           files = sorted(py_wheels + py_sdist + rust_wheels + rust_sdist)
-          assert all("7.1.0" in p.name for p in files), [p.name for p in files]
+          assert all("7.1.1" in p.name for p in files), [p.name for p in files]
           (root / "AMDE_V7_1_STABLE_BUILD_INFO.txt").write_text(
-              f"Version: 7.1.0\nSource commit: {os.environ['AMDE_SOURCE_SHA']}\n"
+              f"Version: 7.1.1\nSource commit: {os.environ['AMDE_SOURCE_SHA']}\n"
               f"GitHub Actions run: {os.environ['AMDE_RUN_ID']}\n"
               "Root wheels: Linux x86_64 and Windows AMD64, CPython 3.10-3.14\n"
               "PyO3 wheels: Linux x86_64 and Windows AMD64, abi3-py310\n",
@@ -539,12 +539,12 @@ jobs:
 
   publish-python-package:
     name: Publish amde-automl to PyPI
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.0'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.1'
     needs: [publish-rust-package, prepare-release-assets]
     runs-on: ubuntu-22.04
     environment:
       name: pypi
-      url: https://pypi.org/project/amde-automl/7.1.0/
+      url: https://pypi.org/project/amde-automl/7.1.1/
     permissions:
       actions: read
       contents: read
@@ -561,7 +561,7 @@ jobs:
 
   prepare-github-draft:
     name: Prepare GitHub release draft with verified artifacts
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.0'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.1'
     needs: [publish-python-package, publish-rust-package]
     runs-on: ubuntu-22.04
     permissions:
@@ -585,18 +585,18 @@ jobs:
             release-assets/rust/* \
             release-assets/AMDE_V7_1_STABLE_BUILD_INFO.txt \
             release-assets/AMDE_V7_1_STABLE_DISTRIBUTION_SHA256.txt \
-            --title "AMDE V7.1 Stable (7.1.0)" \
+            --title "AMDE V7.1 Stable (7.1.1)" \
             --generate-notes \
             --draft
 
   publish-rust-package:
     name: Publish amde-v7-native to PyPI
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.0'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v7.1.1'
     needs: [candidate-gate, build-rust-wheels, build-rust-sdist, smoke-installed-wheels, smoke-installed-sdists, prepare-release-assets]
     runs-on: ubuntu-22.04
     environment:
       name: pypi-amde-v7-native
-      url: https://pypi.org/project/amde-v7-native/7.1.0/
+      url: https://pypi.org/project/amde-v7-native/7.1.1/
     permissions:
       actions: read
       contents: read

@@ -6,7 +6,7 @@ const FEATURE_BRANCHES = [
   "release/amde-v7-1-publication-polish",
 ];
 const RELEASE_BRANCH = "release-amde-automl";
-const RELEASE_TAG = "v7.1.0";
+const RELEASE_TAG = "v7.1.1";
 const REQUIRED_WORKFLOWS = ["ci.yml", "v7-rust-acr.yml"];
 
 function fail(message) {

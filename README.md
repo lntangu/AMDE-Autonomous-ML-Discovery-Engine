@@ -1,19 +1,19 @@
 # AMDE — Autonomous Machine Learning Discovery Engine
 
-**Current release: AMDE V7.1 Stable (`7.1.0`)**
+**Current release: AMDE V7.1 Stable (`7.1.1`)**
 
-**Distribution:** `amde-automl==7.1.0` (optional native runtime: `amde-v7-native==7.1.0`) — Python `3.10`–`3.14` on Windows AMD64 & Linux x86_64
+**Distribution:** `amde-automl==7.1.1` (optional native runtime: `amde-v7-native==7.1.1`) — Python `3.10`–`3.14` on Windows AMD64 & Linux x86_64
 
 AMDE is an open-source Python project for **automated machine learning on structured (tabular) data** and bounded symbolic discovery of optimizer-update rules. Its practical AutoML interface helps users search for and evaluate candidate machine-learning pipelines for classification and regression under a bounded compute budget. Its research components explore typed optimizer representations, equality-saturation rewriting, and native execution through Rust and C99.
 
-> **Scope & Scientific Integrity:** AMDE V7.1 (`7.1.0`) is a stabilization, reliability, scientific-hygiene, and packaging release. It is not a claim that AMDE is universally more accurate or faster than V6, Optuna, FLAML, AutoGluon, or other AutoML systems outside preregistered protocols. Research modules (`AlgIR` / `E-Graph` / optional `wgpu` ACR device discovery) retain clear capability boundaries, and CPU execution does not require CUDA.
+> **Scope & Scientific Integrity:** AMDE V7.1 (`7.1.1`) is a stabilization, reliability, scientific-hygiene, and packaging release. It is not a claim that AMDE is universally more accurate or faster than V6, Optuna, FLAML, AutoGluon, or other AutoML systems outside preregistered protocols. Research modules (`AlgIR` / `E-Graph` / optional `wgpu` ACR device discovery) retain clear capability boundaries, and CPU execution does not require CUDA.
 
 - **Official Website / Portal:** <https://amde-autonomous-ml-discovery-engine.pages.dev/>
 - **PyPI Packages:** <https://pypi.org/project/amde-automl/> · <https://pypi.org/project/amde-v7-native/>
 - **GitHub repository:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine>
 - **Getting Started (EN / VI):** [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md)
 - **Installation & Extras:** [`docs/INSTALLATION.md`](docs/INSTALLATION.md)
-- **V7.1 Stable release notes:** [`docs/releases/AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md)
+- **V7.1 Stable release notes:** [`docs/releases/AMDE_7.1.1_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md) (previous: [`AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md))
 - **V7.1.0 OMEGA v3.0 benchmark & engineering audit:** [`benchmarks/OMEGA/v3.0/README.md`](benchmarks/OMEGA/v3.0/README.md)
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
 - **V7.1 Stable product requirements:** [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
@@ -63,7 +63,7 @@ AMDE searches and evaluates candidate pipelines using its configured evaluation 
 
 ## 2. Release status
 
-- **Current Stable release:** `7.1.0` (`amde-automl==7.1.0`, optional `amde-v7-native==7.1.0`, Git tag `v7.1.0`) — [`docs/releases/AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md)
+- **Current Stable release:** `7.1.1` (`amde-automl==7.1.1`, optional `amde-v7-native==7.1.1`, Git tag `v7.1.1`) — [`docs/releases/AMDE_7.1.1_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md)
 - **Historical V7 Alpha release:** `7.0.0a1` (Git tag `v7.0.0a1`, 12 December 2026, preserved for historical traceability)
 - **Historical V6 Stable baseline:** `6.0.0` (Git tag `v6.0.0`, preserved immutable)
 
@@ -85,18 +85,15 @@ V7.1 extends and stabilizes the V6 and V7.0 Alpha codebase without replacing V6'
 
 | Area | V7.1 status | What that means in practice |
 |---|---|---|
-| Tabular classification | Implemented; focused tests and examples exist | Use `AMDEClassifier` for categorical targets. |
-| Tabular regression | Implemented; focused tests and examples exist | Use `AMDERegressor` for numeric targets. |
-| Training-time preprocessing | Implemented | Preprocessing is fitted during training; feature schema/order checks are part of the pipeline. Always keep an independent test set for your own final evaluation. |
-| Typed optimizer IR (AlgIR) | Implemented | Optimizer update expressions can be represented and validated in a typed intermediate representation. |
-| E-Graph rewriting | Python and Rust implementations | Bounded rewriting explores equivalent expression forms under implemented runtime semantics. This is not unrestricted symbolic algebra. |
-| Rust/PyO3 native runtime | Implemented as a separate package | Native V7 components can be loaded when the matching native wheel is installed. Otherwise, supported Python fallback paths may be used. |
-| C99 register-machine path | Existing capability, with V7 packaging/ABI work | V7 continues the C99 execution path; C99 itself was not invented in V7. Build and platform availability can vary. |
-| Adaptive Compute Runtime (ACR) | Experimental | Reports runtime capabilities and dispatch decisions across supported CPU paths and optional device discovery. A dispatch preview is not proof that a GPU computation ran. |
-| CPU SIMD paths | Implemented where supported by the native build and host CPU | Runtime can report scalar and supported SIMD paths such as SSE4.2 and AVX2+FMA. No speedup is promised. |
-| GPU | Experimental / not qualified | Optional `wgpu` device discovery may be available in some builds. Device detection is not a verified GPU workload. V7's native core does not require CUDA. |
-| Audit ledger | Existing AMDE capability | SQLite/WAL plus a SHA-256 hash chain provides tamper evidence relative to recorded hashes; it is not external immutable storage. |
-| Comparative V7 performance | Not established | There is no qualified V7-versus-V6 benchmark establishing speed or accuracy superiority. |
+| Tabular classification | Implemented & verified | `AMDEClassifier` (`device="cpu"\|"auto"\|"gpu"\|"hybrid"`, `n_jobs`) executes end-to-end with class-index alignment and scikit-learn contract compliance. |
+| Tabular regression | Implemented & verified | `AMDERegressor` supports outlier/extreme-scale conditioning, safe `RidgeCV`/constant-target guards, and deterministic seeded runs. |
+| Training-time preprocessing | Implemented & verified | `TabularPreprocessor` fits strictly on training data, calls C99 `sanitize_clip_f64` when compiled (NumPy fallback otherwise), and rejects sparse/complex inputs cleanly. |
+| Parallel duplicate-aware split | Implemented & verified | `amde.validation.split` uses Rust/Rayon `rust_duplicate_groups_f64` / `rust_duplicate_groups_u64` when `amde-v7-native` is installed, with identical Python fallback. |
+| Typed optimizer IR (AlgIR) & E-Graph | Implemented & verified | Python, portable C99 (`_algir_native` / `_algir_core`), and Rust/PyO3 (`_amde_v7_native`) execute bounded rewrites and evaluation with verified numerical parity. |
+| Adaptive Compute Runtime (ACR) | Experimental (`L4`-capable, CUDA-free) | `wgpu` rejects CPU software adapters (`llvmpipe`) implicitly and falls back to Rust SIMD CPU (`avx2+fma`) when no physical Vulkan/DX12/Metal GPU exists. |
+| GPU & Hybrid CPU+GPU | L0 default; L2/L4 opt-in where supported | Default tabular AutoML is **L0 (CPU-only)**; `device="gpu"` / `"hybrid"` dispatches `xgboost` & `catboost` CUDA workers alongside CPU workers (`L4` verified on `Quadro P2000` `sm_61`), while `torch` `cu130` (`sm_75+`) falls back cleanly to CPU on `sm_61`. |
+| Audit ledger | Implemented & verified | SQLite/WAL SHA-256 hash chain + atomic JSONL/audit bundle export (`EventLedger`). |
+| Comparative V7 performance | Measured transparently | OMEGA v3.1 (`39/39` PASS at `budget=12s`, `39/39` qualified budget) resolves OMEGA v3.0 defects while honestly reporting negative deltas where fixed baselines score higher. |
 
 ---
 
@@ -104,7 +101,7 @@ V7.1 extends and stabilizes the V6 and V7.0 Alpha codebase without replacing V6'
 
 The purpose of this table is to describe **verified architectural and reliability changes**, not to imply that every new component is universally more accurate or faster.
 
-| Area | V6 baseline | V7.1 Stable (`7.1.0`) | Evidence / boundary |
+| Area | V6 baseline | V7.1 Stable (`7.1.1`) | Evidence / boundary |
 |---|---|---|---|
 | Python tabular estimator API | Classification-oriented AutoML API and existing preprocessing path | Retains the estimator workflow and exposes `AMDEClassifier` and `AMDERegressor` | Regression support exists in V7 source and receives focused tests; broad model-quality superiority is not established. |
 | AlgIR | Python representation and C99 register execution | Adds Rust implementation and native-boundary validation | New implementation path; parity tests are not a proof of universal numerical equivalence. |
@@ -121,7 +118,7 @@ For a longer narrative and claim boundaries, see [`docs/V7_ALPHA_COMPARISON.md`]
 
 ## 5. Installation
 
-### Standard installation (`amde-automl==7.1.0`)
+### Standard installation (`amde-automl==7.1.1`)
 
 AMDE V7.1 provides prebuilt wheels for **Windows AMD64** and **Linux x86_64** on CPython `3.10`–`3.14` (see [`docs/INSTALLATION.md`](docs/INSTALLATION.md) for clean-environment setup and optional extras). Normal installation does not require Rust, Cargo, maturin, or a C compiler:
 
@@ -130,13 +127,13 @@ python -m venv .venv
 # Linux / macOS: source .venv/bin/activate
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install amde-automl==7.1.0
+python -m pip install amde-automl==7.1.1
 ```
 
 Optionally install the matching CUDA-free Rust PyO3 native extension distribution when using native V7 discovery/execution paths:
 
 ```bash
-python -m pip install amde-v7-native==7.1.0
+python -m pip install amde-v7-native==7.1.1
 ```
 
 Prebuilt release wheels and SHA-256 distribution checksums for release tags are also attached on GitHub Releases (<https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases>), with Vietnamese setup instructions in [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md). Always install matching release versions of `amde-automl` and `amde-v7-native` for your operating system and Python version. macOS pure-Python fallback is tested in `v7-rust-acr.yml` CI, while official combined wheel distribution assets focus on Windows AMD64 and Linux x86_64.
@@ -309,7 +306,7 @@ See [`V7_ALPHA_ARCHITECTURE.md`](V7_ALPHA_ARCHITECTURE.md) and the source tree f
 
 ## 11. Known limitations and scientific integrity
 
-These limitations remain explicitly documented in V7.1 Stable (`7.1.0`):
+These limitations remain explicitly documented in V7.1 Stable (`7.1.1`):
 
 - **No blanket V7 superiority claim:** current evidence does not establish that V7 is universally faster or more accurate than V6 or competing AutoML frameworks outside preregistered protocols.
 - **Confirmatory OOD LR hygiene (remediated in V7.1):** V7.1 fixes OOD learning-rate selection leakage across `AMDEV7DiscoveryEngine` and V7 confirmatory benchmark/baseline evaluation by freezing `fixed_lr` strictly from validation before evaluating held-out OOD/confirmatory tasks (`omega_confirmatory_v2_frozen_lr.json`). Earlier `7.0.0a1` confirmatory scores (`omega_confirmatory_v1.json`) and Arena Protocol 1.0.0 (`legacy_arena_v1_grid_sweep`) are preserved immutably as historical/legacy records and must not be cited as validation-frozen confirmatory evidence.
@@ -328,13 +325,13 @@ Do not treat a proposed roadmap feature, a passing unit test, or a device detect
 | Milestone | Primary goal | Status |
 |---|---|---|
 | V7.0 Alpha Infinity | Publish the architectural baseline (`7.0.0a1`) and invite evaluation | Historical Alpha (`v7.0.0a1`) |
-| **V7.1 Stable** | Stabilize runtime/deadlines, repair OOD scientific hygiene, verify native C99/Rust & cross-platform CI, and standardize `7.1.0` packaging | Current Stable (`7.1.0`) |
+| **V7.1 Stable** | Stabilize runtime/deadlines, repair OOD scientific hygiene, verify native C99/Rust & cross-platform CI, and standardize `7.1.1` packaging | Current Stable (`7.1.1`) |
 | V7.5 | Expand AutoML/discovery capabilities after the stable foundation is qualified | Future plan |
 | V8 | Develop a more adaptive computational runtime and hardware-aware execution architecture | Research direction |
 | V9 | Explore autonomous computational discovery and synthesis under rigorous validation | Research direction |
 | SECS | Longer-term Self-Evolving Computational Substrate vision beyond current AutoML scope | Long-term research vision |
 
-V7.1 (`7.1.0` Stable) means that defined release gates, hard-deadline SLAs, three-path termination integrity, OOD leakage controls, compatibility promises, and documented limitations have been verified on the exact release candidate rather than claiming bug-free perfection.
+V7.1 (`7.1.1` Stable) means that defined release gates, hard-deadline SLAs, three-path termination integrity, OOD leakage controls, compatibility promises, and documented limitations have been verified on the exact release candidate rather than claiming bug-free perfection.
 
 ### Why SECS?
 

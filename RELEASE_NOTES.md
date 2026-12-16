@@ -1,19 +1,19 @@
 # AMDE Release Notes Index
 
-**Current Stable Release:** AMDE V7.1 Stable (`7.1.0`) — [Official V7.1 Release Notes](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md) | [Full Changelog](CHANGELOG.md)
-**PyPI Distributions:** `amde-automl==7.1.0` | Optional native extension: `amde-v7-native==7.1.0`
+**Current Stable Release:** AMDE V7.1 Stable (`7.1.1`) — [Official V7.1.1 Release Notes](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md) | [7.1.0 Notes](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md) | [Full Changelog](CHANGELOG.md)
+**PyPI Distributions:** `amde-automl==7.1.1` | Optional native extension: `amde-v7-native==7.1.1`
 **Official Web Portal:** <https://amde-autonomous-ml-discovery-engine.pages.dev/>
 
 ---
 
-## Current Release — Version 7.1.0 (Stable)
+## Current Release — Version 7.1.1 (Stable)
 
-AMDE V7.1 (`7.1.0`) stabilizes the AMDE V7 runtime, discovery engine, and cross-platform packaging on top of the preserved `v6.0.0` and `v7.0.0a1` historical releases:
+AMDE V7.1 (`7.1.1`) is a patch stabilization release hardening core tabular AutoML reliability, parallel orchestration, native runtime safety, and reproducibility on top of the preserved `v6.0.0`, `v7.0.0a1`, and `v7.1.0` releases:
 
 - **Runtime & Hard-Deadline Reliability (`src/amde/runtime/amde2.py`):** Monotonic remaining-time recalculation across Guardian/Manager sleep branches, bounded monotonic fault backoff (`0.05s`..`0.50s`), failure-atomic `AMDE2Manager._begin_shutdown()`, hard-deadline worker termination retries before `"stopped"`, and synchronized `needs_attention` recovery state.
 - **Confirmatory OOD Scientific Hygiene:** Freezes `fixed_lr` strictly from validation before held-out OOD/confirmatory evaluation across `AMDEV7DiscoveryEngine` and all 9 human reference baselines (`reports/v7/omega_confirmatory_v2_frozen_lr.json`, superseding `omega_confirmatory_v1.json`).
-- **Native Rust/PyO3 & C99 Qualification:** Verifies CUDA-free CPU-first `_amde_v7_native` (`amde-v7-native==7.1.0`) and portable C99 (`amde.v6._algir_native` / `_algir_core`) across CPython `3.10`–`3.14` on Windows AMD64 and Linux x86_64, with documented pure-Python fallback.
-- **Public Documentation & Release Index:** See [`docs/releases/AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md), [`CHANGELOG.md`](CHANGELOG.md), [`docs/INSTALLATION.md`](docs/INSTALLATION.md), and [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md).
+- **Native Rust/PyO3 & C99 Qualification:** Verifies CUDA-free CPU-first `_amde_v7_native` (`amde-v7-native==7.1.1`) and portable C99 (`amde.v6._algir_native` / `_algir_core`) across CPython `3.10`–`3.14` on Windows AMD64 and Linux x86_64, with documented pure-Python fallback.
+- **Public Documentation & Release Index:** See [`docs/releases/AMDE_7.1.1_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md), [`docs/releases/AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md), [`CHANGELOG.md`](CHANGELOG.md), [`docs/INSTALLATION.md`](docs/INSTALLATION.md), and [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md).
 
 ### Historical Release Notes Archive
 - **AMDE V7.0 Alpha (`7.0.0a1`):** [`docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md`](docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md), [`docs/V7_ALPHA_COMPARISON.md`](docs/V7_ALPHA_COMPARISON.md)

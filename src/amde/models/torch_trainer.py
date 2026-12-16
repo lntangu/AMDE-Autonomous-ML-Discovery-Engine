@@ -258,6 +258,15 @@ def train_and_predict_torch(
         raise RuntimeError(f"PyTorch backend unavailable: {exc}") from exc
     if device.startswith("cuda") and not torch.cuda.is_available():
         raise RuntimeError("CUDA backend was selected but torch.cuda.is_available() is false")
+    if device.startswith("cuda"):
+        try:
+            probe_val = float((torch.ones(1, dtype=torch.float32, device=device) + 1.0).item())
+            if probe_val != 2.0:
+                raise RuntimeError(f"CUDA kernel probe returned unexpected value {probe_val}")
+        except Exception as exc:
+            raise RuntimeError(
+                f"CUDA backend was selected but PyTorch CUDA kernel execution failed on {device}: {exc}"
+            ) from exc
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True, warn_only=True)
     dev = torch.device(device)

@@ -742,7 +742,7 @@
     if (dsStatus) {
       dsStatus.textContent =
         "Loaded precomputed local quickstart run (AMDE v" +
-        (demo.version || "7.1.0") + " · " +
+        (demo.version || "7.1.1") + " · " +
         (demo.execution_disclosure || "STATIC_PRECOMPUTED") +
         ") · Reproduce via: " +
         (demo.reproduce_command || "python examples/quickstart.py");
@@ -771,7 +771,7 @@
     if (regStatus) {
       regStatus.textContent =
         "Loaded precomputed AMDERegressor Diabetes run (AMDE v" +
-        (demo.version || "7.1.0") + " · " +
+        (demo.version || "7.1.1") + " · " +
         (demo.execution_disclosure || "STATIC_PRECOMPUTED") + ").";
     }
     setEl("demo-reg-dataset", (rRun.train_samples || 0) + "+" + (rRun.test_samples || 0) + " rows");
@@ -790,7 +790,7 @@
     const prov = v71.source_provenance || {};
     if (statusEl) {
       statusEl.textContent =
-        "Loaded AMDE V" + (v71.version || "7.1.0") +
+        "Loaded AMDE V" + (v71.version || "7.1.1") +
         " · Protocol: " + (v71.ood_lr_protocol || "validation_frozen_fixed_lr_all_methods_and_baselines") +
         " · cuda_used=" + String(Boolean(v71.cuda_used)) +
         " · native_rust=" + String(Boolean(v71.native_rust_available)) +

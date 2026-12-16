@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from amde.core.contracts import Candidate
 from amde.core.identity import compute_candidate_hash
+from amde.models.capabilities import list_available_search_families
 from amde.space.parameter import (
     BooleanParameter,
     CategoricalParameter,
@@ -36,10 +37,23 @@ class SearchSpace:
     OPTIMIZERS = ("adam", "sgd_momentum", "lbfgs")
     KERNELS = ("rbf", "linear", "poly")
 
-    def __init__(self, n_features: int = 10, is_classification: bool = True, n_samples_hint: Optional[int] = None):
+    def __init__(
+        self,
+        n_features: int = 10,
+        is_classification: bool = True,
+        n_samples_hint: Optional[int] = None,
+        available_families: Optional[Sequence[str]] = None,
+    ):
         self.n_features = max(1, n_features)
         self.is_classification = is_classification
         self.n_samples_hint = n_samples_hint
+        task_type = "classification" if is_classification else "regression"
+        if available_families is None:
+            discovered = list_available_search_families(task_type=task_type)
+            self.available_families: Tuple[str, ...] = discovered if discovered else self.MODEL_FAMILIES
+        else:
+            filtered = tuple(f for f in self.MODEL_FAMILIES if f in set(available_families))
+            self.available_families = filtered if filtered else self.MODEL_FAMILIES
 
         # Define parameter schemas for each family
         self.preprocessing_params: dict[str, Parameter] = {
@@ -103,18 +117,71 @@ class SearchSpace:
             "l2_leaf_reg": ContinuousParameter("l2_leaf_reg", lower=1.0, upper=10.0, log_scale=True),
         }
 
+    def _select_family(self, rng: random.Random) -> str:
+        avail = self.available_families or self.MODEL_FAMILIES
+        avail_set = set(avail)
+        is_ultra_wide = self.n_features >= 500
+        is_large_n = self.n_samples_hint is not None and self.n_samples_hint > 5000
+
+        if is_ultra_wide:
+            preferred = (
+                ("lgbm", 0.36),
+                ("xgboost", 0.30),
+                ("tree_ensemble", 0.20),
+                ("linear", 0.08),
+                ("catboost", 0.06),
+            )
+            pool = [(f, w) for f, w in preferred if f in avail_set]
+            if pool:
+                return rng.choices([f for f, _ in pool], weights=[w for _, w in pool], k=1)[0]
+        elif is_large_n:
+            preferred = (
+                ("lgbm", 0.32),
+                ("xgboost", 0.28),
+                ("catboost", 0.18),
+                ("tree_ensemble", 0.16),
+                ("linear", 0.06),
+            )
+            pool = [(f, w) for f, w in preferred if f in avail_set]
+            if pool:
+                return rng.choices([f for f, _ in pool], weights=[w for _, w in pool], k=1)[0]
+
+        return rng.choice(avail)
+
+    def _sample_ensemble_type(self, rng: random.Random) -> str:
+        is_heavy = self.n_features >= 500 or (self.n_samples_hint is not None and self.n_samples_hint > 3000)
+        if is_heavy:
+            return rng.choices(
+                ("hist_gradient_boosting", "random_forest"),
+                weights=(0.75, 0.25),
+                k=1,
+            )[0]
+        return self.tree_params["ensemble_type"].sample(rng)
+
     def sample_random(self, rng: random.Random) -> Candidate:
         """Samples a valid candidate pipeline genome weighted cleanly by dataset regime."""
-        if self.n_samples_hint is not None and self.n_samples_hint > 5000:
-            families = ("lgbm", "xgboost", "catboost", "tree_ensemble", "linear")
-            weights = (0.34, 0.28, 0.20, 0.12, 0.06)
-            family = rng.choices(families, weights=weights, k=1)[0]
+        family = self._select_family(rng)
+        is_tree_family = family in ("lgbm", "xgboost", "catboost", "tree_ensemble")
+        if is_tree_family:
+            scaler_choice = "none" if rng.random() < 0.80 else self.preprocessing_params["scaler"].sample(rng)
+            feat_sel_choice = (
+                "none"
+                if (rng.random() < 0.85 or (self.n_features >= 500 and rng.random() < 0.6))
+                else self.preprocessing_params["feature_selection"].sample(rng)
+            )
+            imputer_choice = "median" if rng.random() < 0.70 else self.preprocessing_params["imputer"].sample(rng)
         else:
-            family = rng.choice(self.MODEL_FAMILIES)
+            scaler_choice = rng.choice(("standard", "robust", "minmax"))
+            feat_sel_choice = (
+                "none"
+                if (self.n_features >= 500 and rng.random() < 0.6)
+                else self.preprocessing_params["feature_selection"].sample(rng)
+            )
+            imputer_choice = rng.choice(("median", "mean"))
         preprocessing = {
-            "imputer": self.preprocessing_params["imputer"].sample(rng),
-            "scaler": self.preprocessing_params["scaler"].sample(rng),
-            "feature_selection": self.preprocessing_params["feature_selection"].sample(rng),
+            "imputer": imputer_choice,
+            "scaler": scaler_choice,
+            "feature_selection": feat_sel_choice,
             "k_features": self.preprocessing_params["k_features"].sample(rng),
         }
 
@@ -132,7 +199,7 @@ class SearchSpace:
         elif family == "tree_ensemble":
             model_spec = {
                 "family": "tree_ensemble",
-                "ensemble_type": self.tree_params["ensemble_type"].sample(rng),
+                "ensemble_type": self._sample_ensemble_type(rng),
                 "n_estimators": self.tree_params["n_estimators"].sample(rng),
                 "max_depth": self.tree_params["max_depth"].sample(rng),
                 "min_samples_split": self.tree_params["min_samples_split"].sample(rng),

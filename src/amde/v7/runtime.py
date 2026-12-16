@@ -116,6 +116,22 @@ class AMDEComputeRuntime:
     def info(self) -> dict[str, Any]:
         return dict(self._info)
 
+    def get_polyglot_runtime_summary(self) -> dict[str, Any]:
+        """Return unified Rust/SIMD/ACR/wgpu polyglot runtime summary."""
+        rust_avail = bool(self._info.get("native_rust", False))
+        simd_isa = str(self._info.get("active_simd_isa", "scalar"))
+        gpu_compiled = bool(self._info.get("gpu_feature_compiled", False))
+        wgpu_devices = list(self._info.get("wgpu_devices", []))
+        decision = self.dispatch(AcrWorkload(dim=4096, steps=20, allow_gpu=True))
+        return {
+            "rust_available": rust_avail,
+            "simd_isa": simd_isa,
+            "acr_backend": decision.selected_backend,
+            "gpu_compiled": gpu_compiled,
+            "wgpu_devices": wgpu_devices,
+            "cuda_used": False,
+        }
+
     def list_devices(self) -> list[AcrDevice]:
         return [AcrDevice(**d) for d in self._info.get("wgpu_devices", [])]
 
@@ -125,6 +141,25 @@ class AMDEComputeRuntime:
             for d in self.list_devices()
             if d.device_type in ("DiscreteGpu", "IntegratedGpu")
         ]
+
+    def gpu_support_classification(self) -> dict[str, Any]:
+        """Classify ACR GPU capability honestly on the L0-L6 scale (strictly CUDA-free)."""
+        all_devs = self.list_devices()
+        hw_devs = self.hardware_gpu_devices()
+        sw_devs = [d for d in all_devs if d.device_type not in ("DiscreteGpu", "IntegratedGpu")]
+        return {
+            "level": "L4" if hw_devs else "L0",
+            "cuda_used": False,
+            "native_rust": bool(self._info.get("native_rust", False)),
+            "gpu_feature_compiled": bool(self._info.get("gpu_feature_compiled", False)),
+            "physical_gpu_adapters": [asdict(d) for d in hw_devs],
+            "software_adapters_rejected_for_implicit_gpu": [asdict(d) for d in sw_devs],
+            "fallback_active": len(hw_devs) == 0,
+        }
+
+    def select_backend(self, workload: AcrWorkload) -> AcrDecision:
+        """Backward-compatible alias for `dispatch(workload)`."""
+        return self.dispatch(workload)
 
     def dispatch(self, workload: AcrWorkload) -> AcrDecision:
         mod = get_native_module()
