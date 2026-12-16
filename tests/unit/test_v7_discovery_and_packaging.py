@@ -171,8 +171,8 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
             v7_native._NATIVE_MOD = orig_mod
 
     def test_v7_cli_subcommands_and_version_contract(self) -> None:
-        self.assertEqual(amde.__version__, "7.1.0")
-        self.assertEqual(amde.v7.__version__, "7.1.0")
+        self.assertEqual(amde.__version__, "7.1.1")
+        self.assertEqual(amde.v7.__version__, "7.1.1")
 
         for argv in (
             ["info", "--json"],
@@ -191,31 +191,31 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         repo_root = Path(__file__).resolve().parents[2]
         parsed = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
         project = parsed["project"]
-        self.assertEqual(project["version"], "7.1.0")
+        self.assertEqual(project["version"], "7.1.1")
         self.assertIn("Development Status :: 5 - Production/Stable", project["classifiers"])
         self.assertEqual(project["scripts"]["amde-v7"], "amde.v7.cli:main")
         self.assertEqual(parsed["tool"]["setuptools"]["package-data"]["amde.data"], ["*.json"])
 
         root_readme = (repo_root / "README.md").read_text(encoding="utf-8")
-        self.assertIn("**Current release: AMDE V7.1 Stable (`7.1.0`)**", root_readme)
-        self.assertIn("amde-automl==7.1.0", root_readme)
+        self.assertIn("**Current release: AMDE V7.1 Stable (`7.1.1`)**", root_readme)
+        self.assertIn("amde-automl==7.1.1", root_readme)
         self.assertNotIn("Current public release: AMDE V7 Alpha", root_readme)
         self.assertNotIn("amde_automl-7.0.0a1", root_readme)
 
         native_readme = (repo_root / "rust" / "crates" / "amde_py" / "README.md").read_text(encoding="utf-8")
-        self.assertIn("`amde-v7-native` (`7.1.0`)", native_readme)
-        self.assertIn("amde-v7-native==7.1.0", native_readme)
+        self.assertIn("`amde-v7-native` (`7.1.1`)", native_readme)
+        self.assertIn("amde-v7-native==7.1.1", native_readme)
         self.assertNotIn("This is an Alpha component", native_readme)
 
         vi_guide = (repo_root / "docs" / "GETTING_STARTED_VI.md").read_text(encoding="utf-8")
-        self.assertIn("AMDE V7.1 Stable (`7.1.0`)", vi_guide)
+        self.assertIn("AMDE V7.1 Stable (`7.1.1`)", vi_guide)
         self.assertNotIn("amde_automl-7.0.0a1", vi_guide)
 
         citation = (repo_root / "docs" / "CITATION.cff").read_text(encoding="utf-8")
-        self.assertIn("version: 7.1.0", citation)
+        self.assertIn("version: 7.1.1", citation)
         self.assertNotIn("5.0.0", citation)
         root_citation = (repo_root / "CITATION.cff").read_text(encoding="utf-8")
-        self.assertIn("version: 7.1.0", root_citation)
+        self.assertIn("version: 7.1.1", root_citation)
         self.assertNotIn("5.1.1", root_citation)
 
         v7_init = (repo_root / "src" / "amde" / "v7" / "__init__.py").read_text(encoding="utf-8")
@@ -236,7 +236,7 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             cfg = load_config(project_root=root)
-            self.assertEqual(cfg.get("engine_version"), "7.1.0")
+            self.assertEqual(cfg.get("engine_version"), "7.1.1")
             self.assertIsNone(cfg.source_path)
             policy = ResourcePolicy.load(root)
             self.assertIsNone(policy.source_path)

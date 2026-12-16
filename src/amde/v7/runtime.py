@@ -143,12 +143,18 @@ class AMDEComputeRuntime:
         ]
 
     def gpu_support_classification(self) -> dict[str, Any]:
-        """Classify ACR GPU capability honestly on the L0-L6 scale (strictly CUDA-free)."""
+        """Classify ACR GPU capability honestly on the Section 7 L0-L6 scale (strictly CUDA-free)."""
         all_devs = self.list_devices()
         hw_devs = self.hardware_gpu_devices()
         sw_devs = [d for d in all_devs if d.device_type not in ("DiscreteGpu", "IntegratedGpu")]
         return {
-            "level": "L4" if hw_devs else "L0",
+            "level": "L3" if hw_devs else "L0",
+            "capable_level": "L3-capable",
+            "section_7_definition": (
+                "L3 — GPU kernels executed (CUDA-free wgpu compute)"
+                if hw_devs
+                else "L0 — No usable GPU backend (CPU/SIMD fallback active)"
+            ),
             "cuda_used": False,
             "native_rust": bool(self._info.get("native_rust", False)),
             "gpu_feature_compiled": bool(self._info.get("gpu_feature_compiled", False)),

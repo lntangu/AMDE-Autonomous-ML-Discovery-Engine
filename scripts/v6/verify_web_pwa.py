@@ -1,4 +1,4 @@
-"""Verify the static AMDE V7.1 Stable (7.1.0) PWA bundle over local HTTP."""
+"""Verify the static AMDE V7.1 Stable (7.1.1) PWA bundle over local HTTP."""
 
 from __future__ import annotations
 

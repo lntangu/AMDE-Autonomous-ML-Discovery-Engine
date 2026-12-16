@@ -254,67 +254,119 @@ class SearchSpace:
             parent_hashes=(),
         )
 
-    def mutate_candidate(
-        self, candidate: Candidate, rng: random.Random, generation: int = 0, scale: float = 0.20
-    ) -> Candidate:
-        """Applies calibrated perturbation to a single attribute of the candidate pipeline."""
-        mutated_genome = copy.deepcopy(dict(candidate.genome))
+    def _apply_single_mutation(
+        self, genome: dict[str, Any], rng: random.Random, scale: float, force_change: bool = False
+    ) -> dict[str, Any]:
+        """Applies a single calibrated perturbation to a copied genome dict."""
+        mutated_genome = copy.deepcopy(genome)
         target_component = rng.choice(["preprocessing", "model"])
 
+        def _perturb_param(param: Parameter, old_val: Any) -> Any:
+            new_val = param.perturb(old_val, rng, scale=scale)
+            if force_change and new_val == old_val:
+                new_val = param.perturb(old_val, rng, scale=1.0)
+                if new_val == old_val and isinstance(param, IntegerParameter) and param.upper > param.lower:
+                    candidates = [v for v in (int(old_val) - 1, int(old_val) + 1) if param.lower <= v <= param.upper]
+                    if candidates:
+                        new_val = rng.choice(candidates)
+                elif force_change and new_val == old_val and isinstance(param, ContinuousParameter):
+                    for _ in range(4):
+                        cand_v = param.sample(rng)
+                        if cand_v != old_val:
+                            new_val = cand_v
+                            break
+            return new_val
+
         if target_component == "preprocessing":
-            key = rng.choice(list(self.preprocessing_params.keys()))
-            mutated_genome["preprocessing"][key] = self.preprocessing_params[key].perturb(
-                mutated_genome["preprocessing"][key], rng, scale=scale
-            )
+            keys = list(self.preprocessing_params.keys())
+            if force_change:
+                rng.shuffle(keys)
+                for key in keys:
+                    old_v = mutated_genome["preprocessing"][key]
+                    new_v = _perturb_param(self.preprocessing_params[key], old_v)
+                    if new_v != old_v:
+                        mutated_genome["preprocessing"][key] = new_v
+                        break
+            else:
+                key = rng.choice(keys)
+                mutated_genome["preprocessing"][key] = _perturb_param(
+                    self.preprocessing_params[key], mutated_genome["preprocessing"][key]
+                )
         else:
             fam = mutated_genome["model"]["family"]
             if fam == "mlp":
-                sub_key = rng.choice(["hidden_widths", "activation", "learning_rate", "weight_decay", "optimizer"])
+                sub_keys = ["hidden_widths", "activation", "learning_rate", "weight_decay", "optimizer"]
+                sub_key = rng.choice(sub_keys)
                 if sub_key == "hidden_widths":
-                    widths = list(mutated_genome["model"]["hidden_widths"])
+                    old_widths = list(mutated_genome["model"]["hidden_widths"])
+                    widths = list(old_widths)
                     if rng.random() < 0.5 and len(widths) > 1:
-                        # perturb existing width
                         idx = rng.randint(0, len(widths) - 1)
                         widths[idx] = rng.choice([16, 32, 64, 128])
                     else:
                         widths = [rng.choice([16, 32, 64, 128]) for _ in range(rng.randint(1, 3))]
+                    if force_change and widths == old_widths:
+                        alt = [w for w in ([16], [32], [64], [128], [32, 64]) if w != old_widths]
+                        if alt:
+                            widths = rng.choice(alt)
                     mutated_genome["model"]["hidden_widths"] = widths
                 else:
-                    mutated_genome["model"][sub_key] = self.mlp_params[sub_key].perturb(
-                        mutated_genome["model"][sub_key], rng, scale=scale
+                    mutated_genome["model"][sub_key] = _perturb_param(
+                        self.mlp_params[sub_key], mutated_genome["model"][sub_key]
                     )
             elif fam == "tree_ensemble":
                 sub_key = rng.choice(["ensemble_type", "n_estimators", "max_depth", "min_samples_split"])
-                mutated_genome["model"][sub_key] = self.tree_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.tree_params[sub_key], mutated_genome["model"][sub_key]
                 )
             elif fam == "linear":
                 sub_key = rng.choice(["C", "penalty"])
-                mutated_genome["model"][sub_key] = self.linear_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.linear_params[sub_key], mutated_genome["model"][sub_key]
                 )
             elif fam == "lgbm":
                 sub_key = rng.choice(["n_estimators", "max_depth", "learning_rate", "num_leaves", "subsample"])
-                mutated_genome["model"][sub_key] = self.lgbm_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.lgbm_params[sub_key], mutated_genome["model"][sub_key]
                 )
             elif fam == "xgboost":
                 sub_key = rng.choice(["n_estimators", "max_depth", "learning_rate", "subsample", "colsample_bytree"])
-                mutated_genome["model"][sub_key] = self.xgboost_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.xgboost_params[sub_key], mutated_genome["model"][sub_key]
                 )
             elif fam == "catboost":
                 sub_key = rng.choice(["iterations", "depth", "learning_rate", "l2_leaf_reg"])
-                mutated_genome["model"][sub_key] = self.catboost_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.catboost_params[sub_key], mutated_genome["model"][sub_key]
                 )
             else:  # kernel_svc or kernel_ridge
                 sub_key = rng.choice(["alpha", "kernel", "gamma"])
-                mutated_genome["model"][sub_key] = self.kernel_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.kernel_params[sub_key], mutated_genome["model"][sub_key]
                 )
+        return mutated_genome
 
-        c_hash = compute_candidate_hash(mutated_genome)
+    def mutate_candidate(
+        self, candidate: Candidate, rng: random.Random, generation: int = 0, scale: float = 0.20
+    ) -> Candidate:
+        """Applies calibrated perturbation to a single attribute of the candidate pipeline."""
+        base_genome = dict(candidate.genome)
+        mutated_genome = base_genome
+        c_hash = candidate.canonical_hash
+
+        for _ in range(8):
+            mutated_genome = self._apply_single_mutation(base_genome, rng, scale=scale, force_change=False)
+            c_hash = compute_candidate_hash(mutated_genome)
+            if c_hash != candidate.canonical_hash:
+                break
+
+        if c_hash == candidate.canonical_hash:
+            for _ in range(8):
+                mutated_genome = self._apply_single_mutation(base_genome, rng, scale=1.0, force_change=True)
+                c_hash = compute_candidate_hash(mutated_genome)
+                if c_hash != candidate.canonical_hash:
+                    break
+
         return Candidate(
             genome=mutated_genome,
             canonical_hash=c_hash,

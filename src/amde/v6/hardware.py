@@ -73,29 +73,41 @@ class HardwareCapabilities:
         return payload
 
     def subsystem_gpu_levels(self) -> dict[str, dict[str, Any]]:
-        """Honest L0-L6 GPU classification separating detected hardware from actual subsystem execution."""
+        """Section 7 L0-L6 GPU classification separating detected hardware from actual subsystem execution."""
         has_gpu = bool(self.gpu_available)
+        cuda_ok = has_gpu and self.gpu_backend == "cuda"
         return {
             "core_automl_tabular": {
                 "level": "L0",
+                "opt_in_level": "L5/L6" if has_gpu else "L0",
                 "hardware_gpu_detected": has_gpu,
                 "gpu_backend": "none",
-                "notes": "AMDEClassifier/AMDERegressor execute strictly on CPU in 7.1.1 (zero mandatory CUDA).",
+                "notes": (
+                    "Section 7 L0 default (device='cpu'); opt-in L5/L6 (device='gpu'|'hybrid'|'auto') "
+                    "with verified XGBoost/CatBoost CUDA when available (zero mandatory CUDA)."
+                ),
             },
             "amde2_torch_trainer": {
-                "level": "L2" if (has_gpu and self.gpu_backend == "cuda") else "L0",
+                "level": "L4-capable" if cuda_ok else "L0",
                 "hardware_gpu_detected": has_gpu,
-                "gpu_backend": self.gpu_backend if self.gpu_backend == "cuda" else "cpu",
+                "gpu_backend": self.gpu_backend if cuda_ok else "cpu",
+                "notes": "Section 7 L4-capable when CUDA kernel execution is verified (sm_75+); L0 fallback when incompatible or absent.",
             },
             "v6_algir_torch_gpu": {
-                "level": "L2" if has_gpu else "L0",
+                "level": "L4-capable" if has_gpu else "L0",
                 "hardware_gpu_detected": has_gpu,
                 "gpu_backend": self.gpu_backend if has_gpu else "cpu",
+                "notes": "Section 7 L4-capable when CUDA kernel execution is verified (sm_75+); L0 fallback when incompatible or absent.",
             },
             "v7_acr_wgpu": {
-                "level": "L4-capable",
+                "level": "L3-capable",
                 "cuda_used": False,
-                "notes": "Requires physical Vulkan/DX12/Metal adapter; falls back to L0 CPU when only software adapters (llvmpipe) exist.",
+                "notes": "Section 7 L3-capable (CUDA-free GPU compute kernels on physical Vulkan/DX12/Metal adapter); L0 CPU fallback on software adapters (llvmpipe).",
+            },
+            "hybrid_cpu_gpu_overlap": {
+                "overlap_capable": cuda_ok,
+                "section_7_scale_member": False,
+                "notes": "Concurrent CPU+GPU execution overlap metadata tracked separately from Section 7 L0-L6.",
             },
         }
 

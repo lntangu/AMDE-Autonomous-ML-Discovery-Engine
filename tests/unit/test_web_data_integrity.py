@@ -88,7 +88,7 @@ class WebDataIntegrityTests(unittest.TestCase):
         self.assertNotIn("/mnt/", raw_text)
         self.assertNotIn("/home/", raw_text)
         data = json.loads(raw_text, parse_constant=_reject_constants)
-        self.assertEqual(data["version"], "7.1.0")
+        self.assertEqual(data["version"], "7.1.1")
         self.assertEqual(
             data["execution_disclosure"],
             "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON",
@@ -109,7 +109,7 @@ class WebDataIntegrityTests(unittest.TestCase):
         self.assertLess(disp_path.stat().st_size, 50_000)
         disp = json.loads(disp_path.read_text(encoding="utf-8"), parse_constant=_reject_constants)
         self.assertEqual(disp["schema"], "amde-v7-1-confirmatory-display-v1")
-        self.assertEqual(disp["version"], "7.1.0")
+        self.assertEqual(disp["version"], "7.1.1")
         self.assertFalse(disp["cuda_used"])
         self.assertEqual(len(disp["human_baselines"]), 9)
         for row in disp["human_baselines"]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import unittest
 from pathlib import Path
@@ -17,6 +18,7 @@ from amde.discovery.genome import (
     GENOME_SCHEMA_VERSION,
     Genome,
 )
+from amde.hardware.profile import HardwareProfile
 from amde.models.capabilities import (
     cpu_only_capability_scope,
     discover_backend_capabilities,
@@ -32,7 +34,7 @@ from amde.v6.backends import (
     step_reference_ast,
     step_torch_gpu,
 )
-from amde.v6.hardware import detect_hardware_capabilities
+from amde.v6.hardware import detect_hardware_capabilities, make_simulated_capabilities
 from amde.v6.ir import OptimizerState, make_baseline_programs
 from amde.v7.native import (
     NATIVE_AVAILABLE,
@@ -291,6 +293,64 @@ class V711NativeAndHardwareTests(unittest.TestCase):
         devices = rt.list_devices()
         if devices and all(d.device_type.lower() == "cpu" or "llvmpipe" in d.name.lower() for d in devices):
             self.assertNotIn("wgpu", decision.selected_backend.lower())
+
+    def test_section7_l0_l6_runtime_gpu_classification_lock(self) -> None:
+        """Lock Section 7 L0-L6 GPU classification across HardwareProfile, HardwareCapabilities, and ACR."""
+        hp = HardwareProfile.detect(force_refresh=True)
+        hc = detect_hardware_capabilities(force_refresh=True)
+        hc_gpu_sim = make_simulated_capabilities(
+            label="section7_cuda_sim",
+            gpu_available=True,
+            gpu_backend="cuda",
+            gpu_name="SimCUDA",
+            gpu_memory_mb=4096.0,
+        )
+
+        checks = (
+            ("HardwareProfile", hp.subsystem_gpu_levels(), bool(hp.cuda_available)),
+            ("HardwareCapabilities_live", hc.subsystem_gpu_levels(), bool(hc.gpu_available and hc.gpu_backend == "cuda")),
+            ("HardwareCapabilities_cuda_sim", hc_gpu_sim.subsystem_gpu_levels(), True),
+        )
+        for source_name, levels, expect_cuda in checks:
+            with self.subTest(source=source_name):
+                for key in ("v7_acr_wgpu", "amde2_torch_trainer", "v6_algir_torch_gpu", "core_automl_tabular"):
+                    self.assertIn(key, levels, msg=f"{source_name} missing {key}")
+
+                acr_entry = levels["v7_acr_wgpu"]
+                self.assertEqual(acr_entry.get("level"), "L3-capable", msg=f"{source_name} v7_acr_wgpu={acr_entry}")
+                self.assertFalse(acr_entry.get("cuda_used", False))
+
+                expected_torch_level = "L4-capable" if expect_cuda else "L0"
+                for torch_key in ("amde2_torch_trainer", "v6_algir_torch_gpu"):
+                    t_entry = levels[torch_key]
+                    self.assertNotEqual(t_entry.get("level"), "L2", msg=f"{source_name} {torch_key} still uses legacy L2")
+                    self.assertEqual(
+                        t_entry.get("level"),
+                        expected_torch_level,
+                        msg=f"{source_name} {torch_key}={t_entry}",
+                    )
+
+                core_entry = levels["core_automl_tabular"]
+                core_json = json.dumps(core_entry)
+                self.assertEqual(core_entry.get("level"), "L0", msg=f"{source_name} core_automl_tabular={core_entry}")
+                self.assertEqual(
+                    core_entry.get("opt_in_level"),
+                    "L5/L6" if expect_cuda else "L0",
+                    msg=f"{source_name} core_automl_tabular={core_entry}",
+                )
+                self.assertIn("L5", core_json, msg=f"{source_name} core_automl_tabular missing L5 opt-in: {core_entry}")
+                self.assertIn("L6", core_json, msg=f"{source_name} core_automl_tabular missing L6 opt-in: {core_entry}")
+                self.assertFalse(levels["hybrid_cpu_gpu_overlap"].get("section_7_scale_member", True))
+
+        rt = AMDEComputeRuntime()
+        acr_cls = rt.gpu_support_classification()
+        self.assertFalse(acr_cls["cuda_used"])
+        self.assertEqual(acr_cls.get("capable_level"), "L3-capable")
+        self.assertNotEqual(acr_cls["level"], "L4")
+        self.assertEqual(acr_cls["level"], "L3" if acr_cls.get("physical_gpu_adapters") else "L0")
+        if not acr_cls.get("physical_gpu_adapters"):
+            self.assertEqual(acr_cls["level"], "L0")
+            self.assertTrue(acr_cls.get("fallback_active"))
 
 
 if __name__ == "__main__":

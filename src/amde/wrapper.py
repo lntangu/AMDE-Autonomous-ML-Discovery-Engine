@@ -121,11 +121,22 @@ def _align_proba_columns(
 class _UniformProbabilityMetaLearner:
     """Pickle-safe uniform/weighted probability combiner for large-dataset ensembles."""
 
-    def __init__(self, classes: np.ndarray, weights: Optional[np.ndarray] = None):
+    def __init__(
+        self,
+        classes: np.ndarray,
+        weights: Optional[np.ndarray] = None,
+        n_features_in: Optional[int] = None,
+    ):
         self.classes_ = np.asarray(classes)
         self.weights = weights
+        if n_features_in is not None:
+            self.n_features_in_ = int(n_features_in)
+        elif weights is not None:
+            self.n_features_in_ = int(len(self.classes_) * len(weights))
 
     def predict_proba(self, meta_feats: np.ndarray) -> np.ndarray:
+        if not hasattr(self, "n_features_in_"):
+            self.n_features_in_ = int(meta_feats.shape[1])
         n_classes = len(self.classes_)
         n_models = max(1, meta_feats.shape[1] // max(1, n_classes))
         reshaped = meta_feats.reshape(len(meta_feats), n_models, n_classes)
@@ -1131,6 +1142,7 @@ def _build_and_fit_single_pipeline(
         fam in ("kernel_svc", "kernel_ridge", "mlp")
         or (fam == "tree_ensemble" and ens_t == "gradient_boosting")
     )
+    blocking_workload = blocking_family and (n_cells >= 50_000 or len(fit_X) >= 2000)
     n_classes_hint = len(expected_classes) if expected_classes is not None else 1
     heavy_multiclass_gbdt = n_classes_hint >= 10 and fam in ("xgboost", "catboost") and n_cells >= 100_000
     use_subprocess = bool(
@@ -1141,7 +1153,7 @@ def _build_and_fit_single_pipeline(
             (ultra_wide and float(timeout_seconds) >= 1.5)
             or (
                 float(timeout_seconds) > 2.5
-                and (n_cells >= 1_000_000 or blocking_family or heavy_multiclass_gbdt)
+                and (n_cells >= 1_000_000 or blocking_workload or heavy_multiclass_gbdt)
             )
         )
     )
@@ -1909,7 +1921,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                     if len(final_pipes) >= 2:
                         self.best_estimator_ = DynamicStackingEnsemble(
                             base_pipelines=final_pipes,
-                            meta_learner=_UniformProbabilityMetaLearner(encoded_classes),
+                            meta_learner=_UniformProbabilityMetaLearner(
+                                encoded_classes,
+                                n_features_in=len(final_pipes) * len(encoded_classes),
+                            ),
                             classes=encoded_classes,
                             dummy_columns=dummy_cols,
                         )
@@ -2067,7 +2082,11 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                                 # OOF-score-weighted probability blend across validated base models
                                 min_r_sc = min(refitted_scores)
                                 raw_w = np.array([max(0.05, (s - min_r_sc) + 0.05) ** 2 for s in refitted_scores], dtype=np.float32)
-                                w_meta = _UniformProbabilityMetaLearner(encoded_classes, weights=raw_w)
+                                w_meta = _UniformProbabilityMetaLearner(
+                                    encoded_classes,
+                                    weights=raw_w,
+                                    n_features_in=meta_X_sub.shape[1],
+                                )
                                 w_probs = w_meta.predict_proba(meta_X_sub)
                                 w_preds = np.argmax(w_probs, axis=1)
                                 w_score = _score_cls_predictions(fit_y, w_preds, self.metric)
@@ -2075,7 +2094,10 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                                     candidates_meta.append((w_score, w_meta, "oof_weighted_blend"))
 
                                 # Uniform probability blend across validated base models
-                                uni_meta = _UniformProbabilityMetaLearner(encoded_classes)
+                                uni_meta = _UniformProbabilityMetaLearner(
+                                    encoded_classes,
+                                    n_features_in=meta_X_sub.shape[1],
+                                )
                                 uni_probs = uni_meta.predict_proba(meta_X_sub)
                                 uni_preds = np.argmax(uni_probs, axis=1)
                                 uni_score = _score_cls_predictions(fit_y, uni_preds, self.metric)
@@ -2894,6 +2916,15 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
                     from sklearn.metrics import r2_score
                     from sklearn.model_selection import KFold
 
+                    robust_ref = max(fit_y_iqr, 1.0)
+                    inlier_mask = np.abs(fit_y - fit_y_median) <= 100.0 * robust_ref
+                    use_inlier_eval = bool(
+                        float(np.max(np.abs(fit_y - fit_y_median))) > 100.0 * robust_ref
+                        and int(np.sum(inlier_mask)) >= max(15, int(0.8 * len(fit_y)))
+                        and float(np.ptp(fit_y[inlier_mask])) > 0.0
+                    )
+                    eval_y = fit_y[inlier_mask] if use_inlier_eval else fit_y
+
                     max_cv_splits = 2 if remaining_for_stacking < 3.5 else (3 if remaining_for_stacking < 8.0 else 5)
                     n_folds = min(max_cv_splits, max(2, len(fit_X) // 10))
                     kf = KFold(n_splits=n_folds, shuffle=True, random_state=effective_seed)
@@ -2940,7 +2971,7 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
                                 break
                             oof_pred[va_i] = va_pred
                         if fold_ok and _is_valid_reg_pred(oof_pred):
-                            c_r2 = float(r2_score(fit_y, oof_pred))
+                            c_r2 = float(r2_score(eval_y, oof_pred[inlier_mask] if use_inlier_eval else oof_pred))
                             if math.isfinite(c_r2):
                                 oof_cols.append(oof_pred.reshape(-1, 1))
                                 oof_r2s.append(c_r2)
@@ -3016,28 +3047,37 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
                                     self._prefitted_incumbent_pipe = final_pipes[best_refit_pos]
                                     meta_X = np.hstack(kept_cols).astype(np.float64)
 
+                                meta_fit_X = meta_X[inlier_mask] if use_inlier_eval else meta_X
                                 meta_learner: Any = RidgeCV(alphas=(0.01, 0.1, 1.0, 10.0, 100.0))
-                                meta_learner.fit(meta_X, fit_y)
+                                meta_learner.fit(meta_fit_X, eval_y)
                                 coef_arr = np.asarray(getattr(meta_learner, "coef_", np.zeros(len(final_pipes))), dtype=np.float64).ravel()
                                 intercept_val = float(getattr(meta_learner, "intercept_", 0.0))
                                 max_abs_coef = float(np.max(np.abs(coef_arr))) if coef_arr.size else 0.0
                                 max_intercept_ok = max(100.0, 10.0 * fit_y_iqr, 2.0 * abs(fit_y_median))
                                 stack_pred = np.asarray(meta_learner.predict(meta_X), dtype=np.float64).ravel()
                                 stack_ok = _is_valid_reg_pred(stack_pred)
-                                stack_r2 = float(r2_score(fit_y, stack_pred)) if stack_ok else -float("inf")
+                                stack_r2 = (
+                                    float(r2_score(eval_y, stack_pred[inlier_mask] if use_inlier_eval else stack_pred))
+                                    if stack_ok
+                                    else -float("inf")
+                                )
                                 coef_ok = (max_abs_coef <= 2.5) and (abs(intercept_val) <= max_intercept_ok)
 
                                 if not (stack_ok and coef_ok and math.isfinite(stack_r2) and stack_r2 > best_refit_r2):
                                     # Try bounded non-negative Ridge without extreme extrapolation weights
                                     pos_meta = Ridge(alpha=10.0, positive=True, fit_intercept=False)
-                                    pos_meta.fit(meta_X, fit_y)
+                                    pos_meta.fit(meta_fit_X, eval_y)
                                     pos_coef = np.asarray(pos_meta.coef_, dtype=np.float64).ravel()
                                     pos_coef_sum = float(np.sum(pos_coef))
                                     if pos_coef_sum > 1e-6:
                                         pos_meta.coef_ = pos_coef / max(1.0, pos_coef_sum)
                                         pos_pred = np.asarray(pos_meta.predict(meta_X), dtype=np.float64).ravel()
                                         pos_ok = _is_valid_reg_pred(pos_pred)
-                                        pos_r2 = float(r2_score(fit_y, pos_pred)) if pos_ok else -float("inf")
+                                        pos_r2 = (
+                                            float(r2_score(eval_y, pos_pred[inlier_mask] if use_inlier_eval else pos_pred))
+                                            if pos_ok
+                                            else -float("inf")
+                                        )
                                         if pos_ok and math.isfinite(pos_r2) and pos_r2 > best_refit_r2:
                                             meta_learner = pos_meta
                                             stack_pred = pos_pred
