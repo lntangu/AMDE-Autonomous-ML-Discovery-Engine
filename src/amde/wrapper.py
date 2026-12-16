@@ -1718,6 +1718,8 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             search_reserve_ratio = 0.50 if self.n_classes_ >= 10 else 0.58
         elif self.use_stacking and total_budget_s < 10.0:
             search_reserve_ratio = 0.48
+        elif self.use_stacking:
+            search_reserve_ratio = 0.58
         else:
             search_reserve_ratio = 0.68
         effective_search_budget = min(search_timeout, max(0.25, rem_for_search_and_final * search_reserve_ratio))
@@ -1964,7 +1966,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                         (int(np.sum(fit_y == c)) for c in range(self.n_classes_) if np.any(fit_y == c)),
                         default=0,
                     )
-                    max_cv_splits = 2 if remaining_for_stacking < 3.5 else (3 if remaining_for_stacking < 8.0 else 5)
+                    max_cv_splits = 2 if remaining_for_stacking < 4.5 else (3 if remaining_for_stacking < 15.0 else 5)
                     if min_class_count >= 2:
                         n_splits = min(max_cv_splits, min_class_count)
                         cv: Any = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
@@ -1973,7 +1975,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                         n_splits = min(max_cv_splits, max(2, len(fit_X)))
                         cv = KFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
                     ordered_cands = list(diverse_cands)
-                    if remaining_for_stacking < 8.0:
+                    if remaining_for_stacking < 15.0:
                         _fast_rank = {"linear": 0, "lgbm": 1, "xgboost": 2, "catboost": 3, "tree_ensemble": 4, "mlp": 5, "kernel_svc": 6}
                         ordered_cands = sorted(ordered_cands, key=lambda c: _fast_rank.get(c.genome.get("model", {}).get("family", ""), 5))
 
@@ -2946,7 +2948,7 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
                     )
                     eval_y = fit_y[inlier_mask] if use_inlier_eval else fit_y
 
-                    max_cv_splits = 2 if remaining_for_stacking < 3.5 else (3 if remaining_for_stacking < 8.0 else 5)
+                    max_cv_splits = 2 if remaining_for_stacking < 4.5 else (3 if remaining_for_stacking < 15.0 else 5)
                     n_folds = min(max_cv_splits, max(2, len(fit_X) // 10))
                     kf = KFold(n_splits=n_folds, shuffle=True, random_state=effective_seed)
                     oof_reserve = min(1.5, max(0.45, remaining_for_stacking * 0.25))

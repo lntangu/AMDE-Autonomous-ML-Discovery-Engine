@@ -14,6 +14,11 @@ from typing import Any, Mapping, Optional, Sequence, Union
 import unicodedata
 import numpy as np
 import pandas as pd
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+preload_lightgbm_runtime()
+
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
 
 logger = logging.getLogger(__name__)

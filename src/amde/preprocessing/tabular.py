@@ -13,6 +13,11 @@ import os
 from typing import Any, Optional
 import numpy as np
 import pandas as pd
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+preload_lightgbm_runtime()
+
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import KFold, StratifiedKFold

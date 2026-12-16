@@ -244,13 +244,25 @@ class V711ParallelAndBudgetsTests(unittest.TestCase):
         )
         saved = {k: os.environ.get(k) for k in keys}
         try:
-            policy = configure_nested_parallelism(outer_workers=3, max_total_threads=6, apply_env=True)
+            with patch("amde.v7.runtime.os.cpu_count", return_value=8):
+                policy = configure_nested_parallelism(outer_workers=3, max_total_threads=6, apply_env=True)
             self.assertIsInstance(policy, ThreadBudgetPolicy)
+            self.assertEqual(policy.total_cap, 6)
             self.assertEqual(policy.outer_workers, 3)
             self.assertEqual(policy.inner_threads, 2)
             self.assertLessEqual(policy.outer_workers * policy.inner_threads, policy.total_cap)
             for env_key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "LOKY_MAX_CPU_COUNT"):
                 self.assertEqual(os.environ.get(env_key), "2")
+            self.assertEqual(os.environ.get("RAYON_NUM_THREADS"), "3")
+
+            with patch("amde.v7.runtime.os.cpu_count", return_value=4):
+                clamped = configure_nested_parallelism(outer_workers=3, max_total_threads=6, apply_env=True)
+            self.assertEqual(clamped.total_cap, 4)
+            self.assertEqual(clamped.outer_workers, 3)
+            self.assertEqual(clamped.inner_threads, 1)
+            self.assertLessEqual(clamped.outer_workers * clamped.inner_threads, clamped.total_cap)
+            for env_key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "LOKY_MAX_CPU_COUNT"):
+                self.assertEqual(os.environ.get(env_key), "1")
             self.assertEqual(os.environ.get("RAYON_NUM_THREADS"), "3")
         finally:
             for k, old in saved.items():
