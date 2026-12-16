@@ -1,0 +1,351 @@
+{
+  "schema_version": "amde-7.1.1-parallel-budget-evidence-v1",
+  "amde_version": "7.1.1",
+  "concurrent_search": {
+    "worker_pids": [
+      27004,
+      27005
+    ],
+    "thread_budget_policy": {
+      "outer_workers": 2,
+      "inner_threads": 3,
+      "total_cap": 6,
+      "env_applied": {
+        "OMP_NUM_THREADS": "3",
+        "OPENBLAS_NUM_THREADS": "3",
+        "MKL_NUM_THREADS": "3",
+        "VECLIB_MAXIMUM_THREADS": "3",
+        "NUMEXPR_NUM_THREADS": "3",
+        "LOKY_MAX_CPU_COUNT": "3",
+        "RAYON_NUM_THREADS": "2"
+      }
+    },
+    "evaluations": [
+      {
+        "request_id": "eval_0_783b6820",
+        "status": "completed",
+        "worker_pid": 27004,
+        "thread_id": 125090916970944,
+        "submit_ts": 1797409775.6317034,
+        "start_ts": 1797409778.363022,
+        "end_ts": 1797409780.7521293,
+        "preprocess_s": 0.00021,
+        "train_s": 0.071785,
+        "predict_s": 0.002105,
+        "eval_s": 0.008296,
+        "effective_n_jobs": 1
+      },
+      {
+        "request_id": "eval_1_58204040",
+        "status": "completed",
+        "worker_pid": 27005,
+        "thread_id": 126347855548864,
+        "submit_ts": 1797409775.6318595,
+        "start_ts": 1797409778.3491957,
+        "end_ts": 1797409781.0202174,
+        "preprocess_s": 0.000177,
+        "train_s": 0.380451,
+        "predict_s": 0.001787,
+        "eval_s": 0.029233,
+        "effective_n_jobs": 1
+      },
+      {
+        "request_id": "eval_2_15b2627b",
+        "status": "completed",
+        "worker_pid": 27004,
+        "thread_id": 125090916970944,
+        "submit_ts": 1797409781.021384,
+        "start_ts": 1797409781.0217652,
+        "end_ts": 1797409781.1540787,
+        "preprocess_s": 0.0001,
+        "train_s": 0.119594,
+        "predict_s": 0.003428,
+        "eval_s": 0.008647,
+        "effective_n_jobs": 1
+      },
+      {
+        "request_id": "eval_3_d704f3d3",
+        "status": "completed",
+        "worker_pid": 27005,
+        "thread_id": 126347855548864,
+        "submit_ts": 1797409781.0215437,
+        "start_ts": 1797409781.0218325,
+        "end_ts": 1797409781.055402,
+        "preprocess_s": 0.003533,
+        "train_s": 0.016764,
+        "predict_s": 0.002684,
+        "eval_s": 0.010026,
+        "effective_n_jobs": 1
+      },
+      {
+        "request_id": "eval_4_bba42820",
+        "status": "completed",
+        "worker_pid": 27004,
+        "thread_id": 125090916970944,
+        "submit_ts": 1797409781.1556895,
+        "start_ts": 1797409781.1559427,
+        "end_ts": 1797409781.411137,
+        "preprocess_s": 6.6e-05,
+        "train_s": 0.246483,
+        "predict_s": 0.001746,
+        "eval_s": 0.006429,
+        "effective_n_jobs": 1
+      },
+      {
+        "request_id": "eval_5_b336562c",
+        "status": "completed",
+        "worker_pid": 27005,
+        "thread_id": 126347855548864,
+        "submit_ts": 1797409781.1558218,
+        "start_ts": 1797409781.1561162,
+        "end_ts": 1797409781.1939805,
+        "preprocess_s": 0.004359,
+        "train_s": 0.014488,
+        "predict_s": 0.002946,
+        "eval_s": 0.015106,
+        "effective_n_jobs": 1
+      }
+    ]
+  },
+  "ultrawide_search": {
+    "elapsed_s": 6.365,
+    "evaluations_completed": 2,
+    "incumbent_score": 0.72789
+  },
+  "isolation_over_15s": {
+    "status": "completed",
+    "isolated": true,
+    "parent_pid": 26677,
+    "worker_pid": 27262
+  },
+  "memory_cap_enforcement": {
+    "status": "failed",
+    "error_message": "Worker memory budget exceeded (9.4 MB > 1.0 MB); terminated."
+  },
+  "hybrid_cpu_gpu_orchestration": {
+    "hybrid_run": {
+      "elapsed_s": 17.602,
+      "incumbent_score": 0.97632,
+      "polyglot_telemetry": {
+        "device_mode": "hybrid",
+        "execution_level": "L4",
+        "gpu_candidates_executed": 2,
+        "cpu_candidates_executed": 4,
+        "cpu_gpu_overlap_ms": 4999.049,
+        "cuda_probe": {
+          "cuda_available": true,
+          "gpu_name": "Quadro P2000",
+          "gpu_memory_total_mb": 4096.0,
+          "xgboost_gpu": true,
+          "catboost_gpu": true,
+          "xgboost_error": null,
+          "catboost_error": null
+        },
+        "acr_runtime": {
+          "rust_available": true,
+          "simd_isa": "avx2+fma",
+          "acr_backend": "rust_fused_rollout",
+          "gpu_compiled": true,
+          "wgpu_devices": [
+            {
+              "api": "Vulkan",
+              "device_type": "Cpu",
+              "driver": "llvmpipe",
+              "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+              "f64_shader_supported": true,
+              "index": 0,
+              "max_storage_buffer_mb": 128.0,
+              "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+              "vendor_id": 65541
+            }
+          ],
+          "cuda_used": false
+        },
+        "nvidia_smi": {
+          "gpu_name": "Quadro P2000",
+          "memory_total_mb": 4096.0,
+          "memory_used_mb": 100.0,
+          "utilization_gpu_pct": 0.0
+        },
+        "candidates": [
+          {
+            "request_id": "eval_0_06f74e66",
+            "status": "completed",
+            "model_family": "xgboost",
+            "execution_device": "cuda:0",
+            "gpu_backend_used": true,
+            "gpu_memory_mb": 155.0,
+            "worker_pid": 46718,
+            "start_ts": 1797411942.9425488,
+            "end_ts": 1797411947.0623758,
+            "train_s": 1.676088,
+            "fallback_reason": null
+          },
+          {
+            "request_id": "eval_1_12d507e7",
+            "status": "completed",
+            "model_family": "lgbm",
+            "execution_device": "cpu",
+            "gpu_backend_used": false,
+            "gpu_memory_mb": null,
+            "worker_pid": 46745,
+            "start_ts": 1797411942.9528973,
+            "end_ts": 1797411943.7213087,
+            "train_s": 0.737415,
+            "fallback_reason": null
+          },
+          {
+            "request_id": "eval_2_fabebb5a",
+            "status": "completed",
+            "model_family": "tree_ensemble",
+            "execution_device": "cpu",
+            "gpu_backend_used": false,
+            "gpu_memory_mb": null,
+            "worker_pid": 46758,
+            "start_ts": 1797411942.9431431,
+            "end_ts": 1797411944.317671,
+            "train_s": 1.352114,
+            "fallback_reason": null
+          },
+          {
+            "request_id": "eval_3_751f31ad",
+            "status": "completed",
+            "model_family": "catboost",
+            "execution_device": "cuda:0",
+            "gpu_backend_used": true,
+            "gpu_memory_mb": 155.0,
+            "worker_pid": 46718,
+            "start_ts": 1797411947.0641696,
+            "end_ts": 1797411950.698008,
+            "train_s": 3.539841,
+            "fallback_reason": null
+          },
+          {
+            "request_id": "eval_4_3897d71f",
+            "status": "completed",
+            "model_family": "tree_ensemble",
+            "execution_device": "cpu",
+            "gpu_backend_used": false,
+            "gpu_memory_mb": null,
+            "worker_pid": 46745,
+            "start_ts": 1797411947.0642679,
+            "end_ts": 1797411950.6887424,
+            "train_s": 3.58937,
+            "fallback_reason": null
+          },
+          {
+            "request_id": "eval_5_236be076",
+            "status": "completed",
+            "model_family": "kernel_svc",
+            "execution_device": "cpu",
+            "gpu_backend_used": false,
+            "gpu_memory_mb": null,
+            "worker_pid": 46758,
+            "start_ts": 1797411947.0642211,
+            "end_ts": 1797411947.5179508,
+            "train_s": 0.345955,
+            "fallback_reason": null
+          }
+        ]
+      }
+    },
+    "cpu_only_run": {
+      "device_mode": "cpu",
+      "execution_level": "L0",
+      "gpu_candidates_executed": 0,
+      "cpu_candidates_executed": 4,
+      "cpu_gpu_overlap_ms": 0.0,
+      "cuda_probe": {
+        "cuda_available": false,
+        "gpu_name": null,
+        "gpu_memory_total_mb": null,
+        "xgboost_gpu": false,
+        "catboost_gpu": false
+      },
+      "acr_runtime": {
+        "rust_available": true,
+        "simd_isa": "avx2+fma",
+        "acr_backend": "rust_fused_rollout",
+        "gpu_compiled": true,
+        "wgpu_devices": [
+          {
+            "api": "Vulkan",
+            "device_type": "Cpu",
+            "driver": "llvmpipe",
+            "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+            "f64_shader_supported": true,
+            "index": 0,
+            "max_storage_buffer_mb": 128.0,
+            "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+            "vendor_id": 65541
+          }
+        ],
+        "cuda_used": false
+      },
+      "nvidia_smi": null,
+      "candidates": [
+        {
+          "request_id": "eval_0_5ab55c68",
+          "status": "completed",
+          "model_family": "lgbm",
+          "execution_device": "cpu",
+          "gpu_backend_used": false,
+          "gpu_memory_mb": null,
+          "worker_pid": 46999,
+          "start_ts": 1797411954.799938,
+          "end_ts": 1797411954.955903,
+          "train_s": 0.145504,
+          "fallback_reason": null
+        },
+        {
+          "request_id": "eval_1_f6e4fca8",
+          "status": "completed",
+          "model_family": "xgboost",
+          "execution_device": "cpu",
+          "gpu_backend_used": false,
+          "gpu_memory_mb": null,
+          "worker_pid": 47000,
+          "start_ts": 1797411954.8677979,
+          "end_ts": 1797411955.3319287,
+          "train_s": 0.40538,
+          "fallback_reason": null
+        },
+        {
+          "request_id": "eval_2_b4b2ac0d",
+          "status": "completed",
+          "model_family": "lgbm",
+          "execution_device": "cpu",
+          "gpu_backend_used": false,
+          "gpu_memory_mb": null,
+          "worker_pid": 46999,
+          "start_ts": 1797411955.3369963,
+          "end_ts": 1797411955.4778273,
+          "train_s": 0.122963,
+          "fallback_reason": null
+        },
+        {
+          "request_id": "eval_3_fabf91b1",
+          "status": "completed",
+          "model_family": "xgboost",
+          "execution_device": "cpu",
+          "gpu_backend_used": false,
+          "gpu_memory_mb": null,
+          "worker_pid": 47000,
+          "start_ts": 1797411955.337017,
+          "end_ts": 1797411955.4005184,
+          "train_s": 0.046249,
+          "fallback_reason": null
+        }
+      ]
+    },
+    "simulated_no_gpu_hybrid_degradation": {
+      "execution_level": "L0",
+      "gpu_candidates_executed": 0,
+      "cpu_candidates_executed": 4,
+      "cuda_available": false,
+      "evaluations": 4
+    }
+  },
+  "candidate_commit_sha": "ec8511d5132a15242add9f53ab856ccd276101f5",
+  "section7_gpu_qualification_note": "Runtime polyglot_telemetry[\"execution_level\"]=\"L4\" reflects legacy hybrid overlap string compatibility; on the canonical Section 7 scale this corresponds to L5/L6 GPU integration, with Hybrid CPU+GPU overlap tracked separately."
+}
