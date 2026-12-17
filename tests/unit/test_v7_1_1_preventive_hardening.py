@@ -221,6 +221,28 @@ class PreventiveHardeningTests(unittest.TestCase):
             finally:
                 nr._PRELOAD_ATTEMPTED, nr._PRELOAD_FAILURE, nr._PRELOAD_ORDER_VERIFIED = saved
 
+    def test_classifier_predict_matches_predict_proba_when_underlying_predict_diverges(self) -> None:
+        """Multiclass SVC Platt predict_proba and OVO predict can disagree; wrapper must align them."""
+        from sklearn.datasets import load_digits
+        from sklearn.svm import SVC
+        from amde import AMDEClassifier
+        from amde.wrapper import _FittedAMDEPipeline
+
+        digits = load_digits()
+        X, y = digits.data[:300].astype(np.float32), digits.target[:300]
+        svc = SVC(C=1.0, kernel="rbf", probability=True, random_state=42).fit(X, y)
+        pipe = _FittedAMDEPipeline(
+            genome={"model": {"family": "kernel_svc"}},
+            estimator=svc,
+            classes=svc.classes_,
+        )
+        np.testing.assert_array_equal(pipe.predict(X), pipe.classes_[np.argmax(pipe.predict_proba(X), axis=1)])
+
+        # Also wrap inside AMDEClassifier and assert exact predict/predict_proba consistency
+        clf = AMDEClassifier(time_budget=2, max_evaluations=1, seed=42, use_stacking=False, verbose=0).fit(X, y)
+        clf.best_estimator_ = pipe
+        np.testing.assert_array_equal(clf.predict(X), clf.classes_[np.argmax(clf.predict_proba(X), axis=1)])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -238,12 +238,11 @@ class _FittedAMDEPipeline:
         return np.ascontiguousarray(Xt, dtype=np.float32)
 
     def predict(self, X: np.ndarray) -> np.ndarray:
+        if self.classes_ is not None:
+            proba = self.predict_proba(X)
+            return np.asarray(self.classes_[np.argmax(proba, axis=1)])
         Xt = self.transform_X(X)
-        preds = np.asarray(self.estimator.predict(Xt)).ravel()
-        label_map = getattr(self, "label_map", None)
-        if label_map is not None:
-            return label_map[preds.astype(np.int64)]
-        return preds
+        return np.asarray(self.estimator.predict(Xt)).ravel()
 
     def _raw_predict_proba(self, Xt: np.ndarray) -> tuple[np.ndarray, Optional[np.ndarray]]:
         est_classes = getattr(self.estimator, "classes_", None)
@@ -1966,7 +1965,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                         (int(np.sum(fit_y == c)) for c in range(self.n_classes_) if np.any(fit_y == c)),
                         default=0,
                     )
-                    max_cv_splits = 2 if remaining_for_stacking < 4.5 else (3 if remaining_for_stacking < 15.0 else 5)
+                    max_cv_splits = 2 if remaining_for_stacking < 8.0 else (3 if remaining_for_stacking < 18.0 else 5)
                     if min_class_count >= 2:
                         n_splits = min(max_cv_splits, min_class_count)
                         cv: Any = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
@@ -1975,29 +1974,31 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                         n_splits = min(max_cv_splits, max(2, len(fit_X)))
                         cv = KFold(n_splits=n_splits, shuffle=True, random_state=effective_seed)
                     ordered_cands = list(diverse_cands)
-                    if remaining_for_stacking < 15.0:
+                    if remaining_for_stacking < 18.0:
                         _fast_rank = {"linear": 0, "lgbm": 1, "xgboost": 2, "catboost": 3, "tree_ensemble": 4, "mlp": 5, "kernel_svc": 6}
                         ordered_cands = sorted(ordered_cands, key=lambda c: _fast_rank.get(c.genome.get("model", {}).get("family", ""), 5))
 
+                    oof_reserve = min(2.2, max(0.75, remaining_for_stacking * 0.25))
+                    oof_deadline = stacking_deadline - oof_reserve
                     oof_blocks: list[np.ndarray] = []
                     oof_scores: list[float] = []
                     oof_unique_counts: list[int] = []
                     valid_cands: list[Candidate] = []
 
                     for cand in ordered_cands:
-                        rem_before_cand = stacking_deadline - time.monotonic()
-                        if rem_before_cand < 0.6:
+                        rem_before_cand = oof_deadline - time.monotonic()
+                        if rem_before_cand < 0.45 or (len(valid_cands) >= 2 and rem_before_cand < 0.9):
                             break
                         cand_fam_s = cand.genome.get("model", {}).get("family", "")
-                        if len(valid_cands) >= 2 and cand_fam_s in ("mlp", "kernel_svc") and rem_before_cand < 3.0:
+                        if len(valid_cands) >= 2 and cand_fam_s in ("mlp", "kernel_svc") and rem_before_cand < 2.5:
                             break
-                        if cand_fam_s == "catboost" and len(ordered_cands) > len(valid_cands) + 1 and rem_before_cand < 1.2:
+                        if cand_fam_s == "catboost" and len(ordered_cands) > len(valid_cands) + 1 and rem_before_cand < 1.0:
                             continue
                         cand_oof = np.zeros((len(fit_X), self.n_classes_), dtype=np.float32)
                         cand_success = True
                         for train_idx_f, val_idx_f in cv.split(fit_X, fit_y):
-                            rem_fold = stacking_deadline - time.monotonic() - 0.25
-                            if rem_fold < 0.35:
+                            rem_fold = oof_deadline - time.monotonic() - 0.15
+                            if rem_fold < 0.30:
                                 cand_success = False
                                 break
                             X_f_tr, y_f_tr = fit_X[train_idx_f], fit_y[train_idx_f]
@@ -2063,6 +2064,7 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
                                     pipe_builder,
                                     dummy_cols,
                                     timeout_seconds=max(0.4, rem_refit * 0.8),
+                                    n_jobs_override=1 if len(fit_X) < 3000 else None,
                                     errors_out=fit_build_errors,
                                     expected_classes=encoded_classes,
                                 )
@@ -2343,15 +2345,9 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
             return check_array(X_arr, accept_sparse=False, force_all_finite=False)
 
     def predict(self, X: Any) -> np.ndarray:
-        """Predicts class labels for samples in X."""
-        check_is_fitted(self, attributes=["is_fitted_", "best_estimator_"])
-        X_val = _validate_predict_X(self, X)
-        X_arr, _ = self._prepare_data(X_val, is_train=False)
-        X_arr = self._check_array_safe(X_arr)
-        preds = np.asarray(self.best_estimator_.predict(X_arr)).ravel()
-        if hasattr(self, "_label_encoder_") and self._label_encoder_ is not None:
-            return self.classes_[preds.astype(np.int64)]
-        return preds
+        """Predicts class labels strictly consistent with predict_proba()."""
+        proba = self.predict_proba(X)
+        return np.asarray(self.classes_[np.argmax(proba, axis=1)])
 
     def predict_proba(self, X: Any) -> np.ndarray:
         """Predicts class probabilities for samples in X."""
