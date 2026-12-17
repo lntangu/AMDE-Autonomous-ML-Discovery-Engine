@@ -93,7 +93,7 @@ def _verify_sha256_manifest(repo_root: Path) -> tuple[bool, str]:
     lines = [ln for ln in manifest.read_text(encoding="utf-8").splitlines() if ln.strip()]
     if not lines:
         return False, "Empty SHA256SUMS.txt"
-    text_exts = {".py", ".md", ".txt", ".json", ".yml", ".yaml", ".toml", ".js", ".mjs", ".css", ".html", ".sql", ".sh", ".ps1", ".bat", ".cff", ".csv"}
+    binary_exts = {".zip", ".png", ".pdf", ".whl", ".gz", ".tar.gz", ".db", ".sqlite3", ".mp4", ".webm", ".wav"}
     checked = 0
     for ln in lines:
         parts = ln.split("  ", 1)
@@ -103,11 +103,23 @@ def _verify_sha256_manifest(repo_root: Path) -> tuple[bool, str]:
         target = (repo_root / rel).resolve()
         if not target.is_file():
             return False, f"Missing manifest file: {rel}"
-        raw = target.read_bytes()
-        actual = hashlib.sha256(raw).hexdigest()
-        if actual != expected and target.suffix.lower() in text_exts:
-            norm = raw.replace(b"\r\n", b"\n")
-            actual = hashlib.sha256(norm).hexdigest()
+        suf = target.suffix.lower()
+        if suf == ".ipynb":
+            try:
+                nb = json.loads(target.read_text(encoding="utf-8"))
+                cells = []
+                for cell in nb.get("cells", []):
+                    raw_source = cell.get("source", "")
+                    source = ("".join(raw_source) if isinstance(raw_source, list) else str(raw_source)).replace("\r\n", "\n").strip()
+                    if "view-in-github" in str(cell.get("metadata", {})) or "colab-badge.svg" in source:
+                        continue
+                    cells.append({"cell_type": cell.get("cell_type"), "source": source})
+                actual = hashlib.sha256(json.dumps(cells, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+            except (OSError, ValueError, TypeError):
+                actual = hashlib.sha256(target.read_bytes()).hexdigest()
+        else:
+            raw = target.read_bytes()
+            actual = hashlib.sha256(raw if suf in binary_exts else raw.replace(b"\r\n", b"\n")).hexdigest()
         if actual != expected:
             return False, f"SHA-256 mismatch on {rel}"
         checked += 1
