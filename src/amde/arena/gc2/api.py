@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import hmac
 import io
 import json
 import re
 import threading
 import time
 from collections import defaultdict, deque
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
-from typing import Any, AsyncIterator, Sequence
+from typing import Any
 
 try:
     from fastapi import FastAPI, HTTPException, Query, Request
@@ -25,7 +27,6 @@ except ImportError as exc:
 from ..artifacts.hashing import safe_json_dumps, sanitize_rfc8259
 from .protocol import GC2_PROTOCOL_VERSION
 from .store import ObservatoryStore, scrub_secrets
-
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 
@@ -87,8 +88,17 @@ def create_observatory_app(
     rate_limit_per_min: int = 600,
     max_sse_connections: int = 32,
     cors_origins: Sequence[str] = (),
+    control_token: str | None = None,
 ) -> FastAPI:
     """Create a strictly read-only FastAPI app exposing Observatory JSON + SSE endpoints."""
+    from .cluster import (
+        BudgetExhaustedError,
+        ClusterTaskRegistry,
+        DuplicateSubmissionError,
+        WorkerAuthorizationError,
+    )
+
+    cluster_registry = ClusterTaskRegistry(store)
     resolved_root = (repo_root or Path(__file__).resolve().parents[4]).resolve()
     allowed_origins = frozenset(str(o).strip().rstrip("/") for o in cors_origins if str(o).strip())
     rate_lock = threading.Lock()
@@ -105,11 +115,25 @@ def create_observatory_app(
 
     @app.middleware("http")
     async def enforce_readonly_and_csp(request: Request, call_next: Any) -> Any:
-        if request.method not in ("GET", "HEAD", "OPTIONS"):
+        is_control_post = (
+            control_token is not None
+            and len(control_token) > 0
+            and request.method == "POST"
+            and request.url.path.startswith("/api/v2/control/")
+        )
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not is_control_post:
             resp = _strict_json_response({"error": "Observatory API is strictly read-only."}, status_code=405)
             for hk, hv in _SECURITY_HEADERS.items():
                 resp.headers[hk] = hv
             return resp
+        if is_control_post:
+            auth_hdr = request.headers.get("authorization") or ""
+            expected_hdr = f"Bearer {control_token}"
+            if not auth_hdr.startswith("Bearer ") or not hmac.compare_digest(auth_hdr, expected_hdr):
+                resp = _strict_json_response({"error": "Unauthorized control plane request."}, status_code=401)
+                for hk, hv in _SECURITY_HEADERS.items():
+                    resp.headers[hk] = hv
+                return resp
         if rate_limit_per_min > 0 and request.url.path.startswith("/api/"):
             client_ip = (request.client.host if request.client else None) or "unknown"
             now = time.monotonic()
@@ -427,7 +451,7 @@ def create_observatory_app(
                                 "immutable": True,
                             }
                         )
-                    except Exception:
+                    except (OSError, ValueError):
                         runs_meta.append({"archive_id": d.name, "immutable": True})
         return _strict_json_response(
             {
@@ -475,6 +499,63 @@ def create_observatory_app(
             },
             cache_seconds=15,
         )
+
+    @app.get("/api/v2/cluster/status")
+    def get_cluster_status(campaign_id: str | None = Query(default=None)) -> JSONResponse:
+        clean_cid = _validate_id(campaign_id, "campaign_id") if campaign_id else None
+        return _strict_json_response(
+            cluster_registry.get_cluster_status(campaign_id=clean_cid, include_demo=include_demo),
+            cache_seconds=5,
+        )
+
+    if control_token:
+        @app.post("/api/v2/control/workers/register")
+        async def post_register_worker(request: Request) -> JSONResponse:
+            body = await request.json()
+            try:
+                res = cluster_registry.register_worker(**body)
+            except WorkerAuthorizationError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=403)
+            except (TypeError, ValueError) as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=400)
+            return _strict_json_response(res)
+
+        @app.post("/api/v2/control/tasks/lease")
+        async def post_lease_task(request: Request) -> JSONResponse:
+            body = await request.json()
+            try:
+                task = cluster_registry.lease_next_task(**body)
+            except WorkerAuthorizationError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=403)
+            except (TypeError, ValueError) as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=400)
+            return _strict_json_response({"task": task})
+
+        @app.post("/api/v2/control/workers/heartbeat")
+        async def post_heartbeat_worker(request: Request) -> JSONResponse:
+            body = await request.json()
+            try:
+                res = cluster_registry.heartbeat_worker(**body)
+            except WorkerAuthorizationError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=403)
+            except (TypeError, ValueError) as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=400)
+            return _strict_json_response(res)
+
+        @app.post("/api/v2/control/tasks/result")
+        async def post_submit_result(request: Request) -> JSONResponse:
+            body = await request.json()
+            try:
+                res = cluster_registry.submit_task_result(**body)
+            except DuplicateSubmissionError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=409)
+            except BudgetExhaustedError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=409)
+            except WorkerAuthorizationError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=403)
+            except (TypeError, ValueError) as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=400)
+            return _strict_json_response(res)
 
     if static_dir is not None and static_dir.is_dir():
         app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="observatory-static")

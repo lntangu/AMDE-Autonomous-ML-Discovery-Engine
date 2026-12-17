@@ -1,0 +1,85 @@
+name: GC2 Federated Compute Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      campaign_id:
+        description: "Campaign ID to execute tasks for"
+        required: true
+        type: string
+      control_plane_url:
+        description: "HTTPS Control Plane URL (e.g. Cloudflare Worker)"
+        required: true
+        type: string
+      officiality:
+        description: "DEMO_NON_OFFICIAL or OFFICIAL_SANDBOXED"
+        required: true
+        default: "DEMO_NON_OFFICIAL"
+        type: string
+      shard_id:
+        description: "Optional deterministic shard ID (0-3)"
+        required: false
+        default: "0"
+        type: string
+      max_tasks:
+        description: "Maximum tasks to pull in this worker invocation"
+        required: false
+        default: "4"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  federated-worker:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout candidate commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install GC2 runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[observatory]" httpx
+
+      - name: Fail-closed gVisor gate when OFFICIAL_SANDBOXED requested
+        if: inputs.officiality == 'OFFICIAL_SANDBOXED'
+        run: |
+          if ! command -v runsc >/dev/null 2>&1; then
+            echo "ERROR: OFFICIAL_SANDBOXED requires runsc gVisor runtime on worker." >&2
+            exit 1
+          fi
+          docker info --format '{{json .Runtimes}}' | grep -q runsc
+
+      - name: Execute federated leased tasks against control plane
+        env:
+          GC2_CONTROL_TOKEN: ${{ secrets.GC2_CONTROL_TOKEN }}
+        run: |
+          if [ -z "${GC2_CONTROL_TOKEN:-}" ]; then
+            echo "ERROR: GC2_CONTROL_TOKEN secret is required for authenticated worker writes." >&2
+            exit 1
+          fi
+          RUNTIME_QUAL="RUNC_TIER1_ONLY"
+          AUTH_MODE="NON_OFFICIAL_ONLY"
+          if [ "${{ inputs.officiality }}" = "OFFICIAL_SANDBOXED" ]; then
+            RUNTIME_QUAL="QUALIFIED_GVISOR_SANDBOXED"
+            AUTH_MODE="OFFICIAL_AUTHORIZED"
+          fi
+          python -m amde.arena.gc2.cli cluster-worker \
+            --worker-id "gha-${{ github.run_id }}-s${{ inputs.shard_id }}" \
+            --provider "github_actions" \
+            --control-plane-url "${{ inputs.control_plane_url }}" \
+            --campaign-id "${{ inputs.campaign_id }}" \
+            --officiality "${{ inputs.officiality }}" \
+            --shard-id "${{ inputs.shard_id }}" \
+            --max-tasks "${{ inputs.max_tasks }}" \
+            --runtime-qualification "$RUNTIME_QUAL" \
+            --official-auth "$AUTH_MODE" \
+            --vcpu-count 4 \
+            --available-ram-gb 14.0

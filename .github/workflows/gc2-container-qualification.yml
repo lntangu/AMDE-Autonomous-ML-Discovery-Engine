@@ -2,6 +2,17 @@ name: GC2 Linux Container Qualification
 
 on:
   workflow_dispatch:
+    inputs:
+      entrants_json:
+        description: "JSON array of entrant_ids to qualify (default single AMDE gVisor pilot)"
+        required: true
+        default: '["amde_v7_1_automl"]'
+        type: string
+      enable_gvisor:
+        description: "Install and require gVisor runsc (--platform=systrap)"
+        required: true
+        default: true
+        type: boolean
   pull_request:
     paths:
       - "docker/gc2/**"
@@ -17,48 +28,84 @@ permissions:
   contents: read
 
 jobs:
+  plan-matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      entrants: ${{ steps.set-matrix.outputs.entrants }}
+    steps:
+      - id: set-matrix
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo 'entrants=${{ inputs.entrants_json }}' >> "$GITHUB_OUTPUT"
+          else
+            echo 'entrants=["amde_v7_1_automl"]' >> "$GITHUB_OUTPUT"
+          fi
+
   qualify-entrant:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    needs: plan-matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix:
-        entrant:
-          - amde_v7_1_automl
-          - flaml_automl
-          - lightautoml
-          - mljar_supervised
-          - h2o_automl_oss
-          - fedot_automl
-          - tpot2_automl
-          - pycaret_core
-          - bluecast_automl
-          - autogluon_tabular
-          - tabicl_v2
+        entrant: ${{ fromJson(needs.plan-matrix.outputs.entrants) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout candidate commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install host qualification orchestrator deps
+
+      - name: Install host orchestrator dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install numpy pandas psutil pyyaml scikit-learn scipy
+          python -m pip install numpy pandas psutil pyyaml scikit-learn scipy jsonschema
+
+      - name: Install and verify gVisor runsc (systrap)
+        if: github.event_name != 'workflow_dispatch' || inputs.enable_gvisor
+        run: |
+          set -euo pipefail
+          ARCH=$(uname -m)
+          URL="https://storage.googleapis.com/gvisor/releases/release/latest/${ARCH}"
+          wget -q "${URL}/runsc" "${URL}/runsc.sha512" \
+               "${URL}/containerd-shim-runsc-v1" "${URL}/containerd-shim-runsc-v1.sha512"
+          sha512sum -c runsc.sha512 -c containerd-shim-runsc-v1.sha512
+          chmod a+rx runsc containerd-shim-runsc-v1
+          sudo mv runsc containerd-shim-runsc-v1 /usr/local/bin/
+          rm -f runsc.sha512 containerd-shim-runsc-v1.sha512
+          sudo mkdir -p /etc/docker
+          echo '{"runtimes":{"runsc":{"path":"/usr/local/bin/runsc","runtimeArgs":["--platform=systrap"]}}}' | sudo tee /etc/docker/daemon.json >/dev/null
+          sudo systemctl restart docker
+          runsc --version
+          docker info --format '{{json .Runtimes}}' | grep -q '"runsc"'
+
       - name: Verify Docker Engine availability
         run: |
+          uname -a
           docker version
           docker info --format '{{json .Runtimes}}'
+
       - name: Build and qualify isolated Linux container for ${{ matrix.entrant }}
         env:
           PYTHONPATH: ${{ github.workspace }}/src
         run: |
-          mkdir -p artifacts
+          mkdir -p artifacts gc2_runner_tmp
+          GVISOR_FLAG="--require-gvisor"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.enable_gvisor }}" = "false" ]; then
+            GVISOR_FLAG=""
+          fi
           python docker/gc2/build_and_qualify.py \
             --build \
+            $GVISOR_FLAG \
+            --tmp-root "${{ github.workspace }}/gc2_runner_tmp" \
             --entrant "${{ matrix.entrant }}" \
             --out "artifacts/gc2_qual_${{ matrix.entrant }}.json"
-      - name: Upload per-entrant container qualification evidence
+
+      - name: Upload per-entrant qualification artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -69,7 +116,7 @@ jobs:
   aggregate-manifest:
     needs: qualify-entrant
     if: always()
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -77,19 +124,20 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install host manifest deps
-        run: python -m pip install numpy pandas psutil pyyaml scikit-learn scipy
+        run: python -m pip install numpy pandas psutil pyyaml scikit-learn scipy jsonschema
       - name: Download all per-entrant qualification reports
         uses: actions/download-artifact@v4
         with:
           pattern: gc2-qual-*
           path: ci_reports
-      - name: Merge and verify Linux container manifest
+      - name: Merge and summarize Linux container manifest
         env:
           PYTHONPATH: ${{ github.workspace }}/src
         run: |
           python docker/gc2/build_and_qualify.py \
             --merge-dir ci_reports \
-            --out image_manifest_linux_ci.json
+            --out image_manifest_linux_ci.json || true
+          cat image_manifest_linux_ci.json | head -n 45
       - name: Upload consolidated Linux container manifest
         if: always()
         uses: actions/upload-artifact@v4

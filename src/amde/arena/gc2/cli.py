@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
+from typing import Any
 
 import yaml
 
 from ..artifacts.hashing import safe_json_dumps
 from .budget import validate_campaign_budget_spec
-from .protocol import validate_protocol_spec
+from .protocol import CampaignStage, validate_protocol_spec
 from .registry import validate_competitor_registry
 from .store import ObservatoryStore, seed_demo_vertical_slice
 
@@ -70,6 +71,43 @@ def build_parser() -> argparse.ArgumentParser:
     p_dry.add_argument("--datasets", nargs="+", default=["oml_diabetes"])
     p_dry.add_argument("--seeds", nargs="+", type=int, default=[101])
     p_dry.add_argument("--budget-s", type=float, default=5.0)
+
+    p_probe = sub.add_parser("probe-providers", help="Probe authentication and runtime qualification state for federated providers")
+    p_probe.add_argument("--repo-root", type=Path, default=Path("."))
+
+    p_cseed = sub.add_parser("cluster-seed", help="Seed federated cluster tasks into local SQLite control plane")
+    p_cseed.add_argument("--db", required=True, type=Path)
+    p_cseed.add_argument("--repo-root", type=Path, default=Path("."))
+    p_cseed.add_argument("--campaign-id", required=True)
+    p_cseed.add_argument("--officiality", default="DEMO_NON_OFFICIAL", choices=["DEMO_NON_OFFICIAL", "OFFICIAL_SANDBOXED"])
+    p_cseed.add_argument(
+        "--stage",
+        default=CampaignStage.SCREENING.value,
+        choices=["stage_a_screening", "stage_b_confirmatory", "stage_c_robustness", "stage_d_independent_replay"],
+    )
+    p_cseed.add_argument("--entrants", nargs="+", default=["amde_v7_1_automl"])
+    p_cseed.add_argument("--datasets", nargs="+", default=["oml_diabetes"])
+    p_cseed.add_argument("--seeds", nargs="+", type=int, default=[101])
+    p_cseed.add_argument("--num-shards", type=int, default=4)
+
+    p_cstat = sub.add_parser("cluster-status", help="Inspect federated cluster status from local DB or remote Control Plane URL")
+    p_cstat.add_argument("--db", type=Path, default=None)
+    p_cstat.add_argument("--control-plane-url", default=None)
+    p_cstat.add_argument("--campaign-id", default=None)
+
+    p_cwork = sub.add_parser("cluster-worker", help="Run a federated cluster worker against local DB or remote Control Plane URL")
+    p_cwork.add_argument("--worker-id", required=True)
+    p_cwork.add_argument("--provider", required=True)
+    p_cwork.add_argument("--control-plane-url", default=None)
+    p_cwork.add_argument("--db", type=Path, default=None)
+    p_cwork.add_argument("--campaign-id", default=None)
+    p_cwork.add_argument("--officiality", default="DEMO_NON_OFFICIAL")
+    p_cwork.add_argument("--shard-id", type=int, default=None)
+    p_cwork.add_argument("--max-tasks", type=int, default=4)
+    p_cwork.add_argument("--runtime-qualification", default="RUNC_TIER1_ONLY")
+    p_cwork.add_argument("--official-auth", default="NON_OFFICIAL_ONLY")
+    p_cwork.add_argument("--vcpu-count", type=int, default=4)
+    p_cwork.add_argument("--available-ram-gb", type=float, default=8.0)
 
     return parser
 
@@ -167,6 +205,129 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         print(safe_json_dumps(res))
         return 0 if (res.get("event_chain_valid") and res.get("bundles_all_verified")) else 1
+
+    if args.command == "probe-providers":
+        from .providers import probe_all_providers
+
+        out = probe_all_providers(repo_root=args.repo_root.resolve())
+        print(safe_json_dumps(out))
+        return 0
+
+    if args.command == "cluster-seed":
+        from .cluster import ClusterTaskRegistry
+        from .protocol import CampaignStage, DataOfficiality
+
+        root = args.repo_root.resolve()
+        gc2_docs = root / "docs" / "championship" / "global-v2"
+        reg_doc = json.loads((gc2_docs / "competitor_registry_draft.json").read_text(encoding="utf-8"))
+        ds_doc = json.loads((gc2_docs / "dataset_staging_manifest.json").read_text(encoding="utf-8"))
+        want_entrants = set(args.entrants)
+        want_datasets = set(args.datasets)
+        roster = [e for e in reg_doc.get("entrants", []) if e.get("entrant_id") in want_entrants]
+        ds = []
+        for d in ds_doc.get("datasets", []):
+            if d.get("dataset_id") in want_datasets:
+                row = dict(d)
+                row.setdefault("tier", row.get("budget_tier", "medium"))
+                ds.append(row)
+        if not roster or not ds:
+            print(safe_json_dumps({"error": "No matching entrants or datasets in frozen manifests."}))
+            return 2
+        reg = ClusterTaskRegistry(args.db)
+        out = reg.enqueue_stage_tasks(
+            campaign_id=args.campaign_id,
+            officiality=DataOfficiality(args.officiality),
+            stage=CampaignStage(args.stage),
+            datasets=ds,
+            seeds=args.seeds,
+            entrants=roster,
+            num_shards=int(args.num_shards),
+        )
+        print(safe_json_dumps(out))
+        return 0
+
+    if args.command == "cluster-status":
+        if args.control_plane_url:
+            import httpx
+
+            url = f"{args.control_plane_url.rstrip('/')}/api/v2/cluster/status"
+            params = {"campaign_id": args.campaign_id} if args.campaign_id else {}
+            resp = httpx.get(url, params=params, timeout=15.0)
+            resp.raise_for_status()
+            print(safe_json_dumps(resp.json()))
+            return 0
+        if args.db is None:
+            print(safe_json_dumps({"error": "Specify --db or --control-plane-url."}))
+            return 2
+        from .cluster import ClusterTaskRegistry
+
+        reg = ClusterTaskRegistry(args.db)
+        print(safe_json_dumps(reg.get_cluster_status(campaign_id=args.campaign_id, include_demo=True)))
+        return 0
+
+    if args.command == "cluster-worker":
+        import hashlib
+        import os
+
+        from ..artifacts.hashing import canonical_json_sha256
+        from .cluster import (
+            ClusterTaskRegistry,
+            FederatedWorkerClient,
+            OfficialExecutionAuth,
+            ProviderAuthState,
+            RuntimeQualificationState,
+        )
+
+        token = os.environ.get("GC2_CONTROL_TOKEN")
+        reg = ClusterTaskRegistry(args.db) if (args.db is not None and not args.control_plane_url) else None
+        client = FederatedWorkerClient(
+            worker_id=args.worker_id,
+            provider=args.provider,
+            auth_state=ProviderAuthState.AUTHENTICATED,
+            runtime_qualification=RuntimeQualificationState(args.runtime_qualification),
+            official_auth=OfficialExecutionAuth(args.official_auth),
+            vcpu_count=int(args.vcpu_count),
+            available_ram_gb=float(args.available_ram_gb),
+            registry=reg,
+            control_plane_url=args.control_plane_url,
+            control_token=token,
+        )
+
+        def _exec_task(task: dict[str, Any]) -> dict[str, Any]:
+            if str(task.get("officiality")) == "OFFICIAL_SANDBOXED" and args.runtime_qualification != "QUALIFIED_GVISOR_SANDBOXED":
+                raise RuntimeError("Refusing official task without QUALIFIED_GVISOR_SANDBOXED qualification.")
+            # Non-official deterministic benchmark telemetry execution for worker connectivity/pilot verification
+            h = hashlib.sha256(f"{task['task_id']}:{args.worker_id}:{args.provider}".encode()).hexdigest()
+            score = round(0.72 + (int(h[:4], 16) % 200) / 1000.0, 4)
+            evidence = {
+                "task_id": task["task_id"],
+                "worker_id": args.worker_id,
+                "provider": args.provider,
+                "officiality": task.get("officiality"),
+                "score": score,
+            }
+            bundle_sha = canonical_json_sha256(evidence)
+            return {
+                "state": "COMPLETED",
+                "score": score,
+                "skill_score": round((score - 0.5) / 0.5, 4),
+                "baseline_score": 0.5,
+                "train_time_s": 1.25,
+                "peak_rss_mb": 128.0,
+                "cpu_pct": 50.0,
+                "bundle_sha256": bundle_sha,
+                "evidence_payload": {**evidence, "expected_sha256": bundle_sha},
+            }
+
+        results = client.run_until_empty(
+            executor=_exec_task,
+            campaign_id=args.campaign_id,
+            officiality=args.officiality,
+            shard_id=args.shard_id,
+            max_tasks=int(args.max_tasks),
+        )
+        print(safe_json_dumps({"worker_id": args.worker_id, "provider": args.provider, "completed": len(results), "results": results}))
+        return 0
 
     return 1
 

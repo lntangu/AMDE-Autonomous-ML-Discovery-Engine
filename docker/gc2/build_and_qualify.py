@@ -18,8 +18,8 @@ _REPO_SRC = Path(__file__).resolve().parents[2] / "src"
 if str(_REPO_SRC) not in sys.path:
     sys.path.insert(0, str(_REPO_SRC))
 
-from amde.arena.gc2.protocol import build_hardened_docker_resource_flags  # noqa: E402
-from amde.arena.gc2.runner import _stage_container_inputs, stage_minimal_runtime_payload  # noqa: E402
+from amde.arena.gc2.protocol import build_hardened_docker_resource_flags
+from amde.arena.gc2.runner import _stage_container_inputs, stage_minimal_runtime_payload
 
 ENTRANTS: list[dict[str, Any]] = [
     {
@@ -136,17 +136,30 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _probe_runsc_version() -> str | None:
+    if shutil.which("runsc") is None:
+        return None
+    try:
+        proc = subprocess.run(["runsc", "--version"], check=False, capture_output=True, text=True, timeout=8)
+        if proc.returncode == 0:
+            return (proc.stdout or proc.stderr or "").strip().splitlines()[0]
+    except (subprocess.SubprocessError, OSError):
+        return None
+    return None
+
+
 def _probe_docker() -> tuple[bool, str, bool]:
     if shutil.which("docker") is None:
         return False, "docker CLI binary not found on PATH", False
     try:
         proc = subprocess.run(
             ["docker", "info", "--format", "{{json .Runtimes}}"],
+            check=False,
             capture_output=True,
             text=True,
             timeout=10,
         )
-    except Exception as exc:
+    except (subprocess.SubprocessError, OSError) as exc:
         return False, f"docker info probe failed: {type(exc).__name__}: {exc}", False
 
     if proc.returncode != 0:
@@ -223,6 +236,61 @@ Path("/output/isolation_probe.json").write_text(
 print("ISOLATION_PROBE_OK")
 """.strip()
 
+_RESOURCE_PROBE_PY = """
+import json, os, subprocess, time
+from pathlib import Path
+
+threads_ok = all(
+    os.environ.get(k) == "4"
+    for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS")
+)
+
+noexec_sh = Path("/tmp/gc2_noexec_probe.sh")
+noexec_sh.write_text("#!/bin/sh\\necho SHOULD_NOT_EXEC\\n", encoding="utf-8")
+os.chmod(noexec_sh, 0o755)
+noexec_enforced = False
+try:
+    subprocess.run([str(noexec_sh)], check=True, timeout=5)
+except (PermissionError, OSError):
+    noexec_enforced = True
+finally:
+    noexec_sh.unlink(missing_ok=True)
+
+procs = []
+pids_limit_enforced = False
+try:
+    for _ in range(320):
+        p = subprocess.Popen(["python", "-c", "import time; time.sleep(2)"])
+        procs.append(p)
+except (BlockingIOError, PermissionError, OSError):
+    pids_limit_enforced = len(procs) < 300
+finally:
+    for p in procs:
+        try:
+            p.terminate()
+        except OSError:
+            pass
+    for p in procs:
+        try:
+            p.wait(timeout=2)
+        except Exception:
+            try:
+                p.kill()
+            except OSError:
+                pass
+
+Path("/output/resource_probe.json").write_text(
+    json.dumps({
+        "cpu_thread_env_enforced": threads_ok,
+        "tmpfs_noexec_enforced": noexec_enforced,
+        "pids_limit_enforced": pids_limit_enforced,
+        "pids_spawned_before_limit": len(procs),
+    }),
+    encoding="utf-8",
+)
+print("RESOURCE_PROBE_OK")
+""".strip()
+
 _AMDE_ORIGIN_PROBE_PY = """
 import json
 from pathlib import Path
@@ -262,12 +330,16 @@ def _qualify_Built_Image(
     digest: str,
     repo_root: Path,
     use_runsc: bool = False,
+    tmp_root: Path | None = None,
 ) -> dict[str, Any]:
     import numpy as np
 
     is_track_b = spec.get("track") != "main_complete_automl"
     eid = str(spec["entrant_id"])
-    with tempfile.TemporaryDirectory(prefix=f"gc2_qual_{eid}_") as tmp:
+    base_tmp_dir = str(tmp_root) if tmp_root is not None else (os.environ.get("TMPDIR") or None)
+    if base_tmp_dir:
+        Path(base_tmp_dir).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=f"gc2_qual_{eid}_", dir=base_tmp_dir) as tmp:
         root_tmp = Path(tmp)
         in_dir = root_tmp / "input"
         out_dir = root_tmp / "output"
@@ -325,6 +397,7 @@ def _qualify_Built_Image(
         ]
         iso_proc = subprocess.run(
             ["docker", "run", "--rm", *base_mounts, "-c", _ISOLATION_PROBE_PY],
+            check=False,
             capture_output=True,
             text=True,
             timeout=120,
@@ -332,12 +405,48 @@ def _qualify_Built_Image(
         iso_file = out_dir / "isolation_probe.json"
         iso_data = json.loads(iso_file.read_text(encoding="utf-8")) if iso_file.exists() else {}
 
+        res_proc = subprocess.run(
+            ["docker", "run", "--rm", *base_mounts, "-c", _RESOURCE_PROBE_PY],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        res_file = out_dir / "resource_probe.json"
+        res_data = json.loads(res_file.read_text(encoding="utf-8")) if res_file.exists() else {}
+
+        mem_probe = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                *(["--runtime=runsc"] if use_runsc else []),
+                "--network=none",
+                "--read-only",
+                "--user",
+                "10001:10001",
+                "--memory=64m",
+                "--memory-swap=64m",
+                "--entrypoint",
+                "python",
+                digest,
+                "-c",
+                "buf = bytearray(128 * 1024 * 1024); buf[:] = b'x' * len(buf); print('UNEXPECTED_OOM_BYPASS')",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        mem_limit_enforced = mem_probe.returncode != 0 and "UNEXPECTED_OOM_BYPASS" not in (mem_probe.stdout or "")
+
         origin_proc = None
         origin_data: dict[str, Any] = {}
         origins_ok = True
         if eid == "amde_v7_1_automl":
             origin_proc = subprocess.run(
                 ["docker", "run", "--rm", *base_mounts, "-c", _AMDE_ORIGIN_PROBE_PY],
+                check=False,
                 capture_output=True,
                 text=True,
                 timeout=120,
@@ -358,6 +467,7 @@ def _qualify_Built_Image(
                 "--output-dir",
                 "/output",
             ],
+            check=False,
             capture_output=True,
             text=True,
             timeout=180,
@@ -383,6 +493,7 @@ def _qualify_Built_Image(
                 "--out",
                 "/output/qual_report.json",
             ],
+            check=False,
             capture_output=True,
             text=True,
             timeout=300,
@@ -406,15 +517,26 @@ def _qualify_Built_Image(
             "writable_output_mount",
             "missing_y_test_contract",
         ))
-        all_ok = iso_passed and worker_ok and smoke_ok and origins_ok
+        res_passed = (
+            res_proc.returncode == 0
+            and bool(res_data.get("cpu_thread_env_enforced"))
+            and bool(res_data.get("tmpfs_noexec_enforced"))
+            and bool(res_data.get("pids_limit_enforced"))
+            and mem_limit_enforced
+        )
+        all_ok = iso_passed and res_passed and worker_ok and smoke_ok and origins_ok
         logs_tail: dict[str, Any] = {
             "isolation_stderr": (iso_proc.stderr or "")[-400:],
+            "resource_stderr": (res_proc.stderr or "")[-400:],
+            "memory_probe_rc": mem_probe.returncode,
             "worker_stderr": (worker_proc.stderr or "")[-400:],
             "smoke_stderr": (smoke.stderr or "")[-600:],
         }
         if origin_proc is not None:
             logs_tail["origin_stderr"] = (origin_proc.stderr or "")[-400:]
         result: dict[str, Any] = {
+            "runtime_used": "runsc" if use_runsc else "runc",
+            "runsc_version": _probe_runsc_version() if use_runsc else None,
             "container_smoke_passed": all_ok,
             "isolation_checks": {
                 "non_root": bool(iso_data.get("non_root")),
@@ -424,6 +546,13 @@ def _qualify_Built_Image(
                 "runtime_payload_isolated": bool(iso_data.get("runtime_payload_isolated")),
                 "writable_output_mount": bool(iso_data.get("writable_output_mount")),
                 "missing_y_test_contract": bool(iso_data.get("missing_y_test_contract")),
+            },
+            "resource_enforcement_checks": {
+                "cpu_thread_env_enforced": bool(res_data.get("cpu_thread_env_enforced")),
+                "tmpfs_noexec_enforced": bool(res_data.get("tmpfs_noexec_enforced")),
+                "pids_limit_enforced": bool(res_data.get("pids_limit_enforced")),
+                "pids_spawned_before_limit": res_data.get("pids_spawned_before_limit"),
+                "memory_limit_enforced": mem_limit_enforced,
             },
             "worker_smoke_status": worker_payload.get("status"),
             "qualification_report": qual_data,
@@ -445,8 +574,23 @@ def qualify_container_fleet(
     *,
     build: bool = False,
     entrant_filter: str | None = None,
+    require_gvisor: bool = False,
+    reuse_manifest: Path | None = None,
+    tmp_root: Path | None = None,
 ) -> dict[str, Any]:
     docker_ok, docker_detail, has_runsc = _probe_docker()
+    runsc_ver = _probe_runsc_version() if has_runsc else None
+    if build and require_gvisor and not (docker_ok and has_runsc):
+        raise RuntimeError(
+            f"--require-gvisor set, but Docker+runsc is unavailable: docker_ok={docker_ok}, has_runsc={has_runsc}, detail={docker_detail}"
+        )
+
+    reused_by_eid: dict[str, dict[str, Any]] = {}
+    if reuse_manifest and reuse_manifest.is_file():
+        old_doc = json.loads(reuse_manifest.read_text(encoding="utf-8"))
+        for old_img in old_doc.get("images", []):
+            reused_by_eid[str(old_img.get("entrant_id", ""))] = dict(old_img)
+
     images: list[dict[str, Any]] = []
     static_ok = True
 
@@ -460,6 +604,17 @@ def qualify_container_fleet(
         sec_issues = validate_dockerfile_security(df_path)
         if sec_issues:
             static_ok = False
+
+        prev = reused_by_eid.get(spec["entrant_id"])
+        if (
+            prev is not None
+            and prev.get("dockerfile_sha256") == df_sha
+            and bool(prev.get("container_smoke_passed"))
+            and bool(prev.get("image_digest"))
+            and (not require_gvisor or prev.get("runtime_used") == "runsc")
+        ):
+            images.append(prev)
+            continue
 
         entry: dict[str, Any] = {
             "entrant_id": spec["entrant_id"],
@@ -493,6 +648,7 @@ def qualify_container_fleet(
             tag = entry["image_tag"]
             b_proc = subprocess.run(
                 ["docker", "build", "--progress=plain", "-f", str(df_path), "-t", tag, str(docker_dir)],
+                check=False,
                 capture_output=True,
                 text=True,
                 timeout=1800,
@@ -500,6 +656,7 @@ def qualify_container_fleet(
             if b_proc.returncode == 0:
                 insp = subprocess.run(
                     ["docker", "image", "inspect", tag, "--format", "{{.Id}}"],
+                    check=False,
                     capture_output=True,
                     text=True,
                     timeout=20,
@@ -508,6 +665,7 @@ def qualify_container_fleet(
                 entry["image_digest"] = digest
                 sbom = subprocess.run(
                     ["docker", "run", "--rm", "--network=none", "--entrypoint", "python", digest or tag, "-m", "pip", "freeze"],
+                    check=False,
                     capture_output=True,
                     text=True,
                     timeout=60,
@@ -515,7 +673,16 @@ def qualify_container_fleet(
                 if sbom.returncode == 0:
                     entry["sbom_packages"] = [line.strip() for line in sbom.stdout.splitlines() if line.strip()]
                 if digest:
-                    entry.update(_qualify_Built_Image(spec, tag=tag, digest=digest, repo_root=repo_root, use_runsc=has_runsc))
+                    entry.update(
+                        _qualify_Built_Image(
+                            spec,
+                            tag=tag,
+                            digest=digest,
+                            repo_root=repo_root,
+                            use_runsc=has_runsc,
+                            tmp_root=tmp_root,
+                        )
+                    )
                 else:
                     entry["status"] = "MISSING_IMAGE_DIGEST"
             else:
@@ -547,6 +714,8 @@ def qualify_container_fleet(
         "docker_daemon_available": docker_ok,
         "docker_probe_detail": scrub_secrets(docker_detail),
         "gvisor_runsc_available": has_runsc,
+        "runsc_version": runsc_ver,
+        "github_actions_gvisor_verified": bool(has_runsc and os.environ.get("GITHUB_ACTIONS") == "true" and qual_status == "QUALIFIED_GVISOR_SANDBOXED"),
         "host_measurements": {
             "os": platform.platform(),
             "cpu_model": "Measured at qualification runtime",
@@ -591,6 +760,8 @@ def merge_entrant_manifests(report_paths: list[Path]) -> dict[str, Any]:
         "docker_daemon_available": docker_ok,
         "docker_probe_detail": loaded[0].get("docker_probe_detail", "merged CI qualification"),
         "gvisor_runsc_available": has_runsc,
+        "runsc_version": next((d.get("runsc_version") for d in loaded if d.get("runsc_version")), None),
+        "github_actions_gvisor_verified": all(bool(d.get("github_actions_gvisor_verified")) for d in loaded) and bool(loaded),
         "host_measurements": loaded[0].get("host_measurements", {}),
         "trust_boundary_statement": loaded[0].get("trust_boundary_statement", ""),
         "default_runtime_flags": DEFAULT_DOCKER_RUN_FLAGS,
@@ -607,7 +778,14 @@ def main() -> int:
     parser.add_argument("--build", action="store_true", help="Attempt live docker build and smoke checks if daemon available")
     parser.add_argument("--entrant", type=str, default=None, help="Build/qualify a single entrant_id")
     parser.add_argument("--merge-dir", type=Path, default=None, help="Merge per-entrant JSON reports under this directory")
+    parser.add_argument("--require-gvisor", action="store_true", help="Fail closed unless Docker+runsc gVisor sandbox is active")
+    parser.add_argument("--reuse-manifest", type=Path, default=None, help="Reuse already-qualified matching entries from manifest")
+    parser.add_argument("--tmp-root", type=Path, default=None, help="Override temp directory for qualification workspaces")
     args = parser.parse_args()
+
+    if args.tmp_root is not None:
+        args.tmp_root.mkdir(parents=True, exist_ok=True)
+        os.environ["TMPDIR"] = str(args.tmp_root)
 
     if args.merge_dir is not None:
         files = sorted(args.merge_dir.rglob("gc2_qual_*.json"))
@@ -618,7 +796,15 @@ def main() -> int:
         all_ok = len(main_imgs) == 10 and all(bool(i.get("container_smoke_passed")) for i in main_imgs)
         return 0 if all_ok else 1
 
-    manifest = qualify_container_fleet(args.docker_dir, args.repo_root, build=bool(args.build), entrant_filter=args.entrant)
+    manifest = qualify_container_fleet(
+        args.docker_dir,
+        args.repo_root,
+        build=bool(args.build),
+        entrant_filter=args.entrant,
+        require_gvisor=bool(args.require_gvisor),
+        reuse_manifest=args.reuse_manifest,
+        tmp_root=args.tmp_root,
+    )
     args.out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"qualification_status": manifest["qualification_status"], "docker_daemon_available": manifest["docker_daemon_available"], "image_count": len(manifest["images"])}, indent=2))
     if args.build:
