@@ -1,0 +1,462 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import worker from "../src/index.mjs";
+
+const root = new URL("..", import.meta.url);
+const migrations = ["migrations/0001_init.sql", "migrations/0002_security_reservations.sql"];
+const repo = "lntangu/AMDE-Autonomous-ML-Discovery-Engine";
+const protectedRef = "refs/heads/remediation/gc2-antigravity";
+const workerWorkflow = `${repo}/.github/workflows/gc2-federated-worker.yml@${protectedRef}`;
+const refereeWorkflow = `${repo}/.github/workflows/gc2-referee.yml@${protectedRef}`;
+const qualificationWorkflow = `${repo}/.github/workflows/gc2-container-qualification.yml@${protectedRef}`;
+const workflowSha = "6bea36d499c0152325256d545171ac81ccb6ee89";
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: "gc2-test-kid", alg: "RS256", use: "sig" };
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (url) => {
+  if (String(url) === "https://token.actions.githubusercontent.com/.well-known/jwks") {
+    return new Response(JSON.stringify({ keys: [jwk] }), { status: 200, headers: { "content-type": "application/json" } });
+  }
+  return originalFetch(url);
+};
+
+function sha(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((k) => [k, canonical(value[k])]));
+  return value;
+}
+
+function canonicalJson(value) {
+  return JSON.stringify(canonical(value));
+}
+
+function jwt({ environment = "gc2-demo", workflowRef = workerWorkflow, jti = `jti-${crypto.randomUUID()}`, overrides = {} } = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = {
+    iss: "https://token.actions.githubusercontent.com",
+    aud: "https://amde-gc2-control-plane",
+    sub: `repo:${repo}:environment:${environment}`,
+    repository: repo,
+    workflow_ref: workflowRef,
+    job_workflow_ref: workflowRef,
+    workflow_sha: workflowSha,
+    sha: workflowSha,
+    ref: protectedRef,
+    environment,
+    exp: now + 300,
+    iat: now,
+    nbf: now - 1,
+    run_id: String(50000 + Math.floor(Math.random() * 100000)),
+    run_attempt: "1",
+    jti,
+    ...overrides,
+  };
+  const head = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT", kid: jwk.kid })).toString("base64url");
+  const body = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  const input = `${head}.${body}`;
+  return `${input}.${sign("RSA-SHA256", Buffer.from(input), privateKey).toString("base64url")}`;
+}
+
+class LocalD1 {
+  constructor() {
+    this.sqlite = new DatabaseSync(":memory:");
+    for (const migration of migrations) this.sqlite.exec(readFileSync(new URL(migration, root), "utf8"));
+  }
+  prepare(sql) {
+    const db = this;
+    let params = [];
+    return {
+      bind(...values) { params = values; return this; },
+      first(...values) { if (values.length) params = values; return db.sqlite.prepare(sql).get(...params) ?? null; },
+      get(...values) { if (values.length) params = values; return db.sqlite.prepare(sql).get(...params) ?? null; },
+      all(...values) { if (values.length) params = values; return { results: db.sqlite.prepare(sql).all(...params) }; },
+      run(...values) { if (values.length) params = values; const r = db.sqlite.prepare(sql).run(...params); return { meta: { changes: Number(r.changes) } }; },
+      execute() { return this.run(); },
+    };
+  }
+  async batch(statements) {
+    this.sqlite.exec("BEGIN IMMEDIATE");
+    try {
+      const out = statements.map((statement) => statement.execute());
+      this.sqlite.exec("COMMIT");
+      return out;
+    } catch (error) {
+      this.sqlite.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  close() { this.sqlite.close(); }
+}
+
+function fixture(extra = {}) {
+  const db = new LocalD1();
+  const env = {
+    GC2_DB: db,
+    GC2_ADMIN_TOKEN: "test-admin-only-secret",
+    GC2_GITHUB_REPOSITORY: repo,
+    GC2_PROTECTED_REF: protectedRef,
+    GC2_OIDC_AUDIENCE: "https://amde-gc2-control-plane",
+    GC2_APPROVED_WORKFLOW_SHA: workflowSha,
+    GC2_WORKER_WORKFLOW_REF: workerWorkflow,
+    GC2_REFEREE_WORKFLOW_REF: refereeWorkflow,
+    GC2_QUALIFICATION_WORKFLOW_REF: qualificationWorkflow,
+    GC2_QUALIFICATION_WORKFLOW_SHA: workflowSha,
+    GC2_QUALIFICATION_ENVIRONMENT: "gc2-qualification",
+    GC2_GITHUB_ENVIRONMENT: "gc2-official",
+    GC2_DEMO_ENVIRONMENT: "gc2-demo",
+    GC2_REFEREE_ENVIRONMENT: "gc2-referee",
+    GC2_IMAGE_REGISTRY_HOSTS: "ghcr.io",
+    ...extra,
+  };
+  return { db, env };
+}
+
+function req(path, body, token, method = "POST") {
+  return new Request(`https://gc2.test${path}`, {
+    method,
+    headers: { "content-type": "application/json", "cf-connecting-ip": "192.0.2.10", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    ...(method === "GET" ? {} : { body: JSON.stringify(body ?? {}) }),
+  });
+}
+
+async function call(env, path, body, token, method = "POST") {
+  const response = await worker.fetch(req(path, body, token, method), env);
+  return { response, body: await response.json() };
+}
+
+function seedCampaign(db, campaignId, officiality = "DEMO_NON_OFFICIAL") {
+  db.prepare("INSERT INTO campaigns (campaign_id,protocol_version,officiality,status,max_budget,scheduled_budget,contingency_reserve,spec_json,created_utc) VALUES (?, '2.0.0', ?, 'OPEN', 1367, 1350, 17, '{}', '2026-12-17T00:00:00Z')")
+    .run(campaignId, officiality);
+  db.prepare("INSERT INTO cluster_budget_reservations (reservation_id,campaign_id,officiality,scheduled_count,contingency_count,created_utc) VALUES (?, ?, ?, 1, 0, '2026-12-17T00:00:00Z')")
+    .run(`schedule_${campaignId}`, campaignId, officiality);
+}
+
+function seedTask(db, { taskId, campaignId, officiality = "DEMO_NON_OFFICIAL", entrant = "demo", dataset = "ds1", approvedDigest = null, state = "QUEUED", workerId = null, leaseId = null, expires = null, attempt = 1 }) {
+  db.prepare(`INSERT INTO cluster_tasks (task_id,campaign_id,officiality,stage,entrant_id,dataset_id,task_type,category,primary_metric,split_kind,tier,budget_s,seed,shard_id,order_index,state,attempt_number,approved_image_digest,worker_id,lease_id,lease_expires_utc,created_utc,updated_utc)
+    VALUES (?, ?, ?, 'StageA', ?, ?, 'classification', 'iid_classification', 'roc_auc', 'iid', 'small', 60, 101, 0, 1, ?, ?, ?, ?, ?, ?, '2026-12-17T00:00:00Z', '2026-12-17T00:00:00Z')`)
+    .run(taskId, campaignId, officiality, entrant, dataset, state, attempt, approvedDigest, workerId, leaseId, expires);
+}
+
+test("OIDC exchange validates issuer/ref/workflow and rejects replay and worker takeover", async () => {
+  const { db, env } = fixture();
+  seedCampaign(db, "demo-auth");
+  const token = jwt({});
+  const payload = { worker_id: "gha-test-s0", campaign_id: "demo-auth", officiality: "DEMO_NON_OFFICIAL", approved_image_digest: null };
+  const first = await call(env, "/api/v2/control/worker-token", payload, token);
+  assert.equal(first.response.status, 201);
+  assert.equal(first.body.worker_id, payload.worker_id);
+  assert.ok(first.body.worker_token);
+  const replay = await call(env, "/api/v2/control/worker-token", payload, token);
+  assert.equal(replay.response.status, 409);
+  const forged = token.split(".");
+  forged[1] = Buffer.from(JSON.stringify({ repository: "attacker/repo" })).toString("base64url");
+  const badSig = await call(env, "/api/v2/control/worker-token", payload, forged.join("."));
+  assert.equal(badSig.response.status, 401);
+  const wrongWorkflow = await call(env, "/api/v2/control/worker-token", payload, jwt({ workflowRef: "attacker/repo/.github/workflows/x.yml@refs/heads/main" }));
+  assert.equal(wrongWorkflow.response.status, 401);
+  const wrongRef = await call(env, "/api/v2/control/worker-token", payload, jwt({ overrides: { ref: "refs/heads/untrusted" } }));
+  assert.equal(wrongRef.response.status, 401);
+  const wrongRepo = await call(env, "/api/v2/control/worker-token", payload, jwt({ overrides: { repository: "attacker/repo" } }));
+  assert.equal(wrongRepo.response.status, 401);
+  const wrongAudience = await call(env, "/api/v2/control/worker-token", payload, jwt({ overrides: { aud: "https://attacker.invalid" } }));
+  assert.equal(wrongAudience.response.status, 401);
+  const missingPin = await call({ ...env, GC2_APPROVED_WORKFLOW_SHA: "" }, "/api/v2/control/worker-token", payload, jwt({}));
+  assert.equal(missingPin.response.status, 401);
+  const expired = await call(env, "/api/v2/control/worker-token", payload, jwt({ overrides: { exp: 1 } }));
+  assert.equal(expired.response.status, 401);
+  const stolenId = await call(env, "/api/v2/control/worker-token", payload, jwt({}));
+  assert.equal(stolenId.response.status, 409);
+  db.close();
+});
+
+test("Python worker contract leases, heartbeats, stages artifact, and cannot use admin or score authority", async () => {
+  const { db, env } = fixture();
+  seedCampaign(db, "demo-api");
+  seedTask(db, { taskId: "demo-result", campaignId: "demo-api", dataset: "ds-result" });
+  seedTask(db, { taskId: "demo-artifact", campaignId: "demo-api", dataset: "ds-artifact" });
+  const exchange = await call(env, "/api/v2/control/worker-token", {
+    worker_id: "gha-python-worker", campaign_id: "demo-api", officiality: "DEMO_NON_OFFICIAL", approved_image_digest: null,
+  }, jwt({}));
+  assert.equal(exchange.response.status, 201);
+  const token = exchange.body.worker_token;
+  const registered = await call(env, "/api/v2/control/workers/register", {
+    worker_id: "gha-python-worker", auth_state: "OFFICIAL_AUTHORIZED", runtime_qualification: "QUALIFIED_GVISOR_SANDBOXED",
+  }, token);
+  assert.equal(registered.response.status, 200, JSON.stringify(registered.body));
+  assert.equal(registered.body.registered, true);
+  const adminDenied = await call(env, "/api/v2/control/campaigns/enqueue", {}, token);
+  assert.equal(adminDenied.response.status, 401);
+
+  const lease1 = await call(env, "/api/v2/control/tasks/lease", { worker_id: "gha-python-worker", campaign_id: "demo-api", officiality: "DEMO_NON_OFFICIAL", shard_id: 0, lease_ttl_s: 480 }, token);
+  assert.equal(lease1.response.status, 200);
+  const task1 = lease1.body.task;
+  assert.equal(task1.task_id, "demo-artifact");
+  const heartbeat = await call(env, "/api/v2/control/workers/heartbeat", {
+    worker_id: "gha-python-worker", campaign_id: "demo-api", active_leases: [{ task_id: task1.task_id, lease_id: task1.lease_id, attempt_number: task1.attempt_number }], lease_extend_s: 180,
+  }, token);
+  assert.equal(heartbeat.response.status, 200);
+  assert.equal(heartbeat.body.extended_leases, 1);
+  const artifact = {
+    task_id: task1.task_id, worker_id: "gha-python-worker", lease_id: task1.lease_id, attempt_number: task1.attempt_number,
+    execution_kind: "REAL_CONTAINER", predictions: [0, 1, 1], train_time_s: 3,
+  };
+  const artifactHash = sha(canonicalJson(Object.fromEntries(Object.entries(artifact).filter(([k]) => !["prediction_artifact_sha256", "y_test", "y_train"].includes(k)))));
+  artifact.prediction_artifact_sha256 = artifactHash;
+  const badArtifact = { ...artifact, predictions: [1, 1, 1] };
+  const badHash = await call(env, "/api/v2/control/tasks/artifact", {
+    task_id: task1.task_id, worker_id: "gha-python-worker", lease_id: task1.lease_id, attempt_number: task1.attempt_number,
+    prediction_artifact_sha256: artifactHash, artifact: badArtifact,
+  }, token);
+  assert.equal(badHash.response.status, 400);
+  const artifactResult = await call(env, "/api/v2/control/tasks/artifact", {
+    task_id: task1.task_id, worker_id: "gha-python-worker", lease_id: task1.lease_id, attempt_number: task1.attempt_number,
+    prediction_artifact_sha256: artifactHash, artifact,
+  }, token);
+  assert.equal(artifactResult.response.status, 202);
+  assert.equal(artifactResult.body.state, "EVALUATING");
+  const rawScore = await call(env, "/api/v2/control/tasks/result", {
+    task_id: task1.task_id, worker_id: "gha-python-worker", lease_id: task1.lease_id, attempt_number: task1.attempt_number,
+    idempotency_key: "rawscore_0001", state: "COMPLETED", score: 0.99, skill_score: 0.98, bundle_sha256: artifactHash, evidence_payload: artifact,
+  }, token);
+  assert.equal(rawScore.response.status, 400);
+
+  const lease2 = await call(env, "/api/v2/control/tasks/lease", { worker_id: "gha-python-worker", campaign_id: "demo-api", officiality: "DEMO_NON_OFFICIAL", shard_id: 0 }, token);
+  assert.equal(lease2.response.status, 200);
+  const task2 = lease2.body.task;
+  const evidence = { task_id: task2.task_id, actual: "demo evidence" };
+  const evidenceJson = canonicalJson(evidence);
+  const resultBody = {
+    task_id: task2.task_id, worker_id: "gha-python-worker", lease_id: task2.lease_id, attempt_number: task2.attempt_number,
+    idempotency_key: "demo-result-0001", state: "COMPLETED", score: 0.73, skill_score: 0.46,
+    bundle_sha256: sha(evidenceJson), evidence_payload: evidence,
+  };
+  const accepted = await call(env, "/api/v2/control/tasks/result", resultBody, token);
+  assert.equal(accepted.response.status, 200);
+  const duplicate = await call(env, "/api/v2/control/tasks/result", resultBody, token);
+  assert.equal(duplicate.response.status, 200);
+  assert.equal(duplicate.body.already_recorded, true);
+  const conflicting = await call(env, "/api/v2/control/tasks/result", { ...resultBody, score: 0.99 }, token);
+  assert.equal(conflicting.response.status, 409);
+  const newKeyReplay = await call(env, "/api/v2/control/tasks/result", { ...resultBody, idempotency_key: "demo-result-0002" }, token);
+  assert.equal(newKeyReplay.response.status, 409);
+  const evidenceCheck = await call(env, `/api/v2/evidence/${accepted.body.bundle_id}/verify?officiality=demo`, null, null, "GET");
+  assert.equal(evidenceCheck.response.status, 200);
+  assert.equal(evidenceCheck.body.passed, true);
+  db.prepare("UPDATE cluster_evidence_blobs SET payload_json=payload_json || ' ' WHERE bundle_id=?").run(accepted.body.bundle_id);
+  const tamperCheck = await call(env, `/api/v2/evidence/${accepted.body.bundle_id}/verify?officiality=demo`, null, null, "GET");
+  assert.equal(tamperCheck.body.passed, false);
+  db.close();
+});
+
+test("only protected referee identity can finalize an official artifact score", async () => {
+  const { db, env } = fixture();
+  const campaignId = "official-flow";
+  const digest = `sha256:${"a".repeat(64)}`;
+  seedCampaign(db, campaignId, "OFFICIAL_SANDBOXED");
+  db.prepare(`INSERT INTO cluster_qualifications (qualification_id,image_digest,repository,workflow_ref,workflow_sha,commit_sha,run_id,report_sha256,report_json,qualified_utc,expires_epoch)
+    VALUES ('q-approved', ?, ?, ?, ?, ?, 'qual-run', ?, '{}', ?, ?)`)
+    .run(digest, repo, qualificationWorkflow, workflowSha, workflowSha, sha("report"), "2026-12-17T00:00:00Z", Math.floor(Date.now() / 1000) + 3600);
+  seedTask(db, { taskId: "official-task", campaignId, officiality: "OFFICIAL_SANDBOXED", entrant: "entrant-x", dataset: "stageb-01", approvedDigest: digest });
+  const exchange = await call(env, "/api/v2/control/worker-token", {
+    worker_id: "gha-official-worker", campaign_id: campaignId, officiality: "OFFICIAL_SANDBOXED", approved_image_digest: digest,
+  }, jwt({ environment: "gc2-official" }));
+  assert.equal(exchange.response.status, 201, JSON.stringify(exchange.body));
+  const workerToken = exchange.body.worker_token;
+  const lease = await call(env, "/api/v2/control/tasks/lease", {
+    worker_id: "gha-official-worker", campaign_id: campaignId, officiality: "OFFICIAL_SANDBOXED", shard_id: 0,
+  }, workerToken);
+  assert.equal(lease.response.status, 200);
+  const task = lease.body.task;
+  assert.equal(task.approved_image_digest, digest);
+  const artifact = {
+    task_id: task.task_id, worker_id: task.worker_id, lease_id: task.lease_id, attempt_number: task.attempt_number,
+    execution_kind: "REAL_GVISOR_CONTAINER", docker_runtime: "runsc", image_digest: digest,
+    y_test_absent_verified: true, synthetic_demo_only: false, predictions: [0, 1, 0],
+  };
+  const artifactSha = sha(canonicalJson(artifact));
+  artifact.prediction_artifact_sha256 = artifactSha;
+  const submitted = await call(env, "/api/v2/control/tasks/artifact", {
+    task_id: task.task_id, worker_id: task.worker_id, lease_id: task.lease_id, attempt_number: task.attempt_number,
+    prediction_artifact_sha256: artifactSha, artifact,
+  }, workerToken);
+  assert.equal(submitted.response.status, 202, JSON.stringify(submitted.body));
+  const evidence = { task_id: task.task_id, artifact_sha256: artifactSha, referee: "option-a-test", labels_source: "protected" };
+  const evidenceBytes = canonicalJson(evidence);
+  const finalBody = {
+    task_id: task.task_id, worker_id: task.worker_id, lease_id: task.lease_id, attempt_number: task.attempt_number,
+    prediction_artifact_sha256: artifactSha, idempotency_key: "referee-result-0001", state: "COMPLETED",
+    score: 0.81, skill_score: 0.62, baseline_score: 0.5, bundle_sha256: sha(evidenceBytes), evidence_payload: evidence,
+  };
+  const workerCannotReferee = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, workerToken);
+  assert.equal(workerCannotReferee.response.status, 401);
+  const rawWorkerScore = await call(env, "/api/v2/control/tasks/result", finalBody, workerToken);
+  assert.equal(rawWorkerScore.response.status, 403);
+  const wrongWorkflow = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, jwt({ environment: "gc2-referee", workflowRef: workerWorkflow }));
+  assert.equal(wrongWorkflow.response.status, 401);
+  const accepted = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, jwt({ environment: "gc2-referee", workflowRef: refereeWorkflow }));
+  assert.equal(accepted.response.status, 200, JSON.stringify(accepted.body));
+  assert.equal(db.prepare("SELECT state FROM cluster_tasks WHERE task_id=?").get(task.task_id).state, "COMPLETED");
+  const run = db.prepare("SELECT payload_json FROM runs WHERE run_id=?").get(task.run_id || `${campaignId}_StageA_entrant-x_stageb-01_s101_a1`);
+  assert.ok(run);
+  const payload = JSON.parse(run.payload_json);
+  assert.equal(payload.referee_evaluated, true);
+  assert.match(payload.referee_subject, /gc2-referee$/);
+  const replay = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, jwt({ environment: "gc2-referee", workflowRef: refereeWorkflow, jti: "referee-replay-0001" }));
+  assert.equal(replay.response.status, 200);
+  assert.equal(replay.body.already_recorded, true);
+  db.close();
+});
+
+test("D1 schedule reservations remain at or below 1,350 under parallel enqueue", async () => {
+  const { db, env } = fixture();
+  const admin = "test-admin-only-secret";
+  function tasks(prefix, count) {
+    return Array.from({ length: count }, (_, i) => ({ task_id: `${prefix}-${i}`, stage: "StageA", entrant_id: "entrant", dataset_id: `${prefix}-ds-${i}` }));
+  }
+  const initial = await call(env, "/api/v2/control/campaigns/enqueue", { campaign_id: "budget-base", officiality: "DEMO_NON_OFFICIAL", tasks: tasks("base", 1300) }, admin);
+  assert.equal(initial.response.status, 201);
+  const results = await Promise.all([
+    call(env, "/api/v2/control/campaigns/enqueue", { campaign_id: "budget-race-a", officiality: "DEMO_NON_OFFICIAL", tasks: tasks("racea", 30) }, admin),
+    call(env, "/api/v2/control/campaigns/enqueue", { campaign_id: "budget-race-b", officiality: "DEMO_NON_OFFICIAL", tasks: tasks("raceb", 30) }, admin),
+  ]);
+  assert.equal(results.filter((r) => r.response.status === 201).length, 1);
+  const reserved = db.prepare("SELECT COALESCE(SUM(scheduled_count),0) AS n FROM cluster_budget_reservations").first();
+  assert.ok(Number(reserved.n) <= 1350);
+  const beyond = await call(env, "/api/v2/control/campaigns/enqueue", { campaign_id: "budget-over", officiality: "DEMO_NON_OFFICIAL", tasks: tasks("over", 21) }, admin);
+  assert.equal(beyond.response.status, 409);
+  assert.ok(Number(db.prepare("SELECT COALESCE(SUM(scheduled_count+contingency_count),0) AS n FROM cluster_budget_reservations").first().n) <= 1367);
+  db.close();
+});
+
+test("concurrent reapers respect the 17 contingency cap and stale attempt-1 results cannot touch attempt 2", async () => {
+  const { db, env } = fixture();
+  const campaign = "reaper-race";
+  seedCampaign(db, campaign);
+  db.prepare("UPDATE cluster_budget_reservations SET scheduled_count=19 WHERE reservation_id=?").run(`schedule_${campaign}`);
+  function addExpired(taskId, workerId, leaseId, index) {
+    const dataset = `reap-ds-${index}`;
+    seedTask(db, { taskId, campaignId: campaign, dataset, state: "LEASED", workerId, leaseId, expires: "2000-01-01T00:00:00Z" });
+    const runId = `${campaign}_StageA_demo_${dataset}_s101_a1`;
+    const payload = { run_id: runId, campaign_id: campaign, officiality: "DEMO_NON_OFFICIAL", stage: "StageA", entrant_id: "demo", dataset_id: dataset, task_type: "classification", split_kind: "iid", seed: 101, attempt_number: 1, state: "RUNNING", execution_stage_label: "RUNNING", worker_id: workerId, budget_s: 60, updated_utc: "2026-12-17T00:00:00Z" };
+    db.prepare(`INSERT INTO runs (run_id,campaign_id,officiality,stage,entrant_id,dataset_id,task_type,split_kind,seed,attempt_number,state,execution_stage_label,worker_id,budget_s,updated_utc,payload_json)
+      VALUES (?,?,'DEMO_NON_OFFICIAL','StageA','demo',?,'classification','iid',101,1,'RUNNING','RUNNING',?,60,'2026-12-17T00:00:00Z',?)`)
+      .run(runId, campaign, dataset, workerId, JSON.stringify(payload));
+    db.prepare("INSERT INTO cluster_worker_lease_slots (lease_id,worker_id,task_id,active,created_utc) VALUES (?,?,?,1,'2026-12-17T00:00:00Z')")
+      .run(leaseId, workerId, taskId);
+  }
+  for (let i = 0; i < 18; i++) addExpired(`expired-${String(i).padStart(2, "2")}`, `worker-${i}`, `lease_${String(i).padStart(16, "0")}`, i);
+
+  const admin = "test-admin-only-secret";
+  const reaps = await Promise.all([
+    call(env, "/api/v2/control/tasks/reap", {}, admin),
+    call(env, "/api/v2/control/tasks/reap", {}, admin),
+  ]);
+  assert.ok(reaps.every((x) => x.response.status === 200));
+  const contingency = Number(db.prepare("SELECT COALESCE(SUM(contingency_count),0) AS n FROM cluster_budget_reservations").get().n);
+  const total = Number(db.prepare("SELECT COALESCE(SUM(scheduled_count+contingency_count),0) AS n FROM cluster_budget_reservations").get().n);
+  assert.equal(contingency, 17);
+  assert.ok(total <= 1367);
+  assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM cluster_tasks WHERE campaign_id=? AND state='QUEUED' AND attempt_number=2").get(campaign).n), 17);
+  assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM cluster_tasks WHERE campaign_id=? AND state='FAILED' AND attempt_number=1").get(campaign).n), 1);
+  assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM cluster_worker_lease_slots WHERE active=1").get().n), 0);
+  db.close();
+
+  const staleFixture = fixture();
+  const db2 = staleFixture.db;
+  const env2 = staleFixture.env;
+  const staleCampaign = "stale-attempt-race";
+  seedCampaign(db2, staleCampaign);
+  seedTask(db2, { taskId: "stale-task", campaignId: staleCampaign, dataset: "stale-ds" });
+  const a = await call(env2, "/api/v2/control/worker-token", { worker_id: "worker-a", campaign_id: staleCampaign, officiality: "DEMO_NON_OFFICIAL", approved_image_digest: null }, jwt({}));
+  const leaseA = await call(env2, "/api/v2/control/tasks/lease", { worker_id: "worker-a", campaign_id: staleCampaign, officiality: "DEMO_NON_OFFICIAL", shard_id: 0 }, a.body.worker_token);
+  const old = leaseA.body.task;
+  db2.prepare("UPDATE cluster_tasks SET lease_expires_utc='2000-01-01T00:00:00Z' WHERE task_id=?").run("stale-task");
+  const staleHeartbeat = await call(env2, "/api/v2/control/workers/heartbeat", {
+    worker_id: "worker-a", active_leases: [{ task_id: "stale-task", lease_id: old.lease_id, attempt_number: 1 }], lease_extend_s: 180,
+  }, a.body.worker_token);
+  assert.equal(staleHeartbeat.response.status, 200);
+  assert.equal(staleHeartbeat.body.extended_leases, 0);
+  assert.equal(db2.prepare("SELECT state FROM cluster_tasks WHERE task_id='stale-task'").get().state, "LEASED");
+  const reaped = await call(env2, "/api/v2/control/tasks/reap", {}, admin);
+  assert.equal(reaped.response.status, 200);
+  const b = await call(env2, "/api/v2/control/worker-token", { worker_id: "worker-b", campaign_id: staleCampaign, officiality: "DEMO_NON_OFFICIAL", approved_image_digest: null }, jwt({}));
+  const leaseB = await call(env2, "/api/v2/control/tasks/lease", { worker_id: "worker-b", campaign_id: staleCampaign, officiality: "DEMO_NON_OFFICIAL", shard_id: 0 }, b.body.worker_token);
+  assert.equal(leaseB.body.task.attempt_number, 2);
+  const evidence = { task_id: "stale-task", attempt_number: 1, late: true };
+  const stale = await call(env2, "/api/v2/control/tasks/result", {
+    task_id: "stale-task", worker_id: "worker-a", lease_id: old.lease_id, attempt_number: 1, idempotency_key: "late-worker-a-0001",
+    state: "COMPLETED", score: 0.7, bundle_sha256: sha(canonicalJson(evidence)), evidence_payload: evidence,
+  }, a.body.worker_token);
+  assert.equal(stale.response.status, 409);
+  const current = db2.prepare("SELECT state,worker_id,attempt_number,lease_id FROM cluster_tasks WHERE task_id='stale-task'").get();
+  assert.equal(current.state, "LEASED");
+  assert.equal(current.worker_id, "worker-b");
+  assert.equal(Number(current.attempt_number), 2);
+  assert.equal(current.lease_id, leaseB.body.task.lease_id);
+  db2.close();
+});
+
+test("event-chain verification checks the full tail beyond 2,000 events", async () => {
+  const { db, env } = fixture();
+  let prev = "0".repeat(64);
+  for (let seq = 1; seq <= 2005; seq++) {
+    const base = { seq, event_id: `event-${seq}`, campaign_id: "long", run_id: `run-${seq}`, officiality: "DEMO_NON_OFFICIAL", timestamp_utc: "2026-12-17T00:00:00Z", entrant_id: "e", dataset_id: "d", state: "RUNNING", prev_event_hash: prev, kind: "TEST" };
+    const eventHash = sha(canonicalJson(base));
+    const event = { ...base, event_hash: eventHash };
+    db.prepare("INSERT INTO events (seq,event_id,campaign_id,run_id,officiality,timestamp_utc,entrant_id,dataset_id,state,prev_event_hash,event_hash,payload_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run(seq, event.event_id, event.campaign_id, event.run_id, event.officiality, event.timestamp_utc, event.entrant_id, event.dataset_id, event.state, event.prev_event_hash, event.event_hash, canonicalJson(event));
+    prev = eventHash;
+  }
+  const healthy = await call(env, "/api/v2/health", null, null, "GET");
+  assert.equal(healthy.body.event_chain.valid, true);
+  assert.equal(healthy.body.event_chain.checked_events, 2005);
+  db.prepare("UPDATE events SET payload_json=payload_json || 'x' WHERE seq=2004").run();
+  const corrupted = await call(env, "/api/v2/health", null, null, "GET");
+  assert.equal(corrupted.body.event_chain.valid, false);
+  assert.equal(corrupted.body.event_chain.complete, false);
+  assert.equal(corrupted.body.event_chain.checked_events, 2003);
+  db.close();
+});
+
+test("leaderboards require campaign/mode separation and stay INCOMPLETE without trusted Option-A output", async () => {
+  const { db, env } = fixture();
+  seedCampaign(db, "official-campaign", "OFFICIAL_SANDBOXED");
+  seedCampaign(db, "demo-campaign", "DEMO_NON_OFFICIAL");
+  const official = await call(env, "/api/v2/leaderboards", null, null, "GET");
+  assert.equal(official.response.status, 200);
+  assert.equal(official.body.officiality, "OFFICIAL_SANDBOXED");
+  assert.equal(official.body.campaign_id, "official-campaign");
+  assert.equal(official.body.verdict, "INCOMPLETE");
+  const demo = await call(env, "/api/v2/leaderboards?officiality=demo", null, null, "GET");
+  assert.equal(demo.body.officiality, "DEMO_NON_OFFICIAL");
+  assert.equal(demo.body.campaign_id, "demo-campaign");
+  const crossed = await call(env, "/api/v2/leaderboards?campaign_id=demo-campaign", null, null, "GET");
+  assert.equal(crossed.response.status, 404);
+  assert.match(crossed.body.error, /officiality lane/i);
+  db.close();
+});
+
+test("GitHub Actions dispatch inputs match the Python adapter and untrusted inputs stay out of shell source", async () => {
+  const workflow = readFileSync(new URL("../../../.github/workflows/gc2-federated-worker.yml", import.meta.url), "utf8");
+  const qualification = readFileSync(new URL("../../../.github/workflows/gc2-container-qualification.yml", import.meta.url), "utf8");
+  const adapter = readFileSync(new URL("../../../src/amde/arena/gc2/providers.py", import.meta.url), "utf8");
+  for (const name of ["campaign_id", "control_plane_url", "officiality", "shard_id", "max_tasks"]) {
+    assert.match(workflow, new RegExp(`^\\s{6}${name}:\\s*$`, "m"));
+    assert.match(adapter, new RegExp(`f[\"']${name}=`));
+  }
+  assert.match(workflow, /GC2_CONTROL_PLANE_URL: \$\{\{ inputs\.control_plane_url \}\}/);
+  assert.match(workflow, /if: github\.event_name == 'workflow_dispatch' && github\.ref == vars\.GC2_PROTECTED_REF/);
+  assert.match(qualification, /if: github\.event_name == 'workflow_dispatch' && github\.ref == vars\.GC2_PROTECTED_REF/);
+  assert.match(qualification, /environment: gc2-qualification/);
+  assert.match(workflow, /os\.environ\['GC2_CONTROL_PLANE_URL'\] != 'https:\/\/amde-gc2-control-plane\.lnta17092012\.workers\.dev'/);
+  assert.doesNotMatch(workflow, /run:\s*\|[\s\S]{0,500}\$\{\{\s*inputs\./);
+});
+
+test.after(() => { globalThis.fetch = originalFetch; });

@@ -2,27 +2,17 @@ name: GC2 Linux Container Qualification
 
 on:
   workflow_dispatch:
-    inputs:
-      entrants_json:
-        description: "JSON array of entrant_ids to qualify (default single AMDE gVisor pilot)"
-        required: true
-        default: '["amde_v7_1_automl"]'
-        type: string
-      enable_gvisor:
-        description: "Install and require gVisor runsc (--platform=systrap)"
-        required: true
-        default: true
-        type: boolean
+    inputs: {}
   pull_request:
     paths:
-      - "docker/gc2/**"
-      - "scripts/gc2_container_worker.py"
-      - "scripts/gc2_qualify_adapters.py"
-      - "src/amde/arena/gc2/adapters.py"
-      - "src/amde/arena/gc2/protocol.py"
-      - "src/amde/arena/gc2/registry.py"
-      - "src/amde/arena/gc2/runner.py"
-      - ".github/workflows/gc2-container-qualification.yml"
+      - 'docker/gc2/**'
+      - 'scripts/gc2_container_worker.py'
+      - 'scripts/gc2_qualify_adapters.py'
+      - 'src/amde/arena/gc2/adapters.py'
+      - 'src/amde/arena/gc2/protocol.py'
+      - 'src/amde/arena/gc2/registry.py'
+      - 'src/amde/arena/gc2/runner.py'
+      - '.github/workflows/gc2-container-qualification.yml'
 
 permissions:
   contents: read
@@ -33,32 +23,62 @@ jobs:
     outputs:
       entrants: ${{ steps.set-matrix.outputs.entrants }}
     steps:
-      - id: set-matrix
+      - name: Checkout exact qualification source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate and encode entrant matrix
+        id: set-matrix
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo 'entrants=${{ inputs.entrants_json }}' >> "$GITHUB_OUTPUT"
-          else
-            echo 'entrants=["amde_v7_1_automl"]' >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          doc=json.load(open('docker/gc2/image_manifest.json',encoding='utf-8'))
+          entrants=[x['entrant_id'] for x in doc.get('images',[]) if x.get('track')=='main_complete_automl' and x.get('predictive_qualified',True)]
+          if len(entrants)!=10 or len(set(entrants))!=10:
+              raise SystemExit('Frozen main-track manifest must define exactly ten unique qualified entrants')
+          print('entrants=' + json.dumps(entrants, separators=(',', ':')))
+          PY
 
   qualify-entrant:
     needs: plan-matrix
+    # Registry write credentials are only available to a manually dispatched,
+    # environment-protected run on the configured protected branch. PR code
+    # never executes in a job with packages:write.
+    if: github.event_name == 'workflow_dispatch' && github.ref == vars.GC2_PROTECTED_REF
+    environment: gc2-qualification
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
-      fail-fast: false
+      fail-fast: true
       max-parallel: 2
       matrix:
         entrant: ${{ fromJson(needs.plan-matrix.outputs.entrants) }}
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - name: Checkout candidate commit
-        uses: actions/checkout@v4
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Require the configured protected ref
+        env:
+          EXPECTED_REF: ${{ vars.GC2_PROTECTED_REF }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED_REF"
+          test "$GITHUB_REF" = "$EXPECTED_REF"
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: '3.12'
 
       - name: Install host orchestrator dependencies
         run: |
@@ -66,78 +86,194 @@ jobs:
           python -m pip install numpy pandas psutil pyyaml scikit-learn scipy jsonschema
 
       - name: Install and verify gVisor runsc (systrap)
-        if: github.event_name != 'workflow_dispatch' || inputs.enable_gvisor
+        shell: bash
         run: |
           set -euo pipefail
           curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
           echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list >/dev/null
           sudo apt-get update -qq
           sudo apt-get install -y -qq runsc
-          sudo mkdir -p /etc/docker
-          echo '{"runtimes":{"runsc":{"path":"/usr/bin/runsc","runtimeArgs":["--platform=systrap","--systemd-cgroup"]}}}' | sudo tee /etc/docker/daemon.json >/dev/null
+          sudo install -d -m 0755 /etc/docker
+          echo '{"runtimes":{"runsc":{"path":"/usr/bin/runsc","runtimeArgs":["--platform=systrap"]}}}' | sudo tee /etc/docker/daemon.json >/dev/null
           sudo systemctl restart docker
           runsc --version
-          docker info --format '{{json .Runtimes}}' | grep -q '"runsc"'
+          docker info --format '{{json .Runtimes}}' | grep -q 'runsc'
 
-      - name: Verify Docker Engine availability
-        run: |
-          uname -a
-          docker version
-          docker info --format '{{json .Runtimes}}'
-
-      - name: Build and qualify isolated Linux container for ${{ matrix.entrant }}
+      - name: Build and qualify entrant under gVisor
         env:
           PYTHONPATH: ${{ github.workspace }}/src
+          MATRIX_ENTRANT: ${{ matrix.entrant }}
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p artifacts gc2_runner_tmp
-          GVISOR_FLAG="--require-gvisor"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.enable_gvisor }}" = "false" ]; then
-            GVISOR_FLAG=""
-          fi
           python docker/gc2/build_and_qualify.py \
-            --build \
-            $GVISOR_FLAG \
-            --tmp-root "${{ github.workspace }}/gc2_runner_tmp" \
-            --entrant "${{ matrix.entrant }}" \
-            --out "artifacts/gc2_qual_${{ matrix.entrant }}.json"
+            --build --require-gvisor \
+            --tmp-root "$GITHUB_WORKSPACE/gc2_runner_tmp" \
+            --entrant "$MATRIX_ENTRANT" \
+            --out "$GITHUB_WORKSPACE/artifacts/gc2_qual.json"
+          python - <<'PY'
+          import json, os
+          p = os.path.join(os.environ['GITHUB_WORKSPACE'], 'artifacts/gc2_qual.json')
+          doc = json.load(open(p, encoding='utf-8'))
+          imgs = doc.get('images')
+          if doc.get('qualification_status') != 'QUALIFIED_GVISOR_SANDBOXED' or not isinstance(imgs, list) or not imgs:
+              raise SystemExit('Qualification did not produce a gVisor-qualified image report')
+          for image in imgs:
+              if image.get('runtime_used') != 'runsc' or image.get('container_smoke_passed') is not True or not image.get('image_digest'):
+                  raise SystemExit('Every image must pass its runsc qualification before registry promotion')
+          PY
 
-      - name: Upload per-entrant qualification artifact
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Login to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Push immutable digest and smoke-test the pushed image with runsc
+        env:
+          MATRIX_ENTRANT: ${{ matrix.entrant }}
+          PYTHONPATH: ${{ github.workspace }}/src
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, subprocess
+          path = os.path.join(os.environ['GITHUB_WORKSPACE'], 'artifacts/gc2_qual.json')
+          doc = json.load(open(path, encoding='utf-8'))
+          owner = os.environ['GITHUB_REPOSITORY'].split('/')[0].lower()
+          for image in doc['images']:
+              entrant = image['entrant_id']
+              local_tag = image.get('image_tag')
+              if not local_tag or '@' in local_tag:
+                  raise SystemExit('Qualification report lacks the expected local image tag')
+              target = f"ghcr.io/{owner}/amde-gc2-{entrant}:{os.environ['GITHUB_SHA']}"
+              subprocess.run(['docker','tag',local_tag,target],check=True)
+              subprocess.run(['docker','push',target],check=True)
+              repo_digests = subprocess.check_output(['docker','image','inspect',target,'--format','{{json .RepoDigests}}'],text=True)
+              digests = json.loads(repo_digests)
+              ref = next((x for x in digests if x.startswith(f'ghcr.io/{owner}/amde-gc2-{entrant}@sha256:')),None)
+              if not ref:
+                  raise SystemExit('Registry did not return an immutable OCI manifest digest')
+              digest = ref.rsplit('@',1)[1]
+              subprocess.run(['docker','run','--rm','--runtime=runsc','--network=none','--entrypoint','python',ref,'-c','print("GC2_GVISOR_IMAGE_SMOKE_OK")'],check=True,stdout=subprocess.DEVNULL)
+              image['image_ref'] = ref
+              image['image_tag'] = ref
+              image['image_digest'] = digest
+              image['registry_digest'] = digest
+          doc['registry_host'] = 'ghcr.io'
+          doc['repository'] = os.environ['GITHUB_REPOSITORY']
+          doc['commit_sha'] = os.environ['GITHUB_SHA']
+          with open(path,'w',encoding='utf-8') as f:
+              json.dump(doc,f,sort_keys=True,separators=(',',':'))
+          PY
+
+      - name: Upload qualified registry manifest
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gc2-qual-${{ matrix.entrant }}
-          path: artifacts/gc2_qual_${{ matrix.entrant }}.json
-          if-no-files-found: warn
+          path: artifacts/gc2_qual.json
+          if-no-files-found: error
+          retention-days: 30
 
   aggregate-manifest:
     needs: qualify-entrant
-    if: always()
+    if: needs.qualify-entrant.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          python-version: "3.12"
-      - name: Install host manifest deps
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install host manifest dependencies
         run: python -m pip install numpy pandas psutil pyyaml scikit-learn scipy jsonschema
-      - name: Download all per-entrant qualification reports
-        uses: actions/download-artifact@v4
+      - name: Download all successful entrant qualification reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: gc2-qual-*
           path: ci_reports
-      - name: Merge and summarize Linux container manifest
+          merge-multiple: true
+      - name: Merge and validate complete qualified image manifest
         env:
           PYTHONPATH: ${{ github.workspace }}/src
         run: |
-          python docker/gc2/build_and_qualify.py \
-            --merge-dir ci_reports \
-            --out image_manifest_linux_ci.json || true
-          cat image_manifest_linux_ci.json | head -n 45
-      - name: Upload consolidated Linux container manifest
-        if: always()
-        uses: actions/upload-artifact@v4
+          set -euo pipefail
+          python docker/gc2/build_and_qualify.py --merge-dir ci_reports --out image_manifest_linux_ci.json
+          python - <<'PY'
+          import json
+          doc=json.load(open('image_manifest_linux_ci.json',encoding='utf-8'))
+          imgs=doc.get('images')
+          if doc.get('qualification_status') != 'QUALIFIED_GVISOR_SANDBOXED' or not isinstance(imgs,list) or not imgs:
+              raise SystemExit('Aggregate manifest is not fully gVisor-qualified')
+          if any(x.get('runtime_used')!='runsc' or x.get('container_smoke_passed') is not True or not str(x.get('image_ref','')).startswith('ghcr.io/') or '@sha256:' not in x.get('image_ref','') for x in imgs):
+              raise SystemExit('Aggregate manifest contains an unqualified or mutable image reference')
+          PY
+      - name: Upload final aggregate manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gc2-linux-image-manifest
           path: image_manifest_linux_ci.json
           if-no-files-found: error
+          retention-days: 30
+
+  promote-qualification:
+    needs: aggregate-manifest
+    if: github.event_name == 'workflow_dispatch' && needs.aggregate-manifest.result == 'success'
+    environment: gc2-qualification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GC2_CONTROL_PLANE_URL: https://amde-gc2-control-plane.lnta17092012.workers.dev
+      GC2_OIDC_AUDIENCE: https://amde-gc2-control-plane
+      PYTHONPATH: ${{ github.workspace }}/src
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install manifest dependencies
+        run: python -m pip install numpy pandas psutil pyyaml scikit-learn scipy jsonschema
+      - name: Download completed aggregate manifest
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: gc2-linux-image-manifest
+          path: promotion
+      - name: Register qualification from protected workflow identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          oidc_url="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$(python -c 'import os,urllib.parse; print(urllib.parse.quote(os.environ["GC2_OIDC_AUDIENCE"], safe=""))')"
+          export GC2_OIDC_TOKEN="$(curl --fail --silent --show-error -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$oidc_url" | python -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          python - <<'PY'
+          import json,os,urllib.request
+          path='promotion/image_manifest_linux_ci.json'
+          report=json.load(open(path,encoding='utf-8'))
+          images=report.get('images')
+          if report.get('qualification_status')!='QUALIFIED_GVISOR_SANDBOXED' or not isinstance(images,list) or not images:
+              raise SystemExit('Incomplete qualification report; promotion denied')
+          for image in images:
+              if image.get('runtime_used')!='runsc' or image.get('container_smoke_passed') is not True or not str(image.get('image_ref','')).startswith('ghcr.io/') or '@sha256:' not in image.get('image_ref',''):
+                  raise SystemExit('Qualification promotion requires every verified immutable gVisor image')
+          report['github_actions_gvisor_verified']=True
+          body=json.dumps({'report':report},separators=(',',':')).encode()
+          req=urllib.request.Request(os.environ['GC2_CONTROL_PLANE_URL']+'/api/v2/control/qualifications/register',data=body,headers={'Content-Type':'application/json','Authorization':'Bearer '+os.environ['GC2_OIDC_TOKEN']},method='POST')
+          with urllib.request.urlopen(req,timeout=30) as response:
+              result=json.load(response)
+          print(json.dumps({'accepted':result.get('accepted'),'qualified_images':result.get('qualified_images')}))
+          PY

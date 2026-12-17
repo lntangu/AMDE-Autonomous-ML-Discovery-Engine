@@ -3,6 +3,9 @@ main = "src/index.mjs"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
+[triggers]
+crons = ["* * * * *"]
+
 [vars]
 GC2_PROTOCOL_VERSION = "2.0.0"
 ALLOWED_ORIGINS = "https://amde-gc2-observatory.lnta17092012.workers.dev,https://amde-gc2-observatory.pages.dev,https://amde-autonomous-ml-discovery-engine.pages.dev,http://127.0.0.1:8052"

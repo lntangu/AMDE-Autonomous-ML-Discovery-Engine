@@ -4,82 +4,205 @@ on:
   workflow_dispatch:
     inputs:
       campaign_id:
-        description: "Campaign ID to execute tasks for"
+        description: Server-created campaign ID
         required: true
         type: string
       control_plane_url:
-        description: "HTTPS Control Plane URL (e.g. Cloudflare Worker)"
+        description: Allowlisted GC2 control-plane base URL
         required: true
         type: string
+        default: https://amde-gc2-control-plane.lnta17092012.workers.dev
       officiality:
-        description: "DEMO_NON_OFFICIAL or OFFICIAL_SANDBOXED"
+        description: Execution lane
         required: true
-        default: "DEMO_NON_OFFICIAL"
-        type: string
+        type: choice
+        options: [DEMO_NON_OFFICIAL, OFFICIAL_SANDBOXED]
+        default: DEMO_NON_OFFICIAL
       shard_id:
-        description: "Optional deterministic shard ID (0-3)"
-        required: false
-        default: "0"
-        type: string
+        description: Deterministic shard ID from 0 through 3
+        required: true
+        type: number
+        default: 0
       max_tasks:
-        description: "Maximum tasks to pull in this worker invocation"
+        description: Upper bound on tasks for this run
+        required: true
+        type: number
+        default: 4
+      qualification_run_id:
+        description: Successful protected gVisor qualification workflow run (official only)
         required: false
-        default: "4"
-        type: string
+        type: number
 
 permissions:
   contents: read
 
 jobs:
   federated-worker:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    if: github.event_name == 'workflow_dispatch' && github.ref == vars.GC2_PROTECTED_REF
+    environment: ${{ inputs.officiality == 'OFFICIAL_SANDBOXED' && 'gc2-official' || 'gc2-demo' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+      id-token: write
+    env:
+      GC2_CONTROL_PLANE_URL: ${{ inputs.control_plane_url }}
+      GC2_OIDC_AUDIENCE: https://amde-gc2-control-plane
+      GC2_EXPECTED_WORKER_REF: ${{ vars.GC2_PROTECTED_REF }}
+      GC2_CAMPAIGN_ID: ${{ inputs.campaign_id }}
+      GC2_OFFICIALITY: ${{ inputs.officiality }}
+      GC2_SHARD_ID: ${{ inputs.shard_id }}
+      GC2_MAX_TASKS: ${{ inputs.max_tasks }}
+      GC2_QUALIFICATION_RUN_ID: ${{ inputs.qualification_run_id }}
+      GC2_WORKER_ID: gha-${{ github.run_id }}-a${{ github.run_attempt }}-s${{ inputs.shard_id }}
     steps:
-      - name: Checkout candidate commit
-        uses: actions/checkout@v4
+      - name: Validate trusted dispatch parameters and destination
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, re, urllib.parse
+          u = urllib.parse.urlparse(os.environ['GC2_CONTROL_PLANE_URL'])
+          if os.environ['GC2_CONTROL_PLANE_URL'] != 'https://amde-gc2-control-plane.lnta17092012.workers.dev' or u.scheme != 'https' or u.hostname != 'amde-gc2-control-plane.lnta17092012.workers.dev' or u.username or u.password or u.port not in (None, 443) or u.path or u.query or u.fragment:
+              raise SystemExit('Control plane URL is outside the fixed HTTPS allowlist')
+          if os.environ['GITHUB_REF'] != os.environ.get('GC2_EXPECTED_WORKER_REF', ''):
+              raise SystemExit('Workflow ref is not the configured protected ref')
+          if not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', os.environ['GC2_CAMPAIGN_ID']):
+              raise SystemExit('Invalid campaign ID')
+          if os.environ['GC2_OFFICIALITY'] not in {'DEMO_NON_OFFICIAL', 'OFFICIAL_SANDBOXED'}:
+              raise SystemExit('Invalid officiality')
+          if not 0 <= int(os.environ['GC2_SHARD_ID']) <= 3 or not 1 <= int(os.environ['GC2_MAX_TASKS']) <= 20:
+              raise SystemExit('Invalid shard or task bound')
+          qrun = os.environ.get('GC2_QUALIFICATION_RUN_ID', '')
+          if os.environ['GC2_OFFICIALITY'] == 'OFFICIAL_SANDBOXED' and not qrun.isdigit():
+              raise SystemExit('Official execution requires the successful immutable image qualification run ID')
+          PY
+
+      - name: Checkout exact dispatched commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: '3.12'
+
+      - name: Fetch and verify the protected image qualification manifest
+        if: inputs.officiality == 'OFFICIAL_SANDBOXED'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_REF: ${{ vars.GC2_PROTECTED_REF }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$GC2_QUALIFICATION_RUN_ID" ]; then
+            selected_run="$GC2_QUALIFICATION_RUN_ID"
+          else
+            selected_run="$(python - <<'PY'
+          import json, os, subprocess
+          expected = os.environ['EXPECTED_REF'].removeprefix('refs/heads/')
+          raw = subprocess.check_output(['gh','api',f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/gc2-container-qualification.yml/runs?branch={expected}&status=success&per_page=100"], text=True)
+          runs = json.loads(raw).get('workflow_runs', [])
+          matches = [r for r in runs if r.get('conclusion') == 'success' and r.get('event') == 'workflow_dispatch' and r.get('path') == '.github/workflows/gc2-container-qualification.yml' and r.get('head_branch') == expected and r.get('head_sha') == os.environ['GITHUB_SHA']]
+          if not matches:
+              raise SystemExit('No successful protected qualification exists for this exact worker commit')
+          matches.sort(key=lambda r: (int(r.get('run_number', 0)), int(r.get('run_attempt', 0))), reverse=True)
+          print(matches[0]['id'])
+          PY
+          )"
+          fi
+          run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$selected_run")"
+          printf '%s' "$run_json" | python -c 'import json,os,sys; r=json.load(sys.stdin); expected=os.environ["EXPECTED_REF"].removeprefix("refs/heads/"); assert r.get("conclusion")=="success" and r.get("event")=="workflow_dispatch" and r.get("path")==".github/workflows/gc2-container-qualification.yml" and r.get("head_branch")==expected and r.get("head_sha")==os.environ["GITHUB_SHA"], "Qualification run is not a successful protected dispatch for this exact commit"'
+          mkdir -p "$RUNNER_TEMP/gc2-qualification"
+          gh run download "$selected_run" --repo "$GITHUB_REPOSITORY" --name gc2-linux-image-manifest --dir "$RUNNER_TEMP/gc2-qualification"
+          python - <<'PY'
+          import json,os,re,shutil
+          p=os.path.join(os.environ['RUNNER_TEMP'],'gc2-qualification','image_manifest_linux_ci.json')
+          doc=json.load(open(p,encoding='utf-8'))
+          images=doc.get('images')
+          if doc.get('qualification_status')!='QUALIFIED_GVISOR_SANDBOXED' or not isinstance(images,list) or not images:
+              raise SystemExit('Qualification manifest is incomplete or not gVisor-qualified')
+          for image in images:
+              ref=str(image.get('image_tag') or '')
+              if image.get('runtime_used')!='runsc' or image.get('container_smoke_passed') is not True or not re.fullmatch(r'ghcr\.io/[a-z0-9_.-]+/amde-gc2-[a-z0-9_.-]+@sha256:[a-f0-9]{64}',ref):
+                  raise SystemExit('Manifest contains a non-qualified or mutable image reference')
+              image['image_ref']=ref
+              image['image_digest']=ref.rsplit('@',1)[1]
+          shutil.copyfile(p,os.path.join(os.environ['GITHUB_WORKSPACE'],'docker','gc2','image_manifest.json'))
+          PY
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Install GC2 runtime dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[observatory]" httpx
+          pip install -e '.[observatory]'
 
-      - name: Fail-closed gVisor gate when OFFICIAL_SANDBOXED requested
+      - name: Install and verify gVisor runtime for official tasks
         if: inputs.officiality == 'OFFICIAL_SANDBOXED'
+        shell: bash
         run: |
-          if ! command -v runsc >/dev/null 2>&1; then
-            echo "ERROR: OFFICIAL_SANDBOXED requires runsc gVisor runtime on worker." >&2
-            exit 1
-          fi
-          docker info --format '{{json .Runtimes}}' | grep -q runsc
+          set -euo pipefail
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq runsc
+          sudo install -d -m 0755 /etc/docker
+          echo '{"runtimes":{"runsc":{"path":"/usr/bin/runsc","runtimeArgs":["--platform=systrap"]}}}' | sudo tee /etc/docker/daemon.json >/dev/null
+          sudo systemctl restart docker
+          runsc --version
+          docker info --format '{{json .Runtimes}}' | grep -q 'runsc'
 
-      - name: Execute federated leased tasks against control plane
-        env:
-          GC2_CONTROL_TOKEN: ${{ secrets.GC2_CONTROL_TOKEN }}
+      - name: Exchange GitHub OIDC identity for scoped worker credential
+        shell: bash
         run: |
-          if [ -z "${GC2_CONTROL_TOKEN:-}" ]; then
-            echo "ERROR: GC2_CONTROL_TOKEN secret is required for authenticated worker writes." >&2
-            exit 1
-          fi
-          RUNTIME_QUAL="RUNC_TIER1_ONLY"
-          AUTH_MODE="NON_OFFICIAL_ONLY"
-          if [ "${{ inputs.officiality }}" = "OFFICIAL_SANDBOXED" ]; then
-            RUNTIME_QUAL="QUALIFIED_GVISOR_SANDBOXED"
-            AUTH_MODE="OFFICIAL_AUTHORIZED"
+          set -euo pipefail
+          oidc_url="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$(python -c 'import os,urllib.parse; print(urllib.parse.quote(os.environ["GC2_OIDC_AUDIENCE"], safe=""))')"
+          export GC2_OIDC_TOKEN="$(curl --fail --silent --show-error -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$oidc_url" | python -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          python - <<'PY'
+          import json, os, urllib.request
+          payload = {
+              'worker_id': os.environ['GC2_WORKER_ID'],
+              'campaign_id': os.environ['GC2_CAMPAIGN_ID'],
+              'officiality': os.environ['GC2_OFFICIALITY'],
+              'approved_image_digest': None,
+          }
+          request = urllib.request.Request(
+              os.environ['GC2_CONTROL_PLANE_URL'] + '/api/v2/control/worker-token',
+              data=json.dumps(payload).encode(),
+              headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + os.environ['GC2_OIDC_TOKEN']},
+              method='POST',
+          )
+          with urllib.request.urlopen(request, timeout=20) as response:
+              token = json.load(response)['worker_token']
+          if not token or '\n' in token:
+              raise SystemExit('Worker token exchange returned an invalid token')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env_file:
+              env_file.write('GC2_WORKER_TOKEN=' + token + '\n')
+          PY
+
+      - name: Execute actual worker and submit prediction artifacts only
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime_args=()
+          if [ "$GC2_OFFICIALITY" = "OFFICIAL_SANDBOXED" ]; then
+            # Python runner launches each immutable entrant image with --runtime=runsc and fails closed otherwise.
+            runtime_args+=(--use-container --runtime-qualification QUALIFIED_GVISOR_SANDBOXED --official-auth OFFICIAL_AUTHORIZED)
+          else
+            runtime_args+=(--runtime-qualification RUNC_TIER1_ONLY --official-auth NON_OFFICIAL_ONLY)
           fi
           python -m amde.arena.gc2.cli cluster-worker \
-            --worker-id "gha-${{ github.run_id }}-s${{ inputs.shard_id }}" \
-            --provider "github_actions" \
-            --control-plane-url "${{ inputs.control_plane_url }}" \
-            --campaign-id "${{ inputs.campaign_id }}" \
-            --officiality "${{ inputs.officiality }}" \
-            --shard-id "${{ inputs.shard_id }}" \
-            --max-tasks "${{ inputs.max_tasks }}" \
-            --runtime-qualification "$RUNTIME_QUAL" \
-            --official-auth "$AUTH_MODE" \
-            --vcpu-count 4 \
-            --available-ram-gb 14.0
+            --worker-id "$GC2_WORKER_ID" \
+            --provider github_actions \
+            --control-plane-url "$GC2_CONTROL_PLANE_URL" \
+            --campaign-id "$GC2_CAMPAIGN_ID" \
+            --officiality "$GC2_OFFICIALITY" \
+            --shard-id "$GC2_SHARD_ID" \
+            --max-tasks "$GC2_MAX_TASKS" \
+            --repo-root . \
+            --submit-artifacts-only \
+            "${runtime_args[@]}"

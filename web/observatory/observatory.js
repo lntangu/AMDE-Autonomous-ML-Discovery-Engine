@@ -747,17 +747,29 @@
       renderAll();
       connectSSE();
     } catch (_) {
-      // Static snapshot fallback when hosted without live API backend
+      // A demo snapshot must never be presented in official mode. When the
+      // official API is unavailable, show an explicit empty INCOMPLETE view.
       state.snapshotFallback = true;
-      const snap = await fetchJson("./data/demo_snapshot.json");
-      state.overview = snap.overview;
-      state.leaderboards = snap.leaderboards;
-      state.competitors = snap.competitors || [];
-      state.datasets = snap.datasets || [];
-      state.runs = (snap.runs && snap.runs.runs) || [];
-      state.events = snap.events || [];
-      state.evidence = { bundles: snap.evidence || [], event_chain: snap.chain || {} };
-      pill.textContent = "Disconnected — Static Snapshot";
+      if (state.demoMode) {
+        const snap = await fetchJson("./data/demo_snapshot.json");
+        state.overview = snap.overview;
+        state.leaderboards = snap.leaderboards;
+        state.competitors = snap.competitors || [];
+        state.datasets = snap.datasets || [];
+        state.runs = (snap.runs && snap.runs.runs) || [];
+        state.events = snap.events || [];
+        state.evidence = { bundles: snap.evidence || [], event_chain: snap.chain || {} };
+        pill.textContent = "Disconnected — Demo Snapshot (Non-Official)";
+      } else {
+        state.overview = { officiality: "OFFICIAL_SANDBOXED", officiality_label: "OFFICIAL MODE — LIVE DATA UNAVAILABLE", campaign_id: "none", state_counts: {} };
+        state.leaderboards = { officiality: "OFFICIAL_SANDBOXED", campaign_id: null, stage: "StageB", verdict: "INCOMPLETE", reason: "Live official control-plane data is unavailable.", leaderboards: { overall_complete_automl: [] } };
+        state.competitors = [];
+        state.datasets = [];
+        state.runs = [];
+        state.events = [];
+        state.evidence = { bundles: [], event_chain: { valid: false, complete: false, checked_events: 0 } };
+        pill.textContent = "Disconnected — Official Data Unavailable";
+      }
       pill.className = "pill pill-warn";
       renderAll();
     }
