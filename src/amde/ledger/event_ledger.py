@@ -245,7 +245,8 @@ class EventLedger:
 
             if self._worker_thread.is_alive():
                 self._write_queue.put(None)
-                self._worker_thread.join(timeout=5.0)
+                # Exceed sqlite3 connect(timeout=10.0) + busy_timeout + Windows NTFS WAL checkpoint latency
+                self._worker_thread.join(timeout=20.0)
 
             if self._worker_thread.is_alive():
                 raise RuntimeError(
