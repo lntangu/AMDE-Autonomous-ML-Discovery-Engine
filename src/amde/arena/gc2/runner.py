@@ -555,9 +555,46 @@ def referee_score_prediction_artifact(
     repo_root: Path,
     evidence_root: Path | None = None,
     referee_id: str = "gc2_trusted_referee",
+    expected_task_type: str | None = None,
+    expected_primary_metric: str | None = None,
+    expected_dataset_id: str | None = None,
+    expected_campaign_id: str | None = None,
+    expected_stage: str | None = None,
+    expected_officiality: str | None = None,
+    expected_seed: int | None = None,
+    expected_entrant_id: str | None = None,
 ) -> dict[str, Any]:
     """Trusted referee evaluation: validate provenance + predictions against protected y_test and score."""
-    officiality = str(artifact.get("officiality") or DataOfficiality.DEMO_NON_OFFICIAL.value)
+    for forged_key in ("score", "skill_score", "baseline_score", "referee_evaluated", "y_train"):
+        if forged_key in artifact:
+            raise PermissionError(f"Worker artifact illegally supplied protected key {forged_key!r}.")
+
+    officiality = str(expected_officiality or artifact.get("officiality") or DataOfficiality.DEMO_NON_OFFICIAL.value)
+    if expected_officiality is not None and str(artifact.get("officiality") or "") != str(expected_officiality):
+        raise ValueError(
+            f"Authoritative officiality mismatch: expected={expected_officiality!r}, got={artifact.get('officiality')!r}"
+        )
+    if expected_campaign_id is not None and str(artifact.get("campaign_id") or "") != str(expected_campaign_id):
+        raise ValueError(
+            f"Authoritative campaign_id mismatch: expected={expected_campaign_id!r}, got={artifact.get('campaign_id')!r}"
+        )
+    if expected_stage is not None and str(artifact.get("stage") or "") != str(expected_stage):
+        raise ValueError(
+            f"Authoritative stage mismatch: expected={expected_stage!r}, got={artifact.get('stage')!r}"
+        )
+    if expected_entrant_id is not None and str(artifact.get("entrant_id") or "") != str(expected_entrant_id):
+        raise ValueError(
+            f"Authoritative entrant_id mismatch: expected={expected_entrant_id!r}, got={artifact.get('entrant_id')!r}"
+        )
+    if expected_dataset_id is not None and str(artifact.get("dataset_id") or "") != str(expected_dataset_id):
+        raise ValueError(
+            f"Authoritative dataset_id mismatch: expected={expected_dataset_id!r}, got={artifact.get('dataset_id')!r}"
+        )
+    if expected_seed is not None and str(artifact.get("seed")) != str(int(expected_seed)):
+        raise ValueError(
+            f"Authoritative seed mismatch: expected={expected_seed!r}, got={artifact.get('seed')!r}"
+        )
+
     exec_kind = str(artifact.get("execution_kind") or "")
     if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
         if exec_kind == "SYNTHETIC_CONNECTIVITY_PING" or artifact.get("synthetic_demo_only"):
@@ -573,6 +610,39 @@ def referee_score_prediction_artifact(
             raise PermissionError(
                 f"Image digest mismatch for {artifact['entrant_id']!r}: expected={expected_digest}, got={artifact.get('image_digest')!r}"
             )
+    if artifact.get("status") == "ok" and (
+        artifact.get("container_executed") is False or artifact.get("container_failure") is True
+    ):
+        raise PermissionError("Refusing status='ok' on an artifact flagged as failed container execution.")
+
+    if expected_task_type is not None and str(artifact.get("task_type") or "") != str(expected_task_type):
+        raise ValueError(
+            f"Authoritative task_type mismatch: expected={expected_task_type!r}, got={artifact.get('task_type')!r}"
+        )
+    auth_task_type = str(expected_task_type or artifact.get("task_type") or "").strip()
+    if auth_task_type not in ("binary", "multiclass", "regression"):
+        raise ValueError(f"Unsupported or missing authoritative task_type: {auth_task_type!r}")
+
+    if expected_primary_metric is not None and str(artifact.get("primary_metric") or "") != str(expected_primary_metric):
+        raise ValueError(
+            f"Authoritative primary_metric mismatch: expected={expected_primary_metric!r}, got={artifact.get('primary_metric')!r}"
+        )
+    default_metric = (
+        "norm_rmse_skill"
+        if auth_task_type == "regression"
+        else ("roc_auc" if auth_task_type == "binary" else "neg_log_loss")
+    )
+    auth_primary_metric = str(expected_primary_metric or artifact.get("primary_metric") or default_metric).strip()
+    reg_metrics = {"norm_rmse_skill", "neg_rmse", "r2"}
+    cls_metrics = {"roc_auc", "pr_auc", "neg_log_loss", "accuracy", "balanced_accuracy", "f1_macro"}
+    if auth_task_type == "regression" and auth_primary_metric not in reg_metrics:
+        raise ValueError(
+            f"Incompatible primary_metric {auth_primary_metric!r} for task_type {auth_task_type!r}."
+        )
+    if auth_task_type in ("binary", "multiclass") and auth_primary_metric not in cls_metrics:
+        raise ValueError(
+            f"Incompatible primary_metric {auth_primary_metric!r} for task_type {auth_task_type!r}."
+        )
 
     expected_art_sha = str(artifact.get("prediction_artifact_sha256") or "")
     computed_art_sha = compute_prediction_artifact_sha256(artifact)
@@ -580,7 +650,7 @@ def referee_score_prediction_artifact(
         raise ValueError(
             f"Prediction artifact SHA-256 mismatch: declared={expected_art_sha!r}, computed={computed_art_sha!r}"
         )
-    if artifact.get("y_test") is not None or not bool(artifact.get("y_test_absent_verified", False)):
+    if "y_test" in artifact or not bool(artifact.get("y_test_absent_verified", False)):
         err_msg = "Runtime leakage audit failed: y_test missing-from-worker invariant violated."
         return {
             "state": RunLifecycleState.FAILED.value,
@@ -613,12 +683,14 @@ def referee_score_prediction_artifact(
     base_prov = {
         "task_id": artifact.get("task_id"),
         "run_id": run_id,
-        "campaign_id": artifact.get("campaign_id"),
+        "campaign_id": expected_campaign_id or artifact.get("campaign_id"),
         "officiality": officiality,
-        "stage": artifact.get("stage"),
-        "entrant_id": artifact.get("entrant_id"),
-        "dataset_id": artifact.get("dataset_id"),
-        "seed": int(artifact.get("seed", 0)),
+        "stage": expected_stage or artifact.get("stage"),
+        "entrant_id": expected_entrant_id or artifact.get("entrant_id"),
+        "dataset_id": expected_dataset_id or artifact.get("dataset_id"),
+        "task_type": auth_task_type,
+        "primary_metric": auth_primary_metric,
+        "seed": int(expected_seed if expected_seed is not None else artifact.get("seed", 0)),
         "attempt_number": int(artifact.get("attempt_number", 1)),
         "worker_id": artifact.get("worker_id"),
         "execution_kind": exec_kind,
@@ -655,17 +727,22 @@ def referee_score_prediction_artifact(
             "prediction_artifact_sha256": expected_art_sha,
             "image_digest": artifact.get("image_digest"),
             "docker_runtime": artifact.get("docker_runtime"),
+            "task_type": auth_task_type,
+            "primary_metric": auth_primary_metric,
             "bundle_sha256": bundle_sha,
             "evidence_payload": {**ev_payload, "expected_sha256": bundle_sha},
         }
 
+    if artifact.get("y_test_pred") is None:
+        raise ValueError("Worker artifact with status='ok' is missing y_test_pred.")
+
     metrics = evaluate_gc2_predictions(
-        task_type=str(artifact["task_type"]),
+        task_type=auth_task_type,
         y_true=np.asarray(y_test),
         y_pred=np.asarray(artifact["y_test_pred"]),
         y_proba=np.asarray(artifact["y_test_proba"], dtype=np.float64) if artifact.get("y_test_proba") is not None else None,
         y_train=np.asarray(y_train) if y_train is not None else None,
-        primary_metric=str(artifact.get("primary_metric") or ""),
+        primary_metric=auth_primary_metric,
         require_train_baseline=(officiality == DataOfficiality.OFFICIAL_SANDBOXED.value),
     )
     if metrics.get("status") != "ok":
@@ -690,9 +767,15 @@ def referee_score_prediction_artifact(
             "prediction_artifact_sha256": expected_art_sha,
             "image_digest": artifact.get("image_digest"),
             "docker_runtime": artifact.get("docker_runtime"),
+            "task_type": auth_task_type,
+            "primary_metric": auth_primary_metric,
             "bundle_sha256": bundle_sha,
             "evidence_payload": {**ev_payload, "expected_sha256": bundle_sha},
         }
+    if str(metrics.get("primary_metric_name") or "") != auth_primary_metric:
+        raise ValueError(
+            f"Evaluated metric mismatch: expected={auth_primary_metric!r}, got={metrics.get('primary_metric_name')!r}"
+        )
 
     skill = float(metrics["skill_score"])
     raw_score = metrics.get("primary_score")
@@ -772,6 +855,8 @@ def referee_score_prediction_artifact(
         "prediction_artifact_sha256": expected_art_sha,
         "image_digest": artifact.get("image_digest"),
         "docker_runtime": artifact.get("docker_runtime"),
+        "task_type": auth_task_type,
+        "primary_metric": auth_primary_metric,
         "bundle_sha256": bundle_sha,
         "evidence_payload": {**ev_payload, "expected_sha256": bundle_sha},
     }
@@ -1236,20 +1321,32 @@ class GC2CampaignRunner:
     ) -> dict[str, Any]:
         """Execute a leased task using real staged data + container/adapter WITHOUT y_test access."""
         officiality = str(task.get("officiality") or self.officiality)
+        resolved_image_ref: str | None = None
+        resolved_image_digest: str | None = None
         if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
             self._assert_mode_authorized()
             run_in_container = True
             enforce_gvisor = True
+            resolved_image_ref, resolved_image_digest = _resolve_qualified_image_ref(
+                self.repo_root, str(task["entrant_id"])
+            )
             if task.get("approved_image_digest"):
-                _, manifest_digest = _resolve_qualified_image_ref(self.repo_root, str(task["entrant_id"]))
-                if str(manifest_digest).lower() != str(task["approved_image_digest"]).lower():
+                if str(resolved_image_digest).lower() != str(task["approved_image_digest"]).lower():
                     raise RuntimeError(
                         f"Task approved_image_digest mismatch for {task['entrant_id']!r}: "
-                        f"task={task['approved_image_digest']} vs manifest={manifest_digest}"
+                        f"task={task['approved_image_digest']} vs manifest={resolved_image_digest}"
                     )
         else:
             run_in_container = bool(use_container)
             enforce_gvisor = bool(require_gvisor and run_in_container)
+            if run_in_container:
+                try:
+                    resolved_image_ref, resolved_image_digest = _resolve_qualified_image_ref(
+                        self.repo_root, str(task["entrant_id"])
+                    )
+                except Exception:
+                    resolved_image_digest = str(task.get("approved_image_digest") or "") or None
+                    resolved_image_ref = resolved_image_digest
 
         ds_manifest = self.repo_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
         ds_data = load_staged_dataset_splits(
@@ -1301,6 +1398,19 @@ class GC2CampaignRunner:
         except Exception as exc:
             host_wall_s = round(time.perf_counter() - t0, 4)
             err_msg = scrub_secrets(f"{type(exc).__name__}: {exc}")
+            if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired)):
+                err_fc = FailureClass.TIMEOUT.value
+            elif isinstance(exc, MemoryError):
+                err_fc = FailureClass.ENTRANT_OOM.value
+            elif isinstance(exc, (FileNotFoundError, PermissionError)) and run_in_container:
+                err_fc = FailureClass.INFRA_CORRUPTION.value
+            else:
+                err_fc = FailureClass.MODEL_FAILURE.value
+            fail_exec_kind = (
+                "REAL_GVISOR_CONTAINER"
+                if (run_in_container and enforce_gvisor)
+                else ("REAL_DOCKER_CONTAINER" if run_in_container else "REAL_LOCAL_ADAPTER")
+            )
             artifact = {
                 "task_id": str(task["task_id"]),
                 "run_id": str(task.get("run_id") or ""),
@@ -1315,25 +1425,30 @@ class GC2CampaignRunner:
                 "attempt_number": int(task.get("attempt_number", 1)),
                 "worker_id": worker_id,
                 "lease_id": str(task.get("lease_id") or ""),
-                "execution_kind": "REAL_GVISOR_CONTAINER" if run_in_container else "REAL_LOCAL_ADAPTER",
+                "execution_kind": fail_exec_kind,
                 "status": "failed",
-                "error_class": FailureClass.MODEL_FAILURE.value,
+                "error_class": err_fc,
                 "error_summary": err_msg,
+                "container_executed": False,
+                "container_failure": bool(run_in_container),
                 "host_wall_time_s": host_wall_s,
                 "reported_train_time_s": host_wall_s,
                 "peak_rss_mb": 0.0,
                 "y_test_pred": None,
                 "y_test_proba": None,
                 "y_test_absent_verified": True,
-                "image_ref": None,
-                "image_digest": None,
-                "docker_runtime": "runsc" if (run_in_container and enforce_gvisor) else "host_python",
+                "image_ref": resolved_image_ref,
+                "image_digest": resolved_image_digest,
+                "docker_runtime": "runsc" if (run_in_container and enforce_gvisor) else ("runc" if run_in_container else "host_python"),
                 "payload_sha256": None,
                 "dataset_content_sha256": ds_data["content_sha256"],
             }
             artifact["prediction_artifact_sha256"] = compute_prediction_artifact_sha256(artifact)
             return {
                 "artifact": artifact,
+                "task_type": ds_data["task_type"],
+                "primary_metric": ds_data["primary_metric"],
+                "stage": ds_data["stage"],
                 "y_train": ds_data["y_train"],
                 "y_test": ds_data["y_test"],
             }
@@ -1378,6 +1493,9 @@ class GC2CampaignRunner:
         artifact["prediction_artifact_sha256"] = compute_prediction_artifact_sha256(artifact)
         return {
             "artifact": artifact,
+            "task_type": ds_data["task_type"],
+            "primary_metric": ds_data["primary_metric"],
+            "stage": ds_data["stage"],
             "y_train": ds_data["y_train"],
             "y_test": ds_data["y_test"],
         }
