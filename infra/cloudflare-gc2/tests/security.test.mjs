@@ -6,11 +6,13 @@ import { readFileSync } from "node:fs";
 import worker from "../src/index.mjs";
 
 const root = new URL("..", import.meta.url);
-const migrations = ["migrations/0001_init.sql", "migrations/0002_security_reservations.sql"];
+const migrations = ["migrations/0001_init.sql", "migrations/0002_security_reservations.sql", "migrations/0003_private_referee_artifacts.sql"];
 const repo = "lntangu/AMDE-Autonomous-ML-Discovery-Engine";
 const protectedRef = "refs/heads/remediation/gc2-antigravity";
 const workerWorkflow = `${repo}/.github/workflows/gc2-federated-worker.yml@${protectedRef}`;
-const refereeWorkflow = `${repo}/.github/workflows/gc2-referee.yml@${protectedRef}`;
+const refereeWorkflow = `${repo}/.github/workflows/gc2-referee-dispatch.yml@${protectedRef}`;
+const refereeReusableSha = "63587293aa80fa6025658677002624d248480cde";
+const refereeReusableWorkflow = `lntangu/AMDE-GC2-Assurance/.github/workflows/referee-evaluate.yml@${refereeReusableSha}`;
 const qualificationWorkflow = `${repo}/.github/workflows/gc2-container-qualification.yml@${protectedRef}`;
 const workflowSha = "6bea36d499c0152325256d545171ac81ccb6ee89";
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -37,7 +39,7 @@ function canonicalJson(value) {
   return JSON.stringify(canonical(value));
 }
 
-function jwt({ environment = "gc2-demo", workflowRef = workerWorkflow, jti = `jti-${crypto.randomUUID()}`, overrides = {} } = {}) {
+function jwt({ environment = "gc2-demo", workflowRef = workerWorkflow, jobWorkflowRef = workflowRef, jobWorkflowSha = workflowSha, jti = `jti-${crypto.randomUUID()}`, overrides = {} } = {}) {
   const now = Math.floor(Date.now() / 1000);
   const claims = {
     iss: "https://token.actions.githubusercontent.com",
@@ -45,7 +47,8 @@ function jwt({ environment = "gc2-demo", workflowRef = workerWorkflow, jti = `jt
     sub: `repo:${repo}:environment:${environment}`,
     repository: repo,
     workflow_ref: workflowRef,
-    job_workflow_ref: workflowRef,
+    job_workflow_ref: jobWorkflowRef,
+    job_workflow_sha: jobWorkflowSha,
     workflow_sha: workflowSha,
     sha: workflowSha,
     ref: protectedRef,
@@ -97,8 +100,16 @@ class LocalD1 {
 
 function fixture(extra = {}) {
   const db = new LocalD1();
+  const objects = new Map();
   const env = {
     GC2_DB: db,
+    GC2_ARTIFACTS: {
+      async head(key) { const bytes = objects.get(key); return bytes ? { size: bytes.byteLength } : null; },
+      async put(key, value) { objects.set(key, new Uint8Array(value)); },
+      async get(key) { const bytes = objects.get(key); return bytes ? { size: bytes.byteLength, arrayBuffer: async () => bytes.slice().buffer } : null; },
+      async delete(key) { objects.delete(key); },
+      objects,
+    },
     GC2_ADMIN_TOKEN: "test-admin-only-secret",
     GC2_GITHUB_REPOSITORY: repo,
     GC2_PROTECTED_REF: protectedRef,
@@ -106,6 +117,9 @@ function fixture(extra = {}) {
     GC2_APPROVED_WORKFLOW_SHA: workflowSha,
     GC2_WORKER_WORKFLOW_REF: workerWorkflow,
     GC2_REFEREE_WORKFLOW_REF: refereeWorkflow,
+    GC2_REFEREE_CALLER_WORKFLOW_REF: refereeWorkflow,
+    GC2_REFEREE_REUSABLE_WORKFLOW_REF: refereeReusableWorkflow,
+    GC2_REFEREE_REUSABLE_WORKFLOW_SHA: refereeReusableSha,
     GC2_QUALIFICATION_WORKFLOW_REF: qualificationWorkflow,
     GC2_QUALIFICATION_WORKFLOW_SHA: workflowSha,
     GC2_QUALIFICATION_ENVIRONMENT: "gc2-qualification",
@@ -129,6 +143,14 @@ function req(path, body, token, method = "POST") {
 async function call(env, path, body, token, method = "POST") {
   const response = await worker.fetch(req(path, body, token, method), env);
   return { response, body: await response.json() };
+}
+
+async function callRaw(env, path, token, method = "GET", rawBody = undefined, headers = {}) {
+  const response = await worker.fetch(new Request(`https://gc2.test${path}`, {
+    method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+    ...(rawBody === undefined ? {} : { body: rawBody }),
+  }), env);
+  return { response, bytes: new Uint8Array(await response.arrayBuffer()) };
 }
 
 function seedCampaign(db, campaignId, officiality = "DEMO_NON_OFFICIAL") {
@@ -176,6 +198,18 @@ test("OIDC exchange validates issuer/ref/workflow and rejects replay and worker 
   db.close();
 });
 
+test("Worker canonical JSON bytes match the shared Python/JavaScript vectors", async () => {
+  const vectors = JSON.parse(readFileSync(new URL("../../../tests/fixtures/gc2_canonical_vectors.json", import.meta.url), "utf8")).vectors;
+  assert.ok(vectors.length >= 8);
+  for (const vector of vectors) {
+    const value = JSON.parse(vector.json_literal);
+    assert.equal(canonicalJson(value), vector.canonical_json, vector.name);
+    assert.equal(sha(canonicalJson(value)), vector.sha256, vector.name);
+  }
+  const integerIndexKeys = { "0": 1, "10": 2, "2": 3, "": 5, a: 4 };
+  assert.equal(canonicalJson(integerIndexKeys), '{"0":1,"2":3,"10":2,"":5,"a":4}');
+});
+
 test("Python worker contract leases, heartbeats, stages artifact, and cannot use admin or score authority", async () => {
   const { db, env } = fixture();
   seedCampaign(db, "demo-api");
@@ -210,17 +244,22 @@ test("Python worker contract leases, heartbeats, stages artifact, and cannot use
   const artifactHash = sha(canonicalJson(Object.fromEntries(Object.entries(artifact).filter(([k]) => !["prediction_artifact_sha256", "y_test", "y_train"].includes(k)))));
   artifact.prediction_artifact_sha256 = artifactHash;
   const badArtifact = { ...artifact, predictions: [1, 1, 1] };
+  const bytes = Buffer.from(canonicalJson(artifact));
+  const metadata = { execution_kind: artifact.execution_kind, docker_runtime: "runc", image_digest: null, y_test_absent_verified: false };
   const badHash = await call(env, "/api/v2/control/tasks/artifact", {
     task_id: task1.task_id, worker_id: "gha-python-worker", lease_id: task1.lease_id, attempt_number: task1.attempt_number,
+    artifact_format: "application/json", size_bytes: bytes.byteLength, artifact_sha256: sha(bytes), artifact_metadata: metadata,
     prediction_artifact_sha256: artifactHash, artifact: badArtifact,
   }, token);
   assert.equal(badHash.response.status, 400);
   const artifactResult = await call(env, "/api/v2/control/tasks/artifact", {
     task_id: task1.task_id, worker_id: "gha-python-worker", lease_id: task1.lease_id, attempt_number: task1.attempt_number,
+    artifact_format: "application/json", size_bytes: bytes.byteLength, artifact_sha256: sha(bytes), artifact_metadata: metadata,
     prediction_artifact_sha256: artifactHash, artifact,
   }, token);
   assert.equal(artifactResult.response.status, 202);
   assert.equal(artifactResult.body.state, "EVALUATING");
+  assert.equal(env.GC2_ARTIFACTS.objects.size, 1);
   const rawScore = await call(env, "/api/v2/control/tasks/result", {
     task_id: task1.task_id, worker_id: "gha-python-worker", lease_id: task1.lease_id, attempt_number: task1.attempt_number,
     idempotency_key: "rawscore_0001", state: "COMPLETED", score: 0.99, skill_score: 0.98, bundle_sha256: artifactHash, evidence_payload: artifact,
@@ -282,15 +321,57 @@ test("only protected referee identity can finalize an official artifact score", 
   };
   const artifactSha = sha(canonicalJson(artifact));
   artifact.prediction_artifact_sha256 = artifactSha;
+  const artifactBytes = Buffer.from(canonicalJson(artifact));
+  const artifactRawSha = sha(artifactBytes);
+  const artifactMetadata = { entrant_id: "entrant-x", dataset_id: "stageb-01", dataset_content_sha256: sha("dataset"), seed: 101,
+    execution_kind: artifact.execution_kind, docker_runtime: artifact.docker_runtime, image_digest: digest, y_test_absent_verified: true };
+  const metadataTakeover = await call(env, "/api/v2/control/tasks/artifact", {
+    task_id: task.task_id, worker_id: task.worker_id, lease_id: task.lease_id, attempt_number: task.attempt_number,
+    artifact_format: "application/json", size_bytes: artifactBytes.byteLength, artifact_sha256: artifactRawSha,
+    approved_image_digest: digest, artifact_metadata: { ...artifactMetadata, campaign_id: "attacker-campaign", primary_metric: "accuracy" },
+    prediction_artifact_sha256: artifactSha, artifact,
+  }, workerToken);
+  assert.equal(metadataTakeover.response.status, 400);
   const submitted = await call(env, "/api/v2/control/tasks/artifact", {
     task_id: task.task_id, worker_id: task.worker_id, lease_id: task.lease_id, attempt_number: task.attempt_number,
-    prediction_artifact_sha256: artifactSha, artifact,
+    artifact_format: "application/json", size_bytes: artifactBytes.byteLength, artifact_sha256: artifactRawSha,
+    approved_image_digest: digest, artifact_metadata: artifactMetadata, prediction_artifact_sha256: artifactSha, artifact,
   }, workerToken);
   assert.equal(submitted.response.status, 202, JSON.stringify(submitted.body));
   const evidence = { task_id: task.task_id, artifact_sha256: artifactSha, referee: "option-a-test", labels_source: "protected" };
   const evidenceBytes = canonicalJson(evidence);
+  const badSession = await call(env, "/api/v2/control/referee/session", { campaign_id: campaignId, officiality: "OFFICIAL_SANDBOXED" }, jwt({ environment: "gc2-referee", workflowRef: workerWorkflow }));
+  assert.equal(badSession.response.status, 401);
+  const badReusable = await call(env, "/api/v2/control/referee/session", { campaign_id: campaignId, officiality: "OFFICIAL_SANDBOXED" }, jwt({ environment: "gc2-referee", workflowRef: refereeWorkflow, jobWorkflowRef: refereeReusableWorkflow, jobWorkflowSha: workflowSha }));
+  assert.equal(badReusable.response.status, 401);
+  const refereeOidc = jwt({ environment: "gc2-referee", workflowRef: refereeWorkflow, jobWorkflowRef: refereeReusableWorkflow, jobWorkflowSha: refereeReusableSha });
+  const session = await call(env, "/api/v2/control/referee/session", { campaign_id: campaignId, officiality: "OFFICIAL_SANDBOXED" }, refereeOidc);
+  assert.equal(session.response.status, 201, JSON.stringify(session.body));
+  const refereeToken = session.body.referee_token;
+  const replayedOidc = await call(env, "/api/v2/control/referee/session", { campaign_id: campaignId, officiality: "OFFICIAL_SANDBOXED" }, refereeOidc);
+  assert.equal(replayedOidc.response.status, 401);
+  const claimResponse = await call(env, "/api/v2/control/referee/claim", { campaign_id: campaignId, task_id: task.task_id, officiality: "OFFICIAL_SANDBOXED" }, refereeToken);
+  assert.equal(claimResponse.response.status, 200, JSON.stringify(claimResponse.body));
+  const expiredClaim = claimResponse.body.task;
+  db.prepare("UPDATE cluster_referee_claims SET expires_epoch=0 WHERE claim_id=?").run(expiredClaim.referee_claim_id);
+  const sessionRetry = await call(env, "/api/v2/control/referee/session", { campaign_id: campaignId, officiality: "OFFICIAL_SANDBOXED" }, jwt({ environment: "gc2-referee", workflowRef: refereeWorkflow, jobWorkflowRef: refereeReusableWorkflow, jobWorkflowSha: refereeReusableSha }));
+  assert.equal(sessionRetry.response.status, 201);
+  const retryClaimResponse = await call(env, "/api/v2/control/referee/claim", { campaign_id: campaignId, task_id: task.task_id, officiality: "OFFICIAL_SANDBOXED" }, sessionRetry.body.referee_token);
+  assert.equal(retryClaimResponse.response.status, 200, JSON.stringify(retryClaimResponse.body));
+  const claim = retryClaimResponse.body.task;
+  assert.notEqual(claim.referee_claim_id, expiredClaim.referee_claim_id);
+  assert.equal(claim.artifact_sha256, artifactRawSha);
+  const fetched = await callRaw(env, `/api/v2/control/referee/artifacts/${task.task_id}?attempt_number=${task.attempt_number}&lease_id=${task.lease_id}&referee_claim_id=${claim.referee_claim_id}&artifact_id=${claim.artifact_id}`, sessionRetry.body.referee_token);
+  assert.equal(fetched.response.status, 200);
+  assert.equal(sha(fetched.bytes), artifactRawSha);
+  const storedBytes = env.GC2_ARTIFACTS.objects.get(db.prepare("SELECT object_key FROM cluster_prediction_artifacts WHERE task_id=?").get(task.task_id).object_key);
+  env.GC2_ARTIFACTS.objects.set(db.prepare("SELECT object_key FROM cluster_prediction_artifacts WHERE task_id=?").get(task.task_id).object_key, Buffer.from(`${Buffer.from(storedBytes).toString("utf8")} `));
+  const tamperedFetch = await callRaw(env, `/api/v2/control/referee/artifacts/${task.task_id}?attempt_number=${task.attempt_number}&lease_id=${task.lease_id}&referee_claim_id=${claim.referee_claim_id}&artifact_id=${claim.artifact_id}`, sessionRetry.body.referee_token);
+  assert.equal(tamperedFetch.response.status, 502);
+  env.GC2_ARTIFACTS.objects.set(db.prepare("SELECT object_key FROM cluster_prediction_artifacts WHERE task_id=?").get(task.task_id).object_key, storedBytes);
   const finalBody = {
     task_id: task.task_id, worker_id: task.worker_id, lease_id: task.lease_id, attempt_number: task.attempt_number,
+    referee_claim_id: claim.referee_claim_id, artifact_sha256: artifactRawSha,
     prediction_artifact_sha256: artifactSha, idempotency_key: "referee-result-0001", state: "COMPLETED",
     score: 0.81, skill_score: 0.62, baseline_score: 0.5, bundle_sha256: sha(evidenceBytes), evidence_payload: evidence,
   };
@@ -298,9 +379,9 @@ test("only protected referee identity can finalize an official artifact score", 
   assert.equal(workerCannotReferee.response.status, 401);
   const rawWorkerScore = await call(env, "/api/v2/control/tasks/result", finalBody, workerToken);
   assert.equal(rawWorkerScore.response.status, 403);
-  const wrongWorkflow = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, jwt({ environment: "gc2-referee", workflowRef: workerWorkflow }));
-  assert.equal(wrongWorkflow.response.status, 401);
-  const accepted = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, jwt({ environment: "gc2-referee", workflowRef: refereeWorkflow }));
+  const wrongAction = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, workerToken);
+  assert.equal(wrongAction.response.status, 401);
+  const accepted = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, sessionRetry.body.referee_token);
   assert.equal(accepted.response.status, 200, JSON.stringify(accepted.body));
   assert.equal(db.prepare("SELECT state FROM cluster_tasks WHERE task_id=?").get(task.task_id).state, "COMPLETED");
   const run = db.prepare("SELECT payload_json FROM runs WHERE run_id=?").get(task.run_id || `${campaignId}_StageA_entrant-x_stageb-01_s101_a1`);
@@ -308,9 +389,96 @@ test("only protected referee identity can finalize an official artifact score", 
   const payload = JSON.parse(run.payload_json);
   assert.equal(payload.referee_evaluated, true);
   assert.match(payload.referee_subject, /gc2-referee$/);
-  const replay = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, jwt({ environment: "gc2-referee", workflowRef: refereeWorkflow, jti: "referee-replay-0001" }));
+  const replay = await call(env, "/api/v2/control/tasks/referee-evaluate", finalBody, sessionRetry.body.referee_token);
   assert.equal(replay.response.status, 200);
   assert.equal(replay.body.already_recorded, true);
+  db.close();
+});
+
+test("large private artifacts use immutable attempt-bound R2 upload and byte hashes", async () => {
+  const { db, env } = fixture();
+  seedCampaign(db, "demo-r2");
+  seedTask(db, { taskId: "large-artifact", campaignId: "demo-r2", dataset: "large-dataset" });
+  const exchange = await call(env, "/api/v2/control/worker-token", {
+    worker_id: "gha-large-worker", campaign_id: "demo-r2", officiality: "DEMO_NON_OFFICIAL", approved_image_digest: null,
+  }, jwt({}));
+  const token = exchange.body.worker_token;
+  const lease = await call(env, "/api/v2/control/tasks/lease", { campaign_id: "demo-r2", officiality: "DEMO_NON_OFFICIAL", shard_id: 0 }, token);
+  const task = lease.body.task;
+  const artifact = { task_id: task.task_id, worker_id: "gha-large-worker", lease_id: task.lease_id, attempt_number: task.attempt_number,
+    execution_kind: "REAL_CONTAINER", predictions: Array.from({ length: 4000 }, (_, i) => i % 2), padding: "x".repeat(40000) };
+  const predictionHash = sha(canonicalJson(artifact));
+  artifact.prediction_artifact_sha256 = predictionHash;
+  const bytes = Buffer.from(canonicalJson(artifact));
+  assert.ok(bytes.byteLength > 32768);
+  const metadata = { execution_kind: "REAL_CONTAINER", docker_runtime: "runc", image_digest: null, y_test_absent_verified: false };
+  const declaration = await call(env, "/api/v2/control/tasks/artifact", {
+    task_id: task.task_id, worker_id: "gha-large-worker", lease_id: task.lease_id, attempt_number: task.attempt_number,
+    artifact_format: "application/json", size_bytes: bytes.byteLength, artifact_sha256: sha(bytes),
+    prediction_artifact_sha256: predictionHash, artifact_metadata: metadata,
+  }, token);
+  assert.equal(declaration.response.status, 202, JSON.stringify(declaration.body));
+  assert.match(declaration.body.upload_id, /^up_[a-f0-9]{32}$/);
+  const repeatedDeclaration = await call(env, "/api/v2/control/tasks/artifact", {
+    task_id: task.task_id, worker_id: "gha-large-worker", lease_id: task.lease_id, attempt_number: task.attempt_number,
+    artifact_format: "application/json", size_bytes: bytes.byteLength, artifact_sha256: sha(bytes),
+    prediction_artifact_sha256: predictionHash, artifact_metadata: metadata,
+  }, token);
+  assert.equal(repeatedDeclaration.response.status, 202);
+  assert.equal(repeatedDeclaration.body.upload_id, declaration.body.upload_id);
+  const conflictDeclaration = await call(env, "/api/v2/control/tasks/artifact", {
+    task_id: task.task_id, worker_id: "gha-large-worker", lease_id: task.lease_id, attempt_number: task.attempt_number,
+    artifact_format: "application/json", size_bytes: bytes.byteLength, artifact_sha256: "f".repeat(64),
+    prediction_artifact_sha256: predictionHash, artifact_metadata: metadata,
+  }, token);
+  assert.equal(conflictDeclaration.response.status, 409);
+  const putUrl = declaration.body.upload_url;
+  const corrupt = Buffer.from(bytes);
+  corrupt[corrupt.length - 2] ^= 1;
+  const rejected = await callRaw(env, putUrl, token, "PUT", corrupt, { "Content-Type": "application/json", "X-GC2-Artifact-SHA256": sha(bytes) });
+  assert.equal(rejected.response.status, 409);
+  assert.equal(db.prepare("SELECT state FROM cluster_tasks WHERE task_id=?").get(task.task_id).state, "LEASED");
+  const accepted = await callRaw(env, putUrl, token, "PUT", bytes, { "Content-Type": "application/json", "X-GC2-Artifact-SHA256": sha(bytes) });
+  assert.equal(accepted.response.status, 202, Buffer.from(accepted.bytes).toString("utf8"));
+  assert.equal(db.prepare("SELECT state FROM cluster_tasks WHERE task_id=?").get(task.task_id).state, "EVALUATING");
+  const replay = await callRaw(env, putUrl, token, "PUT", bytes, { "Content-Type": "application/json", "X-GC2-Artifact-SHA256": sha(bytes) });
+  assert.equal(replay.response.status, 409);
+  assert.equal(env.GC2_ARTIFACTS.objects.size, 1);
+  db.close();
+});
+
+test("scheduled cleanup expires referee sessions and removes abandoned private uploads", async () => {
+  const { db, env } = fixture();
+  seedCampaign(db, "demo-upload-expiry");
+  seedCampaign(db, "official-referee-expiry", "OFFICIAL_SANDBOXED");
+  seedTask(db, { taskId: "abandoned-artifact", campaignId: "demo-upload-expiry", dataset: "abandoned-dataset" });
+  const exchange = await call(env, "/api/v2/control/worker-token", {
+    worker_id: "gha-expiry-worker", campaign_id: "demo-upload-expiry", officiality: "DEMO_NON_OFFICIAL", approved_image_digest: null,
+  }, jwt({}));
+  const workerToken = exchange.body.worker_token;
+  const lease = await call(env, "/api/v2/control/tasks/lease", { campaign_id: "demo-upload-expiry", officiality: "DEMO_NON_OFFICIAL", shard_id: 0 }, workerToken);
+  const task = lease.body.task;
+  const art = { task_id: task.task_id, worker_id: workerToken, lease_id: task.lease_id, attempt_number: task.attempt_number, predictions: [1] };
+  const predHash = sha(canonicalJson(art));
+  art.prediction_artifact_sha256 = predHash;
+  const bytes = Buffer.from(canonicalJson(art));
+  const declared = await call(env, "/api/v2/control/tasks/artifact", {
+    task_id: task.task_id, worker_id: "gha-expiry-worker", lease_id: task.lease_id, attempt_number: task.attempt_number,
+    artifact_format: "application/json", size_bytes: bytes.byteLength, artifact_sha256: sha(bytes), prediction_artifact_sha256: predHash,
+    artifact_metadata: { execution_kind: "REAL_CONTAINER", docker_runtime: "runc", y_test_absent_verified: false },
+  }, workerToken);
+  assert.equal(declared.response.status, 202);
+  const upload = db.prepare("SELECT * FROM cluster_artifact_uploads WHERE upload_id=?").get(declared.body.upload_id);
+  env.GC2_ARTIFACTS.objects.set(upload.object_key, Uint8Array.from([1, 2, 3]));
+  db.prepare("UPDATE cluster_artifact_uploads SET expires_epoch=0 WHERE upload_id=?").run(upload.upload_id);
+  const referee = await call(env, "/api/v2/control/referee/session", { campaign_id: "official-referee-expiry", officiality: "OFFICIAL_SANDBOXED" }, jwt({ environment: "gc2-referee", workflowRef: refereeWorkflow, jobWorkflowRef: refereeReusableWorkflow, jobWorkflowSha: refereeReusableSha }));
+  assert.equal(referee.response.status, 201);
+  db.prepare("UPDATE cluster_referee_sessions SET expires_epoch=0 WHERE token_sha256=?").run(sha(referee.body.referee_token));
+  await worker.scheduled(null, env);
+  assert.equal(env.GC2_ARTIFACTS.objects.has(upload.object_key), false);
+  assert.equal(db.prepare("SELECT state FROM cluster_artifact_uploads WHERE upload_id=?").get(upload.upload_id).state, "EXPIRED");
+  assert.equal(db.prepare("SELECT state FROM cluster_tasks WHERE task_id=?").get(task.task_id).state, "LEASED");
+  assert.equal(db.prepare("SELECT revoked FROM cluster_referee_sessions WHERE token_sha256=?").get(sha(referee.body.referee_token)).revoked, 1);
   db.close();
 });
 

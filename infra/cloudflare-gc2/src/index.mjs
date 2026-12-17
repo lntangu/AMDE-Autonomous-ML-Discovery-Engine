@@ -9,6 +9,7 @@ const MAX_SCHEDULED_BUDGET = 1350;
 const MAX_CONTINGENCY_RESERVE = 17;
 const MAX_BLOB_BYTES = 32768; // Compact free-tier bound (~32 KB max per evidence blob)
 const MAX_REQUEST_BYTES = 262144;
+const MAX_REMOTE_ARTIFACT_BYTES = 64 * 1024 * 1024;
 const WORKER_TOKEN_TTL_SECONDS = 900;
 const OIDC_ISSUER = "https://token.actions.githubusercontent.com";
 const DEFAULT_OIDC_AUDIENCE = "https://amde-gc2-control-plane";
@@ -136,7 +137,7 @@ function validSha256(value) {
   return typeof value === "string" && /^(?:[a-f0-9]{64}|sha256:[a-f0-9]{64})$/i.test(value);
 }
 
-async function verifyGitHubOidc(token, env, workflowRef, requiredEnvironment) {
+async function verifyGitHubOidc(token, env, workflowRef, requiredEnvironment, reusableWorkflow = null) {
   if (typeof token !== "string" || token.length > 16384) throw new Error("Invalid OIDC token.");
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("Malformed OIDC token.");
@@ -183,8 +184,14 @@ async function verifyGitHubOidc(token, env, workflowRef, requiredEnvironment) {
   if (claims.nbf !== undefined && (!Number.isFinite(Number(claims.nbf)) || Number(claims.nbf) > now + 30)) throw new Error("GitHub OIDC token is not yet valid.");
   if (claims.iat !== undefined && (!Number.isFinite(Number(claims.iat)) || Number(claims.iat) > now + 30 || now - Number(claims.iat) > 600)) throw new Error("Invalid GitHub OIDC issue time.");
   if (claims.repository !== repository || claims.workflow_ref !== workflowRef || claims.ref !== protectedRef) throw new Error("GitHub OIDC repository, workflow, or protected ref mismatch.");
-  if (claims.job_workflow_ref && claims.job_workflow_ref !== workflowRef) throw new Error("GitHub OIDC reusable workflow identity mismatch.");
-  if (!/^[a-f0-9]{40}$/i.test(approvedWorkflowSha) || String(claims.workflow_sha || claims.job_workflow_sha || "").toLowerCase() !== approvedWorkflowSha.toLowerCase()) throw new Error("GitHub OIDC workflow SHA is not configured or is not approved.");
+  if (reusableWorkflow) {
+    if (claims.job_workflow_ref !== reusableWorkflow.ref || String(claims.job_workflow_sha || "").toLowerCase() !== reusableWorkflow.sha.toLowerCase()) {
+      throw new Error("GitHub OIDC protected reusable workflow ref or immutable SHA mismatch.");
+    }
+  } else if (claims.job_workflow_ref && claims.job_workflow_ref !== workflowRef) {
+    throw new Error("GitHub OIDC reusable workflow identity mismatch.");
+  }
+  if (!/^[a-f0-9]{40}$/i.test(approvedWorkflowSha) || String(claims.workflow_sha || "").toLowerCase() !== approvedWorkflowSha.toLowerCase()) throw new Error("GitHub OIDC caller workflow SHA is not configured or is not approved.");
   if (claims.environment !== requiredEnvironment || !configuredEnvironments.has(requiredEnvironment)) throw new Error("GitHub OIDC protected environment mismatch.");
   if (!/^[a-f0-9]{40}$/i.test(String(claims.sha || "")) || !/^[a-f0-9]{40}$/i.test(String(claims.workflow_sha || "")) ||
       !/^\d+$/.test(String(claims.run_id || "")) || !/^\d+$/.test(String(claims.run_attempt || ""))) throw new Error("Missing GitHub OIDC commit/run/workflow claims.");
@@ -229,11 +236,16 @@ function credentialAllowsImage(credential, imageDigest) {
 
 async function authenticateReferee(request, env) {
   try {
+    const reusableRef = String(env.GC2_REFEREE_REUSABLE_WORKFLOW_REF || "");
+    const reusableSha = String(env.GC2_REFEREE_REUSABLE_WORKFLOW_SHA || "");
+    const callerRef = String(env.GC2_REFEREE_CALLER_WORKFLOW_REF || env.GC2_WORKER_WORKFLOW_REF || "");
+    if (!/^lntangu\/AMDE-GC2-Assurance\/.github\/workflows\/referee-evaluate\.yml@[^\s]+$/.test(reusableRef) || !/^[a-f0-9]{40}$/i.test(reusableSha)) return null;
     const claims = await verifyGitHubOidc(
       bearerToken(request),
       env,
-      env.GC2_REFEREE_WORKFLOW_REF || "",
-      env.GC2_REFEREE_ENVIRONMENT || "gc2-referee"
+      callerRef,
+      env.GC2_REFEREE_ENVIRONMENT || "gc2-referee",
+      { ref: reusableRef, sha: reusableSha }
     );
     const replayKey = `referee:${claims.jti}`;
     const inserted = await env.GC2_DB.prepare(
@@ -244,6 +256,23 @@ async function authenticateReferee(request, env) {
   } catch {
     return null;
   }
+}
+
+async function authenticateRefereeSession(request, env, action, campaignId = undefined) {
+  const token = bearerToken(request);
+  if (!token || token.length > 512) return null;
+  const tokenHash = await sha256Hex(token);
+  const session = await env.GC2_DB.prepare(
+    `SELECT token_sha256, identity_subject, repository, workflow_ref, workflow_sha, commit_sha, run_id, run_attempt,
+            campaign_id, officiality, actions_json, expires_epoch, revoked
+     FROM cluster_referee_sessions WHERE token_sha256=?`
+  ).bind(tokenHash).first();
+  if (!session || Number(session.revoked) !== 0 || Number(session.expires_epoch) <= Math.floor(Date.now() / 1000) ||
+      (session.campaign_id && campaignId !== undefined && String(campaignId) !== session.campaign_id)) return null;
+  let actions;
+  try { actions = JSON.parse(session.actions_json); } catch { return null; }
+  if (!Array.isArray(actions) || !actions.includes(action)) return null;
+  return { ...session, token_sha256: tokenHash };
 }
 
 function includeDemoRequested(url) {
@@ -287,6 +316,35 @@ async function readJsonBody(request) {
   }
 }
 
+async function readBoundedRawBody(request, maxBytes = MAX_REMOTE_ARTIFACT_BYTES) {
+  const declared = Number(request.headers.get("Content-Length") || 0);
+  if (!Number.isSafeInteger(declared) || declared < 0 || declared > maxBytes) {
+    const error = new Error("Artifact body exceeds size limit.");
+    error.status = 413;
+    throw error;
+  }
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      const error = new Error("Artifact body exceeds size limit.");
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
+
 async function allowControlRequest(request, env, now = Date.now()) {
   const token = bearerToken(request);
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -309,6 +367,74 @@ function computeAdaptiveConcurrency(vcpu, ramGb) {
   const byCpu = Math.max(1, Math.floor(Number(vcpu || 4) / 4));
   const byRam = Math.max(1, Math.floor(Number(ramGb || 8) / 8));
   return Math.max(1, Math.min(byCpu, byRam));
+}
+
+async function finalizeRemoteArtifact(db, env, upload, artifact, metadata, now) {
+  const task = await db.prepare("SELECT * FROM cluster_tasks WHERE task_id=?").bind(upload.task_id).first();
+  if (!task || task.campaign_id !== upload.campaign_id || task.worker_id !== upload.worker_id || task.lease_id !== upload.lease_id ||
+      Number(task.attempt_number) !== Number(upload.attempt_number) || !["LEASED", "RUNNING"].includes(task.state) || Date.parse(task.lease_expires_utc || "") < Date.parse(now)) {
+    return { accepted: false, status: 409, error: "Artifact task changed before the atomic finalize step." };
+  }
+  const attempt = Number(upload.attempt_number);
+  const runId = `${task.campaign_id}_${task.stage}_${task.entrant_id}_${task.dataset_id}_s${task.seed}_a${attempt}`;
+  const eventInput = {
+    event_id: `${runId}_ARTIFACT_${upload.prediction_artifact_sha256.slice(0, 16)}`,
+    timestamp_utc: now, campaign_id: task.campaign_id, run_id: runId, attempt_number: attempt,
+    officiality: task.officiality, stage: task.stage, entrant_id: task.entrant_id, dataset_id: task.dataset_id,
+    task_type: task.task_type, seed: task.seed, worker_id: task.worker_id, event_type: "EVALUATION_STARTED",
+    state: "EVALUATING", execution_stage_label: "Prediction artifact stored privately; awaiting trusted referee.",
+    progress_measurable: false,
+    telemetry: { cpu_pct: Number(artifact.cpu_pct || 0), ram_mb: Number(artifact.peak_rss_mb || 0), elapsed_s: Number(artifact.train_time_s || 0), budget_s: task.budget_s },
+    prediction_artifact_sha256: upload.prediction_artifact_sha256, artifact_sha256: upload.artifact_sha256,
+  };
+  const chain = await prepareChainEvent(db, eventInput, { sql: "task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?", params: [task.task_id, upload.prediction_artifact_sha256] });
+  if (!chain.statement) return { accepted: false, status: 409, error: "Artifact event already exists without its immutable D1 record." };
+  const transition = db.prepare(
+    `UPDATE cluster_tasks SET state='EVALUATING', prediction_artifact_sha256=?, updated_utc=?
+     WHERE task_id=? AND campaign_id=? AND worker_id=? AND lease_id=? AND attempt_number=?
+       AND state IN ('LEASED','RUNNING') AND lease_expires_utc>=?
+       AND EXISTS (SELECT 1 FROM cluster_artifact_uploads u WHERE u.upload_id=? AND u.state='PENDING')`
+  ).bind(upload.prediction_artifact_sha256, now, task.task_id, task.campaign_id, task.worker_id, task.lease_id, attempt, now, upload.upload_id);
+  const artifactInsert = db.prepare(
+    `INSERT INTO cluster_prediction_artifacts
+      (task_id,attempt_number,worker_id,lease_id,image_digest,prediction_artifact_sha256,artifact_json,size_bytes,created_utc,
+       artifact_sha256,artifact_id,object_key,artifact_format,artifact_metadata_json)
+     SELECT ?,?,?,?,?,?,'{}',?,?,?,?,?,?,? WHERE EXISTS
+       (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?)`
+  ).bind(task.task_id, attempt, task.worker_id, task.lease_id, metadata.image_digest || null, upload.prediction_artifact_sha256,
+    Number(upload.size_bytes), now, upload.artifact_sha256, upload.artifact_id, upload.object_key, upload.artifact_format,
+    JSON.stringify(canonicalSort(metadata)), task.task_id, upload.prediction_artifact_sha256);
+  const runUpdate = db.prepare(
+    `UPDATE runs SET state='EVALUATING',execution_stage_label='EVALUATING',updated_utc=?,payload_json=json_set(payload_json,'$.state','EVALUATING','$.execution_stage_label','EVALUATING','$.prediction_artifact_sha256',?,'$.artifact_sha256',?,'$.updated_utc',?)
+     WHERE run_id=? AND attempt_number=? AND state IN ('QUEUED','INITIALIZING','RUNNING','EVALUATING')
+       AND EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?)`
+  ).bind(now, upload.prediction_artifact_sha256, upload.artifact_sha256, now, runId, attempt, task.task_id, upload.prediction_artifact_sha256);
+  const releaseSlot = db.prepare(
+    `UPDATE cluster_worker_lease_slots SET active=0,released_utc=? WHERE lease_id=? AND worker_id=? AND task_id=? AND active=1
+     AND EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?)`
+  ).bind(now, task.lease_id, task.worker_id, task.task_id, task.task_id, upload.prediction_artifact_sha256);
+  const markStored = db.prepare(
+    `UPDATE cluster_artifact_uploads SET state='STORED' WHERE upload_id=? AND state='PENDING'
+     AND EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?)`
+  ).bind(upload.upload_id, task.task_id, upload.prediction_artifact_sha256);
+  const assertion = transactionAssertion(db, `artifact_${crypto.randomUUID()}`,
+    `NOT EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?) OR (
+      EXISTS (SELECT 1 FROM cluster_prediction_artifacts WHERE task_id=? AND attempt_number=? AND artifact_sha256=? AND object_key=?) AND
+      EXISTS (SELECT 1 FROM runs WHERE run_id=? AND attempt_number=? AND state='EVALUATING') AND
+      EXISTS (SELECT 1 FROM events WHERE event_id=?) AND
+      EXISTS (SELECT 1 FROM cluster_artifact_uploads WHERE upload_id=? AND state='STORED') AND
+      EXISTS (SELECT 1 FROM cluster_worker_lease_slots WHERE lease_id=? AND task_id=? AND active=0))`,
+    [task.task_id, upload.prediction_artifact_sha256, task.task_id, attempt, upload.artifact_sha256, upload.object_key,
+      runId, attempt, eventInput.event_id, upload.upload_id, task.lease_id, task.task_id]);
+  try {
+    const result = await db.batch([transition, artifactInsert, runUpdate, chain.statement, releaseSlot, markStored, ...assertion]);
+    if (Number(result?.[0]?.meta?.changes || 0) !== 1) return { accepted: false, status: 409, error: "Stale artifact upload lost the task compare-and-swap." };
+    if ([1, 2, 3, 4, 5].some((i) => Number(result?.[i]?.meta?.changes || 0) !== 1)) return { accepted: false, status: 500, error: "Artifact D1 finalize invariant failed; reconciliation is required." };
+    return { accepted: true };
+  } catch (err) {
+    return { accepted: false, status: /UNIQUE constraint|SQLITE_CONSTRAINT/i.test(String(err?.message || err)) ? 409 : 500,
+      error: "Artifact finalize transaction failed; private object is orphaned for later reconciliation." };
+  }
 }
 
 async function prepareChainEvent(db, ev, commitGuard = null) {
@@ -609,13 +735,21 @@ export default {
 
     // Authenticated Control Plane routes (/api/v2/control/*)
     if (path.startsWith("/api/v2/control/")) {
-      if (request.method !== "POST") {
+      const uploadPath = path.match(/^\/api\/v2\/control\/tasks\/artifact\/(up_[a-f0-9]{32})$/);
+      const refereeArtifactPath = path.match(/^\/api\/v2\/control\/referee\/artifacts\/([A-Za-z0-9_.-]{1,160})$/);
+      const supportedMethod = request.method === "POST" || (request.method === "PUT" && uploadPath) || (request.method === "GET" && refereeArtifactPath);
+      if (!supportedMethod) {
         return jsonResponse({ error: "Method not allowed." }, 405, request, env);
       }
       if (!(await allowControlRequest(request, env))) return jsonResponse({ error: "Control API rate limit exceeded or limiter unavailable." }, 429, request, env);
       let body;
+      let rawArtifact = null;
       try {
-        body = await readJsonBody(request);
+        if (request.method === "POST") body = await readJsonBody(request);
+        else {
+          body = {};
+          if (request.method === "PUT") rawArtifact = await readBoundedRawBody(request);
+        }
       } catch (err) {
         return jsonResponse({ error: String(err?.message || "Malformed request.") }, Number(err?.status || 400), request, env);
       }
@@ -665,6 +799,37 @@ export default {
         try { await db.batch([replay, ...qualifications]); }
         catch { return jsonResponse({ error: "Qualification identity replayed or qualification record conflicts." }, 409, request, env); }
         return jsonResponse({ accepted: true, report_sha256: reportHash, qualified_images: qualifications.length, qualification_ids: safeReport.images.map((image) => `q_${claims.run_id}_${image.entrant_id}_${String(image.image_digest).replace(/^sha256:/, "").slice(0, 16)}`) }, 201, request, env);
+      }
+
+      if (path === "/api/v2/control/referee/session") {
+        let claims;
+        try {
+          claims = await authenticateReferee(request, env);
+        } catch {
+          return jsonResponse({ error: "Protected referee workload identity rejected or replayed." }, 401, request, env);
+        }
+        if (!claims) return jsonResponse({ error: "Protected referee workload identity rejected or replayed." }, 401, request, env);
+        const campaignId = String(body.campaign_id || "");
+        const campaign = campaignId ? await db.prepare("SELECT campaign_id, officiality FROM campaigns WHERE campaign_id=?").bind(campaignId).first() : null;
+        if (!campaign || campaign.officiality !== "OFFICIAL_SANDBOXED" || (body.officiality && body.officiality !== "OFFICIAL_SANDBOXED")) {
+          return jsonResponse({ error: "Referee sessions require an existing official campaign scope." }, 403, request, env);
+        }
+        const rawToken = `rfs_${crypto.randomUUID().replace(/-/g, "")}${crypto.randomUUID().replace(/-/g, "")}`;
+        const tokenHash = await sha256Hex(rawToken);
+        const expiresEpoch = Math.min(Number(claims.exp), Math.floor(Date.now() / 1000) + 900);
+        if (expiresEpoch <= Math.floor(Date.now() / 1000)) return jsonResponse({ error: "Referee identity token expired before session issuance." }, 401, request, env);
+        try {
+          await db.prepare(
+            `INSERT INTO cluster_referee_sessions
+              (token_sha256,identity_subject,repository,workflow_ref,workflow_sha,commit_sha,run_id,run_attempt,campaign_id,officiality,actions_json,expires_epoch,created_utc)
+             VALUES (?,?,?,?,?,?,?,?,?,'OFFICIAL_SANDBOXED',?,?,?)`
+          ).bind(tokenHash, claims.sub, claims.repository, claims.workflow_ref, claims.workflow_sha, claims.sha, claims.run_id,
+            Number(claims.run_attempt), campaignId, JSON.stringify(["claim", "artifact_read", "result"]), expiresEpoch, now).run();
+        } catch {
+          return jsonResponse({ error: "Referee session could not be recorded." }, 409, request, env);
+        }
+        return jsonResponse({ referee_token: rawToken, token_type: "Bearer", expires_epoch: expiresEpoch,
+          actions: ["claim", "artifact_read", "result"], campaign_id: campaignId, officiality: "OFFICIAL_SANDBOXED" }, 201, request, env, 0, true);
       }
 
       if (path === "/api/v2/control/worker-token") {
@@ -746,16 +911,135 @@ export default {
       const workerAction = workerActions[path];
       let workerCredential = null;
       let refereeClaims = null;
-      if (path === "/api/v2/control/tasks/referee-evaluate") {
-        refereeClaims = await authenticateReferee(request, env);
-        if (!refereeClaims) return jsonResponse({ error: "Protected referee workload identity rejected or replayed." }, 401, request, env);
+      const refereeAction = path === "/api/v2/control/referee/claim" ? "claim"
+        : (path === "/api/v2/control/tasks/referee-evaluate" ? "result"
+          : (request.method === "GET" && refereeArtifactPath ? "artifact_read" : null));
+      if (refereeAction) {
+        refereeClaims = await authenticateRefereeSession(request, env, refereeAction, body.campaign_id);
+        if (!refereeClaims) return jsonResponse({ error: "Referee session is invalid, expired, revoked, or out of scope." }, 401, request, env);
       } else if (workerAction) {
         workerCredential = await authenticateWorker(request, env, workerAction, body);
         if (!workerCredential) return jsonResponse({ error: "Worker credential is invalid, expired, replayed, or out of scope." }, 401, request, env);
         body.worker_id = workerCredential.worker_id;
         body.campaign_id = workerCredential.campaign_id;
+      } else if (request.method === "PUT" && uploadPath) {
+        workerCredential = await authenticateWorker(request, env, "artifact", body);
+        if (!workerCredential) return jsonResponse({ error: "Worker credential is invalid, expired, replayed, or out of scope." }, 401, request, env);
       } else if (!checkAdminAuth(request, env)) {
         return jsonResponse({ error: "Administrator authorization required." }, 401, request, env);
+      }
+
+      if (request.method === "GET" && refereeArtifactPath) {
+        const taskId = decodeURIComponent(refereeArtifactPath[1]);
+        const attempt = Number(url.searchParams.get("attempt_number"));
+        const leaseId = String(url.searchParams.get("lease_id") || "");
+        const claimId = String(url.searchParams.get("referee_claim_id") || "");
+        const artifactId = String(url.searchParams.get("artifact_id") || "");
+        const nowEpoch = Math.floor(Date.now() / 1000);
+        const claim = await db.prepare(
+          `SELECT cl.*, a.object_key, a.size_bytes, a.artifact_format, t.officiality
+           FROM cluster_referee_claims cl JOIN cluster_prediction_artifacts a
+             ON a.task_id=cl.task_id AND a.attempt_number=cl.attempt_number
+           JOIN cluster_tasks t ON t.task_id=cl.task_id
+           WHERE cl.claim_id=? AND cl.task_id=? AND cl.attempt_number=? AND cl.lease_id=?
+             AND cl.artifact_id=? AND cl.token_sha256=? AND cl.state='CLAIMED' AND cl.expires_epoch>=?
+             AND a.artifact_id=? AND t.state='EVALUATING'`
+        ).bind(claimId, taskId, attempt, leaseId, artifactId, refereeClaims.token_sha256, nowEpoch, artifactId).first();
+        if (!claim || !claim.object_key || !env.GC2_ARTIFACTS) return jsonResponse({ error: "Artifact read is not bound to an active referee claim." }, 404, request, env);
+        const object = await env.GC2_ARTIFACTS.get(claim.object_key);
+        if (!object) return jsonResponse({ error: "Private artifact object is unavailable." }, 503, request, env);
+        if (!Number.isSafeInteger(Number(claim.size_bytes)) || Number(claim.size_bytes) < 1 || Number(claim.size_bytes) > MAX_REMOTE_ARTIFACT_BYTES) {
+          return jsonResponse({ error: "Stored artifact size metadata is invalid." }, 500, request, env);
+        }
+        if (Number(object.size) !== Number(claim.size_bytes)) return jsonResponse({ error: "Stored artifact object size differs from its immutable D1 metadata." }, 502, request, env);
+        const bytes = new Uint8Array(await object.arrayBuffer());
+        if (bytes.byteLength !== Number(claim.size_bytes) || await sha256Hex(bytes) !== claim.artifact_sha256) {
+          return jsonResponse({ error: "Stored artifact bytes failed server-side integrity verification." }, 502, request, env);
+        }
+        const headers = { ...SECURITY_HEADERS, "Content-Type": claim.artifact_format, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+        return new Response(bytes, { status: 200, headers });
+      }
+
+      if (path === "/api/v2/control/referee/claim") {
+        const wantedTask = String(body.task_id || "");
+        const campaignId = String(body.campaign_id || refereeClaims.campaign_id || "");
+        if (body.officiality && body.officiality !== "OFFICIAL_SANDBOXED") return jsonResponse({ error: "Referee claims are official-only." }, 400, request, env);
+        if (refereeClaims.campaign_id && campaignId !== refereeClaims.campaign_id) return jsonResponse({ error: "Campaign is outside referee session scope." }, 403, request, env);
+        await db.prepare("UPDATE cluster_referee_claims SET state='EXPIRED' WHERE state='CLAIMED' AND expires_epoch<?").bind(Math.floor(Date.now() / 1000)).run();
+        const target = await db.prepare(
+          `SELECT t.*, a.artifact_id, a.artifact_sha256, a.prediction_artifact_sha256, a.size_bytes,
+                  a.image_digest, a.artifact_metadata_json
+           FROM cluster_tasks t JOIN cluster_prediction_artifacts a
+             ON a.task_id=t.task_id AND a.attempt_number=t.attempt_number AND a.lease_id=t.lease_id
+           WHERE t.officiality='OFFICIAL_SANDBOXED' AND t.state='EVALUATING'
+             AND t.campaign_id=?
+             AND (?='' OR t.task_id=?)
+             AND NOT EXISTS (SELECT 1 FROM cluster_referee_claims cl
+               WHERE cl.task_id=t.task_id AND cl.attempt_number=t.attempt_number AND cl.state='CLAIMED' AND cl.expires_epoch>=?)
+           ORDER BY t.created_utc,t.task_id LIMIT 1`
+        ).bind(campaignId, wantedTask, wantedTask, Math.floor(Date.now() / 1000)).first();
+        if (!target) return jsonResponse({ task: null }, 200, request, env);
+        const claimId = `rc_${crypto.randomUUID().replace(/-/g, "")}`;
+        const claimTtl = Math.min(refereeClaims.expires_epoch, Math.floor(Date.now() / 1000) + 600);
+        try {
+          const insert = await db.prepare(
+            `INSERT INTO cluster_referee_claims
+              (claim_id,token_sha256,task_id,campaign_id,worker_id,lease_id,attempt_number,artifact_id,artifact_sha256,prediction_artifact_sha256,expires_epoch,state,created_utc)
+             SELECT ?,?,?,?,?,?,?,?,?,?,?,'CLAIMED',? WHERE EXISTS
+               (SELECT 1 FROM cluster_tasks t WHERE t.task_id=? AND t.attempt_number=? AND t.lease_id=? AND t.state='EVALUATING' AND t.lease_expires_utc>=?)`
+          ).bind(claimId, refereeClaims.token_sha256, target.task_id, target.campaign_id, target.worker_id, target.lease_id,
+            target.attempt_number, target.artifact_id, target.artifact_sha256, target.prediction_artifact_sha256,
+            claimTtl, now, target.task_id, target.attempt_number, target.lease_id, now).run();
+          if (Number(insert?.meta?.changes || 0) !== 1) return jsonResponse({ error: "Task claim lost to concurrent referee." }, 409, request, env);
+        } catch {
+          return jsonResponse({ error: "Task attempt was already claimed by a referee." }, 409, request, env);
+        }
+        let metadata = {};
+        try { metadata = JSON.parse(target.artifact_metadata_json || "{}"); } catch { return jsonResponse({ error: "Stored artifact metadata is malformed." }, 500, request, env); }
+        return jsonResponse({ task: {
+          ...metadata,
+          task_id: target.task_id, campaign_id: target.campaign_id, officiality: target.officiality, stage: target.stage,
+          entrant_id: target.entrant_id, dataset_id: target.dataset_id, task_type: target.task_type,
+          primary_metric: target.primary_metric, split_kind: target.split_kind, tier: target.tier, seed: target.seed,
+          worker_id: target.worker_id, lease_id: target.lease_id, attempt_number: target.attempt_number,
+          approved_image_digest: target.approved_image_digest, artifact_id: target.artifact_id,
+          artifact_sha256: target.artifact_sha256, prediction_artifact_sha256: target.prediction_artifact_sha256,
+          size_bytes: target.size_bytes, referee_claim_id: claimId,
+        } }, 200, request, env);
+      }
+
+      if (request.method === "PUT" && uploadPath) {
+        const uploadId = uploadPath[1];
+        const upload = await db.prepare("SELECT * FROM cluster_artifact_uploads WHERE upload_id=? AND state='PENDING'").bind(uploadId).first();
+        if (!upload || upload.worker_id !== workerCredential.worker_id || upload.campaign_id !== workerCredential.campaign_id ||
+            Number(upload.expires_epoch) <= Math.floor(Date.now() / 1000) || rawArtifact.byteLength !== Number(upload.size_bytes) ||
+            (request.headers.get("X-GC2-Artifact-SHA256") || "").toLowerCase() !== upload.artifact_sha256 ||
+            await sha256Hex(rawArtifact) !== upload.artifact_sha256 || !env.GC2_ARTIFACTS) {
+          return jsonResponse({ error: "Artifact upload is expired, unbound, oversized, or has mismatched bytes." }, 409, request, env);
+        }
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+        let artifact;
+        try { artifact = JSON.parse(decoder.decode(rawArtifact)); } catch { return jsonResponse({ error: "Prediction artifact bytes are not strict UTF-8 JSON." }, 400, request, env); }
+        if (!artifact || typeof artifact !== "object" || Array.isArray(artifact) ||
+            await sha256Hex(JSON.stringify(canonicalSort(Object.fromEntries(Object.entries(artifact).filter(([k]) => !["prediction_artifact_sha256", "y_test", "y_train"].includes(k)))))) !== upload.prediction_artifact_sha256) {
+          return jsonResponse({ error: "Prediction artifact canonical digest mismatch." }, 400, request, env);
+        }
+        const task = await db.prepare("SELECT * FROM cluster_tasks WHERE task_id=?").bind(upload.task_id).first();
+        if (!task || task.campaign_id !== upload.campaign_id || task.worker_id !== upload.worker_id || task.lease_id !== upload.lease_id ||
+            Number(task.attempt_number) !== Number(upload.attempt_number) || !["LEASED", "RUNNING"].includes(task.state) || Date.parse(task.lease_expires_utc || "") < Date.parse(now)) {
+          return jsonResponse({ error: "Artifact upload task lease expired or changed." }, 409, request, env);
+        }
+        const metadata = JSON.parse(upload.artifact_metadata_json);
+        if (task.officiality === "OFFICIAL_SANDBOXED" && (metadata.execution_kind !== "REAL_GVISOR_CONTAINER" || metadata.docker_runtime !== "runsc" ||
+            metadata.y_test_absent_verified !== true || metadata.image_digest !== task.approved_image_digest || !credentialAllowsImage(workerCredential, metadata.image_digest))) {
+          return jsonResponse({ error: "Official artifact metadata is not qualified for this task image." }, 403, request, env);
+        }
+        const existingObject = await env.GC2_ARTIFACTS.head(upload.object_key);
+        if (existingObject) return jsonResponse({ error: "Artifact object key already exists and is immutable." }, 409, request, env);
+        await env.GC2_ARTIFACTS.put(upload.object_key, rawArtifact, { httpMetadata: { contentType: "application/json" }, customMetadata: { artifact_id: upload.artifact_id, task_id: upload.task_id, lease_id: upload.lease_id, attempt_number: String(upload.attempt_number), artifact_sha256: upload.artifact_sha256 } });
+        const finalized = await finalizeRemoteArtifact(db, env, upload, artifact, metadata, now);
+        if (!finalized.accepted) return jsonResponse({ error: finalized.error }, finalized.status || 409, request, env);
+        return jsonResponse({ accepted: true, task_id: upload.task_id, attempt_number: Number(upload.attempt_number), state: "EVALUATING", artifact_id: upload.artifact_id, artifact_sha256: upload.artifact_sha256, size_bytes: rawArtifact.byteLength }, 202, request, env);
       }
 
       if (path === "/api/v2/control/workers/register") {
@@ -1025,27 +1309,21 @@ export default {
         const wid = String(body.worker_id || "");
         const lid = String(body.lease_id || "");
         const attempt = Number(body.attempt_number);
-        const art = body.artifact;
-        const suppliedHash = String(body.prediction_artifact_sha256 || "").toLowerCase();
+        const suppliedPredictionHash = String(body.prediction_artifact_sha256 || "").toLowerCase();
+        const suppliedArtifactHash = String(body.artifact_sha256 || "").toLowerCase();
+        const size = Number(body.size_bytes);
+        const metadata = body.artifact_metadata;
+        const metadataKeys = new Set(["entrant_id", "dataset_id", "dataset_content_sha256", "seed", "execution_kind", "docker_runtime", "image_digest", "y_test_absent_verified"]);
         if (!/^[A-Za-z0-9_.-]{1,160}$/.test(tid) || !/^lease_[a-f0-9]{16}$/.test(lid) || !Number.isSafeInteger(attempt) || attempt < 1 ||
-            !art || typeof art !== "object" || Array.isArray(art) || !/^[a-f0-9]{64}$/.test(suppliedHash)) {
+            !/^[a-f0-9]{64}$/.test(suppliedPredictionHash) || !/^[a-f0-9]{64}$/.test(suppliedArtifactHash) ||
+            !Number.isSafeInteger(size) || size < 1 || size > MAX_REMOTE_ARTIFACT_BYTES || body.artifact_format !== "application/json" ||
+            !metadata || typeof metadata !== "object" || Array.isArray(metadata) || Object.keys(metadata).some((key) => !metadataKeys.has(key))) {
           return jsonResponse({ error: "Malformed prediction artifact request." }, 400, request, env);
         }
-        if (["score", "skill_score", "baseline_score", "referee_evaluated"].some((key) => Object.hasOwn(body, key)) ||
-            ["score", "skill_score", "baseline_score", "referee_evaluated"].some((key) => Object.hasOwn(art, key))) {
+        const art = body.artifact;
+        if (["score", "skill_score", "baseline_score", "referee_evaluated", "y_test", "y_train"].some((key) => Object.hasOwn(body, key)) ||
+            (art && ["score", "skill_score", "baseline_score", "referee_evaluated", "y_test", "y_train"].some((key) => Object.hasOwn(art, key)))) {
           return jsonResponse({ error: "Worker artifact submission cannot contain scores or referee assertions." }, 400, request, env);
-        }
-        const safeArtifact = scrubSecrets(art);
-        for (const key of ["train_time_s", "peak_rss_mb", "cpu_pct"]) {
-          if (safeArtifact[key] !== undefined && (typeof safeArtifact[key] !== "number" || !Number.isFinite(safeArtifact[key]) || safeArtifact[key] < 0)) {
-            return jsonResponse({ error: `Artifact ${key} must be a finite non-negative JSON number.` }, 400, request, env);
-          }
-        }
-        const bytesForHash = new TextEncoder().encode(JSON.stringify(canonicalSort(
-          Object.fromEntries(Object.entries(safeArtifact).filter(([key]) => !["prediction_artifact_sha256", "y_test", "y_train"].includes(key)))
-        )));
-        if (bytesForHash.byteLength > MAX_BLOB_BYTES || await sha256Hex(bytesForHash) !== suppliedHash) {
-          return jsonResponse({ error: "Prediction artifact exceeds the bound or its canonical SHA-256 does not match." }, bytesForHash.byteLength > MAX_BLOB_BYTES ? 413 : 400, request, env);
         }
         const task = await db.prepare("SELECT * FROM cluster_tasks WHERE task_id=?").bind(tid).first();
         if (!task) return jsonResponse({ error: "Unknown task_id." }, 404, request, env);
@@ -1053,63 +1331,67 @@ export default {
             !["LEASED", "RUNNING"].includes(task.state) || Date.parse(task.lease_expires_utc || "") < Date.parse(now)) {
           return jsonResponse({ error: "Expired, stale, or mismatched task lease." }, 409, request, env);
         }
-        const existing = await db.prepare("SELECT prediction_artifact_sha256, artifact_json FROM cluster_prediction_artifacts WHERE task_id=? AND attempt_number=?").bind(tid, attempt).first();
-        if (existing) {
-          const sameArtifact = existing.prediction_artifact_sha256 === suppliedHash && existing.artifact_json === JSON.stringify(canonicalSort(safeArtifact));
-          return jsonResponse(sameArtifact ? { accepted: true, already_recorded: true, state: "EVALUATING", task_id: tid, prediction_artifact_sha256: suppliedHash } : { error: "Conflicting artifact already exists for this attempt." }, sameArtifact ? 200 : 409, request, env);
+        if (!env.GC2_ARTIFACTS) return jsonResponse({ error: "Private artifact storage is unavailable." }, 503, request, env);
+        if (task.officiality === "OFFICIAL_SANDBOXED" && (metadata.execution_kind !== "REAL_GVISOR_CONTAINER" || metadata.docker_runtime !== "runsc" ||
+            metadata.y_test_absent_verified !== true || metadata.image_digest !== task.approved_image_digest || !credentialAllowsImage(workerCredential, metadata.image_digest) ||
+            body.approved_image_digest !== task.approved_image_digest || metadata.entrant_id !== task.entrant_id || metadata.dataset_id !== task.dataset_id ||
+            Number(metadata.seed) !== Number(task.seed) || !/^[a-f0-9]{64}$/.test(String(metadata.dataset_content_sha256 || "")))) {
+          return jsonResponse({ error: "Official artifacts require the qualified task image and verified runtime metadata." }, 403, request, env);
         }
-        if (task.officiality === "OFFICIAL_SANDBOXED") {
-          if (safeArtifact.synthetic_demo_only === true || safeArtifact.execution_kind !== "REAL_GVISOR_CONTAINER" || safeArtifact.docker_runtime !== "runsc" ||
-              safeArtifact.y_test_absent_verified !== true || safeArtifact.image_digest !== task.approved_image_digest || !credentialAllowsImage(workerCredential, safeArtifact.image_digest)) {
-            return jsonResponse({ error: "Official artifacts require the qualified image, protected runtime workflow metadata, and y_test absence evidence." }, 403, request, env);
+        const existing = await db.prepare("SELECT prediction_artifact_sha256, artifact_sha256, artifact_id, size_bytes FROM cluster_prediction_artifacts WHERE task_id=? AND attempt_number=?").bind(tid, attempt).first();
+        if (existing) {
+          const sameArtifact = existing.prediction_artifact_sha256 === suppliedPredictionHash && existing.artifact_sha256 === suppliedArtifactHash && Number(existing.size_bytes) === size;
+          return jsonResponse(sameArtifact ? { accepted: true, already_recorded: true, state: "EVALUATING", task_id: tid,
+            attempt_number: attempt, artifact_id: existing.artifact_id, artifact_sha256: existing.artifact_sha256, size_bytes: Number(existing.size_bytes) }
+            : { error: "Conflicting artifact already exists for this attempt." }, sameArtifact ? 200 : 409, request, env);
+        }
+        const pending = await db.prepare("SELECT upload_id,artifact_id,object_key,artifact_sha256,prediction_artifact_sha256,size_bytes,artifact_metadata_json,expires_epoch FROM cluster_artifact_uploads WHERE task_id=? AND attempt_number=? AND state='PENDING'").bind(tid, attempt).first();
+        if (pending) {
+          const samePending = pending.artifact_sha256 === suppliedArtifactHash && pending.prediction_artifact_sha256 === suppliedPredictionHash &&
+            Number(pending.size_bytes) === size && pending.artifact_metadata_json === JSON.stringify(canonicalSort(metadata)) && Number(pending.expires_epoch) > Math.floor(Date.now() / 1000);
+          if (!samePending) return jsonResponse({ error: "Conflicting pending artifact declaration exists for this attempt." }, 409, request, env);
+          if (!art) return jsonResponse({ upload_id: pending.upload_id, upload_url: `/api/v2/control/tasks/artifact/${pending.upload_id}`,
+            artifact_id: pending.artifact_id, task_id: tid, attempt_number: attempt, expires_epoch: Number(pending.expires_epoch) }, 202, request, env);
+        }
+        const artifactId = pending?.artifact_id || `art_${crypto.randomUUID().replace(/-/g, "")}`;
+        const uploadId = pending?.upload_id || `up_${crypto.randomUUID().replace(/-/g, "")}`;
+        const objectKey = pending?.object_key || `artifacts/${task.campaign_id}/${task.task_id}/a${attempt}/${artifactId}.json`;
+        const expiresEpoch = Math.min(Number(workerCredential.expires_epoch), Math.floor(Date.now() / 1000) + 600);
+        if (!pending) {
+          try {
+            await db.prepare(
+              `INSERT INTO cluster_artifact_uploads
+                (upload_id,artifact_id,object_key,task_id,campaign_id,worker_id,lease_id,attempt_number,artifact_format,size_bytes,artifact_sha256,prediction_artifact_sha256,artifact_metadata_json,expires_epoch,state,created_utc)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING',?)`
+            ).bind(uploadId, artifactId, objectKey, tid, task.campaign_id, wid, lid, attempt, "application/json", size, suppliedArtifactHash,
+              suppliedPredictionHash, JSON.stringify(canonicalSort(metadata)), expiresEpoch, now).run();
+          } catch {
+            return jsonResponse({ error: "An artifact upload already exists for this task attempt." }, 409, request, env);
           }
         }
-        const artifactJson = JSON.stringify(canonicalSort(safeArtifact));
-        const runId = `${task.campaign_id}_${task.stage}_${task.entrant_id}_${task.dataset_id}_s${task.seed}_a${attempt}`;
-        const eventInput = {
-          event_id: `${runId}_ARTIFACT_${suppliedHash.slice(0, 16)}`,
-          timestamp_utc: now, campaign_id: task.campaign_id, run_id: runId, attempt_number: attempt,
-          officiality: task.officiality, stage: task.stage, entrant_id: task.entrant_id, dataset_id: task.dataset_id,
-          task_type: task.task_type, seed: task.seed, worker_id: wid, event_type: "EVALUATION_STARTED", state: "EVALUATING",
-          execution_stage_label: "Prediction artifact received; awaiting trusted referee.", progress_measurable: false,
-          telemetry: { cpu_pct: Number(safeArtifact.cpu_pct || 0), ram_mb: Number(safeArtifact.peak_rss_mb || 0), elapsed_s: Number(safeArtifact.train_time_s || 0), budget_s: task.budget_s },
-          prediction_artifact_sha256: suppliedHash,
-        };
-        const chain = await prepareChainEvent(db, eventInput, { sql: "task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?", params: [tid, suppliedHash] });
-        if (!chain.statement) return jsonResponse({ error: "Artifact event already exists without matching artifact record." }, 409, request, env);
-        const transition = db.prepare(
-          `UPDATE cluster_tasks SET state='EVALUATING', prediction_artifact_sha256=?, updated_utc=?
-           WHERE task_id=? AND campaign_id=? AND officiality=? AND worker_id=? AND lease_id=? AND attempt_number=? AND state IN ('LEASED','RUNNING') AND lease_expires_utc>=?`
-        ).bind(suppliedHash, now, tid, workerCredential.campaign_id, task.officiality, wid, lid, attempt, now);
-        const artifactInsert = db.prepare(
-          `INSERT INTO cluster_prediction_artifacts (task_id, attempt_number, worker_id, lease_id, image_digest, prediction_artifact_sha256, artifact_json, size_bytes, created_utc)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?)`
-        ).bind(tid, attempt, wid, lid, safeArtifact.image_digest || null, suppliedHash, artifactJson, bytesForHash.byteLength, now, tid, suppliedHash);
-        const runUpdate = db.prepare(
-          `UPDATE runs SET state='EVALUATING', execution_stage_label='EVALUATING', updated_utc=?, payload_json=json_set(payload_json,'$.state','EVALUATING','$.execution_stage_label','EVALUATING','$.prediction_artifact_sha256',?,'$.updated_utc',?)
-           WHERE run_id=? AND attempt_number=? AND state IN ('QUEUED','INITIALIZING','RUNNING','EVALUATING') AND EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?)`
-        ).bind(now, suppliedHash, now, runId, attempt, tid, suppliedHash);
-        const releaseSlot = db.prepare(
-          `UPDATE cluster_worker_lease_slots SET active=0, released_utc=? WHERE lease_id=? AND worker_id=? AND task_id=? AND active=1
-           AND EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?)`
-        ).bind(now, lid, wid, tid, tid, suppliedHash);
-        const assertionId = `artifact_${crypto.randomUUID()}`;
-        const assertion = transactionAssertion(db, assertionId,
-          `EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='EVALUATING' AND prediction_artifact_sha256=?)
-           AND EXISTS (SELECT 1 FROM cluster_prediction_artifacts WHERE task_id=? AND attempt_number=? AND prediction_artifact_sha256=?)
-           AND EXISTS (SELECT 1 FROM runs WHERE run_id=? AND attempt_number=? AND state='EVALUATING')
-           AND EXISTS (SELECT 1 FROM events WHERE event_id=?)
-           AND EXISTS (SELECT 1 FROM cluster_worker_lease_slots WHERE lease_id=? AND worker_id=? AND task_id=? AND active=0)`,
-          [tid, suppliedHash, tid, attempt, suppliedHash, runId, attempt, eventInput.event_id, lid, wid, tid]);
-        try {
-          const result = await db.batch([transition, artifactInsert, runUpdate, chain.statement, releaseSlot, ...assertion]);
-          if (Number(result?.[0]?.meta?.changes || 0) !== 1) return jsonResponse({ error: "Stale or already committed artifact lease." }, 409, request, env);
-          return jsonResponse({ accepted: true, state: "EVALUATING", task_id: tid, attempt_number: attempt, prediction_artifact_sha256: suppliedHash }, 202, request, env);
-        } catch (err) {
-          const message = String(err?.message || err);
-          if (/UNIQUE constraint|SQLITE_CONSTRAINT/i.test(message)) return jsonResponse({ error: "Artifact was already submitted or conflicts with another attempt." }, 409, request, env);
-          throw err;
+        if (!art) {
+          return jsonResponse({ upload_id: uploadId, upload_url: `/api/v2/control/tasks/artifact/${uploadId}`, artifact_id: artifactId,
+            task_id: tid, attempt_number: attempt, expires_epoch: expiresEpoch }, 202, request, env);
         }
+        if (typeof art !== "object" || Array.isArray(art)) return jsonResponse({ error: "Inline artifact must be an object." }, 400, request, env);
+        const artifactBytes = new TextEncoder().encode(JSON.stringify(canonicalSort(art)));
+        if (artifactBytes.byteLength !== size || artifactBytes.byteLength > 32768 || await sha256Hex(artifactBytes) !== suppliedArtifactHash) {
+          await db.prepare("DELETE FROM cluster_artifact_uploads WHERE upload_id=? AND state='PENDING'").bind(uploadId).run();
+          return jsonResponse({ error: "Inline artifact bytes do not match the declared hash, size or inline limit." }, 400, request, env);
+        }
+        const internalDigest = await sha256Hex(JSON.stringify(canonicalSort(Object.fromEntries(Object.entries(art).filter(([k]) => !["prediction_artifact_sha256", "y_test", "y_train"].includes(k))))));
+        if (internalDigest !== suppliedPredictionHash) {
+          await db.prepare("DELETE FROM cluster_artifact_uploads WHERE upload_id=? AND state='PENDING'").bind(uploadId).run();
+          return jsonResponse({ error: "Prediction artifact canonical digest mismatch." }, 400, request, env);
+        }
+        if (await env.GC2_ARTIFACTS.head(objectKey)) return jsonResponse({ error: "Immutable artifact object key already exists." }, 409, request, env);
+        await env.GC2_ARTIFACTS.put(objectKey, artifactBytes, { httpMetadata: { contentType: "application/json" }, customMetadata: { artifact_id: artifactId, task_id: tid, lease_id: lid, attempt_number: String(attempt), artifact_sha256: suppliedArtifactHash } });
+        const result = await finalizeRemoteArtifact(db, env, { upload_id: uploadId, artifact_id: artifactId, object_key: objectKey,
+          task_id: tid, campaign_id: task.campaign_id, worker_id: wid, lease_id: lid, attempt_number: attempt,
+          size_bytes: size, artifact_sha256: suppliedArtifactHash, prediction_artifact_sha256: suppliedPredictionHash, artifact_format: "application/json" }, art, metadata, now);
+        if (!result.accepted) return jsonResponse({ error: result.error }, result.status || 409, request, env);
+        return jsonResponse({ accepted: true, task_id: tid, attempt_number: attempt, state: "EVALUATING", artifact_id: artifactId,
+          artifact_sha256: suppliedArtifactHash, prediction_artifact_sha256: suppliedPredictionHash, size_bytes: size }, 202, request, env);
       }
 
       if (path === "/api/v2/control/tasks/result" || path === "/api/v2/control/tasks/referee-evaluate") {
@@ -1118,6 +1400,7 @@ export default {
         const task = await db.prepare("SELECT * FROM cluster_tasks WHERE task_id = ?").bind(tid).first();
         if (!task) return jsonResponse({ error: "Unknown task_id." }, 404, request, env);
         if (isReferee) {
+          if (refereeClaims.campaign_id && refereeClaims.campaign_id !== task.campaign_id) return jsonResponse({ error: "Referee task is outside session campaign scope." }, 403, request, env);
           if (body.worker_id !== undefined && String(body.worker_id) !== String(task.worker_id || "")) return jsonResponse({ error: "Referee task worker binding mismatch." }, 409, request, env);
           workerCredential = { worker_id: task.worker_id, campaign_id: task.campaign_id, image_digest: null };
           body.worker_id = task.worker_id;
@@ -1130,7 +1413,8 @@ export default {
         const idemKey = String(body.idempotency_key || "");
         const st = String(body.state || "");
         if (!/^[A-Za-z0-9_.-]{1,160}$/.test(tid) || !/^lease_[a-f0-9]{16}$/.test(lid) || !Number.isSafeInteger(attempt) || attempt < 1 ||
-            !/^[A-Za-z0-9_.:-]{8,128}$/.test(idemKey) || !TERMINAL_STATES.has(st)) {
+            !/^[A-Za-z0-9_.:-]{8,128}$/.test(idemKey) || !TERMINAL_STATES.has(st) ||
+            (isReferee && !/^rc_[a-f0-9]{32}$/.test(String(body.referee_claim_id || "")))) {
           return jsonResponse({ error: "Invalid task/lease/attempt/idempotency key or non-terminal state." }, 400, request, env);
         }
         if (body.officiality !== undefined) return jsonResponse({ error: "officiality is derived from the leased task." }, 400, request, env);
@@ -1160,7 +1444,9 @@ export default {
           cpu_pct: body.cpu_pct ?? 0, error_class: body.error_class ?? null,
           error_summary: body.error_summary ?? null, bundle_sha256: bsha,
           prediction_artifact_sha256: isReferee ? body.prediction_artifact_sha256 : null,
-          referee_identity: isReferee ? refereeClaims.sub : null,
+          referee_identity: isReferee ? refereeClaims.identity_subject : null,
+          referee_claim_id: isReferee ? body.referee_claim_id : null,
+          artifact_sha256: isReferee ? body.artifact_sha256 : null,
           evidence_payload: safePayload,
         });
         const payloadHash = await sha256Hex(JSON.stringify(canonicalResult));
@@ -1181,8 +1467,12 @@ export default {
           return jsonResponse({ error: "Referee completion is restricted to official tasks." }, 403, request, env);
         }
         if (isReferee) {
-          const artifact = await db.prepare("SELECT prediction_artifact_sha256, attempt_number, lease_id FROM cluster_prediction_artifacts WHERE task_id=? AND attempt_number=?").bind(tid, attempt).first();
-          if (task.state !== "EVALUATING" || !artifact || artifact.prediction_artifact_sha256 !== body.prediction_artifact_sha256 || artifact.lease_id !== lid || Number(artifact.attempt_number) !== attempt) {
+          const artifact = await db.prepare("SELECT prediction_artifact_sha256, artifact_sha256, artifact_id, attempt_number, lease_id FROM cluster_prediction_artifacts WHERE task_id=? AND attempt_number=?").bind(tid, attempt).first();
+          const claim = await db.prepare("SELECT * FROM cluster_referee_claims WHERE claim_id=? AND task_id=? AND attempt_number=? AND lease_id=? AND token_sha256=? AND state='CLAIMED' AND expires_epoch>=?")
+            .bind(String(body.referee_claim_id || ""), tid, attempt, lid, refereeClaims.token_sha256, Math.floor(Date.now() / 1000)).first();
+          if (task.state !== "EVALUATING" || !artifact || artifact.prediction_artifact_sha256 !== body.prediction_artifact_sha256 ||
+              artifact.artifact_sha256 !== body.artifact_sha256 || artifact.lease_id !== lid || Number(artifact.attempt_number) !== attempt ||
+              !claim || claim.artifact_id !== artifact.artifact_id || claim.artifact_sha256 !== artifact.artifact_sha256) {
             return jsonResponse({ error: "Referee result is not bound to the staged artifact and active attempt." }, 409, request, env);
           }
         } else if (task.officiality === "OFFICIAL_SANDBOXED") {
@@ -1193,7 +1483,7 @@ export default {
         }
         const expectedStates = isReferee ? ["EVALUATING"] : ["LEASED", "RUNNING"];
         if (task.campaign_id !== workerCredential.campaign_id || task.worker_id !== wid || task.lease_id !== lid || Number(task.attempt_number) !== attempt ||
-            !expectedStates.includes(task.state) || Date.parse(task.lease_expires_utc || "") < Date.parse(now)) {
+            !expectedStates.includes(task.state) || (!isReferee && Date.parse(task.lease_expires_utc || "") < Date.parse(now))) {
           return jsonResponse({ error: "Stale or mismatched worker lease." }, 409, request, env);
         }
 
@@ -1229,7 +1519,7 @@ export default {
           error_class: body.error_class || null,
           error_summary: body.error_summary ? scrubSecrets(String(body.error_summary)) : null,
           referee_evaluated: isReferee,
-          referee_subject: isReferee ? refereeClaims.sub : null,
+          referee_subject: isReferee ? refereeClaims.identity_subject : null,
           referee_run_id: isReferee ? refereeClaims.run_id : null,
           referee_workflow_ref: isReferee ? refereeClaims.workflow_ref : null,
           prediction_artifact_sha256: isReferee ? body.prediction_artifact_sha256 : null,
@@ -1257,7 +1547,7 @@ export default {
           error_summary: runPayload.error_summary,
           telemetry: { cpu_pct: runPayload.cpu_pct, ram_mb: runPayload.peak_rss_mb, elapsed_s: runPayload.train_time_s, budget_s: task.budget_s },
           referee_evaluated: isReferee,
-          referee_subject: isReferee ? refereeClaims.sub : null,
+          referee_subject: isReferee ? refereeClaims.identity_subject : null,
           referee_run_id: isReferee ? refereeClaims.run_id : null,
           referee_workflow_ref: isReferee ? refereeClaims.workflow_ref : null,
           prediction_artifact_sha256: isReferee ? body.prediction_artifact_sha256 : null,
@@ -1269,13 +1559,15 @@ export default {
           });
           if (!chain.statement) return jsonResponse({ error: "Terminal result event already exists without matching idempotency record." }, 409, request, env);
           const transition = db.prepare(
-            `UPDATE cluster_tasks SET state=?, bundle_sha256=?, result_commit_id=?, updated_utc=?
+          `UPDATE cluster_tasks SET state=?, bundle_sha256=?, result_commit_id=?, updated_utc=?
              WHERE task_id=? AND campaign_id=? AND officiality=? AND state IN (${isReferee ? "'EVALUATING'" : "'LEASED','RUNNING'"}) AND
-               worker_id=? AND lease_id=? AND attempt_number=? AND lease_expires_utc >= ? AND
+               worker_id=? AND lease_id=? AND attempt_number=? AND (${isReferee ? "1=1" : "lease_expires_utc >= ?"}) AND
                EXISTS (SELECT 1 FROM runs WHERE run_id=? AND attempt_number=? AND state IN ('QUEUED','INITIALIZING','RUNNING','EVALUATING'))
-               AND (?=0 OR EXISTS (SELECT 1 FROM cluster_prediction_artifacts a WHERE a.task_id=? AND a.attempt_number=? AND a.lease_id=? AND a.prediction_artifact_sha256=?))`
-          ).bind(st, bsha, idemKey, now, tid, workerCredential.campaign_id, task.officiality, wid, lid, attempt, now, runId, attempt,
-            isReferee ? 1 : 0, tid, attempt, lid, String(body.prediction_artifact_sha256 || ""));
+               AND (?=0 OR EXISTS (SELECT 1 FROM cluster_prediction_artifacts a WHERE a.task_id=? AND a.attempt_number=? AND a.lease_id=? AND a.prediction_artifact_sha256=?))
+               AND (?=0 OR EXISTS (SELECT 1 FROM cluster_referee_claims c WHERE c.claim_id=? AND c.task_id=? AND c.attempt_number=? AND c.lease_id=? AND c.token_sha256=? AND c.state='CLAIMED' AND c.expires_epoch>=?))`
+          ).bind(st, bsha, idemKey, now, tid, workerCredential.campaign_id, task.officiality, wid, lid, attempt,
+            ...(!isReferee ? [now] : []), runId, attempt, isReferee ? 1 : 0, tid, attempt, lid, String(body.prediction_artifact_sha256 || ""),
+            isReferee ? 1 : 0, String(body.referee_claim_id || ""), tid, attempt, lid, refereeClaims?.token_sha256 || "", Math.floor(Date.now() / 1000));
           const updateRun = db.prepare(
             `UPDATE runs SET state=?, execution_stage_label=?, score=?, skill_score=?, train_time_s=?, peak_rss_mb=?, cpu_pct=?, error_class=?, error_summary=?, updated_utc=?, payload_json=?
              WHERE run_id=? AND attempt_number=? AND state IN ('QUEUED','INITIALIZING','RUNNING','EVALUATING') AND
@@ -1295,6 +1587,10 @@ export default {
             `INSERT INTO cluster_idempotency (idempotency_key, task_id, attempt_number, payload_sha256, response_json, created_utc)
              SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND result_commit_id=? AND state=?)`
           ).bind(idemKey, tid, attempt, payloadHash, JSON.stringify(response), now, tid, idemKey, st);
+          const consumeRefereeClaim = db.prepare(
+            `UPDATE cluster_referee_claims SET state='COMPLETED' WHERE claim_id=? AND task_id=? AND attempt_number=? AND token_sha256=? AND state='CLAIMED'
+             AND EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND result_commit_id=? AND state=?)`
+          ).bind(String(body.referee_claim_id || ""), tid, attempt, refereeClaims?.token_sha256 || "", tid, idemKey, st);
           const assertionId = `result_${crypto.randomUUID()}`;
           const assertion = transactionAssertion(db, assertionId,
             `NOT EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND result_commit_id=? AND state=?) OR (
@@ -1302,13 +1598,15 @@ export default {
                EXISTS (SELECT 1 FROM events WHERE event_id=?) AND
                EXISTS (SELECT 1 FROM cluster_evidence_blobs WHERE bundle_id=? AND bundle_sha256=?) AND
                EXISTS (SELECT 1 FROM cluster_idempotency WHERE idempotency_key=? AND payload_sha256=?) AND
-               EXISTS (SELECT 1 FROM cluster_worker_lease_slots WHERE lease_id=? AND worker_id=? AND task_id=? AND active=0)
+               EXISTS (SELECT 1 FROM cluster_worker_lease_slots WHERE lease_id=? AND worker_id=? AND task_id=? AND active=0) AND
+               (?=0 OR EXISTS (SELECT 1 FROM cluster_referee_claims WHERE claim_id=? AND state='COMPLETED'))
              )`,
-            [tid, idemKey, st, runId, attempt, st, eventInput.event_id, bundleId, bsha, idemKey, payloadHash, lid, wid, tid]);
+            [tid, idemKey, st, runId, attempt, st, eventInput.event_id, bundleId, bsha, idemKey, payloadHash, lid, wid, tid,
+              isReferee ? 1 : 0, String(body.referee_claim_id || "")]);
           try {
-            const result = await db.batch([transition, updateRun, eventStore, storeEvidence, releaseSlot, storeIdempotency, ...assertion]);
+            const result = await db.batch([transition, updateRun, eventStore, storeEvidence, releaseSlot, storeIdempotency, consumeRefereeClaim, ...assertion]);
             if (Number(result?.[0]?.meta?.changes || 0) !== 1) return jsonResponse({ error: "Stale or already committed lease." }, 409, request, env);
-            if (Number(result?.[1]?.meta?.changes || 0) !== 1 || Number(result?.[2]?.meta?.changes || 0) !== 1 || Number(result?.[3]?.meta?.changes || 0) !== 1 || Number(result?.[5]?.meta?.changes || 0) !== 1) {
+            if (Number(result?.[1]?.meta?.changes || 0) !== 1 || Number(result?.[2]?.meta?.changes || 0) !== 1 || Number(result?.[3]?.meta?.changes || 0) !== 1 || Number(result?.[5]?.meta?.changes || 0) !== 1 || (isReferee && Number(result?.[6]?.meta?.changes || 0) !== 1)) {
               return jsonResponse({ error: "D1 result commit is incomplete; campaign requires reconciliation." }, 500, request, env);
             }
             return jsonResponse(response, 200, request, env);
@@ -1635,10 +1933,19 @@ export default {
   async scheduled(_event, env) {
     await reapExpiredTasks(env.GC2_DB, utcNow());
     const epoch = Math.floor(Date.now() / 1000);
+    const expiredUploads = await env.GC2_DB.prepare(
+      "SELECT upload_id, object_key FROM cluster_artifact_uploads WHERE state='PENDING' AND expires_epoch<? ORDER BY expires_epoch LIMIT 100"
+    ).bind(epoch).all();
+    for (const upload of expiredUploads.results || []) {
+      if (env.GC2_ARTIFACTS && upload.object_key) await env.GC2_ARTIFACTS.delete(upload.object_key);
+    }
     await env.GC2_DB.batch([
       env.GC2_DB.prepare("DELETE FROM cluster_oidc_replays WHERE expires_epoch < ?").bind(epoch),
       env.GC2_DB.prepare("DELETE FROM cluster_rate_limits WHERE window_start_epoch < ?").bind(epoch - 3600),
       env.GC2_DB.prepare("UPDATE cluster_worker_credentials SET revoked=1 WHERE expires_epoch < ? AND revoked=0").bind(epoch),
+      env.GC2_DB.prepare("UPDATE cluster_referee_sessions SET revoked=1 WHERE expires_epoch<? AND revoked=0").bind(epoch),
+      env.GC2_DB.prepare("UPDATE cluster_referee_claims SET state='EXPIRED' WHERE expires_epoch<? AND state='CLAIMED'").bind(epoch),
+      env.GC2_DB.prepare("UPDATE cluster_artifact_uploads SET state='EXPIRED' WHERE expires_epoch<? AND state='PENDING'").bind(epoch),
     ]);
   },
 };

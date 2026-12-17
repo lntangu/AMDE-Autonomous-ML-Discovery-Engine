@@ -15,3 +15,8 @@ binding = "GC2_DB"
 database_name = "amde-gc2-db"
 database_id = "86aa864c-8e9f-415f-8a43-f9fe5c64ee50"
 migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "GC2_ARTIFACTS"
+bucket_name = "amde-gc2-private-artifacts"
+preview_bucket_name = "amde-gc2-private-artifacts-preview"
