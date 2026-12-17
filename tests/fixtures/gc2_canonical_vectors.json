@@ -1,0 +1,53 @@
+{
+  "schema_version": "gc2_canonical_vectors_v1",
+  "vectors": [
+    {
+      "name": "zero_and_neg_zero",
+      "json_literal": "{\"neg_zero\":-0.0,\"pos_zero\":0.0,\"int_zero\":0}",
+      "canonical_json": "{\"int_zero\":0,\"neg_zero\":0,\"pos_zero\":0}",
+      "sha256": "1b29b5973c10e8c6210281563c5c6e5067f0a615d10d8b59a18cdf6757a2fb5d"
+    },
+    {
+      "name": "whole_floats_vs_ints",
+      "json_literal": "{\"one_float\":1.0,\"neg_int\":-123.0,\"half\":0.5,\"third\":0.3333333333333333}",
+      "canonical_json": "{\"half\":0.5,\"neg_int\":-123,\"one_float\":1,\"third\":0.3333333333333333}",
+      "sha256": "07e6c6c65e809c8105b02cc1eaddc946f8ba270b0e2b5f0305800e92b84f22ca"
+    },
+    {
+      "name": "scientific_notation_thresholds",
+      "json_literal": "{\"e_minus_6\":1e-6,\"e_minus_7\":1e-7,\"scaled_small\":1.23e-7,\"e_plus_20\":1e20,\"e_plus_21\":1e21,\"scaled_large\":1.23e21,\"neg_small\":-1e-7}",
+      "canonical_json": "{\"e_minus_6\":0.000001,\"e_minus_7\":1e-7,\"e_plus_20\":100000000000000000000,\"e_plus_21\":1e+21,\"neg_small\":-1e-7,\"scaled_large\":1.23e+21,\"scaled_small\":1.23e-7}",
+      "sha256": "3adaac5473b53f0448742e39a44e997a111331d843fdb994b879b7edae389be1"
+    },
+    {
+      "name": "unicode_and_control_escapes",
+      "json_literal": "{\"text\":\"café 🚀 日本語\",\"escapes\":\"\\n\\t\\\"\\\\\"}",
+      "canonical_json": "{\"escapes\":\"\\n\\t\\\"\\\\\",\"text\":\"café 🚀 日本語\"}",
+      "sha256": "4f897d789c48e2d3483704e089f8833ab5bcac188706ebe1f0e865a356e8937b"
+    },
+    {
+      "name": "utf16_key_ordering",
+      "json_literal": "{\"🚀\":1,\"a\":2,\"z\":3,\"cafe\\u00e9\":4}",
+      "canonical_json": "{\"a\":2,\"cafeé\":4,\"z\":3,\"🚀\":1}",
+      "sha256": "d90292e4a59e8d6abd9d3b41672cd7c362f936e6f38d6b6d065c2824636b9849"
+    },
+    {
+      "name": "missing_vs_null_empty",
+      "json_literal": "{}",
+      "canonical_json": "{}",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "name": "missing_vs_null_explicit",
+      "json_literal": "{\"baseline_score\":null,\"error_class\":null,\"score\":0.808148}",
+      "canonical_json": "{\"baseline_score\":null,\"error_class\":null,\"score\":0.808148}",
+      "sha256": "4ff4f63703f43a3c5a13229538263583159619a686b8300b097346d1f7c68a3f"
+    },
+    {
+      "name": "nested_arrays_and_objects",
+      "json_literal": "{\"b\":[1.0,{\"y\":null,\"x\":[0.9,0.1]}],\"a\":{\"metric\":\"roc_auc\",\"values\":[0.0,1.0,1e-7]}}",
+      "canonical_json": "{\"a\":{\"metric\":\"roc_auc\",\"values\":[0,1,1e-7]},\"b\":[1,{\"x\":[0.9,0.1],\"y\":null}]}",
+      "sha256": "b5398bbc39e7698097bfa4a89d9022f83ddc42007ec0d66893ec8c7e83d2d555"
+    }
+  ]
+}

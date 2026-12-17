@@ -1344,45 +1344,44 @@ class FederatedWorkerClient:
         """Exchange a GitHub OIDC JWT with Cloudflare /api/v2/control/worker-token for a short-lived scoped credential."""
         if not self.control_plane_url:
             raise RuntimeError("exchange_oidc_token requires control_plane_url.")
-        import httpx
+        from .remote_referee import _http_call, _raise_for_control_status
 
-        resp = httpx.post(
+        st, raw, _ = _http_call(
+            "POST",
             f"{self.control_plane_url}/api/v2/control/worker-token",
-            json={
-                "worker_id": self.worker_id,
-                "campaign_id": campaign_id,
-                "officiality": DataOfficiality(officiality).value,
-                "approved_image_digest": approved_image_digest,
-            },
             headers={
                 "Accept": "application/json",
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {oidc_token}",
             },
-            timeout=30.0,
+            json_body={
+                "worker_id": self.worker_id,
+                "campaign_id": campaign_id,
+                "officiality": DataOfficiality(officiality).value,
+                "approved_image_digest": approved_image_digest,
+            },
+            timeout_s=30.0,
         )
-        if resp.status_code in (401, 403):
-            raise WorkerAuthorizationError(resp.text)
-        resp.raise_for_status()
-        data = resp.json()
+        data = _raise_for_control_status(st, raw)
         tok = data.get("worker_token") or data.get("token")
         if tok:
             self.control_token = str(tok)
         return data
 
     def _http_post(self, path: str, body: Mapping[str, Any]) -> dict[str, Any]:
-        import httpx
+        from .remote_referee import _http_call, _raise_for_control_status
 
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
         if self.control_token:
             headers["Authorization"] = f"Bearer {self.control_token}"
-        resp = httpx.post(f"{self.control_plane_url}{path}", json=dict(body), headers=headers, timeout=30.0)
-        if resp.status_code == 409:
-            raise DuplicateSubmissionError(resp.text)
-        if resp.status_code in (401, 403):
-            raise WorkerAuthorizationError(resp.text)
-        resp.raise_for_status()
-        return resp.json()
+        st, raw, _ = _http_call(
+            "POST",
+            f"{self.control_plane_url}{path}",
+            headers=headers,
+            json_body=body,
+            timeout_s=30.0,
+        )
+        return _raise_for_control_status(st, raw)
 
     def register(self, metadata: Mapping[str, Any] | None = None) -> dict[str, Any]:
         payload = {
@@ -1491,7 +1490,14 @@ class FederatedWorkerClient:
             http_body["campaign_id"] = eff_cid
         return self._http_post("/api/v2/control/workers/heartbeat", http_body)
 
-    def submit_prediction_artifact(self, *, task_id: str, attempt_number: int, artifact: Mapping[str, Any]) -> dict[str, Any]:
+    def submit_prediction_artifact(
+        self,
+        *,
+        task_id: str,
+        attempt_number: int,
+        artifact: Mapping[str, Any],
+        transport: str = "auto",
+    ) -> dict[str, Any]:
         self._active_leases.pop(str(task_id), None)
         if self.registry is not None:
             return self.registry.submit_worker_prediction_artifact(
@@ -1501,16 +1507,16 @@ class FederatedWorkerClient:
                 attempt_number=int(attempt_number),
                 artifact=artifact,
             )
-        return self._http_post(
-            "/api/v2/control/tasks/artifact",
-            {
-                "task_id": task_id,
-                "worker_id": self.worker_id,
-                "lease_id": str(artifact["lease_id"]),
-                "attempt_number": int(attempt_number),
-                "prediction_artifact_sha256": str(artifact.get("prediction_artifact_sha256") or ""),
-                "artifact": dict(artifact),
-            },
+        from .remote_referee import upload_prediction_artifact_remote
+
+        return upload_prediction_artifact_remote(
+            control_plane_url=str(self.control_plane_url),
+            worker_token=self.control_token,
+            worker_id=self.worker_id,
+            task_id=task_id,
+            attempt_number=int(attempt_number),
+            artifact=artifact,
+            transport=transport,
         )
 
     def submit_result(self, payload: Mapping[str, Any]) -> dict[str, Any]:
