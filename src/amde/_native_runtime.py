@@ -17,7 +17,10 @@ _PRELOAD_ORDER_VERIFIED = False
 def _find_bundled_libgomp_linux() -> Optional[Path]:
     """Locate a bundled ``libgomp.so.1`` without importing heavy packages like torch CUDA."""
     candidates: list[Path] = []
-    torch_spec = importlib.util.find_spec("torch")
+    try:
+        torch_spec = importlib.util.find_spec("torch")
+    except (ImportError, ValueError, OSError):
+        torch_spec = None
     if torch_spec is not None:
         if torch_spec.origin:
             candidates.append(Path(torch_spec.origin).resolve().parent / "lib" / "libgomp.so.1")
@@ -53,7 +56,11 @@ def _preload_lightgbm_linux() -> Optional[str]:
         _PRELOAD_ORDER_VERIFIED = True
         return None
 
-    if importlib.util.find_spec("lightgbm") is None:
+    try:
+        lgbm_spec = importlib.util.find_spec("lightgbm")
+    except (ImportError, ValueError, OSError):
+        lgbm_spec = None
+    if lgbm_spec is None:
         # Optional dependency is absent; capability registry and model loader report it cleanly.
         return None
 

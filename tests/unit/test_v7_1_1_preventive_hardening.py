@@ -195,6 +195,32 @@ class PreventiveHardeningTests(unittest.TestCase):
             ok, reason = verify_jsonl_chain(jsonl_path)
             self.assertTrue(ok, msg=reason)
 
+    def test_preload_lightgbm_handles_blocked_meta_path_finders(self) -> None:
+        """_find_bundled_libgomp_linux and _preload_lightgbm_linux must handle find_spec exceptions."""
+        from unittest.mock import patch
+        import amde._native_runtime as nr
+
+        def _blocked_find_spec(name: str, *args, **kwargs):
+            if name in ("torch", "lightgbm"):
+                raise ModuleNotFoundError(f"blocked {name}")
+            return None
+
+        with patch("importlib.util.find_spec", side_effect=_blocked_find_spec):
+            # Must not propagate ModuleNotFoundError from custom MetaPathFinders
+            res_gomp = nr._find_bundled_libgomp_linux()
+            self.assertTrue(res_gomp is None or isinstance(res_gomp, Path))
+
+            saved = (nr._PRELOAD_ATTEMPTED, nr._PRELOAD_FAILURE, nr._PRELOAD_ORDER_VERIFIED)
+            try:
+                nr._PRELOAD_ATTEMPTED = False
+                nr._PRELOAD_FAILURE = None
+                nr._PRELOAD_ORDER_VERIFIED = False
+                with patch("sys.modules", {k: v for k, v in __import__("sys").modules.items() if k != "lightgbm"}):
+                    err = nr._preload_lightgbm_linux()
+                self.assertIsNone(err)
+            finally:
+                nr._PRELOAD_ATTEMPTED, nr._PRELOAD_FAILURE, nr._PRELOAD_ORDER_VERIFIED = saved
+
 
 if __name__ == "__main__":
     unittest.main()
