@@ -69,16 +69,12 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.enable_gvisor
         run: |
           set -euo pipefail
-          ARCH=$(uname -m)
-          URL="https://storage.googleapis.com/gvisor/releases/release/latest/${ARCH}"
-          wget -q "${URL}/runsc" "${URL}/runsc.sha512" \
-               "${URL}/containerd-shim-runsc-v1" "${URL}/containerd-shim-runsc-v1.sha512"
-          sha512sum -c runsc.sha512 -c containerd-shim-runsc-v1.sha512
-          chmod a+rx runsc containerd-shim-runsc-v1
-          sudo mv runsc containerd-shim-runsc-v1 /usr/local/bin/
-          rm -f runsc.sha512 containerd-shim-runsc-v1.sha512
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq runsc
           sudo mkdir -p /etc/docker
-          echo '{"runtimes":{"runsc":{"path":"/usr/local/bin/runsc","runtimeArgs":["--platform=systrap"]}}}' | sudo tee /etc/docker/daemon.json >/dev/null
+          echo '{"runtimes":{"runsc":{"path":"/usr/bin/runsc","runtimeArgs":["--platform=systrap","--systemd-cgroup"]}}}' | sudo tee /etc/docker/daemon.json >/dev/null
           sudo systemctl restart docker
           runsc --version
           docker info --format '{{json .Runtimes}}' | grep -q '"runsc"'

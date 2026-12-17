@@ -68,7 +68,7 @@ function corsHeadersFor(request, env) {
     .split(",")
     .map((s) => s.trim().replace(/\/+$/, ""))
     .filter(Boolean);
-  if (origin && (allowed.includes(origin) || /^https:\/\/[a-z0-9-]+\.amde-(?:gc2-observatory|autonomous-ml-discovery-engine)\.pages\.dev$/.test(origin))) {
+  if (origin && (allowed.includes(origin) || /^https:\/\/[a-z0-9-]+\.(?:amde-(?:gc2-observatory|autonomous-ml-discovery-engine)\.pages\.dev|lnta17092012\.workers\.dev)$/.test(origin))) {
     return {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
@@ -307,7 +307,9 @@ export default {
               .bind(d.dataset_id, d.stage, d.category, d.task_type, d.primary_metric, d.tier || d.budget_tier || "medium", JSON.stringify(scrubSecrets(d)))
           );
         }
-        if (stmts.length > 0) await db.batch(stmts);
+        for (let i = 0; i < stmts.length; i += 25) {
+          await db.batch(stmts.slice(i, i + 25));
+        }
         return jsonResponse({ competitors_seeded: comps.length, datasets_seeded: dss.length }, 200, request, env);
       }
 
@@ -360,7 +362,9 @@ export default {
               now
             )
         );
-        if (stmts.length > 0) await db.batch(stmts);
+        for (let i = 0; i < stmts.length; i += 25) {
+          await db.batch(stmts.slice(i, i + 25));
+        }
         return jsonResponse({ campaign_id: cid, enqueued: tasks.length }, 200, request, env);
       }
 
@@ -787,6 +791,7 @@ export default {
 
     if (path === "/api/v2/events/stream") {
       const lastHdr = request.headers.get("Last-Event-ID");
+      const onceMode = url.searchParams.get("once") === "1";
       let cursor = lastHdr && /^\d+$/.test(lastHdr) ? Number(lastHdr) : Math.max(0, Number(url.searchParams.get("since_seq") || 0));
       const rows = (await db.prepare(`SELECT seq, payload_json FROM events WHERE ${offFilter} AND seq > ? ORDER BY seq ASC LIMIT 50`).bind(cursor).all()).results || [];
       const encoder = new TextEncoder();
@@ -799,6 +804,16 @@ export default {
             controller.enqueue(encoder.encode(`id: ${cursor}\nevent: ${ev.event_type}\ndata: ${JSON.stringify(ev)}\n\n`));
           }
           controller.enqueue(encoder.encode(`: heartbeat ${utcNow()}\n\n`));
+          if (!onceMode) {
+            for (let k = 0; k < 2; k++) {
+              await new Promise((res) => setTimeout(res, 1500));
+              try {
+                controller.enqueue(encoder.encode(`: keepalive ${utcNow()}\n\n`));
+              } catch (_) {
+                break;
+              }
+            }
+          }
           controller.close();
         },
       });

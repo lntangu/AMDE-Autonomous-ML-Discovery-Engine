@@ -16,11 +16,16 @@
     activityCtrl: null,
     snapshotFallback: false,
     lastApiSuccessMs: 0,
+    cluster: null,
+    demoMode: (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("officiality") === "demo"),
   };
 
   function getApiBase() {
     if (typeof window !== "undefined" && typeof window.GC2_API_BASE === "string" && window.GC2_API_BASE.trim()) {
       return window.GC2_API_BASE.trim().replace(/\/+$/, "");
+    }
+    if (typeof window !== "undefined" && window.location && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(window.location.hostname)) {
+      return "";
     }
     const meta = document.querySelector('meta[name="gc2-api-base"]');
     const content = meta ? (meta.getAttribute("content") || "").trim() : "";
@@ -29,7 +34,11 @@
 
   function apiUrl(path) {
     const base = getApiBase();
-    return base ? `${base}${path}` : path;
+    let full = base ? `${base}${path}` : path;
+    if (state.demoMode && !full.includes("officiality=")) {
+      full += (full.includes("?") ? "&" : "?") + "officiality=demo";
+    }
+    return full;
   }
 
   function el(tag, text, className) {
@@ -197,6 +206,37 @@
   }
 
   function renderLiveCenter() {
+    const clusterBox = document.getElementById("live-cluster-box");
+    const workersGrid = document.getElementById("live-workers-grid");
+    if (clusterBox && workersGrid) {
+      clearNode(workersGrid);
+      const cl = state.cluster;
+      if (!cl) {
+        clusterBox.textContent = "Cluster telemetry unavailable in static snapshot mode.";
+      } else {
+        const tc = cl.task_counts || {};
+        const d1Limit = cl.d1_free_tier_limit_bytes || 524288000;
+        const d1Kb = ((cl.evidence_blobs_bytes || 0) / 1024).toFixed(1);
+        clusterBox.textContent =
+          `Officiality: ${cl.officiality || "OFFICIAL_SANDBOXED"} · Workers: ${(cl.workers || []).length} · ` +
+          `Tasks: Q=${tc.QUEUED ?? 0} L=${tc.LEASED ?? 0} R=${tc.RUNNING ?? 0} C=${tc.COMPLETED ?? 0} F=${tc.FAILED ?? 0} · ` +
+          `Throughput: ${cl.measured_tasks_per_hour ?? 0} tasks/hr · D1 Blobs: ${d1Kb} KiB / 512,000 KiB`;
+        const wList = cl.workers || [];
+        if (!wList.length) {
+          workersGrid.appendChild(el("p", "No federated workers registered yet.", "muted"));
+        } else {
+          wList.forEach((w) => {
+            const card = el("article", null, "card");
+            card.appendChild(el("strong", `${w.worker_id} (${w.provider})`));
+            card.appendChild(el("div", `Runtime: ${w.runtime_qualification} · Auth: ${w.official_auth}`, "muted"));
+            card.appendChild(el("div", `Slots: ${w.max_concurrency} (${w.vcpu_count} vCPU / ${w.available_ram_gb} GiB) · Status: ${w.status}`, "muted"));
+            card.appendChild(el("div", `Last heartbeat: ${w.last_heartbeat_utc}`, "muted"));
+            workersGrid.appendChild(card);
+          });
+        }
+      }
+    }
+
     const grid = document.getElementById("live-jobs-grid");
     clearNode(grid);
     const active = state.runs.filter((r) => ["QUEUED", "INITIALIZING", "RUNNING", "EVALUATING"].includes(r.state));
@@ -657,9 +697,20 @@
       if (state.universeCtrl) state.universeCtrl.setMotionPaused(!pressed);
     });
 
+    const modeBtn = document.getElementById("officiality-toggle-btn");
+    if (modeBtn) {
+      modeBtn.textContent = state.demoMode ? "Switch to Official Mode" : "View Demo Pilot";
+      modeBtn.addEventListener("click", () => {
+        const nextUrl = new URL(window.location.href);
+        if (state.demoMode) nextUrl.searchParams.delete("officiality");
+        else nextUrl.searchParams.set("officiality", "demo");
+        window.location.assign(nextUrl.toString());
+      });
+    }
+
     const pill = document.getElementById("sse-status-pill");
     try {
-      const [ov, lb, comp, ds, runs, evs, evid, hist, rel] = await Promise.all([
+      const [ov, lb, comp, ds, runs, evs, evid, hist, rel, cl] = await Promise.all([
         fetchJson(apiUrl("/api/v2/overview")),
         fetchJson(apiUrl("/api/v2/leaderboards")),
         fetchJson(apiUrl("/api/v2/competitors")),
@@ -669,6 +720,7 @@
         fetchJson(apiUrl("/api/v2/evidence")),
         fetchJson(apiUrl("/api/v2/historical")).catch(() => null),
         fetchJson(apiUrl("/api/v2/releases")).catch(() => null),
+        fetchJson(apiUrl("/api/v2/cluster/status")).catch(() => null),
       ]);
       state.snapshotFallback = false;
       state.lastApiSuccessMs = Date.now();
@@ -681,6 +733,7 @@
       state.evidence = evid;
       state.historical = hist;
       state.releases = rel;
+      state.cluster = cl;
       state.lastSeq = state.events.reduce((m, x) => Math.max(m, x.seq || 0), 0);
       renderAll();
       connectSSE();

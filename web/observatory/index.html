@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#0b1220" />
-  <meta name="gc2-api-base" content="" />
+  <meta name="gc2-api-base" content="https://amde-gc2-control-plane.lnta17092012.workers.dev" />
   <meta name="description" content="AMDE Global Championship II Observatory: Open, reproducible AutoML benchmarking telemetry, 8-board rankings, statistical inference, and SHA-256 provenance." />
   <title>AMDE Global Championship II Observatory</title>
   <link rel="stylesheet" href="./observatory.css" />
@@ -27,6 +27,7 @@
       </div>
       <div class="topbar-controls">
         <span id="sse-status-pill" class="pill pill-neutral" role="status">Connecting...</span>
+        <button id="officiality-toggle-btn" class="btn btn-sm" type="button">View Demo Pilot</button>
         <button id="motion-toggle-btn" class="btn btn-sm" type="button" aria-pressed="false">Pause Motion</button>
       </div>
     </div>
@@ -108,7 +109,11 @@
         </div>
       </div>
 
-      <h3>Currently Active &amp; Queued Jobs</h3>
+      <h3>Federated Compute Cluster &amp; Worker Fleet</h3>
+      <div id="live-cluster-box" class="verdict-box">Loading cluster telemetry...</div>
+      <div id="live-workers-grid" class="grid-3 mt-md"></div>
+
+      <h3 class="mt-lg">Currently Active &amp; Queued Jobs</h3>
       <div id="live-jobs-grid" class="grid-3"></div>
 
       <div class="section-header mt-lg">
