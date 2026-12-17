@@ -816,6 +816,12 @@ def _make_fake_httpx_module(
     class TransportError(Exception):
         pass
 
+    class RemoteProtocolError(TransportError):
+        pass
+
+    class DecodingError(TransportError):
+        pass
+
     class _FakeStreamResp:
         def __init__(self) -> None:
             self.status_code = status_code
@@ -832,6 +838,8 @@ def _make_fake_httpx_module(
             del chunk_size
             for ch in chunks:
                 yield ch
+
+        iter_raw = iter_bytes
 
     class Client:
         def __init__(self, **kwargs: Any) -> None:
@@ -850,6 +858,8 @@ def _make_fake_httpx_module(
     mod.Client = Client  # type: ignore[attr-defined]
     mod.TimeoutException = TimeoutException  # type: ignore[attr-defined]
     mod.TransportError = TransportError  # type: ignore[attr-defined]
+    mod.RemoteProtocolError = RemoteProtocolError  # type: ignore[attr-defined]
+    mod.DecodingError = DecodingError  # type: ignore[attr-defined]
     return mod
 
 
@@ -1983,3 +1993,388 @@ class GC2RefereeSecurityHardeningTests(unittest.TestCase):
             )
             self.assertEqual(sub_diff[0]["state"], RunLifecycleState.FAILED.value)
             self.assertEqual(sub_diff[0]["error_class"], FailureClass.INVALID_ARTIFACT.value)
+
+    def test_real_httpx_and_urllib_compression_decompression_expansion_and_redirects(self) -> None:
+        import gzip
+        import importlib.util
+        import time
+        import zlib
+
+        has_real_httpx = importlib.util.find_spec("httpx") is not None
+        if os.environ.get("CI") or os.environ.get("GC2_REQUIRE_REAL_HTTPX"):
+            self.assertTrue(has_real_httpx, "Real httpx must be installed and exercised in CI")
+
+        backends = ["urllib", "httpx"] if has_real_httpx else ["urllib"]
+        mode_box: dict[str, Any] = {"mode": "json_identity", "seen_accept_enc": None, "redir_code": 302}
+        leak_hits: list[tuple[str, str | None]] = []
+
+        class _RedirectSink(BaseHTTPRequestHandler):
+            def log_message(self, *a: Any) -> None:
+                del a
+
+            def do_GET(self) -> None:  # noqa: N802
+                leak_hits.append(("GET", self.headers.get("Authorization")))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+        class _RealHttpHandler(BaseHTTPRequestHandler):
+            def log_message(self, *a: Any) -> None:
+                del a
+
+            def do_GET(self) -> None:  # noqa: N802
+                mode_box["seen_accept_enc"] = self.headers.get("Accept-Encoding")
+                m = mode_box["mode"]
+                if m == "json_identity":
+                    raw = b'{"ok":true,"msg":"plain"}'
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                elif m == "gzip_valid":
+                    # Compressed wire (~70B) is much smaller than decoded payload (~400B)
+                    plain = json.dumps({"status": "ok", "pad": "A" * 380}).encode("utf-8")
+                    gz = gzip.compress(plain)
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Content-Length", str(len(gz)))
+                    self.end_headers()
+                    self.wfile.write(gz)
+                elif m == "deflate_zlib":
+                    plain = b'{"encoding":"deflate_zlib","pad":"' + b"B" * 300 + b'"}'
+                    comp = zlib.compress(plain)
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "deflate")
+                    self.send_header("Content-Length", str(len(comp)))
+                    self.end_headers()
+                    self.wfile.write(comp)
+                elif m == "deflate_raw":
+                    plain = b'{"encoding":"deflate_raw","pad":"' + b"C" * 300 + b'"}'
+                    cobj = zlib.compressobj(level=6, wbits=-zlib.MAX_WBITS)
+                    comp = cobj.compress(plain) + cobj.flush()
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "deflate")
+                    self.send_header("Content-Length", str(len(comp)))
+                    self.end_headers()
+                    self.wfile.write(comp)
+                elif m == "gzip_bomb":
+                    # ~60B gzip expanding to >8000B decoded, exceeding max_response_bytes=512
+                    bomb = gzip.compress(b"Z" * 8192)
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Content-Length", str(len(bomb)))
+                    self.end_headers()
+                    self.wfile.write(bomb)
+                elif m == "gzip_malformed":
+                    bad = b"\x1f\x8b\x08\x00not_valid_gzip_stream!!"
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Content-Length", str(len(bad)))
+                    self.end_headers()
+                    self.wfile.write(bad)
+                elif m == "gzip_truncated_chunked":
+                    gz = gzip.compress(b'{"partial":"stream"}')
+                    part = gz[:-6]  # strip trailing CRC32/ISIZE
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Transfer-Encoding", "chunked")
+                    self.end_headers()
+                    self.wfile.write(f"{len(part):x}\r\n".encode() + part + b"\r\n0\r\n\r\n")
+                elif m == "gzip_wire_truncated":
+                    gz = gzip.compress(b'{"truncated_wire":true,"pad":"' + b"D" * 200 + b'"}')
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Content-Length", str(len(gz) + 20))
+                    self.end_headers()
+                    self.wfile.write(gz)
+                elif m == "unsupported_br":
+                    raw = b"br_compressed_bytes"
+                    self.send_response(200)
+                    self.send_header("Content-Encoding", "br")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                elif m == "chunked_oversized":
+                    self.send_response(200)
+                    self.send_header("Transfer-Encoding", "chunked")
+                    self.end_headers()
+                    ch = b"X" * 300
+                    for _ in range(4):
+                        try:
+                            self.wfile.write(f"{len(ch):x}\r\n".encode() + ch + b"\r\n")
+                            self.wfile.flush()
+                        except OSError:
+                            break
+                    try:
+                        self.wfile.write(b"0\r\n\r\n")
+                    except OSError:
+                        pass
+                elif m == "timeout":
+                    time.sleep(0.35)
+                    try:
+                        self.send_response(200)
+                        self.end_headers()
+                        self.wfile.write(b"{}")
+                    except OSError:
+                        pass
+                elif m == "redirect":
+                    self.send_response(int(mode_box["redir_code"]))
+                    self.send_header("Location", f"http://127.0.0.1:{sink_port}/exfil")
+                    self.end_headers()
+
+        sink_srv = ThreadingHTTPServer(("127.0.0.1", 0), _RedirectSink)
+        sink_port = sink_srv.server_address[1]
+        main_srv = ThreadingHTTPServer(("127.0.0.1", 0), _RealHttpHandler)
+        main_port = main_srv.server_address[1]
+        threading.Thread(target=sink_srv.serve_forever, daemon=True).start()
+        threading.Thread(target=main_srv.serve_forever, daemon=True).start()
+
+        try:
+            url = f"http://127.0.0.1:{main_port}/data?X-Amz-Signature=SIG_SECRET_XYZ"
+            secret = "BEARER_SECRET_TOKEN_ABC"
+            for backend in backends:
+                # 1. Default Accept-Encoding is identity & ordinary JSON works
+                mode_box["mode"] = "json_identity"
+                st, body, _ = _http_call(
+                    "GET",
+                    url,
+                    headers={"Authorization": f"Bearer {secret}"},
+                    max_response_bytes=512,
+                    allow_insecure_http=True,
+                    _transport=backend,
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(json.loads(body.decode("utf-8")), {"ok": True, "msg": "plain"})
+                self.assertEqual(mode_box["seen_accept_enc"], "identity")
+
+                # 2. Compressed gzip & deflate succeed when decoded payload > wire Content-Length but <= max_response_bytes
+                for comp_mode in ("gzip_valid", "deflate_zlib", "deflate_raw"):
+                    mode_box["mode"] = comp_mode
+                    st_c, body_c, _ = _http_call(
+                        "GET",
+                        url,
+                        headers={"Authorization": f"Bearer {secret}", "Accept-Encoding": "gzip, deflate"},
+                        max_response_bytes=1024,
+                        allow_insecure_http=True,
+                        _transport=backend,
+                    )
+                    self.assertEqual(st_c, 200, msg=f"{backend}:{comp_mode}")
+                    self.assertGreater(len(body_c), 300)
+
+                # 3. Decompression expansion (>max_response_bytes), malformed, truncated, unsupported br, chunked overflow
+                for fail_mode in (
+                    "gzip_bomb",
+                    "gzip_malformed",
+                    "gzip_truncated_chunked",
+                    "gzip_wire_truncated",
+                    "unsupported_br",
+                    "chunked_oversized",
+                ):
+                    mode_box["mode"] = fail_mode
+                    with self.assertRaises(RemoteArtifactIntegrityError, msg=f"{backend}:{fail_mode}"):
+                        _http_call(
+                            "GET",
+                            url,
+                            headers={"Authorization": f"Bearer {secret}", "Accept-Encoding": "gzip, deflate, br"},
+                            max_response_bytes=512,
+                            allow_insecure_http=True,
+                            _transport=backend,
+                        )
+
+                # 4. Timeout raises RemoteTransportError without leaking token or signed query string
+                mode_box["mode"] = "timeout"
+                with self.assertRaises(RemoteTransportError) as to_ctx:
+                    _http_call(
+                        "GET",
+                        url,
+                        headers={"Authorization": f"Bearer {secret}"},
+                        timeout_s=0.1,
+                        max_response_bytes=512,
+                        allow_insecure_http=True,
+                        _transport=backend,
+                    )
+                self.assertNotIn(secret, str(to_ctx.exception))
+                self.assertNotIn("SIG_SECRET_XYZ", str(to_ctx.exception))
+
+                # 5. Real 301/302/303/307/308 redirects refused cleanly on real httpx and urllib
+                mode_box["mode"] = "redirect"
+                for code in (301, 302, 303, 307, 308):
+                    mode_box["redir_code"] = code
+                    with self.assertRaises(PermissionError, msg=f"{backend}:redirect_{code}"):
+                        _http_call(
+                            "GET",
+                            url,
+                            headers={"Authorization": f"Bearer {secret}"},
+                            max_response_bytes=512,
+                            allow_insecure_http=True,
+                            _transport=backend,
+                        )
+                self.assertEqual(leak_hits, [])
+        finally:
+            sink_srv.shutdown()
+            sink_srv.server_close()
+            main_srv.shutdown()
+            main_srv.server_close()
+
+    def test_artifact_and_prediction_digest_separation_and_unavailable_pre_fetch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            repo_root, staging_dir, splits, img_digest = self._build_staged_task_fixture(
+                tp, dataset_id="ds_dig", task_type="binary", primary_metric="roc_auc"
+            )
+            art = {
+                "task_id": "t_dig",
+                "campaign_id": "cmp_dig",
+                "officiality": "OFFICIAL_SANDBOXED",
+                "stage": "stage_a_screening",
+                "entrant_id": "flaml_automl",
+                "dataset_id": "ds_dig",
+                "task_type": "binary",
+                "primary_metric": "roc_auc",
+                "seed": 303,
+                "attempt_number": 1,
+                "worker_id": "w_dig",
+                "lease_id": "lease_aaaa1111bbbb2222",
+                "execution_kind": "REAL_GVISOR_CONTAINER",
+                "docker_runtime": "runsc",
+                "image_digest": img_digest,
+                "y_test_absent_verified": True,
+                "dataset_content_sha256": splits["content_sha256"],
+                "status": "ok",
+                "y_test_pred": [int(v) for v in splits["y_test"]],
+                "y_test_proba": [[0.1, 0.9]] * len(splits["y_test"]),
+            }
+            art_bytes, art_sha, pred_sha, clean_art = build_canonical_prediction_artifact_bytes(art)
+            self.assertNotEqual(art_sha, pred_sha)
+
+            valid_task = {
+                "task_id": "t_dig",
+                "campaign_id": "cmp_dig",
+                "officiality": "OFFICIAL_SANDBOXED",
+                "stage": "stage_a_screening",
+                "entrant_id": "flaml_automl",
+                "dataset_id": "ds_dig",
+                "task_type": "binary",
+                "primary_metric": "roc_auc",
+                "seed": 303,
+                "worker_id": "w_dig",
+                "lease_id": "lease_aaaa1111bbbb2222",
+                "attempt_number": 1,
+                "approved_image_digest": img_digest,
+                "artifact_sha256": art_sha,
+                "prediction_artifact_sha256": pred_sha,
+                "size_bytes": len(art_bytes),
+                "referee_claim_id": "rc_" + "0" * 32,
+            }
+
+            cli = RemoteRefereeClient(
+                control_plane_url="https://cp.example",
+                referee_token="ref_tok",
+                repo_root=repo_root,
+                staging_dir=staging_dir,
+            )
+
+            # 1. Missing raw artifact_sha256 MUST fail closed (never substitute prediction_artifact_sha256)
+            with self.assertRaises(RemoteArtifactIntegrityError):
+                cli._build_fail_closed_result(
+                    task=valid_task,
+                    error_class=FailureClass.INVALID_ARTIFACT.value,
+                    error_summary="missing raw digest",
+                    artifact_sha256=None,
+                    prediction_artifact_sha256=pred_sha,
+                    leakage_audit_passed=True,
+                )
+
+            # 2. Missing prediction_artifact_sha256 or equal/invalid digests fail closed
+            with self.assertRaises(RemoteArtifactIntegrityError):
+                cli._build_fail_closed_result(
+                    task=valid_task,
+                    error_class=FailureClass.INVALID_ARTIFACT.value,
+                    error_summary="missing pred digest",
+                    artifact_sha256=art_sha,
+                    prediction_artifact_sha256=None,
+                    leakage_audit_passed=True,
+                )
+            with self.assertRaises(RemoteArtifactIntegrityError):
+                cli._build_fail_closed_result(
+                    task=valid_task,
+                    error_class=FailureClass.INVALID_ARTIFACT.value,
+                    error_summary="substituted digest",
+                    artifact_sha256=pred_sha,
+                    prediction_artifact_sha256=pred_sha,
+                    leakage_audit_passed=True,
+                )
+            with self.assertRaises(RemoteArtifactIntegrityError):
+                cli._build_fail_closed_result(
+                    task=valid_task,
+                    error_class=FailureClass.INVALID_ARTIFACT.value,
+                    error_summary="bad hex",
+                    artifact_sha256="not_hex",
+                    prediction_artifact_sha256=pred_sha,
+                    leakage_audit_passed=True,
+                )
+
+            # 3. validate_and_score_claimed_artifact rejects equal/mismatched raw bytes digest vs claimed artifact_sha256
+            with self.assertRaises(RemoteArtifactIntegrityError):
+                cli.validate_and_score_claimed_artifact(
+                    task=valid_task,
+                    artifact=clean_art,
+                    artifact_bytes_sha256=pred_sha,
+                )
+            with self.assertRaises(RemoteArtifactIntegrityError):
+                cli.validate_and_score_claimed_artifact(
+                    task={**valid_task, "artifact_sha256": "f" * 64},
+                    artifact=clean_art,
+                    artifact_bytes_sha256=art_sha,
+                )
+
+            # 4. Artifact unavailable before retrieval (404 / 503) propagates RemoteTransportError without fabricating terminal digests
+            for status_code in (404, 503):
+                submitted_unavail: list[dict[str, Any]] = []
+                cli_unavail = RemoteRefereeClient(
+                    control_plane_url="https://cp.example",
+                    referee_token="ref_tok",
+                    repo_root=repo_root,
+                    staging_dir=staging_dir,
+                    http_fn=lambda m, u, *, headers, json_body=None, raw_bytes=None, timeout_s=30.0, sc=status_code: (
+                        (sc, b'{"error":"Private artifact object is unavailable."}', {})
+                        if "/referee/artifacts/" in u
+                        else (submitted_unavail.append(dict(json_body)) or (200, b"{}", {}))
+                    ),
+                )
+                with self.assertRaises(RemoteTransportError):
+                    cli_unavail.evaluate_claimed_task(task=valid_task)
+                self.assertEqual(submitted_unavail, [])
+
+            # 5. Fetched but corrupted R2 bytes submit BOTH distinct claimed digests accurately
+            submitted_corrupt: list[dict[str, Any]] = []
+            corrupt_bytes = art_bytes[:-2] + b"XX"
+            cli_corrupt = RemoteRefereeClient(
+                control_plane_url="https://cp.example",
+                referee_token="ref_tok",
+                repo_root=repo_root,
+                staging_dir=staging_dir,
+                http_fn=lambda m, u, *, headers, json_body=None, raw_bytes=None, timeout_s=30.0: (
+                    (200, corrupt_bytes, {})
+                    if "/referee/artifacts/" in u
+                    else (submitted_corrupt.append(dict(json_body)) or (200, b'{"accepted":true}', {}))
+                ),
+            )
+            cli_corrupt.evaluate_claimed_task(task=valid_task)
+            self.assertEqual(submitted_corrupt[0]["state"], RunLifecycleState.FAILED.value)
+            self.assertEqual(submitted_corrupt[0]["error_class"], FailureClass.INVALID_ARTIFACT.value)
+            self.assertEqual(submitted_corrupt[0]["artifact_sha256"], art_sha)
+            self.assertEqual(submitted_corrupt[0]["prediction_artifact_sha256"], pred_sha)
+            self.assertNotEqual(submitted_corrupt[0]["artifact_sha256"], submitted_corrupt[0]["prediction_artifact_sha256"])
+
+            # 6. Valid official artifact preserves both distinct digests cleanly through scoring
+            scored_valid = cli.validate_and_score_claimed_artifact(
+                task=valid_task,
+                artifact=clean_art,
+                artifact_bytes_sha256=art_sha,
+            )
+            self.assertEqual(scored_valid["state"], RunLifecycleState.COMPLETED.value)
+            self.assertEqual(scored_valid["artifact_sha256"], art_sha)
+            self.assertEqual(scored_valid["prediction_artifact_sha256"], pred_sha)
+            self.assertNotEqual(scored_valid["artifact_sha256"], scored_valid["prediction_artifact_sha256"])

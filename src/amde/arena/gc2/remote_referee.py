@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import os
 import re
 import socket
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -289,6 +291,128 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     http_error_308 = _reject
 
 
+def _read_bounded_http_body(
+    chunks: Any,
+    *,
+    status: int,
+    resp_headers: Mapping[str, str],
+    max_bytes: int,
+    safe_url: str,
+) -> bytes:
+    """Read HTTP body with independent bounds on wire bytes and decompressed payload size."""
+    ce = str(resp_headers.get("content-encoding") or "").strip().lower()
+    is_identity = ce in ("", "identity")
+    is_gzip = ce in ("gzip", "x-gzip")
+    is_deflate = ce == "deflate"
+    if not (is_identity or is_gzip or is_deflate):
+        if status >= 400:
+            # Consume up to error cap only so control-plane error text/codes surface cleanly.
+            err_raw = bytearray()
+            cap = min(max_bytes, 65536)
+            for ch in chunks:
+                if not ch:
+                    continue
+                take = min(len(ch), cap - len(err_raw))
+                err_raw.extend(ch[:take])
+                if len(err_raw) >= cap:
+                    break
+            return bytes(err_raw)
+        raise RemoteArtifactIntegrityError(
+            f"Unsupported HTTP Content-Encoding {ce!r} from {safe_url}."
+        )
+
+    limit = max_bytes if status < 400 else min(max_bytes, 65536)
+    declared_wire_len = (
+        _parse_content_length(resp_headers, max_bytes=limit, safe_url=safe_url)
+        if status < 400
+        else None
+    )
+
+    decomp: Any = None
+    deflate_fallback_allowed = is_deflate
+    if is_gzip:
+        decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    elif is_deflate:
+        decomp = zlib.decompressobj(zlib.MAX_WBITS)
+
+    wire_total = 0
+    decoded_buf = bytearray()
+
+    for chunk in chunks:
+        if not chunk:
+            continue
+        wire_total += len(chunk)
+        if wire_total > limit:
+            if status >= 400:
+                break
+            raise RemoteArtifactIntegrityError(
+                f"HTTP wire response exceeded max bound ({max_bytes} bytes) from {safe_url}."
+            )
+        if decomp is None:
+            decoded_buf.extend(chunk)
+            continue
+
+        remaining = limit - len(decoded_buf)
+        if remaining < 0:
+            raise RemoteArtifactIntegrityError(
+                f"Decompressed HTTP response exceeded max bound ({max_bytes} bytes) from {safe_url}."
+            )
+        try:
+            out = decomp.decompress(chunk, remaining + 1)
+        except zlib.error as exc:
+            if deflate_fallback_allowed and not decoded_buf:
+                deflate_fallback_allowed = False
+                try:
+                    decomp = zlib.decompressobj(-zlib.MAX_WBITS)
+                    out = decomp.decompress(chunk, remaining + 1)
+                except zlib.error as exc2:
+                    if status >= 400:
+                        return bytes(decoded_buf)
+                    raise RemoteArtifactIntegrityError(
+                        f"Malformed compressed HTTP response ({ce}) from {safe_url}: {exc2}"
+                    ) from exc2
+            else:
+                if status >= 400:
+                    return bytes(decoded_buf)
+                raise RemoteArtifactIntegrityError(
+                    f"Malformed compressed HTTP response ({ce}) from {safe_url}: {exc}"
+                ) from exc
+        deflate_fallback_allowed = False
+        decoded_buf.extend(out)
+        if len(decoded_buf) > limit or decomp.unconsumed_tail:
+            if status >= 400:
+                del decoded_buf[limit:]
+                break
+            raise RemoteArtifactIntegrityError(
+                f"Decompressed HTTP response exceeded max bound ({max_bytes} bytes) from {safe_url}."
+            )
+
+    if status < 400 and declared_wire_len is not None and wire_total != declared_wire_len:
+        raise RemoteArtifactIntegrityError(
+            f"HTTP wire response truncated ({wire_total} of {declared_wire_len} bytes) from {safe_url}."
+        )
+
+    if decomp is not None and status < 400:
+        remaining = limit - len(decoded_buf)
+        try:
+            tail = decomp.flush(remaining + 1)
+        except zlib.error as exc:
+            raise RemoteArtifactIntegrityError(
+                f"Malformed compressed HTTP response ({ce}) from {safe_url}: {exc}"
+            ) from exc
+        decoded_buf.extend(tail)
+        if len(decoded_buf) > limit or not decomp.eof:
+            if len(decoded_buf) > limit:
+                raise RemoteArtifactIntegrityError(
+                    f"Decompressed HTTP response exceeded max bound ({max_bytes} bytes) from {safe_url}."
+                )
+            raise RemoteArtifactIntegrityError(
+                f"Truncated compressed HTTP response ({ce}) from {safe_url}."
+            )
+
+    return bytes(decoded_buf)
+
+
 def _http_call(
     method: str,
     url: str,
@@ -299,6 +423,7 @@ def _http_call(
     timeout_s: float = 30.0,
     max_response_bytes: int = MAX_CONTROL_JSON_BYTES,
     allow_insecure_http: bool = False,
+    _transport: str | None = None,
 ) -> tuple[int, bytes, dict[str, str]]:
     """Execute bounded HTTP request via httpx (if installed) or stdlib urllib with redirects disabled."""
     if json_body is not None and raw_bytes is not None:
@@ -308,52 +433,49 @@ def _http_call(
     max_bytes = max(1, int(max_response_bytes))
     body_bytes = canonical_ecmascript_json_bytes(json_body) if json_body is not None else raw_bytes
     req_headers = dict(headers)
+    if not any(k.lower() == "accept-encoding" for k in req_headers):
+        req_headers["Accept-Encoding"] = "identity"
     if json_body is not None:
         req_headers.setdefault("Content-Type", "application/json")
     secret_hints = [
         req_headers.get("Authorization", "").removeprefix("Bearer ").strip(),
     ]
 
-    try:
-        import httpx
-
+    if _transport in (None, "httpx"):
         try:
-            with httpx.Client(timeout=timeout_s, follow_redirects=False) as client:
-                with client.stream(
-                    method.upper(),
-                    url,
-                    headers=req_headers,
-                    content=body_bytes,
-                ) as resp:
-                    status = int(resp.status_code)
-                    if 300 <= status < 400:
-                        raise PermissionError(f"HTTP redirect ({status}) refused for {safe_url}.")
-                    resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-                    limit = max_bytes if status < 400 else min(max_bytes, 65536)
-                    declared_len = _parse_content_length(resp_headers, max_bytes=limit, safe_url=safe_url) if status < 400 else None
-                    buf = bytearray()
-                    for chunk in resp.iter_bytes(chunk_size=_HTTP_CHUNK_BYTES):
-                        if not chunk:
-                            continue
-                        if len(buf) + len(chunk) > limit:
-                            if status >= 400:
-                                buf.extend(chunk[: max(0, limit - len(buf))])
-                                break
-                            raise RemoteArtifactIntegrityError(
-                                f"HTTP response exceeded max bound ({max_bytes} bytes) from {safe_url}."
-                            )
-                        buf.extend(chunk)
-                    if status < 400 and declared_len is not None and len(buf) != declared_len:
-                        raise RemoteArtifactIntegrityError(
-                            f"HTTP response truncated ({len(buf)} of {declared_len} bytes) from {safe_url}."
+            import httpx
+
+            try:
+                with httpx.Client(timeout=timeout_s, follow_redirects=False) as client:
+                    with client.stream(
+                        method.upper(),
+                        url,
+                        headers=req_headers,
+                        content=body_bytes,
+                    ) as resp:
+                        status = int(resp.status_code)
+                        if 300 <= status < 400:
+                            raise PermissionError(f"HTTP redirect ({status}) refused for {safe_url}.")
+                        resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                        payload = _read_bounded_http_body(
+                            resp.iter_raw(chunk_size=_HTTP_CHUNK_BYTES),
+                            status=status,
+                            resp_headers=resp_headers,
+                            max_bytes=max_bytes,
+                            safe_url=safe_url,
                         )
-                    return status, bytes(buf), resp_headers
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            raise RemoteTransportError(
-                f"HTTP transport failure calling {safe_url}: {_scrub_text_and_urls(str(exc), extra_secrets=secret_hints)}"
-            ) from exc
-    except ImportError:
-        pass
+                        return status, payload, resp_headers
+            except (httpx.RemoteProtocolError, httpx.DecodingError) as exc:
+                raise RemoteArtifactIntegrityError(
+                    f"Malformed or truncated HTTP response from {safe_url}: {_scrub_text_and_urls(str(exc), extra_secrets=secret_hints)}"
+                ) from exc
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                raise RemoteTransportError(
+                    f"HTTP transport failure calling {safe_url}: {_scrub_text_and_urls(str(exc), extra_secrets=secret_hints)}"
+                ) from exc
+        except ImportError:
+            if _transport == "httpx":
+                raise
 
     opener = urllib.request.build_opener(_NoRedirectHandler())
     req = urllib.request.Request(url, data=body_bytes, headers=req_headers, method=method.upper())
@@ -364,16 +486,26 @@ def _http_call(
             code = int(exc.code)
             if 300 <= code < 400:
                 raise PermissionError(f"HTTP redirect ({code}) refused for {safe_url}.") from exc
-            err_buf = bytearray()
-            cap = min(max_bytes, 65536)
-            if exc.fp is not None:
-                while len(err_buf) < cap:
-                    part = exc.fp.read(min(_HTTP_CHUNK_BYTES, cap - len(err_buf)))
+            resp_headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else ())}
+            err_fp = exc.fp
+
+            def _err_chunks(fp: Any = err_fp):
+                if fp is None:
+                    return
+                while True:
+                    part = fp.read(_HTTP_CHUNK_BYTES)
                     if not part:
                         break
-                    err_buf.extend(part)
-            resp_headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else ())}
-            return code, bytes(err_buf), resp_headers
+                    yield part
+
+            err_body = _read_bounded_http_body(
+                _err_chunks(),
+                status=code,
+                resp_headers=resp_headers,
+                max_bytes=max_bytes,
+                safe_url=safe_url,
+            )
+            return code, err_body, resp_headers
         finally:
             try:
                 exc.close()
@@ -391,24 +523,28 @@ def _http_call(
         if 300 <= status < 400:
             raise PermissionError(f"HTTP redirect ({status}) refused for {safe_url}.")
         resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-        declared_len = _parse_content_length(resp_headers, max_bytes=max_bytes, safe_url=safe_url)
-        buf = bytearray()
-        while True:
-            chunk = resp.read(_HTTP_CHUNK_BYTES)
-            if not chunk:
-                break
-            if len(buf) + len(chunk) > max_bytes:
-                raise RemoteArtifactIntegrityError(
-                    f"HTTP response exceeded max bound ({max_bytes} bytes) from {safe_url}."
-                )
-            buf.extend(chunk)
-        if declared_len is not None and len(buf) != declared_len:
-            raise RemoteArtifactIntegrityError(
-                f"HTTP response truncated ({len(buf)} of {declared_len} bytes) from {safe_url}."
-            )
-        return status, bytes(buf), resp_headers
+
+        def _resp_chunks():
+            while True:
+                part = resp.read(_HTTP_CHUNK_BYTES)
+                if not part:
+                    break
+                yield part
+
+        payload = _read_bounded_http_body(
+            _resp_chunks(),
+            status=status,
+            resp_headers=resp_headers,
+            max_bytes=max_bytes,
+            safe_url=safe_url,
+        )
+        return status, payload, resp_headers
     except PermissionError:
         raise
+    except http.client.IncompleteRead as exc:
+        raise RemoteArtifactIntegrityError(
+            f"HTTP stream truncated while reading {safe_url}."
+        ) from exc
     except (TimeoutError, socket.timeout, OSError) as exc:
         raise RemoteTransportError(
             f"HTTP stream failure reading {safe_url}: {_scrub_text_and_urls(str(exc), extra_secrets=secret_hints)}"
@@ -949,10 +1085,14 @@ class RemoteRefereeClient:
             raise RemoteArtifactIntegrityError(
                 "Refusing fail-closed submission without a valid claimed prediction_artifact_sha256."
             )
-        art_sha = str(artifact_sha256 or pred_sha).lower()
+        art_sha = str(artifact_sha256 or "").lower()
         if not _HEX64_RE.match(art_sha):
             raise RemoteArtifactIntegrityError(
-                "Refusing fail-closed submission without a valid artifact_sha256."
+                "Refusing fail-closed submission without a valid raw artifact_sha256 (never substituting prediction_artifact_sha256)."
+            )
+        if art_sha == pred_sha:
+            raise RemoteArtifactIntegrityError(
+                "Invalid artifact provenance: raw artifact_sha256 must not equal pre-hash prediction_artifact_sha256."
             )
         ev_payload = scrub_secrets(
             {
@@ -1058,6 +1198,26 @@ class RemoteRefereeClient:
         if declared_pred_sha != claimed_pred_sha:
             raise RemoteArtifactIntegrityError(
                 f"Claimed prediction_artifact_sha256 mismatch: claim={claimed_pred_sha!r}, artifact={declared_pred_sha!r}"
+            )
+
+        bytes_sha_norm = str(artifact_bytes_sha256 or "").lower()
+        if not _HEX64_RE.match(bytes_sha_norm):
+            raise RemoteArtifactIntegrityError(
+                f"Missing or invalid raw artifact_bytes_sha256: {bytes_sha_norm!r}"
+            )
+        claimed_art_sha = str(task.get("artifact_sha256") or "").lower()
+        if str(task["officiality"]) == DataOfficiality.OFFICIAL_SANDBOXED.value and not _HEX64_RE.match(claimed_art_sha):
+            raise RemoteArtifactIntegrityError(
+                f"Claimed OFFICIAL_SANDBOXED task missing valid artifact_sha256: {claimed_art_sha!r}"
+            )
+        if claimed_art_sha:
+            if not _HEX64_RE.match(claimed_art_sha) or bytes_sha_norm != claimed_art_sha:
+                raise RemoteArtifactIntegrityError(
+                    f"Artifact raw byte SHA-256 mismatch: claim={claimed_art_sha!r}, actual={bytes_sha_norm!r}"
+                )
+        if bytes_sha_norm == declared_pred_sha:
+            raise RemoteArtifactIntegrityError(
+                "Invalid artifact provenance: raw artifact_sha256 must not be identical to pre-hash prediction_artifact_sha256."
             )
 
         officiality = str(task["officiality"])
