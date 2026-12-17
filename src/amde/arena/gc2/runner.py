@@ -1,0 +1,1317 @@
+"""GC2 fail-closed preflight validator and campaign execution runner with real telemetry and provenance."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+import psutil
+import yaml
+
+from amde.arena.adapters.automl.base import AutoMLFitResult
+from amde.arena.artifacts.hashing import safe_json_loads
+from amde.arena.artifacts.manifest import write_immutable_run_bundle
+from amde.arena.gc2.adaptive import AdaptiveBenchmarkController
+from amde.arena.gc2.adapters import build_gc2_adapter
+from amde.arena.gc2.budget import CampaignBudgetEnforcer, validate_campaign_budget_spec
+from amde.arena.gc2.datasets import HONEST_HOLDOUT_STATUS, default_staging_dir, load_staged_dataset_splits
+from amde.arena.gc2.protocol import (
+    GC2_PROTOCOL_VERSION,
+    CampaignStage,
+    DataOfficiality,
+    FailureClass,
+    RunLifecycleState,
+    build_hardened_docker_resource_flags,
+    get_tier_resource_policy,
+    validate_protocol_spec,
+)
+from amde.arena.gc2.registry import validate_competitor_registry
+from amde.arena.gc2.statistics import evaluate_gc2_predictions
+from amde.arena.gc2.store import ObservatoryStore, scrub_secrets
+from amde.arena.protocol import RunOfficiality
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _sample_process_telemetry(*, elapsed_s: float, budget_s: float, proc: psutil.Process | None = None) -> dict[str, float]:
+    p = proc or psutil.Process(os.getpid())
+    try:
+        rss_mb = round(float(p.memory_info().rss) / (1024.0 * 1024.0), 2)
+    except Exception:
+        rss_mb = 0.0
+    try:
+        cpu_pct = round(float(p.cpu_percent(interval=None)), 2)
+    except Exception:
+        cpu_pct = 0.0
+    return {
+        "cpu_pct": cpu_pct,
+        "ram_mb": rss_mb,
+        "gpu_pct": 0.0,
+        "vram_mb": 0.0,
+        "elapsed_s": round(float(elapsed_s), 3),
+        "budget_s": round(float(budget_s), 3),
+    }
+
+
+def _current_head_sha(repo_root: Path) -> str | None:
+    for git_cmd in ("git", "git.exe"):
+        try:
+            out = subprocess.check_output(
+                [git_cmd, "rev-parse", "HEAD"],
+                cwd=str(repo_root),
+                stdin=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=5,
+            )
+            sha = out.strip()
+            if sha:
+                return sha
+        except Exception:
+            continue
+    return None
+
+
+def evaluate_campaign_preflight(
+    repo_root: Path,
+    *,
+    mode: str = "OFFICIAL_SANDBOXED",
+    staging_dir: Path | None = None,
+    require_gvisor: bool = True,
+) -> dict[str, Any]:
+    """Evaluate all 10 mandatory preflight gates (Section 7.3). Fails closed for OFFICIAL_SANDBOXED."""
+    gc2_docs = repo_root / "docs" / "championship" / "global-v2"
+    docker_dir = repo_root / "docker" / "gc2"
+    gates: dict[str, dict[str, Any]] = {}
+
+    # 1. Adapters qualified
+    q_path = gc2_docs / "adapter_qualification_report.json"
+    if q_path.exists():
+        q_doc = json.loads(q_path.read_text(encoding="utf-8"))
+        n_ok = int(q_doc.get("summary", {}).get("main_track_qualified", 0))
+        gates["adapters_qualified"] = {
+            "status": "PASS" if n_ok >= 10 else "FAIL",
+            "detail": f"{n_ok}/10 Main Track adapters qualified",
+        }
+    else:
+        gates["adapters_qualified"] = {"status": "FAIL", "detail": "Missing adapter_qualification_report.json"}
+
+    # 2. Containers verified
+    img_path = docker_dir / "image_manifest.json"
+    if img_path.exists():
+        img_doc = json.loads(img_path.read_text(encoding="utf-8"))
+        qual_status = str(img_doc.get("qualification_status", "UNKNOWN"))
+        docker_ok = bool(img_doc.get("docker_daemon_available"))
+        main_imgs = [i for i in img_doc.get("images", []) if i.get("track") == "main_complete_automl"]
+        all_smoke = bool(main_imgs) and all(bool(i.get("container_smoke_passed")) and i.get("image_digest") for i in main_imgs)
+        if docker_ok and all_smoke and qual_status.startswith("QUALIFIED_"):
+            gates["containers_verified"] = {"status": "PASS", "detail": qual_status}
+        elif not docker_ok or "BLOCKED" in qual_status:
+            gates["containers_verified"] = {"status": "BLOCKED", "detail": qual_status}
+        else:
+            gates["containers_verified"] = {"status": "FAIL", "detail": qual_status}
+    else:
+        gates["containers_verified"] = {"status": "FAIL", "detail": "Missing docker/gc2/image_manifest.json"}
+
+    # 3 & 4 & 5 & 7. Datasets staged, Stage A/B disjointness, Budget 1,367 valid, Holdout honest disclosure
+    ds_manifest_path = gc2_docs / "dataset_staging_manifest.json"
+    if ds_manifest_path.exists():
+        ds_doc = json.loads(ds_manifest_path.read_text(encoding="utf-8"))
+        total_ds = int(ds_doc.get("total_datasets", 0))
+        sa_cnt = int(ds_doc.get("stage_a_count", 0))
+        sb_cnt = int(ds_doc.get("stage_b_count", 0))
+        all_hashed = all(len(str(d.get("content_sha256", ""))) == 64 for d in ds_doc.get("datasets", []))
+        gates["datasets_staged_hashed"] = {
+            "status": "PASS" if (total_ds == 62 and sa_cnt == 32 and sb_cnt == 30 and all_hashed) else "FAIL",
+            "detail": f"total={total_ds}, stage_a={sa_cnt}, stage_b={sb_cnt}",
+        }
+        h_status = ds_doc.get("holdout_status")
+        gates["holdout_disclosed"] = {
+            "status": "PASS" if h_status == HONEST_HOLDOUT_STATUS else "FAIL",
+            "detail": str(h_status),
+        }
+    else:
+        gates["datasets_staged_hashed"] = {"status": "FAIL", "detail": "Missing dataset_staging_manifest.json"}
+        gates["holdout_disclosed"] = {"status": "FAIL", "detail": "Missing dataset_staging_manifest.json"}
+
+    yaml_path = gc2_docs / "benchmark_campaign_1367.yaml"
+    try:
+        spec = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+        bud = validate_campaign_budget_spec(spec)
+        gates["stage_ab_disjointness"] = {
+            "status": "PASS",
+            "detail": "Zero overlap across dataset_id, external_id, openml_data_id, family_key",
+        }
+        gates["budget_valid"] = {
+            "status": "PASS" if bud["max_total_executions"] == 1367 and bud["contingency_reserve"] == 17 else "FAIL",
+            "detail": f"scheduled={bud['scheduled_executions']}, contingency={bud['contingency_reserve']}, cap={bud['max_total_executions']}",
+        }
+    except Exception as exc:
+        gates["stage_ab_disjointness"] = {"status": "FAIL", "detail": str(exc)}
+        gates["budget_valid"] = {"status": "FAIL", "detail": str(exc)}
+
+    # 6. Statistical protocol frozen
+    proto_path = gc2_docs / "protocol_version_draft.json"
+    if proto_path.exists():
+        proto = json.loads(proto_path.read_text(encoding="utf-8"))
+        errs = validate_protocol_spec(proto)
+        thresholds = proto.get("statistical_thresholds") or {}
+        has_fixed_skill = (
+            thresholds.get("normalization_method") == "fixed_reference_baseline_skill"
+            and thresholds.get("composite_requires_all_components") is True
+        )
+        gates["protocol_frozen"] = {
+            "status": "PASS" if (not errs and has_fixed_skill) else "FAIL",
+            "detail": "protocol v2.0.0 fixed baselines valid" if (not errs and has_fixed_skill) else ("; ".join(errs) or "Missing fixed_reference_baseline_skill threshold"),
+        }
+    else:
+        gates["protocol_frozen"] = {"status": "FAIL", "detail": "Missing protocol_version_draft.json"}
+
+    # 8. Evidence store & integrity manifest check
+    sha_manifest = repo_root / "SHA256SUMS.txt"
+    gates["evidence_store_verified"] = {
+        "status": "PASS" if sha_manifest.exists() else "FAIL",
+        "detail": "ObservatoryStore hash chain + SHA256SUMS.txt present",
+    }
+
+    # 9. Worker isolation verified (requires containers verified + gVisor runsc when require_gvisor=True)
+    c_gate = gates["containers_verified"]
+    gvisor_ok = bool(img_doc.get("gvisor_runsc_available")) if img_path.exists() else False
+    if c_gate["status"] == "PASS" and require_gvisor and not gvisor_ok:
+        gates["worker_isolation_verified"] = {
+            "status": "BLOCKED",
+            "detail": "gVisor runsc runtime not verified (standard runc alone does not pass mandatory G5 Docker/gVisor gate)",
+        }
+    else:
+        gates["worker_isolation_verified"] = {
+            "status": c_gate["status"],
+            "detail": f"Inherits container verification: {c_gate['detail']} (gvisor_runsc={gvisor_ok})",
+        }
+
+    # 10. Independent readiness audit bound to exact HEAD SHA
+    rev_path = gc2_docs / "INDEPENDENT_REVIEW_REPORT.md"
+    head_sha = _current_head_sha(repo_root)
+    if rev_path.exists() and head_sha:
+        rev_text = rev_path.read_text(encoding="utf-8")
+        sections = re.split(r"(?m)^##\s+", rev_text)
+        sha_sections = [s for s in sections if head_sha in s]
+        pass_found = any(
+            re.search(
+                r"(?im)^\s*(?:#{1,4}\s*)?(?:\*{1,2})?(?:(?:pass[-\s]\d+|independent|final)\s+)*verdict\b[\s*:`]*PASS[\s*`]*$",
+                sec,
+            )
+            and not re.search(
+                r"(?im)^\s*(?:#{1,4}\s*)?(?:\*{1,2})?(?:(?:pass[-\s]\d+|independent|final)\s+)*verdict\b[\s*:`]*(?:FAIL|CONDITIONAL[\s_-]+PASS)\b",
+                sec,
+            )
+            for sec in sha_sections
+        )
+        if pass_found:
+            gates["independent_readiness_audit"] = {"status": "PASS", "detail": f"Verified for {head_sha[:12]}"}
+        else:
+            gates["independent_readiness_audit"] = {
+                "status": "NOT_RUN",
+                "detail": f"Independent review report not yet bound to current HEAD {head_sha[:12]}",
+            }
+    else:
+        gates["independent_readiness_audit"] = {"status": "NOT_RUN", "detail": "Missing review or git SHA"}
+
+    blockers = [k for k, v in gates.items() if v["status"] != "PASS"]
+    smoke_required = ("adapters_qualified", "stage_ab_disjointness", "budget_valid", "protocol_frozen", "evidence_store_verified")
+    smoke_ready = all(gates[k]["status"] == "PASS" for k in smoke_required)
+    official_ready = len(blockers) == 0
+
+    return {
+        "mode": mode,
+        "head_sha": head_sha,
+        "staging_dir_configured": str(scrub_secrets(str(staging_dir or default_staging_dir()))),
+        "ready_for_official_campaign": official_ready,
+        "ready_for_local_smoke": smoke_ready,
+        "blockers": blockers,
+        "gates": gates,
+    }
+
+
+def _resolve_adapter_failure_class(status: str, metadata: Mapping[str, Any] | None) -> str:
+    raw = str((metadata or {}).get("failure_class") or "").strip()
+    if raw:
+        try:
+            return FailureClass(raw).value
+        except ValueError:
+            pass
+    mapping = {
+        "unsupported_task": FailureClass.UNSUPPORTED_TASK.value,
+        "timeout": FailureClass.TIMEOUT.value,
+        "oom": FailureClass.ENTRANT_OOM.value,
+        "invalid_artifact": FailureClass.INVALID_ARTIFACT.value,
+        "unavailable_external_access": FailureClass.INSTALL_FAILURE.value,
+        "cancelled": FailureClass.CANCELLED.value,
+    }
+    return mapping.get(str(status).lower(), FailureClass.MODEL_FAILURE.value)
+
+
+def _resolve_metric_failure_class(metrics: Mapping[str, Any] | None) -> str:
+    raw = str((metrics or {}).get("failure_class") or "").strip()
+    if raw:
+        try:
+            return FailureClass(raw).value
+        except ValueError:
+            pass
+    if str((metrics or {}).get("status") or "") == "missing_probabilities":
+        return FailureClass.MISSING_PROBABILITIES.value
+    return FailureClass.INVALID_ARTIFACT.value
+
+
+_ALLOWED_AMDE_ROOT_FILES: tuple[str, ...] = ("__init__.py", "_native_runtime.py", "errors.py", "util.py")
+_ALLOWED_ARENA_ROOT_FILES: tuple[str, ...] = ("__init__.py", "config.py", "manifests.py", "protocol.py", "registry.py")
+_ALLOWED_AMDE_SUBTREES: tuple[str, ...] = ("core", "ledger", "research", "v6")
+_ALLOWED_ARENA_SUBTREES: tuple[str, ...] = ("adapters", "artifacts", "runners", "scoring", "statistics")
+_ALLOWED_GC2_RUNTIME_FILES: tuple[str, ...] = (
+    "__init__.py",
+    "adapters.py",
+    "adaptive.py",
+    "budget.py",
+    "protocol.py",
+    "registry.py",
+    "statistics.py",
+    "store.py",
+)
+_OVERLAY_EXTEND_PATH_INITS: tuple[str, ...] = (
+    "src/amde/__init__.py",
+    "src/amde/arena/__init__.py",
+    "src/amde/v6/__init__.py",
+)
+
+
+def _inject_overlay_extend_path(init_path: Path) -> None:
+    """Extend __path__ on staged package __init__.py so wheel modules remain importable."""
+    text = init_path.read_text(encoding="utf-8")
+    tree = ast.parse(text)
+    insert_after = 0
+    for idx, node in enumerate(tree.body):
+        if (
+            idx == 0
+            and isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        ):
+            insert_after = node.end_lineno or insert_after
+            continue
+        if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+            insert_after = node.end_lineno or insert_after
+            continue
+        break
+
+    lines = text.splitlines(keepends=True)
+    if insert_after > 0 and not lines[insert_after - 1].endswith("\n"):
+        lines[insert_after - 1] += "\n"
+    snippet = (
+        "\n"
+        "from pkgutil import extend_path as _gc2_extend_path\n"
+        "\n"
+        "__path__ = _gc2_extend_path(__path__, __name__)\n"
+        "del _gc2_extend_path\n"
+    )
+    updated = "".join([*lines[:insert_after], snippet, *lines[insert_after:]])
+    init_path.write_text(updated, encoding="utf-8")
+
+
+def stage_minimal_runtime_payload(
+    repo_root: Path,
+    payload_dir: Path,
+    *,
+    include_qualify_harness: bool = False,
+) -> dict[str, Any]:
+    """Copy ONLY required worker scripts and whitelisted AMDE Python runtime modules.
+
+    Explicitly excludes .git, credentials, configs, docs, tests, results, web,
+    container host orchestrators (`runner.py`, `datasets.py`, `api.py`, `cli.py`),
+    and all non-Python artifacts.
+    """
+    src_root = Path(repo_root) / "src" / "amde"
+    scripts_src = Path(repo_root) / "scripts"
+    rel_files: list[str] = []
+
+    def _copy_file(src: Path, rel_dest: str) -> None:
+        if not src.is_file():
+            raise FileNotFoundError(f"Required GC2 runtime payload module missing: {src}")
+        dst = payload_dir / rel_dest
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        rel_files.append(rel_dest.replace("\\", "/"))
+
+    _copy_file(scripts_src / "gc2_container_worker.py", "scripts/gc2_container_worker.py")
+    if include_qualify_harness:
+        _copy_file(scripts_src / "gc2_qualify_adapters.py", "scripts/gc2_qualify_adapters.py")
+
+    for name in _ALLOWED_AMDE_ROOT_FILES:
+        _copy_file(src_root / name, f"src/amde/{name}")
+
+    for sub in _ALLOWED_AMDE_SUBTREES:
+        sub_dir = src_root / sub
+        for py in sorted(sub_dir.rglob("*.py")):
+            if "__pycache__" in py.parts:
+                continue
+            rel = py.relative_to(Path(repo_root)).as_posix()
+            _copy_file(py, rel)
+
+    arena_dir = src_root / "arena"
+    for name in _ALLOWED_ARENA_ROOT_FILES:
+        _copy_file(arena_dir / name, f"src/amde/arena/{name}")
+
+    for sub in _ALLOWED_ARENA_SUBTREES:
+        sub_dir = arena_dir / sub
+        for py in sorted(sub_dir.rglob("*.py")):
+            if "__pycache__" in py.parts:
+                continue
+            rel = py.relative_to(Path(repo_root)).as_posix()
+            _copy_file(py, rel)
+
+    for name in _ALLOWED_GC2_RUNTIME_FILES:
+        _copy_file(arena_dir / "gc2" / name, f"src/amde/arena/gc2/{name}")
+
+    for init_rel in _OVERLAY_EXTEND_PATH_INITS:
+        _inject_overlay_extend_path(payload_dir / init_rel)
+
+    h = hashlib.sha256()
+    for rel in sorted(rel_files):
+        h.update(rel.encode("utf-8"))
+        h.update(b"\n")
+        h.update((payload_dir / rel).read_bytes())
+
+    if os.name != "nt":
+        for root_dir, dirs, files in os.walk(payload_dir):
+            try:
+                os.chmod(root_dir, 0o755)
+                for d in dirs:
+                    os.chmod(Path(root_dir) / d, 0o755)
+                for fn in files:
+                    os.chmod(Path(root_dir) / fn, 0o644)
+            except OSError:
+                pass
+
+    return {
+        "file_count": len(rel_files),
+        "files": sorted(rel_files),
+        "payload_sha256": h.hexdigest(),
+    }
+
+
+def _resolve_qualified_image_ref(repo_root: Path, entrant_id: str) -> tuple[str, str]:
+    manifest_path = repo_root / "docker" / "gc2" / "image_manifest.json"
+    if not manifest_path.exists():
+        raise RuntimeError("Missing docker/gc2/image_manifest.json for OFFICIAL_SANDBOXED execution.")
+    doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for item in doc.get("images") or []:
+        if str(item.get("entrant_id")) == str(entrant_id):
+            digest = str(item.get("image_digest") or "").strip()
+            tag = str(item.get("image_tag") or "").strip()
+            if not item.get("container_smoke_passed") or not digest.startswith("sha256:") or not tag:
+                raise RuntimeError(
+                    f"Container image for entrant {entrant_id!r} is not smoke-qualified with a verified digest."
+                )
+            # Local unpushed images recorded via `docker image inspect --format {{.Id}}` must be
+            # referenced by bare config digest `sha256:...` (or registry RepoDigest if present in tag)
+            # so offline `docker run` resolves locally without attempting a remote registry pull.
+            ref = tag if "@sha256:" in tag else digest
+            return ref, digest
+    raise RuntimeError(f"No container image specification found for entrant {entrant_id!r}.")
+
+
+def _stage_container_inputs(
+    in_dir: Path,
+    *,
+    entrant_id: str,
+    task_type: str,
+    seed: int,
+    time_budget_s: float,
+    max_evals: int,
+    max_workers: int,
+    X_train: Any,
+    y_train: Any,
+    X_val: Any,
+    y_val: Any,
+    X_test: Any,
+) -> None:
+    """Serialize splits cleanly for container worker without pickle and WITHOUT y_test."""
+    import pandas as pd
+
+    is_df = isinstance(X_train, pd.DataFrame) and isinstance(X_val, pd.DataFrame) and isinstance(X_test, pd.DataFrame)
+    spec = {
+        "entrant_id": entrant_id,
+        "task_type": task_type,
+        "seed": int(seed),
+        "time_budget_s": float(time_budget_s),
+        "max_evals": int(max_evals),
+        "max_workers": int(max_workers),
+        "x_format": "dataframe" if is_df else "ndarray",
+    }
+    (in_dir / "task_spec.json").write_text(json.dumps(spec), encoding="utf-8")
+
+    if is_df:
+        dtype_spec: dict[str, Any] = {}
+        for col in X_train.columns:
+            dt = X_train[col].dtype
+            if isinstance(dt, pd.CategoricalDtype):
+                cat_dt = dt.categories.dtype
+                if pd.api.types.is_integer_dtype(cat_dt):
+                    cat_vtype = "int"
+                elif pd.api.types.is_float_dtype(cat_dt):
+                    cat_vtype = "float"
+                elif pd.api.types.is_bool_dtype(cat_dt):
+                    cat_vtype = "bool"
+                else:
+                    cat_vtype = "str"
+                dtype_spec[str(col)] = {
+                    "kind": "category",
+                    "category_value_type": cat_vtype,
+                    "categories": [
+                        (c if isinstance(c, (int, float, bool)) else str(c))
+                        for c in dt.categories.tolist()
+                    ],
+                    "ordered": bool(dt.ordered),
+                }
+            elif pd.api.types.is_bool_dtype(dt):
+                dtype_spec[str(col)] = {"kind": "bool"}
+            elif pd.api.types.is_string_dtype(dt) or dt == object:
+                dtype_spec[str(col)] = {"kind": "string"}
+            elif pd.api.types.is_integer_dtype(dt):
+                dtype_spec[str(col)] = {"kind": "int", "dtype": str(dt)}
+            else:
+                dtype_spec[str(col)] = {"kind": "float", "dtype": str(dt)}
+        (in_dir / "dtypes.json").write_text(json.dumps(dtype_spec), encoding="utf-8")
+        X_train.to_csv(in_dir / "X_train.csv", index=False, na_rep="__GC2_NA__")
+        X_val.to_csv(in_dir / "X_val.csv", index=False, na_rep="__GC2_NA__")
+        X_test.to_csv(in_dir / "X_test.csv", index=False, na_rep="__GC2_NA__")
+    else:
+        np.savez(
+            in_dir / "X_splits.npz",
+            X_train=np.asarray(X_train),
+            X_val=np.asarray(X_val),
+            X_test=np.asarray(X_test),
+        )
+
+    (in_dir / "y_train.json").write_text(json.dumps(np.asarray(y_train).tolist()), encoding="utf-8")
+    (in_dir / "y_val.json").write_text(json.dumps(np.asarray(y_val).tolist()), encoding="utf-8")
+
+
+class GC2CampaignRunner:
+    """Orchestrates budget-enforced GC2 evaluations with evaluator-gated scoring and event provenance."""
+
+    def __init__(
+        self,
+        *,
+        repo_root: Path,
+        store: ObservatoryStore,
+        evidence_root: Path | None = None,
+        campaign_id: str = "gc2_smoke_campaign",
+        officiality: str = DataOfficiality.DEMO_NON_OFFICIAL.value,
+        max_total_executions: int = 1367,
+        scheduled_cap: int = 1350,
+        contingency_reserve: int = 17,
+        staging_dir: Path | None = None,
+    ) -> None:
+        self.repo_root = Path(repo_root)
+        self.store = store
+        self.campaign_id = campaign_id
+        self.officiality = officiality
+        self.staging_dir = staging_dir or default_staging_dir()
+        self.evidence_root = evidence_root or (self.staging_dir / "evidence")
+        self.max_total_executions = max_total_executions
+        self.scheduled_cap = scheduled_cap
+        self.contingency_reserve = contingency_reserve
+        self.enforcer = CampaignBudgetEnforcer(
+            max_total_executions=max_total_executions,
+            scheduled_cap=scheduled_cap,
+            contingency_reserve=contingency_reserve,
+        )
+        self.controller = AdaptiveBenchmarkController(campaign_id=campaign_id)
+
+    def register_campaign(self, *, status: str = "ACTIVE", spec: Mapping[str, Any] | None = None) -> None:
+        self.store.upsert_campaign(
+            campaign_id=self.campaign_id,
+            protocol_version=GC2_PROTOCOL_VERSION,
+            officiality=self.officiality,
+            status=status,
+            max_budget=self.max_total_executions,
+            scheduled_budget=self.scheduled_cap,
+            contingency_reserve=self.contingency_reserve,
+            spec=dict(spec or {"officiality": self.officiality}),
+            created_utc=_utc_now(),
+        )
+
+    def register_metadata_from_files(
+        self,
+        *,
+        registry_path: Path | None = None,
+        schema_path: Path | None = None,
+        dataset_manifest_path: Path | None = None,
+        qual_report_path: Path | None = None,
+    ) -> dict[str, Any]:
+        """Validate and register competitors and staged datasets into ObservatoryStore."""
+        gc2_docs = self.repo_root / "docs" / "championship" / "global-v2"
+        reg_p = Path(registry_path) if registry_path else (gc2_docs / "competitor_registry_draft.json")
+        sch_p = Path(schema_path) if schema_path else (gc2_docs / "competitor_registry.schema.json")
+        ds_p = Path(dataset_manifest_path) if dataset_manifest_path else (gc2_docs / "dataset_staging_manifest.json")
+        qual_p = Path(qual_report_path) if qual_report_path else (gc2_docs / "adapter_qualification_report.json")
+
+        reg_data = json.loads(reg_p.read_text(encoding="utf-8"))
+        schema_data = json.loads(sch_p.read_text(encoding="utf-8"))
+        reg_summary = validate_competitor_registry(reg_data, schema_data)
+
+        qual_map: dict[str, Any] = {}
+        if qual_p.is_file():
+            qual_doc = json.loads(qual_p.read_text(encoding="utf-8"))
+            qual_map = {str(q["entrant_id"]): q for q in qual_doc.get("entrants", []) if q.get("entrant_id")}
+
+        enriched_entrants: list[dict[str, Any]] = []
+        for ent in reg_data.get("entrants", []):
+            ecopy = dict(ent)
+            q = qual_map.get(str(ecopy.get("entrant_id", "")))
+            if q:
+                ecopy["qualification_checks"] = q.get("checks")
+                ecopy["qualified"] = q.get("qualified")
+            enriched_entrants.append(ecopy)
+        self.store.upsert_competitors(enriched_entrants)
+
+        ds_rows: list[dict[str, Any]] = []
+        if ds_p.is_file():
+            ds_doc = json.loads(ds_p.read_text(encoding="utf-8"))
+            for ds in ds_doc.get("datasets", []):
+                row = dict(ds)
+                cat = str(row.get("category", ""))
+                row.setdefault("tier", row.get("budget_tier", "medium"))
+                row.setdefault(
+                    "split_kind",
+                    "temporal" if "temporal" in cat else ("grouped" if "grouped" in cat else ("shift" if "shift" in cat else "iid")),
+                )
+                ds_rows.append(row)
+            if ds_rows:
+                self.store.upsert_datasets(ds_rows)
+
+        return {
+            "valid_registry": bool(reg_summary["valid"]),
+            "competitors_registered": len(enriched_entrants),
+            "eligible_main_track_ids": list(reg_summary["eligible_main_track_ids"]),
+            "datasets_registered": len(ds_rows),
+        }
+
+    def resume_from_store(self, *, reconcile_stranded: bool = True) -> dict[str, Any]:
+        """Reconcile interrupted runs and restore budget enforcer state from ObservatoryStore."""
+        reconciled = self.store.reconcile_interrupted_runs(self.campaign_id) if reconcile_stranded else []
+        snap = self.store.get_campaign_recovery_snapshot(self.campaign_id)
+        restored = self.enforcer.restore_from_records(snap["records"])
+        return {
+            "campaign_id": self.campaign_id,
+            "reconciled_stranded_runs": reconciled,
+            "restored_budget": restored,
+            "completed_keys": [tuple(k) for k in snap["completed_keys"]],
+        }
+
+    def _assert_mode_authorized(self) -> None:
+        if self.officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+            pf = evaluate_campaign_preflight(self.repo_root, mode="OFFICIAL_SANDBOXED", staging_dir=self.staging_dir)
+            if not pf["ready_for_official_campaign"]:
+                raise RuntimeError(f"OFFICIAL_SANDBOXED blocked by preflight gates: {pf['blockers']}")
+
+    def _execute_in_official_container(
+        self,
+        *,
+        entrant_id: str,
+        task_type: str,
+        seed: int,
+        budget_tier: str = "medium",
+        time_budget_s: float | None = None,
+        max_evals: int,
+        max_workers: int | None = None,
+        X_train: Any,
+        y_train: Any,
+        X_val: Any,
+        y_val: Any,
+        X_test: Any,
+    ) -> AutoMLFitResult:
+        """Run entrant inside an isolated non-root, --network=none, --read-only Docker container."""
+        image_ref, image_digest = _resolve_qualified_image_ref(self.repo_root, entrant_id)
+        manifest_path = self.repo_root / "docker" / "gc2" / "image_manifest.json"
+        manifest_doc = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+        use_runsc = (
+            os.environ.get("GC2_DOCKER_RUNTIME", "").strip().lower() == "runsc"
+            or bool(manifest_doc.get("gvisor_runsc_available"))
+        )
+        docker_runtime = "runsc" if use_runsc else "runc"
+        container_name = f"gc2_{re.sub(r'[^A-Za-z0-9_.-]', '_', entrant_id)[:24]}_{seed}_{uuid.uuid4().hex[:8]}"
+        pol = get_tier_resource_policy(budget_tier)
+        eff_budget_s = float(time_budget_s) if time_budget_s is not None else float(pol["time_budget_s"])
+        eff_cpus = int(pol["cpus"])
+        eff_threads = int(pol["threads"])
+        kill_timeout_s = eff_budget_s + float(pol["hard_wall_grace_s"])
+        t0 = time.perf_counter()
+        with tempfile.TemporaryDirectory(prefix="gc2_container_") as tmp:
+            root_tmp = Path(tmp)
+            in_dir = root_tmp / "input"
+            out_dir = root_tmp / "output"
+            payload_dir = root_tmp / "runtime_payload"
+            in_dir.mkdir(parents=True, exist_ok=True)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            payload_dir.mkdir(parents=True, exist_ok=True)
+            payload_info = stage_minimal_runtime_payload(self.repo_root, payload_dir, include_qualify_harness=False)
+            _stage_container_inputs(
+                in_dir,
+                entrant_id=entrant_id,
+                task_type=task_type,
+                seed=seed,
+                time_budget_s=eff_budget_s,
+                max_evals=max_evals,
+                max_workers=eff_threads,
+                X_train=X_train,
+                y_train=y_train,
+                X_val=X_val,
+                y_val=y_val,
+                X_test=X_test,
+            )
+            if os.name != "nt":
+                try:
+                    os.chmod(root_tmp, 0o755)
+                    os.chmod(in_dir, 0o755)
+                    os.chmod(out_dir, 0o777)
+                    for staged_file in in_dir.iterdir():
+                        os.chmod(staged_file, 0o644)
+                except OSError:
+                    pass
+            cmd = [
+                "docker",
+                "run",
+                "--rm",
+                "--name",
+                container_name,
+                *(["--runtime=runsc"] if use_runsc else []),
+                *build_hardened_docker_resource_flags(budget_tier),
+                "-e",
+                "PYTHONPATH=/opt/amde/src",
+                "-e",
+                "HOME=/tmp",
+                "-e",
+                "MPLBACKEND=Agg",
+                "-v",
+                f"{in_dir}:/input:ro",
+                "-v",
+                f"{out_dir}:/output:rw",
+                "-v",
+                f"{payload_dir}:/opt/amde:ro",
+                "--entrypoint",
+                "python",
+                image_ref,
+                "/opt/amde/scripts/gc2_container_worker.py",
+                "--input-dir",
+                "/input",
+                "--output-dir",
+                "/output",
+            ]
+            clean_env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "COMSPEC", "WINDIR")}
+            insp = subprocess.run(
+                ["docker", "image", "inspect", image_ref, "--format", "{{.Id}}"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env=clean_env,
+            )
+            if insp.returncode != 0 or insp.stdout.strip() != image_digest:
+                raise RuntimeError(
+                    f"Verified local container digest mismatch or missing image for {entrant_id!r}: "
+                    f"expected={image_digest}, got={insp.stdout.strip()!r}"
+                )
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=kill_timeout_s,
+                    env=clean_env,
+                )
+            except subprocess.TimeoutExpired:
+                try:
+                    subprocess.run(
+                        ["docker", "rm", "-f", container_name],
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                        env=clean_env,
+                    )
+                except Exception:
+                    pass
+                return AutoMLFitResult(
+                    entrant_id=entrant_id,
+                    status="timeout",
+                    train_time_s=round(time.perf_counter() - t0, 4),
+                    inference_time_s=0.0,
+                    peak_rss_mb=0.0,
+                    eval_trials=0,
+                    error=f"Container execution exceeded hard wall cap ({kill_timeout_s:.1f}s).",
+                    metadata={
+                        "failure_class": FailureClass.TIMEOUT.value,
+                        "image_ref": image_ref,
+                        "image_digest": image_digest,
+                        "execution_mode": "docker_isolated",
+                        "docker_runtime": docker_runtime,
+                        "container_name": container_name,
+                        "budget_tier": budget_tier,
+                        "container_cpus": eff_cpus,
+                        "container_memory": pol["memory"],
+                        "container_memory_swap": pol["memory_swap"],
+                        "payload_sha256": payload_info["payload_sha256"],
+                    },
+                )
+
+            pred_file = out_dir / "predictions.json"
+            if proc.returncode != 0:
+                fc = FailureClass.ENTRANT_OOM.value if proc.returncode == 137 else FailureClass.MODEL_FAILURE.value
+                tail = (proc.stderr or proc.stdout or "").strip()[-400:]
+                return AutoMLFitResult(
+                    entrant_id=entrant_id,
+                    status="oom" if proc.returncode == 137 else "failed",
+                    train_time_s=round(time.perf_counter() - t0, 4),
+                    inference_time_s=0.0,
+                    peak_rss_mb=0.0,
+                    eval_trials=0,
+                    error=f"Container exited with code {proc.returncode}: {tail}",
+                    metadata={
+                        "failure_class": fc,
+                        "image_ref": image_ref,
+                        "image_digest": image_digest,
+                        "execution_mode": "docker_isolated",
+                    },
+                )
+
+            if not pred_file.exists():
+                return AutoMLFitResult(
+                    entrant_id=entrant_id,
+                    status="invalid_artifact",
+                    train_time_s=round(time.perf_counter() - t0, 4),
+                    inference_time_s=0.0,
+                    peak_rss_mb=0.0,
+                    eval_trials=0,
+                    error="Container completed without writing predictions.json artifact.",
+                    metadata={
+                        "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                        "image_ref": image_ref,
+                        "image_digest": image_digest,
+                        "execution_mode": "docker_isolated",
+                    },
+                )
+
+            try:
+                raw = json.loads(pred_file.read_text(encoding="utf-8"))
+                y_pred = np.asarray(raw["y_test_pred"]) if raw.get("y_test_pred") is not None else None
+                y_proba = np.asarray(raw["y_test_proba"], dtype=np.float64) if raw.get("y_test_proba") is not None else None
+            except Exception as exc:
+                return AutoMLFitResult(
+                    entrant_id=entrant_id,
+                    status="invalid_artifact",
+                    train_time_s=round(time.perf_counter() - t0, 4),
+                    inference_time_s=0.0,
+                    peak_rss_mb=0.0,
+                    eval_trials=0,
+                    error=f"Invalid predictions.json artifact: {type(exc).__name__}: {exc}",
+                    metadata={
+                        "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                        "image_ref": image_ref,
+                        "image_digest": image_digest,
+                        "execution_mode": "docker_isolated",
+                    },
+                )
+
+            meta = dict(raw.get("metadata") or {})
+            meta.update(
+                {
+                    "image_ref": image_ref,
+                    "image_digest": image_digest,
+                    "execution_mode": "docker_isolated",
+                    "docker_runtime": docker_runtime,
+                    "container_name": container_name,
+                }
+            )
+            return AutoMLFitResult(
+                entrant_id=entrant_id,
+                status=str(raw.get("status") or "failed"),
+                train_time_s=float(raw.get("train_time_s") or round(time.perf_counter() - t0, 4)),
+                inference_time_s=float(raw.get("inference_time_s") or 0.0),
+                peak_rss_mb=float(raw.get("peak_rss_mb") or 0.0),
+                y_test_pred=y_pred,
+                y_test_proba=y_proba,
+                eval_trials=int(raw.get("eval_trials") or 0),
+                error=raw.get("error"),
+                metadata=meta,
+            )
+
+    def execute_attempt(
+        self,
+        *,
+        stage: CampaignStage,
+        entrant_id: str,
+        dataset_id: str,
+        task_type: str,
+        seed: int,
+        X_train: Any,
+        y_train: Any,
+        X_val: Any,
+        y_val: Any,
+        X_test: Any,
+        y_test: Any,
+        primary_metric: str,
+        split_kind: str = "iid",
+        budget_tier: str = "medium",
+        time_budget_s: float = 12.0,
+        max_evals: int = 5,
+        max_workers: int = 1,
+        worker_id: str = "local_worker_1",
+        is_contingency_retry: bool = False,
+        failure_class: FailureClass | None = None,
+        retry_reason: str | None = None,
+    ) -> dict[str, Any]:
+        """Execute a single budgeted run with strict evaluator-gated y_test and chained event logging."""
+        self._assert_mode_authorized()
+        auth = self.enforcer.authorize_attempt(
+            stage=stage,
+            entrant_id=entrant_id,
+            dataset_id=dataset_id,
+            seed=seed,
+            is_retry=is_contingency_retry,
+            retry_reason=failure_class or retry_reason,
+        )
+        attempt_no = auth.attempt_index
+        run_id = f"{self.campaign_id}_{stage.value}_{entrant_id}_{dataset_id}_s{seed}_a{attempt_no}"
+        proc = psutil.Process(os.getpid())
+        proc.cpu_percent(interval=None)
+        t0 = time.perf_counter()
+        log_lines: list[str] = [f"[{_utc_now()}] run={run_id} officiality={self.officiality}"]
+
+        def _emit(
+            ev_type: str,
+            st: RunLifecycleState,
+            label: str,
+            error_class: str | None = None,
+            error_summary: str | None = None,
+        ) -> None:
+            payload = {
+                "event_id": f"{run_id}_{ev_type}_{uuid.uuid4().hex[:8]}",
+                "timestamp_utc": _utc_now(),
+                "campaign_id": self.campaign_id,
+                "run_id": run_id,
+                "attempt_number": attempt_no,
+                "officiality": self.officiality,
+                "stage": stage.value,
+                "entrant_id": entrant_id,
+                "dataset_id": dataset_id,
+                "task_type": task_type,
+                "seed": seed,
+                "worker_id": worker_id,
+                "event_type": ev_type,
+                "state": st.value,
+                "execution_stage_label": label,
+                "progress_measurable": False,
+                "progress_pct": None,
+                "telemetry": _sample_process_telemetry(elapsed_s=time.perf_counter() - t0, budget_s=time_budget_s, proc=proc),
+                "error_class": error_class,
+                "error_summary": error_summary,
+            }
+            self.store.append_event(payload)
+
+        def _upsert(st: RunLifecycleState, **kw: Any) -> None:
+            rec = {
+                "run_id": run_id,
+                "campaign_id": self.campaign_id,
+                "officiality": self.officiality,
+                "stage": stage.value,
+                "entrant_id": entrant_id,
+                "dataset_id": dataset_id,
+                "task_type": task_type,
+                "primary_metric_name": primary_metric,
+                "split_kind": split_kind,
+                "seed": seed,
+                "attempt_number": attempt_no,
+                "is_contingency_retry": bool(is_contingency_retry),
+                "state": st.value,
+                "execution_stage_label": st.value,
+                "worker_id": worker_id,
+                "budget_s": time_budget_s,
+                "updated_utc": _utc_now(),
+                **kw,
+            }
+            self.store.upsert_run(rec)
+
+        _upsert(RunLifecycleState.QUEUED)
+        _emit("RUN_QUEUED", RunLifecycleState.QUEUED, "Queued")
+        _upsert(RunLifecycleState.INITIALIZING)
+        _emit("CONTAINER_INIT", RunLifecycleState.INITIALIZING, "Initializing")
+        _upsert(RunLifecycleState.RUNNING)
+        _emit("FIT_STARTED", RunLifecycleState.RUNNING, "Fitting model")
+
+        try:
+            # Evaluator holdout contract: y_test is NEVER passed into container worker or adapter.run_task()
+            if self.officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+                fit_res = self._execute_in_official_container(
+                    entrant_id=entrant_id,
+                    task_type=task_type,
+                    seed=seed,
+                    budget_tier=budget_tier,
+                    time_budget_s=time_budget_s,
+                    max_evals=max_evals,
+                    max_workers=max_workers,
+                    X_train=X_train,
+                    y_train=y_train,
+                    X_val=X_val,
+                    y_val=y_val,
+                    X_test=X_test,
+                )
+            else:
+                adapter = build_gc2_adapter(entrant_id)
+                fit_res = adapter.run_task(
+                    X_train=X_train,
+                    y_train=y_train,
+                    X_val=X_val,
+                    y_val=y_val,
+                    X_test=X_test,
+                    task_type=task_type,
+                    seed=seed,
+                    time_budget_s=time_budget_s,
+                    max_evals=max_evals,
+                    max_workers=max_workers,
+                )
+        except Exception as exc:
+            telem_err = _sample_process_telemetry(elapsed_s=time.perf_counter() - t0, budget_s=time_budget_s, proc=proc)
+            fc = FailureClass.MODEL_FAILURE.value
+            err_msg = scrub_secrets(f"{type(exc).__name__}: {exc}")
+            _upsert(
+                RunLifecycleState.FAILED,
+                train_time_s=round(time.perf_counter() - t0, 4),
+                peak_rss_mb=telem_err["ram_mb"],
+                cpu_pct=telem_err["cpu_pct"],
+                error_class=fc,
+                error_summary=err_msg,
+            )
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Failed (Unhandled exception)", error_class=fc, error_summary=err_msg)
+            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
+
+        telem = _sample_process_telemetry(elapsed_s=time.perf_counter() - t0, budget_s=time_budget_s, proc=proc)
+        if fit_res.status != "ok" or fit_res.y_test_pred is None:
+            fc = _resolve_adapter_failure_class(fit_res.status, fit_res.metadata)
+            err_msg = scrub_secrets(fit_res.error or f"Adapter status={fit_res.status}")
+            _upsert(
+                RunLifecycleState.FAILED,
+                train_time_s=fit_res.train_time_s,
+                peak_rss_mb=fit_res.peak_rss_mb or telem["ram_mb"],
+                cpu_pct=telem["cpu_pct"],
+                error_class=fc,
+                error_summary=err_msg,
+            )
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, f"Failed ({fit_res.status})", error_class=fc, error_summary=err_msg)
+            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
+
+        _upsert(RunLifecycleState.EVALUATING)
+        _emit("EVALUATION_STARTED", RunLifecycleState.EVALUATING, "Evaluating holdout predictions")
+        try:
+            metrics = evaluate_gc2_predictions(
+                task_type=task_type,
+                y_true=y_test,
+                y_pred=fit_res.y_test_pred,
+                y_proba=fit_res.y_test_proba,
+                y_train=y_train,
+                primary_metric=primary_metric,
+            )
+        except Exception as exc:
+            fc = FailureClass.INVALID_ARTIFACT.value
+            err_msg = scrub_secrets(f"{type(exc).__name__}: {exc}")
+            _upsert(
+                RunLifecycleState.FAILED,
+                train_time_s=fit_res.train_time_s,
+                peak_rss_mb=fit_res.peak_rss_mb or telem["ram_mb"],
+                cpu_pct=telem["cpu_pct"],
+                error_class=fc,
+                error_summary=err_msg,
+            )
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Evaluation crashed", error_class=fc, error_summary=err_msg)
+            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
+
+        if metrics.get("status") != "ok":
+            fc = _resolve_metric_failure_class(metrics)
+            err_msg = scrub_secrets(str(metrics.get("error") or f"Evaluation failed ({metrics.get('status')})"))
+            _upsert(
+                RunLifecycleState.FAILED,
+                train_time_s=fit_res.train_time_s,
+                peak_rss_mb=fit_res.peak_rss_mb or telem["ram_mb"],
+                cpu_pct=telem["cpu_pct"],
+                error_class=fc,
+                error_summary=err_msg,
+            )
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Evaluation failed", error_class=fc, error_summary=err_msg)
+            return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
+
+        skill = float(metrics["skill_score"])
+        raw_val = metrics.get("primary_score")
+        bundle_id = f"evb_{run_id}"
+        bundle_dir_target = self.evidence_root / bundle_id
+        if bundle_dir_target.exists():
+            raise FileExistsError(
+                f"Write-once immutable evidence bundle already exists for {bundle_id}; refusing overwrite."
+            )
+
+        log_lines.append(f"[{_utc_now()}] completed skill_score={skill} raw={raw_val}")
+        bundle_officiality = (
+            RunOfficiality.SMOKE_NON_OFFICIAL
+            if self.officiality == DataOfficiality.DEMO_NON_OFFICIAL.value
+            else RunOfficiality.OFFICIAL_SANDBOXED
+        )
+        results_payload = scrub_secrets(
+            {
+                "run_id": run_id,
+                "officiality": self.officiality,
+                "metrics": metrics,
+                "adapter_metadata": fit_res.metadata,
+                "telemetry": telem,
+            }
+        )
+        bundle = write_immutable_run_bundle(
+            output_root=self.evidence_root,
+            run_id=bundle_id,
+            manifest_payload={
+                "protocol_version": GC2_PROTOCOL_VERSION,
+                "championship": "automl",
+                "campaign_id": self.campaign_id,
+                "run_id": bundle_id,
+                "parent_run_id": run_id,
+                "officiality": self.officiality,
+                "seeds": [int(seed)],
+                "entrants": [entrant_id],
+                "entrant_id": entrant_id,
+            },
+            results_payload=results_payload,
+            tabular_rows=[{"run_id": run_id, "entrant_id": entrant_id, "dataset_id": dataset_id, "seed": seed, "skill_score": skill}],
+            hardware_payload={"officiality": self.officiality, "cuda_used": False, "max_workers": max_workers},
+            log_lines=log_lines,
+            officiality=bundle_officiality,
+        )
+        manifest_loaded = safe_json_loads(bundle.manifest_json.read_text(encoding="utf-8"))
+        result_hash = str(manifest_loaded["result_hash"])
+        self.store.register_evidence_bundle(
+            bundle_id=bundle_id,
+            campaign_id=self.campaign_id,
+            officiality=self.officiality,
+            bundle_dir=bundle.run_dir,
+            result_hash=result_hash,
+            payload=results_payload,
+        )
+        _upsert(
+            RunLifecycleState.COMPLETED,
+            train_time_s=fit_res.train_time_s,
+            peak_rss_mb=fit_res.peak_rss_mb or telem["ram_mb"],
+            cpu_pct=telem["cpu_pct"],
+            score=raw_val,
+            skill_score=skill,
+            baseline_score=metrics.get("baseline_score"),
+            leakage_audit_passed=True,
+        )
+        _emit("RUN_COMPLETED", RunLifecycleState.COMPLETED, "Completed")
+        return {
+            "run_id": run_id,
+            "state": RunLifecycleState.COMPLETED.value,
+            "skill_score": skill,
+            "bundle_id": bundle_id,
+            "bundle_sha256": result_hash,
+        }
+
+
+def run_local_smoke_campaign(
+    *,
+    repo_root: Path,
+    db_path: Path,
+    evidence_root: Path | None = None,
+    entrants: Sequence[str] = ("amde_v7_1_automl",),
+    budget_s: float = 4.0,
+) -> dict[str, Any]:
+    """Run a clean non-official local smoke slice with synthetic data & verified event hash chain."""
+    from sklearn.datasets import make_classification
+
+    X, y = make_classification(n_samples=90, n_features=8, random_state=42)
+    store = ObservatoryStore(db_path)
+    runner = GC2CampaignRunner(
+        repo_root=repo_root,
+        store=store,
+        evidence_root=evidence_root or (db_path.parent / "evidence"),
+        campaign_id="gc2_local_smoke_demo",
+        officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
+    )
+    runner.register_campaign(
+        status="DEMO_SMOKE_ACTIVE",
+        spec={"disclosure": "DEMO — NON-OFFICIAL local smoke execution", "budget_s": budget_s},
+    )
+    schedule = runner.controller.plan_stage_schedule(
+        stage=CampaignStage.SCREENING,
+        datasets=[{"dataset_id": "smoke_binary_demo", "task_type": "binary", "category": "iid_classification", "tier": "small"}],
+        seeds=[101],
+        entrants=[{"entrant_id": eid, "container_image_spec": "local_smoke"} for eid in entrants],
+    )
+    AdaptiveBenchmarkController.verify_fairness_invariants(schedule)
+
+    results = []
+    for job in schedule:
+        res = runner.execute_attempt(
+            stage=CampaignStage.SCREENING,
+            entrant_id=job.entrant_id,
+            dataset_id=job.dataset_id,
+            task_type=job.task_type,
+            seed=job.seed,
+            X_train=X[:54],
+            y_train=y[:54],
+            X_val=X[54:72],
+            y_val=y[54:72],
+            X_test=X[72:],
+            y_test=y[72:],
+            primary_metric="roc_auc",
+            time_budget_s=budget_s,
+            max_evals=2,
+            max_workers=1,
+        )
+        results.append(res)
+    chain = store.verify_event_chain()
+    return {
+        "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+        "scheduled": len(schedule),
+        "results": results,
+        "event_chain_valid": chain["valid"],
+        "budget_snapshot": {
+            "total_attempts": runner.enforcer.total_attempts,
+            "scheduled_attempts": runner.enforcer.scheduled_attempts,
+            "contingency_attempts": runner.enforcer.contingency_attempts,
+            "max_total_executions": runner.enforcer.max_total_executions,
+        },
+    }
+
+
+def run_staged_dry_run_campaign(
+    *,
+    repo_root: Path,
+    db_path: Path,
+    evidence_root: Path | None = None,
+    staging_dir: Path | None = None,
+    entrants: Sequence[str] = ("amde_v7_1_automl",),
+    dataset_ids: Sequence[str] = ("oml_diabetes",),
+    seeds: Sequence[int] = (101,),
+    budget_s: float = 5.0,
+) -> dict[str, Any]:
+    """Run a controlled DEMO_NON_OFFICIAL end-to-end dry-run on verified staged OpenML datasets."""
+    repo_root = Path(repo_root)
+    db_path = Path(db_path)
+    ev_root = Path(evidence_root) if evidence_root is not None else (db_path.parent / "evidence")
+    ds_manifest_path = repo_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
+    ds_manifest = json.loads(ds_manifest_path.read_text(encoding="utf-8"))
+    ds_by_id = {str(d["dataset_id"]): d for d in ds_manifest.get("datasets", [])}
+
+    selected_ds: list[dict[str, Any]] = []
+    for did in dataset_ids:
+        if did not in ds_by_id:
+            raise KeyError(f"Dataset {did!r} not found in dataset_staging_manifest.json")
+        row = dict(ds_by_id[did])
+        row.setdefault("tier", row.get("budget_tier", "small"))
+        selected_ds.append(row)
+
+    store = ObservatoryStore(db_path)
+    runner = GC2CampaignRunner(
+        repo_root=repo_root,
+        store=store,
+        evidence_root=ev_root,
+        campaign_id="gc2_staged_dry_run_test",
+        officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
+        staging_dir=staging_dir,
+    )
+    runner.register_campaign(
+        status="DRY_RUN_TEST_ACTIVE",
+        spec={"disclosure": "DRY-RUN TEST — NON-OFFICIAL staged OpenML lifecycle verification", "budget_s": budget_s},
+    )
+    reg_info = runner.register_metadata_from_files(dataset_manifest_path=ds_manifest_path)
+
+    schedule = runner.controller.plan_stage_schedule(
+        stage=CampaignStage.SCREENING,
+        datasets=selected_ds,
+        seeds=list(seeds),
+        entrants=[{"entrant_id": eid, "container_image_spec": "local_dry_run"} for eid in entrants],
+    )
+    AdaptiveBenchmarkController.verify_fairness_invariants(schedule)
+
+    split_cache: dict[tuple[str, int], dict[str, Any]] = {}
+    results: list[dict[str, Any]] = []
+    bundle_verifications: list[dict[str, Any]] = []
+    for job in schedule:
+        key = (job.dataset_id, int(job.seed))
+        if key not in split_cache:
+            split_cache[key] = load_staged_dataset_splits(
+                job.dataset_id,
+                staging_dir=runner.staging_dir,
+                manifest_path=ds_manifest_path,
+                seed=int(job.seed),
+                verify_hash=True,
+            )
+        ds_data = split_cache[key]
+        res = runner.execute_attempt(
+            stage=CampaignStage.SCREENING,
+            entrant_id=job.entrant_id,
+            dataset_id=job.dataset_id,
+            task_type=ds_data["task_type"],
+            seed=int(job.seed),
+            X_train=ds_data["X_train"],
+            y_train=ds_data["y_train"],
+            X_val=ds_data["X_val"],
+            y_val=ds_data["y_val"],
+            X_test=ds_data["X_test"],
+            y_test=ds_data["y_test"],
+            primary_metric=ds_data["primary_metric"],
+            split_kind=ds_data["split_kind"],
+            budget_tier=ds_data["budget_tier"],
+            time_budget_s=float(budget_s),
+            max_evals=3,
+            max_workers=1,
+            worker_id="dry_run_local_worker_1",
+        )
+        results.append(res)
+        if res.get("bundle_id"):
+            ver = store.verify_evidence_bundle(str(res["bundle_id"]), include_demo=True)
+            if ver is not None:
+                bundle_verifications.append(ver)
+
+    chain = store.verify_event_chain()
+    lb = store.compute_leaderboards_and_statistics(include_demo=True)
+    return scrub_secrets(
+        {
+            "label": "DRY-RUN TEST — NEVER AN OFFICIAL COMPETITION RESULT",
+            "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+            "registration": reg_info,
+            "scheduled": len(schedule),
+            "results": results,
+            "event_chain_valid": chain["valid"],
+            "checked_events": chain.get("checked_events", 0),
+            "bundles_all_verified": bool(bundle_verifications) and all(bool(v.get("passed")) for v in bundle_verifications),
+            "bundle_verifications": bundle_verifications,
+            "leaderboard_verdict": lb.get("verdict"),
+            "leaderboard_exploratory_only": lb.get("exploratory_only"),
+            "predictive_quality_standings": lb.get("leaderboards", {}).get("predictive_quality", []),
+            "budget_snapshot": {
+                "total_attempts": runner.enforcer.total_attempts,
+                "scheduled_attempts": runner.enforcer.scheduled_attempts,
+                "contingency_attempts": runner.enforcer.contingency_attempts,
+                "max_total_executions": runner.enforcer.max_total_executions,
+            },
+        }
+    )

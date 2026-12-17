@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    OMP_NUM_THREADS=4 \
+    OPENBLAS_NUM_THREADS=4 \
+    MKL_NUM_THREADS=4 \
+    JAVA_TOOL_OPTIONS="-Xmx1536m" \
+    PYTHONPATH=/opt/amde/src
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jre-headless \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Strictly pinned to classic Apache-2.0 OSS release line (< 3.48)
+RUN pip install --no-cache-dir --retries 5 --timeout 120 \
+    "h2o==3.46.0.12" \
+    "scikit-learn>=1.5,<1.9" \
+    "pandas>=2.0,<3.1" \
+    "psutil>=5.9" \
+    "threadpoolctl>=3.1"
+
+RUN groupadd --gid 10001 gc2worker \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin gc2worker
+
+WORKDIR /work
+USER 10001:10001
+
+ENTRYPOINT ["python", "/opt/amde/scripts/gc2_qualify_adapters.py", "--entrant", "h2o_automl_oss"]

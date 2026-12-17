@@ -51,3 +51,6 @@ results/*
 !archive/amde_v4_legacy_archive.zip
 github-recovery-codes.txt
 catboost_info/
+
+# local wrangler cache
+**/.wrangler/

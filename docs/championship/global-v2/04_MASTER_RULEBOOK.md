@@ -1,0 +1,13 @@
+# 04 — Master Rulebook (Protocol 2.0.0)
+
+1. **Eligibility Parity:** Every Main Track entrant must support `binary`, `multiclass`, and `regression`, run offline (`--network=none`), use an open/non-enterprise-gated license, be actively maintained, and run inside a pinned isolated container.
+2. **Equal Compute Tiers (`FROZEN_TIER_RESOURCE_POLICY`):** Datasets are stratified into `small` (`60s` fit budget, `4` GiB RAM, `1` GiB `/tmp`), `medium` (`180s` fit budget, `8` GiB RAM, `2` GiB `/tmp`), and `large` (`300s` fit budget, `8` GiB RAM, `2` GiB `/tmp`) tiers, all with `4` vCPU, `4` BLAS/OpenMP threads, `--memory-swap == --memory` (swap disabled), `--pids-limit=256`, `+60s` hard kill grace, and identical seed schedules across entrants.
+3. **Disjoint Experimental Stages:**
+   - **Stage A (Screening, 640 runs):** `32` datasets × `2` seeds (`[101, 202]`). Exploratory diagnostics only; **cannot** declare a champion or tune on Stage B test labels.
+   - **Stage B (Confirmatory, 600 runs):** `30` strictly disjoint datasets × `2` seeds (`[303, 404]`). Official ranking inference basis.
+   - **Stage C (Robustness, 80 runs):** `8` pre-registered perturbation conditions reported separately.
+   - **Stage D (Independent Worker Replay, 30 runs):** `3` preselected cases per entrant executed on clean independent worker hosts.
+4. **Holdout & Evaluation Boundary Contract:** Entrants fit strictly on `(X_train, y_train)` (and optional `X_val, y_val`). `y_test` is **strictly evaluator-only**: it is never staged in `/input`, aborted by `gc2_container_worker.py` if present, and never passed to any adapter. Under single-container AMLB-style worker isolation, unlabeled `X_test` is mounted read-only in `/input` strictly for post-fit prediction (all Tier-1/2 adapters are audited not to inspect `X_test` until `.fit()` completes; a two-container fit/predict split is required before admitting Tier-3 untrusted code). Any leakage audit failure yields `GC2Verdict.INVALIDATED`.
+5. **No Silent Metric Substitution:** If a task pre-registers `roc_auc`, `pr_auc`, or `neg_log_loss` and an entrant omits valid class probabilities, the run is recorded under two-part failure accounting (`MISSING_PROBABILITIES`, `score=None`, lowering completion reliability) rather than substituting `balanced_accuracy`.
+6. **Contingency Reserve (`17` runs):** Triggered solely by infrastructure faults (`WORKER_OOM_HOST`, `INFRA_CORRUPTION`, `ARTIFACT_TRANSFER_FAILURE`, `HARDWARE_INTERRUPT`)—never for `MODEL_FAILURE`, `TIMEOUT`, or selective reruns.
+7. **Verdict Taxonomy:** `VERIFIED_WINNER`, `VERIFIED_TIE`, `INCONCLUSIVE`, `INCOMPLETE`, `NOT_ELIGIBLE`, `INVALIDATED`.

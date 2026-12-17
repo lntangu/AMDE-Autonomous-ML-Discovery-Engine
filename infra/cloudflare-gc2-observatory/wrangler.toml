@@ -1,0 +1,6 @@
+name = "amde-gc2-observatory"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "../../web/observatory"

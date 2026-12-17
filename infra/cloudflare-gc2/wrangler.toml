@@ -1,0 +1,14 @@
+name = "amde-gc2-control-plane"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+GC2_PROTOCOL_VERSION = "2.0.0"
+ALLOWED_ORIGINS = "https://amde-gc2-observatory.lnta17092012.workers.dev,https://amde-gc2-observatory.pages.dev,https://amde-autonomous-ml-discovery-engine.pages.dev,http://127.0.0.1:8052"
+
+[[d1_databases]]
+binding = "GC2_DB"
+database_name = "amde-gc2-db"
+database_id = "86aa864c-8e9f-415f-8a43-f9fe5c64ee50"
+migrations_dir = "migrations"

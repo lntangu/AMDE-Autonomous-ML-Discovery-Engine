@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amde-autonomous-ml-discovery-engine.pages.dev/schemas/gc2/observatory_event_schema.json",
+  "title": "AMDE Global Championship II Observatory Event Schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "seq",
+    "timestamp_utc",
+    "campaign_id",
+    "run_id",
+    "attempt_number",
+    "officiality",
+    "stage",
+    "entrant_id",
+    "dataset_id",
+    "task_type",
+    "seed",
+    "worker_id",
+    "event_type",
+    "state",
+    "execution_stage_label",
+    "progress_measurable",
+    "progress_pct",
+    "telemetry",
+    "prev_event_hash",
+    "event_hash"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 4, "maxLength": 128 },
+    "seq": { "type": "integer", "minimum": 1 },
+    "timestamp_utc": { "type": "string", "minLength": 10 },
+    "campaign_id": { "type": "string", "minLength": 3, "maxLength": 128 },
+    "run_id": { "type": "string", "minLength": 3, "maxLength": 128 },
+    "attempt_number": { "type": "integer", "minimum": 1 },
+    "officiality": { "type": "string", "enum": ["OFFICIAL_SANDBOXED", "DEMO_NON_OFFICIAL"] },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "stage_a_screening",
+        "stage_b_confirmatory",
+        "stage_c_robustness",
+        "stage_d_independent_replay"
+      ]
+    },
+    "entrant_id": { "type": "string", "minLength": 2, "maxLength": 64 },
+    "dataset_id": { "type": "string", "minLength": 2, "maxLength": 128 },
+    "task_type": { "type": "string", "enum": ["binary", "multiclass", "regression", "algorithm_discovery"] },
+    "seed": { "type": "integer", "minimum": 0 },
+    "worker_id": { "type": "string", "minLength": 2, "maxLength": 128 },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "RUN_QUEUED",
+        "CONTAINER_INIT",
+        "FIT_STARTED",
+        "EVALUATION_STARTED",
+        "RUN_COMPLETED",
+        "RUN_FAILED",
+        "RUN_CANCELLED",
+        "HEARTBEAT"
+      ]
+    },
+    "state": {
+      "type": "string",
+      "enum": ["QUEUED", "INITIALIZING", "RUNNING", "EVALUATING", "COMPLETED", "FAILED", "CANCELLED"]
+    },
+    "execution_stage_label": { "type": "string", "minLength": 2 },
+    "progress_measurable": { "type": "boolean" },
+    "progress_pct": { "type": ["number", "null"], "minimum": 0.0, "maximum": 100.0 },
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu_pct", "ram_mb", "gpu_pct", "vram_mb", "elapsed_s", "budget_s"],
+      "properties": {
+        "cpu_pct": { "type": "number", "minimum": 0.0 },
+        "ram_mb": { "type": "number", "minimum": 0.0 },
+        "gpu_pct": { "type": "number", "minimum": 0.0 },
+        "vram_mb": { "type": "number", "minimum": 0.0 },
+        "elapsed_s": { "type": "number", "minimum": 0.0 },
+        "budget_s": { "type": "number", "minimum": 0.0 }
+      }
+    },
+    "error_class": { "type": ["string", "null"] },
+    "error_summary": { "type": ["string", "null"] },
+    "prev_event_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "event_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  },
+  "if": { "properties": { "progress_measurable": { "const": false } } },
+  "then": { "properties": { "progress_pct": { "type": "null" } } }
+}
