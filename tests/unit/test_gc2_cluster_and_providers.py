@@ -340,3 +340,12 @@ class GC2ClusterAndProvidersTests(unittest.TestCase):
             data = st.json()
             self.assertEqual(data["task_counts"]["COMPLETED"], 1)
             self.assertEqual(len(data["workers"]), 1)
+
+    def test_staged_payload_includes_native_runtime(self) -> None:
+        from amde.arena.gc2.runner import stage_minimal_runtime_payload
+
+        repo_root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as td:
+            pdir = Path(td) / "payload"
+            stage_minimal_runtime_payload(repo_root, pdir, include_qualify_harness=True)
+            self.assertTrue((pdir / "src" / "amde" / "_native_runtime.py").is_file())

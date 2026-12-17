@@ -276,7 +276,7 @@ def _resolve_metric_failure_class(metrics: Mapping[str, Any] | None) -> str:
     return FailureClass.INVALID_ARTIFACT.value
 
 
-_ALLOWED_AMDE_ROOT_FILES: tuple[str, ...] = ("__init__.py", "errors.py", "util.py")
+_ALLOWED_AMDE_ROOT_FILES: tuple[str, ...] = ("__init__.py", "_native_runtime.py", "errors.py", "util.py")
 _ALLOWED_ARENA_ROOT_FILES: tuple[str, ...] = ("__init__.py", "config.py", "manifests.py", "protocol.py", "registry.py")
 _ALLOWED_AMDE_SUBTREES: tuple[str, ...] = ("core", "ledger", "research", "v6")
 _ALLOWED_ARENA_SUBTREES: tuple[str, ...] = ("adapters", "artifacts", "runners", "scoring", "statistics")
