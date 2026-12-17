@@ -258,12 +258,14 @@ finally:
 
 procs = []
 pids_limit_enforced = False
+pid_error = None
 try:
     for _ in range(320):
-        p = subprocess.Popen(["python", "-c", "import time; time.sleep(2)"])
+        p = subprocess.Popen(["/bin/sleep", "2"])
         procs.append(p)
-except (BlockingIOError, PermissionError, OSError):
-    pids_limit_enforced = len(procs) < 300
+except (BlockingIOError, PermissionError, OSError) as exc:
+    pids_limit_enforced = 1 <= len(procs) < 300
+    pid_error = f"{type(exc).__name__}:{exc}"
 finally:
     for p in procs:
         try:
@@ -285,6 +287,7 @@ Path("/output/resource_probe.json").write_text(
         "tmpfs_noexec_enforced": noexec_enforced,
         "pids_limit_enforced": pids_limit_enforced,
         "pids_spawned_before_limit": len(procs),
+        "pid_error": pid_error,
     }),
     encoding="utf-8",
 )
@@ -527,6 +530,8 @@ def _qualify_Built_Image(
         all_ok = iso_passed and res_passed and worker_ok and smoke_ok and origins_ok
         logs_tail: dict[str, Any] = {
             "isolation_stderr": (iso_proc.stderr or "")[-400:],
+            "resource_probe_rc": res_proc.returncode,
+            "resource_stdout": (res_proc.stdout or "")[-300:],
             "resource_stderr": (res_proc.stderr or "")[-400:],
             "memory_probe_rc": mem_probe.returncode,
             "worker_stderr": (worker_proc.stderr or "")[-400:],

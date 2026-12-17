@@ -261,7 +261,7 @@ class KaggleBatchWorkerAdapter:
         target_dir.mkdir(parents=True, exist_ok=True)
         meta = {
             "id": f"{username}/{slug}",
-            "title": f"AMDE GC2 Non-Official Pilot {slug}",
+            "title": slug,
             "code_file": "gc2_kaggle_batch.py",
             "language": "python",
             "kernel_type": "script",
@@ -272,6 +272,7 @@ class KaggleBatchWorkerAdapter:
             "dataset_sources": [],
             "competition_sources": [],
             "kernel_sources": [],
+            "model_sources": [],
         }
         (target_dir / "kernel-metadata.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 

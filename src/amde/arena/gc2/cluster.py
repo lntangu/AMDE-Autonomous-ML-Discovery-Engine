@@ -1093,25 +1093,46 @@ class FederatedWorkerClient:
             hb_thread = threading.Thread(target=_hb_loop, daemon=True)
             hb_thread.start()
             try:
-                out = executor(task)
-                res_payload = {
-                    "task_id": task["task_id"],
-                    "worker_id": self.worker_id,
-                    "lease_id": task["lease_id"],
-                    "attempt_number": task["attempt_number"],
-                    "idempotency_key": f"idem_{task['task_id']}_a{task['attempt_number']}_{self.worker_id}",
-                    "state": out.get("state", RunLifecycleState.COMPLETED.value),
-                    "bundle_sha256": out["bundle_sha256"],
-                    "score": out.get("score"),
-                    "skill_score": out.get("skill_score"),
-                    "baseline_score": out.get("baseline_score"),
-                    "train_time_s": float(out.get("train_time_s", 0.0)),
-                    "peak_rss_mb": float(out.get("peak_rss_mb", 0.0)),
-                    "cpu_pct": float(out.get("cpu_pct", 0.0)),
-                    "error_class": out.get("error_class"),
-                    "error_summary": out.get("error_summary"),
-                    "evidence_payload": out.get("evidence_payload") or {},
-                }
+                try:
+                    out = executor(task)
+                    res_payload = {
+                        "task_id": task["task_id"],
+                        "worker_id": self.worker_id,
+                        "lease_id": task["lease_id"],
+                        "attempt_number": task["attempt_number"],
+                        "idempotency_key": f"idem_{task['task_id']}_a{task['attempt_number']}_{self.worker_id}",
+                        "state": out.get("state", RunLifecycleState.COMPLETED.value),
+                        "bundle_sha256": out["bundle_sha256"],
+                        "score": out.get("score"),
+                        "skill_score": out.get("skill_score"),
+                        "baseline_score": out.get("baseline_score"),
+                        "train_time_s": float(out.get("train_time_s", 0.0)),
+                        "peak_rss_mb": float(out.get("peak_rss_mb", 0.0)),
+                        "cpu_pct": float(out.get("cpu_pct", 0.0)),
+                        "error_class": out.get("error_class"),
+                        "error_summary": out.get("error_summary"),
+                        "evidence_payload": out.get("evidence_payload") or {},
+                    }
+                except (RuntimeError, ValueError, OSError, LookupError, ArithmeticError, TypeError) as exc:
+                    err_msg = scrub_secrets(f"{type(exc).__name__}: {exc}")
+                    fail_ev = {
+                        "task_id": task["task_id"],
+                        "worker_id": self.worker_id,
+                        "error_class": FailureClass.MODEL_FAILURE.value,
+                        "error_summary": err_msg,
+                    }
+                    res_payload = {
+                        "task_id": task["task_id"],
+                        "worker_id": self.worker_id,
+                        "lease_id": task["lease_id"],
+                        "attempt_number": task["attempt_number"],
+                        "idempotency_key": f"idem_{task['task_id']}_a{task['attempt_number']}_{self.worker_id}_fail",
+                        "state": RunLifecycleState.FAILED.value,
+                        "bundle_sha256": canonical_json_sha256(fail_ev),
+                        "error_class": FailureClass.MODEL_FAILURE.value,
+                        "error_summary": err_msg,
+                        "evidence_payload": fail_ev,
+                    }
                 sub = self.submit_result(res_payload)
                 results.append(sub)
             finally:

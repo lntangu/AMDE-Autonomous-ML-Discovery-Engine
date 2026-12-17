@@ -550,7 +550,9 @@
       return;
     }
     const es = new EventSource(apiUrl(`/api/v2/events/stream?since_seq=${state.lastSeq}`));
+    let reconnectTimer = null;
     es.onopen = () => {
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       state.lastApiSuccessMs = Date.now();
       pill.textContent = "SSE Live";
       pill.className = "pill pill-ok";
@@ -615,8 +617,15 @@
       es.addEventListener(t, handleEvent);
     });
     es.onerror = () => {
-      pill.textContent = "SSE Reconnecting";
-      pill.className = "pill pill-warn";
+      if (!reconnectTimer) {
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          if (Date.now() - state.lastApiSuccessMs > 6000) {
+            pill.textContent = "SSE Reconnecting";
+            pill.className = "pill pill-warn";
+          }
+        }, 4500);
+      }
     };
   }
 

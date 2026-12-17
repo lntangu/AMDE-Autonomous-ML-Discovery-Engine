@@ -125,40 +125,54 @@ function computeAdaptiveConcurrency(vcpu, ramGb) {
 }
 
 async function appendChainEvent(db, ev) {
-  const clean = scrubSecrets({ ...ev });
-  if (!clean.progress_measurable) clean.progress_pct = null;
-  const existing = await db.prepare("SELECT payload_json FROM events WHERE event_id = ?").bind(clean.event_id).first();
+  const cleanBase = scrubSecrets({ ...ev });
+  if (!cleanBase.progress_measurable) cleanBase.progress_pct = null;
+  const existing = await db.prepare("SELECT payload_json FROM events WHERE event_id = ?").bind(cleanBase.event_id).first();
   if (existing) return JSON.parse(existing.payload_json);
 
-  const last = await db.prepare("SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1").first();
-  const nextSeq = last ? Number(last.seq) + 1 : 1;
-  const prevHash = last ? String(last.event_hash) : GENESIS_HASH;
-  clean.seq = nextSeq;
-  clean.prev_event_hash = prevHash;
-  const { event_hash: _ignored, ...withoutHash } = clean;
-  clean.event_hash = await sha256Hex(JSON.stringify(canonicalSort(withoutHash)));
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const again = await db.prepare("SELECT payload_json FROM events WHERE event_id = ?").bind(cleanBase.event_id).first();
+    if (again) return JSON.parse(again.payload_json);
 
-  await db
-    .prepare(
-      `INSERT INTO events (seq, event_id, campaign_id, run_id, officiality, timestamp_utc, entrant_id, dataset_id, state, prev_event_hash, event_hash, payload_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      nextSeq,
-      clean.event_id,
-      clean.campaign_id,
-      clean.run_id,
-      clean.officiality,
-      clean.timestamp_utc,
-      clean.entrant_id,
-      clean.dataset_id,
-      clean.state,
-      prevHash,
-      clean.event_hash,
-      JSON.stringify(clean)
-    )
-    .run();
-  return clean;
+    const last = await db.prepare("SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1").first();
+    const nextSeq = last ? Number(last.seq) + 1 : 1;
+    const prevHash = last ? String(last.event_hash) : GENESIS_HASH;
+    const clean = { ...cleanBase, seq: nextSeq, prev_event_hash: prevHash };
+    const { event_hash: _ignored, ...withoutHash } = clean;
+    clean.event_hash = await sha256Hex(JSON.stringify(canonicalSort(withoutHash)));
+
+    try {
+      await db
+        .prepare(
+          `INSERT INTO events (seq, event_id, campaign_id, run_id, officiality, timestamp_utc, entrant_id, dataset_id, state, prev_event_hash, event_hash, payload_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          nextSeq,
+          clean.event_id,
+          clean.campaign_id,
+          clean.run_id,
+          clean.officiality,
+          clean.timestamp_utc,
+          clean.entrant_id,
+          clean.dataset_id,
+          clean.state,
+          prevHash,
+          clean.event_hash,
+          JSON.stringify(clean)
+        )
+        .run();
+      return clean;
+    } catch (err) {
+      const msg = String(err && err.message ? err.message : err);
+      if (/UNIQUE constraint|SQLITE_CONSTRAINT/i.test(msg) && attempt < 5) {
+        await new Promise((res) => setTimeout(res, 15 + Math.floor(Math.random() * 35) * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error("Failed to append chain event after retry budget.");
 }
 
 async function verifyEventChain(db) {
@@ -394,13 +408,13 @@ export default {
         if (!worker || worker.auth_state !== "AUTHENTICATED") {
           return jsonResponse({ error: "Worker not registered or not authenticated." }, 403, request, env);
         }
-        const active = await db.prepare("SELECT COUNT(*) AS c FROM cluster_tasks WHERE worker_id = ? AND state IN ('LEASED','RUNNING')").bind(wid).first();
-        if (Number(active?.c || 0) >= Number(worker.max_concurrency)) {
-          return jsonResponse({ task: null, reason: "CONCURRENCY_CAP" }, 200, request, env);
-        }
         const canOfficial = worker.runtime_qualification === "QUALIFIED_GVISOR_SANDBOXED" && worker.official_auth === "OFFICIAL_AUTHORIZED";
         if (body.officiality === "OFFICIAL_SANDBOXED" && !canOfficial) {
           return jsonResponse({ error: "Worker not authorized for OFFICIAL_SANDBOXED." }, 403, request, env);
+        }
+        const active = await db.prepare("SELECT COUNT(*) AS c FROM cluster_tasks WHERE worker_id = ? AND state IN ('LEASED','RUNNING')").bind(wid).first();
+        if (Number(active?.c || 0) >= Number(worker.max_concurrency)) {
+          return jsonResponse({ task: null, reason: "CONCURRENCY_CAP" }, 200, request, env);
         }
 
         const clauses = ["state = 'QUEUED'"];
