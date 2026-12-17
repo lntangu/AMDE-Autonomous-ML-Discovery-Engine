@@ -31,6 +31,7 @@ TESTS: tuple[str, ...] = (
     "tests.integration.test_external_benchmarks.ExternalBenchmarkIntegrationTests.test_external_csv_cli_writes_hashes_and_fails_closed_on_demo_scope",
     "tests.integration.test_research_lab.ResearchLabIntegrationTests.test_research_lab_register_evaluate_ablation_and_archive_commands",
     "tests.integration.test_arena_championships.ArenaChampionshipIntegrationTests.test_end_to_end_automl_discovery_novelty_and_leaderboard",
+    "tests.integration.test_gc2_worker_r2_referee_e2e.GC2WorkerPythonR2EndToEndTests.test_official_worker_r2_upload_oidc_session_referee_scoring_and_d1_evidence_e2e",
 )
 
 # Print bounded progress so slow native Windows cases do not look silently hung.
