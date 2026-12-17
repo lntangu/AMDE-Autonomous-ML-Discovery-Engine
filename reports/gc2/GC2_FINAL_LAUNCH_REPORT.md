@@ -39,4 +39,14 @@
 | **Live Federated `runsc` End-to-End Execution (`G5`)** | Integration / Ops | **BLOCKED LOCALLY / PENDING GHA:** Local WSL2 lacks unprivileged Docker socket access; the remediated `cluster-worker --submit-artifacts-only` -> `referee-evaluate` workflow under `gVisor runsc` on `ubuntu-24.04` must be verified end-to-end once integrated and PR `#27` enables default-branch `workflow_dispatch`. |
 | **Independent External Review (`G13`)** | External Reviewer | **`NOT_VERIFIED`:** Must remain `NOT_VERIFIED` until a genuine independent external reviewer audits the frozen integrated candidate SHA against `docs/championship/global-v2/EXTERNAL_REVIEW_PACKET.md`. |
 
-**Launch Decision: `NO-GO`** — Official GC2 must remain closed (`0` `OFFICIAL_SANDBOXED` executions dispatched) until Codex completes `T02`/`T05`/`T09`, cross-review & integration (`T10`–`T11`) pass on the integrated SHA, live `runsc` artifact->referee execution is verified, and Gate `G13` receives independent external sign-off.
+---
+
+## 4. Phase 7 Separate Readiness Decisions
+
+| Readiness Dimension | Decision | Justification |
+|---|---|---|
+| **Technical Remediation Readiness** | `PARTIAL (Python COMPLETE / CF & GHA PENDING_CODEX)` | All Agent A Python/stat/dataset/container-runner/referee fixes (`L-01`–`L-09`, `L-11`–`L-14`) are implemented and verified. Codex Cloudflare Worker/D1/GHA/UI fixes remain either untested WIP or open (`L-01`–`L-06`, `L-09`, `L-10`, `L-13`). |
+| **End-to-End Verification Readiness** | `PARTIAL (Local Demo Pilot PASS / Live GHA runsc NOT_YET_RUN)` | Full non-official `cluster-seed` -> `cluster-worker --submit-artifacts-only` -> `referee-evaluate` -> `verify-chain` -> `cluster-status` passed on real staged OpenML tasks (`oml_diabetes` `0.808148`, `oml_kr_vs_kp` `0.999883`). Live `runsc` federated execution on `ubuntu-24.04` awaits integration & PR merge. |
+| **Evidence Package Completeness** | `READY FOR CROSS-AGENT REVIEW (Pending Final Integrated SHA)` | All 8 Phase 6 documents (`GC2_REMEDIATION_LEDGER.md`, `GC2_ARCHITECTURE.md`, `GC2_SECURITY_EVIDENCE.md`, `GC2_STATISTICAL_VALIDATION.md`, `GC2_EXECUTION_EVIDENCE.md`, `GC2_REPRODUCTION_GUIDE.md`, `GC2_RELEASE_MANIFEST.json`, `INDEPENDENT_REVIEW_REPORT.md` template) are present under `docs/championship/global-v2/`. |
+| **G13 Compliance Readiness** | **`NOT_VERIFIED`** | Internal engineering checks never satisfy `G13`. Awaiting genuine independent external reviewer audit and sign-off on the final frozen integrated SHA. |
+| **Official Launch Readiness** | **`NO-GO`** | Official GC2 stays closed (`0` `OFFICIAL_SANDBOXED` executions) until Codex finishes & passes Miniflare/GHA integration tests, live `runsc` artifact->referee execution passes on the integrated SHA, and Gate `G13` receives independent sign-off. |

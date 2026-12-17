@@ -354,7 +354,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             # Never elevate a DEMO_NON_OFFICIAL worker to OFFICIAL_AUTHORIZED.
             effective_auth = OfficialExecutionAuth.NON_OFFICIAL_ONLY
 
-        token = os.environ.get("GC2_OFFICIAL_CONTROL_TOKEN") if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value else None
+        token = os.environ.get("GC2_WORKER_TOKEN")
+        if not token and officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+            token = os.environ.get("GC2_OFFICIAL_CONTROL_TOKEN")
         token = token or os.environ.get("GC2_CONTROL_TOKEN")
         reg = ClusterTaskRegistry(args.db) if (args.db is not None and not args.control_plane_url) else None
         client = FederatedWorkerClient(

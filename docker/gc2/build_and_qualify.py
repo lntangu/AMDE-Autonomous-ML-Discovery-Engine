@@ -603,6 +603,19 @@ def qualify_container_fleet(
     if entrant_filter and not specs:
         raise ValueError(f"Unknown entrant_id {entrant_filter!r}")
 
+    runtime_hash = hashlib.sha256()
+    for rel_src in (
+        "scripts/gc2_container_worker.py",
+        "src/amde/arena/gc2/adapters.py",
+        "src/amde/arena/gc2/protocol.py",
+        "src/amde/arena/gc2/registry.py",
+    ):
+        src_p = repo_root / rel_src
+        if src_p.is_file():
+            runtime_hash.update(rel_src.encode("utf-8"))
+            runtime_hash.update(src_p.read_bytes())
+    worker_code_sha = runtime_hash.hexdigest()
+
     for spec in specs:
         df_path = docker_dir / spec["dockerfile"]
         df_sha = _sha256_file(df_path)
@@ -614,6 +627,7 @@ def qualify_container_fleet(
         if (
             prev is not None
             and prev.get("dockerfile_sha256") == df_sha
+            and prev.get("worker_code_sha256") == worker_code_sha
             and bool(prev.get("container_smoke_passed"))
             and bool(prev.get("image_digest"))
             and (not require_gvisor or prev.get("runtime_used") == "runsc")
@@ -626,6 +640,7 @@ def qualify_container_fleet(
             "track": spec["track"],
             "dockerfile": f"docker/gc2/{spec['dockerfile']}",
             "dockerfile_sha256": df_sha,
+            "worker_code_sha256": worker_code_sha,
             "python_base": spec["python"],
             "verified_pins": spec["pins"],
             "requires_jvm": spec["requires_jvm"],

@@ -557,7 +557,9 @@ def create_observatory_app(
                 return _strict_json_response({"error": str(exc)}, status_code=409)
             except WorkerAuthorizationError as exc:
                 return _strict_json_response({"error": str(exc)}, status_code=403)
-            except (KeyError, TypeError, ValueError) as exc:
+            except KeyError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=404)
+            except (TypeError, ValueError) as exc:
                 return _strict_json_response({"error": str(exc)}, status_code=400)
             return _strict_json_response(res)
 
@@ -574,7 +576,9 @@ def create_observatory_app(
                 return _strict_json_response({"error": str(exc)}, status_code=409)
             except WorkerAuthorizationError as exc:
                 return _strict_json_response({"error": str(exc)}, status_code=403)
-            except (KeyError, TypeError, ValueError) as exc:
+            except KeyError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=404)
+            except (TypeError, ValueError) as exc:
                 return _strict_json_response({"error": str(exc)}, status_code=400)
             return _strict_json_response(res)
 

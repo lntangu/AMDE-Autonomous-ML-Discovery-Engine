@@ -145,3 +145,27 @@ While the overall architecture, V1/V2/V2.1/V7.1 non-overwrite preservation, SAP 
 - **Medium (1, non-blocking for `G10`; `0/62` impact on staged OpenML datasets & `0` impact on container worker staging):** `datasets.py:56-66,141-147` integer-backed `pd.Categorical` containing `NaN` loses non-null values on `load_dataframe_preserving_dtypes` (all 62 OpenML staged datasets use string nominal categories and `runner.py`/`gc2_container_worker.py` use `category_value_type`, both confirmed clean).
 - **Low (2):** `datasets.py:155-159` nullable `Int64` degrades to `float64` in `csv_gz` fallback; direct calls to `evaluate_gc2_predictions` with `NaN` in `y_pred` raise `ValueError` (safely caught by `GC2CampaignRunner.execute_attempt` -> `FAILED`/`INVALID_ARTIFACT`).
 - **Informational (3):** `17_IMPLEMENTATION_ROADMAP.md` `Pass-1..Pass-4` label; local `refs/heads/release-amde-automl` vs `origin/release-amde-automl`; `api.py` CSV export omitting dedicated `composite_score` column on `overall_complete_automl`.
+
+---
+
+## Independent External Review — Post-`3e327554` Remediation Gate (`G13`)
+
+**Status:** **`NOT_VERIFIED`** *(This section is a template for a genuine independent external reviewer evaluating the post-remediation integrated candidate SHA. Internal agent checks do NOT satisfy `G13`.)*
+
+### Review Packet Index (`docs/championship/global-v2/`)
+1. [GC2_REMEDIATION_LEDGER.md](GC2_REMEDIATION_LEDGER.md) — Deduplicated ACC2 (`RT-01`–`RT-14`), Codex (`F-01`–`F-13`), and Antigravity (`GC2-F01`–`GC2-F16`) finding ledger
+2. [GC2_ARCHITECTURE.md](GC2_ARCHITECTURE.md) — Worker -> Artifact -> Trusted Referee -> D1 architecture & invariants
+3. [GC2_SECURITY_EVIDENCE.md](GC2_SECURITY_EVIDENCE.md) — Python security verification & open CF/GHA boundaries
+4. [GC2_STATISTICAL_VALIDATION.md](GC2_STATISTICAL_VALIDATION.md) — Option A 62-task finite suite & 30-dataset Stage B denominator proofs
+5. [GC2_EXECUTION_EVIDENCE.md](GC2_EXECUTION_EVIDENCE.md) — Non-official end-to-end staged OpenML execution evidence
+6. [GC2_REPRODUCTION_GUIDE.md](GC2_REPRODUCTION_GUIDE.md) — Independent reproduction commands
+7. [GC2_RELEASE_MANIFEST.json](GC2_RELEASE_MANIFEST.json) — Artifact digests, readiness matrix, and exact-SHA command outcomes
+8. [EXTERNAL_REVIEW_PACKET.md](EXTERNAL_REVIEW_PACKET.md) — Formal external reviewer sign-off checklist
+
+### External Reviewer Sign-Off
+- **Reviewer / Affiliation:** `________________________________________`
+- **Integrated Candidate SHA Audited:** `_______________________________`
+- **Baseline `v7.1.1` Untouched (`7b033ec7`) Verified:** `[ ] YES` `[ ] NO`
+- **Verdict:** `[ ] APPROVED`  `[ ] CHANGES REQUESTED`  `[ ] REJECTED`
+- **Blocking Conditions / Notes:** `___________________________________`
+- **Date / Signature:** `_______________________________________________`

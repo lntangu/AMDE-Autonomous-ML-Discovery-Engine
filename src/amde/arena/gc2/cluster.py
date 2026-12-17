@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import sqlite3
 import threading
 import uuid
@@ -168,6 +169,7 @@ class ClusterTaskRegistry:
                     attempt_number INTEGER NOT NULL DEFAULT 1,
                     is_contingency_retry INTEGER NOT NULL DEFAULT 0,
                     retry_reason TEXT,
+                    approved_image_digest TEXT,
                     worker_id TEXT,
                     lease_id TEXT,
                     lease_expires_utc TEXT,
@@ -209,6 +211,9 @@ class ClusterTaskRegistry:
                 );
                 """
             )
+            cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(cluster_tasks)").fetchall()}
+            if "approved_image_digest" not in cols:
+                conn.execute("ALTER TABLE cluster_tasks ADD COLUMN approved_image_digest TEXT")
 
     def register_worker(
         self,
@@ -236,6 +241,20 @@ class ClusterTaskRegistry:
         now = _utc_iso()
         clean_meta = scrub_secrets(dict(metadata or {}))
         with self.store._connect(immediate=True) as conn:
+            existing_w = conn.execute(
+                "SELECT provider, auth_state, runtime_qualification, official_auth FROM cluster_workers WHERE worker_id = ?",
+                (worker_id,),
+            ).fetchone()
+            if existing_w is not None and (
+                str(existing_w["provider"]) != provider
+                or str(existing_w["auth_state"]) != auth_val
+                or str(existing_w["runtime_qualification"]) != qual_val
+                or str(existing_w["official_auth"]) != off_val
+            ):
+                raise WorkerAuthorizationError(
+                    f"Cannot overwrite existing worker {worker_id!r} with conflicting identity/qualification "
+                    f"(stored={existing_w['provider']}/{existing_w['runtime_qualification']}/{existing_w['official_auth']})."
+                )
             conn.execute(
                 """
                 INSERT INTO cluster_workers (
@@ -294,6 +313,33 @@ class ClusterTaskRegistry:
     ) -> dict[str, Any]:
         off_val = DataOfficiality(officiality).value
         st = CampaignStage(stage)
+        digest_re = re.compile(r"^sha256:[0-9a-f]{64}$")
+        entrant_digests: dict[str, str | None] = {}
+        for ent in entrants:
+            eid = str(ent["entrant_id"])
+            raw_digest = ent.get("approved_image_digest") or ent.get("image_digest")
+            if raw_digest is None and str(ent.get("container_image_spec") or "").startswith("sha256:"):
+                raw_digest = ent.get("container_image_spec")
+            norm_digest = str(raw_digest).strip().lower() if raw_digest is not None else None
+            if off_val == DataOfficiality.OFFICIAL_SANDBOXED.value:
+                if not norm_digest or not digest_re.match(norm_digest):
+                    raise ValueError(
+                        f"OFFICIAL_SANDBOXED enqueue requires canonical sha256:<64 hex> approved_image_digest for entrant {eid!r}."
+                    )
+            elif norm_digest is not None and not digest_re.match(norm_digest):
+                raise ValueError(f"Invalid approved_image_digest format for entrant {eid!r}: {norm_digest!r}")
+            entrant_digests[eid] = norm_digest
+
+        with self.store._connect(immediate=True) as conn:
+            existing_camp = conn.execute(
+                "SELECT officiality FROM campaigns WHERE campaign_id = ?",
+                (campaign_id,),
+            ).fetchone()
+            if existing_camp is not None and str(existing_camp["officiality"]) != off_val:
+                raise ValueError(
+                    f"Campaign {campaign_id!r} already registered as {existing_camp['officiality']}; cannot enqueue {off_val}."
+                )
+
         ctrl = AdaptiveBenchmarkController(campaign_id=campaign_id)
         schedule = ctrl.plan_stage_schedule(stage=st, datasets=datasets, seeds=seeds, entrants=entrants)
         AdaptiveBenchmarkController.verify_fairness_invariants(schedule)
@@ -337,8 +383,9 @@ class ClusterTaskRegistry:
                     INSERT INTO cluster_tasks (
                         task_id, campaign_id, officiality, stage, entrant_id, dataset_id,
                         task_type, category, primary_metric, split_kind, tier, budget_s,
-                        seed, shard_id, order_index, state, attempt_number, created_utc, updated_utc
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', 1, ?, ?)
+                        seed, shard_id, order_index, state, attempt_number, approved_image_digest,
+                        created_utc, updated_utc
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', 1, ?, ?, ?)
                     ON CONFLICT(task_id) DO NOTHING
                     """,
                     (
@@ -357,6 +404,7 @@ class ClusterTaskRegistry:
                         int(job.seed),
                         int(shard_id),
                         int(job.order_index),
+                        entrant_digests.get(job.entrant_id),
                         now,
                         now,
                     ),
@@ -550,18 +598,22 @@ class ClusterTaskRegistry:
                 "seed": int(row["seed"]),
                 "shard_id": int(row["shard_id"]),
                 "attempt_number": attempt_no,
+                "approved_image_digest": row["approved_image_digest"],
             }
 
     def heartbeat_worker(
         self,
         *,
         worker_id: str,
+        active_leases: Sequence[Mapping[str, Any]] = (),
         active_task_ids: Sequence[str] = (),
+        campaign_id: str | None = None,
         lease_extend_s: float = 180.0,
         available_ram_gb: float | None = None,
         recent_oom_rate: float = 0.0,
         state: str = "RUNNING",
     ) -> dict[str, Any]:
+        del campaign_id  # validated by lease ownership per row
         now_dt = _utc_now_dt()
         now = _utc_iso(now_dt)
         expires = _utc_iso(now_dt + timedelta(seconds=max(30.0, float(lease_extend_s))))
@@ -585,16 +637,37 @@ class ClusterTaskRegistry:
             )
             extended = 0
             target_state = "RUNNING" if state == "RUNNING" else "LEASED"
-            for tid in active_task_ids:
-                upd = conn.execute(
-                    """
-                    UPDATE cluster_tasks
-                    SET state = ?, lease_expires_utc = ?, updated_utc = ?
-                    WHERE task_id = ? AND worker_id = ? AND state IN ('LEASED', 'RUNNING')
-                    """,
-                    (target_state, expires, now, tid, worker_id),
-                )
-                extended += int(upd.rowcount or 0)
+            if active_leases:
+                for item in active_leases:
+                    tid = str(item.get("task_id") or "")
+                    lid = str(item.get("lease_id") or "")
+                    att = int(item.get("attempt_number") or 0)
+                    if not tid or not lid or att <= 0:
+                        continue
+                    upd = conn.execute(
+                        """
+                        UPDATE cluster_tasks
+                        SET state = ?, lease_expires_utc = ?, updated_utc = ?
+                        WHERE task_id = ? AND worker_id = ? AND lease_id = ? AND attempt_number = ?
+                          AND state IN ('LEASED', 'RUNNING')
+                          AND (lease_expires_utc IS NULL OR lease_expires_utc >= ?)
+                        """,
+                        (target_state, expires, now, tid, worker_id, lid, att, now),
+                    )
+                    extended += int(upd.rowcount or 0)
+            else:
+                for tid in active_task_ids:
+                    upd = conn.execute(
+                        """
+                        UPDATE cluster_tasks
+                        SET state = ?, lease_expires_utc = ?, updated_utc = ?
+                        WHERE task_id = ? AND worker_id = ?
+                          AND state IN ('LEASED', 'RUNNING')
+                          AND (lease_expires_utc IS NULL OR lease_expires_utc >= ?)
+                        """,
+                        (target_state, expires, now, tid, worker_id, now),
+                    )
+                    extended += int(upd.rowcount or 0)
         return {
             "worker_id": worker_id,
             "last_heartbeat_utc": now,
@@ -751,6 +824,10 @@ class ClusterTaskRegistry:
                     raise WorkerAuthorizationError("Refusing synthetic telemetry on OFFICIAL_SANDBOXED task.")
                 if exec_kind != "REAL_GVISOR_CONTAINER" or str(art.get("docker_runtime") or "") != "runsc":
                     raise WorkerAuthorizationError("OFFICIAL_SANDBOXED prediction artifact requires REAL_GVISOR_CONTAINER + runsc.")
+                if row["approved_image_digest"] and str(art.get("image_digest") or "").lower() != str(row["approved_image_digest"]).lower():
+                    raise WorkerAuthorizationError(
+                        f"Artifact image_digest mismatch: expected={row['approved_image_digest']}, got={art.get('image_digest')!r}"
+                    )
 
             upd = conn.execute(
                 """
@@ -997,6 +1074,10 @@ class ClusterTaskRegistry:
                         )
                     if not str(clean_payload.get("image_digest") or "").startswith("sha256:"):
                         raise WorkerAuthorizationError("OFFICIAL_SANDBOXED completion requires verified sha256 image_digest.")
+                    if row["approved_image_digest"] and str(clean_payload.get("image_digest") or "").lower() != str(row["approved_image_digest"]).lower():
+                        raise WorkerAuthorizationError(
+                            f"Result image_digest mismatch: expected={row['approved_image_digest']}, got={clean_payload.get('image_digest')!r}"
+                        )
                     if len(str(clean_payload.get("prediction_artifact_sha256") or "")) != 64:
                         raise WorkerAuthorizationError("OFFICIAL_SANDBOXED completion requires 64-char prediction_artifact_sha256.")
 
@@ -1248,8 +1329,46 @@ class FederatedWorkerClient:
         self.registry = registry
         self.control_plane_url = control_plane_url.rstrip("/") if control_plane_url else None
         self.control_token = control_token
+        self._active_leases: dict[str, dict[str, Any]] = {}
         if self.registry is None and not self.control_plane_url:
             raise ValueError("Either local registry or remote control_plane_url must be supplied.")
+
+    def exchange_oidc_token(
+        self,
+        *,
+        oidc_token: str,
+        campaign_id: str,
+        officiality: str,
+        approved_image_digest: str | None = None,
+    ) -> dict[str, Any]:
+        """Exchange a GitHub OIDC JWT with Cloudflare /api/v2/control/worker-token for a short-lived scoped credential."""
+        if not self.control_plane_url:
+            raise RuntimeError("exchange_oidc_token requires control_plane_url.")
+        import httpx
+
+        resp = httpx.post(
+            f"{self.control_plane_url}/api/v2/control/worker-token",
+            json={
+                "worker_id": self.worker_id,
+                "campaign_id": campaign_id,
+                "officiality": DataOfficiality(officiality).value,
+                "approved_image_digest": approved_image_digest,
+            },
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {oidc_token}",
+            },
+            timeout=30.0,
+        )
+        if resp.status_code in (401, 403):
+            raise WorkerAuthorizationError(resp.text)
+        resp.raise_for_status()
+        data = resp.json()
+        tok = data.get("worker_token") or data.get("token")
+        if tok:
+            self.control_token = str(tok)
+        return data
 
     def _http_post(self, path: str, body: Mapping[str, Any]) -> dict[str, Any]:
         import httpx
@@ -1290,7 +1409,7 @@ class FederatedWorkerClient:
         lease_ttl_s: float = 480.0,
     ) -> dict[str, Any] | None:
         if self.registry is not None:
-            return self.registry.lease_next_task(
+            task = self.registry.lease_next_task(
                 worker_id=self.worker_id,
                 campaign_id=campaign_id,
                 officiality=officiality,
@@ -1298,32 +1417,82 @@ class FederatedWorkerClient:
                 entrant_filter=entrant_filter,
                 lease_ttl_s=lease_ttl_s,
             )
-        out = self._http_post(
-            "/api/v2/control/tasks/lease",
-            {
-                "worker_id": self.worker_id,
-                "campaign_id": campaign_id,
-                "officiality": officiality,
-                "shard_id": shard_id,
-                "entrant_filter": list(entrant_filter) if entrant_filter else None,
-                "lease_ttl_s": lease_ttl_s,
-            },
-        )
-        return out.get("task")
+        else:
+            out = self._http_post(
+                "/api/v2/control/tasks/lease",
+                {
+                    "worker_id": self.worker_id,
+                    "campaign_id": campaign_id,
+                    "officiality": officiality,
+                    "shard_id": shard_id,
+                    "entrant_filter": list(entrant_filter) if entrant_filter else None,
+                    "lease_ttl_s": lease_ttl_s,
+                },
+            )
+            task = out.get("task")
+        if isinstance(task, Mapping) and task.get("task_id") and task.get("lease_id"):
+            self._active_leases[str(task["task_id"])] = {
+                "task_id": str(task["task_id"]),
+                "lease_id": str(task["lease_id"]),
+                "attempt_number": int(task.get("attempt_number", 1)),
+                "campaign_id": str(task.get("campaign_id") or campaign_id or ""),
+            }
+        return task
 
-    def heartbeat(self, *, active_task_ids: Sequence[str] = (), lease_extend_s: float = 180.0) -> dict[str, Any]:
+    def heartbeat(
+        self,
+        *,
+        active_leases: Sequence[Mapping[str, Any]] = (),
+        active_task_ids: Sequence[str] = (),
+        campaign_id: str | None = None,
+        lease_extend_s: float = 180.0,
+    ) -> dict[str, Any]:
+        leases_payload: list[dict[str, Any]] = [
+            {
+                "task_id": str(item["task_id"]),
+                "lease_id": str(item["lease_id"]),
+                "attempt_number": int(item["attempt_number"]),
+            }
+            for item in active_leases
+            if item.get("task_id") and item.get("lease_id")
+        ]
+        if not leases_payload:
+            for tid in active_task_ids:
+                cached = self._active_leases.get(str(tid))
+                if cached is not None:
+                    leases_payload.append(
+                        {
+                            "task_id": cached["task_id"],
+                            "lease_id": cached["lease_id"],
+                            "attempt_number": cached["attempt_number"],
+                        }
+                    )
+        eff_cid = campaign_id
+        if not eff_cid and active_task_ids:
+            for tid in active_task_ids:
+                cached = self._active_leases.get(str(tid))
+                if cached and cached.get("campaign_id"):
+                    eff_cid = str(cached["campaign_id"])
+                    break
         if self.registry is not None:
             return self.registry.heartbeat_worker(
                 worker_id=self.worker_id,
-                active_task_ids=active_task_ids,
+                active_leases=leases_payload,
+                active_task_ids=() if leases_payload else active_task_ids,
+                campaign_id=eff_cid,
                 lease_extend_s=lease_extend_s,
             )
-        return self._http_post(
-            "/api/v2/control/workers/heartbeat",
-            {"worker_id": self.worker_id, "active_task_ids": list(active_task_ids), "lease_extend_s": lease_extend_s},
-        )
+        http_body: dict[str, Any] = {
+            "worker_id": self.worker_id,
+            "active_leases": leases_payload,
+            "lease_extend_s": lease_extend_s,
+        }
+        if eff_cid:
+            http_body["campaign_id"] = eff_cid
+        return self._http_post("/api/v2/control/workers/heartbeat", http_body)
 
     def submit_prediction_artifact(self, *, task_id: str, attempt_number: int, artifact: Mapping[str, Any]) -> dict[str, Any]:
+        self._active_leases.pop(str(task_id), None)
         if self.registry is not None:
             return self.registry.submit_worker_prediction_artifact(
                 task_id=task_id,
@@ -1339,11 +1508,14 @@ class FederatedWorkerClient:
                 "worker_id": self.worker_id,
                 "lease_id": str(artifact["lease_id"]),
                 "attempt_number": int(attempt_number),
+                "prediction_artifact_sha256": str(artifact.get("prediction_artifact_sha256") or ""),
                 "artifact": dict(artifact),
             },
         )
 
     def submit_result(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        if payload.get("task_id"):
+            self._active_leases.pop(str(payload["task_id"]), None)
         if self.registry is not None:
             return self.registry.submit_task_result(**payload)
         return self._http_post("/api/v2/control/tasks/result", payload)
@@ -1365,12 +1537,24 @@ class FederatedWorkerClient:
             if task is None:
                 break
             stop_hb = threading.Event()
+            lease_entry = {
+                "task_id": str(task["task_id"]),
+                "lease_id": str(task["lease_id"]),
+                "attempt_number": int(task.get("attempt_number", 1)),
+            }
+            hb_cid = str(task.get("campaign_id") or campaign_id or "")
 
-            def _hb_loop(_stop: threading.Event = stop_hb, _tid: str = str(task["task_id"])) -> None:
+            def _hb_loop(
+                _stop: threading.Event = stop_hb,
+                _lease: dict[str, Any] = lease_entry,
+                _cid: str = hb_cid,
+            ) -> None:
                 while not _stop.wait(heartbeat_interval_s):
                     try:
-                        self.heartbeat(active_task_ids=[_tid])
-                    except (OSError, RuntimeError, ValueError):
+                        resp = self.heartbeat(active_leases=[_lease], campaign_id=_cid or None)
+                        if int(resp.get("extended_leases", 1)) == 0:
+                            break
+                    except (OSError, RuntimeError, ValueError, WorkerAuthorizationError):
                         break
 
             hb_thread = threading.Thread(target=_hb_loop, daemon=True)

@@ -48,7 +48,12 @@ def _make_datasets(n: int = 3) -> list[dict[str, Any]]:
 
 def _make_entrants(n: int = 2) -> list[dict[str, Any]]:
     return [
-        {"entrant_id": f"entrant_{i}", "name": f"Entrant {i}", "track": "main_complete_automl"}
+        {
+            "entrant_id": f"entrant_{i}",
+            "name": f"Entrant {i}",
+            "track": "main_complete_automl",
+            "approved_image_digest": "sha256:" + f"{i + 1:064x}",
+        }
         for i in range(n)
     ]
 

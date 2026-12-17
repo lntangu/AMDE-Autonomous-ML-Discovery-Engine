@@ -1,0 +1,63 @@
+{
+  "schema_version": "gc2_release_manifest_v1",
+  "protocol_version": "2.0.0",
+  "mission_id": "AMDE-GC2-ULTIMATE-001",
+  "frozen_starting_candidate_sha": "3e3275546c6ddf63eccfd1aaa91424d73a7a7574",
+  "immutable_baseline": {
+    "tag": "v7.1.1",
+    "commit_sha": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46",
+    "pypi_pins": [
+      "amde-automl==7.1.1",
+      "amde-v7-native==7.1.1"
+    ],
+    "preserved_untouched": true
+  },
+  "remediation_branches": {
+    "antigravity_python": "remediation/gc2-antigravity",
+    "antigravity_milestone_sha": "baa1fc3d75d223667e3e549bec759fd245a1b030",
+    "codex_infra": "remediation/gc2-codex",
+    "codex_wip_snapshot": {
+      "path": "GC2_REMEDIATION_COORDINATION/wip/codex_gc2_infra_3e327_20261217_152821.zip",
+      "zip_sha256": "bc8d68295eb416e8b83a779835178bff954c18b731fa7a1a5d2583687fb32be7",
+      "tracked_patch_sha256": "54405d9bfecc4d20e4399c4a9c4324ef08e2963b362a621161a2dceea09231a0",
+      "migration_0002_sha256": "0d98019b985f05eea8f6a8488a0bbd7ebdd7ff4f1c39aa6c044100d16c62a606",
+      "status": "PRESERVED_UNTESTED"
+    }
+  },
+  "benchmark_eligibility": {
+    "dataset_count": 62,
+    "stage_a_count": 32,
+    "stage_b_count": 30,
+    "holdout_status": "PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED",
+    "eligible_main_track_count": 10,
+    "eligible_main_track_ids": [
+      "autogluon_tabular",
+      "flaml_automl",
+      "lightautoml",
+      "mljar_supervised",
+      "h2o_automl_oss",
+      "fedot_automl",
+      "tpot2_automl",
+      "pycaret_core",
+      "bluecast_automl",
+      "amde_v7_1_automl"
+    ],
+    "excluded_entrants": [
+      {
+        "entrant_id": "tabicl_v2",
+        "track": "track_b_tabular_foundation_models",
+        "eligibility_status": "INELIGIBLE",
+        "predictive_qualified": false,
+        "container_smoke_passed": false,
+        "reason": "Offline HuggingFace weights unavailable (unavailable_external_access)"
+      }
+    ]
+  },
+  "readiness_decisions": {
+    "technical_remediation_readiness": "PARTIAL_PYTHON_READY_CLOUDFLARE_AND_GHA_PENDING_CODEX",
+    "end_to_end_verification_readiness": "PARTIAL_LOCAL_DEMO_PILOT_PASSED_LIVE_GVISOR_GHA_NOT_YET_RUN",
+    "evidence_package_completeness": "COMPLETE_FOR_ANTIGRAVITY_PYTHON_MILESTONE_AWAITING_CODEX_INTEGRATION",
+    "g13_compliance_readiness": "NOT_VERIFIED",
+    "official_launch_readiness": "NO-GO"
+  }
+}

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import numpy as np
@@ -28,7 +29,7 @@ from amde.arena.gc2.datasets import (
     FROZEN_STAGE_B_DATASET_IDS,
     serialize_dataframe_preserving_dtypes,
 )
-from amde.arena.gc2.protocol import DataOfficiality, FailureClass, GC2Verdict, RunLifecycleState
+from amde.arena.gc2.protocol import CampaignStage, DataOfficiality, FailureClass, GC2Verdict, RunLifecycleState
 from amde.arena.gc2.providers import GitHubActionsWorkerAdapter
 from amde.arena.gc2.runner import probe_live_gvisor_runtime, referee_score_prediction_artifact
 from amde.arena.gc2.statistics import compute_gc2_leaderboards_and_verdict, evaluate_gc2_predictions
@@ -547,3 +548,179 @@ class GC2RemediationAdversarialTests(unittest.TestCase):
         self.assertIn("officiality=DEMO_NON_OFFICIAL", cmd_str)
         self.assertIn("shard_id=2", cmd_str)
         self.assertIn("max_tasks=6", cmd_str)
+
+    def test_worker_takeover_fenced_heartbeat_image_digest_and_officiality_conflict(self) -> None:
+        from amde.arena.gc2.cluster import FederatedWorkerClient
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "contracts.sqlite"
+            reg = ClusterTaskRegistry(db)
+            reg.register_worker(
+                worker_id="w_locked",
+                provider="local_docker",
+                auth_state=ProviderAuthState.AUTHENTICATED,
+                runtime_qualification=RuntimeQualificationState.RUNC_TIER1_ONLY,
+                official_auth=OfficialExecutionAuth.NON_OFFICIAL_ONLY,
+            )
+            # RT-02: conflicting re-registration of existing worker_id must raise WorkerAuthorizationError
+            with self.assertRaises(WorkerAuthorizationError):
+                reg.register_worker(
+                    worker_id="w_locked",
+                    provider="github_actions",
+                    auth_state=ProviderAuthState.AUTHENTICATED,
+                    runtime_qualification=RuntimeQualificationState.QUALIFIED_GVISOR_SANDBOXED,
+                    official_auth=OfficialExecutionAuth.OFFICIAL_AUTHORIZED,
+                )
+
+            # 003: OFFICIAL_SANDBOXED enqueue without canonical sha256 approved_image_digest must fail closed
+            with self.assertRaises(ValueError):
+                reg.enqueue_stage_tasks(
+                    campaign_id="cmp_no_digest",
+                    officiality=DataOfficiality.OFFICIAL_SANDBOXED.value,
+                    stage="stage_a_screening",
+                    datasets=[{"dataset_id": "oml_kr_vs_kp", "task_type": "binary", "tier": "small"}],
+                    seeds=[101],
+                    entrants=[{"entrant_id": "flaml_automl"}],
+                )
+
+            # RT-13: mixing OFFICIAL_SANDBOXED into an existing DEMO_NON_OFFICIAL campaign must fail
+            good_digest = "sha256:" + "d" * 64
+            reg.enqueue_stage_tasks(
+                campaign_id="cmp_demo_only",
+                officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
+                stage="stage_a_screening",
+                datasets=[{"dataset_id": "oml_kr_vs_kp", "task_type": "binary", "tier": "small"}],
+                seeds=[101],
+                entrants=[{"entrant_id": "amde_v7_1_automl", "approved_image_digest": good_digest}],
+            )
+            with self.assertRaises(ValueError):
+                reg.enqueue_stage_tasks(
+                    campaign_id="cmp_demo_only",
+                    officiality=DataOfficiality.OFFICIAL_SANDBOXED.value,
+                    stage="stage_a_screening",
+                    datasets=[{"dataset_id": "oml_diabetes", "task_type": "binary", "tier": "small"}],
+                    seeds=[101],
+                    entrants=[{"entrant_id": "amde_v7_1_automl", "approved_image_digest": good_digest}],
+                )
+
+            # 004: Fenced active_leases heartbeat refuses stale attempt/lease_id and never revives expired lease
+            leased = reg.lease_next_task(worker_id="w_locked", campaign_id="cmp_demo_only", officiality="DEMO_NON_OFFICIAL")
+            assert leased is not None
+            self.assertEqual(leased["approved_image_digest"], good_digest)
+
+            wrong_hb = reg.heartbeat_worker(
+                worker_id="w_locked",
+                active_leases=[
+                    {
+                        "task_id": leased["task_id"],
+                        "lease_id": "wrong_lease_id",
+                        "attempt_number": int(leased["attempt_number"]),
+                    }
+                ],
+            )
+            self.assertEqual(wrong_hb["extended_leases"], 0)
+
+            right_hb = reg.heartbeat_worker(
+                worker_id="w_locked",
+                active_leases=[
+                    {
+                        "task_id": leased["task_id"],
+                        "lease_id": leased["lease_id"],
+                        "attempt_number": int(leased["attempt_number"]),
+                    }
+                ],
+            )
+            self.assertEqual(right_hb["extended_leases"], 1)
+
+            past = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat()
+            with reg.store._connect(immediate=True) as conn:
+                conn.execute("UPDATE cluster_tasks SET lease_expires_utc = ? WHERE task_id = ?", (past, leased["task_id"]))
+            expired_hb = reg.heartbeat_worker(
+                worker_id="w_locked",
+                active_leases=[
+                    {
+                        "task_id": leased["task_id"],
+                        "lease_id": leased["lease_id"],
+                        "attempt_number": int(leased["attempt_number"]),
+                    }
+                ],
+            )
+            self.assertEqual(expired_hb["extended_leases"], 0)
+
+            # Remote HTTP FederatedWorkerClient sends active_leases ONLY (never active_task_ids)
+            sent_payloads: list[tuple[str, dict[str, Any]]] = []
+            client = FederatedWorkerClient(
+                worker_id="w_http",
+                provider="github_actions",
+                auth_state=ProviderAuthState.AUTHENTICATED,
+                runtime_qualification=RuntimeQualificationState.QUALIFIED_GVISOR_SANDBOXED,
+                official_auth=OfficialExecutionAuth.OFFICIAL_AUTHORIZED,
+                control_plane_url="https://example.workers.dev",
+                control_token="tok_init",
+            )
+
+            def _capture_http(path: str, body: dict[str, Any]) -> dict[str, Any]:
+                sent_payloads.append((path, dict(body)))
+                return {"extended_leases": 1}
+
+            with mock.patch.object(client, "_http_post", side_effect=_capture_http):
+                client._active_leases["t_remote"] = {
+                    "task_id": "t_remote",
+                    "lease_id": "lease_r1",
+                    "attempt_number": 1,
+                    "campaign_id": "cmp_remote",
+                }
+                client.heartbeat(active_task_ids=["t_remote"])
+            self.assertEqual(sent_payloads[0][0], "/api/v2/control/workers/heartbeat")
+            self.assertNotIn("active_task_ids", sent_payloads[0][1])
+            self.assertEqual(sent_payloads[0][1]["campaign_id"], "cmp_remote")
+            self.assertEqual(
+                sent_payloads[0][1]["active_leases"],
+                [{"task_id": "t_remote", "lease_id": "lease_r1", "attempt_number": 1}],
+            )
+
+    def test_runtime_leakage_audit_flags_split_overlap_and_rulebook_covers_contamination(self) -> None:
+        from amde.arena.gc2.runner import GC2CampaignRunner
+        from amde.arena.gc2.store import ObservatoryStore
+
+        X, y = make_classification(n_samples=60, n_features=6, n_informative=4, random_state=99)
+        X_tr, y_tr = X[:40], y[:40]
+        X_va, y_va = X[40:50], y[40:50]
+        X_te, y_te = X[50:].copy(), y[50:].copy()
+        # Inject exact train row+label leak into test split (RT-08)
+        X_te[0] = X_tr[0]
+        y_te[0] = y_tr[0]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ObservatoryStore(Path(tmp) / "leak.sqlite")
+            runner = GC2CampaignRunner(
+                repo_root=ROOT,
+                store=store,
+                evidence_root=Path(tmp) / "ev_leak",
+                campaign_id="cmp_leak_check",
+                officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
+            )
+            runner.register_campaign()
+            res = runner.execute_attempt(
+                stage=CampaignStage.SCREENING,
+                entrant_id="amde_v7_1_automl",
+                dataset_id="oml_kr_vs_kp",
+                task_type="binary",
+                seed=101,
+                X_train=X_tr,
+                y_train=y_tr,
+                X_val=X_va,
+                y_val=y_va,
+                X_test=X_te,
+                y_test=y_te,
+                primary_metric="roc_auc",
+                time_budget_s=5.0,
+            )
+            self.assertEqual(res["state"], RunLifecycleState.FAILED.value)
+            self.assertEqual(res["failure_class"], FailureClass.LEAKAGE_VIOLATION.value)
+            self.assertFalse(res["leakage_audit_passed"])
+
+        # RT-11: Rulebook must document public OpenML contamination & pretraining policy
+        rulebook = (GC2_DOCS / "04_MASTER_RULEBOOK.md").read_text(encoding="utf-8")
+        self.assertIn("Public OpenML Contamination", rulebook)
+        self.assertIn("DISQUALIFIED", rulebook)

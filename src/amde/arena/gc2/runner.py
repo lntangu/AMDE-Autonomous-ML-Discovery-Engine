@@ -579,6 +579,28 @@ def referee_score_prediction_artifact(
         raise ValueError(
             f"Prediction artifact SHA-256 mismatch: declared={expected_art_sha!r}, computed={computed_art_sha!r}"
         )
+    if artifact.get("y_test") is not None or not bool(artifact.get("y_test_absent_verified", False)):
+        err_msg = "Runtime leakage audit failed: y_test missing-from-worker invariant violated."
+        return {
+            "state": RunLifecycleState.FAILED.value,
+            "score": None,
+            "skill_score": None,
+            "baseline_score": None,
+            "train_time_s": float(artifact.get("host_wall_time_s") or 0.0),
+            "peak_rss_mb": float(artifact.get("peak_rss_mb") or 0.0),
+            "cpu_pct": float(artifact.get("cpu_pct") or 0.0),
+            "error_class": FailureClass.LEAKAGE_VIOLATION.value,
+            "error_summary": err_msg,
+            "leakage_audit_passed": False,
+            "execution_kind": exec_kind,
+            "referee_evaluated": True,
+            "referee_id": referee_id,
+            "prediction_artifact_sha256": expected_art_sha,
+            "image_digest": artifact.get("image_digest"),
+            "docker_runtime": artifact.get("docker_runtime"),
+            "bundle_sha256": canonical_json_sha256({"error_class": FailureClass.LEAKAGE_VIOLATION.value, "error_summary": err_msg}),
+            "evidence_payload": scrub_secrets({"error_class": FailureClass.LEAKAGE_VIOLATION.value, "error_summary": err_msg, "referee_evaluated": True}),
+        }
 
     host_wall = float(artifact.get("host_wall_time_s") or 0.0)
     reported_wall = float(artifact.get("reported_train_time_s") or 0.0)
@@ -742,7 +764,7 @@ def referee_score_prediction_artifact(
         "cpu_pct": cpu_pct,
         "error_class": None,
         "error_summary": None,
-        "leakage_audit_passed": True,
+        "leakage_audit_passed": bool(artifact.get("y_test_absent_verified", False)),
         "execution_kind": exec_kind,
         "referee_evaluated": True,
         "referee_id": referee_id,
@@ -1217,6 +1239,13 @@ class GC2CampaignRunner:
             self._assert_mode_authorized()
             run_in_container = True
             enforce_gvisor = True
+            if task.get("approved_image_digest"):
+                _, manifest_digest = _resolve_qualified_image_ref(self.repo_root, str(task["entrant_id"]))
+                if str(manifest_digest).lower() != str(task["approved_image_digest"]).lower():
+                    raise RuntimeError(
+                        f"Task approved_image_digest mismatch for {task['entrant_id']!r}: "
+                        f"task={task['approved_image_digest']} vs manifest={manifest_digest}"
+                    )
         else:
             run_in_container = bool(use_container)
             enforce_gvisor = bool(require_gvisor and run_in_container)
@@ -1455,6 +1484,42 @@ class GC2CampaignRunner:
         _upsert(RunLifecycleState.RUNNING)
         _emit("FIT_STARTED", RunLifecycleState.RUNNING, "Fitting model")
 
+        leak_ok = True
+        leak_reason = ""
+        if X_train is X_test or y_train is y_test:
+            leak_ok, leak_reason = False, "Runtime split leak: train and test reference identical objects."
+        else:
+            try:
+                arr_tr = np.asarray(X_train)
+                arr_te = np.asarray(X_test)
+                if np.shares_memory(arr_tr, arr_te):
+                    leak_ok, leak_reason = False, "Runtime split leak: train and test share memory buffer."
+                elif arr_tr.ndim == 2 and arr_te.ndim == 2 and arr_tr.shape[1] == arr_te.shape[1] and arr_tr.shape[1] >= 4:
+                    num_cols = [i for i in range(arr_tr.shape[1]) if np.issubdtype(np.asarray(arr_tr[:, i]).dtype, np.floating)]
+                    if len(num_cols) >= 4:
+                        tr_rows = {tuple(np.round(row.astype(np.float64), 12)) + (str(yt),) for row, yt in zip(arr_tr[:, num_cols], np.asarray(y_train), strict=False)}
+                        te_rows = {tuple(np.round(row.astype(np.float64), 12)) + (str(yt),) for row, yt in zip(arr_te[:, num_cols], np.asarray(y_test), strict=False)}
+                        if tr_rows & te_rows:
+                            leak_ok, leak_reason = False, "Runtime split leak: exact continuous feature+label rows overlap between train and test."
+            except (TypeError, ValueError):
+                pass
+        if not leak_ok:
+            _upsert(
+                RunLifecycleState.FAILED,
+                train_time_s=round(time.perf_counter() - t0, 4),
+                error_class=FailureClass.LEAKAGE_VIOLATION.value,
+                error_summary=leak_reason,
+                leakage_audit_passed=False,
+            )
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Leakage violation", error_class=FailureClass.LEAKAGE_VIOLATION.value, error_summary=leak_reason)
+            return {
+                "run_id": run_id,
+                "state": RunLifecycleState.FAILED.value,
+                "failure_class": FailureClass.LEAKAGE_VIOLATION.value,
+                "leakage_audit_passed": False,
+                "error": leak_reason,
+            }
+
         try:
             # Evaluator holdout contract: y_test is NEVER passed into container worker or adapter.run_task()
             if self.officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
@@ -1610,6 +1675,11 @@ class GC2CampaignRunner:
             result_hash=result_hash,
             payload=results_payload,
         )
+        y_absent_verified = (
+            bool(fit_res.metadata.get("y_test_absent_verified", False))
+            if self.officiality == DataOfficiality.OFFICIAL_SANDBOXED.value
+            else True
+        )
         _upsert(
             RunLifecycleState.COMPLETED,
             train_time_s=fit_res.train_time_s,
@@ -1618,7 +1688,7 @@ class GC2CampaignRunner:
             score=raw_val,
             skill_score=skill,
             baseline_score=metrics.get("baseline_score"),
-            leakage_audit_passed=True,
+            leakage_audit_passed=y_absent_verified,
         )
         _emit("RUN_COMPLETED", RunLifecycleState.COMPLETED, "Completed")
         return {
