@@ -243,6 +243,51 @@ class PreventiveHardeningTests(unittest.TestCase):
         clf.best_estimator_ = pipe
         np.testing.assert_array_equal(clf.predict(X), clf.classes_[np.argmax(clf.predict_proba(X), axis=1)])
 
+    def test_tight_budget_multiclass_and_zero_trial_fallback_determinism(self) -> None:
+        """AMDE-HIST-19: tight-budget 10-class digits completes even without optional GBDTs,
+        and empty-search fallback uses deterministic warmup instead of sample_random."""
+        from unittest.mock import patch
+        from sklearn.datasets import load_digits
+        from sklearn.metrics import f1_score
+        from sklearn.model_selection import train_test_split
+        from amde import AMDEClassifier
+        from amde.wrapper import _select_fallback_incumbent
+
+        digits = load_digits()
+        X_tr, X_te, y_tr, y_te = train_test_split(
+            digits.data, digits.target, test_size=0.25, stratify=digits.target, random_state=42
+        )
+        sklearn_only = ("tree_ensemble", "mlp", "linear", "kernel_svc")
+        with patch("amde.space.search_space.list_available_search_families", return_value=sklearn_only):
+            clf = AMDEClassifier(time_budget=8, seed=42, verbose=0).fit(X_tr, y_tr)
+
+        f1 = f1_score(y_te, clf.predict(X_te), average="macro")
+        self.assertGreater(f1, 0.70, msg=f"Tight-budget sklearn-only load_digits collapsed: macro_f1={f1:.4f}")
+        self.assertIsNotNone(clf.incumbent_candidate_)
+
+        # Fallback determinism when search finishes with no incumbent and empty Pareto frontier
+        with patch.object(
+            clf.engine_.search_space, "sample_random", side_effect=AssertionError("should not sample_random")
+        ):
+            picked_1 = _select_fallback_incumbent(
+                engine=clf.engine_,
+                pareto_frontier=[],
+                X_sample=X_tr,
+                budget=8,
+                n_classes=10,
+                timeout_seconds=3.5,
+            )
+            picked_2 = _select_fallback_incumbent(
+                engine=clf.engine_,
+                pareto_frontier=[],
+                X_sample=X_tr,
+                budget=8,
+                n_classes=10,
+                timeout_seconds=3.5,
+            )
+        self.assertEqual(picked_1.canonical_hash, picked_2.canonical_hash)
+        self.assertEqual(picked_1.strategy_used, "warmup_gbdt")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -118,6 +118,31 @@ def _align_proba_columns(
     return (aligned / sums).astype(np.float32)
 
 
+def _select_fallback_incumbent(
+    engine: Any,
+    pareto_frontier: Sequence[Any],
+    X_sample: np.ndarray,
+    budget: int,
+    n_classes: int,
+    timeout_seconds: float,
+) -> Any:
+    """Deterministically selects an incumbent candidate when search produced none."""
+    if pareto_frontier:
+        item = pareto_frontier[0]
+        return item.get("candidate") if isinstance(item, dict) else item
+    build_warmup = getattr(engine, "_build_warmup_candidates", None)
+    if callable(build_warmup):
+        warmup = build_warmup(
+            X_sample,
+            budget=max(4, int(budget)),
+            n_classes=n_classes,
+            timeout_seconds=min(float(timeout_seconds), 2.5),
+        )
+        if warmup:
+            return warmup[0]
+    return engine.search_space.sample_random(engine.rng)
+
+
 class _UniformProbabilityMetaLearner:
     """Pickle-safe uniform/weighted probability combiner for large-dataset ensembles."""
 
@@ -1872,11 +1897,14 @@ class AMDEClassifier(ClassifierMixin, BaseEstimator):
         self.ledger_sha256_ = search_res.get("ledger_sha256")
 
         if self.incumbent_candidate_ is None:
-            if self.pareto_frontier_:
-                item = self.pareto_frontier_[0]
-                self.incumbent_candidate_ = item.get("candidate") if isinstance(item, dict) else item
-            else:
-                self.incumbent_candidate_ = self.engine_.search_space.sample_random(self.engine_.rng)
+            self.incumbent_candidate_ = _select_fallback_incumbent(
+                engine=self.engine_,
+                pareto_frontier=self.pareto_frontier_,
+                X_sample=X_tr_search,
+                budget=budget,
+                n_classes=max(2, len(self.classes_)),
+                timeout_seconds=stage1_budget,
+            )
 
         # Build production pipeline: Dynamic Stacking Ensemble or Incumbent Pipeline
         pipe_builder = StandardEvaluationPipeline(metric=self.metric, device=device_norm)
@@ -2887,11 +2915,14 @@ class AMDERegressor(RegressorMixin, BaseEstimator):
         )
         self.ledger_sha256_ = search_res.get("ledger_sha256")
         if self.incumbent_candidate_ is None:
-            if self.pareto_frontier_:
-                item = self.pareto_frontier_[0]
-                self.incumbent_candidate_ = item.get("candidate") if isinstance(item, dict) else item
-            else:
-                self.incumbent_candidate_ = self.engine_.search_space.sample_random(self.engine_.rng)
+            self.incumbent_candidate_ = _select_fallback_incumbent(
+                engine=self.engine_,
+                pareto_frontier=self.pareto_frontier_,
+                X_sample=X_train,
+                budget=budget,
+                n_classes=1,
+                timeout_seconds=effective_search_budget,
+            )
 
         pipe_builder = StandardEvaluationPipeline(metric=self.metric, task_type="regression", device=device_norm)
         fit_X, fit_y = (X_dev, y_dev) if self.refit_full else (X_train, y_train)
