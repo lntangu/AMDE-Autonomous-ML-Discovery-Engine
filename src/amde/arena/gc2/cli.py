@@ -116,13 +116,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_cwork.add_argument("--submit-artifacts-only", action="store_true", help="Submit prediction artifacts without referee scoring")
     p_cwork.add_argument("--synthetic-demo-only", action="store_true", help="Connectivity ping only (DEMO_NON_OFFICIAL exclusively; forbidden for official)")
 
-    p_ref = sub.add_parser("referee-evaluate", help="Run trusted referee scoring on staged EVALUATING prediction artifacts")
-    p_ref.add_argument("--db", required=True, type=Path)
-    p_ref.add_argument("--task-id", required=True)
+    p_ref = sub.add_parser("referee-evaluate", help="Run trusted referee scoring on local DB or remote Control Plane EVALUATING artifacts")
+    p_ref.add_argument("--db", type=Path, default=None)
+    p_ref.add_argument("--control-plane-url", default=None)
+    p_ref.add_argument("--task-id", default=None)
+    p_ref.add_argument("--campaign-id", default=None)
+    p_ref.add_argument("--officiality", default=None)
+    p_ref.add_argument("--max-tasks", type=int, default=10)
     p_ref.add_argument("--repo-root", type=Path, default=Path("."))
     p_ref.add_argument("--staging-dir", type=Path, default=None)
     p_ref.add_argument("--evidence-root", type=Path, default=None)
     p_ref.add_argument("--referee-id", default="gc2_trusted_referee")
+    p_ref.add_argument("--referee-token-env", default="GC2_REFEREE_TOKEN")
 
     return parser
 
@@ -285,6 +290,36 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "referee-evaluate":
+        repo_root = Path(args.repo_root).resolve()
+        if args.control_plane_url:
+            from .remote_referee import RemoteRefereeClient, resolve_referee_token
+
+            try:
+                ref_tok = resolve_referee_token(env_var=str(args.referee_token_env))
+            except PermissionError as exc:
+                print(safe_json_dumps({"error": str(exc)}))
+                return 2
+            client = RemoteRefereeClient(
+                control_plane_url=args.control_plane_url,
+                referee_token=ref_tok,
+                repo_root=repo_root,
+                staging_dir=args.staging_dir,
+                evidence_root=args.evidence_root,
+                referee_id=args.referee_id,
+            )
+            evaluated_list = client.run_until_empty(
+                task_id=args.task_id,
+                campaign_id=args.campaign_id,
+                officiality=args.officiality,
+                max_tasks=int(args.max_tasks),
+            )
+            print(safe_json_dumps({"referee_id": args.referee_id, "evaluated": len(evaluated_list), "results": evaluated_list}))
+            return 0
+
+        if args.db is None or not args.task_id:
+            print(safe_json_dumps({"error": "Local referee-evaluate requires --db and --task-id, or pass --control-plane-url."}))
+            return 2
+
         from .cluster import ClusterTaskRegistry
         from .datasets import load_staged_dataset_splits
 
@@ -294,7 +329,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         if trow is None:
             print(safe_json_dumps({"error": f"Unknown task_id {args.task_id!r}"}))
             return 2
-        repo_root = Path(args.repo_root).resolve()
         ds_manifest = repo_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
         ds_data = load_staged_dataset_splits(
             str(trow["dataset_id"]),

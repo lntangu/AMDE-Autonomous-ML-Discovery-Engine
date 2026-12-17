@@ -26,6 +26,7 @@ from amde.arena.artifacts.manifest import write_immutable_run_bundle
 from amde.arena.gc2.adaptive import AdaptiveBenchmarkController
 from amde.arena.gc2.adapters import build_gc2_adapter
 from amde.arena.gc2.budget import CampaignBudgetEnforcer, validate_campaign_budget_spec
+from amde.arena.gc2.canonical import canonical_ecmascript_sha256
 from amde.arena.gc2.datasets import HONEST_HOLDOUT_STATUS, default_staging_dir, load_staged_dataset_splits
 from amde.arena.gc2.protocol import (
     GC2_PROTOCOL_VERSION,
@@ -537,13 +538,13 @@ def _resolve_qualified_image_ref(repo_root: Path, entrant_id: str) -> tuple[str,
 
 
 def compute_prediction_artifact_sha256(artifact: Mapping[str, Any]) -> str:
-    """Compute canonical SHA-256 digest over a worker prediction artifact excluding self-hash fields."""
+    """Compute canonical SHA-256 digest over a worker prediction artifact matching JS canonicalSort."""
     clean = {
         k: v
         for k, v in artifact.items()
         if k not in ("prediction_artifact_sha256", "y_test", "y_train")
     }
-    return canonical_json_sha256(clean)
+    return canonical_ecmascript_sha256(clean)
 
 
 def referee_score_prediction_artifact(
