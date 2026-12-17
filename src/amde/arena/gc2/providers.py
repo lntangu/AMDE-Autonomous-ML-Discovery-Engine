@@ -200,13 +200,28 @@ class GitHubActionsWorkerAdapter:
     def dispatch(
         self,
         *,
-        ref: str = "research/amde-global-championship-ii",
+        ref: str | None = None,
         campaign_id: str,
         officiality: str = DataOfficiality.DEMO_NON_OFFICIAL.value,
         control_plane_url: str,
         shard_id: int = 0,
         max_tasks: int = 4,
     ) -> dict[str, Any]:
+        configured_ref = os.environ.get("GC2_PROTECTED_REF", "").strip()
+        if not configured_ref.startswith("refs/heads/") or configured_ref == "refs/heads/":
+            raise RuntimeError(
+                "GC2_PROTECTED_REF must be configured as the exact protected branch ref "
+                "(refs/heads/<branch>) before workflow dispatch."
+            )
+        expected_branch = configured_ref.removeprefix("refs/heads/")
+        selected_ref = (ref or expected_branch).strip()
+        if selected_ref.startswith("refs/heads/"):
+            selected_ref = selected_ref.removeprefix("refs/heads/")
+        if selected_ref != expected_branch:
+            raise ValueError(
+                f"Requested workflow ref {selected_ref!r} does not match configured protected ref "
+                f"{expected_branch!r}."
+            )
         if not self.gh_bin:
             raise RuntimeError("gh CLI binary not found for GitHubActionsWorkerAdapter.")
         off_val = DataOfficiality(officiality).value
@@ -218,7 +233,7 @@ class GitHubActionsWorkerAdapter:
             "-R",
             self.repo,
             "--ref",
-            ref,
+            selected_ref,
             "-f",
             f"campaign_id={campaign_id}",
             "-f",
@@ -233,7 +248,7 @@ class GitHubActionsWorkerAdapter:
         proc = subprocess.run(cmd, check=False, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         if proc.returncode != 0:
             raise RuntimeError(f"gh workflow run failed: {(proc.stderr or proc.stdout).strip()}")
-        return {"dispatched": True, "workflow": self.workflow, "ref": ref, "officiality": off_val, "stdout": proc.stdout.strip()}
+        return {"dispatched": True, "workflow": self.workflow, "ref": selected_ref, "officiality": off_val, "stdout": proc.stdout.strip()}
 
 
 class KaggleBatchWorkerAdapter:

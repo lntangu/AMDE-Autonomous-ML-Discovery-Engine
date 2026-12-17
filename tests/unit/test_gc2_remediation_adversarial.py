@@ -535,19 +535,42 @@ class GC2RemediationAdversarialTests(unittest.TestCase):
             captured.append(list(cmd))
             return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="dispatched", stderr="")
 
-        with mock.patch("amde.arena.gc2.providers.subprocess.run", side_effect=_fake_gh):
-            out = adapter.dispatch(
-                campaign_id="cmp_1",
-                officiality="DEMO_NON_OFFICIAL",
-                control_plane_url="https://example.workers.dev",
-                shard_id=2,
-                max_tasks=6,
-            )
-        self.assertTrue(out["dispatched"])
-        cmd_str = " ".join(captured[0])
-        self.assertIn("officiality=DEMO_NON_OFFICIAL", cmd_str)
-        self.assertIn("shard_id=2", cmd_str)
-        self.assertIn("max_tasks=6", cmd_str)
+        with mock.patch.dict("os.environ", {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "GC2_PROTECTED_REF"):
+                adapter.dispatch(
+                    campaign_id="cmp_1",
+                    officiality="DEMO_NON_OFFICIAL",
+                    control_plane_url="https://example.workers.dev",
+                    shard_id=2,
+                    max_tasks=6,
+                )
+
+        with mock.patch.dict("os.environ", {"GC2_PROTECTED_REF": "refs/heads/release-amde-automl"}):
+            with mock.patch("amde.arena.gc2.providers.subprocess.run", side_effect=_fake_gh):
+                out = adapter.dispatch(
+                    campaign_id="cmp_1",
+                    officiality="DEMO_NON_OFFICIAL",
+                    control_plane_url="https://example.workers.dev",
+                    shard_id=2,
+                    max_tasks=6,
+                )
+            self.assertTrue(out["dispatched"])
+            self.assertEqual(out["ref"], "release-amde-automl")
+            ref_index = captured[0].index("--ref")
+            self.assertEqual(captured[0][ref_index + 1], "release-amde-automl")
+            cmd_str = " ".join(captured[0])
+            self.assertIn("officiality=DEMO_NON_OFFICIAL", cmd_str)
+            self.assertIn("shard_id=2", cmd_str)
+            self.assertIn("max_tasks=6", cmd_str)
+            with self.assertRaisesRegex(ValueError, "does not match configured protected ref"):
+                adapter.dispatch(
+                    ref="research/amde-global-championship-ii",
+                    campaign_id="cmp_1",
+                    officiality="DEMO_NON_OFFICIAL",
+                    control_plane_url="https://example.workers.dev",
+                    shard_id=2,
+                    max_tasks=6,
+                )
 
     def test_worker_takeover_fenced_heartbeat_image_digest_and_officiality_conflict(self) -> None:
         from amde.arena.gc2.cluster import FederatedWorkerClient
