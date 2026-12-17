@@ -220,7 +220,7 @@ class _FittedAMDEPipeline:
             self.classes_ = np.asarray(classes)
         else:
             est_classes = getattr(estimator, "classes_", None)
-            if est_classes is not None:
+            if est_classes is not None and len(est_classes) > 0:
                 est_arr = np.asarray(est_classes)
                 self.classes_ = self.label_map[est_arr.astype(np.int64)] if self.label_map is not None else est_arr
             else:
@@ -238,11 +238,19 @@ class _FittedAMDEPipeline:
         return np.ascontiguousarray(Xt, dtype=np.float32)
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        if self.classes_ is not None:
+        if (
+            self.classes_ is not None
+            and len(self.classes_) > 0
+            and getattr(self.estimator, "_estimator_type", None) != "regressor"
+        ):
             proba = self.predict_proba(X)
             return np.asarray(self.classes_[np.argmax(proba, axis=1)])
         Xt = self.transform_X(X)
-        return np.asarray(self.estimator.predict(Xt)).ravel()
+        preds = np.asarray(self.estimator.predict(Xt)).ravel()
+        label_map = getattr(self, "label_map", None)
+        if label_map is not None:
+            return label_map[preds.astype(np.int64)]
+        return preds
 
     def _raw_predict_proba(self, Xt: np.ndarray) -> tuple[np.ndarray, Optional[np.ndarray]]:
         est_classes = getattr(self.estimator, "classes_", None)
