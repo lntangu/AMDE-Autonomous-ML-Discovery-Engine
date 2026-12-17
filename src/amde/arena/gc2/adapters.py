@@ -5,7 +5,6 @@ from __future__ import annotations
 import importlib
 import importlib.metadata
 import inspect
-import os
 import shutil
 import socket
 import sys
@@ -1136,7 +1135,6 @@ class BlueCastAdapter:
     ) -> AutoMLFitResult:
         try:
             import os
-            import pandas as pd
 
             os.environ.setdefault("MPLBACKEND", "Agg")
             from bluecast.blueprints.cast import BlueCast  # type: ignore

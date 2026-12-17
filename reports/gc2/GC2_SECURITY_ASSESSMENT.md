@@ -1,7 +1,7 @@
 # GC2 Security Assessment & Supply-Chain Report
 
-**Date:** `2026-12-17`  
-**Scope:** GC2 API (`src/amde/arena/gc2/api.py`), Store (`store.py`), Runner/Containers (`runner.py`, `docker/gc2/*`), Observatory (`web/observatory/*`), Dependencies (`amde-automl==7.1.1`)  
+**Date:** `2026-12-17`
+**Scope:** GC2 API (`src/amde/arena/gc2/api.py`), Store (`store.py`), Runner/Containers (`runner.py`, `docker/gc2/*`), Observatory (`web/observatory/*`), Dependencies (`amde-automl==7.1.1`)
 **Verdict:** **`PASS (Code & API Controls)` / `BLOCKED (Live gVisor Sandbox Qualification)`**
 
 ---

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from .protocol import ALLOWED_CONTINGENCY_FAILURE_CLASSES, CampaignStage, FailureClass, MAX_CAMPAIGN_EXECUTIONS
 

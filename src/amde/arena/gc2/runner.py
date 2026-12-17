@@ -68,11 +68,22 @@ def _sample_process_telemetry(*, elapsed_s: float, budget_s: float, proc: psutil
 
 
 def _current_head_sha(repo_root: Path) -> str | None:
-    try:
-        out = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(repo_root), text=True, timeout=5)
-        return out.strip() or None
-    except Exception:
-        return None
+    for git_cmd in ("git", "git.exe"):
+        try:
+            out = subprocess.check_output(
+                [git_cmd, "rev-parse", "HEAD"],
+                cwd=str(repo_root),
+                stdin=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=5,
+            )
+            sha = out.strip()
+            if sha:
+                return sha
+        except Exception:
+            continue
+    return None
 
 
 def evaluate_campaign_preflight(

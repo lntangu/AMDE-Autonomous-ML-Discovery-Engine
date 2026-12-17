@@ -1,8 +1,8 @@
 # GC2 Official Opening Evidence & Launch Decision
 
-**Mission Deadline:** `2026-12-17T23:59:00+07:00` (`Asia/Ho_Chi_Minh`)  
-**Evaluation Timestamp:** `2026-12-17T11:05:00+07:00` (`2026-12-17T04:05:00Z`)  
-**Command Authority:** ACC1 (Principal Engineering, Scientific, Security, Release & Operations Commander)  
+**Mission Deadline:** `2026-12-17T23:59:00+07:00` (`Asia/Ho_Chi_Minh`)
+**Evaluation Timestamp:** `2026-12-17T11:05:00+07:00` (`2026-12-17T04:05:00Z`)
+**Command Authority:** ACC1 (Principal Engineering, Scientific, Security, Release & Operations Commander)
 **Final Launch Decision:** **`NO-GO / BLOCKED — OFFICIAL COMPETITION NOT OPENED`**
 
 ---

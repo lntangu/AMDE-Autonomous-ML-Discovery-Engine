@@ -854,7 +854,11 @@ def compute_gc2_leaderboards_and_verdict(
         for row in board.get("standings", []):
             eid = row["entrant_id"]
             if use_completion:
-                out[eid] = float(row["completion_rate"]) if row.get("total_runs", 0) > 0 else None
+                out[eid] = (
+                    float(row["completion_rate"])
+                    if (int(row.get("valid_runs", 0)) + int(row.get("failures", 0))) > 0
+                    else None
+                )
             else:
                 out[eid] = float(row["mean_score"]) if row.get("mean_score") is not None else None
         return out

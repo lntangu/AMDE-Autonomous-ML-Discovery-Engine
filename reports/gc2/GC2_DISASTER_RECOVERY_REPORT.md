@@ -1,7 +1,7 @@
 # GC2 Disaster Recovery & Persistence Report
 
-**Date:** `2026-12-17`  
-**Implementation:** `src/amde/arena/gc2/store.py`, `src/amde/arena/gc2/budget.py`, `src/amde/arena/gc2/runner.py`  
+**Date:** `2026-12-17`
+**Implementation:** `src/amde/arena/gc2/store.py`, `src/amde/arena/gc2/budget.py`, `src/amde/arena/gc2/runner.py`
 **Verdict:** **`PASS (Local SQLite WAL & Crash-Resume Controls)` / `NOT RUN (Production Host Backup/Restore)`**
 
 ---

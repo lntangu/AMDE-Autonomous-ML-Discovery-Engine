@@ -585,7 +585,13 @@
     setupTabs();
     setupSortableTable();
 
-    document.getElementById("board-select").addEventListener("change", () => {
+    const boardSelect = document.getElementById("board-select");
+    const initCsvLink = document.getElementById("export-csv-link");
+    if (boardSelect && initCsvLink) {
+      initCsvLink.href = apiUrl(`/api/v2/export/${encodeURIComponent(boardSelect.value)}.csv`);
+      initCsvLink.download = `gc2_${boardSelect.value}.csv`;
+    }
+    boardSelect.addEventListener("change", () => {
       const bkey = document.getElementById("board-select").value;
       const csvLink = document.getElementById("export-csv-link");
       if (csvLink) {

@@ -1,6 +1,6 @@
 # GC2 Final Risk Register
 
-**Updated:** `2026-12-17`  
+**Updated:** `2026-12-17`
 **Launch Disposition:** **`NO-GO / BLOCKED`** (3 Critical blockers prevent official opening before `2026-12-17T23:59+07:00`)
 
 | ID | Risk / Blocker | Severity | Status | Owner | Required Action / Mitigation | Blocks Opening? |

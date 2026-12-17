@@ -302,7 +302,7 @@ class ObservatoryStore:
                     ),
                 )
 
-    def upsert_run(self, run_record: Mapping[str, Any]) -> None:
+    def _upsert_run_with_conn(self, conn: sqlite3.Connection, run_record: Mapping[str, Any]) -> None:
         clean = scrub_secrets(dict(run_record))
         run_id = str(clean["run_id"])
         target_state = RunLifecycleState(str(clean["state"]))
@@ -310,67 +310,69 @@ class ObservatoryStore:
         stage_val = CampaignStage(str(clean.get("stage"))).value
         clean["stage"] = stage_val
 
+        row = conn.execute("SELECT state FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+        if row is not None and row["state"] != target_state.value:
+            validate_state_transition(row["state"], target_state)
+
+        raw_score = clean.get("score")
+        score_val = float(raw_score) if isinstance(raw_score, (int, float)) and math.isfinite(float(raw_score)) else None
+        conn.execute(
+            """
+            INSERT INTO runs (
+                run_id, campaign_id, officiality, stage, entrant_id, dataset_id,
+                task_type, split_kind, seed, attempt_number, state, execution_stage_label,
+                worker_id, score, train_time_s, budget_s, peak_rss_mb, cpu_pct, gpu_pct,
+                vram_mb, error_class, error_summary, updated_utc, payload_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(run_id) DO UPDATE SET
+                attempt_number=excluded.attempt_number,
+                state=excluded.state,
+                execution_stage_label=excluded.execution_stage_label,
+                worker_id=excluded.worker_id,
+                score=excluded.score,
+                train_time_s=excluded.train_time_s,
+                peak_rss_mb=excluded.peak_rss_mb,
+                cpu_pct=excluded.cpu_pct,
+                gpu_pct=excluded.gpu_pct,
+                vram_mb=excluded.vram_mb,
+                error_class=excluded.error_class,
+                error_summary=excluded.error_summary,
+                updated_utc=excluded.updated_utc,
+                payload_json=excluded.payload_json
+            """,
+            (
+                run_id,
+                str(clean["campaign_id"]),
+                officiality,
+                str(clean["stage"]),
+                str(clean["entrant_id"]),
+                str(clean["dataset_id"]),
+                str(clean["task_type"]),
+                str(clean.get("split_kind", "iid")),
+                int(clean["seed"]),
+                int(clean.get("attempt_number", 1)),
+                target_state.value,
+                str(clean.get("execution_stage_label", target_state.value)),
+                str(clean.get("worker_id", "worker-01")),
+                score_val,
+                float(clean.get("train_time_s", 0.0)),
+                float(clean.get("budget_s", 60.0)),
+                float(clean.get("peak_rss_mb", 0.0)),
+                float(clean.get("cpu_pct", 0.0)),
+                float(clean.get("gpu_pct", 0.0)),
+                float(clean.get("vram_mb", 0.0)),
+                clean.get("error_class"),
+                clean.get("error_summary"),
+                str(clean["updated_utc"]),
+                safe_json_dumps(clean, indent=None),
+            ),
+        )
+
+    def upsert_run(self, run_record: Mapping[str, Any]) -> None:
         with self._connect() as conn:
-            row = conn.execute("SELECT state FROM runs WHERE run_id = ?", (run_id,)).fetchone()
-            if row is not None and row["state"] != target_state.value:
-                validate_state_transition(row["state"], target_state)
+            self._upsert_run_with_conn(conn, run_record)
 
-            raw_score = clean.get("score")
-            score_val = float(raw_score) if isinstance(raw_score, (int, float)) and math.isfinite(float(raw_score)) else None
-            conn.execute(
-                """
-                INSERT INTO runs (
-                    run_id, campaign_id, officiality, stage, entrant_id, dataset_id,
-                    task_type, split_kind, seed, attempt_number, state, execution_stage_label,
-                    worker_id, score, train_time_s, budget_s, peak_rss_mb, cpu_pct, gpu_pct,
-                    vram_mb, error_class, error_summary, updated_utc, payload_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(run_id) DO UPDATE SET
-                    attempt_number=excluded.attempt_number,
-                    state=excluded.state,
-                    execution_stage_label=excluded.execution_stage_label,
-                    worker_id=excluded.worker_id,
-                    score=excluded.score,
-                    train_time_s=excluded.train_time_s,
-                    peak_rss_mb=excluded.peak_rss_mb,
-                    cpu_pct=excluded.cpu_pct,
-                    gpu_pct=excluded.gpu_pct,
-                    vram_mb=excluded.vram_mb,
-                    error_class=excluded.error_class,
-                    error_summary=excluded.error_summary,
-                    updated_utc=excluded.updated_utc,
-                    payload_json=excluded.payload_json
-                """,
-                (
-                    run_id,
-                    str(clean["campaign_id"]),
-                    officiality,
-                    str(clean["stage"]),
-                    str(clean["entrant_id"]),
-                    str(clean["dataset_id"]),
-                    str(clean["task_type"]),
-                    str(clean.get("split_kind", "iid")),
-                    int(clean["seed"]),
-                    int(clean.get("attempt_number", 1)),
-                    target_state.value,
-                    str(clean.get("execution_stage_label", target_state.value)),
-                    str(clean.get("worker_id", "worker-01")),
-                    score_val,
-                    float(clean.get("train_time_s", 0.0)),
-                    float(clean.get("budget_s", 60.0)),
-                    float(clean.get("peak_rss_mb", 0.0)),
-                    float(clean.get("cpu_pct", 0.0)),
-                    float(clean.get("gpu_pct", 0.0)),
-                    float(clean.get("vram_mb", 0.0)),
-                    clean.get("error_class"),
-                    clean.get("error_summary"),
-                    str(clean["updated_utc"]),
-                    safe_json_dumps(clean, indent=None),
-                ),
-            )
-
-    def append_event(self, event_data: Mapping[str, Any]) -> dict[str, Any]:
-        """Idempotently append a scrubbed, SHA-256 hash-chained Observatory event."""
+    def _append_event_with_conn(self, conn: sqlite3.Connection, event_data: Mapping[str, Any]) -> dict[str, Any]:
         clean = scrub_secrets(dict(event_data))
         event_id = str(clean["event_id"])
         event_type = str(clean.get("event_type", ""))
@@ -382,42 +384,46 @@ class ObservatoryStore:
         officiality = DataOfficiality(str(clean["officiality"])).value
         RunLifecycleState(str(clean["state"]))
 
+        existing = conn.execute("SELECT payload_json FROM events WHERE event_id = ?", (event_id,)).fetchone()
+        if existing is not None:
+            return safe_json_loads(existing["payload_json"])
+
+        last = conn.execute("SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+        next_seq = (int(last["seq"]) + 1) if last is not None else 1
+        prev_hash = str(last["event_hash"]) if last is not None else GENESIS_HASH
+
+        clean["seq"] = next_seq
+        clean["prev_event_hash"] = prev_hash
+        clean["event_hash"] = compute_event_hash(clean)
+
+        conn.execute(
+            """
+            INSERT INTO events (
+                seq, event_id, campaign_id, run_id, officiality, timestamp_utc,
+                entrant_id, dataset_id, state, prev_event_hash, event_hash, payload_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                next_seq,
+                event_id,
+                str(clean["campaign_id"]),
+                str(clean["run_id"]),
+                officiality,
+                str(clean["timestamp_utc"]),
+                str(clean["entrant_id"]),
+                str(clean["dataset_id"]),
+                str(clean["state"]),
+                prev_hash,
+                clean["event_hash"],
+                safe_json_dumps(clean, indent=None),
+            ),
+        )
+        return clean
+
+    def append_event(self, event_data: Mapping[str, Any]) -> dict[str, Any]:
+        """Idempotently append a scrubbed, SHA-256 hash-chained Observatory event."""
         with self._connect(immediate=True) as conn:
-            existing = conn.execute("SELECT payload_json FROM events WHERE event_id = ?", (event_id,)).fetchone()
-            if existing is not None:
-                return safe_json_loads(existing["payload_json"])
-
-            last = conn.execute("SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
-            next_seq = (int(last["seq"]) + 1) if last is not None else 1
-            prev_hash = str(last["event_hash"]) if last is not None else GENESIS_HASH
-
-            clean["seq"] = next_seq
-            clean["prev_event_hash"] = prev_hash
-            clean["event_hash"] = compute_event_hash(clean)
-
-            conn.execute(
-                """
-                INSERT INTO events (
-                    seq, event_id, campaign_id, run_id, officiality, timestamp_utc,
-                    entrant_id, dataset_id, state, prev_event_hash, event_hash, payload_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    next_seq,
-                    event_id,
-                    str(clean["campaign_id"]),
-                    str(clean["run_id"]),
-                    officiality,
-                    str(clean["timestamp_utc"]),
-                    str(clean["entrant_id"]),
-                    str(clean["dataset_id"]),
-                    str(clean["state"]),
-                    prev_hash,
-                    clean["event_hash"],
-                    safe_json_dumps(clean, indent=None),
-                ),
-            )
-            return clean
+            return self._append_event_with_conn(conn, event_data)
 
     def verify_event_chain(self) -> dict[str, Any]:
         """Verify every stored event links cleanly via prev_event_hash -> event_hash and SQL columns match payload."""
@@ -519,8 +525,19 @@ class ObservatoryStore:
 
         eligible_count = sum(1 for c in comp_rows if c["eligibility_status"] == "ELIGIBLE")
         campaign = safe_json_loads(camp_rows[0]["spec_json"]) if camp_rows else {}
-        if camp_rows:
-            officiality_banner = str(camp_rows[0]["officiality"])
+        if camp_rows or run_rows:
+            has_demo = any(
+                str(r["officiality"]) == DataOfficiality.DEMO_NON_OFFICIAL.value
+                for r in camp_rows
+            ) or any(
+                str(r["officiality"]) == DataOfficiality.DEMO_NON_OFFICIAL.value
+                for r in run_rows
+            )
+            officiality_banner = (
+                DataOfficiality.DEMO_NON_OFFICIAL.value
+                if has_demo
+                else DataOfficiality.OFFICIAL_SANDBOXED.value
+            )
             officiality_label = (
                 "DEMO — NON-OFFICIAL (Development Qualification Slice)"
                 if officiality_banner == DataOfficiality.DEMO_NON_OFFICIAL.value
@@ -562,58 +579,58 @@ class ObservatoryStore:
         fc = FailureClass(failure_class).value
         clean_summary = scrub_secrets(summary)
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        with self._connect() as conn:
+        reconciled: list[dict[str, Any]] = []
+        with self._connect(immediate=True) as conn:
             rows = conn.execute(
                 "SELECT payload_json FROM runs WHERE campaign_id = ? AND state IN ('QUEUED', 'INITIALIZING', 'RUNNING', 'EVALUATING') ORDER BY updated_utc ASC, run_id ASC",
                 (campaign_id,),
             ).fetchall()
-
-        reconciled: list[dict[str, Any]] = []
-        for row in rows:
-            rec = safe_json_loads(row["payload_json"])
-            prior_state = str(rec.get("state"))
-            rec.update(
-                {
-                    "state": RunLifecycleState.FAILED.value,
-                    "execution_stage_label": f"FAILED ({fc} from {prior_state})",
-                    "error_class": fc,
-                    "error_summary": clean_summary,
-                    "updated_utc": now_utc,
-                }
-            )
-            self.upsert_run(rec)
-            ev = self.append_event(
-                {
-                    "event_id": f"{rec['run_id']}_RECONCILED_FAIL",
-                    "timestamp_utc": now_utc,
-                    "campaign_id": campaign_id,
-                    "run_id": rec["run_id"],
-                    "attempt_number": int(rec.get("attempt_number", 1)),
-                    "officiality": rec["officiality"],
-                    "stage": rec["stage"],
-                    "entrant_id": rec["entrant_id"],
-                    "dataset_id": rec["dataset_id"],
-                    "task_type": rec["task_type"],
-                    "seed": int(rec["seed"]),
-                    "worker_id": rec.get("worker_id", "recovery-reconciler"),
-                    "event_type": "RUN_FAILED",
-                    "state": RunLifecycleState.FAILED.value,
-                    "execution_stage_label": rec["execution_stage_label"],
-                    "progress_measurable": False,
-                    "progress_pct": None,
-                    "telemetry": {
-                        "cpu_pct": 0.0,
-                        "ram_mb": float(rec.get("peak_rss_mb", 0.0)),
-                        "gpu_pct": 0.0,
-                        "vram_mb": 0.0,
-                        "elapsed_s": float(rec.get("train_time_s", 0.0)),
-                        "budget_s": float(rec.get("budget_s", 60.0)),
+            for row in rows:
+                rec = safe_json_loads(row["payload_json"])
+                prior_state = str(rec.get("state"))
+                rec.update(
+                    {
+                        "state": RunLifecycleState.FAILED.value,
+                        "execution_stage_label": f"FAILED ({fc} from {prior_state})",
+                        "error_class": fc,
+                        "error_summary": clean_summary,
+                        "updated_utc": now_utc,
+                    }
+                )
+                self._upsert_run_with_conn(conn, rec)
+                ev = self._append_event_with_conn(
+                    conn,
+                    {
+                        "event_id": f"{rec['run_id']}_RECONCILED_FAIL",
+                        "timestamp_utc": now_utc,
+                        "campaign_id": campaign_id,
+                        "run_id": rec["run_id"],
+                        "attempt_number": int(rec.get("attempt_number", 1)),
+                        "officiality": rec["officiality"],
+                        "stage": rec["stage"],
+                        "entrant_id": rec["entrant_id"],
+                        "dataset_id": rec["dataset_id"],
+                        "task_type": rec["task_type"],
+                        "seed": int(rec["seed"]),
+                        "worker_id": rec.get("worker_id", "recovery-reconciler"),
+                        "event_type": "RUN_FAILED",
+                        "state": RunLifecycleState.FAILED.value,
+                        "execution_stage_label": rec["execution_stage_label"],
+                        "progress_measurable": False,
+                        "progress_pct": None,
+                        "telemetry": {
+                            "cpu_pct": 0.0,
+                            "ram_mb": float(rec.get("peak_rss_mb", 0.0)),
+                            "gpu_pct": 0.0,
+                            "vram_mb": 0.0,
+                            "elapsed_s": float(rec.get("train_time_s", 0.0)),
+                            "budget_s": float(rec.get("budget_s", 60.0)),
+                        },
+                        "error_class": fc,
+                        "error_summary": clean_summary,
                     },
-                    "error_class": fc,
-                    "error_summary": clean_summary,
-                }
-            )
-            reconciled.append({"run_id": rec["run_id"], "prior_state": prior_state, "event_seq": ev["seq"]})
+                )
+                reconciled.append({"run_id": rec["run_id"], "prior_state": prior_state, "event_seq": ev["seq"]})
         return reconciled
 
     def get_campaign_recovery_snapshot(self, campaign_id: str) -> dict[str, Any]:

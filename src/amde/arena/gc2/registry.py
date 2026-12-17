@@ -144,14 +144,19 @@ class AMDEv71AutoMLAdapter:
         budget_protocol: str = "compute_budget",
     ) -> AutoMLFitResult:
         from amde import __version__ as _amde_version
+        import amde.wrapper as _amde_wrapper
         from amde.v6.scheduler import scoped_thread_limits
         from amde.wrapper import AMDEClassifier, AMDERegressor
 
-        try:
-            import importlib.metadata as _ilm
+        wrapper_file = str(getattr(_amde_wrapper, "__file__", "") or "")
+        if "site-packages" in wrapper_file or "dist-packages" in wrapper_file:
+            try:
+                import importlib.metadata as _ilm
 
-            pkg_version = _ilm.version("amde-automl")
-        except Exception:
+                pkg_version = _ilm.version("amde-automl")
+            except Exception:
+                pkg_version = str(_amde_version or "7.1.1")
+        else:
             pkg_version = str(_amde_version or "7.1.1")
 
         t0 = time.perf_counter()

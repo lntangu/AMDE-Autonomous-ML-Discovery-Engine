@@ -272,6 +272,38 @@ class GC2SecurityReliabilityStoreTests(unittest.TestCase):
                     created_utc="2026-12-17T04:00:00Z",
                 )
 
+    def test_merge_entrant_manifests_requires_all_reports_for_gvisor(self) -> None:
+        import json
+
+        from docker.gc2.build_and_qualify import ENTRANTS, merge_entrant_manifests
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for idx, spec in enumerate(ENTRANTS):
+                p = Path(tmp) / f"gc2_qual_{spec['entrant_id']}.json"
+                p.write_text(
+                    json.dumps(
+                        {
+                            "docker_daemon_available": True,
+                            "gvisor_runsc_available": idx == 0,
+                            "static_validation_passed": True,
+                            "images": [
+                                {
+                                    "entrant_id": spec["entrant_id"],
+                                    "track": spec["track"],
+                                    "container_smoke_passed": True,
+                                    "image_digest": f"sha256:{idx:064x}",
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                paths.append(p)
+            merged = merge_entrant_manifests(paths)
+            self.assertFalse(merged["gvisor_runsc_available"])
+            self.assertEqual(merged["qualification_status"], "QUALIFIED_STANDARD_DOCKER_TIER1_ONLY")
+
 
 if __name__ == "__main__":
     unittest.main()

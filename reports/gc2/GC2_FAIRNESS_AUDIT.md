@@ -1,7 +1,7 @@
 # GC2 Fairness & Competition Integrity Audit
 
-**Date:** `2026-12-17`  
-**Protocol:** `2.0.0` (`docs/championship/global-v2/04_MASTER_RULEBOOK.md`, `07_BENCHMARK_PROTOCOL_1367.md`)  
+**Date:** `2026-12-17`
+**Protocol:** `2.0.0` (`docs/championship/global-v2/04_MASTER_RULEBOOK.md`, `07_BENCHMARK_PROTOCOL_1367.md`)
 **Verdict:** **`PASS (Protocol & Code Controls)` / `BLOCKED (Live Hardware Enforcement Verification)`**
 
 ---

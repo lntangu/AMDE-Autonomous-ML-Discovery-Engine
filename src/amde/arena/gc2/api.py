@@ -118,6 +118,13 @@ def create_observatory_app(
                 dq = rate_buckets[client_ip]
                 while dq and dq[0] < cutoff:
                     dq.popleft()
+                if len(rate_buckets) > 1024:
+                    stale_ips = [ip for ip, bq in rate_buckets.items() if ip != client_ip and (not bq or bq[-1] < cutoff)]
+                    for ip in stale_ips:
+                        del rate_buckets[ip]
+                    if len(rate_buckets) > 4096:
+                        oldest_ip = min((ip for ip in rate_buckets if ip != client_ip), key=lambda ip: rate_buckets[ip][-1] if rate_buckets[ip] else 0.0)
+                        del rate_buckets[oldest_ip]
                 if len(dq) >= rate_limit_per_min:
                     resp = _strict_json_response({"error": "Rate limit exceeded."}, status_code=429)
                     resp.headers["Retry-After"] = "60"
@@ -354,6 +361,9 @@ def create_observatory_app(
         max_events: int | None = Query(default=None, ge=1, le=1000),
         poll_interval_s: float = Query(default=0.5, ge=0.05, le=10.0),
     ) -> StreamingResponse:
+        if await request.is_disconnected():
+            raise HTTPException(status_code=499, detail="Client disconnected before SSE stream start.")
+
         nonlocal active_sse_streams
         with sse_lock:
             if active_sse_streams >= max(1, int(max_sse_connections)):

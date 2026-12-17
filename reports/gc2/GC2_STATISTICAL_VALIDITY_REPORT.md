@@ -1,8 +1,8 @@
 # GC2 Statistical Validity Report
 
-**Date:** `2026-12-17`  
-**Protocol:** `AMDE-GC2-ULTIMATE-001` (`Protocol 2.0.0`, `docs/championship/global-v2/08_STATISTICAL_ANALYSIS_PLAN.md`)  
-**Implementation:** `src/amde/arena/gc2/statistics.py` (`compute_fixed_skill_score`, `compute_gc2_leaderboards_and_verdict`)  
+**Date:** `2026-12-17`
+**Protocol:** `AMDE-GC2-ULTIMATE-001` (`Protocol 2.0.0`, `docs/championship/global-v2/08_STATISTICAL_ANALYSIS_PLAN.md`)
+**Implementation:** `src/amde/arena/gc2/statistics.py` (`compute_fixed_skill_score`, `compute_gc2_leaderboards_and_verdict`)
 **Verdict:** **`PASS (Option A Finite Benchmark-Suite Design)` / `NOT VERIFIED (Independent External Statistical Review)`**
 
 ---

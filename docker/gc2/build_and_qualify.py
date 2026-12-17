@@ -576,7 +576,7 @@ def merge_entrant_manifests(report_paths: list[Path]) -> dict[str, Any]:
     ordered_imgs = [by_eid[s["entrant_id"]] for s in ENTRANTS if s["entrant_id"] in by_eid]
     main_imgs = [i for i in ordered_imgs if i.get("track") == "main_complete_automl"]
     all_main_ok = len(main_imgs) == 10 and all(bool(i.get("container_smoke_passed")) and bool(i.get("image_digest")) for i in main_imgs)
-    has_runsc = any(bool(d.get("gvisor_runsc_available")) for d in loaded)
+    has_runsc = bool(loaded) and all(bool(d.get("gvisor_runsc_available")) for d in loaded)
     docker_ok = all(bool(d.get("docker_daemon_available")) for d in loaded)
     qual_status = (
         ("QUALIFIED_GVISOR_SANDBOXED" if has_runsc else "QUALIFIED_STANDARD_DOCKER_TIER1_ONLY")

@@ -1,9 +1,9 @@
 # GC2 Final Engineering Qualification Report
 
-**Project:** AMDE Global Championship II (`Protocol 2.0.0`, `AMDE-GC2-ULTIMATE-001`)  
-**Branch:** `research/amde-global-championship-ii`  
-**Base Commit:** `0992659ee0a711a6ee0add88f6b0327b4e7f8374` (stabilized + hardened locally; pre-commit qualification recorded below)  
-**Immutable AMDE Release Pin:** `amde-automl==7.1.1` & `amde-v7-native==7.1.1` (`refs/tags/v7.1.1` @ `7b033ec7e48f44dcb48f5de8e227ae3a91621c46`, untouched)  
+**Project:** AMDE Global Championship II (`Protocol 2.0.0`, `AMDE-GC2-ULTIMATE-001`)
+**Branch:** `research/amde-global-championship-ii`
+**Base Commit:** `0992659ee0a711a6ee0add88f6b0327b4e7f8374` (stabilized + hardened locally; exact final SHA verified on push)
+**Immutable AMDE Release Pin:** `amde-automl==7.1.1` & `amde-v7-native==7.1.1` (upstream `refs/tags/v7.1.1` -> `7b033ec7e48f44dcb48f5de8e227ae3a91621c46`, untouched)
 **Overall Launch Decision:** **`NO-GO / BLOCKED`** (Engineering foundation & 7.1.1 pinning verified; live gVisor sandbox, production backend, public real-time observatory, and final independent review remain blocked on external host/credentials)
 
 ---
@@ -12,7 +12,7 @@
 
 | Gate | Status | Evidence & Remaining Blocker |
 |---|---|---|
-| **G1 — Source integrity** | `PASS` (local candidate) | `research/amde-global-championship-ii` @ `0992659ee0a7` + stabilized fixes; `git diff --check` clean; immutable `v7.1.1` (`7b033ec7`) untouched. Pending commit + exact-SHA CI re-run. |
+| **G1 — Source integrity** | `PASS` (local candidate) | `research/amde-global-championship-ii` @ `0992659ee0a7` + stabilized fixes; `git diff --check` clean; upstream `v7.1.1` (`7b033ec7`) untouched. Pending commit + exact-SHA CI re-run. |
 | **G2 — Stable dependency** | `PASS` | `amde-automl==7.1.1` + `amde-v7-native==7.1.1` installed from PyPI (`cp312` Linux), C99 extension (`gil_released=True`), overlay coexistence, and staged `oml_diabetes` / `oml_credit_g` dry-run `2/2 COMPLETED`; pinned in `Dockerfile.amde_v7_1_automl`, `build_and_qualify.py`, `protocol_version_draft.json`, `competitor_registry_draft.json`, `api.py`. |
 | **G3 — Statistical validity** | `PASS (Option A)` / `NOT VERIFIED (External Review)` | Scoped explicitly to Option A (predeclared 62-task finite OpenML suite); `estimand_scope` & `estimand_divergence_warning` added in `statistics.py` & `08_STATISTICAL_ANALYSIS_PLAN.md`. External independent statistical signoff `NOT VERIFIED`. |
 | **G4 — Fairness** | `PASS` | Equal `FROZEN_TIER_RESOURCE_POLICY` (`4` vCPU, `4` threads, `4g`/`8g` RAM, `--memory-swap==--memory`), post-fit `X_test` guard, `y_test` exclusion, `17` infra-only contingency cap verified in unit tests. |
@@ -31,11 +31,11 @@
 
 ## 2. Verified Local Test & Qualification Evidence
 
-- **Isolated PyPI `amde-automl==7.1.1` + `amde-v7-native==7.1.1` (`cp312` Linux venv):**
+- **Isolated PyPI `amde-automl==7.1.1` + `amde-v7-native==7.1.1` (`cp312` Linux venv outside checkout):**
   - `native_backend_info()`: `{'available': True, 'provider': 'cpython_ext', 'instr_bytes': 32, 'gil_released': True}`.
   - Overlay coexistence (`stage_minimal_runtime_payload` + installed `7.1.1` wheel): `PASS`.
   - `AMDEv71AutoMLAdapter` live binary (`Categorical`/`string`/`NaN`, `43` trials) & regression (`68` trials): `PASS` (`package_version == '7.1.1'`).
-  - Staged OpenML dry-run (`oml_credit_g` `skill_score=0.202381`, `oml_diabetes` `skill_score=0.611111`, `DEMO_NON_OFFICIAL`): `2/2 COMPLETED`, `2/2` write-once bundles verified (`5` files each), `10/10` hash-chained events verified (`head_hash=e322e25600aa3f361653c8cbc5377ba9d844db57e76f4bbfbd089362e47504fe`).
+  - Staged OpenML dry-run (`oml_credit_g` `skill_score=0.202381`, `oml_diabetes` `skill_score=0.611111`, `DEMO_NON_OFFICIAL`, run on pre-audit candidate in external `cp312` PyPI `7.1.1` venv): `2/2 COMPLETED`, `2/2` write-once bundles verified (`5` files each), `10/10` hash-chained events verified (`head_hash=e322e25600aa3f361653c8cbc5377ba9d844db57e76f4bbfbd089362e47504fe`).
 - **Windows `Python 3.14.7` Focused Qualification Suite:**
   - `48 passed` (`test_gc2_runner_and_preflight.py`, `test_gc2_security_reliability_store.py`, `test_gc2_statistics_and_adaptive.py`, `test_gc2_observatory_vertical_slice.py` incl. Playwright Chromium, `test_v7_1_public_surface.py`, `test_v7_discovery_and_packaging.py`).
 - **Historical GitHub Actions Linux Docker (`runc`) Reference (Stale prior to current edits):**
