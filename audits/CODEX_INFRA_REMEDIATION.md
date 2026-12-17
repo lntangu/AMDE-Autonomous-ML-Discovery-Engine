@@ -1,6 +1,6 @@
 # Codex Infrastructure Remediation Record
 
-**Candidate base:** `6bea36d499c0152325256d545171ac81ccb6ee89` (`origin/remediation/gc2-antigravity`)  
+**Candidate base:** `6bea36d499c0152325256d545171ac81ccb6ee89` (`origin/remediation/gc2-antigravity`)
 **Status:** Implemented locally and tested as recorded below; not a GC2 GO decision.
 
 ## Remediation ledger
