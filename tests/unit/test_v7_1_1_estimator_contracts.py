@@ -39,8 +39,8 @@ def _rare_multiclass_dataset(seed: int = 42):
 @pytest.mark.parametrize(
     "estimator_factory",
     [
-        lambda: AMDEClassifier(time_budget=2, seed=42, use_stacking=False, verbose=0),
-        lambda: AMDERegressor(time_budget=2, seed=42, use_stacking=False, verbose=0),
+        lambda: AMDEClassifier(time_budget=3.5, max_evaluations=5, seed=42, use_stacking=False, verbose=0),
+        lambda: AMDERegressor(time_budget=3.5, max_evaluations=5, seed=42, use_stacking=False, verbose=0),
     ],
     ids=["AMDEClassifier", "AMDERegressor"],
 )
