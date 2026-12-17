@@ -1,5 +1,5 @@
 {
-  "schema_version": "gc2_canonical_vectors_v1",
+  "schema_version": "gc2_canonical_vectors_v2",
   "vectors": [
     {
       "name": "zero_and_neg_zero",
@@ -48,6 +48,48 @@
       "json_literal": "{\"b\":[1.0,{\"y\":null,\"x\":[0.9,0.1]}],\"a\":{\"metric\":\"roc_auc\",\"values\":[0.0,1.0,1e-7]}}",
       "canonical_json": "{\"a\":{\"metric\":\"roc_auc\",\"values\":[0,1,1e-7]},\"b\":[1,{\"x\":[0.9,0.1],\"y\":null}]}",
       "sha256": "b5398bbc39e7698097bfa4a89d9022f83ddc42007ec0d66893ec8c7e83d2d555"
+    },
+    {
+      "name": "array_index_keys_mixed",
+      "json_literal": "{\"0\":1,\"10\":2,\"2\":3,\"a\":4,\"\":5}",
+      "canonical_json": "{\"0\":1,\"2\":3,\"10\":2,\"\":5,\"a\":4}",
+      "sha256": "e8401deeb2ecef45c8c78b7f9cec716ae88ccc712a9d666b92351b1c8b0f2acd"
+    },
+    {
+      "name": "array_index_boundary_4294967294",
+      "json_literal": "{\"4294967295\":\"s\",\"4294967294\":\"idx\",\"10\":\"t\",\"01\":\"lz\",\"-1\":\"neg\"}",
+      "canonical_json": "{\"10\":\"t\",\"4294967294\":\"idx\",\"-1\":\"neg\",\"01\":\"lz\",\"4294967295\":\"s\"}",
+      "sha256": "39e0d9f8dad1c810cf179d4a1671a3d144092ebc6a5a4243a211a13bd5776241"
+    },
+    {
+      "name": "utf16_surrogate_pair_and_bmp",
+      "json_literal": "{\"\\uffff\":1,\"𐀀\":2,\"🚀\":3,\"a\":4}",
+      "canonical_json": "{\"a\":4,\"𐀀\":2,\"🚀\":3,\"￿\":1}",
+      "sha256": "9792819a31a31c8bf3977ede8d645e6ba6e2fe711a056a9e85d50906c4df05c1"
+    },
+    {
+      "name": "lone_surrogate_value_and_key",
+      "json_literal": "{\"\\ud800\":1,\"\\udfff\":2,\"a\":3,\"\\ud83d\\ude80\":4,\"val\":\"\\ud800x\\udfff\"}",
+      "canonical_json": "{\"a\":3,\"val\":\"\\ud800x\\udfff\",\"\\ud800\":1,\"🚀\":4,\"\\udfff\":2}",
+      "sha256": "382b78323197d92ec0fcdf9f85e7e1c4be1bb259546964639a1383ec8f82e883"
+    },
+    {
+      "name": "ieee754_subnormal_and_max_finite",
+      "json_literal": "{\"subnormal\":5e-324,\"max\":1.7976931348623157e+308,\"thresh_lo\":9.999999999999999e-7,\"p20\":1e20,\"p21\":1e21}",
+      "canonical_json": "{\"max\":1.7976931348623157e+308,\"p20\":100000000000000000000,\"p21\":1e+21,\"subnormal\":5e-324,\"thresh_lo\":0.000001}",
+      "sha256": "f8f61d805225f2a7bf7e49639f59eb8e28f5423babe52b998c04e1f9897dbdc2"
+    },
+    {
+      "name": "nested_null_vs_omitted_array_indices",
+      "json_literal": "{\"10\":{\"b\":null},\"2\":[{\"0\":0.0,\"1\":-0.0},{}],\"z\":[]}",
+      "canonical_json": "{\"2\":[{\"0\":0,\"1\":0},{}],\"10\":{\"b\":null},\"z\":[]}",
+      "sha256": "ed50708dc5aa8c8ede0eabd838b705de863c1d8c2a76ea0087e850d45b59d486"
+    },
+    {
+      "name": "control_chars_and_quotes",
+      "json_literal": "{\"c\":\"\\u0000\\u0008\\u000c\\n\\r\\t\\\"\\\\/\\u001f\",\"k\":\"v\"}",
+      "canonical_json": "{\"c\":\"\\u0000\\b\\f\\n\\r\\t\\\"\\\\/\\u001f\",\"k\":\"v\"}",
+      "sha256": "9b75ee39b48946cae5189a4365073ea3852e59bcd268b971bdc463b66aad04e1"
     }
   ]
 }

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import os
 import re
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Mapping
+import zlib
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -32,9 +35,23 @@ from .runner import (
 from .store import scrub_secrets
 
 MAX_INLINE_ARTIFACT_BYTES = 32 * 1024
+MAX_CONTROL_JSON_BYTES = 1 * 1024 * 1024
 MAX_REMOTE_ARTIFACT_BYTES = 64 * 1024 * 1024
+_HTTP_CHUNK_BYTES = 64 * 1024
+_LOCALHOST_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 _FORBIDDEN_WORKER_ARTIFACT_KEYS = frozenset(
     {"score", "skill_score", "baseline_score", "referee_evaluated", "y_test", "y_train"}
+)
+_SAFE_PRESIGNED_UPLOAD_HEADERS = frozenset(
+    {
+        "content-type",
+        "content-md5",
+        "x-amz-checksum-sha256",
+        "x-amz-content-sha256",
+        "x-amz-meta-attempt-number",
+        "x-amz-meta-task-id",
+        "x-gc2-artifact-sha256",
+    }
 )
 _HEX64_RE = re.compile(r"^[a-f0-9]{64}$")
 _DIGEST_RE = re.compile(r"^sha256:[a-f0-9]{64}$")
@@ -49,6 +66,353 @@ class RemoteLeakageViolationError(RuntimeError):
     """Raised when worker artifact or dataset hash check fails holdout integrity."""
 
 
+class RemoteTransportError(RuntimeError):
+    """Raised when control-plane or object-store HTTP transport fails or times out."""
+
+
+def _scrub_url(url: str) -> str:
+    """Return scheme://host[:port]/path with userinfo, query strings, and fragments stripped."""
+    try:
+        sp = urllib.parse.urlsplit(str(url))
+    except Exception:
+        return "[INVALID_URL]"
+    host = sp.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host_fmt = f"[{host}]"
+    else:
+        host_fmt = host
+    port_part = f":{sp.port}" if sp.port is not None else ""
+    return f"{sp.scheme}://{host_fmt}{port_part}{sp.path}"
+
+
+def _scrub_text_and_urls(text: str, *, extra_secrets: Collection[str] = ()) -> str:
+    """Scrub secrets, paths, Bearer tokens, and query-bearing URLs from log/error text."""
+    out = scrub_secrets(str(text))
+    for secret in extra_secrets:
+        s = str(secret or "").strip()
+        if s and len(s) >= 4:
+            out = out.replace(s, "[REDACTED_TOKEN]")
+    out = re.sub(r"Bearer\s+[A-Za-z0-9._~+/=-]+", "Bearer [REDACTED_TOKEN]", out, flags=re.IGNORECASE)
+    out = re.sub(r"(https?://[^\s?\"'#]+)\?[^\s\"'#]+", r"\1?[REDACTED_QUERY]", out, flags=re.IGNORECASE)
+    return out
+
+
+def _is_loopback_host(hostname: str | None) -> bool:
+    return bool(hostname and hostname.lower() in _LOCALHOST_HOSTS)
+
+
+def _validate_https_or_test_url(
+    raw_url: str,
+    *,
+    allow_insecure_http: bool = False,
+    context: str = "URL",
+) -> urllib.parse.SplitResult:
+    try:
+        sp = urllib.parse.urlsplit(str(raw_url).strip())
+    except Exception as exc:
+        raise ValueError(f"Malformed {context}.") from exc
+    if not sp.scheme or not sp.hostname:
+        raise ValueError(f"Invalid {context}: scheme and hostname are required.")
+    if sp.username is not None or sp.password is not None:
+        raise PermissionError(f"Refusing {context} with embedded URL credentials ({_scrub_url(raw_url)}).")
+    if sp.fragment:
+        raise PermissionError(f"Refusing {context} with URL fragment ({_scrub_url(raw_url)}).")
+    scheme = sp.scheme.lower()
+    if scheme == "https":
+        return sp
+    if scheme == "http" and allow_insecure_http and _is_loopback_host(sp.hostname):
+        return sp
+    raise PermissionError(
+        f"Refusing insecure non-HTTPS {context} ({_scrub_url(raw_url)})."
+    )
+
+
+def _resolve_allowed_r2_hosts(explicit_hosts: Collection[str] | None) -> frozenset[str]:
+    if explicit_hosts is not None:
+        return frozenset(h.strip().lower() for h in explicit_hosts if h and h.strip())
+    env_hosts = os.environ.get("GC2_ALLOWED_R2_HOSTS", "")
+    return frozenset(h.strip().lower() for h in env_hosts.split(",") if h.strip())
+
+
+def _validate_upload_destination(
+    rel_or_abs: str,
+    *,
+    base_url: str,
+    allow_insecure_http: bool = False,
+    allowed_r2_hosts: Collection[str] | None = None,
+    expected_task_id: str,
+    expected_attempt: int,
+    expected_upload_id: str | None = None,
+    expected_object_key: str | None = None,
+) -> tuple[str, bool]:
+    """Validate upload destination; return ``(resolved_url, is_same_origin_control_plane)``."""
+    candidate = str(rel_or_abs or "").strip()
+    if not candidate:
+        raise ValueError("Missing upload destination URL/path.")
+    if candidate.startswith("//"):
+        raise PermissionError("Refusing protocol-relative upload_url.")
+    base_sp = _validate_https_or_test_url(base_url, allow_insecure_http=allow_insecure_http, context="control_plane_url")
+    if "://" in candidate or candidate.startswith(("http:", "https:")):
+        put_url = candidate
+    elif candidate.startswith("/"):
+        put_url = f"{base_url.rstrip('/')}/{candidate.lstrip('/')}"
+    else:
+        raise PermissionError(f"Unsupported upload destination format: {_scrub_url(candidate)}")
+
+    put_sp = _validate_https_or_test_url(put_url, allow_insecure_http=allow_insecure_http, context="upload_url")
+    same_origin = (
+        put_sp.scheme.lower() == base_sp.scheme.lower()
+        and put_sp.netloc.lower() == base_sp.netloc.lower()
+    )
+    if same_origin:
+        if expected_upload_id and expected_upload_id not in put_sp.path:
+            raise RemoteArtifactIntegrityError(
+                f"Same-origin upload_url does not match declared upload_id ({_scrub_url(put_url)})."
+            )
+        return put_url, True
+
+    # Cross-origin destination: strict HTTPS presigned R2 policy (never receives worker/referee Bearer token)
+    if put_sp.scheme.lower() != "https" and not (
+        allow_insecure_http and _is_loopback_host(put_sp.hostname)
+    ):
+        raise PermissionError(
+            f"Refusing non-HTTPS cross-origin upload_url ({_scrub_url(put_url)})."
+        )
+    host_lower = (put_sp.hostname or "").lower()
+    allowlist = _resolve_allowed_r2_hosts(allowed_r2_hosts)
+    if host_lower not in allowlist:
+        raise PermissionError(
+            f"Untrusted cross-origin upload host {_scrub_url(put_url)} is not in allowed R2 hosts."
+        )
+    qs = urllib.parse.parse_qs(put_sp.query, keep_blank_values=False)
+    if "X-Amz-Signature" not in qs or "X-Amz-Expires" not in qs:
+        raise PermissionError(
+            f"Cross-origin R2 upload_url missing required presigned signature/expiry parameters ({_scrub_url(put_url)})."
+        )
+    path_clean = put_sp.path.lstrip("/")
+    if expected_object_key:
+        exp_key = str(expected_object_key).lstrip("/")
+        if exp_key not in path_clean:
+            raise RemoteArtifactIntegrityError(
+                f"Presigned upload_url path not bound to expected object key ({_scrub_url(put_url)})."
+            )
+    elif expected_upload_id:
+        if expected_upload_id not in path_clean and expected_task_id not in path_clean:
+            raise RemoteArtifactIntegrityError(
+                f"Presigned upload_url path not bound to upload/task identity ({_scrub_url(put_url)})."
+            )
+    elif expected_task_id not in path_clean or f"{int(expected_attempt)}" not in path_clean:
+        raise RemoteArtifactIntegrityError(
+            f"Presigned upload_url path not bound to task/attempt ({_scrub_url(put_url)})."
+        )
+    return put_url, False
+
+
+def _parse_content_length(headers_map: Mapping[str, str], *, max_bytes: int, safe_url: str) -> int | None:
+    raw_len = headers_map.get("content-length")
+    if raw_len is None or raw_len == "":
+        return None
+    try:
+        val = int(str(raw_len).strip())
+    except ValueError as exc:
+        raise RemoteArtifactIntegrityError(f"Malformed Content-Length header from {safe_url}.") from exc
+    if val < 0 or val > max_bytes:
+        raise RemoteArtifactIntegrityError(
+            f"Response Content-Length {val} exceeds allowed limit ({max_bytes} bytes) from {safe_url}."
+        )
+    return val
+
+
+def _wrap_http_fn(http_fn: Any, *, allow_insecure_http: bool, default_max_bytes: int = MAX_CONTROL_JSON_BYTES) -> Any:
+    """Bind transport options cleanly only when invoking the built-in ``_http_call``."""
+    if http_fn is _http_call:
+        def _bound_http(
+            method: str,
+            url: str,
+            *,
+            headers: Mapping[str, str],
+            json_body: Mapping[str, Any] | None = None,
+            raw_bytes: bytes | None = None,
+            timeout_s: float = 30.0,
+            max_response_bytes: int | None = None,
+        ) -> tuple[int, bytes, dict[str, str]]:
+            return _http_call(
+                method,
+                url,
+                headers=headers,
+                json_body=json_body,
+                raw_bytes=raw_bytes,
+                timeout_s=timeout_s,
+                max_response_bytes=max_response_bytes or default_max_bytes,
+                allow_insecure_http=allow_insecure_http,
+            )
+
+        return _bound_http
+
+    def _bound_custom(
+        method: str,
+        url: str,
+        *,
+        headers: Mapping[str, str],
+        json_body: Mapping[str, Any] | None = None,
+        raw_bytes: bytes | None = None,
+        timeout_s: float = 30.0,
+        max_response_bytes: int | None = None,
+    ) -> tuple[int, bytes, dict[str, str]]:
+        del max_response_bytes
+        return http_fn(
+            method,
+            url,
+            headers=headers,
+            json_body=json_body,
+            raw_bytes=raw_bytes,
+            timeout_s=timeout_s,
+        )
+
+    return _bound_custom
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse all 3xx HTTP redirects cleanly without forwarding headers."""
+
+    def _reject(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any) -> Any:
+        if fp is not None:
+            try:
+                fp.close()
+            except Exception:
+                pass
+        raise PermissionError(f"HTTP redirect ({int(code)}) refused for {_scrub_url(req.full_url)}.")
+
+    redirect_request = lambda self, req, fp, code, msg, headers, newurl: None  # noqa: E731
+    http_error_301 = _reject
+    http_error_302 = _reject
+    http_error_303 = _reject
+    http_error_307 = _reject
+    http_error_308 = _reject
+
+
+def _read_bounded_http_body(
+    chunks: Any,
+    *,
+    status: int,
+    resp_headers: Mapping[str, str],
+    max_bytes: int,
+    safe_url: str,
+) -> bytes:
+    """Read HTTP body with independent bounds on wire bytes and decompressed payload size."""
+    ce = str(resp_headers.get("content-encoding") or "").strip().lower()
+    is_identity = ce in ("", "identity")
+    is_gzip = ce in ("gzip", "x-gzip")
+    is_deflate = ce == "deflate"
+    if not (is_identity or is_gzip or is_deflate):
+        if status >= 400:
+            # Consume up to error cap only so control-plane error text/codes surface cleanly.
+            err_raw = bytearray()
+            cap = min(max_bytes, 65536)
+            for ch in chunks:
+                if not ch:
+                    continue
+                take = min(len(ch), cap - len(err_raw))
+                err_raw.extend(ch[:take])
+                if len(err_raw) >= cap:
+                    break
+            return bytes(err_raw)
+        raise RemoteArtifactIntegrityError(
+            f"Unsupported HTTP Content-Encoding {ce!r} from {safe_url}."
+        )
+
+    limit = max_bytes if status < 400 else min(max_bytes, 65536)
+    declared_wire_len = (
+        _parse_content_length(resp_headers, max_bytes=limit, safe_url=safe_url)
+        if status < 400
+        else None
+    )
+
+    decomp: Any = None
+    deflate_fallback_allowed = is_deflate
+    if is_gzip:
+        decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    elif is_deflate:
+        decomp = zlib.decompressobj(zlib.MAX_WBITS)
+
+    wire_total = 0
+    decoded_buf = bytearray()
+
+    for chunk in chunks:
+        if not chunk:
+            continue
+        wire_total += len(chunk)
+        if wire_total > limit:
+            if status >= 400:
+                break
+            raise RemoteArtifactIntegrityError(
+                f"HTTP wire response exceeded max bound ({max_bytes} bytes) from {safe_url}."
+            )
+        if decomp is None:
+            decoded_buf.extend(chunk)
+            continue
+
+        remaining = limit - len(decoded_buf)
+        if remaining < 0:
+            raise RemoteArtifactIntegrityError(
+                f"Decompressed HTTP response exceeded max bound ({max_bytes} bytes) from {safe_url}."
+            )
+        try:
+            out = decomp.decompress(chunk, remaining + 1)
+        except zlib.error as exc:
+            if deflate_fallback_allowed and not decoded_buf:
+                deflate_fallback_allowed = False
+                try:
+                    decomp = zlib.decompressobj(-zlib.MAX_WBITS)
+                    out = decomp.decompress(chunk, remaining + 1)
+                except zlib.error as exc2:
+                    if status >= 400:
+                        return bytes(decoded_buf)
+                    raise RemoteArtifactIntegrityError(
+                        f"Malformed compressed HTTP response ({ce}) from {safe_url}: {exc2}"
+                    ) from exc2
+            else:
+                if status >= 400:
+                    return bytes(decoded_buf)
+                raise RemoteArtifactIntegrityError(
+                    f"Malformed compressed HTTP response ({ce}) from {safe_url}: {exc}"
+                ) from exc
+        deflate_fallback_allowed = False
+        decoded_buf.extend(out)
+        if len(decoded_buf) > limit or decomp.unconsumed_tail:
+            if status >= 400:
+                del decoded_buf[limit:]
+                break
+            raise RemoteArtifactIntegrityError(
+                f"Decompressed HTTP response exceeded max bound ({max_bytes} bytes) from {safe_url}."
+            )
+
+    if status < 400 and declared_wire_len is not None and wire_total != declared_wire_len:
+        raise RemoteArtifactIntegrityError(
+            f"HTTP wire response truncated ({wire_total} of {declared_wire_len} bytes) from {safe_url}."
+        )
+
+    if decomp is not None and status < 400:
+        remaining = limit - len(decoded_buf)
+        try:
+            tail = decomp.flush(remaining + 1)
+        except zlib.error as exc:
+            raise RemoteArtifactIntegrityError(
+                f"Malformed compressed HTTP response ({ce}) from {safe_url}: {exc}"
+            ) from exc
+        decoded_buf.extend(tail)
+        if len(decoded_buf) > limit or not decomp.eof:
+            if len(decoded_buf) > limit:
+                raise RemoteArtifactIntegrityError(
+                    f"Decompressed HTTP response exceeded max bound ({max_bytes} bytes) from {safe_url}."
+                )
+            raise RemoteArtifactIntegrityError(
+                f"Truncated compressed HTTP response ({ce}) from {safe_url}."
+            )
+
+    return bytes(decoded_buf)
+
+
 def _http_call(
     method: str,
     url: str,
@@ -57,54 +421,159 @@ def _http_call(
     json_body: Mapping[str, Any] | None = None,
     raw_bytes: bytes | None = None,
     timeout_s: float = 30.0,
+    max_response_bytes: int = MAX_CONTROL_JSON_BYTES,
+    allow_insecure_http: bool = False,
+    _transport: str | None = None,
 ) -> tuple[int, bytes, dict[str, str]]:
-    """Execute HTTP request via httpx if installed, falling back to stdlib urllib cleanly."""
+    """Execute bounded HTTP request via httpx (if installed) or stdlib urllib with redirects disabled."""
     if json_body is not None and raw_bytes is not None:
         raise ValueError("Specify at most one of json_body or raw_bytes.")
+    _validate_https_or_test_url(url, allow_insecure_http=allow_insecure_http, context="HTTP URL")
+    safe_url = _scrub_url(url)
+    max_bytes = max(1, int(max_response_bytes))
     body_bytes = canonical_ecmascript_json_bytes(json_body) if json_body is not None else raw_bytes
     req_headers = dict(headers)
+    if not any(k.lower() == "accept-encoding" for k in req_headers):
+        req_headers["Accept-Encoding"] = "identity"
     if json_body is not None:
         req_headers.setdefault("Content-Type", "application/json")
-    try:
-        import httpx
+    secret_hints = [
+        req_headers.get("Authorization", "").removeprefix("Bearer ").strip(),
+    ]
 
-        with httpx.Client(timeout=timeout_s) as client:
-            resp = client.request(
-                method.upper(),
-                url,
-                headers=req_headers,
-                content=body_bytes,
-            )
-            return int(resp.status_code), bytes(resp.content), {k.lower(): v for k, v in resp.headers.items()}
-    except ImportError:
-        pass
+    if _transport in (None, "httpx"):
+        try:
+            import httpx
 
+            try:
+                with httpx.Client(timeout=timeout_s, follow_redirects=False) as client:
+                    with client.stream(
+                        method.upper(),
+                        url,
+                        headers=req_headers,
+                        content=body_bytes,
+                    ) as resp:
+                        status = int(resp.status_code)
+                        if 300 <= status < 400:
+                            raise PermissionError(f"HTTP redirect ({status}) refused for {safe_url}.")
+                        resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                        payload = _read_bounded_http_body(
+                            resp.iter_raw(chunk_size=_HTTP_CHUNK_BYTES),
+                            status=status,
+                            resp_headers=resp_headers,
+                            max_bytes=max_bytes,
+                            safe_url=safe_url,
+                        )
+                        return status, payload, resp_headers
+            except (httpx.RemoteProtocolError, httpx.DecodingError) as exc:
+                raise RemoteArtifactIntegrityError(
+                    f"Malformed or truncated HTTP response from {safe_url}: {_scrub_text_and_urls(str(exc), extra_secrets=secret_hints)}"
+                ) from exc
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                raise RemoteTransportError(
+                    f"HTTP transport failure calling {safe_url}: {_scrub_text_and_urls(str(exc), extra_secrets=secret_hints)}"
+                ) from exc
+        except ImportError:
+            if _transport == "httpx":
+                raise
+
+    opener = urllib.request.build_opener(_NoRedirectHandler())
     req = urllib.request.Request(url, data=body_bytes, headers=req_headers, method=method.upper())
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-            return int(resp.status), bytes(resp.read()), resp_headers
+        resp = opener.open(req, timeout=timeout_s)
     except urllib.error.HTTPError as exc:
-        err_bytes = exc.read() if exc.fp is not None else b""
-        resp_headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else ())}
-        return int(exc.code), bytes(err_bytes), resp_headers
+        try:
+            code = int(exc.code)
+            if 300 <= code < 400:
+                raise PermissionError(f"HTTP redirect ({code}) refused for {safe_url}.") from exc
+            resp_headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else ())}
+            err_fp = exc.fp
+
+            def _err_chunks(fp: Any = err_fp):
+                if fp is None:
+                    return
+                while True:
+                    part = fp.read(_HTTP_CHUNK_BYTES)
+                    if not part:
+                        break
+                    yield part
+
+            err_body = _read_bounded_http_body(
+                _err_chunks(),
+                status=code,
+                resp_headers=resp_headers,
+                max_bytes=max_bytes,
+                safe_url=safe_url,
+            )
+            return code, err_body, resp_headers
+        finally:
+            try:
+                exc.close()
+            except Exception:
+                pass
+    except PermissionError:
+        raise
+    except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as exc:
+        raise RemoteTransportError(
+            f"HTTP transport failure calling {safe_url}: {_scrub_text_and_urls(str(exc), extra_secrets=secret_hints)}"
+        ) from exc
+
+    try:
+        status = int(resp.status)
+        if 300 <= status < 400:
+            raise PermissionError(f"HTTP redirect ({status}) refused for {safe_url}.")
+        resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+
+        def _resp_chunks():
+            while True:
+                part = resp.read(_HTTP_CHUNK_BYTES)
+                if not part:
+                    break
+                yield part
+
+        payload = _read_bounded_http_body(
+            _resp_chunks(),
+            status=status,
+            resp_headers=resp_headers,
+            max_bytes=max_bytes,
+            safe_url=safe_url,
+        )
+        return status, payload, resp_headers
+    except PermissionError:
+        raise
+    except http.client.IncompleteRead as exc:
+        raise RemoteArtifactIntegrityError(
+            f"HTTP stream truncated while reading {safe_url}."
+        ) from exc
+    except (TimeoutError, socket.timeout, OSError) as exc:
+        raise RemoteTransportError(
+            f"HTTP stream failure reading {safe_url}: {_scrub_text_and_urls(str(exc), extra_secrets=secret_hints)}"
+        ) from exc
+    finally:
+        try:
+            resp.close()
+        except Exception:
+            pass
 
 
 def _raise_for_control_status(status: int, raw: bytes) -> dict[str, Any]:
     from .cluster import DuplicateSubmissionError, WorkerAuthorizationError
 
-    text = scrub_secrets(raw.decode("utf-8", errors="replace"))
+    text = _scrub_text_and_urls(raw.decode("utf-8", errors="replace"))
     if status == 409:
         raise DuplicateSubmissionError(text)
     if status in (401, 403):
         raise WorkerAuthorizationError(text)
     if status >= 400:
-        raise RuntimeError(f"Control plane HTTP {status}: {text}")
+        raise RemoteTransportError(f"Control plane HTTP {status}: {text}")
     if not raw:
         return {}
-    parsed = safe_json_loads(raw.decode("utf-8"))
+    try:
+        parsed = safe_json_loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise RemoteArtifactIntegrityError(f"Malformed JSON response from control plane: {exc}") from exc
     if not isinstance(parsed, dict):
-        raise ValueError("Expected JSON object response from control plane.")
+        raise RemoteArtifactIntegrityError("Expected JSON object response from control plane.")
     return parsed
 
 
@@ -152,8 +621,12 @@ def upload_prediction_artifact_remote(
     artifact: Mapping[str, Any],
     transport: str = "auto",
     http_fn: Any = _http_call,
+    allow_insecure_http: bool = False,
+    allowed_r2_hosts: Collection[str] | None = None,
 ) -> dict[str, Any]:
-    """Upload prediction artifact via two-step private R2 flow or bounded inline fallback."""
+    """Upload prediction artifact via verified two-step R2/Worker flow or bounded inline fallback."""
+    _validate_https_or_test_url(control_plane_url, allow_insecure_http=allow_insecure_http, context="control_plane_url")
+    bound_http = _wrap_http_fn(http_fn, allow_insecure_http=allow_insecure_http, default_max_bytes=MAX_CONTROL_JSON_BYTES)
     base_url = control_plane_url.rstrip("/")
     officiality = str(artifact.get("officiality") or "")
     art_bytes, art_sha256, pred_sha256, clean_art = build_canonical_prediction_artifact_bytes(
@@ -168,7 +641,7 @@ def upload_prediction_artifact_remote(
 
     headers: dict[str, str] = {"Accept": "application/json", "Content-Type": "application/json"}
     if worker_token:
-        headers["Authorization"] = f"Bearer {worker_token}"
+        headers["Authorization"] = f"Bearer {worker_token.strip()}"
 
     decl_body: dict[str, Any] = {
         "task_id": task_id,
@@ -201,7 +674,7 @@ def upload_prediction_artifact_remote(
     if include_inline:
         decl_body["artifact"] = clean_art
 
-    st, raw, _ = http_fn(
+    st, raw, _ = bound_http(
         "POST",
         f"{base_url}/api/v2/control/tasks/artifact",
         headers=headers,
@@ -213,19 +686,69 @@ def upload_prediction_artifact_remote(
     resp = _raise_for_control_status(st, raw)
 
     upload_url = resp.get("upload_url") or resp.get("upload_path")
-    upload_id = resp.get("upload_id")
+    upload_id = str(resp.get("upload_id") or "") or None
+    object_key = str(resp.get("object_key") or "") or None
     if upload_url or upload_id:
         rel_or_abs = str(upload_url or f"/api/v2/control/tasks/artifact/{upload_id}")
-        put_url = rel_or_abs if rel_or_abs.startswith("https://") or rel_or_abs.startswith("http://") else f"{base_url}/{rel_or_abs.lstrip('/')}"
-        put_headers = {
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "X-GC2-Artifact-SHA256": art_sha256,
-        }
-        if worker_token:
-            put_headers["Authorization"] = f"Bearer {worker_token}"
-        p_st, p_raw, _ = http_fn("PUT", put_url, headers=put_headers, raw_bytes=art_bytes, timeout_s=60.0)
-        final_resp = _raise_for_control_status(p_st, p_raw)
+        put_url, is_same_origin = _validate_upload_destination(
+            rel_or_abs,
+            base_url=base_url,
+            allow_insecure_http=allow_insecure_http,
+            allowed_r2_hosts=allowed_r2_hosts,
+            expected_task_id=task_id,
+            expected_attempt=int(attempt_number),
+            expected_upload_id=upload_id,
+            expected_object_key=object_key,
+        )
+        put_headers: dict[str, str] = {"Accept": "application/json", "Content-Type": "application/json"}
+        if is_same_origin:
+            put_headers["X-GC2-Artifact-SHA256"] = art_sha256
+            if worker_token:
+                put_headers["Authorization"] = f"Bearer {worker_token.strip()}"
+        else:
+            # Presigned R2 destination: never attach worker/referee Bearer Authorization.
+            extra_headers = resp.get("upload_headers")
+            if isinstance(extra_headers, Mapping):
+                for hk, hv in extra_headers.items():
+                    h_low = str(hk).strip().lower()
+                    if h_low in _SAFE_PRESIGNED_UPLOAD_HEADERS and hv is not None:
+                        put_headers[str(hk).strip()] = str(hv)
+        try:
+            p_st, p_raw, _ = bound_http("PUT", put_url, headers=put_headers, raw_bytes=art_bytes, timeout_s=60.0)
+        except PermissionError:
+            raise
+        except Exception as exc:
+            raise RemoteTransportError(
+                f"Upload failed to {_scrub_url(put_url)}: {_scrub_text_and_urls(str(exc), extra_secrets=[worker_token or ''])}"
+            ) from exc
+
+        if is_same_origin:
+            final_resp = _raise_for_control_status(p_st, p_raw)
+        else:
+            if p_st >= 400:
+                raise RemoteTransportError(
+                    f"Presigned R2 PUT HTTP {p_st} at {_scrub_url(put_url)}"
+                )
+            commit_body: dict[str, Any] = {
+                "task_id": task_id,
+                "worker_id": worker_id,
+                "lease_id": lease_id,
+                "attempt_number": int(attempt_number),
+                "upload_id": upload_id,
+                "object_key": object_key,
+                "artifact_sha256": art_sha256,
+                "prediction_artifact_sha256": pred_sha256,
+                "size_bytes": size_bytes,
+            }
+            c_st, c_raw, _ = bound_http(
+                "POST",
+                f"{base_url}/api/v2/control/tasks/artifact/commit",
+                headers=headers,
+                json_body=commit_body,
+                timeout_s=30.0,
+            )
+            final_resp = _raise_for_control_status(c_st, c_raw)
+
         if final_resp.get("artifact_sha256") and str(final_resp["artifact_sha256"]).lower() != art_sha256:
             raise RemoteArtifactIntegrityError(
                 f"Uploaded R2 artifact SHA-256 mismatch: expected={art_sha256}, got={final_resp.get('artifact_sha256')!r}"
@@ -243,18 +766,112 @@ def upload_prediction_artifact_remote(
     return resp
 
 
+def _disallowed_non_referee_secrets() -> list[str]:
+    out: list[str] = []
+    for env_name in (
+        "GC2_WORKER_TOKEN",
+        "GC2_ADMIN_TOKEN",
+        "GC2_CONTROL_TOKEN",
+        "GC2_OFFICIAL_CONTROL_TOKEN",
+    ):
+        val = (os.environ.get(env_name) or "").strip()
+        if val:
+            out.append(val)
+    return out
+
+
 def resolve_referee_token(*, explicit_token: str | None = None, env_var: str = "GC2_REFEREE_TOKEN") -> str:
-    """Resolve referee-only credential without accepting worker or admin secrets."""
-    tok = explicit_token or os.environ.get(env_var) or os.environ.get("GC2_REFEREE_OIDC_TOKEN")
+    """Resolve referee session credential without accepting whitespace, worker, or admin tokens."""
+    raw = explicit_token if explicit_token is not None else os.environ.get(env_var)
+    tok = str(raw or "").strip()
     if not tok:
         raise PermissionError(
-            f"Referee credential missing; set {env_var!r} or 'GC2_REFEREE_OIDC_TOKEN'. Worker/admin tokens are not accepted."
+            f"Referee session credential missing or whitespace-only; set {env_var!r} or exchange 'GC2_REFEREE_OIDC_TOKEN' via /api/v2/control/referee/session. Worker/admin tokens are not accepted."
         )
-    worker_tok = os.environ.get("GC2_WORKER_TOKEN")
-    admin_tok = os.environ.get("GC2_ADMIN_TOKEN")
-    if (worker_tok and tok == worker_tok) or (admin_tok and tok == admin_tok):
-        raise PermissionError("Refusing referee execution with worker or admin token.")
+    if tok in _disallowed_non_referee_secrets():
+        raise PermissionError("Refusing referee execution with worker, control, or admin token.")
     return tok
+
+
+def exchange_referee_oidc_session(
+    *,
+    control_plane_url: str,
+    oidc_token: str,
+    referee_id: str = "gc2_remote_referee",
+    campaign_id: str | None = None,
+    officiality: str | None = None,
+    http_fn: Any = _http_call,
+    allow_insecure_http: bool = False,
+) -> dict[str, Any]:
+    """One-time exchange of single-use GitHub OIDC JWT for a scoped short-lived referee session token."""
+    _validate_https_or_test_url(control_plane_url, allow_insecure_http=allow_insecure_http, context="control_plane_url")
+    bound_http = _wrap_http_fn(http_fn, allow_insecure_http=allow_insecure_http, default_max_bytes=MAX_CONTROL_JSON_BYTES)
+    oidc = str(oidc_token or "").strip()
+    if not oidc:
+        raise PermissionError("Referee OIDC token missing or whitespace-only.")
+    if oidc in _disallowed_non_referee_secrets():
+        raise PermissionError("Refusing referee OIDC exchange using worker or admin token.")
+
+    base_url = control_plane_url.rstrip("/")
+    body: dict[str, Any] = {"referee_id": str(referee_id)}
+    if campaign_id:
+        body["campaign_id"] = str(campaign_id)
+    if officiality:
+        body["officiality"] = DataOfficiality(officiality).value
+
+    st, raw, _ = bound_http(
+        "POST",
+        f"{base_url}/api/v2/control/referee/session",
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {oidc}",
+        },
+        json_body=body,
+        timeout_s=30.0,
+    )
+    data = _raise_for_control_status(st, raw)
+    session_tok = str(data.get("referee_token") or data.get("token") or "").strip()
+    if not session_tok:
+        raise PermissionError("Control plane referee session exchange returned an empty token.")
+    if session_tok == oidc:
+        raise PermissionError("Control plane referee session exchange echoed the raw single-use OIDC JWT.")
+    if session_tok in _disallowed_non_referee_secrets():
+        raise PermissionError("Control plane referee session token collided with worker/admin credential.")
+    return {**data, "referee_token": session_tok}
+
+
+def resolve_referee_session_token(
+    *,
+    control_plane_url: str,
+    explicit_token: str | None = None,
+    env_var: str = "GC2_REFEREE_TOKEN",
+    oidc_env_var: str = "GC2_REFEREE_OIDC_TOKEN",
+    referee_id: str = "gc2_remote_referee",
+    campaign_id: str | None = None,
+    officiality: str | None = None,
+    http_fn: Any = _http_call,
+    allow_insecure_http: bool = False,
+) -> str:
+    """Resolve pre-issued session token or perform a one-time OIDC-to-session exchange."""
+    candidate = explicit_token if explicit_token is not None else os.environ.get(env_var)
+    if str(candidate or "").strip():
+        return resolve_referee_token(explicit_token=candidate, env_var=env_var)
+    oidc_raw = (os.environ.get(oidc_env_var) or "").strip()
+    if oidc_raw:
+        exchanged = exchange_referee_oidc_session(
+            control_plane_url=control_plane_url,
+            oidc_token=oidc_raw,
+            referee_id=referee_id,
+            campaign_id=campaign_id,
+            officiality=officiality,
+            http_fn=http_fn,
+            allow_insecure_http=allow_insecure_http,
+        )
+        return str(exchanged["referee_token"])
+    raise PermissionError(
+        f"Referee credential missing or whitespace-only; set {env_var!r} or {oidc_env_var!r}. Worker/admin tokens are not accepted."
+    )
 
 
 class RemoteRefereeClient:
@@ -270,16 +887,56 @@ class RemoteRefereeClient:
         evidence_root: Path | None = None,
         referee_id: str = "gc2_remote_referee",
         http_fn: Any = _http_call,
+        allow_insecure_http: bool = False,
     ) -> None:
+        self.allow_insecure_http = bool(allow_insecure_http)
+        _validate_https_or_test_url(
+            control_plane_url,
+            allow_insecure_http=self.allow_insecure_http,
+            context="control_plane_url",
+        )
         self.control_plane_url = control_plane_url.rstrip("/")
-        self.referee_token = str(referee_token or "").strip()
-        if not self.referee_token:
-            raise ValueError("RemoteRefereeClient requires a non-empty referee_token.")
+        self.referee_token = resolve_referee_token(explicit_token=referee_token)
         self.repo_root = Path(repo_root).resolve()
         self.staging_dir = Path(staging_dir) if staging_dir is not None else None
         self.evidence_root = Path(evidence_root) if evidence_root is not None else None
         self.referee_id = referee_id
-        self._http_fn = http_fn
+        self._http_fn = _wrap_http_fn(http_fn, allow_insecure_http=self.allow_insecure_http, default_max_bytes=MAX_CONTROL_JSON_BYTES)
+
+    @classmethod
+    def from_oidc_token(
+        cls,
+        *,
+        control_plane_url: str,
+        oidc_token: str,
+        repo_root: Path,
+        staging_dir: Path | None = None,
+        evidence_root: Path | None = None,
+        referee_id: str = "gc2_remote_referee",
+        campaign_id: str | None = None,
+        officiality: str | None = None,
+        http_fn: Any = _http_call,
+        allow_insecure_http: bool = False,
+    ) -> RemoteRefereeClient:
+        session = exchange_referee_oidc_session(
+            control_plane_url=control_plane_url,
+            oidc_token=oidc_token,
+            referee_id=referee_id,
+            campaign_id=campaign_id,
+            officiality=officiality,
+            http_fn=http_fn,
+            allow_insecure_http=allow_insecure_http,
+        )
+        return cls(
+            control_plane_url=control_plane_url,
+            referee_token=str(session["referee_token"]),
+            repo_root=repo_root,
+            staging_dir=staging_dir,
+            evidence_root=evidence_root,
+            referee_id=referee_id,
+            http_fn=http_fn,
+            allow_insecure_http=allow_insecure_http,
+        )
 
     def _auth_headers(self, *, content_type: str | None = "application/json") -> dict[str, str]:
         headers = {
@@ -319,10 +976,29 @@ class RemoteRefereeClient:
         task = data.get("task") if "task" in data else (data if data.get("task_id") else None)
         if not task:
             return None
-        required = ("task_id", "campaign_id", "officiality", "entrant_id", "dataset_id", "seed", "worker_id", "lease_id", "attempt_number")
+        required = (
+            "task_id",
+            "campaign_id",
+            "officiality",
+            "stage",
+            "entrant_id",
+            "dataset_id",
+            "task_type",
+            "primary_metric",
+            "seed",
+            "worker_id",
+            "lease_id",
+            "attempt_number",
+            "prediction_artifact_sha256",
+        )
         missing = [k for k in required if task.get(k) is None or task.get(k) == ""]
         if missing:
             raise RemoteArtifactIntegrityError(f"Referee claim missing required fields: {missing}")
+        pred_sha = str(task.get("prediction_artifact_sha256") or "").lower()
+        if not _HEX64_RE.match(pred_sha):
+            raise RemoteArtifactIntegrityError(
+                f"Referee claim has invalid prediction_artifact_sha256: {pred_sha!r}"
+            )
         off = str(task["officiality"])
         if off == DataOfficiality.OFFICIAL_SANDBOXED.value:
             digest = str(task.get("approved_image_digest") or "").lower()
@@ -330,10 +1006,22 @@ class RemoteRefereeClient:
                 raise RemoteArtifactIntegrityError(
                     f"OFFICIAL_SANDBOXED referee claim missing canonical approved_image_digest: {digest!r}"
                 )
+            art_sha = str(task.get("artifact_sha256") or "").lower()
+            if not _HEX64_RE.match(art_sha):
+                raise RemoteArtifactIntegrityError(
+                    f"OFFICIAL_SANDBOXED referee claim missing canonical artifact_sha256: {art_sha!r}"
+                )
+            if task.get("size_bytes") is None or int(task["size_bytes"]) <= 0:
+                raise RemoteArtifactIntegrityError("OFFICIAL_SANDBOXED referee claim missing valid size_bytes.")
         return dict(task)
 
     def fetch_prediction_artifact(self, *, task: Mapping[str, Any]) -> tuple[bytes, dict[str, Any], str]:
         tid = str(task["task_id"])
+        officiality = str(task.get("officiality") or "")
+        claimed_bytes_sha = str(task.get("artifact_sha256") or "").lower()
+        if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value and not _HEX64_RE.match(claimed_bytes_sha):
+            raise RemoteArtifactIntegrityError("Claimed OFFICIAL_SANDBOXED task missing canonical artifact_sha256.")
+
         params: dict[str, str] = {
             "attempt_number": str(int(task["attempt_number"])),
             "lease_id": str(task["lease_id"]),
@@ -350,6 +1038,7 @@ class RemoteRefereeClient:
             url,
             headers=self._auth_headers(content_type=None),
             timeout_s=60.0,
+            max_response_bytes=MAX_REMOTE_ARTIFACT_BYTES,
         )
         if st >= 400:
             _raise_for_control_status(st, raw_bytes)
@@ -359,12 +1048,13 @@ class RemoteRefereeClient:
             )
 
         actual_bytes_sha = raw_bytes_sha256(raw_bytes)
-        claimed_bytes_sha = str(task.get("artifact_sha256") or "").lower()
         if claimed_bytes_sha:
             if not _HEX64_RE.match(claimed_bytes_sha) or actual_bytes_sha != claimed_bytes_sha:
                 raise RemoteArtifactIntegrityError(
                     f"Artifact byte SHA-256 mismatch: expected={claimed_bytes_sha}, actual={actual_bytes_sha}"
                 )
+        if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value and task.get("size_bytes") is None:
+            raise RemoteArtifactIntegrityError("Claimed OFFICIAL_SANDBOXED task missing size_bytes.")
         if task.get("size_bytes") is not None and int(task["size_bytes"]) != len(raw_bytes):
             raise RemoteArtifactIntegrityError(
                 f"Artifact size mismatch: expected={task['size_bytes']}, actual={len(raw_bytes)}"
@@ -389,8 +1079,21 @@ class RemoteRefereeClient:
         prediction_artifact_sha256: str | None,
         leakage_audit_passed: bool,
     ) -> dict[str, Any]:
-        err = scrub_secrets(error_summary)
-        pred_sha = prediction_artifact_sha256 or artifact_sha256 or ("0" * 64)
+        err = _scrub_text_and_urls(error_summary, extra_secrets=[self.referee_token])
+        pred_sha = str(prediction_artifact_sha256 or "").lower()
+        if not _HEX64_RE.match(pred_sha):
+            raise RemoteArtifactIntegrityError(
+                "Refusing fail-closed submission without a valid claimed prediction_artifact_sha256."
+            )
+        art_sha = str(artifact_sha256 or "").lower()
+        if not _HEX64_RE.match(art_sha):
+            raise RemoteArtifactIntegrityError(
+                "Refusing fail-closed submission without a valid raw artifact_sha256 (never substituting prediction_artifact_sha256)."
+            )
+        if art_sha == pred_sha:
+            raise RemoteArtifactIntegrityError(
+                "Invalid artifact provenance: raw artifact_sha256 must not equal pre-hash prediction_artifact_sha256."
+            )
         ev_payload = scrub_secrets(
             {
                 "task_id": str(task["task_id"]),
@@ -400,12 +1103,15 @@ class RemoteRefereeClient:
                 "attempt_number": int(task["attempt_number"]),
                 "entrant_id": str(task["entrant_id"]),
                 "dataset_id": str(task["dataset_id"]),
+                "task_type": str(task["task_type"]),
+                "primary_metric": str(task["primary_metric"]),
+                "stage": str(task["stage"]),
                 "seed": int(task["seed"]),
                 "state": RunLifecycleState.FAILED.value,
                 "error_class": error_class,
                 "error_summary": err,
                 "leakage_audit_passed": leakage_audit_passed,
-                "artifact_sha256": artifact_sha256,
+                "artifact_sha256": art_sha,
                 "prediction_artifact_sha256": pred_sha,
                 "referee_evaluated": True,
                 "referee_id": self.referee_id,
@@ -415,6 +1121,8 @@ class RemoteRefereeClient:
         bundle_sha = canonical_ecmascript_sha256(ev_payload)
         idem = f"ref_{task['task_id']}_a{int(task['attempt_number'])}_{pred_sha[:12]}_fail"
         idem = re.sub(r"[^A-Za-z0-9_.:-]", "_", idem)[:128]
+        if not _IDEM_RE.match(idem):
+            idem = f"ref_{hashlib.sha256(idem.encode()).hexdigest()[:24]}"
         return {
             "task_id": str(task["task_id"]),
             "worker_id": str(task["worker_id"]),
@@ -422,13 +1130,13 @@ class RemoteRefereeClient:
             "attempt_number": int(task["attempt_number"]),
             "referee_claim_id": task.get("referee_claim_id"),
             "prediction_artifact_sha256": pred_sha,
-            "artifact_sha256": artifact_sha256 or pred_sha,
+            "artifact_sha256": art_sha,
             "idempotency_key": idem,
             "state": RunLifecycleState.FAILED.value,
             "score": None,
             "skill_score": None,
             "baseline_score": None,
-            "metric": str(task.get("primary_metric") or "roc_auc"),
+            "metric": str(task["primary_metric"]),
             "metric_version": GC2_PROTOCOL_VERSION,
             "train_time_s": 0.0,
             "peak_rss_mb": 0.0,
@@ -446,43 +1154,76 @@ class RemoteRefereeClient:
         artifact: Mapping[str, Any],
         artifact_bytes_sha256: str,
     ) -> dict[str, Any]:
-        """Validate binding/provenance/schema, load protected staged labels, and score independently."""
+        """Validate full identity/provenance/schema, load protected staged labels, and score authoritatively."""
         for fk in _FORBIDDEN_WORKER_ARTIFACT_KEYS:
             if fk in artifact:
                 raise RemoteLeakageViolationError(
                     f"Worker artifact illegally supplied protected key {fk!r}."
                 )
 
-        # Verify task, worker, lease, attempt, entrant, dataset, seed binding inside artifact
         checks = [
             ("task_id", str(task["task_id"]), str(artifact.get("task_id") or "")),
+            ("campaign_id", str(task["campaign_id"]), str(artifact.get("campaign_id") or "")),
+            ("officiality", str(task["officiality"]), str(artifact.get("officiality") or "")),
+            ("stage", str(task["stage"]), str(artifact.get("stage") or "")),
             ("worker_id", str(task["worker_id"]), str(artifact.get("worker_id") or "")),
             ("lease_id", str(task["lease_id"]), str(artifact.get("lease_id") or "")),
             ("entrant_id", str(task["entrant_id"]), str(artifact.get("entrant_id") or "")),
             ("dataset_id", str(task["dataset_id"]), str(artifact.get("dataset_id") or "")),
+            ("task_type", str(task["task_type"]), str(artifact.get("task_type") or "")),
+            ("primary_metric", str(task["primary_metric"]), str(artifact.get("primary_metric") or "")),
             ("attempt_number", str(int(task["attempt_number"])), str(artifact.get("attempt_number") or "")),
             ("seed", str(int(task["seed"])), str(artifact.get("seed") or "")),
         ]
         for field_name, exp_v, got_v in checks:
-            if got_v != exp_v:
+            if not got_v or got_v != exp_v:
                 raise RemoteArtifactIntegrityError(
                     f"Artifact {field_name} binding mismatch: expected={exp_v!r}, got={got_v!r}"
                 )
 
         declared_pred_sha = str(artifact.get("prediction_artifact_sha256") or "").lower()
-        computed_pred_sha = compute_prediction_artifact_sha256(artifact)
+        try:
+            computed_pred_sha = compute_prediction_artifact_sha256(artifact)
+        except (TypeError, ValueError) as exc:
+            raise RemoteArtifactIntegrityError(f"Artifact cannot be canonicalized cleanly: {exc}") from exc
         if not _HEX64_RE.match(declared_pred_sha) or declared_pred_sha != computed_pred_sha:
             raise RemoteArtifactIntegrityError(
                 f"Internal prediction_artifact_sha256 mismatch: declared={declared_pred_sha!r}, computed={computed_pred_sha!r}"
             )
         claimed_pred_sha = str(task.get("prediction_artifact_sha256") or "").lower()
-        if claimed_pred_sha and declared_pred_sha != claimed_pred_sha:
+        if not _HEX64_RE.match(claimed_pred_sha):
+            raise RemoteArtifactIntegrityError(
+                f"Claimed task missing valid prediction_artifact_sha256: {claimed_pred_sha!r}"
+            )
+        if declared_pred_sha != claimed_pred_sha:
             raise RemoteArtifactIntegrityError(
                 f"Claimed prediction_artifact_sha256 mismatch: claim={claimed_pred_sha!r}, artifact={declared_pred_sha!r}"
             )
 
+        bytes_sha_norm = str(artifact_bytes_sha256 or "").lower()
+        if not _HEX64_RE.match(bytes_sha_norm):
+            raise RemoteArtifactIntegrityError(
+                f"Missing or invalid raw artifact_bytes_sha256: {bytes_sha_norm!r}"
+            )
+        claimed_art_sha = str(task.get("artifact_sha256") or "").lower()
+        if str(task["officiality"]) == DataOfficiality.OFFICIAL_SANDBOXED.value and not _HEX64_RE.match(claimed_art_sha):
+            raise RemoteArtifactIntegrityError(
+                f"Claimed OFFICIAL_SANDBOXED task missing valid artifact_sha256: {claimed_art_sha!r}"
+            )
+        if claimed_art_sha:
+            if not _HEX64_RE.match(claimed_art_sha) or bytes_sha_norm != claimed_art_sha:
+                raise RemoteArtifactIntegrityError(
+                    f"Artifact raw byte SHA-256 mismatch: claim={claimed_art_sha!r}, actual={bytes_sha_norm!r}"
+                )
+        if bytes_sha_norm == declared_pred_sha:
+            raise RemoteArtifactIntegrityError(
+                "Invalid artifact provenance: raw artifact_sha256 must not be identical to pre-hash prediction_artifact_sha256."
+            )
+
         officiality = str(task["officiality"])
         if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+            if artifact.get("synthetic_demo_only") is True:
+                raise RemoteLeakageViolationError("Synthetic telemetry rejected in OFFICIAL_SANDBOXED.")
             if artifact.get("execution_kind") != "REAL_GVISOR_CONTAINER" or artifact.get("docker_runtime") != "runsc":
                 raise RemoteArtifactIntegrityError(
                     f"Official artifact must use REAL_GVISOR_CONTAINER + runsc, got {artifact.get('execution_kind')!r}/{artifact.get('docker_runtime')!r}"
@@ -497,45 +1238,99 @@ class RemoteRefereeClient:
                 )
 
         ds_manifest = self.repo_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
-        ds_data = load_staged_dataset_splits(
-            str(task["dataset_id"]),
-            staging_dir=self.staging_dir,
-            manifest_path=ds_manifest if ds_manifest.is_file() else None,
-            seed=int(task["seed"]),
-            verify_hash=True,
-        )
-        if artifact.get("dataset_content_sha256") and str(artifact["dataset_content_sha256"]).lower() != str(ds_data["content_sha256"]).lower():
+        try:
+            ds_data = load_staged_dataset_splits(
+                str(task["dataset_id"]),
+                staging_dir=self.staging_dir,
+                manifest_path=ds_manifest if ds_manifest.is_file() else None,
+                seed=int(task["seed"]),
+                verify_hash=True,
+            )
+        except (FileNotFoundError, KeyError, ValueError, OSError) as exc:
             raise RemoteLeakageViolationError(
-                f"Dataset split content SHA-256 mismatch: staged={ds_data['content_sha256']}, artifact={artifact.get('dataset_content_sha256')}"
+                f"Protected staged dataset/manifest integrity verification failed: {exc}"
+            ) from exc
+
+        auth_task_type = str(ds_data["task_type"])
+        auth_primary_metric = str(ds_data["primary_metric"])
+        auth_stage = str(ds_data["stage"])
+        if str(task["task_type"]) != auth_task_type:
+            raise RemoteLeakageViolationError(
+                f"Task task_type {task['task_type']!r} contradicts authoritative dataset manifest {auth_task_type!r}."
+            )
+        if str(task["primary_metric"]) != auth_primary_metric:
+            raise RemoteLeakageViolationError(
+                f"Task primary_metric {task['primary_metric']!r} contradicts authoritative dataset manifest {auth_primary_metric!r}."
+            )
+        if str(task["stage"]) != auth_stage:
+            raise RemoteLeakageViolationError(
+                f"Task stage {task['stage']!r} contradicts authoritative dataset manifest {auth_stage!r}."
             )
 
-        scored = referee_score_prediction_artifact(
-            artifact,
-            y_test=ds_data["y_test"],
-            y_train=ds_data["y_train"],
-            repo_root=self.repo_root,
-            evidence_root=self.evidence_root,
-            referee_id=self.referee_id,
-        )
+        ds_art_sha = str(artifact.get("dataset_content_sha256") or "").lower()
+        if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value and not _HEX64_RE.match(ds_art_sha):
+            raise RemoteLeakageViolationError(
+                "OFFICIAL_SANDBOXED artifact missing mandatory dataset_content_sha256."
+            )
+        if ds_art_sha and ds_art_sha != str(ds_data["content_sha256"]).lower():
+            raise RemoteLeakageViolationError(
+                f"Dataset split content SHA-256 mismatch: staged={ds_data['content_sha256']}, artifact={ds_art_sha}"
+            )
+
+        try:
+            scored = referee_score_prediction_artifact(
+                artifact,
+                y_test=ds_data["y_test"],
+                y_train=ds_data["y_train"],
+                repo_root=self.repo_root,
+                evidence_root=self.evidence_root,
+                referee_id=self.referee_id,
+                expected_task_type=auth_task_type,
+                expected_primary_metric=auth_primary_metric,
+                expected_dataset_id=str(task["dataset_id"]),
+                expected_campaign_id=str(task["campaign_id"]),
+                expected_stage=auth_stage,
+                expected_officiality=officiality,
+                expected_seed=int(task["seed"]),
+                expected_entrant_id=str(task["entrant_id"]),
+            )
+        except PermissionError as exc:
+            msg = str(exc)
+            if "y_test" in msg or "leakage" in msg.lower() or "protected key" in msg.lower():
+                raise RemoteLeakageViolationError(msg) from exc
+            raise RemoteArtifactIntegrityError(msg) from exc
+        except (ValueError, KeyError, FileNotFoundError, TypeError) as exc:
+            raise RemoteArtifactIntegrityError(f"Referee scoring rejected artifact: {exc}") from exc
+
         # Recompute canonical ECMAScript SHA-256 over evidence_payload (without embedded expected_sha256)
         raw_ev = dict(scored.get("evidence_payload") or {})
         raw_ev.pop("expected_sha256", None)
         raw_ev["artifact_sha256"] = artifact_bytes_sha256
         raw_ev["dataset_content_sha256"] = ds_data["content_sha256"]
+        raw_ev["task_type"] = auth_task_type
+        raw_ev["primary_metric"] = auth_primary_metric
         if task.get("referee_claim_id"):
             raw_ev["referee_claim_id"] = str(task["referee_claim_id"])
         clean_ev = scrub_secrets(raw_ev)
         ev_bytes = canonical_ecmascript_json_bytes(clean_ev)
         if len(ev_bytes) > MAX_INLINE_ARTIFACT_BYTES:
-            raise RemoteArtifactIntegrityError(f"Referee evidence payload exceeds {MAX_INLINE_ARTIFACT_BYTES} bytes.")
+            raise RemoteArtifactIntegrityError(
+                f"Referee evidence payload exceeds {MAX_INLINE_ARTIFACT_BYTES} bytes."
+            )
         bundle_sha = raw_bytes_sha256(ev_bytes)
+
+        if scored["state"] == RunLifecycleState.COMPLETED.value:
+            ev_metric = str(((clean_ev.get("metrics") or {}).get("primary_metric_name")) or "")
+            if ev_metric != auth_primary_metric:
+                raise RemoteArtifactIntegrityError(
+                    f"Evidence metric mismatch: expected={auth_primary_metric!r}, got={ev_metric!r}"
+                )
 
         idem = f"ref_{task['task_id']}_a{int(task['attempt_number'])}_{declared_pred_sha[:12]}"
         idem = re.sub(r"[^A-Za-z0-9_.:-]", "_", idem)[:128]
         if not _IDEM_RE.match(idem):
             idem = f"ref_{hashlib.sha256(idem.encode()).hexdigest()[:24]}"
 
-        metric_name = str(task.get("primary_metric") or artifact.get("primary_metric") or ds_data["primary_metric"])
         return {
             "task_id": str(task["task_id"]),
             "worker_id": str(task["worker_id"]),
@@ -549,7 +1344,7 @@ class RemoteRefereeClient:
             "score": scored.get("score"),
             "skill_score": scored.get("skill_score"),
             "baseline_score": scored.get("baseline_score"),
-            "metric": metric_name,
+            "metric": auth_primary_metric,
             "metric_version": GC2_PROTOCOL_VERSION,
             "train_time_s": float(scored.get("train_time_s", 0.0)),
             "peak_rss_mb": float(scored.get("peak_rss_mb", 0.0)),
@@ -561,7 +1356,11 @@ class RemoteRefereeClient:
         }
 
     def submit_referee_result(self, *, evaluation_result: Mapping[str, Any]) -> dict[str, Any]:
-        payload = {k: v for k, v in evaluation_result.items() if v is not None or k in ("score", "skill_score", "baseline_score", "error_class", "error_summary")}
+        payload = {
+            k: v
+            for k, v in evaluation_result.items()
+            if v is not None or k in ("score", "skill_score", "baseline_score", "error_class", "error_summary")
+        }
         payload.pop("officiality", None)
         st, raw, _ = self._http_fn(
             "POST",

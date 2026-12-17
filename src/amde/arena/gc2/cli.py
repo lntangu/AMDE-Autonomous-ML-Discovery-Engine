@@ -115,6 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cwork.add_argument("--use-container", action="store_true", help="Execute entrants inside Docker/gVisor containers")
     p_cwork.add_argument("--submit-artifacts-only", action="store_true", help="Submit prediction artifacts without referee scoring")
     p_cwork.add_argument("--synthetic-demo-only", action="store_true", help="Connectivity ping only (DEMO_NON_OFFICIAL exclusively; forbidden for official)")
+    p_cwork.add_argument("--allow-insecure-http", action="store_true", help="Isolated local HTTP test servers only (127.0.0.1/localhost)")
 
     p_ref = sub.add_parser("referee-evaluate", help="Run trusted referee scoring on local DB or remote Control Plane EVALUATING artifacts")
     p_ref.add_argument("--db", type=Path, default=None)
@@ -128,6 +129,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ref.add_argument("--evidence-root", type=Path, default=None)
     p_ref.add_argument("--referee-id", default="gc2_trusted_referee")
     p_ref.add_argument("--referee-token-env", default="GC2_REFEREE_TOKEN")
+    p_ref.add_argument("--referee-oidc-env", default="GC2_REFEREE_OIDC_TOKEN")
+    p_ref.add_argument("--allow-insecure-http", action="store_true", help="Isolated local HTTP test servers only (127.0.0.1/localhost)")
 
     return parser
 
@@ -292,21 +295,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "referee-evaluate":
         repo_root = Path(args.repo_root).resolve()
         if args.control_plane_url:
-            from .remote_referee import RemoteRefereeClient, resolve_referee_token
+            from .remote_referee import RemoteRefereeClient, resolve_referee_session_token
 
             try:
-                ref_tok = resolve_referee_token(env_var=str(args.referee_token_env))
-            except PermissionError as exc:
+                ref_tok = resolve_referee_session_token(
+                    control_plane_url=args.control_plane_url,
+                    env_var=str(args.referee_token_env),
+                    oidc_env_var=str(args.referee_oidc_env),
+                    referee_id=args.referee_id,
+                    campaign_id=args.campaign_id,
+                    officiality=args.officiality,
+                    allow_insecure_http=bool(args.allow_insecure_http),
+                )
+                client = RemoteRefereeClient(
+                    control_plane_url=args.control_plane_url,
+                    referee_token=ref_tok,
+                    repo_root=repo_root,
+                    staging_dir=args.staging_dir,
+                    evidence_root=args.evidence_root,
+                    referee_id=args.referee_id,
+                    allow_insecure_http=bool(args.allow_insecure_http),
+                )
+            except (PermissionError, ValueError) as exc:
                 print(safe_json_dumps({"error": str(exc)}))
                 return 2
-            client = RemoteRefereeClient(
-                control_plane_url=args.control_plane_url,
-                referee_token=ref_tok,
-                repo_root=repo_root,
-                staging_dir=args.staging_dir,
-                evidence_root=args.evidence_root,
-                referee_id=args.referee_id,
-            )
             evaluated_list = client.run_until_empty(
                 task_id=args.task_id,
                 campaign_id=args.campaign_id,
@@ -325,7 +337,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         reg = ClusterTaskRegistry(args.db)
         with reg.store._connect() as conn:
-            trow = conn.execute("SELECT dataset_id, seed FROM cluster_tasks WHERE task_id = ?", (args.task_id,)).fetchone()
+            trow = conn.execute("SELECT dataset_id, seed, task_type, primary_metric, stage FROM cluster_tasks WHERE task_id = ?", (args.task_id,)).fetchone()
         if trow is None:
             print(safe_json_dumps({"error": f"Unknown task_id {args.task_id!r}"}))
             return 2
@@ -337,6 +349,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=int(trow["seed"]),
             verify_hash=True,
         )
+        if str(trow["task_type"]) != str(ds_data["task_type"]) or str(trow["primary_metric"]) != str(ds_data["primary_metric"]):
+            print(safe_json_dumps({"error": "Task registry metadata contradicts authoritative dataset manifest."}))
+            return 2
         evaluated = reg.referee_evaluate_task(
             task_id=args.task_id,
             y_test=ds_data["y_test"],
@@ -404,6 +419,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             registry=reg,
             control_plane_url=args.control_plane_url,
             control_token=token,
+            allow_insecure_http=bool(args.allow_insecure_http),
         )
 
         repo_root = Path(args.repo_root).resolve()
@@ -477,6 +493,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                         y_train=executed["y_train"],
                         repo_root=repo_root,
                         evidence_root=runner.evidence_root,
+                        expected_task_type=str(executed.get("task_type") or task.get("task_type") or "") or None,
+                        expected_primary_metric=str(executed.get("primary_metric") or task.get("primary_metric") or "") or None,
+                        expected_dataset_id=str(task["dataset_id"]),
+                        expected_campaign_id=str(task["campaign_id"]),
+                        expected_stage=str(task["stage"]),
+                        expected_officiality=task_officiality,
+                        expected_seed=int(task["seed"]),
+                        expected_entrant_id=str(task["entrant_id"]),
                     )
 
                 results = client.run_until_empty(

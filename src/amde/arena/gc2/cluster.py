@@ -794,14 +794,14 @@ class ClusterTaskRegistry:
         artifact: Mapping[str, Any],
     ) -> dict[str, Any]:
         """Stage a worker-produced prediction artifact for trusted referee scoring (never accepts worker scores)."""
+        from .runner import compute_prediction_artifact_sha256
+
         art = scrub_secrets(dict(artifact))
         exec_kind = str(art.get("execution_kind") or "")
-        art_sha = str(art.get("prediction_artifact_sha256") or "")
+        art_sha = str(art.get("prediction_artifact_sha256") or "").lower()
         if len(art_sha) != 64:
             raise ValueError("prediction_artifact_sha256 must be a valid 64-char SHA-256 hex digest.")
-        expected_sha = canonical_json_sha256(
-            {k: v for k, v in art.items() if k not in ("prediction_artifact_sha256", "y_test", "y_train")}
-        )
+        expected_sha = compute_prediction_artifact_sha256(art)
         if art_sha != expected_sha:
             raise ValueError(f"Prediction artifact SHA-256 mismatch: expected={expected_sha}, got={art_sha}")
 
@@ -945,6 +945,14 @@ class ClusterTaskRegistry:
             repo_root=repo_root,
             evidence_root=evidence_root,
             referee_id=referee_id,
+            expected_task_type=str(trow["task_type"]),
+            expected_primary_metric=str(trow["primary_metric"]),
+            expected_dataset_id=str(trow["dataset_id"]),
+            expected_campaign_id=str(trow["campaign_id"]),
+            expected_stage=str(trow["stage"]),
+            expected_officiality=str(trow["officiality"]),
+            expected_seed=int(trow["seed"]),
+            expected_entrant_id=str(trow["entrant_id"]),
         )
         idem = idempotency_key or f"ref_{task_id}_a{int(trow['attempt_number'])}_{arow['prediction_artifact_sha256'][:12]}"
         return self.submit_task_result(
@@ -1318,6 +1326,8 @@ class FederatedWorkerClient:
         registry: ClusterTaskRegistry | None = None,
         control_plane_url: str | None = None,
         control_token: str | None = None,
+        allow_insecure_http: bool = False,
+        allowed_r2_hosts: tuple[str, ...] | list[str] | None = None,
     ) -> None:
         self.worker_id = worker_id
         self.provider = provider
@@ -1327,6 +1337,16 @@ class FederatedWorkerClient:
         self.vcpu_count = int(vcpu_count)
         self.available_ram_gb = float(available_ram_gb)
         self.registry = registry
+        self.allow_insecure_http = bool(allow_insecure_http)
+        self.allowed_r2_hosts = tuple(allowed_r2_hosts) if allowed_r2_hosts is not None else None
+        if control_plane_url:
+            from .remote_referee import _validate_https_or_test_url
+
+            _validate_https_or_test_url(
+                control_plane_url,
+                allow_insecure_http=self.allow_insecure_http,
+                context="control_plane_url",
+            )
         self.control_plane_url = control_plane_url.rstrip("/") if control_plane_url else None
         self.control_token = control_token
         self._active_leases: dict[str, dict[str, Any]] = {}
@@ -1361,6 +1381,7 @@ class FederatedWorkerClient:
                 "approved_image_digest": approved_image_digest,
             },
             timeout_s=30.0,
+            allow_insecure_http=self.allow_insecure_http,
         )
         data = _raise_for_control_status(st, raw)
         tok = data.get("worker_token") or data.get("token")
@@ -1380,6 +1401,7 @@ class FederatedWorkerClient:
             headers=headers,
             json_body=body,
             timeout_s=30.0,
+            allow_insecure_http=self.allow_insecure_http,
         )
         return _raise_for_control_status(st, raw)
 
@@ -1517,6 +1539,8 @@ class FederatedWorkerClient:
             attempt_number=int(attempt_number),
             artifact=artifact,
             transport=transport,
+            allow_insecure_http=self.allow_insecure_http,
+            allowed_r2_hosts=self.allowed_r2_hosts,
         )
 
     def submit_result(self, payload: Mapping[str, Any]) -> dict[str, Any]:

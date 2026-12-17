@@ -867,6 +867,16 @@ def load_staged_dataset_splits(
                 f"Staged dataset {dataset_id!r} SHA-256 mismatch: expected={expected_sha}, actual={actual_sha256}"
             )
 
+    if catalog_entry is not None and manifest_entry is not None:
+        for meta_key in ("task_type", "primary_metric", "stage", "category"):
+            c_val = str(catalog_entry.get(meta_key) or "").strip()
+            m_val = str(manifest_entry.get(meta_key) or "").strip()
+            if c_val and m_val and c_val != m_val:
+                raise ValueError(
+                    f"Dataset {dataset_id!r} manifest/catalog conflict on {meta_key!r}: "
+                    f"catalog={c_val!r} vs manifest={m_val!r}"
+                )
+
     df = load_dataframe_preserving_dtypes(data_path, schema_path)
     target_col = str(
         (manifest_entry or {}).get("target_column")
@@ -878,6 +888,7 @@ def load_staged_dataset_splits(
     task_type = str((manifest_entry or catalog_entry or {}).get("task_type") or "binary")
     category = str((manifest_entry or catalog_entry or {}).get("category") or "iid_classification")
     primary_metric = str((manifest_entry or catalog_entry or {}).get("primary_metric") or "roc_auc")
+    stage = str((manifest_entry or catalog_entry or {}).get("stage") or "stage_b_confirmatory")
     budget_tier = str((manifest_entry or {}).get("budget_tier") or "small")
     split_config = (catalog_entry or {}).get("split_config") or {}
 
@@ -900,6 +911,7 @@ def load_staged_dataset_splits(
 
     return {
         "dataset_id": str(dataset_id),
+        "stage": stage,
         "task_type": task_type,
         "category": category,
         "split_kind": split_kind,
