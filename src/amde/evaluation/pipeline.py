@@ -401,6 +401,7 @@ class StandardEvaluationPipeline:
                     ultra_wide
                     or (
                         timeout_s > 2.5
+                        and workload_cells >= 2_500
                         and (workload_cells >= 50_000 or blocking_family)
                     )
                 )

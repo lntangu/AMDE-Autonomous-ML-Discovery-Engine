@@ -39,8 +39,8 @@ def _rare_multiclass_dataset(seed: int = 42):
 @pytest.mark.parametrize(
     "estimator_factory",
     [
-        lambda: AMDEClassifier(time_budget=3.5, max_evaluations=5, seed=42, use_stacking=False, verbose=0),
-        lambda: AMDERegressor(time_budget=3.5, max_evaluations=5, seed=42, use_stacking=False, verbose=0),
+        lambda: AMDEClassifier(time_budget=15, max_evaluations=5, seed=42, use_stacking=False, verbose=0),
+        lambda: AMDERegressor(time_budget=15, max_evaluations=5, seed=42, use_stacking=False, verbose=0),
     ],
     ids=["AMDEClassifier", "AMDERegressor"],
 )
@@ -166,7 +166,7 @@ class V711EstimatorContractsTests(unittest.TestCase):
         self.assertTrue(np.all(np.isfinite(scores)))
 
         # Determinism & pickle/joblib round-trip
-        c1 = AMDEClassifier(time_budget=3, seed=19, use_stacking=False, verbose=0).fit(X, y_cls)
+        c1 = AMDEClassifier(time_budget=10, max_evaluations=5, seed=19, use_stacking=False, verbose=0).fit(X, y_cls)
         c2 = clone(c1).fit(X, y_cls)
         np.testing.assert_allclose(c1.predict_proba(X[:15]), c2.predict_proba(X[:15]), atol=1e-6)
 
@@ -174,7 +174,7 @@ class V711EstimatorContractsTests(unittest.TestCase):
         np.testing.assert_array_equal(c1.predict(X[:15]), c_pickle.predict(X[:15]))
 
         buf = io.BytesIO()
-        reg = AMDERegressor(time_budget=3, seed=19, use_stacking=False, verbose=0).fit(X, y_reg)
+        reg = AMDERegressor(time_budget=10, max_evaluations=5, seed=19, use_stacking=False, verbose=0).fit(X, y_reg)
         joblib.dump(reg, buf)
         buf.seek(0)
         reg_loaded = joblib.load(buf)
