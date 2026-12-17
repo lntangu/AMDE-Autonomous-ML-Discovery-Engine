@@ -1,4 +1,4 @@
-"""Verify the static AMDE V7.1 Stable (7.1.0) PWA bundle over local HTTP."""
+"""Verify the static AMDE V7.1 Stable (7.1.1) PWA bundle over local HTTP."""
 
 from __future__ import annotations
 
@@ -98,9 +98,9 @@ def main() -> int:
             assert fetched["/assets/og-card.png"][:8] == b"\x89PNG\r\n\x1a\n"
             assert "<svg" in fetched["/assets/architecture.svg"].decode("utf-8")
             assert demo_data["execution_disclosure"] == "PRECOMPUTED_REAL_AMDE_EXECUTION_ZERO_SERVER_PYTHON"
-            assert demo_data["version"] == "7.1.0", f"Unexpected demo_runs version: {demo_data['version']}"
+            assert demo_data["version"] == "7.1.1", f"Unexpected demo_runs version: {demo_data['version']}"
             assert v71_data["schema"] == "amde-v7-1-confirmatory-display-v1"
-            assert v71_data["version"] == "7.1.0", f"Unexpected v7_1_confirmatory version: {v71_data['version']}"
+            assert v71_data["version"] == "7.1.1", f"Unexpected v7_1_confirmatory version: {v71_data['version']}"
             assert v71_data["cuda_used"] is False
             assert len(v71_data["human_baselines"]) == 9
             src_v71 = ROOT / "reports" / "v7" / "omega_confirmatory_v2_frozen_lr.json"
@@ -124,7 +124,7 @@ def main() -> int:
             assert "amde-v7-1-" in sw_txt, "Service worker cache name must be bumped for V7.1"
             assert 'fetch("./data/arena_display.json")' in js_txt and 'fetch("./data/arena_leaderboard.json")' not in js_txt
             assert 'fetch("./data/v7_1_confirmatory.json")' in js_txt
-            assert "amde-automl==7.1.0" in html and "amde-automl==6.0.0" not in html
+            assert "amde-automl==7.1.1" in html and "amde-automl==6.0.0" not in html
 
             # Verify manifest fields
             assert manifest["display"] == "standalone"

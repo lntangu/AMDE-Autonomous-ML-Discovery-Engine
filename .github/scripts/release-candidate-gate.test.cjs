@@ -24,7 +24,7 @@ function passingRuns(sha, branch) {
 function tagEvidence(overrides = {}) {
   return {
     eventName: "push",
-    ref: "refs/tags/v7.1.0",
+    ref: "refs/tags/v7.1.1",
     sha: mergeSha,
     pullRequest: {
       number: 25,

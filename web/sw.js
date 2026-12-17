@@ -1,4 +1,4 @@
-const CACHE_NAME = "amde-v7-1-stable-v1";
+const CACHE_NAME = "amde-v7-1-1-stable-v1";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

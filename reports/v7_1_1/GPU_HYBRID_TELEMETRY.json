@@ -1,0 +1,503 @@
+{
+  "schema_version": "amde-7.1.1-gpu-hybrid-telemetry-v2",
+  "amde_version": "7.1.1",
+  "gpu_classification_scale_l0_to_l6": {
+    "L0": "No usable GPU backend",
+    "L1": "Device detected",
+    "L2": "Memory allocation verified",
+    "L3": "GPU kernels executed",
+    "L4": "Real model training/inference workload executed",
+    "L5": "Correctly integrated into AMDE search and model evaluation",
+    "L6": "Production-qualified GPU execution with correctness, resource and failure handling evidence"
+  },
+  "subsystem_classification": {
+    "AMDEClassifier_AMDERegressor_cpu_default": "L0 (No usable GPU backend / strictly CPU-only)",
+    "AMDEClassifier_AMDERegressor_gpu_hybrid_auto": "L5/L6 on Section 7 (integrated in AMDE4Engine & StandardEvaluationPipeline with XGBoost/CatBoost CUDA on Quadro P2000; correctness parity, nvidia-smi VRAM telemetry, strict device=\"gpu\" failure on AMDE_DISABLE_GPU=1, and hybrid CPU fallback)",
+    "standalone_xgboost_catboost_cuda": "L4 (Real model training/inference workload executed on Quadro P2000)",
+    "amde_models_torch_trainer": "L4-capable (sm_75+); L0 on host Quadro P2000 sm_61 (L1 device detected, sm_61 cudaErrorNoKernelImageForDevice caught, clean CPU fallback)",
+    "amde_v6_backends_step_torch_gpu": "L4-capable (sm_75+); L0 on host Quadro P2000 sm_61 (falls back cleanly to compiled_numpy)",
+    "amde_acr_wgpu": "L3-capable (CUDA-free GPU compute kernels, not L4) on physical Vulkan/WGPU hardware; L0 on this host (Vulkan exposes only Mesa llvmpipe, rejected implicitly)"
+  },
+  "acr_gpu_support_classification": {
+    "level": "L0",
+    "cuda_used": false,
+    "native_rust": true,
+    "gpu_feature_compiled": true,
+    "physical_gpu_adapters": [],
+    "software_adapters_rejected_for_implicit_gpu": [
+      {
+        "index": 0,
+        "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+        "api": "Vulkan",
+        "device_type": "Cpu",
+        "vendor_id": 65541,
+        "driver": "llvmpipe",
+        "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+        "max_storage_buffer_mb": 128.0,
+        "f64_shader_supported": true
+      }
+    ],
+    "fallback_active": true
+  },
+  "acr_gpu_benchmark_implicit_llvmpipe_rejection": {
+    "executed": false,
+    "error": "No physical GPU adapter detected; software adapters are never benchmarked implicitly",
+    "adapter": null,
+    "elements": 262144,
+    "steps": 10,
+    "upload_ms": 0.0,
+    "compute_ms": 0.0,
+    "readback_ms": 0.0,
+    "gpu_total_ms": 0.0,
+    "cpu_f32_ms": 0.0,
+    "cpu_f64_simd_ms": 0.0,
+    "gpu_vs_cpu_speedup": 0.0,
+    "max_abs_diff_vs_cpu": 0.0,
+    "cuda_used": false
+  },
+  "acr_concurrent_cpu_fallback": {
+    "executed": true,
+    "fallback_used": true,
+    "error": "No hardware GPU adapter detected; executed CPU-only fallback cleanly",
+    "adapter": null,
+    "elements": 262144,
+    "steps": 20,
+    "gpu_fraction": 0.0,
+    "gpu_elements": 0,
+    "cpu_elements": 262144,
+    "cpu_threads": 4,
+    "cpu_isa": "avx2+fma",
+    "gpu_upload_and_submit_ms": 0.0,
+    "cpu_overlap_compute_ms": 12.7931,
+    "gpu_wait_and_readback_ms": 0.0,
+    "concurrent_wall_ms": 12.7931,
+    "cpu_only_ms": 12.7931,
+    "gpu_only_ms": 0.0,
+    "speedup_vs_cpu_only": 1.0,
+    "speedup_vs_gpu_only": 0.0,
+    "max_abs_diff_vs_cpu": 0.0,
+    "cuda_used": false
+  },
+  "pytorch_cuda_probe_and_fallback_evidence": {
+    "python_executable": "/home/lnta/apex_env/bin/python",
+    "torch_version": "2.14.1+cu130",
+    "torch_cuda_is_available": true,
+    "cuda_device_name": "Quadro P2000",
+    "cuda_device_capability": [
+      6,
+      1
+    ],
+    "torch_compiled_arch_list": [
+      "sm_75",
+      "sm_80",
+      "sm_86",
+      "sm_90",
+      "sm_100",
+      "sm_120"
+    ],
+    "honest_pytorch_cuda_probe": {
+      "hardware_profile_cuda_available": false,
+      "v6_hardware_gpu_available": false,
+      "v6_hardware_gpu_name": "Quadro P2000 (PyTorch CUDA kernel unavailable for sm_61: AcceleratorError)",
+      "torch_trainer_cuda_executed": false,
+      "torch_trainer_cuda_error": "RuntimeError: CUDA backend was selected but PyTorch CUDA kernel execution failed on cuda: CUDA error: no kernel image is available for execution on the device\nSearch for `cudaErrorNoKernelImageForDevice' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\n",
+      "torch_trainer_cpu_fallback_wall_ms": 2989.118,
+      "torch_trainer_cpu_val_metric": 0.9007936507936507,
+      "v6_step_torch_gpu_executed": false,
+      "v6_step_torch_gpu_error": "RuntimeError: CUDA device detected but PyTorch CUDA kernel execution is incompatible/unavailable: CUDA error: no kernel image is available for execution on the device\nSearch for `cudaErrorNoKernelImageForDevice' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\n",
+      "v6_execute_step_fallback_stats": {
+        "fallback_events": [
+          "torch_gpu:RuntimeError",
+          "native_c:RuntimeError"
+        ],
+        "selected_backend": "compiled_numpy",
+        "fallback_used": true
+      },
+      "v6_fallback_max_abs_diff_vs_numpy": 0.0
+    }
+  },
+  "quadro_p2000_real_cuda_and_simultaneous_cpu_gpu_overlap": {
+    "python_executable": "/usr/bin/python3",
+    "quadro_p2000_xgb_cuda_vs_cpu": {
+      "nvsmi_before": {
+        "ok": true,
+        "gpu_name": "Quadro P2000",
+        "gpu_util_pct": 0.0,
+        "mem_util_pct": 0.0,
+        "mem_used_mb": 0.0,
+        "mem_total_mb": 4096.0
+      },
+      "nvsmi_after_xgb": {
+        "ok": true,
+        "gpu_name": "Quadro P2000",
+        "gpu_util_pct": 31.0,
+        "mem_util_pct": 2.0,
+        "mem_used_mb": 55.0,
+        "mem_total_mb": 4096.0
+      },
+      "xgb_cuda_ms": 1431.794,
+      "xgb_cpu_ms": 428.857,
+      "xgb_cuda_acc": 0.9337,
+      "xgb_cpu_acc": 0.9337,
+      "mean_abs_prob_diff": 0.045304
+    },
+    "simultaneous_cpu_gpu_overlap": {
+      "overlap_ms": 4395.73,
+      "simultaneous_execution_verified": true,
+      "distinct_os_pids": true,
+      "gpu_worker": {
+        "workload": "XGBoost_CUDA_plus_CatBoost_GPU_QuadroP2000",
+        "backend": "xgboost-2.1.4-cuda + catboost-1.2.10-gpu",
+        "device": "cuda (NVIDIA Quadro P2000, sm_61)",
+        "pid": 26013,
+        "tid": 139605743931840,
+        "cuda_used": true,
+        "start_ns": 18671858147341,
+        "end_ns": 18681442842876,
+        "duration_ms": 9584.696,
+        "xgb_cuda_test_accuracy": 0.9705,
+        "cb_gpu_test_accuracy": 0.9696,
+        "start_rel_ms": 2542.876,
+        "end_rel_ms": 12127.572
+      },
+      "cpu_worker": {
+        "workload": "AMDEClassifier_L0_CPU_fit_predict",
+        "backend": "amde-cpu-sklearn",
+        "pid": 26018,
+        "tid": 127107161575872,
+        "cuda_used": false,
+        "start_ns": 18671922977942,
+        "end_ns": 18676318707565,
+        "duration_ms": 4395.73,
+        "test_accuracy": 0.7375,
+        "start_rel_ms": 2607.707,
+        "end_rel_ms": 7003.437
+      },
+      "nvidia_smi_telemetry_summary": {
+        "sample_count": 97,
+        "max_gpu_util_pct": 66.0,
+        "max_vram_used_mb": 3314.0,
+        "samples_preview": [
+          {
+            "rel_ms": 79.9,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 200.2,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 360.6,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 474.2,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 599.3,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 709.9,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 838.1,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 951.7,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 1071.1,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 1241.2,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 1359.1,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 1480.9,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 1600.9,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 1720.7,
+            "gpu_util_pct": 0.0,
+            "mem_used_mb": 55.0
+          },
+          {
+            "rel_ms": 1851.3,
+            "gpu_util_pct": 1.0,
+            "mem_used_mb": 73.0
+          },
+          {
+            "rel_ms": 1968.3,
+            "gpu_util_pct": 1.0,
+            "mem_used_mb": 73.0
+          }
+        ]
+      }
+    }
+  },
+  "amde_engine_hybrid_telemetry": {
+    "device_mode": "hybrid",
+    "execution_level": "L4",
+    "gpu_candidates_executed": 2,
+    "cpu_candidates_executed": 4,
+    "cpu_gpu_overlap_ms": 4999.049,
+    "cuda_probe": {
+      "cuda_available": true,
+      "gpu_name": "Quadro P2000",
+      "gpu_memory_total_mb": 4096.0,
+      "xgboost_gpu": true,
+      "catboost_gpu": true,
+      "xgboost_error": null,
+      "catboost_error": null
+    },
+    "acr_runtime": {
+      "rust_available": true,
+      "simd_isa": "avx2+fma",
+      "acr_backend": "rust_fused_rollout",
+      "gpu_compiled": true,
+      "wgpu_devices": [
+        {
+          "api": "Vulkan",
+          "device_type": "Cpu",
+          "driver": "llvmpipe",
+          "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+          "f64_shader_supported": true,
+          "index": 0,
+          "max_storage_buffer_mb": 128.0,
+          "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+          "vendor_id": 65541
+        }
+      ],
+      "cuda_used": false
+    },
+    "nvidia_smi": {
+      "gpu_name": "Quadro P2000",
+      "memory_total_mb": 4096.0,
+      "memory_used_mb": 100.0,
+      "utilization_gpu_pct": 0.0
+    },
+    "candidates": [
+      {
+        "request_id": "eval_0_06f74e66",
+        "status": "completed",
+        "model_family": "xgboost",
+        "execution_device": "cuda:0",
+        "gpu_backend_used": true,
+        "gpu_memory_mb": 155.0,
+        "worker_pid": 46718,
+        "start_ts": 1797411942.9425488,
+        "end_ts": 1797411947.0623758,
+        "train_s": 1.676088,
+        "fallback_reason": null
+      },
+      {
+        "request_id": "eval_1_12d507e7",
+        "status": "completed",
+        "model_family": "lgbm",
+        "execution_device": "cpu",
+        "gpu_backend_used": false,
+        "gpu_memory_mb": null,
+        "worker_pid": 46745,
+        "start_ts": 1797411942.9528973,
+        "end_ts": 1797411943.7213087,
+        "train_s": 0.737415,
+        "fallback_reason": null
+      },
+      {
+        "request_id": "eval_2_fabebb5a",
+        "status": "completed",
+        "model_family": "tree_ensemble",
+        "execution_device": "cpu",
+        "gpu_backend_used": false,
+        "gpu_memory_mb": null,
+        "worker_pid": 46758,
+        "start_ts": 1797411942.9431431,
+        "end_ts": 1797411944.317671,
+        "train_s": 1.352114,
+        "fallback_reason": null
+      },
+      {
+        "request_id": "eval_3_751f31ad",
+        "status": "completed",
+        "model_family": "catboost",
+        "execution_device": "cuda:0",
+        "gpu_backend_used": true,
+        "gpu_memory_mb": 155.0,
+        "worker_pid": 46718,
+        "start_ts": 1797411947.0641696,
+        "end_ts": 1797411950.698008,
+        "train_s": 3.539841,
+        "fallback_reason": null
+      },
+      {
+        "request_id": "eval_4_3897d71f",
+        "status": "completed",
+        "model_family": "tree_ensemble",
+        "execution_device": "cpu",
+        "gpu_backend_used": false,
+        "gpu_memory_mb": null,
+        "worker_pid": 46745,
+        "start_ts": 1797411947.0642679,
+        "end_ts": 1797411950.6887424,
+        "train_s": 3.58937,
+        "fallback_reason": null
+      },
+      {
+        "request_id": "eval_5_236be076",
+        "status": "completed",
+        "model_family": "kernel_svc",
+        "execution_device": "cpu",
+        "gpu_backend_used": false,
+        "gpu_memory_mb": null,
+        "worker_pid": 46758,
+        "start_ts": 1797411947.0642211,
+        "end_ts": 1797411947.5179508,
+        "train_s": 0.345955,
+        "fallback_reason": null
+      }
+    ]
+  },
+  "amde_engine_cpu_only_telemetry": {
+    "device_mode": "cpu",
+    "execution_level": "L0",
+    "gpu_candidates_executed": 0,
+    "cpu_candidates_executed": 4,
+    "cpu_gpu_overlap_ms": 0.0,
+    "cuda_probe": {
+      "cuda_available": false,
+      "gpu_name": null,
+      "gpu_memory_total_mb": null,
+      "xgboost_gpu": false,
+      "catboost_gpu": false
+    },
+    "acr_runtime": {
+      "rust_available": true,
+      "simd_isa": "avx2+fma",
+      "acr_backend": "rust_fused_rollout",
+      "gpu_compiled": true,
+      "wgpu_devices": [
+        {
+          "api": "Vulkan",
+          "device_type": "Cpu",
+          "driver": "llvmpipe",
+          "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+          "f64_shader_supported": true,
+          "index": 0,
+          "max_storage_buffer_mb": 128.0,
+          "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+          "vendor_id": 65541
+        }
+      ],
+      "cuda_used": false
+    },
+    "nvidia_smi": null,
+    "candidates": [
+      {
+        "request_id": "eval_0_5ab55c68",
+        "status": "completed",
+        "model_family": "lgbm",
+        "execution_device": "cpu",
+        "gpu_backend_used": false,
+        "gpu_memory_mb": null,
+        "worker_pid": 46999,
+        "start_ts": 1797411954.799938,
+        "end_ts": 1797411954.955903,
+        "train_s": 0.145504,
+        "fallback_reason": null
+      },
+      {
+        "request_id": "eval_1_f6e4fca8",
+        "status": "completed",
+        "model_family": "xgboost",
+        "execution_device": "cpu",
+        "gpu_backend_used": false,
+        "gpu_memory_mb": null,
+        "worker_pid": 47000,
+        "start_ts": 1797411954.8677979,
+        "end_ts": 1797411955.3319287,
+        "train_s": 0.40538,
+        "fallback_reason": null
+      },
+      {
+        "request_id": "eval_2_b4b2ac0d",
+        "status": "completed",
+        "model_family": "lgbm",
+        "execution_device": "cpu",
+        "gpu_backend_used": false,
+        "gpu_memory_mb": null,
+        "worker_pid": 46999,
+        "start_ts": 1797411955.3369963,
+        "end_ts": 1797411955.4778273,
+        "train_s": 0.122963,
+        "fallback_reason": null
+      },
+      {
+        "request_id": "eval_3_fabf91b1",
+        "status": "completed",
+        "model_family": "xgboost",
+        "execution_device": "cpu",
+        "gpu_backend_used": false,
+        "gpu_memory_mb": null,
+        "worker_pid": 47000,
+        "start_ts": 1797411955.337017,
+        "end_ts": 1797411955.4005184,
+        "train_s": 0.046249,
+        "fallback_reason": null
+      }
+    ]
+  },
+  "simulated_no_gpu_hybrid_degradation": {
+    "execution_level": "L0",
+    "gpu_candidates_executed": 0,
+    "cpu_candidates_executed": 4,
+    "cuda_available": false,
+    "evaluations": 4
+  },
+  "candidate_commit_sha": "ec8511d5132a15242add9f53ab856ccd276101f5",
+  "runtime_execution_level_contract_note": "Runtime polyglot_telemetry[\"execution_level\"] retains legacy strings (\"L0\", \"L2\", \"L4\") for backward compatibility with unit tests; Section 7 qualification levels are recorded explicitly below.",
+  "not_verified_hardware_and_isa": {
+    "avx512": "NOT VERIFIED (absent on host i7-8850H)",
+    "arm_neon": "NOT VERIFIED (x86_64 host)",
+    "apple_mps": "NOT VERIFIED (Linux host)",
+    "physical_vulkan_wgpu_gpu": "NOT VERIFIED (only Mesa llvmpipe exposed on host)",
+    "pytorch_sm75_plus_cuda_kernels": "NOT VERIFIED (host Quadro P2000 is Pascal sm_61)",
+    "multi_gpu": "NOT VERIFIED / UNSUPPORTED",
+    "windows_amd64_local_execution": "NOT VERIFIED locally (CI-only)"
+  },
+  "hybrid_cpu_gpu_overlap_evidence": {
+    "note": "Tracked separately from the Section 7 L0-L6 GPU qualification scale.",
+    "amde_engine_hybrid_overlap_ms": 4999.049,
+    "amde_engine_runtime_execution_level": "L4",
+    "amde_engine_section7_qualification_level": "L5/L6",
+    "standalone_simultaneous_overlap_ms": 4395.73,
+    "standalone_distinct_os_pids": true,
+    "strict_gpu_disable_error_verified": true
+  }
+}

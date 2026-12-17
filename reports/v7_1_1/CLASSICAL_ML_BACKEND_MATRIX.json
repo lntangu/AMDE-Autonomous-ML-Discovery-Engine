@@ -1,0 +1,294 @@
+{
+  "schema_version": "amde-7.1.1-classical-ml-matrix-v1",
+  "amde_version": "7.1.1",
+  "preload_lightgbm_runtime": {
+    "preload_error": null,
+    "lgbm_version": "4.7.0",
+    "torch_imported_during_preload": false
+  },
+  "capabilities": {
+    "hist_gradient_boosting": {
+      "family": "hist_gradient_boosting",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": true,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "1.9.1",
+      "availability_error": null,
+      "supports_categorical": true,
+      "canonical_family": "tree_ensemble",
+      "ensemble_type": "hist_gradient_boosting",
+      "execution_level": "L0",
+      "available": true
+    },
+    "gradient_boosting": {
+      "family": "gradient_boosting",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": false,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "1.9.1",
+      "availability_error": null,
+      "supports_categorical": false,
+      "canonical_family": "tree_ensemble",
+      "ensemble_type": "gradient_boosting",
+      "execution_level": "L0",
+      "available": true
+    },
+    "random_forest": {
+      "family": "random_forest",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": false,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "1.9.1",
+      "availability_error": null,
+      "supports_categorical": false,
+      "canonical_family": "tree_ensemble",
+      "ensemble_type": "random_forest",
+      "execution_level": "L0",
+      "available": true
+    },
+    "tree_ensemble": {
+      "family": "tree_ensemble",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": false,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "1.9.1",
+      "availability_error": null,
+      "supports_categorical": false,
+      "canonical_family": "tree_ensemble",
+      "ensemble_type": null,
+      "execution_level": "L0",
+      "available": true
+    },
+    "linear": {
+      "family": "linear",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": false,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "1.9.1",
+      "availability_error": null,
+      "supports_categorical": false,
+      "canonical_family": "linear",
+      "ensemble_type": null,
+      "execution_level": "L0",
+      "available": true
+    },
+    "mlp": {
+      "family": "mlp",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": false,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "1.9.1",
+      "availability_error": null,
+      "supports_categorical": false,
+      "canonical_family": "mlp",
+      "ensemble_type": null,
+      "execution_level": "L0",
+      "available": true
+    },
+    "kernel_svc": {
+      "family": "kernel_svc",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": false,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "1.9.1",
+      "availability_error": null,
+      "supports_categorical": false,
+      "canonical_family": "kernel_svc",
+      "ensemble_type": null,
+      "execution_level": "L0",
+      "available": true
+    },
+    "lgbm": {
+      "family": "lgbm",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": true,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "4.7.0",
+      "availability_error": null,
+      "supports_categorical": true,
+      "canonical_family": "lgbm",
+      "ensemble_type": null,
+      "execution_level": "L0",
+      "available": true
+    },
+    "xgboost": {
+      "family": "xgboost",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": true,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "2.1.4",
+      "availability_error": null,
+      "supports_categorical": true,
+      "canonical_family": "xgboost",
+      "ensemble_type": null,
+      "execution_level": "L0",
+      "available": true
+    },
+    "catboost": {
+      "family": "catboost",
+      "tasks": [
+        "classification",
+        "regression"
+      ],
+      "supports_multiclass": true,
+      "supports_single_class": false,
+      "supports_nan": true,
+      "supports_cpu": true,
+      "supports_gpu": false,
+      "installed": true,
+      "version": "1.2.10",
+      "availability_error": null,
+      "supports_categorical": true,
+      "canonical_family": "catboost",
+      "ensemble_type": null,
+      "execution_level": "L0",
+      "available": true
+    }
+  },
+  "opt_in_gpu_capabilities": {
+    "hist_gradient_boosting": {
+      "supports_gpu": false,
+      "execution_level": "L0"
+    },
+    "gradient_boosting": {
+      "supports_gpu": false,
+      "execution_level": "L0"
+    },
+    "random_forest": {
+      "supports_gpu": false,
+      "execution_level": "L0"
+    },
+    "tree_ensemble": {
+      "supports_gpu": false,
+      "execution_level": "L0"
+    },
+    "linear": {
+      "supports_gpu": false,
+      "execution_level": "L0"
+    },
+    "mlp": {
+      "supports_gpu": false,
+      "execution_level": "L0"
+    },
+    "kernel_svc": {
+      "supports_gpu": false,
+      "execution_level": "L0"
+    },
+    "lgbm": {
+      "supports_gpu": false,
+      "execution_level": "L0"
+    },
+    "xgboost": {
+      "supports_gpu": true,
+      "execution_level": "L2",
+      "section7_gpu_level": "L4"
+    },
+    "catboost": {
+      "supports_gpu": true,
+      "execution_level": "L2",
+      "section7_gpu_level": "L4"
+    }
+  },
+  "explicit_error_propagation": {
+    "unavailable_backend_status": "failed",
+    "unavailable_backend_error": "Simulated missing libgomp.so.1",
+    "direct_gpu_pipeline": {
+      "xgboost_gpu": {
+        "status": "completed",
+        "execution_device": "cuda:0",
+        "gpu_backend_used": true,
+        "gpu_memory_mb": 100.0
+      },
+      "lgbm_gpu_rejected": {
+        "status": "failed",
+        "error_message": "GPU execution requested (device='gpu'), but backend 'lgbm' does not have verified CUDA GPU support on this host."
+      }
+    }
+  },
+  "extreme_regression_guards_1e16": {
+    "linear": {
+      "status": "completed",
+      "r2": 0.00206,
+      "error": null
+    },
+    "mlp": {
+      "status": "completed",
+      "r2": -0.05809,
+      "error": null
+    },
+    "kernel_svc": {
+      "status": "completed",
+      "r2": -0.71055,
+      "error": null
+    }
+  },
+  "candidate_commit_sha": "ec8511d5132a15242add9f53ab856ccd276101f5",
+  "section7_gpu_level_mapping_note": "Runtime BackendCapability.execution_level uses internal strings (\"L0\"/\"L2\"); on the canonical Section 7 scale, CUDA xgboost/catboost model execution corresponds to L4 (L5/L6 inside AMDE4Engine).",
+  "platform_loading_notes": {
+    "linux_libgomp": "preload_lightgbm_runtime() preloads libgomp.so.1 from torch/lib or scikit_learn.libs without importing torch; minimal Linux venvs lacking both system libgomp1 and torch/lib surface explicit missing-libgomp.so.1 error while AMDE continues on remaining backends.",
+    "windows_dll_order": "NOT VERIFIED locally (CI-only); Windows AMD64 OpenMP/VC++ DLL resolution depends on package import/DLL-directory load order."
+  }
+}

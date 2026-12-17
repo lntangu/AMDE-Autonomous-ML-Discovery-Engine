@@ -55,7 +55,12 @@ def _build_portable_c_shared_lib(output_dir: Path, compiler=None, object_dir: Pa
         compiler.link_shared_object(
             objects,
             str(out),
-            export_symbols=["amde_algir_step", "amde_algir_instr_bytes", "amde_algir_double_align"],
+            export_symbols=[
+                "amde_algir_step",
+                "amde_algir_instr_bytes",
+                "amde_algir_double_align",
+                "amde_c99_sanitize_clip_f64",
+            ],
         )
         if not out.is_file():
             raise RuntimeError(f"MSVC reported success but did not produce {out}")

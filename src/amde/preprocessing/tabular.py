@@ -9,9 +9,15 @@ without mutating caller DataFrames.
 from __future__ import annotations
 
 import hashlib
+import os
 from typing import Any, Optional
 import numpy as np
 import pandas as pd
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+preload_lightgbm_runtime()
+
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import KFold, StratifiedKFold
@@ -30,11 +36,204 @@ def _reject_sparse_input(X: Any) -> None:
         pass
 
 
+def _reject_complex_input(X: Any) -> None:
+    """Rejects complex-valued arrays or DataFrames explicitly per scikit-learn contract."""
+    if isinstance(X, pd.DataFrame):
+        for col in X.columns:
+            s = X[col]
+            if isinstance(s.dtype, np.dtype) and np.issubdtype(s.dtype, np.complexfloating):
+                raise ValueError("Complex data not supported")
+            if s.dtype == object:
+                sample = s.dropna().to_numpy()[:256]
+                if any(isinstance(v, (complex, np.complexfloating)) for v in sample):
+                    raise ValueError("Complex data not supported")
+        return
+    arr = np.asarray(X)
+    if np.iscomplexobj(arr):
+        raise ValueError("Complex data not supported")
+    if arr.dtype == object:
+        sample = arr.ravel()[:256]
+        if any(isinstance(v, (complex, np.complexfloating)) for v in sample):
+            raise ValueError("Complex data not supported")
+
+
+_NUMERIC_EXTREME_TRIGGER = 1e12
+_FLOAT32_SAFE_CEILING = 1e15
+
+
 def _float32_safe_max() -> float:
     return float(np.finfo(np.float32).max * 0.999)
 
 
-def _sanitize_series_numeric(col_series: pd.Series, f32_safe_max: float) -> tuple[pd.Series, int, int]:
+def _fit_numeric_clip_bounds(arr: np.ndarray) -> dict[int, tuple[float, float]]:
+    """Computes robust per-column winsorization bounds only when extreme magnitudes (>1e12) exist."""
+    bounds: dict[int, tuple[float, float]] = {}
+    if arr.ndim != 2 or arr.shape[0] == 0:
+        return bounds
+    for j in range(arr.shape[1]):
+        col = arr[:, j]
+        finite = col[np.isfinite(col)]
+        if len(finite) == 0:
+            continue
+        max_abs = float(np.max(np.abs(finite)))
+        if max_abs <= _NUMERIC_EXTREME_TRIGGER:
+            continue
+        q01, q25, q50, q75, q99 = np.quantile(finite, [0.01, 0.25, 0.50, 0.75, 0.99])
+        iqr = float(q75 - q25)
+        robust_scale = max(iqr, float(np.max(np.abs([q01, q50, q99]))), 1.0)
+        if robust_scale < 1e9:
+            spread = max(1e6, 100.0 * robust_scale)
+            lo = max(-_FLOAT32_SAFE_CEILING, float(q50 - spread))
+            hi = min(_FLOAT32_SAFE_CEILING, float(q50 + spread))
+        else:
+            lo, hi = -_FLOAT32_SAFE_CEILING, _FLOAT32_SAFE_CEILING
+        bounds[j] = (lo, hi)
+    return bounds
+
+
+def _normalize_c99_provider(raw: Optional[str]) -> str:
+    if not raw:
+        return "c99_pep3118"
+    low = str(raw).lower()
+    if "ctypes" in low:
+        return "c99_ctypes"
+    if "c99" in low or "cpython" in low or "pep3118" in low:
+        return "c99_pep3118"
+    if "numpy" in low or "pure_python" in low or "fallback" in low:
+        return "numpy_fallback"
+    return "c99_pep3118"
+
+
+def _try_c99_sanitize_clip_f64(
+    arr_1d: np.ndarray,
+    *,
+    abs_limit: float,
+    clip_lo: Optional[float] = None,
+    clip_hi: Optional[float] = None,
+) -> Optional[tuple[np.ndarray, int, int, str]]:
+    """Routes 1-D contiguous float64 sanitization & clipping through C99 when available."""
+    if os.environ.get("AMDE_DISABLE_NATIVE_BUILD") == "1":
+        return None
+    if arr_1d.ndim != 1 or len(arr_1d) < 128:
+        return None
+    try:
+        from amde.v6 import backends as _v6_backends
+        fn = getattr(_v6_backends, "c99_sanitize_clip_f64", None)
+        if fn is None:
+            return None
+    except (ImportError, RuntimeError, AttributeError):
+        return None
+
+    buf = np.ascontiguousarray(arr_1d, dtype=np.float64).copy()
+    try:
+        res = fn(buf, abs_limit=float(abs_limit), clip_lo=clip_lo, clip_hi=clip_hi)
+    except TypeError:
+        lo_arg = -float(abs_limit) if clip_lo is None else float(clip_lo)
+        hi_arg = float(abs_limit) if clip_hi is None else float(clip_hi)
+        try:
+            res = fn(buf, abs_limit=float(abs_limit), clip_lo=lo_arg, clip_hi=hi_arg)
+        except (ImportError, RuntimeError, AttributeError, TypeError, ValueError):
+            return None
+    except (ImportError, RuntimeError, AttributeError, ValueError):
+        return None
+
+    out_arr = buf
+    inf_cnt = 0
+    ovf_cnt = 0
+    raw_prov: Optional[str] = None
+
+    if isinstance(res, np.ndarray):
+        out_arr = res
+    elif isinstance(res, dict):
+        out_arr = np.asarray(res.get("array", res.get("out", buf)), dtype=np.float64)
+        inf_cnt = int(res.get("inf_count", 0))
+        ovf_cnt = int(res.get("overflow_count", 0))
+        raw_prov = res.get("provider")
+    elif isinstance(res, tuple):
+        ints = [x for x in res if isinstance(x, (int, np.integer)) and not isinstance(x, bool)]
+        strs = [x for x in res if isinstance(x, str)]
+        dicts = [x for x in res if isinstance(x, dict)]
+        arrs = [x for x in res if isinstance(x, np.ndarray)]
+        if arrs:
+            out_arr = arrs[0]
+        if dicts:
+            meta = dicts[0]
+            inf_cnt = int(meta.get("inf_count", inf_cnt))
+            ovf_cnt = int(meta.get("overflow_count", meta.get("clipped_count", ovf_cnt)))
+            raw_prov = meta.get("provider", raw_prov)
+        if len(ints) >= 2:
+            inf_cnt, ovf_cnt = int(ints[0]), int(ints[1])
+        elif len(ints) == 1:
+            inf_cnt = int(ints[0])
+        if strs:
+            raw_prov = strs[0]
+
+    if raw_prov is None:
+        try:
+            prov_pair = _v6_backends._get_native_provider()
+            raw_prov = prov_pair[0] if isinstance(prov_pair, tuple) and prov_pair else None
+        except Exception:
+            raw_prov = None
+
+    norm_prov = _normalize_c99_provider(raw_prov)
+    if norm_prov == "numpy_fallback":
+        return None
+    return out_arr, inf_cnt, ovf_cnt, norm_prov
+
+
+def _apply_numeric_clip_bounds(
+    arr: np.ndarray,
+    bounds: dict[int, tuple[float, float]],
+    c99_stats: Optional[dict[str, Any]] = None,
+) -> np.ndarray:
+    """Applies fitted winsorization bounds and enforces float32-safe ceiling without altering normal data."""
+    if arr.ndim != 2 or arr.shape[0] == 0 or arr.shape[1] == 0:
+        return arr
+    out = arr
+    copied = False
+    f32_safe_max = _float32_safe_max()
+    if out.shape[0] >= 128:
+        used_c99 = False
+        for j in range(out.shape[1]):
+            lo, hi = bounds.get(j, (-_FLOAT32_SAFE_CEILING, _FLOAT32_SAFE_CEILING))
+            c99_res = _try_c99_sanitize_clip_f64(out[:, j], abs_limit=f32_safe_max, clip_lo=lo, clip_hi=hi)
+            if c99_res is not None:
+                c_arr, _, _, prov = c99_res
+                if not copied:
+                    out = out.copy()
+                    copied = True
+                out[:, j] = c_arr
+                used_c99 = True
+                if c99_stats is not None:
+                    c99_stats["calls"] = int(c99_stats.get("calls", 0)) + 1
+                    c99_stats["provider"] = prov
+        if used_c99 and len(bounds) == out.shape[1]:
+            return out
+
+    for j, (lo, hi) in bounds.items():
+        if j < out.shape[1]:
+            if not copied:
+                out = out.copy()
+                copied = True
+            col = out[:, j]
+            finite_mask = np.isfinite(col)
+            if finite_mask.any():
+                col[finite_mask] = np.clip(col[finite_mask], lo, hi)
+    finite_all = np.isfinite(out)
+    if finite_all.any():
+        max_abs = float(np.max(np.abs(out[finite_all])))
+        if max_abs > _FLOAT32_SAFE_CEILING:
+            if not copied:
+                out = out.copy()
+            out[finite_all] = np.clip(out[finite_all], -_FLOAT32_SAFE_CEILING, _FLOAT32_SAFE_CEILING)
+    return out
+
+
+def _sanitize_series_numeric(
+    col_series: pd.Series,
+    f32_safe_max: float,
+    c99_stats: Optional[dict[str, Any]] = None,
+) -> tuple[pd.Series, int, int]:
     """Normalizes numeric/datetime/boolean Series to float64 with non-finite/overflow masked to NaN."""
     if pd.api.types.is_datetime64_any_dtype(col_series):
         # Convert datetimes cleanly to seconds since epoch (NaT -> NaN)
@@ -54,6 +253,14 @@ def _sanitize_series_numeric(col_series: pd.Series, f32_safe_max: float) -> tupl
     except (TypeError, ValueError):
         vals = pd.to_numeric(col_series, errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
 
+    c99_res = _try_c99_sanitize_clip_f64(vals, abs_limit=f32_safe_max, clip_lo=None, clip_hi=None)
+    if c99_res is not None:
+        out_vals, inf_count, overflow_count, prov = c99_res
+        if c99_stats is not None:
+            c99_stats["calls"] = int(c99_stats.get("calls", 0)) + 1
+            c99_stats["provider"] = prov
+        return pd.Series(out_vals, index=col_series.index, dtype=np.float64), inf_count, overflow_count
+
     inf_mask = np.isinf(vals)
     finite_mask = np.isfinite(vals)
     overflow_mask = np.zeros_like(vals, dtype=bool)
@@ -68,7 +275,10 @@ def _sanitize_series_numeric(col_series: pd.Series, f32_safe_max: float) -> tupl
     return pd.Series(vals, index=col_series.index, dtype=np.float64), inf_count, overflow_count
 
 
-def _sanitize_dataframe_with_telemetry(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict[str, int]]]:
+def _sanitize_dataframe_with_telemetry(
+    df: pd.DataFrame,
+    c99_stats: Optional[dict[str, Any]] = None,
+) -> tuple[pd.DataFrame, dict[str, dict[str, int]]]:
     """Creates a clean defensive copy normalizing categoricals, extension dtypes, and float bounds."""
     if not isinstance(df, pd.DataFrame):
         raise TypeError(f"Expected pandas DataFrame, got {type(df).__name__}")
@@ -86,7 +296,7 @@ def _sanitize_dataframe_with_telemetry(df: pd.DataFrame) -> tuple[pd.DataFrame, 
             or pd.api.types.is_bool_dtype(s.dtype)
             or pd.api.types.is_datetime64_any_dtype(s.dtype)
         ):
-            clean_s, n_inf, n_ovf = _sanitize_series_numeric(s, f32_safe_max)
+            clean_s, n_inf, n_ovf = _sanitize_series_numeric(s, f32_safe_max, c99_stats=c99_stats)
             col_data[c] = clean_s
             if n_inf > 0 or n_ovf > 0:
                 telemetry[str(c)] = {"inf_replaced": n_inf, "float32_overflow_replaced": n_ovf}
@@ -193,6 +403,9 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         max_ohe_columns: int = 512,
         smoothing: float = 10.0,
         cv_folds: int = 5,
+        add_missing_indicators: bool = False,
+        min_missing_rate: float = 0.05,
+        max_missing_indicators: int = 32,
     ):
         self.handle_unknown = handle_unknown
         self.missing_cat_token = missing_cat_token
@@ -201,10 +414,14 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         self.max_ohe_columns = max_ohe_columns
         self.smoothing = smoothing
         self.cv_folds = cv_folds
+        self.add_missing_indicators = add_missing_indicators
+        self.min_missing_rate = min_missing_rate
+        self.max_missing_indicators = max_missing_indicators
 
         self.feature_names_in_: Optional[np.ndarray] = None
         self.numeric_columns_: list[str] = []
         self.all_nan_numeric_columns_: list[str] = []
+        self.missing_indicator_indices_: list[int] = []
         self.categorical_columns_: list[str] = []
         self.low_cardinality_columns_: list[str] = []
         self.high_cardinality_columns_: list[str] = []
@@ -212,11 +429,25 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         self.high_card_encoders_: dict[str, dict[str, Any]] = {}
         self.imputer_: Optional[SimpleImputer] = None
         self.numeric_telemetry_: dict[str, dict[str, int]] = {}
+        self.numeric_clip_bounds_: dict[int, tuple[float, float]] = {}
+        self.c99_kernel_calls_: int = 0
+        self.c99_provider_: str = "numpy_fallback"
         self.n_features_in_: int = 0
         self.n_features_out_: int = 0
         self.is_fitted_: bool = False
         self._train_fingerprint: Optional[str] = None
         self._train_oof_high_card_: Optional[np.ndarray] = None
+
+    def __sklearn_tags__(self) -> Any:
+        tags = super().__sklearn_tags__()
+        tags.input_tags.allow_nan = True
+        tags.input_tags.categorical = True
+        tags.input_tags.string = True
+        tags.input_tags.sparse = False
+        return tags
+
+    def _more_tags(self) -> dict[str, Any]:
+        return {"allow_nan": True}
 
     def _compute_smoothed_target_map(self, tokens: pd.Series, y_num: np.ndarray, global_mean: float) -> dict[str, float]:
         """Computes Empirical Bayes smoothed target means purely from positional Series + array."""
@@ -299,6 +530,27 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
 
         return oof_matrix
 
+    def _select_missing_indicator_indices(self, arr: np.ndarray) -> list[int]:
+        """Selects numeric column indices with meaningful partial missingness, capped cleanly."""
+        if not self.add_missing_indicators or arr.ndim != 2 or arr.shape[0] == 0 or arr.shape[1] == 0:
+            return []
+        cap = max(0, int(self.max_missing_indicators))
+        if cap == 0:
+            return []
+        min_rate = float(self.min_missing_rate)
+        miss_rates = np.mean(np.isnan(arr), axis=0)
+        candidates: list[tuple[float, int]] = []
+        for j, rate in enumerate(miss_rates):
+            r = float(rate)
+            if min_rate <= r < 1.0:
+                candidates.append((-(r * (1.0 - r)), j))
+        if not candidates:
+            return []
+        if len(candidates) > cap:
+            candidates.sort(key=lambda item: (item[0], item[1]))
+            candidates = candidates[:cap]
+        return sorted(j for _, j in candidates)
+
     def fit(self, X: Any, y: Any = None) -> "TabularPreprocessor":
         """Fits schema detectors, numerical imputers, and categorical encoders strictly on training data."""
         _reject_sparse_input(X)
@@ -306,22 +558,33 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         if isinstance(X, pd.Series):
             X = X.to_frame()
 
+        _reject_complex_input(X)
+
         self._train_fingerprint = None
         self._train_oof_high_card_ = None
         self.all_nan_numeric_columns_ = []
+        self.missing_indicator_indices_ = []
         self.numeric_telemetry_ = {}
+        self.numeric_clip_bounds_ = {}
+        self.c99_kernel_calls_ = 0
+        self.c99_provider_ = "numpy_fallback"
+        c99_stats: dict[str, Any] = {"calls": 0, "provider": "numpy_fallback"}
 
         if isinstance(X, pd.DataFrame):
-            if len(X) == 0 or X.shape[1] == 0:
+            if len(X) == 0:
                 raise ValueError(
-                    f"TabularPreprocessor.fit requires non-empty 2-D input, got DataFrame shape={X.shape}."
+                    f"Found array with 0 sample(s) (shape={X.shape}) while a minimum of 1 is required by TabularPreprocessor."
+                )
+            if X.shape[1] == 0:
+                raise ValueError(
+                    f"Found array with 0 feature(s) (shape={X.shape}) while a minimum of 1 is required by TabularPreprocessor."
                 )
             if X.columns.duplicated().any():
                 dups = [str(c) for c in X.columns[X.columns.duplicated()].unique().tolist()]
                 raise ValueError(
                     f"TabularPreprocessor.fit found duplicate DataFrame column names: {dups}."
                 )
-            X_clean, telemetry = _sanitize_dataframe_with_telemetry(X)
+            X_clean, telemetry = _sanitize_dataframe_with_telemetry(X, c99_stats=c99_stats)
             self.numeric_telemetry_ = telemetry
             self.feature_names_in_ = np.array(X_clean.columns, dtype=object)
             self.n_features_in_ = len(X_clean.columns)
@@ -338,9 +601,12 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                 except TypeError:
                     imputer = SimpleImputer(strategy=self.impute_strategy)
                 num_vals = X_clean[num_cols].to_numpy(dtype=np.float64, na_value=np.nan)
+                self.numeric_clip_bounds_ = _fit_numeric_clip_bounds(num_vals)
+                num_vals = _apply_numeric_clip_bounds(num_vals, self.numeric_clip_bounds_, c99_stats=c99_stats)
                 self.all_nan_numeric_columns_ = [
                     col for j, col in enumerate(num_cols) if not np.isfinite(num_vals[:, j]).any()
                 ]
+                self.missing_indicator_indices_ = self._select_missing_indicator_indices(num_vals)
                 imputer.fit(num_vals)
                 self.imputer_ = imputer
             else:
@@ -396,13 +662,23 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                 self._train_fingerprint = _df_content_fingerprint(X_clean)
 
             n_high_encoded = len(high_cat_cols) * 2
-            self.n_features_out_ = len(num_cols) + n_low_encoded + n_high_encoded
+            self.n_features_out_ = len(num_cols) + len(self.missing_indicator_indices_) + n_low_encoded + n_high_encoded
 
         else:
             X_arr = np.asarray(X)
-            if X_arr.ndim != 2 or X_arr.shape[0] == 0 or X_arr.shape[1] == 0:
+            if X_arr.ndim != 2:
                 raise ValueError(
-                    f"TabularPreprocessor.fit expects a non-empty 2-D array, got shape={X_arr.shape}."
+                    f"Expected 2-D array (2D array), got {X_arr.ndim}D array instead (shape={X_arr.shape}). "
+                    "Reshape your data either using array.reshape(-1, 1) if your data has a single feature "
+                    "or array.reshape(1, -1) if it contains a single sample."
+                )
+            if X_arr.shape[0] == 0:
+                raise ValueError(
+                    f"Found array with 0 sample(s) (shape={X_arr.shape}) while a minimum of 1 is required by TabularPreprocessor."
+                )
+            if X_arr.shape[1] == 0:
+                raise ValueError(
+                    f"Found array with 0 feature(s) (shape={X_arr.shape}) while a minimum of 1 is required by TabularPreprocessor."
                 )
             if X_arr.dtype.kind in ("O", "U", "S"):
                 cols = [f"feat_{i}" for i in range(X_arr.shape[1])]
@@ -410,11 +686,31 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                 return self.fit(df, y=y)
             arr = np.asarray(X_arr, dtype=np.float64)
             f32_safe_max = _float32_safe_max()
-            inf_mask = np.isinf(arr)
-            finite_mask = np.isfinite(arr)
-            ovf_mask = np.zeros_like(arr, dtype=bool)
-            ovf_mask[finite_mask] = np.abs(arr[finite_mask]) > f32_safe_max
-            arr = np.where(inf_mask | ovf_mask, np.nan, arr)
+            if arr.shape[0] >= 128:
+                arr = arr.copy()
+                for j in range(arr.shape[1]):
+                    c99_res = _try_c99_sanitize_clip_f64(arr[:, j], abs_limit=f32_safe_max, clip_lo=None, clip_hi=None)
+                    if c99_res is not None:
+                        c_arr, _, _, prov = c99_res
+                        arr[:, j] = c_arr
+                        c99_stats["calls"] = int(c99_stats.get("calls", 0)) + 1
+                        c99_stats["provider"] = prov
+                    else:
+                        col = arr[:, j]
+                        inf_m = np.isinf(col)
+                        fin_m = np.isfinite(col)
+                        ovf_m = np.zeros_like(col, dtype=bool)
+                        ovf_m[fin_m] = np.abs(col[fin_m]) > f32_safe_max
+                        if inf_m.any() or ovf_m.any():
+                            col[inf_m | ovf_m] = np.nan
+            else:
+                inf_mask = np.isinf(arr)
+                finite_mask = np.isfinite(arr)
+                ovf_mask = np.zeros_like(arr, dtype=bool)
+                ovf_mask[finite_mask] = np.abs(arr[finite_mask]) > f32_safe_max
+                arr = np.where(inf_mask | ovf_mask, np.nan, arr)
+            self.numeric_clip_bounds_ = _fit_numeric_clip_bounds(arr)
+            arr = _apply_numeric_clip_bounds(arr, self.numeric_clip_bounds_, c99_stats=c99_stats)
 
             self.feature_names_in_ = None
             self.numeric_columns_ = []
@@ -423,6 +719,7 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
             self.high_cardinality_columns_ = []
             self.encoder_ = None
             self.high_card_encoders_ = {}
+            self.missing_indicator_indices_ = self._select_missing_indicator_indices(arr)
             try:
                 imputer = SimpleImputer(strategy=self.impute_strategy, keep_empty_features=True)
             except TypeError:
@@ -430,13 +727,23 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
             imputer.fit(arr)
             self.imputer_ = imputer
             self.n_features_in_ = int(arr.shape[1])
-            self.n_features_out_ = self.n_features_in_
+            self.n_features_out_ = self.n_features_in_ + len(self.missing_indicator_indices_)
 
+        self.c99_kernel_calls_ = int(c99_stats.get("calls", 0))
+        if self.c99_kernel_calls_ > 0:
+            self.c99_provider_ = str(c99_stats.get("provider", "c99_pep3118"))
         self.is_fitted_ = True
         return self
 
+    def _record_c99_stats(self, c99_stats: dict[str, Any]) -> None:
+        calls = int(c99_stats.get("calls", 0))
+        if calls > 0:
+            self.c99_kernel_calls_ = int(getattr(self, "c99_kernel_calls_", 0)) + calls
+            self.c99_provider_ = str(c99_stats.get("provider", "c99_pep3118"))
+
     def _transform_dataframe(self, X: pd.DataFrame, use_oof_cache: bool = False) -> np.ndarray:
-        X_clean, _ = _sanitize_dataframe_with_telemetry(X)
+        c99_stats: dict[str, Any] = {"calls": 0, "provider": "numpy_fallback"}
+        X_clean, _ = _sanitize_dataframe_with_telemetry(X, c99_stats=c99_stats)
         if self.feature_names_in_ is not None:
             required_columns = [col for col in self.feature_names_in_]
             missing_columns = [col for col in required_columns if col not in X_clean.columns]
@@ -460,6 +767,13 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         # 1. Transform Numerical Columns (imputation occurs in float64 BEFORE float32 cast)
         if self.numeric_columns_:
             num_vals = aligned_df[self.numeric_columns_].to_numpy(dtype=np.float64, na_value=np.nan)
+            num_vals = _apply_numeric_clip_bounds(num_vals, getattr(self, "numeric_clip_bounds_", {}), c99_stats=c99_stats)
+            ind_indices = getattr(self, "missing_indicator_indices_", [])
+            ind_data = (
+                np.isnan(num_vals[:, ind_indices]).astype(np.float32)
+                if ind_indices
+                else None
+            )
             if self.imputer_ is not None:
                 num_data = self.imputer_.transform(num_vals)
             else:
@@ -478,6 +792,8 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                 raise ValueError(f"Non-finite values remained after numeric imputation in columns: {nonfinite_cols}")
 
             parts.append(num_data.astype(np.float32))
+            if ind_data is not None:
+                parts.append(ind_data)
 
         # 2a. Transform Low-Cardinality Categorical Columns
         if self.low_cardinality_columns_ and self.encoder_ is not None:
@@ -525,6 +841,7 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         else:
             out_arr = aligned_df.to_numpy(dtype=np.float32, na_value=0.0)
 
+        self._record_c99_stats(c99_stats)
         return np.ascontiguousarray(out_arr, dtype=np.float32)
 
     def transform(self, X: Any) -> np.ndarray:
@@ -536,15 +853,21 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         if isinstance(X, pd.Series):
             X = X.to_frame()
 
+        _reject_complex_input(X)
+
         if isinstance(X, pd.DataFrame):
+            if len(X) == 0:
+                raise ValueError(
+                    f"Found array with 0 sample(s) (shape={X.shape}) while a minimum of 1 is required by TabularPreprocessor."
+                )
             if self.feature_names_in_ is None:
                 # Fitted on a raw numeric ndarray: validate column count & numeric dtypes, then use self.imputer_!
                 if int(X.shape[1]) != int(self.n_features_in_):
                     raise ValueError(
-                        f"TabularPreprocessor.transform received a DataFrame with {X.shape[1]} features "
-                        f"but was fitted on {self.n_features_in_} numeric features."
+                        f"X has {X.shape[1]} features, but TabularPreprocessor is expecting {self.n_features_in_} features as input."
                     )
-                X_clean, _ = _sanitize_dataframe_with_telemetry(X)
+                c99_stats: dict[str, Any] = {"calls": 0, "provider": "numpy_fallback"}
+                X_clean, _ = _sanitize_dataframe_with_telemetry(X, c99_stats=c99_stats)
                 non_num = [c for c in X_clean.columns if not pd.api.types.is_numeric_dtype(X_clean[c])]
                 if non_num:
                     raise ValueError(
@@ -552,6 +875,14 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                         f"cannot transform non-numeric DataFrame columns {non_num}."
                     )
                 arr = X_clean.to_numpy(dtype=np.float64, na_value=np.nan)
+                arr = _apply_numeric_clip_bounds(arr, getattr(self, "numeric_clip_bounds_", {}), c99_stats=c99_stats)
+                self._record_c99_stats(c99_stats)
+                ind_indices = getattr(self, "missing_indicator_indices_", [])
+                ind_data = (
+                    np.isnan(arr[:, ind_indices]).astype(np.float32)
+                    if ind_indices
+                    else None
+                )
                 if self.imputer_ is not None:
                     arr = self.imputer_.transform(arr)
                     if hasattr(self.imputer_, "statistics_"):
@@ -560,19 +891,26 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                                 arr[:, j] = 0.0
                 if not np.all(np.isfinite(arr)):
                     raise ValueError("Non-finite values remained after numeric array imputation.")
-                return np.ascontiguousarray(arr.astype(np.float32))
+                out_f32 = arr.astype(np.float32)
+                if ind_data is not None:
+                    out_f32 = np.hstack([out_f32, ind_data])
+                return np.ascontiguousarray(out_f32)
             return self._transform_dataframe(X, use_oof_cache=False)
 
         X_arr = np.asarray(X)
         if X_arr.ndim != 2:
             raise ValueError(
                 f"TabularPreprocessor.transform expects a 2-D array, got ndim={X_arr.ndim}. "
-                f"Reshape the input to (n_samples, {self.n_features_in_})."
+                f"Reshape your data either using array.reshape(-1, 1) if your data has a single feature "
+                f"or array.reshape(1, -1) if it contains a single sample (shape=({self.n_features_in_},))."
+            )
+        if X_arr.shape[0] == 0:
+            raise ValueError(
+                f"Found array with 0 sample(s) (shape={X_arr.shape}) while a minimum of 1 is required by TabularPreprocessor."
             )
         if int(X_arr.shape[1]) != int(self.n_features_in_):
             raise ValueError(
-                f"TabularPreprocessor.transform received {X_arr.shape[1]} features but was fitted on "
-                f"{self.n_features_in_} input features."
+                f"X has {X_arr.shape[1]} features, but TabularPreprocessor is expecting {self.n_features_in_} features as input."
             )
 
         if X_arr.dtype.kind in ("O", "U", "S"):
@@ -586,14 +924,41 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
                 "containing the fit-time categorical columns."
             )
 
+        c99_stats_arr: dict[str, Any] = {"calls": 0, "provider": "numpy_fallback"}
         arr = np.asarray(X_arr, dtype=np.float64)
         f32_safe_max = _float32_safe_max()
-        inf_mask = np.isinf(arr)
-        finite_mask = np.isfinite(arr)
-        ovf_mask = np.zeros_like(arr, dtype=bool)
-        ovf_mask[finite_mask] = np.abs(arr[finite_mask]) > f32_safe_max
-        arr = np.where(inf_mask | ovf_mask, np.nan, arr)
+        if arr.shape[0] >= 128:
+            arr = arr.copy()
+            for j in range(arr.shape[1]):
+                c99_res = _try_c99_sanitize_clip_f64(arr[:, j], abs_limit=f32_safe_max, clip_lo=None, clip_hi=None)
+                if c99_res is not None:
+                    c_arr, _, _, prov = c99_res
+                    arr[:, j] = c_arr
+                    c99_stats_arr["calls"] = int(c99_stats_arr.get("calls", 0)) + 1
+                    c99_stats_arr["provider"] = prov
+                else:
+                    col = arr[:, j]
+                    inf_m = np.isinf(col)
+                    fin_m = np.isfinite(col)
+                    ovf_m = np.zeros_like(col, dtype=bool)
+                    ovf_m[fin_m] = np.abs(col[fin_m]) > f32_safe_max
+                    if inf_m.any() or ovf_m.any():
+                        col[inf_m | ovf_m] = np.nan
+        else:
+            inf_mask = np.isinf(arr)
+            finite_mask = np.isfinite(arr)
+            ovf_mask = np.zeros_like(arr, dtype=bool)
+            ovf_mask[finite_mask] = np.abs(arr[finite_mask]) > f32_safe_max
+            arr = np.where(inf_mask | ovf_mask, np.nan, arr)
+        arr = _apply_numeric_clip_bounds(arr, getattr(self, "numeric_clip_bounds_", {}), c99_stats=c99_stats_arr)
+        self._record_c99_stats(c99_stats_arr)
 
+        ind_indices = getattr(self, "missing_indicator_indices_", [])
+        ind_data = (
+            np.isnan(arr[:, ind_indices]).astype(np.float32)
+            if ind_indices
+            else None
+        )
         if self.imputer_ is not None:
             arr = self.imputer_.transform(arr)
             if hasattr(self.imputer_, "statistics_"):
@@ -604,7 +969,10 @@ class TabularPreprocessor(BaseEstimator, TransformerMixin):
         if not np.all(np.isfinite(arr)):
             raise ValueError("Non-finite values remained after numeric array imputation.")
 
-        return np.ascontiguousarray(arr.astype(np.float32))
+        out_f32 = arr.astype(np.float32)
+        if ind_data is not None:
+            out_f32 = np.hstack([out_f32, ind_data])
+        return np.ascontiguousarray(out_f32)
 
     def fit_transform(self, X: Any, y: Any = None) -> np.ndarray:
         """Fits strictly on X, y and returns Out-Of-Fold encoded training features."""

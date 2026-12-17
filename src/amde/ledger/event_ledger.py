@@ -17,6 +17,7 @@ DOES NOT PROVE:
 from __future__ import annotations
 
 import atexit
+from collections import OrderedDict
 from contextlib import contextmanager
 import hashlib
 import hmac
@@ -25,11 +26,13 @@ from pathlib import Path
 import queue
 import sqlite3
 import threading
+import uuid
 import weakref
 from typing import Any, Iterator, List, Mapping, Optional, Tuple
 
 from amde.core.contracts import ExperimentEvent, utc_now_iso
 from amde.core.identity import canonical_json
+from amde.util import atomic_write_text, robust_replace, safe_fsync
 
 
 class EventLedger:
@@ -40,7 +43,8 @@ class EventLedger:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         self._seen_event_ids: set[str] = set()
-        self._seen_event_map: dict[str, ExperimentEvent] = {}
+        self._max_cached_events = 4096
+        self._seen_event_map: OrderedDict[str, ExperimentEvent] = OrderedDict()
         self._current_seq = 0
         self._last_hash = "GENESIS"
         self._closed = False
@@ -241,7 +245,8 @@ class EventLedger:
 
             if self._worker_thread.is_alive():
                 self._write_queue.put(None)
-                self._worker_thread.join(timeout=5.0)
+                # Exceed sqlite3 connect(timeout=10.0) + busy_timeout + Windows NTFS WAL checkpoint latency
+                self._worker_thread.join(timeout=20.0)
 
             if self._worker_thread.is_alive():
                 raise RuntimeError(
@@ -289,7 +294,7 @@ class EventLedger:
                             sequence_number=row[4],
                             timestamp=row[5],
                         )
-                        self._seen_event_map[event_id] = ev
+                        self._cache_event(event_id, ev)
                         return ev
 
             payload_str = canonical_json(dict(payload))
@@ -313,10 +318,16 @@ class EventLedger:
                 sequence_number=current_seq,
                 timestamp=ts,
             )
-            self._seen_event_map[event_id] = event
+            self._cache_event(event_id, event)
             self._write_queue.put(record)
 
         return event
+
+    def _cache_event(self, event_id: str, event: ExperimentEvent) -> None:
+        self._seen_event_map[event_id] = event
+        self._seen_event_map.move_to_end(event_id)
+        while len(self._seen_event_map) > self._max_cached_events:
+            self._seen_event_map.popitem(last=False)
 
     def get_events(self, experiment_id: str) -> List[ExperimentEvent]:
         """Retrieves ordered event stream for an experiment."""
@@ -358,28 +369,41 @@ class EventLedger:
         return hasher.hexdigest()
 
     def export_jsonl(self, jsonl_path: Path) -> None:
-        """Exports the event stream to standard JSON Lines."""
+        """Exports the event stream atomically to standard JSON Lines."""
         self.flush()
-        with self._connection() as conn, open(jsonl_path, "w", encoding="utf-8") as f:
-            cursor = conn.cursor()
-            cursor.execute(
-                """
-                SELECT seq, event_id, experiment_id, event_type, payload_json, prev_hash, event_hash, timestamp
-                FROM experiment_events ORDER BY seq ASC;
-                """
-            )
-            for row in cursor.fetchall():
-                record = {
-                    "seq": row[0],
-                    "event_id": row[1],
-                    "experiment_id": row[2],
-                    "event_type": row[3],
-                    "payload": json.loads(row[4]),
-                    "prev_hash": row[5],
-                    "event_hash": row[6],
-                    "timestamp": row[7],
-                }
-                f.write(json.dumps(record) + "\n")
+        out_path = Path(jsonl_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = out_path.parent / f".{out_path.name}.{uuid.uuid4().hex}.tmp"
+        try:
+            with self._connection() as conn, open(tmp_path, "w", encoding="utf-8", newline="\n") as f:
+                cursor = conn.cursor()
+                cursor.execute(
+                    """
+                    SELECT seq, event_id, experiment_id, event_type, payload_json, prev_hash, event_hash, timestamp
+                    FROM experiment_events ORDER BY seq ASC;
+                    """
+                )
+                for row in cursor.fetchall():
+                    record = {
+                        "seq": row[0],
+                        "event_id": row[1],
+                        "experiment_id": row[2],
+                        "event_type": row[3],
+                        "payload": json.loads(row[4]),
+                        "prev_hash": row[5],
+                        "event_hash": row[6],
+                        "timestamp": row[7],
+                    }
+                    f.write(json.dumps(record) + "\n")
+                f.flush()
+                safe_fsync(f.fileno())
+            robust_replace(tmp_path, out_path)
+        finally:
+            try:
+                if tmp_path.exists():
+                    tmp_path.unlink()
+            except OSError:
+                pass
 
     def verify_chain(self) -> Tuple[bool, str]:
         """Performs full cryptographic audit over the entire ledger.
@@ -475,10 +499,10 @@ class EventLedger:
             core_msg = canonical_json({k: anchor[k] for k in sorted(anchor) if k != "hmac_sha256"}).encode("utf-8")
             anchor["hmac_sha256"] = hmac.new(bytes(hmac_key), core_msg, hashlib.sha256).hexdigest()
 
-        (out_path / "audit_anchor.json").write_text(
-            json.dumps(anchor, indent=2, sort_keys=True),
+        atomic_write_text(
+            out_path / "audit_anchor.json",
+            json.dumps(anchor, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
-            newline="\n",
         )
         return anchor
 
@@ -499,7 +523,12 @@ def verify_jsonl_chain(jsonl_path: Path) -> Tuple[bool, str]:
             rec = json.loads(line)
         except json.JSONDecodeError as exc:
             return False, f"Malformed JSON line: {exc}"
-        seq = int(rec.get("seq", -1))
+        if not isinstance(rec, Mapping):
+            return False, "Malformed JSONL record: expected JSON object"
+        try:
+            seq = int(rec.get("seq", -1))
+        except (TypeError, ValueError):
+            return False, f"Malformed sequence number in JSONL at expected seq {expected_seq}"
         if seq != expected_seq:
             return False, f"Sequence discontinuity in JSONL: expected {expected_seq}, got {seq}"
         p_hash = str(rec.get("prev_hash", ""))
@@ -508,7 +537,13 @@ def verify_jsonl_chain(jsonl_path: Path) -> Tuple[bool, str]:
         ev_id = str(rec.get("event_id", ""))
         exp_id = str(rec.get("experiment_id", ""))
         ev_type = str(rec.get("event_type", ""))
-        payload_str = canonical_json(dict(rec.get("payload", {})))
+        raw_payload = rec.get("payload", {})
+        if not isinstance(raw_payload, Mapping):
+            return False, f"Malformed payload in JSONL at seq {seq}: expected mapping"
+        try:
+            payload_str = canonical_json(dict(raw_payload))
+        except (TypeError, ValueError) as exc:
+            return False, f"Non-canonical payload in JSONL at seq {seq}: {exc}"
         ts = str(rec.get("timestamp", ""))
         stored_hash = str(rec.get("event_hash", ""))
         raw = f"{seq}|{p_hash}|{ev_id}|{exp_id}|{ev_type}|{payload_str}|{ts}"
@@ -535,13 +570,22 @@ def verify_audit_bundle(
     if not ok:
         return False, msg
 
-    anchor = json.loads(anchor_path.read_text(encoding="utf-8"))
+    try:
+        anchor = json.loads(anchor_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return False, f"Malformed audit_anchor.json: {exc}"
+    if not isinstance(anchor, Mapping):
+        return False, "Malformed audit_anchor.json: expected JSON object"
     actual_jsonl_sha = hashlib.sha256(jsonl_path.read_bytes()).hexdigest()
     if actual_jsonl_sha != anchor.get("events_jsonl_sha256"):
         return False, "events.jsonl SHA-256 does not match audit_anchor.json"
 
     lines = [ln for ln in jsonl_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    if len(lines) != int(anchor.get("event_count", -1)):
+    try:
+        expected_count = int(anchor.get("event_count", -1))
+    except (TypeError, ValueError):
+        return False, "Invalid event_count in audit_anchor.json"
+    if len(lines) != expected_count:
         return False, f"Event count mismatch: JSONL={len(lines)} vs anchor={anchor.get('event_count')}"
     if lines:
         head = json.loads(lines[-1]).get("event_hash")

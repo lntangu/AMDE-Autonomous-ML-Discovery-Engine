@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amde-automl"
-version = "7.1.0"
+version = "7.1.1"
 description = "AMDE: Reproducible Tabular AutoML (Classification & Regression), SHA-256 Audit Ledger & Method Discovery Engine"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"

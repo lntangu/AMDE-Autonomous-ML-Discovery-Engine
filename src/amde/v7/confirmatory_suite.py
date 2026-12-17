@@ -19,6 +19,11 @@ import secrets
 from typing import Sequence
 
 import numpy as np
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+preload_lightgbm_runtime()
+
 from sklearn.datasets import load_iris, load_linnerud
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler

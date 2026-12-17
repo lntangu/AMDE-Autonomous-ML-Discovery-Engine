@@ -1,6 +1,6 @@
 {
   "schema": "amde-v7-1-confirmatory-display-v1",
-  "version": "7.1.0",
+  "version": "7.1.1",
   "ood_lr_protocol": "validation_frozen_fixed_lr_all_methods_and_baselines",
   "supersedes": "reports/v7/omega_confirmatory_v1.json",
   "supersession_note": "Supersedes reports/v7/omega_confirmatory_v1.json where human baselines re-tuned LR on C1..C8; all V7/V6/search methods and all 9 human baselines evaluate C1..C8 strictly at their validation-frozen learning rates.",

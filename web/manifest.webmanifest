@@ -1,7 +1,7 @@
 {
-  "name": "AMDE V7.1 Stable (7.1.0)",
+  "name": "AMDE V7.1 Stable (7.1.1)",
   "short_name": "AMDE 7.1",
-  "description": "AMDE V7.1 Stable (7.1.0) tabular AutoML (classification & regression), SHA-256 EventLedger, confirmatory OOD discovery explorer, and preserved Championship Arena archive.",
+  "description": "AMDE V7.1 Stable (7.1.1) tabular AutoML (classification & regression), SHA-256 EventLedger, confirmatory OOD discovery explorer, and preserved Championship Arena archive.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

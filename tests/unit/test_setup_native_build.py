@@ -32,7 +32,12 @@ def test_windows_dll_uses_initialized_setuptools_compiler_and_expected_output(tm
     def link_shared_object(objects, output, export_symbols):
         assert objects == [str(object_dir / "compiler-selected.obj")]
         assert output == str(tmp_path / "_algir_core.dll")
-        assert export_symbols == ["amde_algir_step", "amde_algir_instr_bytes", "amde_algir_double_align"]
+        assert export_symbols == [
+            "amde_algir_step",
+            "amde_algir_instr_bytes",
+            "amde_algir_double_align",
+            "amde_c99_sanitize_clip_f64",
+        ]
         Path(output).write_bytes(b"dll")
 
     compiler.compile.side_effect = compile_sources

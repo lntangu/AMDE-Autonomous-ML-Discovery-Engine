@@ -287,6 +287,15 @@ def _get_native_provider() -> tuple[str, Any]:
     except Exception:
         pass
 
+    try:
+        import _algir_native as _algir_native_top  # type: ignore
+
+        if _algir_native_top.kernel_info().get("instr_bytes") == _INSTR_STRUCT.size:
+            _NATIVE_EXT_LOADED = _algir_native_top
+            return "cpython_ext", _NATIVE_EXT_LOADED
+    except Exception:
+        pass
+
     native_dir = Path(__file__).resolve().parent / "_native"
     for fname in ("_algir_core.so", "_algir_core.dll", "_algir_core.dylib"):
         candidate = native_dir / fname
@@ -326,6 +335,20 @@ def _get_native_provider() -> tuple[str, Any]:
                 ctypes.c_void_p,  # ov
                 ctypes.c_void_p,  # od
             ]
+            if hasattr(lib, "amde_c99_sanitize_clip_f64"):
+                fn_sc = lib.amde_c99_sanitize_clip_f64
+                fn_sc.restype = ctypes.c_int
+                fn_sc.argtypes = [
+                    ctypes.c_void_p,
+                    ctypes.c_void_p,
+                    ctypes.c_size_t,
+                    ctypes.c_double,
+                    ctypes.c_double,
+                    ctypes.c_double,
+                    ctypes.POINTER(ctypes.c_size_t),
+                    ctypes.POINTER(ctypes.c_size_t),
+                    ctypes.POINTER(ctypes.c_size_t),
+                ]
             _CTYPES_CORE_LIB = lib
             return "ctypes_cdll", _CTYPES_CORE_LIB
         except Exception:
@@ -972,6 +995,78 @@ def step_native_c(
     )
 
 
+def c99_sanitize_clip_f64(
+    arr: np.ndarray,
+    abs_limit: float = 3.4e38,
+    clip_lo: float = -1e15,
+    clip_hi: float = 1e15,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Single-pass ISO C99 sanitize & clip over float64 arrays via PEP 3118 or ctypes."""
+    kind, provider = _get_native_provider()
+    if kind == "none" or provider is None:
+        raise RuntimeError("Native C99 kernel is not compiled/available on this host")
+
+    arr_np = np.asarray(arr, dtype=np.float64)
+    shape = arr_np.shape
+    if arr_np.size == 0:
+        out_empty = np.empty(shape, dtype=np.float64)
+        prov_name = "c99_pep3118" if kind == "cpython_ext" else "c99_ctypes"
+        return out_empty, {
+            "nan_count": 0,
+            "inf_count": 0,
+            "clipped_count": 0,
+            "provider": prov_name,
+        }
+
+    native_bo = "<" if sys.byteorder == "little" else ">"
+    if not arr_np.flags["C_CONTIGUOUS"] or arr_np.dtype.byteorder not in ("=", "|", native_bo) or (int(arr_np.ctypes.data) % _NATIVE_DOUBLE_ALIGN) != 0:
+        arr_np = np.ascontiguousarray(arr_np, dtype=np.float64)
+        if (int(arr_np.ctypes.data) % _NATIVE_DOUBLE_ALIGN) != 0:
+            arr_np = arr_np.copy()
+
+    in_1d = arr_np.reshape(-1)
+    n_elems = int(in_1d.size)
+    out_1d = np.empty(n_elems, dtype=np.float64)
+
+    if kind == "cpython_ext" and hasattr(provider, "sanitize_clip_f64"):
+        nan_cnt, inf_cnt, clip_cnt = provider.sanitize_clip_f64(
+            in_1d, out_1d, float(abs_limit), float(clip_lo), float(clip_hi)
+        )
+        return out_1d.reshape(shape), {
+            "nan_count": int(nan_cnt),
+            "inf_count": int(inf_cnt),
+            "clipped_count": int(clip_cnt),
+            "provider": "c99_pep3118",
+        }
+
+    ctypes_lib = provider if kind == "ctypes_cdll" else _CTYPES_CORE_LIB
+    if ctypes_lib is None or not hasattr(ctypes_lib, "amde_c99_sanitize_clip_f64"):
+        raise RuntimeError("C99 sanitize_clip_f64 symbol unavailable on native provider")
+
+    nan_c = ctypes.c_size_t(0)
+    inf_c = ctypes.c_size_t(0)
+    clip_c = ctypes.c_size_t(0)
+    rc = ctypes_lib.amde_c99_sanitize_clip_f64(
+        in_1d.ctypes.data_as(ctypes.c_void_p),
+        out_1d.ctypes.data_as(ctypes.c_void_p),
+        ctypes.c_size_t(n_elems),
+        float(abs_limit),
+        float(clip_lo),
+        float(clip_hi),
+        ctypes.byref(nan_c),
+        ctypes.byref(inf_c),
+        ctypes.byref(clip_c),
+    )
+    if rc != 0:
+        raise ValueError(f"amde_c99_sanitize_clip_f64 rejected arguments (rc={rc})")
+    return out_1d.reshape(shape), {
+        "nan_count": int(nan_c.value),
+        "inf_count": int(inf_c.value),
+        "clipped_count": int(clip_c.value),
+        "provider": "c99_ctypes",
+    }
+
+
 # ---------------------------------------------------------------------------
 # Backend 5: Optional Lazy PyTorch GPU Backend (failover to CPU on OOM/unavail)
 # ---------------------------------------------------------------------------
@@ -1122,6 +1217,14 @@ def step_torch_gpu(
     import torch  # type: ignore  # strictly lazy inside GPU path
 
     if hasattr(torch, "cuda") and torch.cuda.is_available():
+        try:
+            probe_val = float((torch.ones(1, dtype=torch.float32, device="cuda:0") + 1.0).item())
+            if probe_val != 2.0:
+                raise RuntimeError(f"CUDA kernel probe returned unexpected value {probe_val}")
+        except Exception as exc:
+            raise RuntimeError(
+                f"CUDA device detected but PyTorch CUDA kernel execution is incompatible/unavailable: {exc}"
+            ) from exc
         device = torch.device("cuda:0")
     elif getattr(getattr(torch, "backends", None), "mps", None) is not None and torch.backends.mps.is_available():
         device = torch.device("mps")
@@ -1173,6 +1276,8 @@ def step_torch_gpu(
     nx_t = xt - float(lr) * delta_t
     if not bool(torch.all(torch.isfinite(nx_t)).item()) or float(torch.max(torch.abs(nx_t)).item()) > MAX_ABS_VALUE:
         raise CandidateDivergenceError("Overflow/non-finite new_x in torch_gpu")
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
 
     return (
         nx_t.detach().cpu().numpy(),

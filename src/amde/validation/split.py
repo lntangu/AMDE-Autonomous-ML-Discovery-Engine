@@ -9,13 +9,49 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 from typing import Any, Mapping, Optional, Sequence, Union
 import unicodedata
 import numpy as np
 import pandas as pd
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+preload_lightgbm_runtime()
+
 from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
 
 logger = logging.getLogger(__name__)
+
+_SPLIT_NATIVE_LOCK = threading.Lock()
+_SPLIT_NATIVE_TELEMETRY: dict[str, int] = {
+    "rust_f64_calls": 0,
+    "rust_u64_calls": 0,
+    "python_fallback_calls": 0,
+}
+
+
+def get_split_native_telemetry() -> dict[str, int]:
+    """Returns thread-safe cumulative counts of Rust vs Python grouping calls."""
+    with _SPLIT_NATIVE_LOCK:
+        return dict(_SPLIT_NATIVE_TELEMETRY)
+
+
+def _inc_split_telemetry(key: str) -> None:
+    with _SPLIT_NATIVE_LOCK:
+        _SPLIT_NATIVE_TELEMETRY[key] = _SPLIT_NATIVE_TELEMETRY.get(key, 0) + 1
+
+
+def _get_split_native_mod() -> Optional[Any]:
+    try:
+        import _amde_v7_native  # type: ignore[import-not-found]
+        return _amde_v7_native
+    except ImportError:
+        try:
+            from amde.v7.native import get_native_module
+            return get_native_module()
+        except Exception:
+            return None
 
 
 def _canonicalize_element(v: Any) -> bytes:
@@ -84,31 +120,59 @@ def compute_duplicate_groups(X: Any) -> np.ndarray:
     """
     _reject_sparse_matrix(X)
 
+    if not isinstance(X, pd.DataFrame):
+        X = np.asarray(X)
+
     n_samples = len(X)
     if n_samples == 0:
         return np.empty(0, dtype=np.int64)
 
-    def _hash_numeric_matrix(X_mat: np.ndarray) -> list[bytes]:
+    def _compute_numeric_groups(X_mat: np.ndarray) -> np.ndarray:
         if X_mat.ndim == 1:
             X_mat = X_mat.reshape(n_samples, 1)
         X_clean = np.where(X_mat == 0.0, 0.0, X_mat)
-        nan_mask = np.isnan(X_clean)
-        if nan_mask.any():
-            X_clean = np.where(nan_mask, 1.23456789012345e300, X_clean)
         contig = np.ascontiguousarray(X_clean, dtype=np.float64)
-        row_bytes = contig.shape[1] * contig.itemsize
-        flat_mv = memoryview(contig.view(np.uint8).ravel())
-        return [hashlib.sha256(flat_mv[i * row_bytes : (i + 1) * row_bytes]).digest() for i in range(n_samples)]
+        if contig.shape[1] > 0:
+            native_mod = _get_split_native_mod()
+            try:
+                fn_f64 = getattr(native_mod, "compute_duplicate_groups_f64", None) if native_mod is not None else None
+                if fn_f64 is not None:
+                    groups_nat = np.asarray(fn_f64(contig), dtype=np.int64)
+                    if groups_nat.shape == (n_samples,):
+                        _inc_split_telemetry("rust_f64_calls")
+                        return groups_nat
+            except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                logger.debug("Rust compute_duplicate_groups_f64 fallback: %s", exc)
+        raw_bits = contig.view(np.uint64)
+        canon_bits = np.where(np.isnan(contig), np.uint64(0x7FF8000000000000), raw_bits)
+        canon_bits = np.where(contig == 0.0, np.uint64(0), canon_bits)
+        canon_bits = np.ascontiguousarray(canon_bits, dtype=np.uint64)
+        row_bytes = canon_bits.shape[1] * canon_bits.itemsize
+        flat_mv = memoryview(canon_bits.view(np.uint8).ravel())
+        row_hashes = [hashlib.sha256(flat_mv[i * row_bytes : (i + 1) * row_bytes]).digest() for i in range(n_samples)]
+        _inc_split_telemetry("python_fallback_calls")
+        return _hashes_to_groups(row_hashes)
+
+    def _hashes_to_groups(row_hashes: list[bytes]) -> np.ndarray:
+        key_to_group: dict[bytes, int] = {}
+        groups_out = np.empty(n_samples, dtype=np.int64)
+        for i, h in enumerate(row_hashes):
+            gid = key_to_group.get(h)
+            if gid is None:
+                gid = len(key_to_group)
+                key_to_group[h] = gid
+            groups_out[i] = gid
+        return groups_out
 
     # 1. High-speed path for contiguous numerical numpy arrays
     if isinstance(X, np.ndarray) and np.issubdtype(X.dtype, np.number):
-        row_hashes = _hash_numeric_matrix(np.asarray(X, dtype=np.float64))
+        return _compute_numeric_groups(np.asarray(X, dtype=np.float64))
 
     # 2. Path for pandas DataFrames (vectorized per column for both numeric and mixed/categorical DataFrames)
     elif isinstance(X, pd.DataFrame):
         is_all_numeric = all(pd.api.types.is_numeric_dtype(dtype) and not pd.api.types.is_bool_dtype(dtype) for dtype in X.dtypes)
         if is_all_numeric:
-            row_hashes = _hash_numeric_matrix(X.to_numpy(dtype=np.float64, na_value=np.nan))
+            return _compute_numeric_groups(X.to_numpy(dtype=np.float64, na_value=np.nan))
         else:
             # Vectorized column-wise canonical digest matrix: O(sum(unique_per_col) + N * D)
             n_cols = X.shape[1]
@@ -116,10 +180,10 @@ def compute_duplicate_groups(X: Any) -> np.ndarray:
             for j, col_name in enumerate(X.columns):
                 ser = X[col_name]
                 if pd.api.types.is_numeric_dtype(ser.dtype) and not pd.api.types.is_bool_dtype(ser.dtype):
-                    arr = ser.to_numpy(dtype=np.float64, na_value=np.nan)
-                    arr = np.where(arr == 0.0, 0.0, arr)
-                    arr = np.where(np.isnan(arr), 1.23456789012345e300, arr)
-                    col_matrix[:, j] = arr.view(np.uint64)
+                    arr = np.ascontiguousarray(ser.to_numpy(dtype=np.float64, na_value=np.nan), dtype=np.float64)
+                    bits = np.where(arr == 0.0, np.uint64(0), arr.view(np.uint64))
+                    bits = np.where(np.isnan(arr), np.uint64(0x7FF8000000000000), bits)
+                    col_matrix[:, j] = bits
                 else:
                     codes, uniques = pd.factorize(ser, sort=False, use_na_sentinel=False)
                     # Canonicalize each unique element only once instead of N times
@@ -129,31 +193,35 @@ def compute_duplicate_groups(X: Any) -> np.ndarray:
                         u_hashes[u_idx] = int.from_bytes(d_bytes, "little")
                     col_matrix[:, j] = u_hashes[codes]
             contig_u64 = np.ascontiguousarray(col_matrix, dtype=np.uint64)
+            if contig_u64.shape[1] > 0:
+                native_mod = _get_split_native_mod()
+                try:
+                    fn_u64 = getattr(native_mod, "compute_duplicate_groups_u64", None) if native_mod is not None else None
+                    if fn_u64 is not None:
+                        groups_nat = np.asarray(fn_u64(contig_u64), dtype=np.int64)
+                        if groups_nat.shape == (n_samples,):
+                            _inc_split_telemetry("rust_u64_calls")
+                            return groups_nat
+                except (ImportError, AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                    logger.debug("Rust compute_duplicate_groups_u64 fallback: %s", exc)
             row_bytes = contig_u64.shape[1] * contig_u64.itemsize
             flat_mv = memoryview(contig_u64.view(np.uint8).ravel())
             row_hashes = [hashlib.blake2b(flat_mv[i * row_bytes : (i + 1) * row_bytes], digest_size=16).digest() for i in range(n_samples)]
+            _inc_split_telemetry("python_fallback_calls")
+            return _hashes_to_groups(row_hashes)
 
     # 3. Fallback path for general sequence / object arrays
     else:
         X_arr = np.asarray(X)
         if np.issubdtype(X_arr.dtype, np.number):
-            row_hashes = _hash_numeric_matrix(np.asarray(X_arr, dtype=np.float64))
+            return _compute_numeric_groups(np.asarray(X_arr, dtype=np.float64))
         else:
             row_hashes = []
             for row in X_arr:
                 parts = [_canonicalize_element(v) for v in row]
                 row_hashes.append(hashlib.sha256(b"\x00".join(parts)).digest())
-
-    key_to_group: dict[bytes, int] = {}
-    groups = np.empty(n_samples, dtype=np.int64)
-    for i, h in enumerate(row_hashes):
-        gid = key_to_group.get(h)
-        if gid is None:
-            gid = len(key_to_group)
-            key_to_group[h] = gid
-        groups[i] = gid
-
-    return groups
+            _inc_split_telemetry("python_fallback_calls")
+            return _hashes_to_groups(row_hashes)
 
 
 def duplicate_aware_train_val_split(
@@ -194,6 +262,9 @@ def duplicate_aware_train_val_split(
         Comprehensive audit metadata regarding duplicate groups and split isolation.
     """
     _reject_sparse_matrix(X)
+
+    if not isinstance(X, pd.DataFrame):
+        X = np.asarray(X)
 
     n_samples = len(X)
     if n_samples < 2:

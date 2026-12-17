@@ -1,6 +1,6 @@
-# AMDE V7.1 Stable (`7.1.0`) Static PWA (`web/`)
+# AMDE V7.1 Stable (`7.1.1`) Static PWA (`web/`)
 
-This directory contains the 100% static, zero-backend-execution Progressive Web App (PWA) for **AMDE V7.1 Stable (`7.1.0`)** deployed at `https://amde-autonomous-ml-discovery-engine.pages.dev/` on **Cloudflare Pages Free**.
+This directory contains the 100% static, zero-backend-execution Progressive Web App (PWA) for **AMDE V7.1 Stable (`7.1.1`)** deployed at `https://amde-autonomous-ml-discovery-engine.pages.dev/` on **Cloudflare Pages Free**.
 
 ## Cloudflare Pages Free Tier Limits & Browser Payload Architecture
 
@@ -9,7 +9,7 @@ Reference: https://developers.cloudflare.com/pages/platform/limits/
 - **Cost:** `$0 / month` — purely static HTML/CSS/JS/JSON assets (zero Cloudflare Workers or Pages Functions invoked; optional interactive workspace integrations are not deployed here).
 - **Static Bandwidth & Requests:** Unlimited on the Free plan.
 - **Compact Browser Display Payload:** Browser clients fetch and cache `web/data/demo_runs.json` (verified `AMDEClassifier`, `AMDERegressor`, and `SE_QDM_Engine` local quickstart runs), `web/data/v7_1_confirmatory.json` (compact display projection with SHA-256 provenance pointing to `reports/v7/omega_confirmatory_v2_frozen_lr.json`), historical `web/data/research_results.json` (V6 Campaign 2), and compact historical `web/data/arena_display.json` (< 150 KiB, with SHA-256 provenance pointing to `web/data/arena_leaderboard.json` and all 9 `results/arena/official/*/manifest.json` bundles). The full `8.7 MiB` `web/data/arena_leaderboard.json` archive stays in `web/data/` for CI/CLI parity and is **not** downloaded or precached by `web/app.js` or `web/sw.js`.
-- **Security & Privacy:** Strictly zero remote Python execution, zero arbitrary code upload, zero tracking cookies, zero personal data collection, strict CSP via `web/_headers` (`script-src 'self'; style-src 'self'`), and eviction-safe service-worker cache versioning (`amde-v7-1-stable-v1`).
+- **Security & Privacy:** Strictly zero remote Python execution, zero arbitrary code upload, zero tracking cookies, zero personal data collection, strict CSP via `web/_headers` (`script-src 'self'; style-src 'self'`), and eviction-safe service-worker cache versioning (`amde-v7-1-1-stable-v1`).
 
 ## Regenerate Verified Data & Verify Locally
 
