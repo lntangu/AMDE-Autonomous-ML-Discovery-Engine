@@ -1997,7 +1997,6 @@ class GC2RefereeSecurityHardeningTests(unittest.TestCase):
     def test_real_httpx_and_urllib_compression_decompression_expansion_and_redirects(self) -> None:
         import gzip
         import importlib.util
-        import time
         import zlib
 
         has_real_httpx = importlib.util.find_spec("httpx") is not None
@@ -2005,6 +2004,7 @@ class GC2RefereeSecurityHardeningTests(unittest.TestCase):
             self.assertTrue(has_real_httpx, "Real httpx must be installed and exercised in CI")
 
         backends = ["urllib", "httpx"] if has_real_httpx else ["urllib"]
+        timeout_release = threading.Event()
         mode_box: dict[str, Any] = {"mode": "json_identity", "seen_accept_enc": None, "redir_code": 302}
         leak_hits: list[tuple[str, str | None]] = []
 
@@ -2111,7 +2111,7 @@ class GC2RefereeSecurityHardeningTests(unittest.TestCase):
                     except OSError:
                         pass
                 elif m == "timeout":
-                    time.sleep(0.35)
+                    timeout_release.wait(timeout=3.0)
                     try:
                         self.send_response(200)
                         self.end_headers()
@@ -2212,6 +2212,7 @@ class GC2RefereeSecurityHardeningTests(unittest.TestCase):
                         )
                 self.assertEqual(leak_hits, [])
         finally:
+            timeout_release.set()
             sink_srv.shutdown()
             sink_srv.server_close()
             main_srv.shutdown()
