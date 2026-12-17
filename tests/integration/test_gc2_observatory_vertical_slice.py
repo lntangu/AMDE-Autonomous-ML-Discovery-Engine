@@ -142,7 +142,7 @@ def test_observatory_api_readonly_sse_security_and_concurrency(tmp_path: Path) -
 
     hist = client.get("/api/v2/historical")
     assert hist.status_code == 200
-    assert hist.json()["immutable_baseline_tag"] == "v7.1.0"
+    assert hist.json()["immutable_baseline_tag"] == "v7.1.1"
     assert len(hist.json()["official_archives"]) >= 1
 
     rel = client.get("/api/v2/releases")
@@ -161,6 +161,26 @@ def test_observatory_api_readonly_sse_security_and_concurrency(tmp_path: Path) -
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(lambda ep: client.get(ep).status_code, endpoints * 3))
     assert all(code == 200 for code in results)
+
+
+def test_observatory_rate_limit_and_cors_allowlist(tmp_path: Path) -> None:
+    store, _, _ = _seed_tmp_app(tmp_path)
+    app_rl = create_observatory_app(
+        store,
+        static_dir=OBS_WEB,
+        include_demo=False,
+        rate_limit_per_min=3,
+        cors_origins=("https://obs.example.com",),
+    )
+    client = TestClient(app_rl)
+    for _ in range(3):
+        r = client.get("/api/v2/health", headers={"Origin": "https://obs.example.com"})
+        assert r.status_code == 200
+        assert r.headers.get("access-control-allow-origin") == "https://obs.example.com"
+    blocked = client.get("/api/v2/health")
+    assert blocked.status_code == 429
+    assert blocked.headers.get("retry-after") == "60"
+    assert "default-src 'self'" in blocked.headers["content-security-policy"]
 
 
 def test_observatory_static_csp_and_playwright_live_render(tmp_path: Path) -> None:

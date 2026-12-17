@@ -2,6 +2,11 @@
 
 **Implementation:** `src/amde/arena/gc2/statistics.py` · **Power Verification:** `scripts/gc2_power_simulation.py`
 
+## 0. Championship Estimand & Finite Benchmark-Suite Scope (Option A)
+GC2 Protocol `2.0.0` is formally defined as a **finite benchmark-suite championship** over the predeclared, frozen 62-task OpenML tabular suite (`32` Stage A screening tasks + `30` strictly disjoint Stage B confirmatory tasks, each evaluated over fixed seeds `[101, 202]` and `[303, 404]`):
+- **Inference Scope:** Winner/tie determinations (`VERIFIED_WINNER`, `VERIFIED_TIE`, `INCONCLUSIVE`) apply strictly to **performance on this exact predeclared 62-task benchmark suite** (`Stage B` 30-task paired comparisons as primary confirmatory target). GC2 does **not** claim general superiority over an unspecified population of real-world tabular tasks and does **not** claim a population-level 1% selection-error guarantee.
+- **Primary Paired Target vs Descriptive Composite:** Paired Holm-Bonferroni sign-flip tests (`alpha = 0.05`, `ROPE = ±0.01`, `min_rank_gap = 0.25`, `paired_coverage >= 0.75`) operate strictly on Stage B `predictive_quality` fixed-baseline skill (`[-1.0, 1.0]`). The 5-component `overall_complete_automl` composite (`0.45 / 0.20 / 0.15 / 0.10 / 0.10`) is a **predeclared descriptive multi-criteria suite index** (where `predictive_quality`, `generalization`, and `robustness` lie in `[-1, 1]`, while `reliability` and `compute_efficiency` lie in `[0, 1]`); any divergence between the Stage B `predictive_quality` leader and `overall_complete_automl` composite leader is explicitly surfaced (`estimand_divergence_warning`) and never hidden.
+
 ## 1. Inference Unit, Seed Handling & Power Analysis (`30 datasets × 2 seeds`)
 The independent statistical inference unit is the **dataset** (`N_B = 30`), **never** `dataset × seed`. Seeds (`[303, 404]`) are averaged within each dataset before hypothesis testing.
 

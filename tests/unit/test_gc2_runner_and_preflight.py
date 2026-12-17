@@ -719,6 +719,231 @@ print(json.dumps({
         self.assertEqual(res.status, "ok", msg=f"Unexpected failure: {res.error}")
         self.assertTrue(fit_state["done"])
 
+    def test_runner_events_conform_to_observatory_schema_and_register_metadata(self) -> None:
+        import jsonschema
+
+        schema = json.loads(
+            (ROOT / "docs" / "championship" / "global-v2" / "observatory_event_schema.json").read_text(encoding="utf-8")
+        )
+        validator = jsonschema.Draft202012Validator(schema)
+        X, y = make_classification(n_samples=60, n_features=6, random_state=19)
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ObservatoryStore(Path(tmp) / "obs_schema.db")
+            runner = GC2CampaignRunner(
+                repo_root=ROOT,
+                store=store,
+                evidence_root=Path(tmp) / "ev",
+                campaign_id="schema_check_campaign",
+                officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
+            )
+            runner.register_campaign()
+            reg = runner.register_metadata_from_files()
+            self.assertTrue(reg["valid_registry"])
+            self.assertEqual(len(reg["eligible_main_track_ids"]), 10)
+            self.assertEqual(reg["datasets_registered"], 62)
+
+            res = runner.execute_attempt(
+                stage=CampaignStage.SCREENING,
+                entrant_id="amde_v7_1_automl",
+                dataset_id="oml_diabetes",
+                task_type="binary",
+                seed=101,
+                X_train=X[:36],
+                y_train=y[:36],
+                X_val=X[36:48],
+                y_val=y[36:48],
+                X_test=X[48:],
+                y_test=y[48:],
+                primary_metric="roc_auc",
+                time_budget_s=2.0,
+                max_evals=2,
+            )
+            self.assertEqual(res["state"], "COMPLETED")
+            boom_adapter = mock.MagicMock()
+            boom_adapter.run_task.side_effect = RuntimeError("synthetic failure for schema check")
+            with mock.patch("amde.arena.gc2.runner.build_gc2_adapter", return_value=boom_adapter):
+                r_fail = runner.execute_attempt(
+                    stage=CampaignStage.SCREENING,
+                    entrant_id="amde_v7_1_automl",
+                    dataset_id="oml_diabetes",
+                    task_type="binary",
+                    seed=202,
+                    X_train=X[:36],
+                    y_train=y[:36],
+                    X_val=X[36:48],
+                    y_val=y[36:48],
+                    X_test=X[48:],
+                    y_test=y[48:],
+                    primary_metric="roc_auc",
+                    time_budget_s=2.0,
+                    max_evals=2,
+                )
+            self.assertEqual(r_fail["state"], "FAILED")
+            events = store.list_events(include_demo=True)
+            self.assertGreaterEqual(len(events), 9)
+            self.assertTrue(any(ev.get("event_type") == "RUN_FAILED" and ev.get("error_class") == FailureClass.MODEL_FAILURE.value for ev in events))
+            for ev in events:
+                validator.validate(ev)
+            self.assertEqual(store.list_runs(include_demo=False)["total"], 0)
+            self.assertEqual(store.get_overview(include_demo=False)["officiality"], "NO_OFFICIAL_RUNS_RECORDED")
+            lb = store.compute_leaderboards_and_statistics(include_demo=True)
+            pq_rows = {r["entrant_id"]: r for r in lb["leaderboards"]["predictive_quality"]}
+            self.assertEqual(pq_rows["amde_v7_1_automl"]["status"], "OK")
+            self.assertEqual(pq_rows["flaml_automl"]["status"], "NO_RECORDS")
+
+    def test_amde_adapter_reports_dynamic_package_version(self) -> None:
+        from amde import __version__ as amde_ver
+
+        X, y = make_classification(n_samples=60, n_features=6, random_state=21)
+        res = AMDEv71AutoMLAdapter().run_task(
+            X_train=X[:36],
+            y_train=y[:36],
+            X_val=X[36:48],
+            y_val=y[36:48],
+            X_test=X[48:],
+            task_type="binary",
+            seed=101,
+            time_budget_s=2.0,
+            max_evals=2,
+            max_workers=1,
+        )
+        self.assertEqual(res.status, "ok")
+        self.assertEqual(res.metadata.get("package_version"), amde_ver)
+
+    def test_official_sandbox_timeout_cleans_up_container_and_gvisor_runtime_flag(self) -> None:
+        X, y = make_classification(n_samples=60, n_features=6, random_state=31)
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_repo = Path(tmp) / "repo"
+            (fake_repo / "docker" / "gc2").mkdir(parents=True, exist_ok=True)
+            shutil.copytree(ROOT / "src", fake_repo / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            shutil.copytree(ROOT / "scripts", fake_repo / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            manifest = {
+                "docker_daemon_available": True,
+                "gvisor_runsc_available": True,
+                "qualification_status": "QUALIFIED_GVISOR_SANDBOXED",
+                "images": [
+                    {
+                        "entrant_id": "flaml_automl",
+                        "track": "main_complete_automl",
+                        "image_tag": "amde/gc2-flaml_automl:2.0.0",
+                        "image_digest": "sha256:" + "c" * 64,
+                        "container_smoke_passed": True,
+                    }
+                ],
+            }
+            (fake_repo / "docker" / "gc2" / "image_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            seen_cmds: list[list[str]] = []
+
+            def fake_timeout_docker(cmd, **kwargs):  # type: ignore[no-untyped-def]
+                seen_cmds.append(list(cmd))
+                if cmd[:3] == ["docker", "image", "inspect"]:
+                    return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="sha256:" + "c" * 64 + "\n", stderr="")
+                if cmd[:2] == ["docker", "run"]:
+                    raise subprocess.TimeoutExpired(cmd=cmd, timeout=5.0)
+                return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+            store = ObservatoryStore(Path(tmp) / "obs_timeout.db")
+            runner = GC2CampaignRunner(
+                repo_root=fake_repo,
+                store=store,
+                evidence_root=Path(tmp) / "ev_timeout",
+                campaign_id="timeout_cleanup_test",
+                officiality=DataOfficiality.OFFICIAL_SANDBOXED.value,
+            )
+            runner.register_campaign()
+            with (
+                mock.patch("amde.arena.gc2.runner.evaluate_campaign_preflight", return_value={"ready_for_official_campaign": True, "blockers": []}),
+                mock.patch("amde.arena.gc2.runner.subprocess.run", side_effect=fake_timeout_docker),
+            ):
+                res = runner.execute_attempt(
+                    stage=CampaignStage.SCREENING,
+                    entrant_id="flaml_automl",
+                    dataset_id="oml_kr_vs_kp",
+                    task_type="binary",
+                    seed=101,
+                    X_train=X[:36],
+                    y_train=y[:36],
+                    X_val=X[36:48],
+                    y_val=y[36:48],
+                    X_test=X[48:],
+                    y_test=y[48:],
+                    primary_metric="roc_auc",
+                    time_budget_s=5.0,
+                )
+            self.assertEqual(res["state"], "FAILED")
+            self.assertEqual(res["failure_class"], FailureClass.TIMEOUT.value)
+            run_cmd = [c for c in seen_cmds if c[:2] == ["docker", "run"]][0]
+            rm_cmds = [c for c in seen_cmds if c[:3] == ["docker", "rm", "-f"]]
+            self.assertIn("--runtime=runsc", run_cmd)
+            self.assertIn("--name", run_cmd)
+            cname = run_cmd[run_cmd.index("--name") + 1]
+            self.assertEqual(len(rm_cmds), 1)
+            self.assertEqual(rm_cmds[0], ["docker", "rm", "-f", cname])
+
+    def test_runner_crash_recovery_reconciles_stranded_runs_and_restores_budget(self) -> None:
+        X, y = make_classification(n_samples=60, n_features=6, random_state=33)
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "crash_resume.db"
+            ev = Path(tmp) / "ev_resume"
+            store = ObservatoryStore(db)
+            r1 = GC2CampaignRunner(
+                repo_root=ROOT,
+                store=store,
+                evidence_root=ev,
+                campaign_id="resume_test_cmp",
+                officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
+            )
+            r1.register_campaign()
+            done_res = r1.execute_attempt(
+                stage=CampaignStage.SCREENING,
+                entrant_id="amde_v7_1_automl",
+                dataset_id="oml_diabetes",
+                task_type="binary",
+                seed=101,
+                X_train=X[:36],
+                y_train=y[:36],
+                X_val=X[36:48],
+                y_val=y[36:48],
+                X_test=X[48:],
+                y_test=y[48:],
+                primary_metric="roc_auc",
+                time_budget_s=2.0,
+                max_evals=2,
+            )
+            self.assertEqual(done_res["state"], "COMPLETED")
+            # Simulate mid-flight crash leaving attempt 2 stranded in RUNNING
+            store.upsert_run(
+                {
+                    "run_id": "resume_test_cmp_stage_a_screening_amde_v7_1_automl_oml_diabetes_s202_a2",
+                    "campaign_id": "resume_test_cmp",
+                    "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+                    "stage": CampaignStage.SCREENING.value,
+                    "entrant_id": "amde_v7_1_automl",
+                    "dataset_id": "oml_diabetes",
+                    "task_type": "binary",
+                    "seed": 202,
+                    "attempt_number": 2,
+                    "state": "RUNNING",
+                    "updated_utc": "2026-12-17T04:00:00Z",
+                }
+            )
+            # Restart with fresh store and runner instance
+            store2 = ObservatoryStore(db)
+            r2 = GC2CampaignRunner(
+                repo_root=ROOT,
+                store=store2,
+                evidence_root=ev,
+                campaign_id="resume_test_cmp",
+                officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
+            )
+            snap = r2.resume_from_store()
+            self.assertEqual(len(snap["reconciled_stranded_runs"]), 1)
+            self.assertEqual(snap["restored_budget"]["total_attempts"], 2)
+            self.assertEqual(snap["restored_budget"]["scheduled_attempts"], 2)
+            self.assertIn((CampaignStage.SCREENING.value, "amde_v7_1_automl", "oml_diabetes", 101), snap["completed_keys"])
+            self.assertTrue(store2.verify_event_chain()["valid"])
+
 
 if __name__ == "__main__":
     unittest.main()

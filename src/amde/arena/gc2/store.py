@@ -208,7 +208,27 @@ class ObservatoryStore:
     ) -> None:
         clean_spec = scrub_secrets(dict(spec))
         off = DataOfficiality(officiality).value
-        with self._connect() as conn:
+        spec_dump = safe_json_dumps(clean_spec, indent=None)
+        with self._connect(immediate=True) as conn:
+            existing = conn.execute(
+                "SELECT protocol_version, officiality, max_budget, scheduled_budget, contingency_reserve, spec_json FROM campaigns WHERE campaign_id = ?",
+                (campaign_id,),
+            ).fetchone()
+            if existing is not None and (
+                existing["officiality"] == DataOfficiality.OFFICIAL_SANDBOXED.value
+                or off == DataOfficiality.OFFICIAL_SANDBOXED.value
+            ):
+                if (
+                    existing["officiality"] != off
+                    or existing["protocol_version"] != protocol_version
+                    or int(existing["max_budget"]) != int(max_budget)
+                    or int(existing["scheduled_budget"]) != int(scheduled_budget)
+                    or int(existing["contingency_reserve"]) != int(contingency_reserve)
+                    or existing["spec_json"] != spec_dump
+                ):
+                    raise ValueError(
+                        f"Cannot mutate frozen specification of OFFICIAL_SANDBOXED campaign {campaign_id!r}."
+                    )
             conn.execute(
                 """
                 INSERT INTO campaigns (
@@ -227,7 +247,7 @@ class ObservatoryStore:
                     int(max_budget),
                     int(scheduled_budget),
                     int(contingency_reserve),
-                    safe_json_dumps(clean_spec, indent=None),
+                    spec_dump,
                     created_utc,
                 ),
             )
@@ -529,6 +549,95 @@ class ObservatoryStore:
             "state_counts": state_counts,
             "last_update_utc": latest_update,
             "campaign_meta": campaign,
+        }
+
+    def reconcile_interrupted_runs(
+        self,
+        campaign_id: str,
+        *,
+        failure_class: FailureClass | str = FailureClass.HARDWARE_INTERRUPT,
+        summary: str = "Reconciled stranded non-terminal run after orchestrator/worker interruption.",
+    ) -> list[dict[str, Any]]:
+        """Transition stranded non-terminal runs for a campaign cleanly to FAILED and log hash-chained events."""
+        fc = FailureClass(failure_class).value
+        clean_summary = scrub_secrets(summary)
+        now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT payload_json FROM runs WHERE campaign_id = ? AND state IN ('QUEUED', 'INITIALIZING', 'RUNNING', 'EVALUATING') ORDER BY updated_utc ASC, run_id ASC",
+                (campaign_id,),
+            ).fetchall()
+
+        reconciled: list[dict[str, Any]] = []
+        for row in rows:
+            rec = safe_json_loads(row["payload_json"])
+            prior_state = str(rec.get("state"))
+            rec.update(
+                {
+                    "state": RunLifecycleState.FAILED.value,
+                    "execution_stage_label": f"FAILED ({fc} from {prior_state})",
+                    "error_class": fc,
+                    "error_summary": clean_summary,
+                    "updated_utc": now_utc,
+                }
+            )
+            self.upsert_run(rec)
+            ev = self.append_event(
+                {
+                    "event_id": f"{rec['run_id']}_RECONCILED_FAIL",
+                    "timestamp_utc": now_utc,
+                    "campaign_id": campaign_id,
+                    "run_id": rec["run_id"],
+                    "attempt_number": int(rec.get("attempt_number", 1)),
+                    "officiality": rec["officiality"],
+                    "stage": rec["stage"],
+                    "entrant_id": rec["entrant_id"],
+                    "dataset_id": rec["dataset_id"],
+                    "task_type": rec["task_type"],
+                    "seed": int(rec["seed"]),
+                    "worker_id": rec.get("worker_id", "recovery-reconciler"),
+                    "event_type": "RUN_FAILED",
+                    "state": RunLifecycleState.FAILED.value,
+                    "execution_stage_label": rec["execution_stage_label"],
+                    "progress_measurable": False,
+                    "progress_pct": None,
+                    "telemetry": {
+                        "cpu_pct": 0.0,
+                        "ram_mb": float(rec.get("peak_rss_mb", 0.0)),
+                        "gpu_pct": 0.0,
+                        "vram_mb": 0.0,
+                        "elapsed_s": float(rec.get("train_time_s", 0.0)),
+                        "budget_s": float(rec.get("budget_s", 60.0)),
+                    },
+                    "error_class": fc,
+                    "error_summary": clean_summary,
+                }
+            )
+            reconciled.append({"run_id": rec["run_id"], "prior_state": prior_state, "event_seq": ev["seq"]})
+        return reconciled
+
+    def get_campaign_recovery_snapshot(self, campaign_id: str) -> dict[str, Any]:
+        """Return durable run counts, completed keys, and stranded run IDs for crash recovery."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT state, payload_json FROM runs WHERE campaign_id = ? ORDER BY attempt_number ASC, run_id ASC",
+                (campaign_id,),
+            ).fetchall()
+        records = [safe_json_loads(r["payload_json"]) for r in rows]
+        completed_keys: set[tuple[str, str, str, int]] = set()
+        stranded_runs: list[str] = []
+        for rec in records:
+            st = str(rec.get("state"))
+            if st == RunLifecycleState.COMPLETED.value:
+                completed_keys.add((str(rec["stage"]), str(rec["entrant_id"]), str(rec["dataset_id"]), int(rec["seed"])))
+            elif st in ("QUEUED", "INITIALIZING", "RUNNING", "EVALUATING"):
+                stranded_runs.append(str(rec["run_id"]))
+        return {
+            "campaign_id": campaign_id,
+            "total_records": len(records),
+            "records": records,
+            "completed_keys": sorted(completed_keys),
+            "stranded_runs": stranded_runs,
         }
 
     def list_competitors(self, *, track: str | None = None) -> list[dict[str, Any]]:

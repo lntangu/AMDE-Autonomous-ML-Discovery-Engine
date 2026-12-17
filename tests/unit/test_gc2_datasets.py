@@ -19,6 +19,7 @@ from amde.arena.gc2.datasets import (
     build_split_indices,
     is_open_licence,
     load_dataframe_preserving_dtypes,
+    load_staged_dataset_splits,
     serialize_dataframe_preserving_dtypes,
 )
 
@@ -226,6 +227,95 @@ class GC2DatasetsTests(unittest.TestCase):
             self.assertEqual(int(loaded_csv["int_cat"].iloc[1]), 20)
             self.assertTrue(pd.isna(loaded_csv["int_cat"].iloc[2]))
             self.assertEqual(int(loaded_csv["int_cat"].iloc[3]), 10)
+
+    def test_load_staged_dataset_splits_verifies_sha256_and_fails_on_tamper(self) -> None:
+        df = pd.DataFrame(
+            {
+                "f1": np.linspace(0.0, 1.0, 50),
+                "f2": pd.Categorical(["a", "b"] * 25, categories=["a", "b"]),
+                "target": [0, 1] * 25,
+            }
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            stage_root = Path(tmp) / "staged"
+            ds_dir = stage_root / "oml_diabetes"
+            info = serialize_dataframe_preserving_dtypes(df, ds_dir, name="data")
+            manifest_path = Path(tmp) / "dataset_staging_manifest.json"
+            manifest_path.write_text(
+                json.dumps(
+                    {
+                        "datasets": [
+                            {
+                                "dataset_id": "oml_diabetes",
+                                "task_type": "binary",
+                                "category": "iid_classification",
+                                "primary_metric": "roc_auc",
+                                "budget_tier": "small",
+                                "target_column": "target",
+                                "content_sha256": info["content_sha256"],
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = load_staged_dataset_splits(
+                "oml_diabetes",
+                staging_dir=stage_root,
+                manifest_path=manifest_path,
+                seed=101,
+                verify_hash=True,
+            )
+            self.assertEqual(loaded["content_sha256"], info["content_sha256"])
+            self.assertEqual(len(loaded["X_train"]) + len(loaded["X_val"]) + len(loaded["X_test"]), 50)
+            self.assertIsInstance(loaded["X_train"]["f2"].dtype, pd.CategoricalDtype)
+
+            # Tampering manifest digest must fail closed
+            manifest_path.write_text(
+                json.dumps(
+                    {
+                        "datasets": [
+                            {
+                                "dataset_id": "oml_diabetes",
+                                "task_type": "binary",
+                                "category": "iid_classification",
+                                "primary_metric": "roc_auc",
+                                "budget_tier": "small",
+                                "target_column": "target",
+                                "content_sha256": "0" * 64,
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                load_staged_dataset_splits(
+                    "oml_diabetes",
+                    staging_dir=stage_root,
+                    manifest_path=manifest_path,
+                    seed=101,
+                    verify_hash=True,
+                )
+
+            # Missing manifest or missing dataset entry must also fail closed when verify_hash=True
+            with self.assertRaises(FileNotFoundError):
+                load_staged_dataset_splits(
+                    "oml_diabetes",
+                    staging_dir=stage_root,
+                    manifest_path=None,
+                    seed=101,
+                    verify_hash=True,
+                )
+            manifest_path.write_text(json.dumps({"datasets": []}), encoding="utf-8")
+            with self.assertRaises(KeyError):
+                load_staged_dataset_splits(
+                    "oml_diabetes",
+                    staging_dir=stage_root,
+                    manifest_path=manifest_path,
+                    seed=101,
+                    verify_hash=True,
+                )
 
 
 if __name__ == "__main__":

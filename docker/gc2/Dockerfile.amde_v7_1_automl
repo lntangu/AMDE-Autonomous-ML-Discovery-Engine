@@ -16,7 +16,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Subject to identical quota, read-only input mount, and isolation rules as external entrants
 RUN pip install --no-cache-dir --upgrade "pip>=25.3" \
     && pip install --no-cache-dir --retries 5 --timeout 120 \
-    "amde-automl==7.1.0" \
+    "amde-automl==7.1.1" \
+    "amde-v7-native==7.1.1" \
     "lightgbm>=4.3" \
     "xgboost>=2.0" \
     "scikit-learn>=1.5,<1.9" \

@@ -14,7 +14,23 @@
     viz2dMode: "ci",
     universeCtrl: null,
     activityCtrl: null,
+    snapshotFallback: false,
+    lastApiSuccessMs: 0,
   };
+
+  function getApiBase() {
+    if (typeof window !== "undefined" && typeof window.GC2_API_BASE === "string" && window.GC2_API_BASE.trim()) {
+      return window.GC2_API_BASE.trim().replace(/\/+$/, "");
+    }
+    const meta = document.querySelector('meta[name="gc2-api-base"]');
+    const content = meta ? (meta.getAttribute("content") || "").trim() : "";
+    return content ? content.replace(/\/+$/, "") : "";
+  }
+
+  function apiUrl(path) {
+    const base = getApiBase();
+    return base ? `${base}${path}` : path;
+  }
 
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -139,7 +155,10 @@
     const badge = document.getElementById("officiality-badge");
     const bText = document.getElementById("officiality-text");
     const off = ov.officiality || "DEMO_NON_OFFICIAL";
-    if (off === "OFFICIAL_SANDBOXED") {
+    if (state.snapshotFallback) {
+      badge.textContent = "OFFLINE — STATIC DEMO SNAPSHOT";
+      bText.textContent = "Live backend API unreachable. Showing cached static DEMO snapshot only (not live competition telemetry).";
+    } else if (off === "OFFICIAL_SANDBOXED") {
       badge.textContent = "OFFICIAL_SANDBOXED";
       bText.textContent = "Verified OFFICIAL_SANDBOXED campaign standings.";
     } else if (off === "NO_OFFICIAL_RUNS_RECORDED") {
@@ -436,7 +455,7 @@
       btnVerify.type = "button";
       btnVerify.addEventListener("click", async () => {
         try {
-          const rep = await fetchJson(`/api/v2/evidence/${encodeURIComponent(b.bundle_id)}/verify`);
+          const rep = await fetchJson(apiUrl(`/api/v2/evidence/${encodeURIComponent(b.bundle_id)}/verify`));
           openInspector(`Live Verification: ${b.bundle_id}`, rep);
         } catch (err) {
           openInspector(`Static Verification Metadata: ${b.bundle_id}`, b.verification || { note: String(err) });
@@ -455,7 +474,7 @@
     const hist = state.historical;
     const rel = state.releases;
     if (!hist && !rel) {
-      panel.textContent = "Historical baseline: v7.1.0 (commit 6289f3021ad5) · Read-only snapshot mode.";
+      panel.textContent = "Historical baseline: v7.1.1 (commit 7b033ec7e48f) · Read-only snapshot mode.";
       return;
     }
     const items = [];
@@ -490,8 +509,9 @@
       pill.textContent = "Snapshot Mode";
       return;
     }
-    const es = new EventSource(`/api/v2/events/stream?since_seq=${state.lastSeq}`);
+    const es = new EventSource(apiUrl(`/api/v2/events/stream?since_seq=${state.lastSeq}`));
     es.onopen = () => {
+      state.lastApiSuccessMs = Date.now();
       pill.textContent = "SSE Live";
       pill.className = "pill pill-ok";
     };
@@ -569,7 +589,7 @@
       const bkey = document.getElementById("board-select").value;
       const csvLink = document.getElementById("export-csv-link");
       if (csvLink) {
-        csvLink.href = `/api/v2/export/${encodeURIComponent(bkey)}.csv`;
+        csvLink.href = apiUrl(`/api/v2/export/${encodeURIComponent(bkey)}.csv`);
         csvLink.download = `gc2_${bkey}.csv`;
       }
       renderLeaderboard();
@@ -634,16 +654,18 @@
     const pill = document.getElementById("sse-status-pill");
     try {
       const [ov, lb, comp, ds, runs, evs, evid, hist, rel] = await Promise.all([
-        fetchJson("/api/v2/overview"),
-        fetchJson("/api/v2/leaderboards"),
-        fetchJson("/api/v2/competitors"),
-        fetchJson("/api/v2/datasets"),
-        fetchJson("/api/v2/runs?limit=200"),
-        fetchJson("/api/v2/events?limit=200"),
-        fetchJson("/api/v2/evidence"),
-        fetchJson("/api/v2/historical").catch(() => null),
-        fetchJson("/api/v2/releases").catch(() => null),
+        fetchJson(apiUrl("/api/v2/overview")),
+        fetchJson(apiUrl("/api/v2/leaderboards")),
+        fetchJson(apiUrl("/api/v2/competitors")),
+        fetchJson(apiUrl("/api/v2/datasets")),
+        fetchJson(apiUrl("/api/v2/runs?limit=200")),
+        fetchJson(apiUrl("/api/v2/events?limit=200")),
+        fetchJson(apiUrl("/api/v2/evidence")),
+        fetchJson(apiUrl("/api/v2/historical")).catch(() => null),
+        fetchJson(apiUrl("/api/v2/releases")).catch(() => null),
       ]);
+      state.snapshotFallback = false;
+      state.lastApiSuccessMs = Date.now();
       state.overview = ov;
       state.leaderboards = lb;
       state.competitors = comp.entrants || [];
@@ -658,6 +680,7 @@
       connectSSE();
     } catch (_) {
       // Static snapshot fallback when hosted without live API backend
+      state.snapshotFallback = true;
       const snap = await fetchJson("./data/demo_snapshot.json");
       state.overview = snap.overview;
       state.leaderboards = snap.leaderboards;
@@ -666,7 +689,7 @@
       state.runs = (snap.runs && snap.runs.runs) || [];
       state.events = snap.events || [];
       state.evidence = { bundles: snap.evidence || [], event_chain: snap.chain || {} };
-      pill.textContent = "Snapshot Fallback (Static)";
+      pill.textContent = "Disconnected — Static Snapshot";
       pill.className = "pill pill-warn";
       renderAll();
     }

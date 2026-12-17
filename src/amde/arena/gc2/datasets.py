@@ -796,3 +796,102 @@ def stage_gc2_datasets(
 
     return manifest
 
+
+def load_staged_dataset_splits(
+    dataset_id: str,
+    *,
+    staging_dir: Path | None = None,
+    manifest_path: Path | None = None,
+    seed: int = 101,
+    verify_hash: bool = True,
+) -> dict[str, Any]:
+    """Load a staged GC2 dataset, verify its SHA-256 integrity, and return deterministic train/val/test splits."""
+    stage_root = Path(staging_dir) if staging_dir is not None else default_staging_dir()
+    ds_dir = stage_root / str(dataset_id)
+    schema_path = ds_dir / "data_schema.json"
+    parquet_path = ds_dir / "data.parquet"
+    csv_gz_path = ds_dir / "data.csv.gz"
+    data_path = parquet_path if parquet_path.is_file() else csv_gz_path
+    if not schema_path.is_file() or not data_path.is_file():
+        raise FileNotFoundError(
+            f"Staged dataset {dataset_id!r} missing data/schema files under {ds_dir}"
+        )
+
+    catalog_entry = next((dict(e) for e in GC2_CURATED_CATALOG if str(e["dataset_id"]) == str(dataset_id)), None)
+    manifest_entry: dict[str, Any] | None = None
+    if manifest_path is not None and Path(manifest_path).is_file():
+        m_doc = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        manifest_entry = next(
+            (dict(d) for d in m_doc.get("datasets", []) if str(d.get("dataset_id")) == str(dataset_id)),
+            None,
+        )
+
+    h = hashlib.sha256()
+    h.update(schema_path.read_bytes())
+    h.update(data_path.read_bytes())
+    actual_sha256 = h.hexdigest()
+
+    if verify_hash:
+        if manifest_path is None or not Path(manifest_path).is_file():
+            raise FileNotFoundError(
+                f"Cannot verify SHA-256 for staged dataset {dataset_id!r}: manifest_path missing ({manifest_path!r})."
+            )
+        if manifest_entry is None:
+            raise KeyError(
+                f"Cannot verify SHA-256 for staged dataset {dataset_id!r}: dataset missing from manifest {manifest_path}."
+            )
+        expected_sha = str(manifest_entry.get("content_sha256") or "").strip()
+        if not expected_sha or actual_sha256 != expected_sha:
+            raise ValueError(
+                f"Staged dataset {dataset_id!r} SHA-256 mismatch: expected={expected_sha}, actual={actual_sha256}"
+            )
+
+    df = load_dataframe_preserving_dtypes(data_path, schema_path)
+    target_col = str(
+        (manifest_entry or {}).get("target_column")
+        or df.columns[-1]
+    )
+    if target_col not in df.columns:
+        raise KeyError(f"Target column {target_col!r} not found in staged dataset {dataset_id!r}")
+
+    task_type = str((manifest_entry or catalog_entry or {}).get("task_type") or "binary")
+    category = str((manifest_entry or catalog_entry or {}).get("category") or "iid_classification")
+    primary_metric = str((manifest_entry or catalog_entry or {}).get("primary_metric") or "roc_auc")
+    budget_tier = str((manifest_entry or {}).get("budget_tier") or "small")
+    split_config = (catalog_entry or {}).get("split_config") or {}
+
+    splits = build_split_indices(
+        df,
+        target_col=target_col,
+        task_type=task_type,
+        category=category,
+        seed=int(seed),
+        split_config=split_config,
+    )
+    feat_cols = [c for c in df.columns if c != target_col]
+    X_df = df[feat_cols]
+    y_arr = df[target_col].to_numpy()
+    split_kind = (
+        "temporal"
+        if "temporal" in category
+        else ("grouped" if "grouped" in category else ("shift" if "shift" in category else "iid"))
+    )
+
+    return {
+        "dataset_id": str(dataset_id),
+        "task_type": task_type,
+        "category": category,
+        "split_kind": split_kind,
+        "primary_metric": primary_metric,
+        "budget_tier": budget_tier,
+        "target_column": target_col,
+        "content_sha256": actual_sha256,
+        "split_meta": splits["split_meta"],
+        "X_train": X_df.iloc[splits["train_idx"]].reset_index(drop=True),
+        "y_train": y_arr[splits["train_idx"]],
+        "X_val": X_df.iloc[splits["val_idx"]].reset_index(drop=True),
+        "y_val": y_arr[splits["val_idx"]],
+        "X_test": X_df.iloc[splits["test_idx"]].reset_index(drop=True),
+        "y_test": y_arr[splits["test_idx"]],
+    }
+

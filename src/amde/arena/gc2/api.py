@@ -7,8 +7,11 @@ import csv
 import io
 import json
 import re
+import threading
+import time
+from collections import defaultdict, deque
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Sequence
 
 try:
     from fastapi import FastAPI, HTTPException, Query, Request
@@ -81,9 +84,17 @@ def create_observatory_app(
     static_dir: Path | None = None,
     include_demo: bool = False,
     repo_root: Path | None = None,
+    rate_limit_per_min: int = 600,
+    max_sse_connections: int = 32,
+    cors_origins: Sequence[str] = (),
 ) -> FastAPI:
     """Create a strictly read-only FastAPI app exposing Observatory JSON + SSE endpoints."""
     resolved_root = (repo_root or Path(__file__).resolve().parents[4]).resolve()
+    allowed_origins = frozenset(str(o).strip().rstrip("/") for o in cors_origins if str(o).strip())
+    rate_lock = threading.Lock()
+    rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+    sse_lock = threading.Lock()
+    active_sse_streams = 0
     app = FastAPI(
         title="AMDE Global Championship II Observatory API",
         version=GC2_PROTOCOL_VERSION,
@@ -95,11 +106,40 @@ def create_observatory_app(
     @app.middleware("http")
     async def enforce_readonly_and_csp(request: Request, call_next: Any) -> Any:
         if request.method not in ("GET", "HEAD", "OPTIONS"):
-            return _strict_json_response({"error": "Observatory API is strictly read-only."}, status_code=405)
-        response = await call_next(request)
+            resp = _strict_json_response({"error": "Observatory API is strictly read-only."}, status_code=405)
+            for hk, hv in _SECURITY_HEADERS.items():
+                resp.headers[hk] = hv
+            return resp
+        if rate_limit_per_min > 0 and request.url.path.startswith("/api/"):
+            client_ip = (request.client.host if request.client else None) or "unknown"
+            now = time.monotonic()
+            cutoff = now - 60.0
+            with rate_lock:
+                dq = rate_buckets[client_ip]
+                while dq and dq[0] < cutoff:
+                    dq.popleft()
+                if len(dq) >= rate_limit_per_min:
+                    resp = _strict_json_response({"error": "Rate limit exceeded."}, status_code=429)
+                    resp.headers["Retry-After"] = "60"
+                    for hk, hv in _SECURITY_HEADERS.items():
+                        resp.headers[hk] = hv
+                    return resp
+                dq.append(now)
+        origin = (request.headers.get("origin") or "").rstrip("/")
+        if request.method == "OPTIONS" and origin in allowed_origins:
+            resp = Response(status_code=204)
+        else:
+            resp = await call_next(request)
         for hk, hv in _SECURITY_HEADERS.items():
-            response.headers[hk] = hv
-        return response
+            resp.headers[hk] = hv
+        if request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https":
+            resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if origin and origin in allowed_origins:
+            resp.headers["Access-Control-Allow-Origin"] = origin
+            resp.headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
+            resp.headers["Access-Control-Allow-Headers"] = "Accept, Last-Event-ID"
+            resp.headers["Vary"] = "Origin"
+        return resp
 
     @app.get("/api/v2/health")
     def get_health() -> JSONResponse:
@@ -314,30 +354,40 @@ def create_observatory_app(
         max_events: int | None = Query(default=None, ge=1, le=1000),
         poll_interval_s: float = Query(default=0.5, ge=0.05, le=10.0),
     ) -> StreamingResponse:
+        nonlocal active_sse_streams
+        with sse_lock:
+            if active_sse_streams >= max(1, int(max_sse_connections)):
+                raise HTTPException(status_code=503, detail="Maximum concurrent SSE stream capacity reached.")
+            active_sse_streams += 1
+
         last_id_hdr = request.headers.get("last-event-id")
         cursor = int(last_id_hdr) if (last_id_hdr and last_id_hdr.isascii() and last_id_hdr.isdigit()) else int(since_seq)
 
         async def _event_generator() -> AsyncIterator[str]:
-            nonlocal cursor
+            nonlocal cursor, active_sse_streams
             sent = 0
-            while True:
-                if await request.is_disconnected():
-                    break
-                batch = store.list_events(include_demo=include_demo, since_seq=cursor, limit=100)
-                for ev in batch:
-                    cursor = int(ev["seq"])
-                    payload_str = safe_json_dumps(ev, indent=None)
-                    yield f"id: {cursor}\nevent: {ev['event_type']}\ndata: {payload_str}\n\n"
-                    sent += 1
-                    if max_events is not None and sent >= max_events:
+            try:
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    batch = store.list_events(include_demo=include_demo, since_seq=cursor, limit=100)
+                    for ev in batch:
+                        cursor = int(ev["seq"])
+                        payload_str = safe_json_dumps(ev, indent=None)
+                        yield f"id: {cursor}\nevent: {ev['event_type']}\ndata: {payload_str}\n\n"
+                        sent += 1
+                        if max_events is not None and sent >= max_events:
+                            return
+                    if max_events is not None and not batch:
+                        # Emit terminal comment when max_events bounded and caught up
+                        yield ": end-of-replay\n\n"
                         return
-                if max_events is not None and not batch:
-                    # Emit terminal comment when max_events bounded and caught up
-                    yield ": end-of-replay\n\n"
-                    return
-                if not batch:
-                    yield ": keepalive\n\n"
-                await asyncio.sleep(poll_interval_s)
+                    if not batch:
+                        yield ": keepalive\n\n"
+                    await asyncio.sleep(poll_interval_s)
+            finally:
+                with sse_lock:
+                    active_sse_streams = max(0, active_sse_streams - 1)
 
         return StreamingResponse(
             _event_generator(),
@@ -371,9 +421,9 @@ def create_observatory_app(
                         runs_meta.append({"archive_id": d.name, "immutable": True})
         return _strict_json_response(
             {
-                "immutable_baseline_tag": "v7.1.0",
-                "immutable_baseline_commit": "6289f3021ad5c7666b2d2522c030b33641661139",
-                "historical_eras": ["Championship Arena V1", "Championship Arena V2", "Championship Arena V2.1", "AMDE V6 Campaign 2", "AMDE V7 Alpha", "AMDE V7.1.0"],
+                "immutable_baseline_tag": "v7.1.1",
+                "immutable_baseline_commit": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46",
+                "historical_eras": ["Championship Arena V1", "Championship Arena V2", "Championship Arena V2.1", "AMDE V6 Campaign 2", "AMDE V7 Alpha", "AMDE V7.1.0", "AMDE V7.1.1"],
                 "official_archives": runs_meta,
             },
             cache_seconds=15,
@@ -388,7 +438,7 @@ def create_observatory_app(
         return _strict_json_response(
             {
                 "protocol_version": proto.get("protocol_version", GC2_PROTOCOL_VERSION),
-                "baseline_release": {"tag": "v7.1.0", "branch": "release-amde-automl", "commit": "6289f3021ad5c7666b2d2522c030b33641661139"},
+                "baseline_release": {"tag": "v7.1.1", "branch": "release-amde-automl", "commit": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46"},
                 "sha256sums_entry_count": sha_count,
                 "open_governance": True,
                 "protocol_metadata": proto.get("statistical_thresholds", {}),

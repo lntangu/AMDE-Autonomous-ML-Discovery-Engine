@@ -374,6 +374,8 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         out_cd = compute_gc2_leaderboards_and_verdict(recs_cd, bootstrap_reps=200)
         self.assertEqual(out_cd["verdict"], GC2Verdict.INCOMPLETE.value)
         self.assertTrue(out_cd["exploratory_only"])
+        self.assertEqual(out_cd["estimand_scope"], "finite_benchmark_suite_option_a")
+        self.assertTrue(out_cd["composite_is_descriptive_index"])
 
 
 if __name__ == "__main__":

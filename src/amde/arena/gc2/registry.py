@@ -143,8 +143,16 @@ class AMDEv71AutoMLAdapter:
         max_workers: int,
         budget_protocol: str = "compute_budget",
     ) -> AutoMLFitResult:
+        from amde import __version__ as _amde_version
         from amde.v6.scheduler import scoped_thread_limits
         from amde.wrapper import AMDEClassifier, AMDERegressor
+
+        try:
+            import importlib.metadata as _ilm
+
+            pkg_version = _ilm.version("amde-automl")
+        except Exception:
+            pkg_version = str(_amde_version or "7.1.1")
 
         t0 = time.perf_counter()
         cpu0 = time.process_time()
@@ -216,7 +224,7 @@ class AMDEv71AutoMLAdapter:
                 eval_trials=n_trials,
                 metadata={
                     "package_name": "amde-automl",
-                    "package_version": "7.1.0",
+                    "package_version": pkg_version,
                     "python_version": sys.version.split()[0],
                     "max_workers": int(max_workers),
                     "budget_protocol": budget_protocol,

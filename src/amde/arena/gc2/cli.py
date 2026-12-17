@@ -61,6 +61,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_smk.add_argument("--entrants", nargs="+", default=["amde_v7_1_automl"])
     p_smk.add_argument("--budget-s", type=float, default=4.0)
 
+    p_dry = sub.add_parser("run-staged-dry-run", help="Run DRY-RUN TEST (DEMO_NON_OFFICIAL) on staged OpenML dataset(s)")
+    p_dry.add_argument("--db", required=True, type=Path)
+    p_dry.add_argument("--evidence-root", type=Path, default=None)
+    p_dry.add_argument("--staging-dir", type=Path, default=None)
+    p_dry.add_argument("--repo-root", type=Path, default=Path("."))
+    p_dry.add_argument("--entrants", nargs="+", default=["amde_v7_1_automl"])
+    p_dry.add_argument("--datasets", nargs="+", default=["oml_diabetes"])
+    p_dry.add_argument("--seeds", nargs="+", type=int, default=[101])
+    p_dry.add_argument("--budget-s", type=float, default=5.0)
+
     return parser
 
 
@@ -141,6 +151,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         print(safe_json_dumps(res))
         return 0 if res.get("event_chain_valid") else 1
+
+    if args.command == "run-staged-dry-run":
+        from .runner import run_staged_dry_run_campaign
+
+        res = run_staged_dry_run_campaign(
+            repo_root=args.repo_root.resolve(),
+            db_path=args.db,
+            evidence_root=args.evidence_root,
+            staging_dir=args.staging_dir,
+            entrants=args.entrants,
+            dataset_ids=args.datasets,
+            seeds=args.seeds,
+            budget_s=float(args.budget_s),
+        )
+        print(safe_json_dumps(res))
+        return 0 if (res.get("event_chain_valid") and res.get("bundles_all_verified")) else 1
 
     return 1
 

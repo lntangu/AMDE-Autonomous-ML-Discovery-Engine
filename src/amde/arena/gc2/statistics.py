@@ -919,6 +919,23 @@ def compute_gc2_leaderboards_and_verdict(
         "overall_complete_automl": overall_rows,
     }
 
+    composite_leader = overall_rows[0]["entrant_id"] if overall_rows else None
+    pq_standings = pq_board["standings"]
+    pq_leader = pq_standings[0]["entrant_id"] if pq_standings else None
+    estimand_divergence = (
+        f"Overall descriptive composite leader ({composite_leader}) differs from primary Stage B predictive-quality leader ({pq_leader})."
+        if (composite_leader and pq_leader and composite_leader != pq_leader)
+        else None
+    )
+    finite_suite_metadata = {
+        "estimand_scope": "finite_benchmark_suite_option_a",
+        "generalization_scope": "Claims apply strictly to the predeclared 62-task finite OpenML benchmark suite (32 Stage A + 30 Stage B); no population-wide superiority or 1% selection-error guarantee is claimed.",
+        "primary_inference_target": "stage_b_predictive_quality_fixed_skill",
+        "composite_is_descriptive_index": True,
+        "composite_scale_note": "predictive_quality, generalization, and robustness use [-1, 1] fixed skill; reliability and compute_efficiency use [0, 1].",
+        "composite_leader": composite_leader,
+        "estimand_divergence_warning": estimand_divergence,
+    }
     # Confirmatory paired inference strictly on shared valid datasets (no arbitrary -0.05 floor)
     standings = pq_board["standings"]
     ds_means = pq_board["ds_means_per_ent"]
@@ -996,6 +1013,7 @@ def compute_gc2_leaderboards_and_verdict(
             "normalization_method": "fixed_reference_baseline_skill",
             "leaderboards": leaderboards,
             "pairwise_vs_leader": {},
+            **finite_suite_metadata,
         }
 
     leader_row = qualified[0]
@@ -1104,6 +1122,7 @@ def compute_gc2_leaderboards_and_verdict(
             "min_seeds_observed": min_seeds_observed,
             "leaderboards": leaderboards,
             "pairwise_vs_leader": pairwise,
+            **finite_suite_metadata,
         }
 
     top_comp = pairwise[runner_up_id]
@@ -1164,4 +1183,5 @@ def compute_gc2_leaderboards_and_verdict(
         "min_seeds_observed": min_seeds_observed,
         "leaderboards": leaderboards,
         "pairwise_vs_leader": pairwise,
+        **finite_suite_metadata,
     }

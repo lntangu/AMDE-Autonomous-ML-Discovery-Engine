@@ -311,3 +311,38 @@ class CampaignBudgetEnforcer:
                 remaining_total=self.max_total_executions - self.total_attempts,
                 remaining_contingency=self.contingency_reserve - self.contingency_attempts,
             )
+
+    def restore_from_records(self, records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+        """Reconstruct durable attempt counts and primary keys from persisted ObservatoryStore runs."""
+        with self._lock:
+            self.scheduled_attempts = 0
+            self.contingency_attempts = 0
+            self.seen_primary_keys.clear()
+            self.audit_log.clear()
+            ordered = sorted(records, key=lambda r: (int(r.get("attempt_number", 1)), str(r.get("run_id", ""))))
+            for rec in ordered:
+                st = CampaignStage(str(rec["stage"]))
+                key = (st.value, str(rec["entrant_id"]), str(rec["dataset_id"]), int(rec["seed"]))
+                is_retry = bool(rec.get("is_contingency_retry")) or (key in self.seen_primary_keys)
+                if is_retry:
+                    self.contingency_attempts += 1
+                else:
+                    self.seen_primary_keys.add(key)
+                    self.scheduled_attempts += 1
+                self.audit_log.append(
+                    {
+                        "attempt_index": self.total_attempts,
+                        "stage": st.value,
+                        "entrant_id": key[1],
+                        "dataset_id": key[2],
+                        "seed": key[3],
+                        "is_retry": is_retry,
+                        "retry_reason": rec.get("error_class"),
+                    }
+                )
+            return {
+                "total_attempts": self.total_attempts,
+                "scheduled_attempts": self.scheduled_attempts,
+                "contingency_attempts": self.contingency_attempts,
+                "seen_primary_keys": len(self.seen_primary_keys),
+            }

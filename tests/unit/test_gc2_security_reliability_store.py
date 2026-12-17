@@ -232,6 +232,46 @@ class GC2SecurityReliabilityStoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError, msg=f"Expected ValueError for stage={bad_stage!r}"):
                     store.upsert_run(rec)
 
+    def test_official_campaign_spec_immutability_enforced(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ObservatoryStore(Path(tmp) / "official_immutable.db")
+            store.upsert_campaign(
+                campaign_id="gc2_official_2026",
+                protocol_version="2.0.0",
+                officiality=DataOfficiality.OFFICIAL_SANDBOXED,
+                status="OPEN",
+                max_budget=1367,
+                scheduled_budget=1350,
+                contingency_reserve=17,
+                spec={"suite_size": 62},
+                created_utc="2026-12-17T04:00:00Z",
+            )
+            # Status advancement with identical spec succeeds
+            store.upsert_campaign(
+                campaign_id="gc2_official_2026",
+                protocol_version="2.0.0",
+                officiality=DataOfficiality.OFFICIAL_SANDBOXED,
+                status="RUNNING",
+                max_budget=1367,
+                scheduled_budget=1350,
+                contingency_reserve=17,
+                spec={"suite_size": 62},
+                created_utc="2026-12-17T04:00:00Z",
+            )
+            # Mutating spec or budget on existing official campaign raises ValueError
+            with self.assertRaisesRegex(ValueError, "Cannot mutate frozen specification"):
+                store.upsert_campaign(
+                    campaign_id="gc2_official_2026",
+                    protocol_version="2.0.0",
+                    officiality=DataOfficiality.OFFICIAL_SANDBOXED,
+                    status="RUNNING",
+                    max_budget=2000,
+                    scheduled_budget=1350,
+                    contingency_reserve=17,
+                    spec={"suite_size": 62},
+                    created_utc="2026-12-17T04:00:00Z",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

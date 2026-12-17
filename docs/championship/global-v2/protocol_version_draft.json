@@ -8,8 +8,8 @@
   "baseline": {
     "repository": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
     "stable_branch": "release-amde-automl",
-    "stable_tag": "v7.1.0",
-    "stable_commit": "6289f3021ad5c7666b2d2522c030b33641661139",
+    "stable_tag": "v7.1.1",
+    "stable_commit": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46",
     "research_branch": "research/amde-global-championship-ii"
   },
   "tracks": [

@@ -458,8 +458,8 @@
       "track": "main_complete_automl",
       "eligibility_status": "ELIGIBLE",
       "repository_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
-      "pinned_version": "7.1.0",
-      "commit_sha": "6289f3021ad5c7666b2d2522c030b33641661139",
+      "pinned_version": "7.1.1",
+      "commit_sha": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46",
       "license_spdx": "MIT",
       "license_notes": "MIT license; subjected to identical eligibility and compute rules as external entrants.",
       "python_requires": ">=3.10,<3.15",
@@ -476,7 +476,7 @@
         "multiclass",
         "regression"
       ],
-      "container_image_spec": "amde-gc2-amde:7.1.0-py312",
+      "container_image_spec": "amde-gc2-amde:7.1.1-py312",
       "adapter_class": "amde.arena.gc2.registry.AMDEv71AutoMLAdapter",
       "hardware_requirements": {
         "cpu_cores": 4,
@@ -484,18 +484,19 @@
         "vram_mb": 0
       },
       "maintenance_status": "active",
-      "eligibility_rationale": "AMDE 7.1.0 passes identical Main Track requirements via AMDEClassifier and AMDERegressor.",
+      "eligibility_rationale": "AMDE 7.1.1 passes identical Main Track requirements via AMDEClassifier and AMDERegressor.",
       "primary_sources": [
         {
-          "source": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.1.0",
-          "release_or_pub_date": "2026-12-14",
-          "retrieval_date": "2026-12-14",
-          "claim": "AMDE v7.1.0 commit 6289f30 provides AMDEClassifier and AMDERegressor under MIT.",
+          "source": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.1.1",
+          "release_or_pub_date": "2026-12-17",
+          "retrieval_date": "2026-12-17",
+          "claim": "AMDE v7.1.1 commit 7b033ec provides AMDEClassifier and AMDERegressor under MIT.",
           "confidence": "HIGH"
         }
       ],
       "verified_runtime_pins": [
-        "amde==7.1.0"
+        "amde-automl==7.1.1",
+        "amde-v7-native==7.1.1"
       ],
       "adapter_status": "IMPLEMENTED_QUALIFIED"
     },
@@ -737,8 +738,8 @@
       "track": "track_d_discovery_systems",
       "eligibility_status": "TRACK_SEPARATED",
       "repository_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine",
-      "pinned_version": "7.1.0",
-      "commit_sha": "6289f3021ad5c7666b2d2522c030b33641661139",
+      "pinned_version": "7.1.1",
+      "commit_sha": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46",
       "license_spdx": "MIT",
       "license_notes": "MIT license.",
       "python_requires": ">=3.10,<3.15",
@@ -753,7 +754,7 @@
       "supported_tasks": [
         "algorithm_discovery"
       ],
-      "container_image_spec": "amde-gc2-amde:7.1.0-py312",
+      "container_image_spec": "amde-gc2-amde:7.1.1-py312",
       "adapter_class": "amde.arena.adapters.discovery.builtin.AMDEV6EngineAdapter",
       "hardware_requirements": {
         "cpu_cores": 4,
@@ -764,10 +765,10 @@
       "eligibility_rationale": "Autonomous algorithm-discovery engine; evaluated strictly in Track D.",
       "primary_sources": [
         {
-          "source": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.1.0",
-          "release_or_pub_date": "2026-12-14",
-          "retrieval_date": "2026-12-14",
-          "claim": "AMDE v7.1.0 discovery engine executes in separate Discovery Championship track.",
+          "source": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.1.1",
+          "release_or_pub_date": "2026-12-17",
+          "retrieval_date": "2026-12-17",
+          "claim": "AMDE v7.1.1 discovery engine executes in separate Discovery Championship track.",
           "confidence": "HIGH"
         }
       ],

@@ -26,7 +26,7 @@ from amde.arena.artifacts.manifest import write_immutable_run_bundle
 from amde.arena.gc2.adaptive import AdaptiveBenchmarkController
 from amde.arena.gc2.adapters import build_gc2_adapter
 from amde.arena.gc2.budget import CampaignBudgetEnforcer, validate_campaign_budget_spec
-from amde.arena.gc2.datasets import HONEST_HOLDOUT_STATUS, default_staging_dir
+from amde.arena.gc2.datasets import HONEST_HOLDOUT_STATUS, default_staging_dir, load_staged_dataset_splits
 from amde.arena.gc2.protocol import (
     GC2_PROTOCOL_VERSION,
     CampaignStage,
@@ -37,6 +37,7 @@ from amde.arena.gc2.protocol import (
     get_tier_resource_policy,
     validate_protocol_spec,
 )
+from amde.arena.gc2.registry import validate_competitor_registry
 from amde.arena.gc2.statistics import evaluate_gc2_predictions
 from amde.arena.gc2.store import ObservatoryStore, scrub_secrets
 from amde.arena.protocol import RunOfficiality
@@ -79,6 +80,7 @@ def evaluate_campaign_preflight(
     *,
     mode: str = "OFFICIAL_SANDBOXED",
     staging_dir: Path | None = None,
+    require_gvisor: bool = True,
 ) -> dict[str, Any]:
     """Evaluate all 10 mandatory preflight gates (Section 7.3). Fails closed for OFFICIAL_SANDBOXED."""
     gc2_docs = repo_root / "docs" / "championship" / "global-v2"
@@ -175,12 +177,19 @@ def evaluate_campaign_preflight(
         "detail": "ObservatoryStore hash chain + SHA256SUMS.txt present",
     }
 
-    # 9. Worker isolation verified (requires containers verified)
+    # 9. Worker isolation verified (requires containers verified + gVisor runsc when require_gvisor=True)
     c_gate = gates["containers_verified"]
-    gates["worker_isolation_verified"] = {
-        "status": c_gate["status"],
-        "detail": f"Inherits container verification: {c_gate['detail']}",
-    }
+    gvisor_ok = bool(img_doc.get("gvisor_runsc_available")) if img_path.exists() else False
+    if c_gate["status"] == "PASS" and require_gvisor and not gvisor_ok:
+        gates["worker_isolation_verified"] = {
+            "status": "BLOCKED",
+            "detail": "gVisor runsc runtime not verified (standard runc alone does not pass mandatory G5 Docker/gVisor gate)",
+        }
+    else:
+        gates["worker_isolation_verified"] = {
+            "status": c_gate["status"],
+            "detail": f"Inherits container verification: {c_gate['detail']} (gvisor_runsc={gvisor_ok})",
+        }
 
     # 10. Independent readiness audit bound to exact HEAD SHA
     rev_path = gc2_docs / "INDEPENDENT_REVIEW_REPORT.md"
@@ -534,6 +543,74 @@ class GC2CampaignRunner:
             created_utc=_utc_now(),
         )
 
+    def register_metadata_from_files(
+        self,
+        *,
+        registry_path: Path | None = None,
+        schema_path: Path | None = None,
+        dataset_manifest_path: Path | None = None,
+        qual_report_path: Path | None = None,
+    ) -> dict[str, Any]:
+        """Validate and register competitors and staged datasets into ObservatoryStore."""
+        gc2_docs = self.repo_root / "docs" / "championship" / "global-v2"
+        reg_p = Path(registry_path) if registry_path else (gc2_docs / "competitor_registry_draft.json")
+        sch_p = Path(schema_path) if schema_path else (gc2_docs / "competitor_registry.schema.json")
+        ds_p = Path(dataset_manifest_path) if dataset_manifest_path else (gc2_docs / "dataset_staging_manifest.json")
+        qual_p = Path(qual_report_path) if qual_report_path else (gc2_docs / "adapter_qualification_report.json")
+
+        reg_data = json.loads(reg_p.read_text(encoding="utf-8"))
+        schema_data = json.loads(sch_p.read_text(encoding="utf-8"))
+        reg_summary = validate_competitor_registry(reg_data, schema_data)
+
+        qual_map: dict[str, Any] = {}
+        if qual_p.is_file():
+            qual_doc = json.loads(qual_p.read_text(encoding="utf-8"))
+            qual_map = {str(q["entrant_id"]): q for q in qual_doc.get("entrants", []) if q.get("entrant_id")}
+
+        enriched_entrants: list[dict[str, Any]] = []
+        for ent in reg_data.get("entrants", []):
+            ecopy = dict(ent)
+            q = qual_map.get(str(ecopy.get("entrant_id", "")))
+            if q:
+                ecopy["qualification_checks"] = q.get("checks")
+                ecopy["qualified"] = q.get("qualified")
+            enriched_entrants.append(ecopy)
+        self.store.upsert_competitors(enriched_entrants)
+
+        ds_rows: list[dict[str, Any]] = []
+        if ds_p.is_file():
+            ds_doc = json.loads(ds_p.read_text(encoding="utf-8"))
+            for ds in ds_doc.get("datasets", []):
+                row = dict(ds)
+                cat = str(row.get("category", ""))
+                row.setdefault("tier", row.get("budget_tier", "medium"))
+                row.setdefault(
+                    "split_kind",
+                    "temporal" if "temporal" in cat else ("grouped" if "grouped" in cat else ("shift" if "shift" in cat else "iid")),
+                )
+                ds_rows.append(row)
+            if ds_rows:
+                self.store.upsert_datasets(ds_rows)
+
+        return {
+            "valid_registry": bool(reg_summary["valid"]),
+            "competitors_registered": len(enriched_entrants),
+            "eligible_main_track_ids": list(reg_summary["eligible_main_track_ids"]),
+            "datasets_registered": len(ds_rows),
+        }
+
+    def resume_from_store(self, *, reconcile_stranded: bool = True) -> dict[str, Any]:
+        """Reconcile interrupted runs and restore budget enforcer state from ObservatoryStore."""
+        reconciled = self.store.reconcile_interrupted_runs(self.campaign_id) if reconcile_stranded else []
+        snap = self.store.get_campaign_recovery_snapshot(self.campaign_id)
+        restored = self.enforcer.restore_from_records(snap["records"])
+        return {
+            "campaign_id": self.campaign_id,
+            "reconciled_stranded_runs": reconciled,
+            "restored_budget": restored,
+            "completed_keys": [tuple(k) for k in snap["completed_keys"]],
+        }
+
     def _assert_mode_authorized(self) -> None:
         if self.officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
             pf = evaluate_campaign_preflight(self.repo_root, mode="OFFICIAL_SANDBOXED", staging_dir=self.staging_dir)
@@ -558,6 +635,14 @@ class GC2CampaignRunner:
     ) -> AutoMLFitResult:
         """Run entrant inside an isolated non-root, --network=none, --read-only Docker container."""
         image_ref, image_digest = _resolve_qualified_image_ref(self.repo_root, entrant_id)
+        manifest_path = self.repo_root / "docker" / "gc2" / "image_manifest.json"
+        manifest_doc = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+        use_runsc = (
+            os.environ.get("GC2_DOCKER_RUNTIME", "").strip().lower() == "runsc"
+            or bool(manifest_doc.get("gvisor_runsc_available"))
+        )
+        docker_runtime = "runsc" if use_runsc else "runc"
+        container_name = f"gc2_{re.sub(r'[^A-Za-z0-9_.-]', '_', entrant_id)[:24]}_{seed}_{uuid.uuid4().hex[:8]}"
         pol = get_tier_resource_policy(budget_tier)
         eff_budget_s = float(time_budget_s) if time_budget_s is not None else float(pol["time_budget_s"])
         eff_cpus = int(pol["cpus"])
@@ -600,6 +685,9 @@ class GC2CampaignRunner:
                 "docker",
                 "run",
                 "--rm",
+                "--name",
+                container_name,
+                *(["--runtime=runsc"] if use_runsc else []),
                 *build_hardened_docker_resource_flags(budget_tier),
                 "-e",
                 "PYTHONPATH=/opt/amde/src",
@@ -644,6 +732,16 @@ class GC2CampaignRunner:
                     env=clean_env,
                 )
             except subprocess.TimeoutExpired:
+                try:
+                    subprocess.run(
+                        ["docker", "rm", "-f", container_name],
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                        env=clean_env,
+                    )
+                except Exception:
+                    pass
                 return AutoMLFitResult(
                     entrant_id=entrant_id,
                     status="timeout",
@@ -657,6 +755,8 @@ class GC2CampaignRunner:
                         "image_ref": image_ref,
                         "image_digest": image_digest,
                         "execution_mode": "docker_isolated",
+                        "docker_runtime": docker_runtime,
+                        "container_name": container_name,
                         "budget_tier": budget_tier,
                         "container_cpus": eff_cpus,
                         "container_memory": pol["memory"],
@@ -724,7 +824,15 @@ class GC2CampaignRunner:
                 )
 
             meta = dict(raw.get("metadata") or {})
-            meta.update({"image_ref": image_ref, "image_digest": image_digest, "execution_mode": "docker_isolated"})
+            meta.update(
+                {
+                    "image_ref": image_ref,
+                    "image_digest": image_digest,
+                    "execution_mode": "docker_isolated",
+                    "docker_runtime": docker_runtime,
+                    "container_name": container_name,
+                }
+            )
             return AutoMLFitResult(
                 entrant_id=entrant_id,
                 status=str(raw.get("status") or "failed"),
@@ -780,7 +888,13 @@ class GC2CampaignRunner:
         t0 = time.perf_counter()
         log_lines: list[str] = [f"[{_utc_now()}] run={run_id} officiality={self.officiality}"]
 
-        def _emit(ev_type: str, st: RunLifecycleState, label: str, extra: Mapping[str, Any] | None = None) -> None:
+        def _emit(
+            ev_type: str,
+            st: RunLifecycleState,
+            label: str,
+            error_class: str | None = None,
+            error_summary: str | None = None,
+        ) -> None:
             payload = {
                 "event_id": f"{run_id}_{ev_type}_{uuid.uuid4().hex[:8]}",
                 "timestamp_utc": _utc_now(),
@@ -800,9 +914,9 @@ class GC2CampaignRunner:
                 "progress_measurable": False,
                 "progress_pct": None,
                 "telemetry": _sample_process_telemetry(elapsed_s=time.perf_counter() - t0, budget_s=time_budget_s, proc=proc),
+                "error_class": error_class,
+                "error_summary": error_summary,
             }
-            if extra:
-                payload["extra"] = dict(extra)
             self.store.append_event(payload)
 
         def _upsert(st: RunLifecycleState, **kw: Any) -> None:
@@ -818,6 +932,7 @@ class GC2CampaignRunner:
                 "split_kind": split_kind,
                 "seed": seed,
                 "attempt_number": attempt_no,
+                "is_contingency_retry": bool(is_contingency_retry),
                 "state": st.value,
                 "execution_stage_label": st.value,
                 "worker_id": worker_id,
@@ -877,7 +992,7 @@ class GC2CampaignRunner:
                 error_class=fc,
                 error_summary=err_msg,
             )
-            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Failed (Unhandled exception)", {"failure_class": fc})
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Failed (Unhandled exception)", error_class=fc, error_summary=err_msg)
             return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
 
         telem = _sample_process_telemetry(elapsed_s=time.perf_counter() - t0, budget_s=time_budget_s, proc=proc)
@@ -892,7 +1007,7 @@ class GC2CampaignRunner:
                 error_class=fc,
                 error_summary=err_msg,
             )
-            _emit("RUN_FAILED", RunLifecycleState.FAILED, f"Failed ({fit_res.status})", {"failure_class": fc})
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, f"Failed ({fit_res.status})", error_class=fc, error_summary=err_msg)
             return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
 
         _upsert(RunLifecycleState.EVALUATING)
@@ -917,7 +1032,7 @@ class GC2CampaignRunner:
                 error_class=fc,
                 error_summary=err_msg,
             )
-            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Evaluation crashed", {"failure_class": fc})
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Evaluation crashed", error_class=fc, error_summary=err_msg)
             return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
 
         if metrics.get("status") != "ok":
@@ -931,7 +1046,7 @@ class GC2CampaignRunner:
                 error_class=fc,
                 error_summary=err_msg,
             )
-            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Evaluation failed", {"failure_class": fc})
+            _emit("RUN_FAILED", RunLifecycleState.FAILED, "Evaluation failed", error_class=fc, error_summary=err_msg)
             return {"run_id": run_id, "state": RunLifecycleState.FAILED.value, "failure_class": fc, "error": err_msg}
 
         skill = float(metrics["skill_score"])
@@ -998,7 +1113,7 @@ class GC2CampaignRunner:
             baseline_score=metrics.get("baseline_score"),
             leakage_audit_passed=True,
         )
-        _emit("RUN_COMPLETED", RunLifecycleState.COMPLETED, "Completed", {"bundle_id": bundle_id, "skill_score": skill})
+        _emit("RUN_COMPLETED", RunLifecycleState.COMPLETED, "Completed")
         return {
             "run_id": run_id,
             "state": RunLifecycleState.COMPLETED.value,
@@ -1073,3 +1188,119 @@ def run_local_smoke_campaign(
             "max_total_executions": runner.enforcer.max_total_executions,
         },
     }
+
+
+def run_staged_dry_run_campaign(
+    *,
+    repo_root: Path,
+    db_path: Path,
+    evidence_root: Path | None = None,
+    staging_dir: Path | None = None,
+    entrants: Sequence[str] = ("amde_v7_1_automl",),
+    dataset_ids: Sequence[str] = ("oml_diabetes",),
+    seeds: Sequence[int] = (101,),
+    budget_s: float = 5.0,
+) -> dict[str, Any]:
+    """Run a controlled DEMO_NON_OFFICIAL end-to-end dry-run on verified staged OpenML datasets."""
+    repo_root = Path(repo_root)
+    db_path = Path(db_path)
+    ev_root = Path(evidence_root) if evidence_root is not None else (db_path.parent / "evidence")
+    ds_manifest_path = repo_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
+    ds_manifest = json.loads(ds_manifest_path.read_text(encoding="utf-8"))
+    ds_by_id = {str(d["dataset_id"]): d for d in ds_manifest.get("datasets", [])}
+
+    selected_ds: list[dict[str, Any]] = []
+    for did in dataset_ids:
+        if did not in ds_by_id:
+            raise KeyError(f"Dataset {did!r} not found in dataset_staging_manifest.json")
+        row = dict(ds_by_id[did])
+        row.setdefault("tier", row.get("budget_tier", "small"))
+        selected_ds.append(row)
+
+    store = ObservatoryStore(db_path)
+    runner = GC2CampaignRunner(
+        repo_root=repo_root,
+        store=store,
+        evidence_root=ev_root,
+        campaign_id="gc2_staged_dry_run_test",
+        officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
+        staging_dir=staging_dir,
+    )
+    runner.register_campaign(
+        status="DRY_RUN_TEST_ACTIVE",
+        spec={"disclosure": "DRY-RUN TEST — NON-OFFICIAL staged OpenML lifecycle verification", "budget_s": budget_s},
+    )
+    reg_info = runner.register_metadata_from_files(dataset_manifest_path=ds_manifest_path)
+
+    schedule = runner.controller.plan_stage_schedule(
+        stage=CampaignStage.SCREENING,
+        datasets=selected_ds,
+        seeds=list(seeds),
+        entrants=[{"entrant_id": eid, "container_image_spec": "local_dry_run"} for eid in entrants],
+    )
+    AdaptiveBenchmarkController.verify_fairness_invariants(schedule)
+
+    split_cache: dict[tuple[str, int], dict[str, Any]] = {}
+    results: list[dict[str, Any]] = []
+    bundle_verifications: list[dict[str, Any]] = []
+    for job in schedule:
+        key = (job.dataset_id, int(job.seed))
+        if key not in split_cache:
+            split_cache[key] = load_staged_dataset_splits(
+                job.dataset_id,
+                staging_dir=runner.staging_dir,
+                manifest_path=ds_manifest_path,
+                seed=int(job.seed),
+                verify_hash=True,
+            )
+        ds_data = split_cache[key]
+        res = runner.execute_attempt(
+            stage=CampaignStage.SCREENING,
+            entrant_id=job.entrant_id,
+            dataset_id=job.dataset_id,
+            task_type=ds_data["task_type"],
+            seed=int(job.seed),
+            X_train=ds_data["X_train"],
+            y_train=ds_data["y_train"],
+            X_val=ds_data["X_val"],
+            y_val=ds_data["y_val"],
+            X_test=ds_data["X_test"],
+            y_test=ds_data["y_test"],
+            primary_metric=ds_data["primary_metric"],
+            split_kind=ds_data["split_kind"],
+            budget_tier=ds_data["budget_tier"],
+            time_budget_s=float(budget_s),
+            max_evals=3,
+            max_workers=1,
+            worker_id="dry_run_local_worker_1",
+        )
+        results.append(res)
+        if res.get("bundle_id"):
+            ver = store.verify_evidence_bundle(str(res["bundle_id"]), include_demo=True)
+            if ver is not None:
+                bundle_verifications.append(ver)
+
+    chain = store.verify_event_chain()
+    lb = store.compute_leaderboards_and_statistics(include_demo=True)
+    return scrub_secrets(
+        {
+            "label": "DRY-RUN TEST — NEVER AN OFFICIAL COMPETITION RESULT",
+            "officiality": DataOfficiality.DEMO_NON_OFFICIAL.value,
+            "registration": reg_info,
+            "scheduled": len(schedule),
+            "results": results,
+            "event_chain_valid": chain["valid"],
+            "checked_events": chain.get("checked_events", 0),
+            "bundles_all_verified": bool(bundle_verifications) and all(bool(v.get("passed")) for v in bundle_verifications),
+            "bundle_verifications": bundle_verifications,
+            "leaderboard_verdict": lb.get("verdict"),
+            "leaderboard_exploratory_only": lb.get("exploratory_only"),
+            "predictive_quality_standings": lb.get("leaderboards", {}).get("predictive_quality", []),
+            "budget_snapshot": {
+                "total_attempts": runner.enforcer.total_attempts,
+                "scheduled_attempts": runner.enforcer.scheduled_attempts,
+                "contingency_attempts": runner.enforcer.contingency_attempts,
+                "max_total_executions": runner.enforcer.max_total_executions,
+            },
+        }
+    )

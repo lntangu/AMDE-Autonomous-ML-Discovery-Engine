@@ -108,7 +108,7 @@ ENTRANTS: list[dict[str, Any]] = [
         "track": "main_complete_automl",
         "dockerfile": "Dockerfile.amde_v7_1_automl",
         "python": "3.12-slim-bookworm",
-        "pins": ["amde-automl==7.1.0", "libgomp1"],
+        "pins": ["amde-automl==7.1.1", "amde-v7-native==7.1.1", "libgomp1"],
         "requires_jvm": False,
         "offline_notes": "Subject to identical container resource caps, mounts, and quotas as external entrants.",
     },
@@ -261,6 +261,7 @@ def _qualify_Built_Image(
     tag: str,
     digest: str,
     repo_root: Path,
+    use_runsc: bool = False,
 ) -> dict[str, Any]:
     import numpy as np
 
@@ -304,6 +305,7 @@ def _qualify_Built_Image(
                 pass
 
         base_mounts = [
+            *(["--runtime=runsc"] if use_runsc else []),
             *DEFAULT_DOCKER_RUN_FLAGS,
             "-e",
             "PYTHONPATH=/opt/amde/src",
@@ -513,7 +515,7 @@ def qualify_container_fleet(
                 if sbom.returncode == 0:
                     entry["sbom_packages"] = [line.strip() for line in sbom.stdout.splitlines() if line.strip()]
                 if digest:
-                    entry.update(_qualify_Built_Image(spec, tag=tag, digest=digest, repo_root=repo_root))
+                    entry.update(_qualify_Built_Image(spec, tag=tag, digest=digest, repo_root=repo_root, use_runsc=has_runsc))
                 else:
                     entry["status"] = "MISSING_IMAGE_DIGEST"
             else:
