@@ -53,7 +53,7 @@ AMDE organizes three cleanly separated subsystems under `src/amde/` so stable ta
 
 | Package Path | Role | Details Reference |
 |---|---|---|
-| `src/amde/__init__.py` | PEP 562 lazy root exports (`__version__` `"7.1.0"`, `AMDEClassifier`, `AMDERegressor`, `AMDE4Engine`, etc.) | [`src/amde/__init__.py`](../src/amde/__init__.py) |
+| `src/amde/__init__.py` | PEP 562 lazy root exports (`__version__` `"7.1.1"`, `AMDEClassifier`, `AMDERegressor`, `AMDE4Engine`, etc.) | [`src/amde/__init__.py`](../src/amde/__init__.py) |
 | `src/amde/wrapper.py` | `AMDEClassifier`, `AMDERegressor`, `DynamicStackingEnsemble`, `DynamicStackingRegressor`, phase budget ledger | [`docs/AMDE_5_ARCHITECTURE.md`](AMDE_5_ARCHITECTURE.md) |
 | `src/amde/engine.py` | Multi-objective search orchestrator (`AMDE4Engine`) | [`docs/AMDE_5_ARCHITECTURE.md`](AMDE_5_ARCHITECTURE.md) |
 | `src/amde/runtime/amde2.py` | `AMDE2Manager` & `Guardian` lifecycle, hard-deadline enforcement, fault backoff, failure-atomic shutdown & Job Object cleanup | [`docs/AMDE2_ARCHITECTURE.md`](AMDE2_ARCHITECTURE.md) |

@@ -775,11 +775,12 @@ class Ledger:
     def save_checkpoint_metadata(
         self, *, run_id: str, generation: int, path: str, checksum: str, status: str
     ) -> None:
-        self.connection.execute(
-            """INSERT INTO checkpoints(checkpoint_id, run_id, generation, path, checksum, status, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (uuid.uuid4().hex, run_id, int(generation), path, checksum, status, utc_now()),
-        )
+        with self.transaction() as conn:
+            conn.execute(
+                """INSERT INTO checkpoints(checkpoint_id, run_id, generation, path, checksum, status, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (uuid.uuid4().hex, run_id, int(generation), path, checksum, status, utc_now()),
+            )
 
     def latest_checkpoint_metadata(self, run_id: str) -> dict[str, Any] | None:
         row = self.connection.execute(
@@ -791,16 +792,18 @@ class Ledger:
     def record_event(
         self, run_id: str, event: str, *, level: str = "INFO", payload: dict[str, Any] | None = None
     ) -> None:
-        self.connection.execute(
-            "INSERT INTO events(run_id, ts, level, event, payload_json) VALUES (?, ?, ?, ?, ?)",
-            (run_id, utc_now(), level, event, canonical_json(payload or {})),
-        )
+        with self.transaction() as conn:
+            conn.execute(
+                "INSERT INTO events(run_id, ts, level, event, payload_json) VALUES (?, ?, ?, ?, ?)",
+                (run_id, utc_now(), level, event, canonical_json(payload or {})),
+            )
 
     def record_resource_sample(self, run_id: str, sample: dict[str, Any]) -> None:
-        self.connection.execute(
-            "INSERT INTO resource_samples(run_id, ts, sample_json) VALUES (?, ?, ?)",
-            (run_id, utc_now(), canonical_json(sample)),
-        )
+        with self.transaction() as conn:
+            conn.execute(
+                "INSERT INTO resource_samples(run_id, ts, sample_json) VALUES (?, ?, ?)",
+                (run_id, utc_now(), canonical_json(sample)),
+            )
 
     # ------------------------------------------------------------------
     # Queries
@@ -867,9 +870,10 @@ class Ledger:
     def find_candidates(self, run_id: str, prefix: str, *, limit: int = 20) -> list[dict[str, Any]]:
         if not prefix or len(prefix) < 4:
             raise ValueError("candidate prefix must contain at least four characters")
+        escaped_prefix = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         rows = self.connection.execute(
-            "SELECT * FROM candidates WHERE run_id=? AND candidate_hash LIKE ? ORDER BY created_at DESC LIMIT ?",
-            (run_id, f"{prefix}%", int(limit)),
+            "SELECT * FROM candidates WHERE run_id=? AND candidate_hash LIKE ? ESCAPE '\\' ORDER BY created_at DESC LIMIT ?",
+            (run_id, f"{escaped_prefix}%", int(limit)),
         ).fetchall()
         items = []
         for row in rows:

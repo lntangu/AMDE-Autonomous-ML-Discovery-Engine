@@ -1,6 +1,6 @@
-# Getting Started with AMDE V7.1 Stable (`7.1.0`) (5-Minute Walkthrough)
+# Getting Started with AMDE V7.1 Stable (`7.1.1`) (5-Minute Walkthrough)
 
-**Current Release:** AMDE V7.1 Stable (`7.1.0`) — `amde-automl==7.1.0` (plus optional CUDA-free native runtime `amde-v7-native==7.1.0`)
+**Current Release:** AMDE V7.1 Stable (`7.1.1`) — `amde-automl==7.1.1` (plus optional CUDA-free native runtime `amde-v7-native==7.1.1`)
 
 This guide takes you from zero to verified Tabular AutoML runs (`AMDEClassifier` and `AMDERegressor`), an offline-verifiable SHA-256 `EventLedger` audit check, and a bounded symbolic optimizer discovery run on CPU. You do not need Rust, C++, CUDA, or prior knowledge of `AlgIR`/`EGraph` to use the standard tabular AutoML estimators.
 
@@ -8,20 +8,20 @@ This guide takes you from zero to verified Tabular AutoML runs (`AMDEClassifier`
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate | Windows PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install amde-automl==7.1.0
+python -m pip install amde-automl==7.1.1
 # Optional CUDA-free Rust/PyO3 native package (Windows AMD64 / Linux x86_64):
-python -m pip install amde-v7-native==7.1.0
+python -m pip install amde-v7-native==7.1.1
 ```
 
-When `amde-v7-native` is omitted, `amde-automl==7.1.0` runs cleanly via its built-in pure-Python fallback path.
+When `amde-v7-native` is omitted, `amde-automl==7.1.1` runs cleanly via its built-in pure-Python fallback path.
 
 ---
 
 ## 1. Prerequisites
 
-- **Python:** 3.10, 3.11, 3.12, 3.13, or 3.14
+- **Python:** `3.10`, `3.11`, `3.12`, `3.13`, or `3.14` (local Linux qualification verified on `3.12` & `3.14`; `3.10`–`3.14` covered by Windows/Linux CI)
 - **OS:** Linux (Ubuntu 22.04+ / WSL2 x86_64) or Windows 10/11 / Server 2022 (AMD64) for official combined wheels; macOS pure-Python/Rust source tested in CI
-- **Hardware:** Standard CPU (GPU optional; no CUDA required)
+- **Hardware:** Standard CPU (`device="cpu"` default, `L0`); optional `device="auto"|"gpu"|"hybrid"` for CUDA-capable `xgboost`/`catboost` where installed (no mandatory CUDA)
 
 See [Installation Guide](INSTALLATION.md) for virtual environment setup, extras, and troubleshooting. See [Tiếng Việt](GETTING_STARTED_VI.md) for the Vietnamese walkthrough.
 
@@ -118,4 +118,4 @@ amde-arena verify --run-dir results/arena/official/official_automl_qual_v2 --jso
 
 Next steps:
 - Read the [User Guide](USER_GUIDE.md) for `AMDEClassifier`, `AMDERegressor`, `AMDE4Engine`, `SealedHoldoutTest`, and `amde-v7` workflows.
-- Inspect honest empirical comparisons in [V7.1 Release Notes](releases/AMDE_7.1.0_RELEASE_NOTES.md), [Benchmark Transparency](launch/BENCHMARK_TRANSPARENCY.md), and [Hash-Chained Ledger Architecture](v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md).
+- Inspect honest empirical comparisons in [V7.1.1 Release Notes](releases/AMDE_7.1.1_RELEASE_NOTES.md), [Benchmark Transparency](launch/BENCHMARK_TRANSPARENCY.md), and [Hash-Chained Ledger Architecture](v7/HASH_CHAINED_LEDGER_TECHNICAL_ARTICLE.md).

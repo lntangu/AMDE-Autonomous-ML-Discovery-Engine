@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from amde.core.contracts import Candidate
 from amde.core.identity import compute_candidate_hash
+from amde.models.capabilities import list_available_search_families
 from amde.space.parameter import (
     BooleanParameter,
     CategoricalParameter,
@@ -36,10 +37,23 @@ class SearchSpace:
     OPTIMIZERS = ("adam", "sgd_momentum", "lbfgs")
     KERNELS = ("rbf", "linear", "poly")
 
-    def __init__(self, n_features: int = 10, is_classification: bool = True, n_samples_hint: Optional[int] = None):
+    def __init__(
+        self,
+        n_features: int = 10,
+        is_classification: bool = True,
+        n_samples_hint: Optional[int] = None,
+        available_families: Optional[Sequence[str]] = None,
+    ):
         self.n_features = max(1, n_features)
         self.is_classification = is_classification
         self.n_samples_hint = n_samples_hint
+        task_type = "classification" if is_classification else "regression"
+        if available_families is None:
+            discovered = list_available_search_families(task_type=task_type)
+            self.available_families: Tuple[str, ...] = discovered if discovered else self.MODEL_FAMILIES
+        else:
+            filtered = tuple(f for f in self.MODEL_FAMILIES if f in set(available_families))
+            self.available_families = filtered if filtered else self.MODEL_FAMILIES
 
         # Define parameter schemas for each family
         self.preprocessing_params: dict[str, Parameter] = {
@@ -103,18 +117,71 @@ class SearchSpace:
             "l2_leaf_reg": ContinuousParameter("l2_leaf_reg", lower=1.0, upper=10.0, log_scale=True),
         }
 
+    def _select_family(self, rng: random.Random) -> str:
+        avail = self.available_families or self.MODEL_FAMILIES
+        avail_set = set(avail)
+        is_ultra_wide = self.n_features >= 500
+        is_large_n = self.n_samples_hint is not None and self.n_samples_hint > 5000
+
+        if is_ultra_wide:
+            preferred = (
+                ("lgbm", 0.36),
+                ("xgboost", 0.30),
+                ("tree_ensemble", 0.20),
+                ("linear", 0.08),
+                ("catboost", 0.06),
+            )
+            pool = [(f, w) for f, w in preferred if f in avail_set]
+            if pool:
+                return rng.choices([f for f, _ in pool], weights=[w for _, w in pool], k=1)[0]
+        elif is_large_n:
+            preferred = (
+                ("lgbm", 0.32),
+                ("xgboost", 0.28),
+                ("catboost", 0.18),
+                ("tree_ensemble", 0.16),
+                ("linear", 0.06),
+            )
+            pool = [(f, w) for f, w in preferred if f in avail_set]
+            if pool:
+                return rng.choices([f for f, _ in pool], weights=[w for _, w in pool], k=1)[0]
+
+        return rng.choice(avail)
+
+    def _sample_ensemble_type(self, rng: random.Random) -> str:
+        is_heavy = self.n_features >= 500 or (self.n_samples_hint is not None and self.n_samples_hint > 3000)
+        if is_heavy:
+            return rng.choices(
+                ("hist_gradient_boosting", "random_forest"),
+                weights=(0.75, 0.25),
+                k=1,
+            )[0]
+        return self.tree_params["ensemble_type"].sample(rng)
+
     def sample_random(self, rng: random.Random) -> Candidate:
         """Samples a valid candidate pipeline genome weighted cleanly by dataset regime."""
-        if self.n_samples_hint is not None and self.n_samples_hint > 5000:
-            families = ("lgbm", "xgboost", "catboost", "tree_ensemble", "linear")
-            weights = (0.34, 0.28, 0.20, 0.12, 0.06)
-            family = rng.choices(families, weights=weights, k=1)[0]
+        family = self._select_family(rng)
+        is_tree_family = family in ("lgbm", "xgboost", "catboost", "tree_ensemble")
+        if is_tree_family:
+            scaler_choice = "none" if rng.random() < 0.80 else self.preprocessing_params["scaler"].sample(rng)
+            feat_sel_choice = (
+                "none"
+                if (rng.random() < 0.85 or (self.n_features >= 500 and rng.random() < 0.6))
+                else self.preprocessing_params["feature_selection"].sample(rng)
+            )
+            imputer_choice = "median" if rng.random() < 0.70 else self.preprocessing_params["imputer"].sample(rng)
         else:
-            family = rng.choice(self.MODEL_FAMILIES)
+            scaler_choice = rng.choice(("standard", "robust", "minmax"))
+            feat_sel_choice = (
+                "none"
+                if (self.n_features >= 500 and rng.random() < 0.6)
+                else self.preprocessing_params["feature_selection"].sample(rng)
+            )
+            imputer_choice = rng.choice(("median", "mean"))
         preprocessing = {
-            "imputer": self.preprocessing_params["imputer"].sample(rng),
-            "scaler": self.preprocessing_params["scaler"].sample(rng),
-            "feature_selection": self.preprocessing_params["feature_selection"].sample(rng),
+            "imputer": imputer_choice,
+            "scaler": scaler_choice,
+            "feature_selection": feat_sel_choice,
             "k_features": self.preprocessing_params["k_features"].sample(rng),
         }
 
@@ -132,7 +199,7 @@ class SearchSpace:
         elif family == "tree_ensemble":
             model_spec = {
                 "family": "tree_ensemble",
-                "ensemble_type": self.tree_params["ensemble_type"].sample(rng),
+                "ensemble_type": self._sample_ensemble_type(rng),
                 "n_estimators": self.tree_params["n_estimators"].sample(rng),
                 "max_depth": self.tree_params["max_depth"].sample(rng),
                 "min_samples_split": self.tree_params["min_samples_split"].sample(rng),
@@ -187,67 +254,119 @@ class SearchSpace:
             parent_hashes=(),
         )
 
-    def mutate_candidate(
-        self, candidate: Candidate, rng: random.Random, generation: int = 0, scale: float = 0.20
-    ) -> Candidate:
-        """Applies calibrated perturbation to a single attribute of the candidate pipeline."""
-        mutated_genome = copy.deepcopy(dict(candidate.genome))
+    def _apply_single_mutation(
+        self, genome: dict[str, Any], rng: random.Random, scale: float, force_change: bool = False
+    ) -> dict[str, Any]:
+        """Applies a single calibrated perturbation to a copied genome dict."""
+        mutated_genome = copy.deepcopy(genome)
         target_component = rng.choice(["preprocessing", "model"])
 
+        def _perturb_param(param: Parameter, old_val: Any) -> Any:
+            new_val = param.perturb(old_val, rng, scale=scale)
+            if force_change and new_val == old_val:
+                new_val = param.perturb(old_val, rng, scale=1.0)
+                if new_val == old_val and isinstance(param, IntegerParameter) and param.upper > param.lower:
+                    candidates = [v for v in (int(old_val) - 1, int(old_val) + 1) if param.lower <= v <= param.upper]
+                    if candidates:
+                        new_val = rng.choice(candidates)
+                elif force_change and new_val == old_val and isinstance(param, ContinuousParameter):
+                    for _ in range(4):
+                        cand_v = param.sample(rng)
+                        if cand_v != old_val:
+                            new_val = cand_v
+                            break
+            return new_val
+
         if target_component == "preprocessing":
-            key = rng.choice(list(self.preprocessing_params.keys()))
-            mutated_genome["preprocessing"][key] = self.preprocessing_params[key].perturb(
-                mutated_genome["preprocessing"][key], rng, scale=scale
-            )
+            keys = list(self.preprocessing_params.keys())
+            if force_change:
+                rng.shuffle(keys)
+                for key in keys:
+                    old_v = mutated_genome["preprocessing"][key]
+                    new_v = _perturb_param(self.preprocessing_params[key], old_v)
+                    if new_v != old_v:
+                        mutated_genome["preprocessing"][key] = new_v
+                        break
+            else:
+                key = rng.choice(keys)
+                mutated_genome["preprocessing"][key] = _perturb_param(
+                    self.preprocessing_params[key], mutated_genome["preprocessing"][key]
+                )
         else:
             fam = mutated_genome["model"]["family"]
             if fam == "mlp":
-                sub_key = rng.choice(["hidden_widths", "activation", "learning_rate", "weight_decay", "optimizer"])
+                sub_keys = ["hidden_widths", "activation", "learning_rate", "weight_decay", "optimizer"]
+                sub_key = rng.choice(sub_keys)
                 if sub_key == "hidden_widths":
-                    widths = list(mutated_genome["model"]["hidden_widths"])
+                    old_widths = list(mutated_genome["model"]["hidden_widths"])
+                    widths = list(old_widths)
                     if rng.random() < 0.5 and len(widths) > 1:
-                        # perturb existing width
                         idx = rng.randint(0, len(widths) - 1)
                         widths[idx] = rng.choice([16, 32, 64, 128])
                     else:
                         widths = [rng.choice([16, 32, 64, 128]) for _ in range(rng.randint(1, 3))]
+                    if force_change and widths == old_widths:
+                        alt = [w for w in ([16], [32], [64], [128], [32, 64]) if w != old_widths]
+                        if alt:
+                            widths = rng.choice(alt)
                     mutated_genome["model"]["hidden_widths"] = widths
                 else:
-                    mutated_genome["model"][sub_key] = self.mlp_params[sub_key].perturb(
-                        mutated_genome["model"][sub_key], rng, scale=scale
+                    mutated_genome["model"][sub_key] = _perturb_param(
+                        self.mlp_params[sub_key], mutated_genome["model"][sub_key]
                     )
             elif fam == "tree_ensemble":
                 sub_key = rng.choice(["ensemble_type", "n_estimators", "max_depth", "min_samples_split"])
-                mutated_genome["model"][sub_key] = self.tree_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.tree_params[sub_key], mutated_genome["model"][sub_key]
                 )
             elif fam == "linear":
                 sub_key = rng.choice(["C", "penalty"])
-                mutated_genome["model"][sub_key] = self.linear_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.linear_params[sub_key], mutated_genome["model"][sub_key]
                 )
             elif fam == "lgbm":
                 sub_key = rng.choice(["n_estimators", "max_depth", "learning_rate", "num_leaves", "subsample"])
-                mutated_genome["model"][sub_key] = self.lgbm_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.lgbm_params[sub_key], mutated_genome["model"][sub_key]
                 )
             elif fam == "xgboost":
                 sub_key = rng.choice(["n_estimators", "max_depth", "learning_rate", "subsample", "colsample_bytree"])
-                mutated_genome["model"][sub_key] = self.xgboost_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.xgboost_params[sub_key], mutated_genome["model"][sub_key]
                 )
             elif fam == "catboost":
                 sub_key = rng.choice(["iterations", "depth", "learning_rate", "l2_leaf_reg"])
-                mutated_genome["model"][sub_key] = self.catboost_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.catboost_params[sub_key], mutated_genome["model"][sub_key]
                 )
             else:  # kernel_svc or kernel_ridge
                 sub_key = rng.choice(["alpha", "kernel", "gamma"])
-                mutated_genome["model"][sub_key] = self.kernel_params[sub_key].perturb(
-                    mutated_genome["model"][sub_key], rng, scale=scale
+                mutated_genome["model"][sub_key] = _perturb_param(
+                    self.kernel_params[sub_key], mutated_genome["model"][sub_key]
                 )
+        return mutated_genome
 
-        c_hash = compute_candidate_hash(mutated_genome)
+    def mutate_candidate(
+        self, candidate: Candidate, rng: random.Random, generation: int = 0, scale: float = 0.20
+    ) -> Candidate:
+        """Applies calibrated perturbation to a single attribute of the candidate pipeline."""
+        base_genome = dict(candidate.genome)
+        mutated_genome = base_genome
+        c_hash = candidate.canonical_hash
+
+        for _ in range(8):
+            mutated_genome = self._apply_single_mutation(base_genome, rng, scale=scale, force_change=False)
+            c_hash = compute_candidate_hash(mutated_genome)
+            if c_hash != candidate.canonical_hash:
+                break
+
+        if c_hash == candidate.canonical_hash:
+            for _ in range(8):
+                mutated_genome = self._apply_single_mutation(base_genome, rng, scale=1.0, force_change=True)
+                c_hash = compute_candidate_hash(mutated_genome)
+                if c_hash != candidate.canonical_hash:
+                    break
+
         return Candidate(
             genome=mutated_genome,
             canonical_hash=c_hash,

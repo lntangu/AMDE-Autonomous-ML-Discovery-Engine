@@ -1,8 +1,8 @@
-# Bắt đầu với AMDE V7.1 Stable (`7.1.0`) — Hướng dẫn cho người mới
+# Bắt đầu với AMDE V7.1 Stable (`7.1.1`) — Hướng dẫn cho người mới
 
-Tài liệu này giải thích AMDE làm gì, khi nào nên dùng, cách cài đặt AMDE V7.1 Stable (`7.1.0`) và cách chạy ví dụ đầu tiên. Không cần biết Rust, C++, CUDA hay thuật toán tối ưu hóa để chạy AutoML trên dữ liệu dạng bảng.
+Tài liệu này giải thích AMDE làm gì, khi nào nên dùng, cách cài đặt AMDE V7.1 Stable (`7.1.1`) và cách chạy ví dụ đầu tiên. Không cần biết Rust, C++, CUDA hay thuật toán tối ưu hóa để chạy AutoML trên dữ liệu dạng bảng.
 
-> **Trạng thái:** V7.1 Stable (`7.1.0`), bản phát hành ổn định kế tiếp sau V7.0 Alpha (`7.0.0a1`) và V6 Stable (`6.0.0`). Luôn giữ tập dữ liệu kiểm tra độc lập và không tự động dùng đầu ra mô hình cho quyết định an toàn trọng yếu mà thiếu kiểm định domain.
+> **Trạng thái:** V7.1 Stable (`7.1.1`), bản phát hành ổn định kế tiếp sau V7.1.0 (`7.1.0`), V7.0 Alpha (`7.0.0a1`) và V6 Stable (`6.0.0`). Luôn giữ tập dữ liệu kiểm tra độc lập và không tự động dùng đầu ra mô hình cho quyết định an toàn trọng yếu mà thiếu kiểm định domain.
 
 ## 1. AMDE dùng để làm gì?
 
@@ -23,14 +23,14 @@ Ví dụ: mày có dữ liệu về các căn nhà, trong đó các cột là di
 
 ## 2. Cần chuẩn bị gì?
 
-- Windows 10/11 (AMD64) hoặc Linux x86_64 đối với các wheel nhị phân chính thức (`amde-automl==7.1.0` và `amde-v7-native==7.1.0`).
+- Windows 10/11 (AMD64) hoặc Linux x86_64 đối với các wheel nhị phân chính thức (`amde-automl==7.1.1` và `amde-v7-native==7.1.1`).
 - CPython từ `3.10` đến `3.14`.
 - Kết nối Internet để cài gói và các thư viện phụ thuộc trong lần cài đặt đầu tiên.
 - Không cần GPU. Không cần CUDA cho đường chạy CPU hoặc native Rust/C99 cốt lõi.
 
 **Ghi chú nền tảng:** Bộ wheel nhị phân kết hợp chính thức tập trung cho Windows AMD64 và Linux x86_64. Đường chạy pure-Python và Rust trên `macos-latest` được kiểm tra qua CI (`v7-rust-acr.yml`), nhưng chưa phát hành bộ wheel kết hợp macOS chính thức.
 
-## 3. Cài đặt AMDE V7.1 Stable (`7.1.0`)
+## 3. Cài đặt AMDE V7.1 Stable (`7.1.1`)
 
 ### Cài đặt chuẩn bằng `pip`
 
@@ -38,13 +38,13 @@ Ví dụ: mày có dữ liệu về các căn nhà, trong đó các cột là di
 py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install amde-automl==7.1.0
+python -m pip install amde-automl==7.1.1
 ```
 
 Nếu muốn kích hoạt thêm Rust/PyO3 native runtime (tùy chọn, hoàn toàn không cần CUDA):
 
 ```powershell
-python -m pip install amde-v7-native==7.1.0
+python -m pip install amde-v7-native==7.1.1
 ```
 
 Trên Linux / macOS:
@@ -53,14 +53,14 @@ Trên Linux / macOS:
 python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install amde-automl==7.1.0
+python -m pip install amde-automl==7.1.1
 # Tùy chọn cài Rust native (Linux x86_64 wheel):
-python -m pip install amde-v7-native==7.1.0
+python -m pip install amde-v7-native==7.1.1
 ```
 
-Hoặc tải các file wheel chính thức kèm `SHA256` từ trang Releases trên GitHub: <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases>. Nếu cài bằng file wheel tải trực tiếp, hãy chọn đúng phiên bản `7.1.0`, đúng Python và đúng hệ điều hành (không cài wheel Windows trên Linux hoặc ngược lại).
+Hoặc tải các file wheel chính thức kèm `SHA256` từ trang Releases trên GitHub: <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases>. Nếu cài bằng file wheel tải trực tiếp, hãy chọn đúng phiên bản `7.1.1`, đúng Python và đúng hệ điều hành (không cài wheel Windows trên Linux hoặc ngược lại).
 
-> Nếu PowerShell không cho kích hoạt môi trường, không cần thay đổi chính sách bảo mật của máy. Hãy gọi Python trong môi trường trực tiếp: `.\.venv\Scripts\python.exe -m pip install amde-automl==7.1.0`.
+> Nếu PowerShell không cho kích hoạt môi trường, không cần thay đổi chính sách bảo mật của máy. Hãy gọi Python trong môi trường trực tiếp: `.\.venv\Scripts\python.exe -m pip install amde-automl==7.1.1`.
 
 ### Kiểm tra cài đặt
 
@@ -70,7 +70,7 @@ python -c "from amde import AMDEClassifier, AMDERegressor; print('API import: OK
 python -m pip check
 ```
 
-Nếu lệnh đầu in ra `7.1.0` và lệnh thứ hai báo `API import: OK`, hai estimator cơ bản đã được import thành công. Khi chưa cài `amde-v7-native`, `amde-automl` tự động dùng pure-Python fallback cho các ví dụ cơ bản.
+Nếu lệnh đầu in ra `7.1.1` và lệnh thứ hai báo `API import: OK`, hai estimator cơ bản đã được import thành công. Khi chưa cài `amde-v7-native`, `amde-automl` tự động dùng pure-Python fallback cho các ví dụ cơ bản.
 
 ## 4. Chạy ví dụ phân loại đầu tiên
 
@@ -224,7 +224,7 @@ Chỉ chạy discovery khi đã hiểu ngân sách đánh giá, seed, protocol v
 
 ## 11. Tài liệu tham khảo và báo lỗi
 
-- [Release Notes V7.1 Stable (`7.1.0`)](releases/AMDE_7.1.0_RELEASE_NOTES.md)
+- [Release Notes V7.1 Stable (`7.1.1`)](releases/AMDE_7.1.1_RELEASE_NOTES.md)
 - [Yêu cầu sản phẩm V7.1 Stable](V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
 - [GitHub Issues](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues)
 - [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases)

@@ -1,0 +1,510 @@
+{
+  "schema_version": "amde-7.1.1-native-runtime-benchmark-v1",
+  "amde_version": "7.1.1",
+  "native_rust_and_c99_evidence": {
+    "python_version": "3.12.15 (main, Oct 14 2026, 01:05:27) [Clang 23.1.3 ]",
+    "native_c_backend_info": {
+      "available": true,
+      "provider": "cpython_ext",
+      "instr_bytes": 32,
+      "gil_released": true
+    },
+    "rust_runtime_info": {
+      "active_simd_isa": "avx2+fma",
+      "cpu_features": {
+        "arch": "x86_64",
+        "avx2": true,
+        "avx512f": false,
+        "fma": true,
+        "logical_cores": 6,
+        "neon": false,
+        "sse42": true
+      },
+      "cpu_simd_avx2": true,
+      "cuda_used": false,
+      "gpu_feature_compiled": true,
+      "native_rust": true,
+      "supported_simd_isas": [
+        "scalar",
+        "sse4.2",
+        "avx2+fma"
+      ],
+      "wgpu_devices": [
+        {
+          "api": "Vulkan",
+          "device_type": "Cpu",
+          "driver": "llvmpipe",
+          "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+          "f64_shader_supported": true,
+          "index": 0,
+          "max_storage_buffer_mb": 128.0,
+          "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+          "vendor_id": 65541
+        }
+      ]
+    },
+    "acr_gpu_support_classification": {
+      "level": "L0",
+      "cuda_used": false,
+      "native_rust": true,
+      "gpu_feature_compiled": true,
+      "physical_gpu_adapters": [],
+      "software_adapters_rejected_for_implicit_gpu": [
+        {
+          "index": 0,
+          "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+          "api": "Vulkan",
+          "device_type": "Cpu",
+          "vendor_id": 65541,
+          "driver": "llvmpipe",
+          "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+          "max_storage_buffer_mb": 128.0,
+          "f64_shader_supported": true
+        }
+      ],
+      "fallback_active": true
+    },
+    "acr_dispatch_large_non_cuda": {
+      "selected_backend": "rust_fused_rollout",
+      "device_detected": "CPU (x86_64)",
+      "api_backend": "rust_native_cpu",
+      "cpu_features": {
+        "arch": "x86_64",
+        "logical_cores": 6,
+        "avx2": true,
+        "fma": true,
+        "avx512f": false,
+        "sse42": true,
+        "neon": false
+      },
+      "memory_limit_mb": 2048.0,
+      "thread_count": 4,
+      "selection_reason": "In-Rust multi-step task rollout eliminates Python-per-step marshaling overhead",
+      "fallback_reason": "Only software/CPU Vulkan adapter (e.g. llvmpipe) detected; using native Rust CPU SIMD instead",
+      "acceleration_active": true,
+      "cuda_used": false,
+      "memory_limit_enforced": false
+    },
+    "acr_gpu_benchmark_implicit_llvmpipe_rejection": {
+      "executed": false,
+      "error": "No physical GPU adapter detected; software adapters are never benchmarked implicitly",
+      "adapter": null,
+      "elements": 262144,
+      "steps": 10,
+      "upload_ms": 0.0,
+      "compute_ms": 0.0,
+      "readback_ms": 0.0,
+      "gpu_total_ms": 0.0,
+      "cpu_f32_ms": 0.0,
+      "cpu_f64_simd_ms": 0.0,
+      "gpu_vs_cpu_speedup": 0.0,
+      "max_abs_diff_vs_cpu": 0.0,
+      "cuda_used": false
+    },
+    "acr_concurrent_cpu_fallback": {
+      "executed": true,
+      "fallback_used": true,
+      "error": "No hardware GPU adapter detected; executed CPU-only fallback cleanly",
+      "adapter": null,
+      "elements": 262144,
+      "steps": 20,
+      "gpu_fraction": 0.0,
+      "gpu_elements": 0,
+      "cpu_elements": 262144,
+      "cpu_threads": 4,
+      "cpu_isa": "avx2+fma",
+      "gpu_upload_and_submit_ms": 0.0,
+      "cpu_overlap_compute_ms": 12.7931,
+      "gpu_wait_and_readback_ms": 0.0,
+      "concurrent_wall_ms": 12.7931,
+      "cpu_only_ms": 12.7931,
+      "gpu_only_ms": 0.0,
+      "speedup_vs_cpu_only": 1.0,
+      "speedup_vs_gpu_only": 0.0,
+      "max_abs_diff_vs_cpu": 0.0,
+      "cuda_used": false
+    },
+    "gil_release_verification": {
+      "concurrent_call_duration_s": 0.1232,
+      "python_heartbeat_ticks_during_native_call": 52,
+      "gil_released_verified": true
+    },
+    "v6_hardware_capabilities": {
+      "os_name": "Linux",
+      "arch": "x86_64",
+      "cpu_model": "Intel(R) Core(TM) i7-8850H CPU @ 2.60GHz",
+      "isa_flags": [
+        "avx",
+        "avx2",
+        "fma",
+        "sse2",
+        "sse4_1",
+        "sse4_2"
+      ],
+      "physical_cores": 3,
+      "logical_cores": 6,
+      "affinity_cores": 6,
+      "cgroup_cpu_limit": null,
+      "effective_cpu_cores": 6,
+      "total_ram_mb": 11962.1,
+      "available_ram_mb": 6620.3,
+      "cgroup_mem_limit_mb": null,
+      "effective_ram_mb": 11962.1,
+      "effective_available_ram_mb": 6620.3,
+      "gpu_available": false,
+      "gpu_backend": "none",
+      "gpu_name": "Quadro P2000 (PyTorch not installed)",
+      "gpu_memory_mb": 4096.0,
+      "gpu_usable_memory_mb": 3072.0,
+      "gpu_compute_capability": "6.1",
+      "python_version": "3.12.15",
+      "numpy_version": "2.5.5",
+      "blas_backend": "scipy-openblas",
+      "native_c_available": true,
+      "torch_installed": false,
+      "threading_available": true,
+      "multiprocessing_available": true,
+      "tier": "tier_2_mainstream",
+      "detection_time_ms": 76.335,
+      "is_simulated": false,
+      "label": "live_host"
+    },
+    "v6_subsystem_gpu_levels": {
+      "core_automl_tabular": {
+        "level": "L0",
+        "section7_definition": "No usable GPU backend",
+        "hardware_gpu_detected": false,
+        "gpu_backend": "none",
+        "notes": "Default AMDEClassifier/AMDERegressor (device=\"cpu\") execute strictly on CPU in 7.1.1 (zero mandatory CUDA)."
+      },
+      "amde2_torch_trainer": {
+        "level": "L0",
+        "capable_level": "L4-capable (sm_75+)",
+        "hardware_gpu_detected": false,
+        "gpu_backend": "cpu",
+        "notes": "Detects sm_61 Quadro P2000 (L1), catches cudaErrorNoKernelImageForDevice, falls back to CPU (L0); sm_75+ NOT VERIFIED locally."
+      },
+      "v6_algir_torch_gpu": {
+        "level": "L0",
+        "capable_level": "L4-capable (sm_75+)",
+        "hardware_gpu_detected": false,
+        "gpu_backend": "cpu",
+        "notes": "Falls back cleanly to compiled_numpy (max_abs_diff=0.0) on sm_61; sm_75+ NOT VERIFIED locally."
+      },
+      "v7_acr_wgpu": {
+        "level": "L0",
+        "capable_level": "L3-capable",
+        "cuda_used": false,
+        "notes": "L3-capable (CUDA-free GPU compute kernels, not L4) on physical Vulkan/DX12/Metal adapter (NOT VERIFIED locally); falls back to L0 CPU when only software adapters (llvmpipe) exist."
+      }
+    },
+    "overhead_benchmarks": [
+      {
+        "dim": 16,
+        "median_ms": {
+          "reference_ast": 0.1652,
+          "pure_python": 0.06515,
+          "compiled_numpy": 0.0561,
+          "native_c": 0.0489,
+          "rust_scalar_ffi": 0.0233,
+          "rust_simd_ffi": 0.023,
+          "rust_scalar_zero_copy_bytearray": 0.0017,
+          "zero_copy_bytearray": 0.0016
+        },
+        "min_ms": {
+          "reference_ast": 0.147,
+          "pure_python": 0.0606,
+          "compiled_numpy": 0.0551,
+          "native_c": 0.0482,
+          "rust_scalar_ffi": 0.0229,
+          "rust_simd_ffi": 0.0226,
+          "rust_scalar_zero_copy_bytearray": 0.0016,
+          "zero_copy_bytearray": 0.0015
+        },
+        "speedup_vs_pure_python": {
+          "native_c": 1.332,
+          "compiled_numpy": 1.161,
+          "rust_simd_ffi": 2.833,
+          "zero_copy_bytearray": 40.719
+        },
+        "speedup_vs_reference_ast": {
+          "native_c": 3.378,
+          "zero_copy_bytearray": 103.25
+        },
+        "parity_max_abs_diff": {
+          "pure_python_max_diff": 0.0,
+          "compiled_numpy_max_diff": 0.0,
+          "native_c_max_diff": 0.0,
+          "rust_scalar_max_diff": 0.0,
+          "rust_simd_max_diff": 0.0,
+          "zero_copy_bytearray_max_diff": 0.0,
+          "zero_copy_scalar_max_diff": 0.0
+        }
+      },
+      {
+        "dim": 64,
+        "median_ms": {
+          "reference_ast": 0.2299,
+          "pure_python": 0.17165,
+          "compiled_numpy": 0.0565,
+          "native_c": 0.08985,
+          "rust_scalar_ffi": 0.0448,
+          "rust_simd_ffi": 0.044,
+          "rust_scalar_zero_copy_bytearray": 0.0067,
+          "zero_copy_bytearray": 0.0057
+        },
+        "min_ms": {
+          "reference_ast": 0.148,
+          "pure_python": 0.1694,
+          "compiled_numpy": 0.0558,
+          "native_c": 0.0526,
+          "rust_scalar_ffi": 0.0438,
+          "rust_simd_ffi": 0.0429,
+          "rust_scalar_zero_copy_bytearray": 0.0062,
+          "zero_copy_bytearray": 0.0054
+        },
+        "speedup_vs_pure_python": {
+          "native_c": 1.91,
+          "compiled_numpy": 3.038,
+          "rust_simd_ffi": 3.901,
+          "zero_copy_bytearray": 30.114
+        },
+        "speedup_vs_reference_ast": {
+          "native_c": 2.559,
+          "zero_copy_bytearray": 40.333
+        },
+        "parity_max_abs_diff": {
+          "pure_python_max_diff": 0.0,
+          "compiled_numpy_max_diff": 0.0,
+          "native_c_max_diff": 5.551115123125783e-17,
+          "rust_scalar_max_diff": 0.0,
+          "rust_simd_max_diff": 5.551115123125783e-17,
+          "zero_copy_bytearray_max_diff": 5.551115123125783e-17,
+          "zero_copy_scalar_max_diff": 0.0
+        }
+      },
+      {
+        "dim": 512,
+        "median_ms": {
+          "reference_ast": 0.2688,
+          "pure_python": 2.50005,
+          "compiled_numpy": 0.20415,
+          "native_c": 0.1816,
+          "rust_scalar_ffi": 0.12025,
+          "rust_simd_ffi": 0.0564,
+          "rust_scalar_zero_copy_bytearray": 0.02245,
+          "zero_copy_bytearray": 0.02955
+        },
+        "min_ms": {
+          "reference_ast": 0.2543,
+          "pure_python": 1.2337,
+          "compiled_numpy": 0.0724,
+          "native_c": 0.1775,
+          "rust_scalar_ffi": 0.1188,
+          "rust_simd_ffi": 0.0523,
+          "rust_scalar_zero_copy_bytearray": 0.0217,
+          "zero_copy_bytearray": 0.018
+        },
+        "speedup_vs_pure_python": {
+          "native_c": 13.767,
+          "compiled_numpy": 12.246,
+          "rust_simd_ffi": 44.327,
+          "zero_copy_bytearray": 84.604
+        },
+        "speedup_vs_reference_ast": {
+          "native_c": 1.48,
+          "zero_copy_bytearray": 9.096
+        },
+        "parity_max_abs_diff": {
+          "pure_python_max_diff": 0.0,
+          "compiled_numpy_max_diff": 0.0,
+          "native_c_max_diff": 1.1102230246251565e-16,
+          "rust_scalar_max_diff": 0.0,
+          "rust_simd_max_diff": 1.1102230246251565e-16,
+          "zero_copy_bytearray_max_diff": 1.1102230246251565e-16,
+          "zero_copy_scalar_max_diff": 0.0
+        }
+      },
+      {
+        "dim": 4096,
+        "median_ms": {
+          "reference_ast": 0.59895,
+          "pure_python": 14.9443,
+          "compiled_numpy": 0.13895,
+          "native_c": 0.21985,
+          "rust_scalar_ffi": 0.14885,
+          "rust_simd_ffi": 0.1455,
+          "rust_scalar_zero_copy_bytearray": 0.17195,
+          "zero_copy_bytearray": 0.13
+        },
+        "min_ms": {
+          "reference_ast": 0.3377,
+          "pure_python": 10.5254,
+          "compiled_numpy": 0.136,
+          "native_c": 0.2099,
+          "rust_scalar_ffi": 0.1444,
+          "rust_simd_ffi": 0.1443,
+          "rust_scalar_zero_copy_bytearray": 0.1636,
+          "zero_copy_bytearray": 0.1291
+        },
+        "speedup_vs_pure_python": {
+          "native_c": 67.975,
+          "compiled_numpy": 107.552,
+          "rust_simd_ffi": 102.71,
+          "zero_copy_bytearray": 114.956
+        },
+        "speedup_vs_reference_ast": {
+          "native_c": 2.724,
+          "zero_copy_bytearray": 4.607
+        },
+        "parity_max_abs_diff": {
+          "pure_python_max_diff": 0.0,
+          "compiled_numpy_max_diff": 0.0,
+          "native_c_max_diff": 4.440892098500626e-16,
+          "rust_scalar_max_diff": 0.0,
+          "rust_simd_max_diff": 0.0,
+          "zero_copy_bytearray_max_diff": 4.440892098500626e-16,
+          "zero_copy_scalar_max_diff": 0.0
+        }
+      },
+      {
+        "dim": 65536,
+        "median_ms": {
+          "reference_ast": 10.8511,
+          "pure_python": 226.408352,
+          "compiled_numpy": 53.897801,
+          "native_c": 4.98665,
+          "rust_scalar_ffi": 23.2919,
+          "rust_simd_ffi": 34.12715,
+          "rust_scalar_zero_copy_bytearray": 3.96745,
+          "zero_copy_bytearray": 3.3446
+        },
+        "min_ms": {
+          "reference_ast": 2.056,
+          "pure_python": 197.285402,
+          "compiled_numpy": 17.5305,
+          "native_c": 3.1132,
+          "rust_scalar_ffi": 1.518,
+          "rust_simd_ffi": 1.4069,
+          "rust_scalar_zero_copy_bytearray": 2.877,
+          "zero_copy_bytearray": 2.4924
+        },
+        "speedup_vs_pure_python": {
+          "native_c": 45.403,
+          "compiled_numpy": 4.201,
+          "rust_simd_ffi": 6.634,
+          "zero_copy_bytearray": 67.694
+        },
+        "speedup_vs_reference_ast": {
+          "native_c": 2.176,
+          "zero_copy_bytearray": 3.244
+        },
+        "parity_max_abs_diff": {
+          "pure_python_max_diff": 0.0,
+          "compiled_numpy_max_diff": 0.0,
+          "native_c_max_diff": 4.440892098500626e-16,
+          "rust_scalar_max_diff": 0.0,
+          "rust_simd_max_diff": 0.0,
+          "zero_copy_bytearray_max_diff": 4.440892098500626e-16,
+          "zero_copy_scalar_max_diff": 0.0
+        }
+      }
+    ]
+  },
+  "polyglot_runtime_summary": {
+    "rust_available": true,
+    "simd_isa": "avx2+fma",
+    "acr_backend": "rust_fused_rollout",
+    "gpu_compiled": true,
+    "wgpu_devices": [
+      {
+        "api": "Vulkan",
+        "device_type": "Cpu",
+        "driver": "llvmpipe",
+        "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+        "f64_shader_supported": true,
+        "index": 0,
+        "max_storage_buffer_mb": 128.0,
+        "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+        "vendor_id": 65541
+      }
+    ],
+    "cuda_used": false
+  },
+  "rust_duplicate_groups_benchmarks": [
+    {
+      "shape": [
+        1000,
+        30
+      ],
+      "f64_python_ms": 2.2512,
+      "f64_rust_ms": 0.4068,
+      "f64_speedup": 5.53,
+      "u64_python_ms": 1.4153,
+      "u64_rust_ms": 0.5253,
+      "u64_speedup": 2.69,
+      "bit_for_bit_parity": true
+    },
+    {
+      "shape": [
+        50000,
+        50
+      ],
+      "f64_python_ms": 197.054,
+      "f64_rust_ms": 47.49,
+      "f64_speedup": 4.15,
+      "u64_python_ms": 127.5646,
+      "u64_rust_ms": 26.8794,
+      "u64_speedup": 4.75,
+      "bit_for_bit_parity": true
+    },
+    {
+      "shape": [
+        250000,
+        50
+      ],
+      "f64_python_ms": 1125.6785,
+      "f64_rust_ms": 229.2778,
+      "f64_speedup": 4.91,
+      "u64_python_ms": 797.951,
+      "u64_rust_ms": 162.4013,
+      "u64_speedup": 4.91,
+      "bit_for_bit_parity": true
+    }
+  ],
+  "c99_sanitize_clip_benchmarks": [
+    {
+      "elements": 10000,
+      "numpy_ms": 0.0984,
+      "c99_ms": 0.0351,
+      "speedup_vs_numpy": 2.8
+    },
+    {
+      "elements": 1000000,
+      "numpy_ms": 13.8102,
+      "c99_ms": 3.4509,
+      "speedup_vs_numpy": 4.0
+    },
+    {
+      "elements": 10000000,
+      "numpy_ms": 230.7503,
+      "c99_ms": 49.9409,
+      "speedup_vs_numpy": 4.62
+    }
+  ],
+  "candidate_commit_sha": "ec8511d5132a15242add9f53ab856ccd276101f5",
+  "c99_asan_ubsan_verification": {
+    "source": "src/amde/v6/_native/algir_core.c",
+    "flags": "-std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -g",
+    "result": "C99_ASAN_UBSAN_PASS"
+  },
+  "not_verified_isa_and_hardware": [
+    "AVX-512",
+    "ARM NEON",
+    "Apple MPS",
+    "Physical Vulkan/WGPU GPU",
+    "PyTorch sm_75+ CUDA",
+    "Multi-GPU",
+    "Windows AMD64 local execution"
+  ]
+}

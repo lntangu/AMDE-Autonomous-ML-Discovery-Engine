@@ -20,6 +20,7 @@ from typing import Any, Mapping, Optional, Sequence, Union
 import numpy as np
 
 from amde.core.errors import EvaluationError
+from amde.util import atomic_write_text
 
 
 class DataIsolationError(EvaluationError):
@@ -50,11 +51,22 @@ def compute_sha256_file(path: Union[str, Path]) -> str:
 
 def compute_array_sha256(arr: Any) -> str:
     """Computes deterministic SHA-256 hash of a numpy array or dataframe."""
-    np_arr = np.ascontiguousarray(np.asarray(arr))
+    if hasattr(arr, "to_numpy"):
+        np_arr = np.ascontiguousarray(arr.to_numpy())
+    else:
+        np_arr = np.ascontiguousarray(np.asarray(arr))
     h = hashlib.sha256()
     h.update(str(np_arr.shape).encode("utf-8"))
     h.update(str(np_arr.dtype).encode("utf-8"))
-    h.update(np_arr.tobytes())
+    if np_arr.dtype == object or np_arr.dtype.hasobject:
+        from amde.validation.split import _canonicalize_element
+
+        for val in np_arr.flat:
+            token = _canonicalize_element(val)
+            h.update(len(token).to_bytes(4, "big"))
+            h.update(token)
+    else:
+        h.update(np_arr.tobytes())
     return h.hexdigest()
 
 
@@ -174,6 +186,7 @@ def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None
                 cwd=str(probe_cwd),
                 capture_output=True,
                 text=True,
+                timeout=10,
                 check=False,
             )
             if top_res.returncode != 0:
@@ -189,6 +202,7 @@ def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None
                         cwd=str(probe_cwd),
                         capture_output=True,
                         text=True,
+                        timeout=10,
                         check=False,
                     )
                     b_res = subprocess.run(
@@ -196,6 +210,7 @@ def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None
                         cwd=str(probe_cwd),
                         capture_output=True,
                         text=True,
+                        timeout=10,
                         check=False,
                     )
                     s_res = subprocess.run(
@@ -203,6 +218,7 @@ def capture_environment_fingerprint(repo_root: Optional[Union[str, Path]] = None
                         cwd=str(probe_cwd),
                         capture_output=True,
                         text=True,
+                        timeout=10,
                         check=False,
                     )
                     if c_res.returncode == 0 and b_res.returncode == 0:
@@ -301,11 +317,75 @@ def generate_provenance_manifest(
 
     if output_path:
         out_p = Path(output_path)
-        out_p.parent.mkdir(parents=True, exist_ok=True)
-        with open(out_p, "w", encoding="utf-8") as f:
-            json.dump(manifest, f, indent=2)
+        atomic_write_text(out_p, json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     return manifest
+
+
+def capture_pip_freeze() -> list[str]:
+    """Return sorted `name==version` entries from installed distributions (no shell)."""
+    import importlib.metadata
+
+    entries: list[str] = []
+    for dist in importlib.metadata.distributions():
+        name = dist.metadata.get("Name") or getattr(dist, "name", None)
+        version = getattr(dist, "version", None)
+        if name and version:
+            entries.append(f"{name}=={version}")
+    return sorted(set(entries), key=str.lower)
+
+
+def capture_hardware_metadata() -> dict[str, Any]:
+    """Capture CPU, RAM, and optional GPU metadata cleanly without side-effect allocations."""
+    import subprocess
+
+    ram_total_mb: Optional[float] = None
+    ram_available_mb: Optional[float] = None
+    try:
+        import psutil  # type: ignore
+
+        vm = psutil.virtual_memory()
+        ram_total_mb = round(vm.total / (1024.0 * 1024.0), 2)
+        ram_available_mb = round(vm.available / (1024.0 * 1024.0), 2)
+    except Exception:
+        pass
+
+    gpu_info: dict[str, Any] = {"detected": False, "devices": []}
+    try:
+        res = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index,name,driver_version,memory.total,compute_cap", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            devices = []
+            for line in res.stdout.strip().splitlines():
+                parts = [p.strip() for p in line.split(",")]
+                if len(parts) >= 4:
+                    devices.append({
+                        "index": parts[0],
+                        "name": parts[1],
+                        "driver_version": parts[2],
+                        "memory_total_mb": float(parts[3]) if parts[3].replace(".", "", 1).isdigit() else parts[3],
+                        "compute_cap": parts[4] if len(parts) >= 5 else None,
+                    })
+            gpu_info = {"detected": bool(devices), "devices": devices}
+    except Exception as exc:
+        gpu_info["probe_error"] = f"{type(exc).__name__}: {exc}"
+
+    return {
+        "os": platform.system(),
+        "os_release": platform.release(),
+        "machine": platform.machine(),
+        "platform": platform.platform(),
+        "python_version": platform.python_version(),
+        "cpu_count_logical": os.cpu_count(),
+        "ram_total_mb": ram_total_mb,
+        "ram_available_mb": ram_available_mb,
+        "gpu": gpu_info,
+    }
 
 
 def verify_test_isolation(

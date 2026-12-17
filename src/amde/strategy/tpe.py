@@ -68,7 +68,14 @@ class TPEStrategy(SearchStrategy):
 
     def record_observation(self, candidate: Candidate, score: float) -> None:
         """Register evaluated candidate and metric score for conditional density modeling."""
-        self.observation_history.append((candidate, float(score)))
+        if candidate.canonical_hash in self._proposed_registry and any(
+            c.canonical_hash == candidate.canonical_hash for c, _ in self.observation_history
+        ):
+            return
+        safe_score = float(score)
+        if not math.isfinite(safe_score):
+            safe_score = -1e9 if safe_score < 0 or math.isnan(safe_score) else 1e9
+        self.observation_history.append((candidate, safe_score))
         self._proposed_registry[candidate.canonical_hash] = candidate
 
     def _categorical_log_prob(
@@ -244,6 +251,42 @@ class TPEStrategy(SearchStrategy):
             b_ss = [float(m.get("subsample", 1.0)) for m in bad_matching]
             log_l += self._gaussian_kde_log_prob(ss_val, g_ss)
             log_g += self._gaussian_kde_log_prob(ss_val, b_ss)
+
+        elif c_fam == "xgboost":
+            for p_name in ("n_estimators", "max_depth"):
+                val = float(c_model.get(p_name, 10))
+                g_vals = [float(m.get(p_name, 10)) for m in good_matching]
+                b_vals = [float(m.get(p_name, 10)) for m in bad_matching]
+                log_l += self._gaussian_kde_log_prob(val, g_vals)
+                log_g += self._gaussian_kde_log_prob(val, b_vals)
+
+            lr_val = float(c_model.get("learning_rate", 0.1))
+            g_lr = [float(m.get("learning_rate", 0.1)) for m in good_matching]
+            b_lr = [float(m.get("learning_rate", 0.1)) for m in bad_matching]
+            log_l += self._gaussian_kde_log_prob(lr_val, g_lr, is_log_scale=True)
+            log_g += self._gaussian_kde_log_prob(lr_val, b_lr, is_log_scale=True)
+
+            for p_name in ("subsample", "colsample_bytree"):
+                val = float(c_model.get(p_name, 1.0))
+                g_vals = [float(m.get(p_name, 1.0)) for m in good_matching]
+                b_vals = [float(m.get(p_name, 1.0)) for m in bad_matching]
+                log_l += self._gaussian_kde_log_prob(val, g_vals)
+                log_g += self._gaussian_kde_log_prob(val, b_vals)
+
+        elif c_fam == "catboost":
+            for p_name, default_v in (("iterations", 100.0), ("depth", 6.0)):
+                val = float(c_model.get(p_name, default_v))
+                g_vals = [float(m.get(p_name, default_v)) for m in good_matching]
+                b_vals = [float(m.get(p_name, default_v)) for m in bad_matching]
+                log_l += self._gaussian_kde_log_prob(val, g_vals)
+                log_g += self._gaussian_kde_log_prob(val, b_vals)
+
+            for p_name, default_v in (("learning_rate", 0.1), ("l2_leaf_reg", 3.0)):
+                val = float(c_model.get(p_name, default_v))
+                g_vals = [float(m.get(p_name, default_v)) for m in good_matching]
+                b_vals = [float(m.get(p_name, default_v)) for m in bad_matching]
+                log_l += self._gaussian_kde_log_prob(val, g_vals, is_log_scale=True)
+                log_g += self._gaussian_kde_log_prob(val, b_vals, is_log_scale=True)
 
         return log_l - log_g
 

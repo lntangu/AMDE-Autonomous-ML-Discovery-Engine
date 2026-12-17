@@ -1,6 +1,6 @@
-# AMDE User Guide (V7.1 Stable · `7.1.0`)
+# AMDE User Guide (V7.1 Stable · `7.1.1`)
 
-This guide covers all user-facing interfaces in `amde-automl==7.1.0` (and optional `amde-v7-native==7.1.0`):
+This guide covers all user-facing interfaces in `amde-automl==7.1.1` (and optional `amde-v7-native==7.1.1`):
 1. **Tabular AutoML Classification & Regression (`AMDEClassifier`, `AMDERegressor` & V6-compatible `AMDE4Engine`)**
 2. **Symbolic Optimizer Discovery (`amde.v7`/`amde-v7` & V6-compatible `amde.v6`/`amde-v6`)**
 3. **Championship Arena Benchmarking (`amde-arena`)**
@@ -143,7 +143,7 @@ amde-arena run automl --suite smoke --out results/arena/smoke_local
 
 ## 5. V7.1 Native Diagnostics & Confirmatory OOD Discovery (`amde.v7` & `amde-v7`)
 
-`amde.v7` adds CUDA-free CPU-first native execution (when `amde-v7-native==7.1.0` is installed alongside `amde-automl==7.1.0`) and validation-frozen OOD discovery evaluation (`fixed_lr` frozen from validation before confirmatory OOD tasks):
+`amde.v7` adds CUDA-free CPU-first native execution (when `amde-v7-native==7.1.1` is installed alongside `amde-automl==7.1.1`) and validation-frozen OOD discovery evaluation (`fixed_lr` frozen from validation before confirmatory OOD tasks):
 
 ```bash
 amde-v7 --version

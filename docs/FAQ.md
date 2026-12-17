@@ -8,7 +8,7 @@ They solve overlapping but distinct problems:
 - **AMDE** focuses on **auditability, multi-objective latency/memory/accuracy Pareto trade-offs, tamper-evident SQLite WAL ledgers (`EventLedger`), and experimental symbolic optimizer discovery (`amde.v6`)** under a single lightweight MIT package. See [Competitive Positioning](launch/COMPETITIVE_POSITIONING.md) for a 13-dimension table.
 
 ### 2. Does AMDE support regression tasks?
-**Yes in V7.1 Stable (`7.1.0`).** `AMDERegressor` supports tabular regression (`load_diabetes`, NumPy arrays, and pandas DataFrames with optional `RidgeCV` stacking via `DynamicStackingRegressor`), while `AMDEClassifier` remains strictly for binary/multiclass classification. Historically, Arena V2 (`official_automl_qual_v2`) evaluated the V5 classification-only adapter (`amde_v5_classifier`), which intentionally reported unsupported on the 2 regression tasks (`25%` failure rate across 8 datasets) rather than fabricating regression scores.
+**Yes in V7.1 Stable (`7.1.1`).** `AMDERegressor` supports tabular regression (`load_diabetes`, NumPy arrays, and pandas DataFrames with optional `RidgeCV` stacking via `DynamicStackingRegressor`), while `AMDEClassifier` remains strictly for binary/multiclass classification. Historically, Arena V2 (`official_automl_qual_v2`) evaluated the V5 classification-only adapter (`amde_v5_classifier`), which intentionally reported unsupported on the 2 regression tasks (`25%` failure rate across 8 datasets) rather than fabricating regression scores.
 
 ### 3. Did AMDE defeat Adam, RMSProp, or AlphaEvolve?
 **No.** We publish those negative/inconclusive findings transparently across both historical V6/Arena benchmarks and V7.1 confirmatory OOD evaluation:
@@ -35,4 +35,4 @@ amde-arena verify --run-dir results/arena/official/official_novelty_qual_v2_1 --
 Or run `python examples/quickstart.py` to test AMDE end-to-end locally in ~10 seconds.
 
 ### 8. Is `amde-v7-native` required to use AMDE V7.1?
-**No.** Install `amde-automl==7.1.0` on its own for `AMDEClassifier`, `AMDERegressor`, `EventLedger`, and pure-Python discovery fallback. Installing matching `amde-v7-native==7.1.0` (Windows AMD64 / Linux x86_64) enables the optional CUDA-free Rust/PyO3 native runtime (`_amde_v7_native`).
+**No.** Install `amde-automl==7.1.1` on its own for `AMDEClassifier`, `AMDERegressor`, `EventLedger`, and pure-Python discovery fallback. Installing matching `amde-v7-native==7.1.1` (Windows AMD64 / Linux x86_64) enables the optional CUDA-free Rust/PyO3 native runtime (`_amde_v7_native`).

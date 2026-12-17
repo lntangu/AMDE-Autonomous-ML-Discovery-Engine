@@ -98,12 +98,16 @@ class HardwareProfile:
         if torch_mod is not None:
             try:
                 if hasattr(torch_mod, "cuda") and torch_mod.cuda.is_available():
-                    cuda_avail = True
                     gpu_name = torch_mod.cuda.get_device_name(0)
                     gpu_mem_mb = round(torch_mod.cuda.get_device_properties(0).total_memory / (1024.0 * 1024.0), 1)
                     major, minor = torch_mod.cuda.get_device_capability(0)
                     compute_cap = f"{major}.{minor}"
                     tensor_cores = major >= 7
+                    try:
+                        probe_val = float((torch_mod.ones(1, dtype=torch_mod.float32, device="cuda:0") + 1.0).item())
+                        cuda_avail = probe_val == 2.0
+                    except Exception:
+                        cuda_avail = False
             except (AttributeError, OSError, RuntimeError):
                 cuda_avail = False
         else:
@@ -180,3 +184,56 @@ class HardwareProfile:
                 pass
 
         return telemetry
+
+    def subsystem_gpu_levels(self) -> dict[str, dict[str, Any]]:
+        """Section 7 L0-L6 GPU support classification separating hardware presence from subsystem support."""
+        return {
+            "core_automl_tabular": {
+                "level": "L0",
+                "opt_in_level": "L5/L6" if self.cuda_available else "L0",
+                "description": (
+                    "Section 7 L0 default (device='cpu'); opt-in L5/L6 (device='gpu'|'hybrid'|'auto') "
+                    "with verified XGBoost/CatBoost CUDA when available, L0 fallback when absent"
+                ),
+                "hardware_capable": self.cuda_available,
+                "active_in_7_1_1": True,
+                "cuda_mandatory": False,
+            },
+            "amde2_torch_trainer": {
+                "level": "L4-capable" if self.cuda_available else "L0",
+                "description": (
+                    "Section 7 L4-capable real model training/inference when PyTorch CUDA kernel execution "
+                    "is verified (sm_75+); L0 CPU fallback when incompatible (e.g. sm_61) or absent"
+                ),
+                "hardware_capable": self.cuda_available,
+                "device": self.gpu_name if self.cuda_available else "cpu",
+                "cuda_mandatory": False,
+            },
+            "v6_algir_torch_gpu": {
+                "level": "L4-capable" if self.cuda_available else "L0",
+                "description": (
+                    "Section 7 L4-capable PyTorch CUDA/MPS AlgIR tensor VM (amde.v6.backends.step_torch_gpu) "
+                    "when kernel execution is verified (sm_75+); L0 CPU fallback when incompatible or absent"
+                ),
+                "hardware_capable": self.cuda_available,
+                "device": self.gpu_name if self.cuda_available else "cpu",
+                "cuda_mandatory": False,
+            },
+            "v7_acr_wgpu": {
+                "level": "L3-capable",
+                "description": (
+                    "Section 7 L3-capable (CUDA-free wgpu compute kernels on physical Vulkan/DX12/Metal adapter); "
+                    "L0 CPU/SIMD fallback on software adapters (e.g., llvmpipe)"
+                ),
+                "cuda_used": False,
+                "cuda_mandatory": False,
+            },
+            "hybrid_cpu_gpu_overlap": {
+                "overlap_capable": self.cuda_available,
+                "section_7_scale_member": False,
+                "description": "Concurrent overlapping CPU + CUDA execution telemetry tracked separately from Section 7 L0-L6",
+                "hardware_capable": self.cuda_available,
+                "device": self.gpu_name if self.cuda_available else "cpu",
+                "cuda_mandatory": False,
+            },
+        }

@@ -14,6 +14,11 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 import warnings
 import numpy as np
+
+from amde._native_runtime import preload_lightgbm_runtime
+
+preload_lightgbm_runtime()
+
 from sklearn.exceptions import ConvergenceWarning
 
 

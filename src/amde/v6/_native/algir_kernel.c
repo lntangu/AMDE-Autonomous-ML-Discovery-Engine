@@ -524,6 +524,106 @@ cleanup:
     return PyLong_FromLong(status);
 }
 
+static PyObject *py_sanitize_clip_f64(PyObject *self, PyObject *args) {
+    (void)self;
+    PyObject *in_obj = NULL;
+    PyObject *out_obj = NULL;
+    double abs_limit = 3.4e38;
+    double clip_lo = -1e15;
+    double clip_hi = 1e15;
+
+    if (!PyArg_ParseTuple(args, "OOddd", &in_obj, &out_obj, &abs_limit, &clip_lo, &clip_hi)) {
+        return NULL;
+    }
+
+    if (!isfinite(abs_limit) || !(abs_limit > 0.0) ||
+        !isfinite(clip_lo) || !isfinite(clip_hi) || !(clip_lo <= clip_hi)) {
+        PyErr_SetString(PyExc_ValueError, "Invalid abs_limit or clip_lo/clip_hi bounds");
+        return NULL;
+    }
+
+    Py_buffer in_buf;
+    Py_buffer out_buf;
+    int in_acquired = 0;
+    int out_acquired = 0;
+    memset(&in_buf, 0, sizeof(in_buf));
+    memset(&out_buf, 0, sizeof(out_buf));
+
+    const int ro_flags = PyBUF_STRIDES | PyBUF_FORMAT;
+    const int rw_flags = PyBUF_WRITABLE | PyBUF_STRIDES | PyBUF_FORMAT;
+    int err_raised = 0;
+    Py_ssize_t in_dim = 0;
+    Py_ssize_t out_dim = 0;
+    size_t nan_count = 0;
+    size_t inf_count = 0;
+    size_t clipped_count = 0;
+    int status = 0;
+
+    if (PyObject_GetBuffer(in_obj, &in_buf, ro_flags) != 0) {
+        err_raised = 1;
+        goto cleanup;
+    }
+    in_acquired = 1;
+
+    if (PyObject_GetBuffer(out_obj, &out_buf, rw_flags) != 0) {
+        err_raised = 1;
+        goto cleanup;
+    }
+    out_acquired = 1;
+
+    if (!amde_validate_linear_f64_buffer("in_buf", &in_buf, 0, &in_dim) ||
+        !amde_validate_linear_f64_buffer("out_buf", &out_buf, 1, &out_dim)) {
+        err_raised = 1;
+        goto cleanup;
+    }
+    if (in_dim != out_dim) {
+        PyErr_Format(
+            PyExc_ValueError,
+            "Buffer 'out_buf' element count %zd does not match 'in_buf' dim %zd",
+            out_dim,
+            in_dim
+        );
+        err_raised = 1;
+        goto cleanup;
+    }
+    if (in_buf.buf != out_buf.buf && amde_buffers_overlap(&in_buf, &out_buf)) {
+        PyErr_SetString(PyExc_ValueError, "Output buffer 'out_buf' partially overlaps 'in_buf'");
+        err_raised = 1;
+        goto cleanup;
+    }
+
+    Py_BEGIN_ALLOW_THREADS
+    status = amde_c99_sanitize_clip_f64(
+        (const double *)in_buf.buf,
+        (double *)out_buf.buf,
+        (size_t)in_dim,
+        abs_limit,
+        clip_lo,
+        clip_hi,
+        &nan_count,
+        &inf_count,
+        &clipped_count
+    );
+    Py_END_ALLOW_THREADS
+
+cleanup:
+    if (out_acquired) {
+        PyBuffer_Release(&out_buf);
+    }
+    if (in_acquired) {
+        PyBuffer_Release(&in_buf);
+    }
+
+    if (err_raised) {
+        return NULL;
+    }
+    if (status != 0) {
+        PyErr_SetString(PyExc_ValueError, "Invalid arguments or buffer overlap in sanitize_clip_f64");
+        return NULL;
+    }
+    return Py_BuildValue("(KKK)", (unsigned long long)nan_count, (unsigned long long)inf_count, (unsigned long long)clipped_count);
+}
+
 static PyObject *py_kernel_info(PyObject *self, PyObject *Py_UNUSED(ignored)) {
     (void)self;
     return Py_BuildValue(
@@ -539,6 +639,7 @@ static PyObject *py_kernel_info(PyObject *self, PyObject *Py_UNUSED(ignored)) {
 
 static PyMethodDef AlgIRNativeMethods[] = {
     {"step_compiled", py_step_compiled, METH_VARARGS, "Execute compiled AlgIR registers in portable C99."},
+    {"sanitize_clip_f64", py_sanitize_clip_f64, METH_VARARGS, "Single-pass C99 sanitize and clip on 1D contiguous float64 buffers."},
     {"kernel_info", py_kernel_info, METH_NOARGS, "Return kernel ABI and build metadata."},
     {NULL, NULL, 0, NULL}
 };
