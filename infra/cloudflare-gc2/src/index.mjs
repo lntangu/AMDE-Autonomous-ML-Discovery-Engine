@@ -1559,13 +1559,34 @@ export default {
     }
 
     if (path === "/api/v2/cluster/status") {
-      const campaignClause = requestedCampaign ? " AND t.campaign_id=?" : "";
+      let statusCampaign = requestedCampaign;
+      if (statusCampaign) {
+        const scopedCampaign = await db.prepare("SELECT campaign_id FROM campaigns WHERE campaign_id=? AND officiality=?")
+          .bind(statusCampaign, demo ? "DEMO_NON_OFFICIAL" : "OFFICIAL_SANDBOXED").first();
+        if (!scopedCampaign) return jsonResponse({ error: "Campaign not found in the requested officiality lane." }, 404, request, env);
+      }
+      if (!statusCampaign) {
+        const latestCampaign = await db.prepare(
+          "SELECT campaign_id FROM campaigns WHERE officiality=? ORDER BY created_utc DESC, campaign_id ASC LIMIT 1"
+        ).bind(demo ? "DEMO_NON_OFFICIAL" : "OFFICIAL_SANDBOXED").first();
+        statusCampaign = latestCampaign?.campaign_id || null;
+      }
+      const campaignClause = statusCampaign ? " AND t.campaign_id=?" : " AND 1=0";
       const workerSql = `SELECT DISTINCT w.worker_id, w.provider, w.auth_state, w.runtime_qualification, w.official_auth, w.vcpu_count, w.available_ram_gb, w.max_concurrency, w.status, w.last_heartbeat_utc
-        FROM cluster_workers w JOIN cluster_worker_credentials c ON c.worker_id=w.worker_id JOIN campaigns cp ON cp.campaign_id=c.campaign_id
-        WHERE cp.officiality=?${requestedCampaign ? " AND cp.campaign_id=?" : ""} AND c.revoked=0 AND c.expires_epoch>? ORDER BY w.last_heartbeat_utc DESC LIMIT 200`;
-      const workers = (await db.prepare(workerSql).bind(demo ? "DEMO_NON_OFFICIAL" : "OFFICIAL_SANDBOXED", ...(requestedCampaign ? [requestedCampaign] : []), Math.floor(Date.now() / 1000)).all()).results || [];
-      const tasks = (await db.prepare(`SELECT state, shard_id, updated_utc FROM cluster_tasks t WHERE ${offFilter}${campaignClause}`).bind(...(requestedCampaign ? [requestedCampaign] : [])).all()).results || [];
-      const blobs = await db.prepare(`SELECT COUNT(*) AS c, COALESCE(SUM(size_bytes),0) AS bytes FROM cluster_evidence_blobs WHERE ${offFilter}${requestedCampaign ? " AND campaign_id=?" : ""}`).bind(...(requestedCampaign ? [requestedCampaign] : [])).first();
+        FROM cluster_workers w
+        JOIN cluster_worker_credentials c ON c.worker_id=w.worker_id
+        JOIN campaigns cp ON cp.campaign_id=c.campaign_id
+        LEFT JOIN cluster_qualifications q ON q.qualification_id=c.qualification_id
+        WHERE cp.officiality=? AND cp.campaign_id=? AND c.revoked=0 AND c.expires_epoch>?
+        ${demo ? "" : "AND w.auth_state='AUTHENTICATED' AND w.official_auth='OFFICIAL_AUTHORIZED' AND w.runtime_qualification='QUALIFIED_GVISOR_SANDBOXED' AND c.qualification_id IS NOT NULL AND q.revoked=0 AND q.expires_epoch>? AND c.image_digest=q.image_digest"}
+        ORDER BY w.last_heartbeat_utc DESC LIMIT 200`;
+      const workerParams = [demo ? "DEMO_NON_OFFICIAL" : "OFFICIAL_SANDBOXED", statusCampaign || "", Math.floor(Date.now() / 1000)];
+      if (!demo) workerParams.push(Math.floor(Date.now() / 1000));
+      const workers = statusCampaign ? ((await db.prepare(workerSql).bind(...workerParams).all()).results || []) : [];
+      const tasks = (await db.prepare(`SELECT state, shard_id, updated_utc FROM cluster_tasks t WHERE ${offFilter}${campaignClause}`).bind(...(statusCampaign ? [statusCampaign] : [])).all()).results || [];
+      const blobs = statusCampaign
+        ? await db.prepare(`SELECT COUNT(*) AS c, COALESCE(SUM(size_bytes),0) AS bytes FROM cluster_evidence_blobs WHERE ${offFilter} AND campaign_id=?`).bind(statusCampaign).first()
+        : { c: 0, bytes: 0 };
       const counts = { QUEUED: 0, LEASED: 0, RUNNING: 0, COMPLETED: 0, FAILED: 0, CANCELLED: 0 };
       const doneTimes = [];
       for (const t of tasks) {
@@ -1580,6 +1601,8 @@ export default {
       return jsonResponse(
         {
           officiality: demo ? "DEMO_NON_OFFICIAL" : "OFFICIAL_SANDBOXED",
+          campaign_id: statusCampaign,
+          worker_scope: demo ? "ACTIVE_CAMPAIGN_WORKERS" : "AUTHENTICATED_GVISOR_QUALIFIED_WORKERS_ONLY",
           workers,
           task_counts: counts,
           total_tasks: tasks.length,

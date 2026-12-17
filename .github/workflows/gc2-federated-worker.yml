@@ -28,10 +28,6 @@ on:
         required: true
         type: number
         default: 4
-      qualification_run_id:
-        description: Successful protected gVisor qualification workflow run (official only)
-        required: false
-        type: number
 
 permissions:
   contents: read
@@ -55,7 +51,6 @@ jobs:
       GC2_OFFICIALITY: ${{ inputs.officiality }}
       GC2_SHARD_ID: ${{ inputs.shard_id }}
       GC2_MAX_TASKS: ${{ inputs.max_tasks }}
-      GC2_QUALIFICATION_RUN_ID: ${{ inputs.qualification_run_id }}
       GC2_WORKER_ID: gha-${{ github.run_id }}-a${{ github.run_attempt }}-s${{ inputs.shard_id }}
     steps:
       - name: Validate trusted dispatch parameters and destination
@@ -75,9 +70,6 @@ jobs:
               raise SystemExit('Invalid officiality')
           if not 0 <= int(os.environ['GC2_SHARD_ID']) <= 3 or not 1 <= int(os.environ['GC2_MAX_TASKS']) <= 20:
               raise SystemExit('Invalid shard or task bound')
-          qrun = os.environ.get('GC2_QUALIFICATION_RUN_ID', '')
-          if os.environ['GC2_OFFICIALITY'] == 'OFFICIAL_SANDBOXED' and not qrun.isdigit():
-              raise SystemExit('Official execution requires the successful immutable image qualification run ID')
           PY
 
       - name: Checkout exact dispatched commit
@@ -99,10 +91,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -n "$GC2_QUALIFICATION_RUN_ID" ]; then
-            selected_run="$GC2_QUALIFICATION_RUN_ID"
-          else
-            selected_run="$(python - <<'PY'
+          selected_run="$(python - <<'PY'
           import json, os, subprocess
           expected = os.environ['EXPECTED_REF'].removeprefix('refs/heads/')
           raw = subprocess.check_output(['gh','api',f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/gc2-container-qualification.yml/runs?branch={expected}&status=success&per_page=100"], text=True)
@@ -114,7 +103,6 @@ jobs:
           print(matches[0]['id'])
           PY
           )"
-          fi
           run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$selected_run")"
           printf '%s' "$run_json" | python -c 'import json,os,sys; r=json.load(sys.stdin); expected=os.environ["EXPECTED_REF"].removeprefix("refs/heads/"); assert r.get("conclusion")=="success" and r.get("event")=="workflow_dispatch" and r.get("path")==".github/workflows/gc2-container-qualification.yml" and r.get("head_branch")==expected and r.get("head_sha")==os.environ["GITHUB_SHA"], "Qualification run is not a successful protected dispatch for this exact commit"'
           mkdir -p "$RUNNER_TEMP/gc2-qualification"

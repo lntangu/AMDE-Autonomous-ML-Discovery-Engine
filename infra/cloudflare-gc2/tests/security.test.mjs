@@ -443,6 +443,43 @@ test("leaderboards require campaign/mode separation and stay INCOMPLETE without 
   db.close();
 });
 
+test("official cluster telemetry is campaign-scoped and excludes nonqualified workers", async () => {
+  const { db, env } = fixture();
+  seedCampaign(db, "official-status", "OFFICIAL_SANDBOXED");
+  seedCampaign(db, "demo-status", "DEMO_NON_OFFICIAL");
+  const now = Math.floor(Date.now() / 1000) + 3600;
+  const digest = `sha256:${"a".repeat(64)}`;
+  db.prepare(`INSERT INTO cluster_qualifications
+    (qualification_id,image_digest,repository,workflow_ref,workflow_sha,commit_sha,run_id,report_sha256,report_json,qualified_utc,expires_epoch)
+    VALUES ('q-status',?,'${repo}','${qualificationWorkflow}','${workflowSha}','${workflowSha}','9001','${"b".repeat(64)}','{"images":[]}','2026-12-17T00:00:00Z',?)`)
+    .run(digest, now);
+  const addWorker = (id, campaign, runtime, auth, qualificationId, imageDigest) => {
+    db.prepare(`INSERT INTO cluster_workers
+      (worker_id,provider,auth_state,runtime_qualification,official_auth,vcpu_count,available_ram_gb,max_concurrency,status,last_heartbeat_utc,metadata_json,identity_subject,qualification_evidence_sha256,image_digest,approved_workflow_ref,identity_run_id,identity_run_attempt)
+      VALUES (?, 'github_actions', 'AUTHENTICATED', ?, ?, 4, 8, 1, 'ONLINE', '2026-12-17T00:00:00Z', '{}', 'repo:test', ?, ?, '${workerWorkflow}', '9001', 1)`)
+      .run(id, runtime, auth, qualificationId ? "c".repeat(64) : null, imageDigest);
+    db.prepare(`INSERT INTO cluster_worker_credentials
+      (token_sha256,worker_id,campaign_id,actions_json,identity_subject,run_id,run_attempt,qualification_id,image_digest,expires_epoch,created_utc)
+      VALUES (?, ?, ?, '["lease"]', 'repo:test', '9001', 1, ?, ?, ?, '2026-12-17T00:00:00Z')`)
+      .run(sha(id), id, campaign, qualificationId, imageDigest, now);
+  };
+  addWorker("qualified-official", "official-status", "QUALIFIED_GVISOR_SANDBOXED", "OFFICIAL_AUTHORIZED", "q-status", digest);
+  addWorker("unqualified-official", "official-status", "RUNC_TIER1_ONLY", "NON_OFFICIAL_ONLY", null, null);
+  addWorker("qualified-other-campaign", "demo-status", "QUALIFIED_GVISOR_SANDBOXED", "OFFICIAL_AUTHORIZED", "q-status", digest);
+
+  const official = await call(env, "/api/v2/cluster/status?campaign_id=official-status", null, null, "GET");
+  assert.equal(official.response.status, 200);
+  assert.equal(official.body.officiality, "OFFICIAL_SANDBOXED");
+  assert.equal(official.body.campaign_id, "official-status");
+  assert.equal(official.body.worker_scope, "AUTHENTICATED_GVISOR_QUALIFIED_WORKERS_ONLY");
+  assert.deepEqual(official.body.workers.map((w) => w.worker_id), ["qualified-official"]);
+
+  const noCampaign = await call(env, "/api/v2/cluster/status?campaign_id=missing", null, null, "GET");
+  assert.equal(noCampaign.response.status, 404);
+  assert.match(noCampaign.body.error, /requested officiality lane/i);
+  db.close();
+});
+
 test("GitHub Actions dispatch inputs match the Python adapter and untrusted inputs stay out of shell source", async () => {
   const workflow = readFileSync(new URL("../../../.github/workflows/gc2-federated-worker.yml", import.meta.url), "utf8");
   const qualification = readFileSync(new URL("../../../.github/workflows/gc2-container-qualification.yml", import.meta.url), "utf8");
@@ -456,6 +493,9 @@ test("GitHub Actions dispatch inputs match the Python adapter and untrusted inpu
   assert.match(qualification, /if: github\.event_name == 'workflow_dispatch' && github\.ref == vars\.GC2_PROTECTED_REF/);
   assert.match(qualification, /environment: gc2-qualification/);
   assert.match(workflow, /os\.environ\['GC2_CONTROL_PLANE_URL'\] != 'https:\/\/amde-gc2-control-plane\.lnta17092012\.workers\.dev'/);
+  assert.doesNotMatch(workflow, /qualification_run_id|GC2_QUALIFICATION_RUN_ID/);
+  assert.match(workflow, /r\.get\('head_sha'\) == os\.environ\['GITHUB_SHA'\]/);
+  assert.match(workflow, /matches\.sort\(key=lambda r: \(int\(r\.get\('run_number'/);
   assert.doesNotMatch(workflow, /run:\s*\|[\s\S]{0,500}\$\{\{\s*inputs\./);
 });
 
