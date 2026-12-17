@@ -1,42 +1,46 @@
 {
   "schema_version": "gc2_adapter_qualification_report_v1",
   "generated_for_protocol": "2.0.0",
+  "source_run": "github_actions_49994828951_gvisor_runsc",
   "harness": "scripts/gc2_qualify_adapters.py",
   "summary": {
     "main_track_total": 10,
     "main_track_qualified": 10,
     "track_b_probed": 1,
-    "track_b_qualified_offline": 0
+    "track_b_qualified_offline": 0,
+    "track_b_excluded": [
+      "tabicl_v2"
+    ]
   },
   "entrants": [
     {
       "entrant_id": "amde_v7_1_automl",
-      "python_version": "3.12.15",
+      "python_version": "3.12.16",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 6.3932,
-          "wall_s": 8.035,
+          "train_time_s": 10.0459,
+          "wall_s": 10.273,
           "budget_respected": true,
           "thread_quota": true,
-          "roc_auc": 0.961722,
-          "skill_score": 0.923445,
+          "roc_auc": 0.923445,
+          "skill_score": 0.84689,
           "error": null
         },
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 15.5483,
-          "log_loss": 0.473465,
-          "skill_score": 0.569275,
+          "train_time_s": 11.2204,
+          "log_loss": 0.456317,
+          "skill_score": 0.584875,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 12.8479,
-          "norm_rmse_skill": 0.966467,
+          "train_time_s": 4.8718,
+          "norm_rmse_skill": 0.964821,
           "error": null
         },
         "structured_failure": {
@@ -45,41 +49,42 @@
           "error": "Unsupported task_type: 'ranking_invalid'"
         }
       },
-      "package_version": "7.1.0",
+      "package_version": "7.1.1",
       "qualified": true,
       "track": "main_complete_automl",
       "verified_runtime_pins": [
-        "amde==7.1.0"
+        "amde-automl==7.1.1",
+        "amde-v7-native==7.1.1"
       ]
     },
     {
       "entrant_id": "autogluon_tabular",
-      "python_version": "3.11.17",
+      "python_version": "3.11.18",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 9.8017,
-          "wall_s": 10.63,
+          "train_time_s": 4.2233,
+          "wall_s": 4.356,
           "budget_respected": true,
           "thread_quota": true,
-          "roc_auc": 0.870813,
-          "skill_score": 0.741627,
+          "roc_auc": 0.909091,
+          "skill_score": 0.818182,
           "error": null
         },
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 16.56,
-          "log_loss": 0.565642,
-          "skill_score": 0.485418,
+          "train_time_s": 3.0499,
+          "log_loss": 0.545311,
+          "skill_score": 0.503914,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 16.3328,
-          "norm_rmse_skill": 0.604773,
+          "train_time_s": 3.4598,
+          "norm_rmse_skill": 0.786628,
           "error": null
         },
         "structured_failure": {
@@ -99,31 +104,31 @@
     },
     {
       "entrant_id": "bluecast_automl",
-      "python_version": "3.12.15",
+      "python_version": "3.12.16",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 12.2919,
-          "wall_s": 14.491,
+          "train_time_s": 17.6023,
+          "wall_s": 19.06,
           "budget_respected": true,
           "thread_quota": true,
-          "roc_auc": 0.856459,
-          "skill_score": 0.712919,
+          "roc_auc": 0.897129,
+          "skill_score": 0.794258,
           "error": null
         },
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 12.7263,
-          "log_loss": 0.596359,
-          "skill_score": 0.457474,
+          "train_time_s": 20.6998,
+          "log_loss": 0.688386,
+          "skill_score": 0.373755,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 14.5989,
+          "train_time_s": 19.7967,
           "norm_rmse_skill": 0.593409,
           "error": null
         },
@@ -144,14 +149,14 @@
     },
     {
       "entrant_id": "fedot_automl",
-      "python_version": "3.11.17",
+      "python_version": "3.11.18",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 30.6253,
-          "wall_s": 34.066,
+          "train_time_s": 17.0283,
+          "wall_s": 18.802,
           "budget_respected": true,
           "thread_quota": true,
           "roc_auc": 0.880383,
@@ -161,14 +166,14 @@
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 24.4629,
-          "log_loss": 0.611967,
-          "skill_score": 0.443276,
+          "train_time_s": 1.4893,
+          "log_loss": 0.625893,
+          "skill_score": 0.430606,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 28.5275,
+          "train_time_s": 20.4047,
           "norm_rmse_skill": 0.472588,
           "error": null
         },
@@ -189,32 +194,32 @@
     },
     {
       "entrant_id": "flaml_automl",
-      "python_version": "3.12.15",
+      "python_version": "3.12.16",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 11.9926,
-          "wall_s": 12.7,
+          "train_time_s": 15.9977,
+          "wall_s": 16.049,
           "budget_respected": true,
           "thread_quota": true,
-          "roc_auc": 0.741627,
-          "skill_score": 0.483254,
+          "roc_auc": 0.732057,
+          "skill_score": 0.464115,
           "error": null
         },
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 11.9985,
-          "log_loss": 0.803207,
-          "skill_score": 0.269298,
+          "train_time_s": 16.0015,
+          "log_loss": 0.804656,
+          "skill_score": 0.26798,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 11.9887,
-          "norm_rmse_skill": 0.497006,
+          "train_time_s": 15.9956,
+          "norm_rmse_skill": 0.536525,
           "error": null
         },
         "structured_failure": {
@@ -233,32 +238,32 @@
     },
     {
       "entrant_id": "h2o_automl_oss",
-      "python_version": "3.11.9",
-      "platform": "win32",
+      "python_version": "3.11.18",
+      "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 51.7078,
-          "wall_s": 53.228,
+          "train_time_s": 23.5292,
+          "wall_s": 25.256,
           "budget_respected": true,
           "thread_quota": true,
-          "roc_auc": 0.875598,
-          "skill_score": 0.751196,
+          "roc_auc": 0.770335,
+          "skill_score": 0.54067,
           "error": null
         },
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 50.4493,
-          "log_loss": 0.977024,
-          "skill_score": 0.111172,
+          "train_time_s": 22.9686,
+          "log_loss": 1.049157,
+          "skill_score": 0.04555,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 49.9589,
-          "norm_rmse_skill": 0.949143,
+          "train_time_s": 22.9915,
+          "norm_rmse_skill": 0.937836,
           "error": null
         },
         "structured_failure": {
@@ -277,32 +282,32 @@
     },
     {
       "entrant_id": "lightautoml",
-      "python_version": "3.11.17",
+      "python_version": "3.11.18",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 9.0375,
-          "wall_s": 14.763,
+          "train_time_s": 0.9827,
+          "wall_s": 3.118,
           "budget_respected": true,
           "thread_quota": true,
-          "roc_auc": 0.923445,
-          "skill_score": 0.84689,
+          "roc_auc": 0.909091,
+          "skill_score": 0.818182,
           "error": null
         },
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 3.6759,
-          "log_loss": 0.437297,
-          "skill_score": 0.602178,
+          "train_time_s": 2.6388,
+          "log_loss": 0.437678,
+          "skill_score": 0.601832,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 2.8384,
-          "norm_rmse_skill": 0.961848,
+          "train_time_s": 1.4279,
+          "norm_rmse_skill": 0.961861,
           "error": null
         },
         "structured_failure": {
@@ -322,14 +327,14 @@
     },
     {
       "entrant_id": "mljar_supervised",
-      "python_version": "3.12.15",
+      "python_version": "3.12.16",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 24.2364,
-          "wall_s": 26.697,
+          "train_time_s": 13.6363,
+          "wall_s": 14.981,
           "budget_respected": true,
           "thread_quota": true,
           "roc_auc": 0.889952,
@@ -339,14 +344,14 @@
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 15.6921,
+          "train_time_s": 8.9115,
           "log_loss": 0.428104,
           "skill_score": 0.610541,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 12.3692,
+          "train_time_s": 7.4135,
           "norm_rmse_skill": 0.965789,
           "error": null
         },
@@ -366,14 +371,14 @@
     },
     {
       "entrant_id": "pycaret_core",
-      "python_version": "3.12.15",
+      "python_version": "3.12.16",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 7.8552,
-          "wall_s": 10.662,
+          "train_time_s": 3.5643,
+          "wall_s": 5.439,
           "budget_respected": true,
           "thread_quota": true,
           "roc_auc": 0.952153,
@@ -383,14 +388,14 @@
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 7.6846,
-          "log_loss": 0.868819,
-          "skill_score": 0.20961,
+          "train_time_s": 3.9649,
+          "log_loss": 1.159554,
+          "skill_score": -0.054881,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 6.433,
+          "train_time_s": 3.8818,
           "norm_rmse_skill": 0.965765,
           "error": null
         },
@@ -411,14 +416,14 @@
     },
     {
       "entrant_id": "tpot2_automl",
-      "python_version": "3.12.15",
+      "python_version": "3.12.16",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 29.8417,
-          "wall_s": 32.112,
+          "train_time_s": 20.6197,
+          "wall_s": 21.725,
           "budget_respected": true,
           "thread_quota": true,
           "roc_auc": 0.913876,
@@ -428,14 +433,14 @@
         "multiclass": {
           "status": "ok",
           "prob_valid": true,
-          "train_time_s": 27.66,
+          "train_time_s": 21.7116,
           "log_loss": 0.507748,
           "skill_score": 0.538087,
           "error": null
         },
         "regression": {
           "status": "ok",
-          "train_time_s": 27.3588,
+          "train_time_s": 21.5595,
           "norm_rmse_skill": 0.965405,
           "error": null
         },
@@ -457,14 +462,14 @@
     },
     {
       "entrant_id": "tabicl_v2",
-      "python_version": "3.11.17",
+      "python_version": "3.11.18",
       "platform": "linux",
       "checks": {
         "binary": {
           "status": "unavailable_external_access",
           "prob_valid": false,
-          "train_time_s": 0.684,
-          "wall_s": 4.297,
+          "train_time_s": 0.0017,
+          "wall_s": 1.878,
           "budget_respected": true,
           "thread_quota": false,
           "roc_auc": null,
@@ -474,14 +479,14 @@
         "multiclass": {
           "status": "unavailable_external_access",
           "prob_valid": false,
-          "train_time_s": 0.0015,
+          "train_time_s": 0.0004,
           "log_loss": null,
           "skill_score": null,
           "error": "ValueError: Checkpoint 'tabicl-classifier-v2-20260212.ckpt' not cached and automatic download is disabled.\nSet allow_auto_download=True to download the checkpoint from Hugging Face Hub (jingang/TabICL)."
         },
         "regression": {
           "status": "unavailable_external_access",
-          "train_time_s": 0.0009,
+          "train_time_s": 0.0004,
           "norm_rmse_skill": null,
           "error": "ValueError: Checkpoint 'tabicl-regressor-v2-20260212.ckpt' not cached and automatic download is disabled.\nSet allow_auto_download=True to download the checkpoint from Hugging Face Hub (jingang/TabICL)."
         },
@@ -502,7 +507,8 @@
         "offline_weights_required=true"
       ],
       "offline_weights_required": true,
-      "qualification_notes": "Track B only; offline check returned structured unavailable_external_access without auto-downloading weights."
+      "excluded_from_predictive_comparisons": true,
+      "qualification_notes": "Track B excluded: offline HuggingFace checkpoint not cached; predictive smoke returned unavailable_external_access."
     }
   ]
 }

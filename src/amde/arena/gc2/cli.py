@@ -94,6 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cstat.add_argument("--db", type=Path, default=None)
     p_cstat.add_argument("--control-plane-url", default=None)
     p_cstat.add_argument("--campaign-id", default=None)
+    p_cstat.add_argument("--include-demo", action="store_true", help="Include DEMO_NON_OFFICIAL runs and telemetry")
 
     p_cwork = sub.add_parser("cluster-worker", help="Run a federated cluster worker against local DB or remote Control Plane URL")
     p_cwork.add_argument("--worker-id", required=True)
@@ -108,6 +109,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_cwork.add_argument("--official-auth", default="NON_OFFICIAL_ONLY")
     p_cwork.add_argument("--vcpu-count", type=int, default=4)
     p_cwork.add_argument("--available-ram-gb", type=float, default=8.0)
+    p_cwork.add_argument("--repo-root", type=Path, default=Path("."))
+    p_cwork.add_argument("--staging-dir", type=Path, default=None)
+    p_cwork.add_argument("--evidence-root", type=Path, default=None)
+    p_cwork.add_argument("--use-container", action="store_true", help="Execute entrants inside Docker/gVisor containers")
+    p_cwork.add_argument("--submit-artifacts-only", action="store_true", help="Submit prediction artifacts without referee scoring")
+    p_cwork.add_argument("--synthetic-demo-only", action="store_true", help="Connectivity ping only (DEMO_NON_OFFICIAL exclusively; forbidden for official)")
+
+    p_ref = sub.add_parser("referee-evaluate", help="Run trusted referee scoring on staged EVALUATING prediction artifacts")
+    p_ref.add_argument("--db", required=True, type=Path)
+    p_ref.add_argument("--task-id", required=True)
+    p_ref.add_argument("--repo-root", type=Path, default=Path("."))
+    p_ref.add_argument("--staging-dir", type=Path, default=None)
+    p_ref.add_argument("--evidence-root", type=Path, default=None)
+    p_ref.add_argument("--referee-id", default="gc2_trusted_referee")
 
     return parser
 
@@ -251,7 +266,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             import httpx
 
             url = f"{args.control_plane_url.rstrip('/')}/api/v2/cluster/status"
-            params = {"campaign_id": args.campaign_id} if args.campaign_id else {}
+            params: dict[str, Any] = {}
+            if args.campaign_id:
+                params["campaign_id"] = args.campaign_id
+            if args.include_demo:
+                params["include_demo"] = "1"
             resp = httpx.get(url, params=params, timeout=15.0)
             resp.raise_for_status()
             print(safe_json_dumps(resp.json()))
@@ -262,12 +281,43 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .cluster import ClusterTaskRegistry
 
         reg = ClusterTaskRegistry(args.db)
-        print(safe_json_dumps(reg.get_cluster_status(campaign_id=args.campaign_id, include_demo=True)))
+        print(safe_json_dumps(reg.get_cluster_status(campaign_id=args.campaign_id, include_demo=bool(args.include_demo))))
+        return 0
+
+    if args.command == "referee-evaluate":
+        from .cluster import ClusterTaskRegistry
+        from .datasets import load_staged_dataset_splits
+
+        reg = ClusterTaskRegistry(args.db)
+        with reg.store._connect() as conn:
+            trow = conn.execute("SELECT dataset_id, seed FROM cluster_tasks WHERE task_id = ?", (args.task_id,)).fetchone()
+        if trow is None:
+            print(safe_json_dumps({"error": f"Unknown task_id {args.task_id!r}"}))
+            return 2
+        repo_root = Path(args.repo_root).resolve()
+        ds_manifest = repo_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
+        ds_data = load_staged_dataset_splits(
+            str(trow["dataset_id"]),
+            staging_dir=args.staging_dir,
+            manifest_path=ds_manifest if ds_manifest.is_file() else None,
+            seed=int(trow["seed"]),
+            verify_hash=True,
+        )
+        evaluated = reg.referee_evaluate_task(
+            task_id=args.task_id,
+            y_test=ds_data["y_test"],
+            y_train=ds_data["y_train"],
+            repo_root=repo_root,
+            evidence_root=args.evidence_root,
+            referee_id=args.referee_id,
+        )
+        print(safe_json_dumps(evaluated))
         return 0
 
     if args.command == "cluster-worker":
         import hashlib
         import os
+        import tempfile
 
         from ..artifacts.hashing import canonical_json_sha256
         from .cluster import (
@@ -277,15 +327,42 @@ def main(argv: Sequence[str] | None = None) -> int:
             ProviderAuthState,
             RuntimeQualificationState,
         )
+        from .datasets import default_staging_dir
+        from .protocol import DataOfficiality
+        from .runner import GC2CampaignRunner, probe_live_gvisor_runtime, referee_score_prediction_artifact
 
-        token = os.environ.get("GC2_CONTROL_TOKEN")
+        officiality = DataOfficiality(str(args.officiality)).value
+        if args.synthetic_demo_only and officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+            print(safe_json_dumps({"error": "SYNTHETIC_CONNECTIVITY_PING / --synthetic-demo-only is strictly forbidden for OFFICIAL_SANDBOXED."}))
+            return 2
+
+        if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+            gvisor_ok, gvisor_detail = probe_live_gvisor_runtime()
+            if not gvisor_ok:
+                print(safe_json_dumps({"error": "OFFICIAL_SANDBOXED failed closed: live gVisor runsc runtime unavailable.", "detail": gvisor_detail}))
+                return 2
+            if args.runtime_qualification != RuntimeQualificationState.QUALIFIED_GVISOR_SANDBOXED.value:
+                print(safe_json_dumps({"error": "OFFICIAL_SANDBOXED requires --runtime-qualification QUALIFIED_GVISOR_SANDBOXED."}))
+                return 2
+            if args.official_auth != OfficialExecutionAuth.OFFICIAL_AUTHORIZED.value:
+                print(safe_json_dumps({"error": "OFFICIAL_SANDBOXED requires --official-auth OFFICIAL_AUTHORIZED."}))
+                return 2
+            effective_qual = RuntimeQualificationState.QUALIFIED_GVISOR_SANDBOXED
+            effective_auth = OfficialExecutionAuth.OFFICIAL_AUTHORIZED
+        else:
+            effective_qual = RuntimeQualificationState(args.runtime_qualification)
+            # Never elevate a DEMO_NON_OFFICIAL worker to OFFICIAL_AUTHORIZED.
+            effective_auth = OfficialExecutionAuth.NON_OFFICIAL_ONLY
+
+        token = os.environ.get("GC2_OFFICIAL_CONTROL_TOKEN") if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value else None
+        token = token or os.environ.get("GC2_CONTROL_TOKEN")
         reg = ClusterTaskRegistry(args.db) if (args.db is not None and not args.control_plane_url) else None
         client = FederatedWorkerClient(
             worker_id=args.worker_id,
             provider=args.provider,
             auth_state=ProviderAuthState.AUTHENTICATED,
-            runtime_qualification=RuntimeQualificationState(args.runtime_qualification),
-            official_auth=OfficialExecutionAuth(args.official_auth),
+            runtime_qualification=effective_qual,
+            official_auth=effective_auth,
             vcpu_count=int(args.vcpu_count),
             available_ram_gb=float(args.available_ram_gb),
             registry=reg,
@@ -293,39 +370,90 @@ def main(argv: Sequence[str] | None = None) -> int:
             control_token=token,
         )
 
-        def _exec_task(task: dict[str, Any]) -> dict[str, Any]:
-            if str(task.get("officiality")) == "OFFICIAL_SANDBOXED" and args.runtime_qualification != "QUALIFIED_GVISOR_SANDBOXED":
-                raise RuntimeError("Refusing official task without QUALIFIED_GVISOR_SANDBOXED qualification.")
-            # Non-official deterministic benchmark telemetry execution for worker connectivity/pilot verification
-            h = hashlib.sha256(f"{task['task_id']}:{args.worker_id}:{args.provider}".encode()).hexdigest()
-            score = round(0.72 + (int(h[:4], 16) % 200) / 1000.0, 4)
-            evidence = {
-                "task_id": task["task_id"],
-                "worker_id": args.worker_id,
-                "provider": args.provider,
-                "officiality": task.get("officiality"),
-                "score": score,
-            }
-            bundle_sha = canonical_json_sha256(evidence)
-            return {
-                "state": "COMPLETED",
-                "score": score,
-                "skill_score": round((score - 0.5) / 0.5, 4),
-                "baseline_score": 0.5,
-                "train_time_s": 1.25,
-                "peak_rss_mb": 128.0,
-                "cpu_pct": 50.0,
-                "bundle_sha256": bundle_sha,
-                "evidence_payload": {**evidence, "expected_sha256": bundle_sha},
-            }
+        repo_root = Path(args.repo_root).resolve()
+        use_remote_artifact_only = bool(args.submit_artifacts_only or (args.control_plane_url and officiality == DataOfficiality.OFFICIAL_SANDBOXED.value))
 
-        results = client.run_until_empty(
-            executor=_exec_task,
-            campaign_id=args.campaign_id,
-            officiality=args.officiality,
-            shard_id=args.shard_id,
-            max_tasks=int(args.max_tasks),
-        )
+        if args.synthetic_demo_only:
+            def _exec_task(task: dict[str, Any]) -> dict[str, Any]:
+                if str(task.get("officiality")) == DataOfficiality.OFFICIAL_SANDBOXED.value:
+                    raise RuntimeError("SYNTHETIC_CONNECTIVITY_PING refused on OFFICIAL_SANDBOXED task.")
+                h = hashlib.sha256(f"{task['task_id']}:{args.worker_id}:{args.provider}".encode()).hexdigest()
+                score = round(0.72 + (int(h[:4], 16) % 200) / 1000.0, 4)
+                evidence = {
+                    "task_id": task["task_id"],
+                    "worker_id": args.worker_id,
+                    "provider": args.provider,
+                    "officiality": task.get("officiality"),
+                    "execution_kind": "SYNTHETIC_CONNECTIVITY_PING",
+                    "synthetic_demo_only": True,
+                    "referee_evaluated": False,
+                    "score": score,
+                }
+                bundle_sha = canonical_json_sha256(evidence)
+                return {
+                    "state": "COMPLETED",
+                    "score": score,
+                    "skill_score": round((score - 0.5) / 0.5, 4),
+                    "baseline_score": 0.5,
+                    "train_time_s": 0.0,
+                    "peak_rss_mb": 0.0,
+                    "cpu_pct": 0.0,
+                    "bundle_sha256": bundle_sha,
+                    "evidence_payload": {**evidence, "expected_sha256": bundle_sha},
+                }
+
+            results = client.run_until_empty(
+                executor=_exec_task,
+                campaign_id=args.campaign_id,
+                officiality=officiality,
+                shard_id=args.shard_id,
+                max_tasks=int(args.max_tasks),
+            )
+        else:
+            tmp_ctx = tempfile.TemporaryDirectory(prefix="gc2_worker_") if reg is None else None
+            try:
+                worker_store = reg.store if reg is not None else ObservatoryStore(Path(tmp_ctx.name) / "worker.sqlite")
+                runner = GC2CampaignRunner(
+                    repo_root=repo_root,
+                    store=worker_store,
+                    evidence_root=args.evidence_root,
+                    campaign_id=args.campaign_id or "gc2_worker_campaign",
+                    officiality=officiality,
+                    staging_dir=args.staging_dir or default_staging_dir(),
+                )
+
+                def _exec_real_task(task: dict[str, Any]) -> dict[str, Any]:
+                    task_officiality = str(task.get("officiality") or officiality)
+                    if task_officiality == DataOfficiality.OFFICIAL_SANDBOXED.value and officiality != DataOfficiality.OFFICIAL_SANDBOXED.value:
+                        raise RuntimeError("Non-official worker cannot execute OFFICIAL_SANDBOXED task.")
+                    executed = runner.execute_worker_task(
+                        task,
+                        worker_id=args.worker_id,
+                        use_container=bool(args.use_container or task_officiality == DataOfficiality.OFFICIAL_SANDBOXED.value),
+                        require_gvisor=(task_officiality == DataOfficiality.OFFICIAL_SANDBOXED.value),
+                    )
+                    artifact = executed["artifact"]
+                    if use_remote_artifact_only:
+                        return {"artifact_only": True, "artifact": artifact}
+                    return referee_score_prediction_artifact(
+                        artifact,
+                        y_test=executed["y_test"],
+                        y_train=executed["y_train"],
+                        repo_root=repo_root,
+                        evidence_root=runner.evidence_root,
+                    )
+
+                results = client.run_until_empty(
+                    executor=_exec_real_task,
+                    campaign_id=args.campaign_id,
+                    officiality=officiality,
+                    shard_id=args.shard_id,
+                    max_tasks=int(args.max_tasks),
+                )
+            finally:
+                if tmp_ctx is not None:
+                    tmp_ctx.cleanup()
+
         print(safe_json_dumps({"worker_id": args.worker_id, "provider": args.provider, "completed": len(results), "results": results}))
         return 0
 

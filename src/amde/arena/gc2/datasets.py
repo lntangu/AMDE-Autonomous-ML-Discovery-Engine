@@ -617,6 +617,27 @@ GC2_CURATED_CATALOG: list[dict[str, Any]] = [
     _d("stage_b_confirmatory", "oml_health_insurance_shift", 361269, 44993, "health_insurance", "regression", "distribution_shift", "GPL (>= 2)", "norm_rmse_skill", "health_insurance", shift_col="experience"),
 ]
 
+FROZEN_STAGE_A_DATASET_IDS: tuple[str, ...] = tuple(
+    str(d["dataset_id"]) for d in GC2_CURATED_CATALOG if d["stage"] == "stage_a_screening"
+)
+FROZEN_STAGE_B_DATASET_IDS: tuple[str, ...] = tuple(
+    str(d["dataset_id"]) for d in GC2_CURATED_CATALOG if d["stage"] == "stage_b_confirmatory"
+)
+
+
+def get_frozen_stage_dataset_ids(stage: str, *, manifest_path: Path | None = None) -> tuple[str, ...]:
+    """Return frozen dataset_ids for a GC2 stage from manifest or curated catalog."""
+    if manifest_path is not None and Path(manifest_path).is_file():
+        doc = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        ids = tuple(str(d["dataset_id"]) for d in doc.get("datasets", []) if d.get("stage") == stage and d.get("dataset_id"))
+        if ids:
+            return ids
+    if stage == "stage_a_screening":
+        return FROZEN_STAGE_A_DATASET_IDS
+    if stage == "stage_b_confirmatory":
+        return FROZEN_STAGE_B_DATASET_IDS
+    return ()
+
 
 def stage_gc2_datasets(
     catalog: Sequence[Mapping[str, Any]] = GC2_CURATED_CATALOG,

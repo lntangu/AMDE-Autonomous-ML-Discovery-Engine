@@ -196,6 +196,17 @@ class ClusterTaskRegistry:
                     payload_json TEXT NOT NULL,
                     created_utc TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS cluster_prediction_artifacts (
+                    task_id TEXT PRIMARY KEY,
+                    campaign_id TEXT NOT NULL,
+                    officiality TEXT NOT NULL,
+                    attempt_number INTEGER NOT NULL,
+                    worker_id TEXT NOT NULL,
+                    lease_id TEXT NOT NULL,
+                    prediction_artifact_sha256 TEXT NOT NULL,
+                    artifact_json TEXT NOT NULL,
+                    created_utc TEXT NOT NULL
+                );
                 """
             )
 
@@ -600,11 +611,57 @@ class ClusterTaskRegistry:
                 "SELECT * FROM cluster_tasks WHERE state IN ('LEASED', 'RUNNING') AND lease_expires_utc IS NOT NULL AND lease_expires_utc < ?",
                 (now,),
             ).fetchall()
+            reserved_by_camp: dict[str, int] = {}
             for row in rows:
                 cid = str(row["campaign_id"])
                 attempt_no = int(row["attempt_number"])
+                lease_id = str(row["lease_id"] or "")
                 run_id = f"{cid}_{row['stage']}_{row['entrant_id']}_{row['dataset_id']}_s{int(row['seed'])}_a{attempt_no}"
                 fc = FailureClass.HARDWARE_INTERRUPT.value
+
+                total_used, cont_used, max_b, cont_res = self._campaign_budget_counts(conn, cid)
+                if cid not in reserved_by_camp:
+                    task_cont = int(
+                        conn.execute(
+                            "SELECT COUNT(*) AS c FROM cluster_tasks WHERE campaign_id = ? AND (attempt_number > 1 OR is_contingency_retry = 1)",
+                            (cid,),
+                        ).fetchone()["c"]
+                    )
+                    reserved_by_camp[cid] = max(cont_used, task_cont)
+                eff_cont_used = reserved_by_camp[cid]
+                can_retry = (
+                    allow_contingency_retry
+                    and attempt_no == 1
+                    and (total_used + 1 <= max_b)
+                    and (eff_cont_used + 1 <= cont_res)
+                )
+                if can_retry:
+                    upd = conn.execute(
+                        """
+                        UPDATE cluster_tasks
+                        SET state = 'QUEUED', attempt_number = ?, is_contingency_retry = 1, retry_reason = ?,
+                            worker_id = NULL, lease_id = NULL, lease_expires_utc = NULL, updated_utc = ?
+                        WHERE task_id = ? AND state IN ('LEASED', 'RUNNING') AND COALESCE(lease_id, '') = ?
+                        """,
+                        (attempt_no + 1, fc, now, row["task_id"], lease_id),
+                    )
+                    if int(upd.rowcount or 0) != 1:
+                        continue
+                    reserved_by_camp[cid] = eff_cont_used + 1
+                    action = "REQUEUED_CONTINGENCY"
+                else:
+                    upd = conn.execute(
+                        """
+                        UPDATE cluster_tasks
+                        SET state = 'FAILED', worker_id = NULL, lease_id = NULL, lease_expires_utc = NULL, updated_utc = ?
+                        WHERE task_id = ? AND state IN ('LEASED', 'RUNNING') AND COALESCE(lease_id, '') = ?
+                        """,
+                        (now, row["task_id"], lease_id),
+                    )
+                    if int(upd.rowcount or 0) != 1:
+                        continue
+                    action = "TERMINAL_FAILED"
+
                 existing_run = conn.execute("SELECT payload_json FROM runs WHERE run_id = ?", (run_id,)).fetchone()
                 if existing_run is not None:
                     rec = safe_json_loads(existing_run["payload_json"])
@@ -651,37 +708,187 @@ class ClusterTaskRegistry:
                                 "error_summary": f"Worker lease expired at {row['lease_expires_utc']}.",
                             },
                         )
-
-                total_used, cont_used, max_b, cont_res = self._campaign_budget_counts(conn, cid)
-                can_retry = (
-                    allow_contingency_retry
-                    and attempt_no == 1
-                    and (total_used + 1 <= max_b)
-                    and (cont_used + 1 <= cont_res)
-                )
-                if can_retry:
-                    conn.execute(
-                        """
-                        UPDATE cluster_tasks
-                        SET state = 'QUEUED', attempt_number = ?, is_contingency_retry = 1, retry_reason = ?,
-                            worker_id = NULL, lease_id = NULL, lease_expires_utc = NULL, updated_utc = ?
-                        WHERE task_id = ?
-                        """,
-                        (attempt_no + 1, fc, now, row["task_id"]),
-                    )
-                    action = "REQUEUED_CONTINGENCY"
-                else:
-                    conn.execute(
-                        """
-                        UPDATE cluster_tasks
-                        SET state = 'FAILED', worker_id = NULL, lease_id = NULL, lease_expires_utc = NULL, updated_utc = ?
-                        WHERE task_id = ?
-                        """,
-                        (now, row["task_id"]),
-                    )
-                    action = "TERMINAL_FAILED"
                 reaped.append({"task_id": row["task_id"], "run_id": run_id, "action": action})
         return {"reaped_count": len(reaped), "reaped": reaped}
+
+    def submit_worker_prediction_artifact(
+        self,
+        *,
+        task_id: str,
+        worker_id: str,
+        lease_id: str,
+        attempt_number: int,
+        artifact: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Stage a worker-produced prediction artifact for trusted referee scoring (never accepts worker scores)."""
+        art = scrub_secrets(dict(artifact))
+        exec_kind = str(art.get("execution_kind") or "")
+        art_sha = str(art.get("prediction_artifact_sha256") or "")
+        if len(art_sha) != 64:
+            raise ValueError("prediction_artifact_sha256 must be a valid 64-char SHA-256 hex digest.")
+        expected_sha = canonical_json_sha256(
+            {k: v for k, v in art.items() if k not in ("prediction_artifact_sha256", "y_test", "y_train")}
+        )
+        if art_sha != expected_sha:
+            raise ValueError(f"Prediction artifact SHA-256 mismatch: expected={expected_sha}, got={art_sha}")
+
+        now_dt = _utc_now_dt()
+        now = _utc_iso(now_dt)
+        with self.store._connect(immediate=True) as conn:
+            row = conn.execute("SELECT * FROM cluster_tasks WHERE task_id = ?", (task_id,)).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown task_id {task_id!r}")
+            if str(row["state"]) not in ("LEASED", "RUNNING"):
+                raise DuplicateSubmissionError(f"Task {task_id!r} in state {row['state']!r} cannot accept prediction artifact.")
+            if str(row["worker_id"] or "") != worker_id or str(row["lease_id"] or "") != lease_id:
+                raise DuplicateSubmissionError(f"Stale or mismatched lease for task {task_id!r}.")
+            if int(row["attempt_number"]) != int(attempt_number):
+                raise DuplicateSubmissionError(f"Attempt mismatch for task {task_id!r}.")
+            if row["lease_expires_utc"] and _parse_iso(str(row["lease_expires_utc"])) < now_dt:
+                raise DuplicateSubmissionError(f"Expired lease for task {task_id!r} at {row['lease_expires_utc']}.")
+            if str(row["officiality"]) == DataOfficiality.OFFICIAL_SANDBOXED.value:
+                if exec_kind == "SYNTHETIC_CONNECTIVITY_PING" or art.get("synthetic_demo_only"):
+                    raise WorkerAuthorizationError("Refusing synthetic telemetry on OFFICIAL_SANDBOXED task.")
+                if exec_kind != "REAL_GVISOR_CONTAINER" or str(art.get("docker_runtime") or "") != "runsc":
+                    raise WorkerAuthorizationError("OFFICIAL_SANDBOXED prediction artifact requires REAL_GVISOR_CONTAINER + runsc.")
+
+            upd = conn.execute(
+                """
+                UPDATE cluster_tasks
+                SET state = 'EVALUATING', updated_utc = ?
+                WHERE task_id = ? AND state IN ('LEASED', 'RUNNING') AND lease_id = ? AND attempt_number = ?
+                """,
+                (now, task_id, lease_id, int(attempt_number)),
+            )
+            if int(upd.rowcount or 0) != 1:
+                raise DuplicateSubmissionError(f"Concurrent state transition blocked artifact submission for {task_id!r}.")
+
+            cid = str(row["campaign_id"])
+            run_id = f"{cid}_{row['stage']}_{row['entrant_id']}_{row['dataset_id']}_s{int(row['seed'])}_a{int(attempt_number)}"
+            conn.execute(
+                """
+                INSERT INTO cluster_prediction_artifacts (
+                    task_id, campaign_id, officiality, attempt_number, worker_id, lease_id,
+                    prediction_artifact_sha256, artifact_json, created_utc
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(task_id) DO UPDATE SET
+                    attempt_number=excluded.attempt_number,
+                    worker_id=excluded.worker_id,
+                    lease_id=excluded.lease_id,
+                    prediction_artifact_sha256=excluded.prediction_artifact_sha256,
+                    artifact_json=excluded.artifact_json,
+                    created_utc=excluded.created_utc
+                """,
+                (task_id, cid, row["officiality"], int(attempt_number), worker_id, lease_id, art_sha, safe_json_dumps(art, indent=None), now),
+            )
+            base_run = {
+                "run_id": run_id,
+                "campaign_id": cid,
+                "officiality": row["officiality"],
+                "stage": row["stage"],
+                "entrant_id": row["entrant_id"],
+                "dataset_id": row["dataset_id"],
+                "task_type": row["task_type"],
+                "primary_metric_name": row["primary_metric"],
+                "split_kind": row["split_kind"],
+                "seed": int(row["seed"]),
+                "attempt_number": int(attempt_number),
+                "is_contingency_retry": bool(row["is_contingency_retry"]),
+                "worker_id": worker_id,
+                "budget_s": float(row["budget_s"]),
+                "updated_utc": now,
+            }
+            cur_row = conn.execute("SELECT state FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+            cur_st = str(cur_row["state"]) if cur_row else RunLifecycleState.QUEUED.value
+            chain = [
+                RunLifecycleState.QUEUED.value,
+                RunLifecycleState.INITIALIZING.value,
+                RunLifecycleState.RUNNING.value,
+                RunLifecycleState.EVALUATING.value,
+            ]
+            if cur_st in chain:
+                for inter_st in chain[chain.index(cur_st) + 1 :]:
+                    self.store._upsert_run_with_conn(conn, {**base_run, "state": inter_st, "execution_stage_label": inter_st})
+            self.store._append_event_with_conn(
+                conn,
+                {
+                    "event_id": f"{run_id}_EVALUATING_{attempt_number}",
+                    "timestamp_utc": now,
+                    "campaign_id": cid,
+                    "run_id": run_id,
+                    "attempt_number": int(attempt_number),
+                    "officiality": row["officiality"],
+                    "stage": row["stage"],
+                    "entrant_id": row["entrant_id"],
+                    "dataset_id": row["dataset_id"],
+                    "task_type": row["task_type"],
+                    "seed": int(row["seed"]),
+                    "worker_id": worker_id,
+                    "event_type": "EVALUATION_STARTED",
+                    "state": RunLifecycleState.EVALUATING.value,
+                    "execution_stage_label": f"EVALUATING ({art_sha[:12]})",
+                    "progress_measurable": False,
+                    "progress_pct": None,
+                    "telemetry": {
+                        "cpu_pct": 0.0,
+                        "ram_mb": float(art.get("peak_rss_mb") or 0.0),
+                        "gpu_pct": 0.0,
+                        "vram_mb": 0.0,
+                        "elapsed_s": float(art.get("host_wall_time_s") or 0.0),
+                        "budget_s": float(row["budget_s"]),
+                    },
+                },
+            )
+            return {"task_id": task_id, "state": "EVALUATING", "prediction_artifact_sha256": art_sha}
+
+    def referee_evaluate_task(
+        self,
+        *,
+        task_id: str,
+        y_test: Any,
+        y_train: Any,
+        repo_root: Path,
+        evidence_root: Path | None = None,
+        referee_id: str = "gc2_trusted_referee",
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        """Trusted referee reads staged prediction artifact, scores against protected y_test, and finalizes task."""
+        from .runner import referee_score_prediction_artifact
+
+        with self.store._connect() as conn:
+            trow = conn.execute("SELECT * FROM cluster_tasks WHERE task_id = ?", (task_id,)).fetchone()
+            arow = conn.execute("SELECT * FROM cluster_prediction_artifacts WHERE task_id = ?", (task_id,)).fetchone()
+        if trow is None or arow is None:
+            raise KeyError(f"Missing task or prediction artifact for {task_id!r}")
+        art = safe_json_loads(arow["artifact_json"])
+        scored = referee_score_prediction_artifact(
+            art,
+            y_test=y_test,
+            y_train=y_train,
+            repo_root=repo_root,
+            evidence_root=evidence_root,
+            referee_id=referee_id,
+        )
+        idem = idempotency_key or f"ref_{task_id}_a{int(trow['attempt_number'])}_{arow['prediction_artifact_sha256'][:12]}"
+        return self.submit_task_result(
+            task_id=task_id,
+            worker_id=str(arow["worker_id"]),
+            lease_id=str(arow["lease_id"]),
+            attempt_number=int(trow["attempt_number"]),
+            idempotency_key=idem,
+            state=scored["state"],
+            bundle_sha256=scored["bundle_sha256"],
+            score=scored.get("score"),
+            skill_score=scored.get("skill_score"),
+            baseline_score=scored.get("baseline_score"),
+            train_time_s=float(scored.get("train_time_s", 0.0)),
+            peak_rss_mb=float(scored.get("peak_rss_mb", 0.0)),
+            cpu_pct=float(scored.get("cpu_pct", 0.0)),
+            error_class=scored.get("error_class"),
+            error_summary=scored.get("error_summary"),
+            evidence_payload=scored.get("evidence_payload"),
+            referee_evaluated=True,
+        )
 
     def submit_task_result(
         self,
@@ -702,10 +909,13 @@ class ClusterTaskRegistry:
         error_class: str | None = None,
         error_summary: str | None = None,
         evidence_payload: Mapping[str, Any] | None = None,
+        referee_evaluated: bool = False,
     ) -> dict[str, Any]:
         target_state = RunLifecycleState(state)
         if target_state not in (RunLifecycleState.COMPLETED, RunLifecycleState.FAILED, RunLifecycleState.CANCELLED):
             raise ValueError(f"Result submission must use terminal state, got {target_state.value}")
+        if not str(idempotency_key or "").strip():
+            raise ValueError("idempotency_key must be non-empty.")
 
         clean_payload = scrub_secrets(dict(evidence_payload or {}))
         computed_payload_hash = canonical_json_sha256(
@@ -720,12 +930,20 @@ class ClusterTaskRegistry:
         )
         if len(str(bundle_sha256 or "")) != 64:
             raise ValueError("bundle_sha256 must be a valid 64-char SHA-256 hex digest.")
-        if clean_payload and "expected_sha256" in clean_payload:
-            exp_h = str(clean_payload["expected_sha256"])
-            if exp_h != bundle_sha256:
-                raise ValueError(f"Artifact checksum mismatch: expected={exp_h}, got={bundle_sha256}")
+        if clean_payload:
+            if "expected_sha256" in clean_payload:
+                exp_h = str(clean_payload["expected_sha256"])
+                if exp_h != bundle_sha256:
+                    raise ValueError(f"Artifact checksum mismatch: expected={exp_h}, got={bundle_sha256}")
+            content_for_hash = {k: v for k, v in clean_payload.items() if k != "expected_sha256"}
+            computed_content_sha = canonical_json_sha256(content_for_hash)
+            if computed_content_sha != bundle_sha256:
+                raise ValueError(
+                    f"Evidence payload content SHA-256 mismatch: computed={computed_content_sha}, got={bundle_sha256}"
+                )
 
-        now = _utc_iso()
+        now_dt = _utc_now_dt()
+        now = _utc_iso(now_dt)
         with self.store._connect(immediate=True) as conn:
             idem = conn.execute(
                 "SELECT payload_sha256, response_json FROM cluster_idempotency WHERE idempotency_key = ?",
@@ -746,25 +964,56 @@ class ClusterTaskRegistry:
                 raise KeyError(f"Unknown task_id {task_id!r}")
             if str(row["state"]) in ("COMPLETED", "FAILED", "CANCELLED"):
                 raise DuplicateSubmissionError(f"Task {task_id!r} already in terminal state {row['state']}.")
+            if str(row["state"]) not in ("LEASED", "RUNNING", "EVALUATING"):
+                raise DuplicateSubmissionError(f"Task {task_id!r} in non-active state {row['state']!r}.")
             if str(row["worker_id"] or "") != worker_id or str(row["lease_id"] or "") != lease_id:
                 raise DuplicateSubmissionError(f"Stale or mismatched lease for task {task_id!r} by worker {worker_id!r}.")
             if int(row["attempt_number"]) != int(attempt_number):
                 raise DuplicateSubmissionError(
                     f"Attempt mismatch for task {task_id!r}: expected={row['attempt_number']}, got={attempt_number}."
                 )
+            if row["lease_expires_utc"] and _parse_iso(str(row["lease_expires_utc"])) < now_dt:
+                raise DuplicateSubmissionError(
+                    f"Lease for task {task_id!r} expired at {row['lease_expires_utc']}; stale submission rejected."
+                )
+
+            exec_kind = str(clean_payload.get("execution_kind") or "")
+            is_referee = bool(referee_evaluated or clean_payload.get("referee_evaluated") is True)
+            if str(row["officiality"]) == DataOfficiality.OFFICIAL_SANDBOXED.value:
+                if exec_kind == "SYNTHETIC_CONNECTIVITY_PING" or clean_payload.get("synthetic_demo_only"):
+                    raise WorkerAuthorizationError("SYNTHETIC_CONNECTIVITY_PING is strictly forbidden in OFFICIAL_SANDBOXED.")
+                if target_state == RunLifecycleState.COMPLETED:
+                    if not is_referee:
+                        raise WorkerAuthorizationError(
+                            "OFFICIAL_SANDBOXED completion requires trusted referee evaluation (referee_evaluated=True)."
+                        )
+                    if exec_kind != "REAL_GVISOR_CONTAINER" or clean_payload.get("docker_runtime") != "runsc":
+                        raise WorkerAuthorizationError(
+                            "OFFICIAL_SANDBOXED completion requires REAL_GVISOR_CONTAINER under docker_runtime='runsc'."
+                        )
+                    if clean_payload.get("y_test_absent_verified") is not True:
+                        raise WorkerAuthorizationError(
+                            "OFFICIAL_SANDBOXED completion requires y_test_absent_verified=True."
+                        )
+                    if not str(clean_payload.get("image_digest") or "").startswith("sha256:"):
+                        raise WorkerAuthorizationError("OFFICIAL_SANDBOXED completion requires verified sha256 image_digest.")
+                    if len(str(clean_payload.get("prediction_artifact_sha256") or "")) != 64:
+                        raise WorkerAuthorizationError("OFFICIAL_SANDBOXED completion requires 64-char prediction_artifact_sha256.")
 
             cid = str(row["campaign_id"])
             run_id = f"{cid}_{row['stage']}_{row['entrant_id']}_{row['dataset_id']}_s{int(row['seed'])}_a{int(attempt_number)}"
             bundle_id = f"evb_{run_id}"
 
-            conn.execute(
+            upd = conn.execute(
                 """
                 UPDATE cluster_tasks
                 SET state = ?, bundle_sha256 = ?, updated_utc = ?
-                WHERE task_id = ?
+                WHERE task_id = ? AND state IN ('LEASED', 'RUNNING', 'EVALUATING') AND lease_id = ? AND attempt_number = ?
                 """,
-                (target_state.value, bundle_sha256, now, task_id),
+                (target_state.value, bundle_sha256, now, task_id, lease_id, int(attempt_number)),
             )
+            if int(upd.rowcount or 0) != 1:
+                raise DuplicateSubmissionError(f"Atomic CAS failed for task {task_id!r}; concurrent state change.")
             base_run = {
                 "run_id": run_id,
                 "campaign_id": cid,
@@ -811,7 +1060,17 @@ class ClusterTaskRegistry:
                 "cpu_pct": float(cpu_pct),
                 "error_class": error_class,
                 "error_summary": scrub_secrets(error_summary) if error_summary else None,
-                "leakage_audit_passed": True,
+                "leakage_audit_passed": (
+                    bool(clean_payload.get("y_test_absent_verified"))
+                    if str(row["officiality"]) == DataOfficiality.OFFICIAL_SANDBOXED.value
+                    else bool(clean_payload.get("y_test_absent_verified", True))
+                ),
+                "execution_kind": exec_kind or None,
+                "referee_evaluated": is_referee,
+                "prediction_artifact_sha256": clean_payload.get("prediction_artifact_sha256"),
+                "image_digest": clean_payload.get("image_digest"),
+                "docker_runtime": clean_payload.get("docker_runtime"),
+                "synthetic_demo_only": bool(clean_payload.get("synthetic_demo_only", False)),
             }
             self.store._upsert_run_with_conn(conn, run_rec)
 
@@ -912,10 +1171,14 @@ class ClusterTaskRegistry:
         if not include_demo:
             clauses.append("officiality = 'OFFICIAL_SANDBOXED'")
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        worker_where = "" if include_demo else "WHERE official_auth = 'OFFICIAL_AUTHORIZED'"
         with self.store._connect() as conn:
-            workers = conn.execute("SELECT * FROM cluster_workers ORDER BY last_heartbeat_utc DESC").fetchall()
+            workers = conn.execute(f"SELECT * FROM cluster_workers {worker_where} ORDER BY last_heartbeat_utc DESC").fetchall()
             task_rows = conn.execute(f"SELECT state, shard_id, updated_utc, created_utc FROM cluster_tasks {where}", params).fetchall()
-            blob_stats = conn.execute("SELECT COUNT(*) AS c, COALESCE(SUM(size_bytes), 0) AS bytes FROM cluster_evidence_blobs").fetchone()
+            blob_stats = conn.execute(
+                f"SELECT COUNT(*) AS c, COALESCE(SUM(size_bytes), 0) AS bytes FROM cluster_evidence_blobs {where}",
+                params,
+            ).fetchone()
 
         by_state: dict[str, int] = {s.value: 0 for s in ClusterTaskState}
         by_shard: dict[str, int] = {}
@@ -1060,6 +1323,26 @@ class FederatedWorkerClient:
             {"worker_id": self.worker_id, "active_task_ids": list(active_task_ids), "lease_extend_s": lease_extend_s},
         )
 
+    def submit_prediction_artifact(self, *, task_id: str, attempt_number: int, artifact: Mapping[str, Any]) -> dict[str, Any]:
+        if self.registry is not None:
+            return self.registry.submit_worker_prediction_artifact(
+                task_id=task_id,
+                worker_id=self.worker_id,
+                lease_id=str(artifact["lease_id"]),
+                attempt_number=int(attempt_number),
+                artifact=artifact,
+            )
+        return self._http_post(
+            "/api/v2/control/tasks/artifact",
+            {
+                "task_id": task_id,
+                "worker_id": self.worker_id,
+                "lease_id": str(artifact["lease_id"]),
+                "attempt_number": int(attempt_number),
+                "artifact": dict(artifact),
+            },
+        )
+
     def submit_result(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         if self.registry is not None:
             return self.registry.submit_task_result(**payload)
@@ -1095,7 +1378,15 @@ class FederatedWorkerClient:
             try:
                 try:
                     out = executor(task)
-                    res_payload = {
+                    if out.get("artifact_only") and isinstance(out.get("artifact"), Mapping):
+                        sub = self.submit_prediction_artifact(
+                            task_id=str(task["task_id"]),
+                            attempt_number=int(task["attempt_number"]),
+                            artifact=out["artifact"],
+                        )
+                        results.append(sub)
+                        continue
+                    res_payload: dict[str, Any] = {
                         "task_id": task["task_id"],
                         "worker_id": self.worker_id,
                         "lease_id": task["lease_id"],
@@ -1113,7 +1404,9 @@ class FederatedWorkerClient:
                         "error_summary": out.get("error_summary"),
                         "evidence_payload": out.get("evidence_payload") or {},
                     }
-                except (RuntimeError, ValueError, OSError, LookupError, ArithmeticError, TypeError) as exc:
+                    if self.registry is not None and out.get("referee_evaluated") is not None:
+                        res_payload["referee_evaluated"] = bool(out.get("referee_evaluated"))
+                except (RuntimeError, ValueError, OSError, LookupError, ArithmeticError, TypeError, PermissionError) as exc:
                     err_msg = scrub_secrets(f"{type(exc).__name__}: {exc}")
                     fail_ev = {
                         "task_id": task["task_id"],

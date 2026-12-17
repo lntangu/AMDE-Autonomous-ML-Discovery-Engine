@@ -550,7 +550,7 @@
       "display_name": "TabICL",
       "project_name": "soda-inria/tabicl",
       "track": "track_b_tabular_foundation_models",
-      "eligibility_status": "TRACK_SEPARATED",
+      "eligibility_status": "INELIGIBLE",
       "repository_url": "https://github.com/soda-inria/tabicl",
       "pinned_version": "2.2.1",
       "commit_sha": "release-2.2.1",
@@ -563,7 +563,7 @@
       ],
       "requires_jvm": false,
       "gpu_required": true,
-      "offline_feasible": true,
+      "offline_feasible": false,
       "supported_tasks": [
         "binary",
         "multiclass",
@@ -577,7 +577,7 @@
         "vram_mb": 4096
       },
       "maintenance_status": "active",
-      "eligibility_rationale": "In-context learning tabular foundation model; evaluated strictly in Track B.",
+      "eligibility_rationale": "Excluded from GC2 predictive comparisons: offline HuggingFace checkpoint not staged inside container image; predictive qualification failed with unavailable_external_access.",
       "primary_sources": [
         {
           "source": "https://github.com/soda-inria/tabicl",
@@ -594,7 +594,7 @@
         "HF_HUB_OFFLINE=1",
         "offline_weights_required=true"
       ],
-      "adapter_status": "TRACK_SEPARATED"
+      "adapter_status": "IMPLEMENTED_UNQUALIFIED"
     },
     {
       "entrant_id": "lightgbm_model",

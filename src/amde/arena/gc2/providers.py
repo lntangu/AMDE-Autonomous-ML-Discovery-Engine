@@ -202,14 +202,14 @@ class GitHubActionsWorkerAdapter:
         *,
         ref: str = "research/amde-global-championship-ii",
         campaign_id: str,
-        mode: str = DataOfficiality.DEMO_NON_OFFICIAL.value,
+        officiality: str = DataOfficiality.DEMO_NON_OFFICIAL.value,
         control_plane_url: str,
-        worker_shards: int = 2,
-        max_tasks_per_shard: int = 2,
-        entrant_filter: str = "",
+        shard_id: int = 0,
+        max_tasks: int = 4,
     ) -> dict[str, Any]:
         if not self.gh_bin:
             raise RuntimeError("gh CLI binary not found for GitHubActionsWorkerAdapter.")
+        off_val = DataOfficiality(officiality).value
         cmd = [
             self.gh_bin,
             "workflow",
@@ -222,20 +222,18 @@ class GitHubActionsWorkerAdapter:
             "-f",
             f"campaign_id={campaign_id}",
             "-f",
-            f"mode={mode}",
-            "-f",
             f"control_plane_url={control_plane_url}",
             "-f",
-            f"worker_shards={int(worker_shards)}",
+            f"officiality={off_val}",
             "-f",
-            f"max_tasks_per_shard={int(max_tasks_per_shard)}",
+            f"shard_id={int(shard_id)}",
+            "-f",
+            f"max_tasks={int(max_tasks)}",
         ]
-        if entrant_filter:
-            cmd.extend(["-f", f"entrant_filter={entrant_filter}"])
         proc = subprocess.run(cmd, check=False, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         if proc.returncode != 0:
             raise RuntimeError(f"gh workflow run failed: {(proc.stderr or proc.stdout).strip()}")
-        return {"dispatched": True, "workflow": self.workflow, "ref": ref, "stdout": proc.stdout.strip()}
+        return {"dispatched": True, "workflow": self.workflow, "ref": ref, "officiality": off_val, "stdout": proc.stdout.strip()}
 
 
 class KaggleBatchWorkerAdapter:

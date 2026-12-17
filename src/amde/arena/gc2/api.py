@@ -89,6 +89,7 @@ def create_observatory_app(
     max_sse_connections: int = 32,
     cors_origins: Sequence[str] = (),
     control_token: str | None = None,
+    official_control_token: str | None = None,
 ) -> FastAPI:
     """Create a strictly read-only FastAPI app exposing Observatory JSON + SSE endpoints."""
     from .cluster import (
@@ -116,8 +117,7 @@ def create_observatory_app(
     @app.middleware("http")
     async def enforce_readonly_and_csp(request: Request, call_next: Any) -> Any:
         is_control_post = (
-            control_token is not None
-            and len(control_token) > 0
+            ((control_token is not None and len(control_token) > 0) or (official_control_token is not None and len(official_control_token) > 0))
             and request.method == "POST"
             and request.url.path.startswith("/api/v2/control/")
         )
@@ -128,12 +128,14 @@ def create_observatory_app(
             return resp
         if is_control_post:
             auth_hdr = request.headers.get("authorization") or ""
-            expected_hdr = f"Bearer {control_token}"
-            if not auth_hdr.startswith("Bearer ") or not hmac.compare_digest(auth_hdr, expected_hdr):
+            is_demo_auth = bool(control_token) and auth_hdr.startswith("Bearer ") and hmac.compare_digest(auth_hdr, f"Bearer {control_token}")
+            is_off_auth = bool(official_control_token) and auth_hdr.startswith("Bearer ") and hmac.compare_digest(auth_hdr, f"Bearer {official_control_token}")
+            if not (is_demo_auth or is_off_auth):
                 resp = _strict_json_response({"error": "Unauthorized control plane request."}, status_code=401)
                 for hk, hv in _SECURITY_HEADERS.items():
                     resp.headers[hk] = hv
                 return resp
+            request.state.is_official_control_auth = is_off_auth or (official_control_token is None and is_demo_auth)
         if rate_limit_per_min > 0 and request.url.path.startswith("/api/"):
             client_ip = (request.client.host if request.client else None) or "unknown"
             now = time.monotonic()
@@ -508,10 +510,12 @@ def create_observatory_app(
             cache_seconds=5,
         )
 
-    if control_token:
+    if control_token or official_control_token:
         @app.post("/api/v2/control/workers/register")
         async def post_register_worker(request: Request) -> JSONResponse:
             body = await request.json()
+            if body.get("official_auth") == "OFFICIAL_AUTHORIZED" and not getattr(request.state, "is_official_control_auth", False):
+                return _strict_json_response({"error": "OFFICIAL_AUTHORIZED registration requires official-scope control token."}, status_code=403)
             try:
                 res = cluster_registry.register_worker(**body)
             except WorkerAuthorizationError as exc:
@@ -523,6 +527,8 @@ def create_observatory_app(
         @app.post("/api/v2/control/tasks/lease")
         async def post_lease_task(request: Request) -> JSONResponse:
             body = await request.json()
+            if body.get("officiality") == "OFFICIAL_SANDBOXED" and not getattr(request.state, "is_official_control_auth", False):
+                return _strict_json_response({"error": "OFFICIAL_SANDBOXED lease requires official-scope control token."}, status_code=403)
             try:
                 task = cluster_registry.lease_next_task(**body)
             except WorkerAuthorizationError as exc:
@@ -542,9 +548,24 @@ def create_observatory_app(
                 return _strict_json_response({"error": str(exc)}, status_code=400)
             return _strict_json_response(res)
 
+        @app.post("/api/v2/control/tasks/artifact")
+        async def post_submit_artifact(request: Request) -> JSONResponse:
+            body = await request.json()
+            try:
+                res = cluster_registry.submit_worker_prediction_artifact(**body)
+            except DuplicateSubmissionError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=409)
+            except WorkerAuthorizationError as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=403)
+            except (KeyError, TypeError, ValueError) as exc:
+                return _strict_json_response({"error": str(exc)}, status_code=400)
+            return _strict_json_response(res)
+
         @app.post("/api/v2/control/tasks/result")
         async def post_submit_result(request: Request) -> JSONResponse:
             body = await request.json()
+            if body.get("referee_evaluated") and not getattr(request.state, "is_official_control_auth", False):
+                return _strict_json_response({"error": "Referee-evaluated submission requires official/referee control token."}, status_code=403)
             try:
                 res = cluster_registry.submit_task_result(**body)
             except DuplicateSubmissionError as exc:
@@ -553,7 +574,7 @@ def create_observatory_app(
                 return _strict_json_response({"error": str(exc)}, status_code=409)
             except WorkerAuthorizationError as exc:
                 return _strict_json_response({"error": str(exc)}, status_code=403)
-            except (TypeError, ValueError) as exc:
+            except (KeyError, TypeError, ValueError) as exc:
                 return _strict_json_response({"error": str(exc)}, status_code=400)
             return _strict_json_response(res)
 

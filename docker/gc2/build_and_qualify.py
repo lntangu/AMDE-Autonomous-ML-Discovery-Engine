@@ -478,7 +478,7 @@ def _qualify_Built_Image(
         pred_file = out_dir / "predictions.json"
         worker_payload = json.loads(pred_file.read_text(encoding="utf-8")) if pred_file.exists() else {}
         if is_track_b:
-            worker_ok = worker_proc.returncode == 0 and worker_payload.get("status") in ("ok", "unavailable_external_access")
+            worker_ok = worker_proc.returncode == 0 and worker_payload.get("status") == "ok" and worker_payload.get("y_test_pred") is not None
         else:
             worker_ok = worker_proc.returncode == 0 and worker_payload.get("status") == "ok" and worker_payload.get("y_test_pred") is not None
 
@@ -503,13 +503,7 @@ def _qualify_Built_Image(
         )
         qual_file = out_dir / "qual_report.json"
         qual_data = json.loads(qual_file.read_text(encoding="utf-8")) if qual_file.exists() else {}
-        if is_track_b:
-            chk = qual_data.get("checks") or {}
-            b_st = (chk.get("binary") or {}).get("status")
-            f_ok = bool((chk.get("structured_failure") or {}).get("handled_cleanly"))
-            smoke_ok = (smoke.returncode == 0) or (b_st == "unavailable_external_access" and f_ok)
-        else:
-            smoke_ok = smoke.returncode == 0 and bool(qual_data.get("qualified"))
+        smoke_ok = smoke.returncode == 0 and bool(qual_data.get("qualified"))
 
         iso_passed = iso_proc.returncode == 0 and all(bool(iso_data.get(k)) for k in (
             "non_root",
@@ -527,7 +521,15 @@ def _qualify_Built_Image(
             and bool(res_data.get("pids_limit_enforced"))
             and mem_limit_enforced
         )
-        all_ok = iso_passed and res_passed and worker_ok and smoke_ok and origins_ok
+        isolation_ok = iso_passed and res_passed
+        predictive_ok = worker_ok and smoke_ok and origins_ok
+        all_ok = isolation_ok and predictive_ok
+        if all_ok:
+            status_str = "QUALIFIED_LINUX_CONTAINER"
+        elif is_track_b and isolation_ok and worker_payload.get("status") == "unavailable_external_access":
+            status_str = "EXCLUDED_MISSING_OFFLINE_WEIGHTS"
+        else:
+            status_str = "BUILD_OR_SMOKE_FAILED"
         logs_tail: dict[str, Any] = {
             "isolation_stderr": (iso_proc.stderr or "")[-400:],
             "resource_probe_rc": res_proc.returncode,
@@ -542,6 +544,8 @@ def _qualify_Built_Image(
         result: dict[str, Any] = {
             "runtime_used": "runsc" if use_runsc else "runc",
             "runsc_version": _probe_runsc_version() if use_runsc else None,
+            "container_isolation_passed": isolation_ok,
+            "predictive_qualified": predictive_ok,
             "container_smoke_passed": all_ok,
             "isolation_checks": {
                 "non_root": bool(iso_data.get("non_root")),
@@ -562,11 +566,7 @@ def _qualify_Built_Image(
             "worker_smoke_status": worker_payload.get("status"),
             "qualification_report": qual_data,
             "logs_tail": logs_tail,
-            "status": (
-                "QUALIFIED_LINUX_CONTAINER"
-                if (all_ok and not is_track_b)
-                else ("QUALIFIED_TRACK_B_OFFLINE_GUARD" if all_ok else "BUILD_OR_SMOKE_FAILED")
-            ),
+            "status": status_str,
         }
         if eid == "amde_v7_1_automl":
             result["module_origins"] = origin_data

@@ -21,7 +21,7 @@ import psutil
 import yaml
 
 from amde.arena.adapters.automl.base import AutoMLFitResult
-from amde.arena.artifacts.hashing import safe_json_loads
+from amde.arena.artifacts.hashing import canonical_json_sha256, safe_json_loads
 from amde.arena.artifacts.manifest import write_immutable_run_bundle
 from amde.arena.gc2.adaptive import AdaptiveBenchmarkController
 from amde.arena.gc2.adapters import build_gc2_adapter
@@ -86,38 +86,123 @@ def _current_head_sha(repo_root: Path) -> str | None:
     return None
 
 
+def _verify_sha256_manifest(repo_root: Path) -> tuple[bool, str]:
+    manifest = repo_root / "SHA256SUMS.txt"
+    if not manifest.is_file():
+        return False, "Missing SHA256SUMS.txt"
+    lines = [ln for ln in manifest.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    if not lines:
+        return False, "Empty SHA256SUMS.txt"
+    text_exts = {".py", ".md", ".txt", ".json", ".yml", ".yaml", ".toml", ".js", ".mjs", ".css", ".html", ".sql", ".sh", ".ps1", ".bat", ".cff", ".csv"}
+    checked = 0
+    for ln in lines:
+        parts = ln.split("  ", 1)
+        if len(parts) != 2 or len(parts[0]) != 64:
+            return False, f"Malformed SHA256SUMS.txt line: {ln[:60]}"
+        expected, rel = parts[0].lower(), parts[1].strip()
+        target = (repo_root / rel).resolve()
+        if not target.is_file():
+            return False, f"Missing manifest file: {rel}"
+        raw = target.read_bytes()
+        actual = hashlib.sha256(raw).hexdigest()
+        if actual != expected and target.suffix.lower() in text_exts:
+            norm = raw.replace(b"\r\n", b"\n")
+            actual = hashlib.sha256(norm).hexdigest()
+        if actual != expected:
+            return False, f"SHA-256 mismatch on {rel}"
+        checked += 1
+    return True, f"ObservatoryStore hash chain + SHA256SUMS.txt verified ({checked}/{checked})"
+
+
+def probe_live_gvisor_runtime(*, clean_env: Mapping[str, str] | None = None, verify_canary: bool = False, canary_image: str | None = None) -> tuple[bool, str]:
+    """Probe live Docker Engine + gVisor runsc runtime availability on the current host."""
+    env = dict(clean_env) if clean_env is not None else {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "COMSPEC", "WINDIR", "DOCKER_HOST", "XDG_RUNTIME_DIR")}
+    try:
+        proc = subprocess.run(
+            ["docker", "info", "--format", "{{json .Runtimes}}"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=env,
+            check=False,
+        )
+    except (subprocess.SubprocessError, OSError) as exc:
+        return False, f"docker info failed: {type(exc).__name__}: {exc}"
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        return False, f"docker daemon unreachable: {detail[-1] if detail else proc.returncode}"
+    if "runsc" not in (proc.stdout or "").lower():
+        return False, "gVisor runsc runtime not registered in docker info Runtimes"
+    if verify_canary:
+        if not canary_image:
+            return False, "Canary image required to verify live runsc container execution"
+        try:
+            cproc = subprocess.run(
+                ["docker", "run", "--rm", "--runtime=runsc", "--network=none", "--entrypoint", "python", canary_image, "-c", "print('RUNSC_CANARY_OK')"],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                env=env,
+                check=False,
+            )
+            if cproc.returncode != 0 or "RUNSC_CANARY_OK" not in (cproc.stdout or ""):
+                return False, f"runsc canary container failed: rc={cproc.returncode}"
+        except (subprocess.SubprocessError, OSError) as exc:
+            return False, f"runsc canary error: {type(exc).__name__}: {exc}"
+    return True, "docker + runsc live verified"
+
+
 def evaluate_campaign_preflight(
     repo_root: Path,
     *,
     mode: str = "OFFICIAL_SANDBOXED",
     staging_dir: Path | None = None,
     require_gvisor: bool = True,
+    check_live_runtime: bool = True,
 ) -> dict[str, Any]:
     """Evaluate all 10 mandatory preflight gates (Section 7.3). Fails closed for OFFICIAL_SANDBOXED."""
     gc2_docs = repo_root / "docs" / "championship" / "global-v2"
     docker_dir = repo_root / "docker" / "gc2"
     gates: dict[str, dict[str, Any]] = {}
 
-    # 1. Adapters qualified
+    # 1. Adapters qualified (must match every ELIGIBLE Main Track entrant)
     q_path = gc2_docs / "adapter_qualification_report.json"
+    reg_path = gc2_docs / "competitor_registry_draft.json"
     if q_path.exists():
         q_doc = json.loads(q_path.read_text(encoding="utf-8"))
+        q_map = {str(e.get("entrant_id")): bool(e.get("qualified")) for e in q_doc.get("entrants", [])}
         n_ok = int(q_doc.get("summary", {}).get("main_track_qualified", 0))
+        eligible_missing: list[str] = []
+        if reg_path.exists():
+            r_doc = json.loads(reg_path.read_text(encoding="utf-8"))
+            for ent in r_doc.get("entrants", []):
+                if ent.get("eligibility_status") == "ELIGIBLE" and not q_map.get(str(ent.get("entrant_id")), False):
+                    eligible_missing.append(str(ent.get("entrant_id")))
         gates["adapters_qualified"] = {
-            "status": "PASS" if n_ok >= 10 else "FAIL",
-            "detail": f"{n_ok}/10 Main Track adapters qualified",
+            "status": "PASS" if (n_ok >= 10 and not eligible_missing) else "FAIL",
+            "detail": (
+                f"{n_ok}/10 Main Track adapters qualified"
+                if not eligible_missing
+                else f"Unqualified ELIGIBLE entrants: {eligible_missing}"
+            ),
         }
     else:
         gates["adapters_qualified"] = {"status": "FAIL", "detail": "Missing adapter_qualification_report.json"}
 
     # 2. Containers verified
     img_path = docker_dir / "image_manifest.json"
+    img_doc: dict[str, Any] = {}
     if img_path.exists():
         img_doc = json.loads(img_path.read_text(encoding="utf-8"))
         qual_status = str(img_doc.get("qualification_status", "UNKNOWN"))
         docker_ok = bool(img_doc.get("docker_daemon_available"))
         main_imgs = [i for i in img_doc.get("images", []) if i.get("track") == "main_complete_automl"]
-        all_smoke = bool(main_imgs) and all(bool(i.get("container_smoke_passed")) and i.get("image_digest") for i in main_imgs)
+        all_smoke = bool(main_imgs) and all(
+            bool(i.get("container_smoke_passed"))
+            and bool(i.get("predictive_qualified", True))
+            and bool(i.get("image_digest"))
+            for i in main_imgs
+        )
         if docker_ok and all_smoke and qual_status.startswith("QUALIFIED_"):
             gates["containers_verified"] = {"status": "PASS", "detail": qual_status}
         elif not docker_ok or "BLOCKED" in qual_status:
@@ -181,20 +266,26 @@ def evaluate_campaign_preflight(
     else:
         gates["protocol_frozen"] = {"status": "FAIL", "detail": "Missing protocol_version_draft.json"}
 
-    # 8. Evidence store & integrity manifest check
-    sha_manifest = repo_root / "SHA256SUMS.txt"
+    # 8. Evidence store & integrity manifest check (verify actual file digests)
+    sha_ok, sha_detail = _verify_sha256_manifest(repo_root)
     gates["evidence_store_verified"] = {
-        "status": "PASS" if sha_manifest.exists() else "FAIL",
-        "detail": "ObservatoryStore hash chain + SHA256SUMS.txt present",
+        "status": "PASS" if sha_ok else "FAIL",
+        "detail": sha_detail,
     }
 
-    # 9. Worker isolation verified (requires containers verified + gVisor runsc when require_gvisor=True)
+    # 9. Worker isolation verified (requires manifest gVisor + live gVisor check when official & check_live_runtime)
     c_gate = gates["containers_verified"]
     gvisor_ok = bool(img_doc.get("gvisor_runsc_available")) if img_path.exists() else False
     if c_gate["status"] == "PASS" and require_gvisor and not gvisor_ok:
         gates["worker_isolation_verified"] = {
             "status": "BLOCKED",
             "detail": "gVisor runsc runtime not verified (standard runc alone does not pass mandatory G5 Docker/gVisor gate)",
+        }
+    elif c_gate["status"] == "PASS" and mode == "OFFICIAL_SANDBOXED" and require_gvisor and check_live_runtime:
+        live_ok, live_detail = probe_live_gvisor_runtime()
+        gates["worker_isolation_verified"] = {
+            "status": "PASS" if live_ok else "BLOCKED",
+            "detail": f"Live gVisor probe: {live_detail} (manifest gvisor_runsc={gvisor_ok})",
         }
     else:
         gates["worker_isolation_verified"] = {
@@ -420,9 +511,10 @@ def _resolve_qualified_image_ref(repo_root: Path, entrant_id: str) -> tuple[str,
         if str(item.get("entrant_id")) == str(entrant_id):
             digest = str(item.get("image_digest") or "").strip()
             tag = str(item.get("image_tag") or "").strip()
-            if not item.get("container_smoke_passed") or not digest.startswith("sha256:") or not tag:
+            pred_ok = item.get("predictive_qualified", True)
+            if not item.get("container_smoke_passed") or not pred_ok or not digest.startswith("sha256:") or not tag:
                 raise RuntimeError(
-                    f"Container image for entrant {entrant_id!r} is not smoke-qualified with a verified digest."
+                    f"Container image for entrant {entrant_id!r} is not predictive/smoke-qualified with a verified digest."
                 )
             # Local unpushed images recorded via `docker image inspect --format {{.Id}}` must be
             # referenced by bare config digest `sha256:...` (or registry RepoDigest if present in tag)
@@ -430,6 +522,224 @@ def _resolve_qualified_image_ref(repo_root: Path, entrant_id: str) -> tuple[str,
             ref = tag if "@sha256:" in tag else digest
             return ref, digest
     raise RuntimeError(f"No container image specification found for entrant {entrant_id!r}.")
+
+
+def compute_prediction_artifact_sha256(artifact: Mapping[str, Any]) -> str:
+    """Compute canonical SHA-256 digest over a worker prediction artifact excluding self-hash fields."""
+    clean = {
+        k: v
+        for k, v in artifact.items()
+        if k not in ("prediction_artifact_sha256", "y_test", "y_train")
+    }
+    return canonical_json_sha256(clean)
+
+
+def referee_score_prediction_artifact(
+    artifact: Mapping[str, Any],
+    *,
+    y_test: Any,
+    y_train: Any,
+    repo_root: Path,
+    evidence_root: Path | None = None,
+    referee_id: str = "gc2_trusted_referee",
+) -> dict[str, Any]:
+    """Trusted referee evaluation: validate provenance + predictions against protected y_test and score."""
+    officiality = str(artifact.get("officiality") or DataOfficiality.DEMO_NON_OFFICIAL.value)
+    exec_kind = str(artifact.get("execution_kind") or "")
+    if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+        if exec_kind == "SYNTHETIC_CONNECTIVITY_PING" or artifact.get("synthetic_demo_only"):
+            raise PermissionError("Refusing synthetic telemetry in OFFICIAL_SANDBOXED referee scoring.")
+        if exec_kind != "REAL_GVISOR_CONTAINER":
+            raise PermissionError(f"OFFICIAL_SANDBOXED requires REAL_GVISOR_CONTAINER execution, got {exec_kind!r}.")
+        if str(artifact.get("docker_runtime") or "") != "runsc":
+            raise PermissionError(f"OFFICIAL_SANDBOXED requires docker_runtime='runsc', got {artifact.get('docker_runtime')!r}.")
+        if artifact.get("y_test_absent_verified") is not True:
+            raise PermissionError("OFFICIAL_SANDBOXED artifact failed y_test_absent_verified holdout check.")
+        _, expected_digest = _resolve_qualified_image_ref(repo_root, str(artifact["entrant_id"]))
+        if str(artifact.get("image_digest") or "") != expected_digest:
+            raise PermissionError(
+                f"Image digest mismatch for {artifact['entrant_id']!r}: expected={expected_digest}, got={artifact.get('image_digest')!r}"
+            )
+
+    expected_art_sha = str(artifact.get("prediction_artifact_sha256") or "")
+    computed_art_sha = compute_prediction_artifact_sha256(artifact)
+    if len(expected_art_sha) != 64 or expected_art_sha != computed_art_sha:
+        raise ValueError(
+            f"Prediction artifact SHA-256 mismatch: declared={expected_art_sha!r}, computed={computed_art_sha!r}"
+        )
+
+    host_wall = float(artifact.get("host_wall_time_s") or 0.0)
+    reported_wall = float(artifact.get("reported_train_time_s") or 0.0)
+    auth_train_time = round(max(host_wall, reported_wall), 4)
+    peak_rss = float(artifact.get("peak_rss_mb") or 0.0)
+    cpu_pct = float(artifact.get("cpu_pct") or 0.0)
+    run_id = str(artifact.get("run_id") or f"{artifact['campaign_id']}_{artifact['stage']}_{artifact['entrant_id']}_{artifact['dataset_id']}_s{artifact['seed']}_a{artifact['attempt_number']}")
+
+    base_prov = {
+        "task_id": artifact.get("task_id"),
+        "run_id": run_id,
+        "campaign_id": artifact.get("campaign_id"),
+        "officiality": officiality,
+        "stage": artifact.get("stage"),
+        "entrant_id": artifact.get("entrant_id"),
+        "dataset_id": artifact.get("dataset_id"),
+        "seed": int(artifact.get("seed", 0)),
+        "attempt_number": int(artifact.get("attempt_number", 1)),
+        "worker_id": artifact.get("worker_id"),
+        "execution_kind": exec_kind,
+        "docker_runtime": artifact.get("docker_runtime"),
+        "image_ref": artifact.get("image_ref"),
+        "image_digest": artifact.get("image_digest"),
+        "payload_sha256": artifact.get("payload_sha256"),
+        "prediction_artifact_sha256": expected_art_sha,
+        "y_test_absent_verified": bool(artifact.get("y_test_absent_verified", False)),
+        "referee_evaluated": True,
+        "referee_id": referee_id,
+        "protocol_version": GC2_PROTOCOL_VERSION,
+    }
+
+    if artifact.get("status") != "ok" or artifact.get("y_test_pred") is None:
+        fc = str(artifact.get("error_class") or FailureClass.MODEL_FAILURE.value)
+        err_msg = scrub_secrets(str(artifact.get("error_summary") or f"Worker status={artifact.get('status')}"))
+        ev_payload = scrub_secrets({**base_prov, "state": RunLifecycleState.FAILED.value, "error_class": fc, "error_summary": err_msg})
+        bundle_sha = canonical_json_sha256(ev_payload)
+        return {
+            "state": RunLifecycleState.FAILED.value,
+            "score": None,
+            "skill_score": None,
+            "baseline_score": None,
+            "train_time_s": auth_train_time,
+            "peak_rss_mb": peak_rss,
+            "cpu_pct": cpu_pct,
+            "error_class": fc,
+            "error_summary": err_msg,
+            "leakage_audit_passed": bool(artifact.get("y_test_absent_verified", False)),
+            "execution_kind": exec_kind,
+            "referee_evaluated": True,
+            "referee_id": referee_id,
+            "prediction_artifact_sha256": expected_art_sha,
+            "image_digest": artifact.get("image_digest"),
+            "docker_runtime": artifact.get("docker_runtime"),
+            "bundle_sha256": bundle_sha,
+            "evidence_payload": {**ev_payload, "expected_sha256": bundle_sha},
+        }
+
+    metrics = evaluate_gc2_predictions(
+        task_type=str(artifact["task_type"]),
+        y_true=np.asarray(y_test),
+        y_pred=np.asarray(artifact["y_test_pred"]),
+        y_proba=np.asarray(artifact["y_test_proba"], dtype=np.float64) if artifact.get("y_test_proba") is not None else None,
+        y_train=np.asarray(y_train) if y_train is not None else None,
+        primary_metric=str(artifact.get("primary_metric") or ""),
+        require_train_baseline=(officiality == DataOfficiality.OFFICIAL_SANDBOXED.value),
+    )
+    if metrics.get("status") != "ok":
+        fc = _resolve_metric_failure_class(metrics)
+        err_msg = scrub_secrets(str(metrics.get("error") or f"Evaluation failed ({metrics.get('status')})"))
+        ev_payload = scrub_secrets({**base_prov, "state": RunLifecycleState.FAILED.value, "error_class": fc, "error_summary": err_msg, "metrics": metrics})
+        bundle_sha = canonical_json_sha256(ev_payload)
+        return {
+            "state": RunLifecycleState.FAILED.value,
+            "score": None,
+            "skill_score": None,
+            "baseline_score": None,
+            "train_time_s": auth_train_time,
+            "peak_rss_mb": peak_rss,
+            "cpu_pct": cpu_pct,
+            "error_class": fc,
+            "error_summary": err_msg,
+            "leakage_audit_passed": bool(artifact.get("y_test_absent_verified", False)),
+            "execution_kind": exec_kind,
+            "referee_evaluated": True,
+            "referee_id": referee_id,
+            "prediction_artifact_sha256": expected_art_sha,
+            "image_digest": artifact.get("image_digest"),
+            "docker_runtime": artifact.get("docker_runtime"),
+            "bundle_sha256": bundle_sha,
+            "evidence_payload": {**ev_payload, "expected_sha256": bundle_sha},
+        }
+
+    skill = float(metrics["skill_score"])
+    raw_score = metrics.get("primary_score")
+    ev_payload = scrub_secrets(
+        {
+            **base_prov,
+            "state": RunLifecycleState.COMPLETED.value,
+            "score": raw_score,
+            "skill_score": skill,
+            "baseline_score": metrics.get("baseline_score"),
+            "train_time_s": auth_train_time,
+            "peak_rss_mb": peak_rss,
+            "metrics": metrics,
+        }
+    )
+    bundle_sha = canonical_json_sha256(ev_payload)
+    if evidence_root is not None:
+        bundle_id = f"evb_{run_id}"
+        bundle_dir_target = Path(evidence_root) / bundle_id
+        if bundle_dir_target.exists():
+            raise FileExistsError(f"Write-once immutable evidence bundle already exists for {bundle_id}; refusing overwrite.")
+        b_off = (
+            RunOfficiality.OFFICIAL_SANDBOXED
+            if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value
+            else RunOfficiality.SMOKE_NON_OFFICIAL
+        )
+        write_immutable_run_bundle(
+            output_root=Path(evidence_root),
+            run_id=bundle_id,
+            manifest_payload={
+                "protocol_version": GC2_PROTOCOL_VERSION,
+                "championship": "automl",
+                "campaign_id": str(artifact.get("campaign_id")),
+                "run_id": bundle_id,
+                "parent_run_id": run_id,
+                "officiality": officiality,
+                "seeds": [int(artifact.get("seed", 0))],
+                "entrants": [str(artifact["entrant_id"])],
+                "entrant_id": str(artifact["entrant_id"]),
+                "image_digest": artifact.get("image_digest"),
+                "docker_runtime": artifact.get("docker_runtime"),
+                "prediction_artifact_sha256": expected_art_sha,
+            },
+            results_payload=ev_payload,
+            tabular_rows=[{
+                "run_id": run_id,
+                "entrant_id": str(artifact["entrant_id"]),
+                "dataset_id": str(artifact["dataset_id"]),
+                "seed": int(artifact.get("seed", 0)),
+                "skill_score": skill,
+            }],
+            hardware_payload={
+                "officiality": officiality,
+                "cuda_used": False,
+                "docker_runtime": artifact.get("docker_runtime"),
+            },
+            log_lines=[
+                f"[{_utc_now()}] referee={referee_id} run={run_id} skill_score={skill} raw={raw_score} art_sha={expected_art_sha}"
+            ],
+            officiality=b_off,
+        )
+
+    return {
+        "state": RunLifecycleState.COMPLETED.value,
+        "score": raw_score,
+        "skill_score": skill,
+        "baseline_score": metrics.get("baseline_score"),
+        "train_time_s": auth_train_time,
+        "peak_rss_mb": peak_rss,
+        "cpu_pct": cpu_pct,
+        "error_class": None,
+        "error_summary": None,
+        "leakage_audit_passed": True,
+        "execution_kind": exec_kind,
+        "referee_evaluated": True,
+        "referee_id": referee_id,
+        "prediction_artifact_sha256": expected_art_sha,
+        "image_digest": artifact.get("image_digest"),
+        "docker_runtime": artifact.get("docker_runtime"),
+        "bundle_sha256": bundle_sha,
+        "evidence_payload": {**ev_payload, "expected_sha256": bundle_sha},
+    }
 
 
 def _stage_container_inputs(
@@ -638,21 +948,26 @@ class GC2CampaignRunner:
         time_budget_s: float | None = None,
         max_evals: int,
         max_workers: int | None = None,
+        require_gvisor: bool = True,
         X_train: Any,
         y_train: Any,
         X_val: Any,
         y_val: Any,
         X_test: Any,
     ) -> AutoMLFitResult:
-        """Run entrant inside an isolated non-root, --network=none, --read-only Docker container."""
+        """Run entrant inside an isolated non-root, --network=none, --read-only Docker/gVisor container."""
         image_ref, image_digest = _resolve_qualified_image_ref(self.repo_root, entrant_id)
-        manifest_path = self.repo_root / "docker" / "gc2" / "image_manifest.json"
-        manifest_doc = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
-        use_runsc = (
-            os.environ.get("GC2_DOCKER_RUNTIME", "").strip().lower() == "runsc"
-            or bool(manifest_doc.get("gvisor_runsc_available"))
-        )
-        docker_runtime = "runsc" if use_runsc else "runc"
+        clean_env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "COMSPEC", "WINDIR", "DOCKER_HOST", "XDG_RUNTIME_DIR")}
+        if require_gvisor:
+            gvisor_live, gvisor_msg = probe_live_gvisor_runtime(clean_env=clean_env, verify_canary=False)
+            if not gvisor_live:
+                raise RuntimeError(f"Fail-closed: OFFICIAL_SANDBOXED requires live gVisor runsc runtime ({gvisor_msg}).")
+            docker_runtime = "runsc"
+            use_runsc = True
+        else:
+            gvisor_live, _ = probe_live_gvisor_runtime(clean_env=clean_env, verify_canary=False)
+            use_runsc = gvisor_live and (os.environ.get("GC2_DOCKER_RUNTIME", "").strip().lower() != "runc")
+            docker_runtime = "runsc" if use_runsc else "runc"
         container_name = f"gc2_{re.sub(r'[^A-Za-z0-9_.-]', '_', entrant_id)[:24]}_{seed}_{uuid.uuid4().hex[:8]}"
         pol = get_tier_resource_policy(budget_tier)
         eff_budget_s = float(time_budget_s) if time_budget_s is not None else float(pol["time_budget_s"])
@@ -683,6 +998,9 @@ class GC2CampaignRunner:
                 y_val=y_val,
                 X_test=X_test,
             )
+            y_test_absent = not (in_dir / "y_test.json").exists() and not (in_dir / "y_test").exists()
+            if not y_test_absent:
+                raise RuntimeError("Holdout invariant violated: y_test detected in container input directory.")
             if os.name != "nt":
                 try:
                     os.chmod(root_tmp, 0o755)
@@ -721,7 +1039,6 @@ class GC2CampaignRunner:
                 "--output-dir",
                 "/output",
             ]
-            clean_env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "COMSPEC", "WINDIR")}
             insp = subprocess.run(
                 ["docker", "image", "inspect", image_ref, "--format", "{{.Id}}"],
                 capture_output=True,
@@ -773,9 +1090,11 @@ class GC2CampaignRunner:
                         "container_memory": pol["memory"],
                         "container_memory_swap": pol["memory_swap"],
                         "payload_sha256": payload_info["payload_sha256"],
+                        "y_test_absent_verified": y_test_absent,
                     },
                 )
 
+            host_wall_s = round(time.perf_counter() - t0, 4)
             pred_file = out_dir / "predictions.json"
             if proc.returncode != 0:
                 fc = FailureClass.ENTRANT_OOM.value if proc.returncode == 137 else FailureClass.MODEL_FAILURE.value
@@ -783,7 +1102,7 @@ class GC2CampaignRunner:
                 return AutoMLFitResult(
                     entrant_id=entrant_id,
                     status="oom" if proc.returncode == 137 else "failed",
-                    train_time_s=round(time.perf_counter() - t0, 4),
+                    train_time_s=host_wall_s,
                     inference_time_s=0.0,
                     peak_rss_mb=0.0,
                     eval_trials=0,
@@ -793,6 +1112,9 @@ class GC2CampaignRunner:
                         "image_ref": image_ref,
                         "image_digest": image_digest,
                         "execution_mode": "docker_isolated",
+                        "docker_runtime": docker_runtime,
+                        "payload_sha256": payload_info["payload_sha256"],
+                        "y_test_absent_verified": y_test_absent,
                     },
                 )
 
@@ -800,7 +1122,7 @@ class GC2CampaignRunner:
                 return AutoMLFitResult(
                     entrant_id=entrant_id,
                     status="invalid_artifact",
-                    train_time_s=round(time.perf_counter() - t0, 4),
+                    train_time_s=host_wall_s,
                     inference_time_s=0.0,
                     peak_rss_mb=0.0,
                     eval_trials=0,
@@ -810,6 +1132,9 @@ class GC2CampaignRunner:
                         "image_ref": image_ref,
                         "image_digest": image_digest,
                         "execution_mode": "docker_isolated",
+                        "docker_runtime": docker_runtime,
+                        "payload_sha256": payload_info["payload_sha256"],
+                        "y_test_absent_verified": y_test_absent,
                     },
                 )
 
@@ -821,7 +1146,7 @@ class GC2CampaignRunner:
                 return AutoMLFitResult(
                     entrant_id=entrant_id,
                     status="invalid_artifact",
-                    train_time_s=round(time.perf_counter() - t0, 4),
+                    train_time_s=host_wall_s,
                     inference_time_s=0.0,
                     peak_rss_mb=0.0,
                     eval_trials=0,
@@ -831,9 +1156,14 @@ class GC2CampaignRunner:
                         "image_ref": image_ref,
                         "image_digest": image_digest,
                         "execution_mode": "docker_isolated",
+                        "docker_runtime": docker_runtime,
+                        "payload_sha256": payload_info["payload_sha256"],
+                        "y_test_absent_verified": y_test_absent,
                     },
                 )
 
+            reported_train_s = float(raw.get("train_time_s") or 0.0)
+            authoritative_train_s = round(max(host_wall_s, reported_train_s), 4)
             meta = dict(raw.get("metadata") or {})
             meta.update(
                 {
@@ -842,12 +1172,16 @@ class GC2CampaignRunner:
                     "execution_mode": "docker_isolated",
                     "docker_runtime": docker_runtime,
                     "container_name": container_name,
+                    "payload_sha256": payload_info["payload_sha256"],
+                    "host_wall_time_s": host_wall_s,
+                    "reported_train_time_s": reported_train_s,
+                    "y_test_absent_verified": y_test_absent,
                 }
             )
             return AutoMLFitResult(
                 entrant_id=entrant_id,
                 status=str(raw.get("status") or "failed"),
-                train_time_s=float(raw.get("train_time_s") or round(time.perf_counter() - t0, 4)),
+                train_time_s=authoritative_train_s,
                 inference_time_s=float(raw.get("inference_time_s") or 0.0),
                 peak_rss_mb=float(raw.get("peak_rss_mb") or 0.0),
                 y_test_pred=y_pred,
@@ -856,6 +1190,155 @@ class GC2CampaignRunner:
                 error=raw.get("error"),
                 metadata=meta,
             )
+
+    def execute_worker_task(
+        self,
+        task: Mapping[str, Any],
+        *,
+        worker_id: str,
+        use_container: bool | None = None,
+        require_gvisor: bool = True,
+    ) -> dict[str, Any]:
+        """Execute a leased task using real staged data + container/adapter WITHOUT y_test access."""
+        officiality = str(task.get("officiality") or self.officiality)
+        if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value:
+            self._assert_mode_authorized()
+            run_in_container = True
+            enforce_gvisor = True
+        else:
+            run_in_container = bool(use_container)
+            enforce_gvisor = bool(require_gvisor and run_in_container)
+
+        ds_manifest = self.repo_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json"
+        ds_data = load_staged_dataset_splits(
+            str(task["dataset_id"]),
+            staging_dir=self.staging_dir,
+            manifest_path=ds_manifest,
+            seed=int(task["seed"]),
+            verify_hash=True,
+        )
+        tier = str(task.get("tier") or ds_data.get("budget_tier") or "medium")
+        pol = get_tier_resource_policy(tier)
+        budget_s = float(task.get("budget_s") or pol["time_budget_s"])
+        max_workers = int(pol["threads"])
+        t0 = time.perf_counter()
+
+        try:
+            if run_in_container:
+                fit_res = self._execute_in_official_container(
+                    entrant_id=str(task["entrant_id"]),
+                    task_type=ds_data["task_type"],
+                    seed=int(task["seed"]),
+                    budget_tier=tier,
+                    time_budget_s=budget_s,
+                    max_evals=10,
+                    max_workers=max_workers,
+                    require_gvisor=enforce_gvisor,
+                    X_train=ds_data["X_train"],
+                    y_train=ds_data["y_train"],
+                    X_val=ds_data["X_val"],
+                    y_val=ds_data["y_val"],
+                    X_test=ds_data["X_test"],
+                )
+                exec_kind = "REAL_GVISOR_CONTAINER" if fit_res.metadata.get("docker_runtime") == "runsc" else "REAL_DOCKER_CONTAINER"
+            else:
+                adapter = build_gc2_adapter(str(task["entrant_id"]))
+                fit_res = adapter.run_task(
+                    X_train=ds_data["X_train"],
+                    y_train=ds_data["y_train"],
+                    X_val=ds_data["X_val"],
+                    y_val=ds_data["y_val"],
+                    X_test=ds_data["X_test"],
+                    task_type=ds_data["task_type"],
+                    seed=int(task["seed"]),
+                    time_budget_s=budget_s,
+                    max_evals=5,
+                    max_workers=max_workers,
+                )
+                exec_kind = "REAL_LOCAL_ADAPTER"
+        except Exception as exc:
+            host_wall_s = round(time.perf_counter() - t0, 4)
+            err_msg = scrub_secrets(f"{type(exc).__name__}: {exc}")
+            artifact = {
+                "task_id": str(task["task_id"]),
+                "run_id": str(task.get("run_id") or ""),
+                "campaign_id": str(task["campaign_id"]),
+                "officiality": officiality,
+                "stage": str(task["stage"]),
+                "entrant_id": str(task["entrant_id"]),
+                "dataset_id": str(task["dataset_id"]),
+                "task_type": ds_data["task_type"],
+                "primary_metric": str(task.get("primary_metric") or ds_data["primary_metric"]),
+                "seed": int(task["seed"]),
+                "attempt_number": int(task.get("attempt_number", 1)),
+                "worker_id": worker_id,
+                "lease_id": str(task.get("lease_id") or ""),
+                "execution_kind": "REAL_GVISOR_CONTAINER" if run_in_container else "REAL_LOCAL_ADAPTER",
+                "status": "failed",
+                "error_class": FailureClass.MODEL_FAILURE.value,
+                "error_summary": err_msg,
+                "host_wall_time_s": host_wall_s,
+                "reported_train_time_s": host_wall_s,
+                "peak_rss_mb": 0.0,
+                "y_test_pred": None,
+                "y_test_proba": None,
+                "y_test_absent_verified": True,
+                "image_ref": None,
+                "image_digest": None,
+                "docker_runtime": "runsc" if (run_in_container and enforce_gvisor) else "host_python",
+                "payload_sha256": None,
+                "dataset_content_sha256": ds_data["content_sha256"],
+            }
+            artifact["prediction_artifact_sha256"] = compute_prediction_artifact_sha256(artifact)
+            return {
+                "artifact": artifact,
+                "y_train": ds_data["y_train"],
+                "y_test": ds_data["y_test"],
+            }
+
+        host_wall_s = round(time.perf_counter() - t0, 4)
+        meta = dict(fit_res.metadata or {})
+        artifact = {
+            "task_id": str(task["task_id"]),
+            "run_id": str(task.get("run_id") or ""),
+            "campaign_id": str(task["campaign_id"]),
+            "officiality": officiality,
+            "stage": str(task["stage"]),
+            "entrant_id": str(task["entrant_id"]),
+            "dataset_id": str(task["dataset_id"]),
+            "task_type": ds_data["task_type"],
+            "primary_metric": str(task.get("primary_metric") or ds_data["primary_metric"]),
+            "seed": int(task["seed"]),
+            "attempt_number": int(task.get("attempt_number", 1)),
+            "worker_id": worker_id,
+            "lease_id": str(task.get("lease_id") or ""),
+            "execution_kind": exec_kind,
+            "status": fit_res.status,
+            "error_class": (
+                _resolve_adapter_failure_class(fit_res.status, meta)
+                if fit_res.status != "ok"
+                else None
+            ),
+            "error_summary": scrub_secrets(fit_res.error) if fit_res.error else None,
+            "host_wall_time_s": host_wall_s,
+            "reported_train_time_s": float(meta.get("reported_train_time_s") or fit_res.train_time_s or 0.0),
+            "peak_rss_mb": float(fit_res.peak_rss_mb or 0.0),
+            "y_test_pred": np.asarray(fit_res.y_test_pred).tolist() if fit_res.y_test_pred is not None else None,
+            "y_test_proba": np.asarray(fit_res.y_test_proba, dtype=np.float64).tolist() if fit_res.y_test_proba is not None else None,
+            "y_test_absent_verified": bool(meta.get("y_test_absent_verified", True)),
+            "image_ref": meta.get("image_ref"),
+            "image_digest": meta.get("image_digest"),
+            "docker_runtime": meta.get("docker_runtime") or ("host_python" if not run_in_container else "runsc"),
+            "payload_sha256": meta.get("payload_sha256"),
+            "package_version": meta.get("package_version"),
+            "dataset_content_sha256": ds_data["content_sha256"],
+        }
+        artifact["prediction_artifact_sha256"] = compute_prediction_artifact_sha256(artifact)
+        return {
+            "artifact": artifact,
+            "y_train": ds_data["y_train"],
+            "y_test": ds_data["y_test"],
+        }
 
     def execute_attempt(
         self,
@@ -1031,6 +1514,7 @@ class GC2CampaignRunner:
                 y_proba=fit_res.y_test_proba,
                 y_train=y_train,
                 primary_metric=primary_metric,
+                require_train_baseline=(self.officiality == DataOfficiality.OFFICIAL_SANDBOXED.value),
             )
         except Exception as exc:
             fc = FailureClass.INVALID_ARTIFACT.value

@@ -171,14 +171,60 @@ def evaluate_gc2_predictions(
     y_proba: np.ndarray | None = None,
     y_train: np.ndarray | None = None,
     primary_metric: str | None = None,
+    require_train_baseline: bool = False,
 ) -> dict[str, Any]:
     """Compute GC2 metrics, cohort-independent fixed skill score, and strict no-substitution status."""
     y_t = np.asarray(y_true)
     y_p = np.asarray(y_pred)
+    if y_t.ndim != 1 or y_p.ndim != 1 or len(y_t) == 0 or len(y_p) != len(y_t):
+        return {
+            "status": "invalid_artifact",
+            "failure_class": FailureClass.INVALID_ARTIFACT.value,
+            "error": f"Prediction shape mismatch: y_true={y_t.shape}, y_pred={y_p.shape}",
+            "primary_metric_name": primary_metric,
+            "primary_score": None,
+            "skill_score": None,
+            "baseline_score": None,
+            "baseline_source": None,
+        }
 
     if task_type == "regression":
-        y_tf = y_t.astype(np.float64)
-        y_pf = y_p.astype(np.float64)
+        try:
+            y_tf = y_t.astype(np.float64)
+            y_pf = y_p.astype(np.float64)
+        except (TypeError, ValueError) as exc:
+            return {
+                "status": "invalid_artifact",
+                "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                "error": f"Non-numeric regression prediction: {exc}",
+                "primary_metric_name": primary_metric or "norm_rmse_skill",
+                "primary_score": None,
+                "skill_score": None,
+                "baseline_score": None,
+                "baseline_source": None,
+            }
+        if not np.all(np.isfinite(y_tf)) or not np.all(np.isfinite(y_pf)):
+            return {
+                "status": "invalid_artifact",
+                "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                "error": "Non-finite (NaN/Inf) values in regression predictions.",
+                "primary_metric_name": primary_metric or "norm_rmse_skill",
+                "primary_score": None,
+                "skill_score": None,
+                "baseline_score": None,
+                "baseline_source": None,
+            }
+        if require_train_baseline and (y_train is None or len(y_train) == 0):
+            return {
+                "status": "invalid_artifact",
+                "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                "error": "y_train baseline is required for official regression evaluation.",
+                "primary_metric_name": primary_metric or "norm_rmse_skill",
+                "primary_score": None,
+                "skill_score": None,
+                "baseline_score": None,
+                "baseline_source": None,
+            }
         rmse = float(root_mean_squared_error(y_tf, y_pf))
         mae = float(mean_absolute_error(y_tf, y_pf))
         r2 = float(r2_score(y_tf, y_pf)) if len(y_tf) >= 2 and np.std(y_tf) > 1e-12 else 0.0
@@ -216,6 +262,50 @@ def evaluate_gc2_predictions(
         }
 
     eff_metric = primary_metric or ("roc_auc" if task_type == "binary" else "neg_log_loss")
+    if any(v is None or (isinstance(v, float) and not math.isfinite(v)) for v in y_p.tolist()):
+        return {
+            "status": "invalid_artifact",
+            "failure_class": FailureClass.INVALID_ARTIFACT.value,
+            "error": "Classification y_pred contains null or non-finite values.",
+            "primary_metric_name": eff_metric,
+            "primary_score": None,
+            "skill_score": None,
+            "baseline_score": None,
+            "baseline_source": None,
+        }
+    if y_proba is not None:
+        try:
+            raw_probs = np.asarray(y_proba, dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            return {
+                "status": "invalid_artifact",
+                "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                "error": f"Non-numeric y_proba artifact: {exc}",
+                "primary_metric_name": eff_metric,
+                "primary_score": None,
+                "skill_score": None,
+                "baseline_score": None,
+                "baseline_source": None,
+            }
+        if (
+            raw_probs.ndim != 2
+            or raw_probs.shape[0] != len(y_t)
+            or raw_probs.shape[1] < 2
+            or not np.all(np.isfinite(raw_probs))
+            or np.any(raw_probs < -1e-6)
+            or np.any(raw_probs > 1.0 + 1e-6)
+            or np.any(np.abs(np.sum(raw_probs, axis=1) - 1.0) > 1e-2)
+        ):
+            return {
+                "status": "invalid_artifact",
+                "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                "error": f"Invalid y_proba artifact shape/domain/normalization: shape={raw_probs.shape}",
+                "primary_metric_name": eff_metric,
+                "primary_score": None,
+                "skill_score": None,
+                "baseline_score": None,
+                "baseline_source": None,
+            }
     acc = float(accuracy_score(y_t, y_p))
     bal_acc = float(balanced_accuracy_score(y_t, y_p))
     f1_mac = float(f1_score(y_t, y_p, average="macro", zero_division=0))
@@ -499,6 +589,7 @@ def _rank_board(
     records: Sequence[Mapping[str, Any]],
     *,
     eligible_entrants: Sequence[str] | None = None,
+    expected_datasets: Sequence[str] | None = None,
     score_extractor: Callable[[Mapping[str, Any]], float | None],
     higher_is_better: bool = True,
     alpha: float = 0.05,
@@ -512,10 +603,12 @@ def _rank_board(
     if not all_entrants:
         return {"standings": [], "bradley_terry": {}, "n_datasets": 0, "ds_means_per_ent": {}}
 
-    all_datasets = sorted({str(r["dataset_id"]) for r in records})
+    observed_datasets = sorted({str(r["dataset_id"]) for r in records})
+    all_datasets = sorted(set(expected_datasets or ()) | set(observed_datasets))
     valid_by_ds_ent: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     fail_by_ds_ent: dict[str, set[str]] = defaultdict(set)
     infra_only_by_ds_ent: dict[str, set[str]] = defaultdict(set)
+    observed_ds_set = set(observed_datasets)
 
     valid_counts: dict[str, int] = defaultdict(int)
     entrant_fail_counts: dict[str, int] = defaultdict(int)
@@ -567,6 +660,9 @@ def _rank_board(
     pairwise_wins: dict[str, dict[str, float]] = {a: {b: 0.0 for b in all_entrants if b != a} for a in all_entrants}
 
     for ds in all_datasets:
+        if ds not in observed_ds_set:
+            # Expected dataset has not been executed yet; preserve in denominator without fabricating ranks.
+            continue
         valid_entries: list[tuple[str, float]] = []
         failed_ents: list[str] = []
         for ent in all_entrants:
@@ -717,6 +813,7 @@ def compute_gc2_leaderboards_and_verdict(
     records: Sequence[Mapping[str, Any]],
     *,
     eligible_entrants: Sequence[str] | None = None,
+    expected_stage_b_datasets: Sequence[str] | None = None,
     alpha: float = 0.05,
     rope_delta: float = 0.01,
     min_rank_gap: float = 0.25,
@@ -725,10 +822,16 @@ def compute_gc2_leaderboards_and_verdict(
     seed: int = 42,
 ) -> dict[str, Any]:
     """Produce all 8 GC2 leaderboards with fixed-baseline scoring, zero composite renormalization, and Holm inference."""
-    if any(r.get("leakage_audit_passed") is False or r.get("invalidated") is True for r in records):
+    if any(
+        r.get("leakage_audit_passed") is False
+        or r.get("invalidated") is True
+        or str(r.get("execution_kind") or "") == "SYNTHETIC_CONNECTIVITY_PING"
+        or r.get("synthetic_demo_only") is True
+        for r in records
+    ):
         return {
             "verdict": GC2Verdict.INVALIDATED.value,
-            "reason": "One or more records failed leakage audit or evidence integrity verification.",
+            "reason": "One or more records failed leakage audit, evidence verification, or contained synthetic ping telemetry.",
             "leaderboards": {},
             "pairwise_vs_leader": {},
         }
@@ -761,16 +864,25 @@ def compute_gc2_leaderboards_and_verdict(
     has_invalid_stage = len(invalid_stage_recs) > 0
 
     if stage_b_recs and not has_invalid_stage:
+        from .datasets import FROZEN_STAGE_B_DATASET_IDS
+
         primary_recs = stage_b_recs
         exploratory_only = False
+        eff_expected_primary_ds: Sequence[str] | None = (
+            tuple(expected_stage_b_datasets)
+            if expected_stage_b_datasets is not None
+            else FROZEN_STAGE_B_DATASET_IDS
+        )
     elif stage_a_recs and not has_invalid_stage:
         primary_recs = stage_a_recs
         exploratory_only = True
         non_confirmatory_only = False
+        eff_expected_primary_ds = None
     else:
         primary_recs = [r for r in records if r.get("stage") in valid_stages] or list(records)
         exploratory_only = True
         non_confirmatory_only = True
+        eff_expected_primary_ds = None
 
     def _compute_eff_score(r: Mapping[str, Any]) -> float | None:
         sk = _record_fixed_skill(r)
@@ -793,6 +905,7 @@ def compute_gc2_leaderboards_and_verdict(
     pq_board = _rank_board(
         primary_recs,
         eligible_entrants=entrants_present,
+        expected_datasets=eff_expected_primary_ds,
         score_extractor=_record_fixed_skill,
         alpha=alpha,
         bootstrap_reps=bootstrap_reps,

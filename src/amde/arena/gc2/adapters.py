@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import importlib.metadata
 import inspect
+import random
 import shutil
 import socket
 import sys
@@ -233,6 +234,8 @@ class GC2AutoGluonAdapter:
         t0 = time.perf_counter()
         cpu0 = time.process_time()
         try:
+            random.seed(int(seed))
+            np.random.seed(int(seed))
             y_tr, y_va = _validate_inputs(
                 X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, X_test=X_test, task_type=task_type
             )
@@ -340,6 +343,8 @@ class GC2FLAMLAdapter:
         t0 = time.perf_counter()
         cpu0 = time.process_time()
         try:
+            random.seed(int(seed))
+            np.random.seed(int(seed))
             y_tr, y_va = _validate_inputs(
                 X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, X_test=X_test, task_type=task_type
             )
@@ -473,6 +478,8 @@ class GC2H2OAutoMLAdapter:
         cpu0 = time.process_time()
         ice_tmp: Optional[tempfile.TemporaryDirectory[str]] = None
         try:
+            random.seed(int(seed))
+            np.random.seed(int(seed))
             y_tr, y_va = _validate_inputs(
                 X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, X_test=X_test, task_type=task_type
             )
@@ -521,13 +528,15 @@ class GC2H2OAutoMLAdapter:
                 raise RuntimeError("H2OAutoML completed with no trained leader model before timeout.")
 
             classes = np.unique(y_tr)
+            prob_col_names = [str(c) for c in classes]
             val_pred = None
             val_proba = None
             if hf_va is not None:
                 vpdf = aml.leader.predict(hf_va).as_data_frame()
                 val_pred = np.asarray(vpdf.iloc[:, 0])
                 if task_type in ("binary", "multiclass") and vpdf.shape[1] > 1:
-                    val_proba = _align_and_validate_proba(vpdf.iloc[:, 1:].to_numpy(dtype=np.float64), n_samples=len(df_va), classes=classes)
+                    v_prob_df = vpdf[prob_col_names] if all(col in vpdf.columns for col in prob_col_names) else vpdf.iloc[:, 1:]
+                    val_proba = _align_and_validate_proba(v_prob_df.to_numpy(dtype=np.float64), n_samples=len(df_va), classes=classes)
 
             t_inf0 = time.perf_counter()
             df_te, _ = _to_dataframe(X_test, cols)
@@ -539,7 +548,8 @@ class GC2H2OAutoMLAdapter:
             test_pred = np.asarray(tpdf.iloc[:, 0])
             test_proba = None
             if task_type in ("binary", "multiclass") and tpdf.shape[1] > 1:
-                test_proba = _align_and_validate_proba(tpdf.iloc[:, 1:].to_numpy(dtype=np.float64), n_samples=len(df_te), classes=classes)
+                t_prob_df = tpdf[prob_col_names] if all(col in tpdf.columns for col in prob_col_names) else tpdf.iloc[:, 1:]
+                test_proba = _align_and_validate_proba(t_prob_df.to_numpy(dtype=np.float64), n_samples=len(df_te), classes=classes)
 
             lb_rows = int(aml.leaderboard.nrows) if aml.leaderboard is not None else 1
             return AutoMLFitResult(
@@ -606,6 +616,8 @@ class LightAutoMLAdapter:
         t0 = time.perf_counter()
         cpu0 = time.process_time()
         try:
+            random.seed(int(seed))
+            np.random.seed(int(seed))
             y_tr, y_va = _validate_inputs(
                 X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, X_test=X_test, task_type=task_type
             )
@@ -718,6 +730,8 @@ class MLJARSupervisedAdapter:
         t0 = time.perf_counter()
         cpu0 = time.process_time()
         try:
+            random.seed(int(seed))
+            np.random.seed(int(seed))
             y_tr, y_va = _validate_inputs(
                 X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, X_test=X_test, task_type=task_type
             )
@@ -1020,6 +1034,8 @@ class PyCaretCoreAdapter:
         t0 = time.perf_counter()
         cpu0 = time.process_time()
         try:
+            random.seed(int(seed))
+            np.random.seed(int(seed))
             y_tr, y_va = _validate_inputs(
                 X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, X_test=X_test, task_type=task_type
             )
@@ -1051,6 +1067,23 @@ class PyCaretCoreAdapter:
                     log_experiment=False,
                     verbose=False,
                 )
+                if task_type == "multiclass" and hasattr(exp, "add_metric"):
+                    from sklearn.metrics import log_loss as _sk_log_loss
+
+                    def _mc_log_loss(yt: Any, yp: Any) -> float:
+                        return float(_sk_log_loss(yt, yp, labels=classes))
+
+                    try:
+                        exp.add_metric(
+                            id="logloss",
+                            name="Log Loss",
+                            score_func=_mc_log_loss,
+                            target="pred_proba",
+                            greater_is_better=False,
+                        )
+                        sort_metric = "Log Loss"
+                    except (RuntimeError, ValueError, TypeError):
+                        sort_metric = "Accuracy"
                 best = exp.compare_models(
                     fold=3,
                     sort=sort_metric,
@@ -1147,6 +1180,8 @@ class BlueCastAdapter:
         t0 = time.perf_counter()
         cpu0 = time.process_time()
         try:
+            random.seed(int(seed))
+            np.random.seed(int(seed))
             y_tr, y_va = _validate_inputs(
                 X_train=X_train, y_train=y_train, X_val=X_val, y_val=y_val, X_test=X_test, task_type=task_type
             )

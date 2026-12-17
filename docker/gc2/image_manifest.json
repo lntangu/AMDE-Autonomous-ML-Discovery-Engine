@@ -171,7 +171,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "ption caused XGBoost to fail during training (ImportError)... Skipping this model.\n\t\t`import xgboost` failed. A quick tip is to install via `pip install autogluon.tabular[xgboost]==1.6.3`.\n\tWarning: Exception caused LightGBMLarge to fail during training (ImportError)... Skipping this model.\n\t\t`import lightgbm` failed. A quick tip is to install via `pip install autogluon.tabular[lightgbm]==1.6.3`.\n",
         "smoke_stderr": "used NeuralNetFastAI to fail during training (ImportError)... Skipping this model.\n\t\tImport fastai failed. A quick tip is to install via `pip install autogluon.tabular[fastai]==1.6.3`. \n\tWarning: Exception caused XGBoost to fail during training (ImportError)... Skipping this model.\n\t\t`import xgboost` failed. A quick tip is to install via `pip install autogluon.tabular[xgboost]==1.6.3`.\n\tWarning: Exception caused LightGBMLarge to fail during training (ImportError)... Skipping this model.\n\t\t`import lightgbm` failed. A quick tip is to install via `pip install autogluon.tabular[lightgbm]==1.6.3`.\n"
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "flaml_automl",
@@ -275,7 +277,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "propagate the scikit-learn configuration of the current thread to the joblib workers.\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/sklearn/utils/parallel.py:144: UserWarning: `sklearn.utils.parallel.delayed` should be used with `sklearn.utils.parallel.Parallel` to make it possible to propagate the scikit-learn configuration of the current thread to the joblib workers.\n  warnings.warn(\n",
         "smoke_stderr": ""
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "h2o_automl_oss",
@@ -383,7 +387,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "/usr/local/lib/python3.11/site-packages/h2o/frame.py:1983: H2ODependencyWarning: Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using multi-thread, install polars and pyarrow and use it as pandas_df = h2o_df.as_data_frame(use_multi_thread=True)\n\n  warnings.warn(\"Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using\"\n",
         "smoke_stderr": "install polars and pyarrow and use it as pandas_df = h2o_df.as_data_frame(use_multi_thread=True)\n\n  warnings.warn(\"Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using\"\n/usr/local/lib/python3.11/site-packages/h2o/frame.py:1983: H2ODependencyWarning: Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using multi-thread, install polars and pyarrow and use it as pandas_df = h2o_df.as_data_frame(use_multi_thread=True)\n\n  warnings.warn(\"Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using\"\n"
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "lightautoml",
@@ -544,7 +550,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "age isn't installed\")\n/usr/local/lib/python3.11/site-packages/lightautoml/text/embed.py:24: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n/usr/local/lib/python3.11/site-packages/lightautoml/text/dl_transformers.py:25: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n",
         "smoke_stderr": "/usr/local/lib/python3.11/site-packages/lightautoml/ml_algo/dl_model.py:40: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n/usr/local/lib/python3.11/site-packages/lightautoml/text/embed.py:24: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n/usr/local/lib/python3.11/site-packages/lightautoml/text/dl_transformers.py:25: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n"
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "mljar_supervised",
@@ -693,7 +701,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "",
         "smoke_stderr": ""
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "fedot_automl",
@@ -896,7 +906,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "",
         "smoke_stderr": ""
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "tpot2_automl",
@@ -1044,7 +1056,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "from using this package or pin to Setuptools<81.\n  import pkg_resources\n/usr/local/lib/python3.12/site-packages/stopit/__init__.py:10: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\n",
         "smoke_stderr": "py:10: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\n/usr/local/lib/python3.12/site-packages/stopit/__init__.py:10: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\n"
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "pycaret_core",
@@ -1236,7 +1250,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "ocal/lib/python3.12/logging/__init__.py\", line 1231, in __init__\n    StreamHandler.__init__(self, self._open())\n                                 ^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/logging/__init__.py\", line 1263, in _open\n    return open_func(self.baseFilename, self.mode,\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nPermissionError: [Errno 13] Permission denied: '/work/logs.log'\n",
         "smoke_stderr": "all last):\n  File \"/usr/local/lib/python3.12/site-packages/pycaret/internal/logging.py\", line 131, in create_logger\n    ch = logging.FileHandler(path)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/logging/__init__.py\", line 1231, in __init__\n    StreamHandler.__init__(self, self._open())\n                                 ^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/logging/__init__.py\", line 1263, in _open\n    return open_func(self.baseFilename, self.mode,\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nPermissionError: [Errno 13] Permission denied: '/work/logs.log'\n"
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "bluecast_automl",
@@ -1392,7 +1408,9 @@
         "memory_probe_rc": 137,
         "worker_stderr": "2026-12-17 06:59:36,472 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-17 06:59:36,473 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-17 06:59:36,474 - root - INFO - Predicting...\n2026-12-17 06:59:36,474 - root - INFO - Start predicting on new data using Xgboost model.\n2026-12-17 06:59:36,489 - root - INFO - Finished predicting\n",
         "smoke_stderr": "6-12-17 07:00:38,913 - root - INFO - Start date column conversion (transform).\n2026-12-17 07:00:38,913 - root - INFO - Start checking if DataFrame schema of new data is consistent with previous data.\n2026-12-17 07:00:38,913 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-17 07:00:38,913 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-17 07:00:38,915 - root - INFO - Predicting...\n2026-12-17 07:00:38,915 - root - INFO - Start predicting on new data using Xgboost model.\n2026-12-17 07:00:38,926 - root - INFO - Finished predicting\n"
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "amde_v7_1_automl",
@@ -1538,7 +1556,9 @@
           "gil_released": true
         },
         "gc2_adapters_file": "/opt/amde/src/amde/arena/gc2/adapters.py"
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": true
     },
     {
       "entrant_id": "tabicl_v2",
@@ -1596,7 +1616,7 @@
         "typing_extensions==4.16.0",
         "tzdata==2026.6"
       ],
-      "container_smoke_passed": true,
+      "container_smoke_passed": false,
       "isolation_checks": {
         "non_root": true,
         "network_none": true,
@@ -1606,7 +1626,7 @@
         "writable_output_mount": true,
         "missing_y_test_contract": true
       },
-      "status": "QUALIFIED_TRACK_B_OFFLINE_GUARD",
+      "status": "EXCLUDED_MISSING_OFFLINE_WEIGHTS",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
       "resource_enforcement_checks": {
@@ -1664,7 +1684,11 @@
         "memory_probe_rc": 137,
         "worker_stderr": "",
         "smoke_stderr": ""
-      }
+      },
+      "container_isolation_passed": true,
+      "predictive_qualified": false
     }
-  ]
+  ],
+  "main_track_qualified_count": 10,
+  "track_b_predictive_qualified_count": 0
 }

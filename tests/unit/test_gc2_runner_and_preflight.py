@@ -241,6 +241,8 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
             payload_checks: list[dict[str, object]] = []
 
             def fake_docker_run(cmd, **kwargs):  # type: ignore[no-untyped-def]
+                if len(cmd) >= 2 and cmd[:2] == ["docker", "info"]:
+                    return subprocess.CompletedProcess(args=cmd, returncode=0, stdout='{"runsc":{},"runc":{}}\n', stderr="")
                 if len(cmd) >= 3 and cmd[:3] == ["docker", "image", "inspect"]:
                     inspect_cmds.append(list(cmd))
                     return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="sha256:" + "a" * 64 + "\n", stderr="")
@@ -360,6 +362,8 @@ class GC2RunnerAndPreflightTests(unittest.TestCase):
 
             # Digest mismatch on docker image inspect must fail closed cleanly
             def fake_bad_inspect(cmd, **kwargs):  # type: ignore[no-untyped-def]
+                if len(cmd) >= 2 and cmd[:2] == ["docker", "info"]:
+                    return subprocess.CompletedProcess(args=cmd, returncode=0, stdout='{"runsc":{}}\n', stderr="")
                 return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="sha256:" + "b" * 64 + "\n", stderr="")
 
             with (
@@ -837,6 +841,8 @@ print(json.dumps({
 
             def fake_timeout_docker(cmd, **kwargs):  # type: ignore[no-untyped-def]
                 seen_cmds.append(list(cmd))
+                if len(cmd) >= 2 and cmd[:2] == ["docker", "info"]:
+                    return subprocess.CompletedProcess(args=cmd, returncode=0, stdout='{"runsc":{}}\n', stderr="")
                 if cmd[:3] == ["docker", "image", "inspect"]:
                     return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="sha256:" + "c" * 64 + "\n", stderr="")
                 if cmd[:2] == ["docker", "run"]:

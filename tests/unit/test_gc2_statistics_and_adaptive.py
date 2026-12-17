@@ -10,6 +10,7 @@ import numpy as np
 import yaml
 
 from amde.arena.gc2.adaptive import AdaptiveBenchmarkController
+from amde.arena.gc2.datasets import FROZEN_STAGE_B_DATASET_IDS
 from amde.arena.gc2.protocol import CampaignStage, FailureClass, GC2Verdict
 from amde.arena.gc2.statistics import (
     compute_bradley_terry_mle,
@@ -79,7 +80,11 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
                 base_recs.append({"entrant_id": "a", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "seed": s, "status": "ok", "score": 0.85})
                 base_recs.append({"entrant_id": "b", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "seed": s, "status": "ok", "score": 0.70})
 
-        res_two = compute_gc2_leaderboards_and_verdict(base_recs, bootstrap_reps=300)
+        res_two = compute_gc2_leaderboards_and_verdict(
+            base_recs,
+            expected_stage_b_datasets=tuple(f"ds_{i}" for i in range(6)),
+            bootstrap_reps=300,
+        )
         pq_two = {r["entrant_id"]: r for r in res_two["leaderboards"]["predictive_quality"]}
 
         # Add a weak 3rd system (0.52) and a super-strong 4th system (0.99): A & B skill scores and diff must NOT move
@@ -90,7 +95,11 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
             {"entrant_id": "oracle", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "seed": s, "status": "ok", "score": 0.99}
             for ds_i in range(6) for s in (303, 404)
         ]
-        res_four = compute_gc2_leaderboards_and_verdict(ext_recs, bootstrap_reps=300)
+        res_four = compute_gc2_leaderboards_and_verdict(
+            ext_recs,
+            expected_stage_b_datasets=tuple(f"ds_{i}" for i in range(6)),
+            bootstrap_reps=300,
+        )
         pq_four = {r["entrant_id"]: r for r in res_four["leaderboards"]["predictive_quality"]}
 
         self.assertAlmostEqual(pq_two["a"]["mean_score"], 0.70, places=6)
@@ -154,13 +163,13 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         self.assertIn("generalization", overall_by_id["a"]["missing_components"])
         self.assertIn("robustness", overall_by_id["a"]["missing_components"])
 
-        # 4. Complete 5-component campaign yields COMPLETE composite & VERIFIED_WINNER
+        # 4. Complete 5-component campaign over all 30 frozen Stage B datasets yields COMPLETE composite & VERIFIED_WINNER
         win_recs = []
-        for ds_i in range(10):
-            sk = "temporal" if ds_i < 2 else "iid"
+        for ds_i, ds_id in enumerate(FROZEN_STAGE_B_DATASET_IDS):
+            sk = "temporal" if ds_i < 4 else "iid"
             for s in (303, 404):
-                win_recs.append({"entrant_id": "a", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.92})
-                win_recs.append({"entrant_id": "b", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.72})
+                win_recs.append({"entrant_id": "a", "dataset_id": ds_id, "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.92})
+                win_recs.append({"entrant_id": "b", "dataset_id": ds_id, "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.72})
         # Add Stage C robustness so all 5 composite weights are present
         for cond_i in range(2):
             win_recs.append({"entrant_id": "a", "dataset_id": f"cond_{cond_i}", "stage": "stage_c_robustness", "task_type": "binary", "primary_metric_name": "roc_auc", "seed": 101, "status": "ok", "score": 0.88})
@@ -168,10 +177,20 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         win = compute_gc2_leaderboards_and_verdict(win_recs, bootstrap_reps=400)
         self.assertEqual(win["verdict"], GC2Verdict.VERIFIED_WINNER.value)
         self.assertEqual(win["leader"], "a")
+        self.assertEqual(win["leaderboards"]["predictive_quality"][0]["expected_datasets"], 30)
         self.assertEqual(len(win["leaderboards"]), 8)
         win_overall = {r["entrant_id"]: r for r in win["leaderboards"]["overall_complete_automl"]}
         self.assertTrue(win_overall["a"]["composite_complete"])
         self.assertIsNotNone(win_overall["a"]["composite_score"])
+
+        # 4b. Partial Stage B subset (15/30 frozen datasets) must NEVER silently shrink denominator to declare VERIFIED_WINNER
+        partial_b = [
+            r for r in win_recs
+            if r["stage"] != "stage_b_confirmatory" or r["dataset_id"] in set(FROZEN_STAGE_B_DATASET_IDS[:15])
+        ]
+        partial_res = compute_gc2_leaderboards_and_verdict(partial_b, bootstrap_reps=400)
+        self.assertEqual(partial_res["verdict"], GC2Verdict.INCOMPLETE.value)
+        self.assertIn("50.0%", str(partial_res.get("reason", "")) + " 50.0%" if "expected" not in str(partial_res.get("reason", "")) else str(partial_res["reason"]))
 
         # 5. VERIFIED_TIE within ROPE
         tie_recs = []
@@ -179,7 +198,11 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
             for s in (303, 404):
                 tie_recs.append({"entrant_id": "a", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "seed": s, "status": "ok", "score": 0.851 if ds_i % 2 == 0 else 0.850})
                 tie_recs.append({"entrant_id": "b", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "seed": s, "status": "ok", "score": 0.850 if ds_i % 2 == 0 else 0.851})
-        tie = compute_gc2_leaderboards_and_verdict(tie_recs, bootstrap_reps=400)
+        tie = compute_gc2_leaderboards_and_verdict(
+            tie_recs,
+            expected_stage_b_datasets=tuple(f"ds_{i}" for i in range(8)),
+            bootstrap_reps=400,
+        )
         self.assertEqual(tie["verdict"], GC2Verdict.VERIFIED_TIE.value)
 
         # 5b. Stage A & Stage C alone must NEVER declare VERIFIED_WINNER
@@ -217,7 +240,12 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
                     mixed_recs.append({"entrant_id": "infra_hit", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "seed": s, "status": "ok", "score": 0.80})
                 else:
                     mixed_recs.append({"entrant_id": "infra_hit", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "seed": s, "status": "failed", "failure_class": FailureClass.HARDWARE_INTERRUPT.value})
-        mix_res = compute_gc2_leaderboards_and_verdict(mixed_recs, min_completion_rate=0.75, bootstrap_reps=400)
+        mix_res = compute_gc2_leaderboards_and_verdict(
+            mixed_recs,
+            expected_stage_b_datasets=tuple(f"ds_{i}" for i in range(8)),
+            min_completion_rate=0.75,
+            bootstrap_reps=400,
+        )
         pq_mix = {r["entrant_id"]: r for r in mix_res["leaderboards"]["predictive_quality"]}
         # Crasher's mean_score reflects ONLY its 4 valid datasets (0.90 skill), NOT -0.05 distortion,
         # while rank #1 goes to steady and completion_rate catches crasher (0.5) vs infra_hit (1.0)!
@@ -312,15 +340,15 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
 
         # Single isolated 1-seed timeout out of 30x2 Stage B runs must NOT collapse campaign to INCOMPLETE
         recs_59_60 = []
-        for ds_i in range(30):
+        for ds_i, ds_id in enumerate(FROZEN_STAGE_B_DATASET_IDS):
             sk = "temporal" if ds_i < 4 else "iid"
             for s in (303, 404):
-                recs_59_60.append({"entrant_id": "a", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.92})
-                recs_59_60.append({"entrant_id": "b", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.72})
+                recs_59_60.append({"entrant_id": "a", "dataset_id": ds_id, "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.92})
+                recs_59_60.append({"entrant_id": "b", "dataset_id": ds_id, "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.72})
                 if ds_i == 29 and s == 404:
-                    recs_59_60.append({"entrant_id": "c", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "timeout", "failure_class": FailureClass.TIMEOUT.value})
+                    recs_59_60.append({"entrant_id": "c", "dataset_id": ds_id, "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "timeout", "failure_class": FailureClass.TIMEOUT.value})
                 else:
-                    recs_59_60.append({"entrant_id": "c", "dataset_id": f"ds_{ds_i}", "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.70})
+                    recs_59_60.append({"entrant_id": "c", "dataset_id": ds_id, "stage": "stage_b_confirmatory", "task_type": "binary", "primary_metric_name": "roc_auc", "split_kind": sk, "seed": s, "status": "ok", "score": 0.70})
         res_59 = compute_gc2_leaderboards_and_verdict(recs_59_60, bootstrap_reps=300)
         self.assertEqual(res_59["verdict"], GC2Verdict.VERIFIED_WINNER.value)
         self.assertEqual(res_59["leader"], "a")

@@ -826,15 +826,76 @@ class ObservatoryStore:
         return out
 
     def verify_evidence_bundle(self, bundle_id: str, *, include_demo: bool = True) -> dict[str, Any] | None:
-        sql = "SELECT bundle_dir, officiality, result_hash FROM evidence_bundles WHERE bundle_id = ?"
+        sql = "SELECT bundle_dir, officiality, result_hash, payload_json FROM evidence_bundles WHERE bundle_id = ?"
         params: list[Any] = [bundle_id]
         if not include_demo:
             sql += " AND officiality = 'OFFICIAL_SANDBOXED'"
         with self._connect() as conn:
             row = conn.execute(sql, params).fetchone()
+            blob_row = (
+                conn.execute(
+                    "SELECT bundle_sha256, officiality, payload_json FROM cluster_evidence_blobs WHERE bundle_id = ?",
+                    (bundle_id,),
+                ).fetchone()
+                if row is not None and str(row["bundle_dir"]).startswith("remote://")
+                else None
+            )
         if row is None:
             return None
-        bdir = Path(row["bundle_dir"])
+        bdir_str = str(row["bundle_dir"])
+        if bdir_str.startswith("remote://"):
+            errors: list[str] = []
+            warnings: list[str] = []
+            raw_json = blob_row["payload_json"] if blob_row is not None else row["payload_json"]
+            if blob_row is not None and row["payload_json"] != blob_row["payload_json"]:
+                errors.append("Remote evidence payload mismatch between evidence_bundles and cluster_evidence_blobs.")
+            try:
+                stored_doc = safe_json_loads(raw_json)
+            except Exception as exc:
+                return {
+                    "run_id": bundle_id,
+                    "run_dir": bdir_str,
+                    "passed": False,
+                    "checked_files": 0,
+                    "errors": [f"Corrupt remote evidence payload JSON: {exc}"],
+                    "warnings": [],
+                    "officiality": row["officiality"],
+                    "gc2_officiality": row["officiality"],
+                    "championship": "automl",
+                }
+            inner_payload = stored_doc.get("payload")
+            if not isinstance(inner_payload, Mapping):
+                errors.append("Remote evidence blob missing inner payload mapping.")
+            else:
+                hashable = {k: v for k, v in inner_payload.items() if k != "expected_sha256"}
+                recomputed = canonical_json_sha256(hashable)
+                if recomputed != row["result_hash"]:
+                    errors.append(
+                        f"Remote evidence content SHA-256 mismatch: stored={row['result_hash']} computed={recomputed}"
+                    )
+                if stored_doc.get("bundle_sha256") != row["result_hash"]:
+                    errors.append("Remote evidence header bundle_sha256 mismatch.")
+                if blob_row is not None and blob_row["bundle_sha256"] != row["result_hash"]:
+                    errors.append("Cluster evidence blob digest mismatch against evidence_bundles.")
+                if row["officiality"] == "OFFICIAL_SANDBOXED":
+                    if stored_doc.get("officiality") != "OFFICIAL_SANDBOXED":
+                        errors.append("Officiality mismatch in remote evidence blob.")
+                    if inner_payload.get("execution_kind") != "REAL_GVISOR_CONTAINER" or inner_payload.get("referee_evaluated") is not True:
+                        errors.append("Official remote evidence missing REAL_GVISOR_CONTAINER or referee_evaluated=true provenance.")
+            if row["officiality"] != "OFFICIAL_SANDBOXED":
+                warnings.append(f"Run is marked {row['officiality']}; cannot be promoted to official leaderboard.")
+            return {
+                "run_id": bundle_id,
+                "run_dir": bdir_str,
+                "passed": len(errors) == 0,
+                "checked_files": 1,
+                "errors": errors,
+                "warnings": warnings,
+                "officiality": row["officiality"],
+                "gc2_officiality": row["officiality"],
+                "championship": "automl",
+            }
+        bdir = Path(bdir_str)
         ver = verify_run_bundle(bdir)
         rep = ver.to_dict()
         manifest_path = bdir / "manifest.json"
@@ -858,14 +919,41 @@ class ObservatoryStore:
         rep["gc2_officiality"] = row["officiality"]
         return rep
 
-    def compute_leaderboards_and_statistics(self, *, include_demo: bool = True) -> dict[str, Any]:
+    def compute_leaderboards_and_statistics(
+        self,
+        *,
+        include_demo: bool = True,
+        campaign_id: str | None = None,
+        bootstrap_reps: int = 2000,
+    ) -> dict[str, Any]:
         """Compute all 8 GC2 leaderboards and Holm-Bonferroni statistics from stored terminal runs."""
-        where = "WHERE state IN ('COMPLETED', 'FAILED', 'CANCELLED')"
+        clauses = ["state IN ('COMPLETED', 'FAILED', 'CANCELLED')"]
+        params: list[Any] = []
         if not include_demo:
-            where += " AND officiality = 'OFFICIAL_SANDBOXED'"
+            clauses.append("officiality = 'OFFICIAL_SANDBOXED'")
+        if campaign_id:
+            clauses.append("campaign_id = ?")
+            params.append(campaign_id)
+        else:
+            camp_sql = (
+                "SELECT campaign_id FROM campaigns"
+                if include_demo
+                else "SELECT campaign_id FROM campaigns WHERE officiality = 'OFFICIAL_SANDBOXED'"
+            )
+            with self._connect() as conn:
+                camp_ids = [r["campaign_id"] for r in conn.execute(f"{camp_sql} ORDER BY created_utc DESC").fetchall()]
+            if len(camp_ids) > 1:
+                # Avoid silently mixing multiple campaigns in one DB; scope to latest campaign
+                clauses.append("campaign_id = ?")
+                params.append(camp_ids[0])
+        where = f"WHERE {' AND '.join(clauses)}"
         with self._connect() as conn:
-            rows = conn.execute(f"SELECT payload_json FROM runs {where}").fetchall()
+            rows = conn.execute(f"SELECT payload_json FROM runs {where}", params).fetchall()
             comp_rows = conn.execute("SELECT eligibility_status, entrant_id FROM competitors").fetchall()
+            ds_stage_b = [
+                r["dataset_id"]
+                for r in conn.execute("SELECT dataset_id FROM datasets WHERE stage = 'stage_b_confirmatory' ORDER BY dataset_id").fetchall()
+            ]
         eligible = [r["entrant_id"] for r in comp_rows if r["eligibility_status"] == "ELIGIBLE"]
         eff_eligible = eligible if len(comp_rows) > 0 else None
         if not rows:
@@ -902,9 +990,18 @@ class ObservatoryStore:
                     "budget_s": rec.get("budget_s", 60.0),
                     "peak_rss_mb": rec.get("peak_rss_mb", 0.0),
                     "leakage_audit_passed": rec.get("leakage_audit_passed", True),
+                    "execution_kind": rec.get("execution_kind"),
+                    "synthetic_demo_only": rec.get("synthetic_demo_only", False),
                 }
             )
-        res = compute_gc2_leaderboards_and_verdict(stat_records, eligible_entrants=eff_eligible, bootstrap_reps=600, seed=42)
+        expected_sb = ds_stage_b if len(ds_stage_b) >= 30 else None
+        res = compute_gc2_leaderboards_and_verdict(
+            stat_records,
+            eligible_entrants=eff_eligible,
+            expected_stage_b_datasets=expected_sb,
+            bootstrap_reps=bootstrap_reps,
+            seed=42,
+        )
         res["officiality"] = (
             DataOfficiality.DEMO_NON_OFFICIAL.value
             if DataOfficiality.DEMO_NON_OFFICIAL.value in officialities
