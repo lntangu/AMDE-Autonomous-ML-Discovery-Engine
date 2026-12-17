@@ -660,12 +660,21 @@ class AMDE4Engine:
             starter_specs = [m for m in candidate_pool if m["family"] in avail][:max_starters]
         elif budget >= 4:
             if self.is_classification and n_classes >= 8:
-                candidate_pool = [
-                    {"family": "lgbm", "n_estimators": 120, "max_depth": 8, "learning_rate": 0.08, "num_leaves": 31, "subsample": 0.85},
-                    {"family": "xgboost", "n_estimators": 120, "max_depth": 6, "learning_rate": 0.08, "subsample": 0.85, "colsample_bytree": 0.85},
-                    {"family": "tree_ensemble", "ensemble_type": "hist_gradient_boosting", "n_estimators": 120, "max_depth": 8, "min_samples_split": 2},
-                    {"family": "catboost", "iterations": 100, "depth": 5, "learning_rate": 0.1, "l2_leaf_reg": 3.0},
-                ]
+                if float(timeout_seconds) <= 6.0:
+                    candidate_pool = [
+                        {"family": "lgbm", "n_estimators": 60, "max_depth": 8, "learning_rate": 0.1, "num_leaves": 31, "subsample": 0.85},
+                        {"family": "xgboost", "n_estimators": 60, "max_depth": 6, "learning_rate": 0.1, "subsample": 0.85, "colsample_bytree": 0.85},
+                        {"family": "linear", "C": 1.0, "penalty": "l2"},
+                        {"family": "tree_ensemble", "ensemble_type": "hist_gradient_boosting", "n_estimators": 50, "max_depth": 6, "min_samples_split": 2},
+                        {"family": "catboost", "iterations": 60, "depth": 5, "learning_rate": 0.1, "l2_leaf_reg": 3.0},
+                    ]
+                else:
+                    candidate_pool = [
+                        {"family": "lgbm", "n_estimators": 120, "max_depth": 8, "learning_rate": 0.08, "num_leaves": 31, "subsample": 0.85},
+                        {"family": "xgboost", "n_estimators": 120, "max_depth": 6, "learning_rate": 0.08, "subsample": 0.85, "colsample_bytree": 0.85},
+                        {"family": "tree_ensemble", "ensemble_type": "hist_gradient_boosting", "n_estimators": 120, "max_depth": 8, "min_samples_split": 2},
+                        {"family": "catboost", "iterations": 100, "depth": 5, "learning_rate": 0.1, "l2_leaf_reg": 3.0},
+                    ]
             else:
                 candidate_pool = [
                     {"family": "lgbm", "n_estimators": 140, "max_depth": 8, "learning_rate": 0.08, "num_leaves": 31, "subsample": 0.85},
