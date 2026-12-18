@@ -1766,7 +1766,7 @@ export default {
              AND EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND result_commit_id=? AND state=?)`
           ).bind(now, lid, wid, tid, tid, idemKey, st);
           const eventStore = chain.statement;
-          const response = { accepted: true, already_recorded: false, task_id: tid, run_id: runId, bundle_id: bundleId, bundle_sha256: bsha, event_seq: chain.event.seq, event_hash: chain.event.event_hash };
+          const response = { accepted: true, already_recorded: false, state: st, task_id: tid, run_id: runId, bundle_id: bundleId, bundle_sha256: bsha, event_seq: chain.event.seq, event_hash: chain.event.event_hash };
           const storeIdempotency = db.prepare(
             `INSERT INTO cluster_idempotency (idempotency_key, task_id, attempt_number, payload_sha256, response_json, created_utc)
              SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND result_commit_id=? AND state=?)`
