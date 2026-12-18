@@ -23,6 +23,7 @@ import pandas as pd
 from sklearn.datasets import make_classification
 
 from amde.arena.artifacts.hashing import canonical_json_sha256
+from amde.arena.gc2.adaptive import SCHEDULER_VERSION, AdaptiveBenchmarkController
 from amde.arena.gc2.cluster import (
     DuplicateSubmissionError,
     FederatedWorkerClient,
@@ -370,8 +371,28 @@ class GC2WorkerPythonR2EndToEndTests(unittest.TestCase):
                 base_url = f"http://127.0.0.1:{boot['port']}"
                 admin_tok = boot["adminToken"]
 
-                # Enqueue OFFICIAL_SANDBOXED task via Worker admin API
+                # Enqueue OFFICIAL_SANDBOXED task via Worker admin API with Python-computed neutral hashes
                 cid = "GC2-E2E-CAMPAIGN"
+                e2e_tasks = [
+                    {
+                        "task_id": f"{cid}_t1",
+                        "stage": "stage_a_screening",
+                        "cohort_id": "stage_a_screening:oml_kr_vs_kp:s303",
+                        "cohort_position": 1,
+                        "entrant_id": "flaml_automl",
+                        "dataset_id": "oml_kr_vs_kp",
+                        "task_type": "binary",
+                        "category": "iid_classification",
+                        "primary_metric": "roc_auc",
+                        "split_kind": "iid",
+                        "tier": "medium",
+                        "budget_s": 60,
+                        "seed": 303,
+                        "shard_id": 0,
+                        "order_index": 1,
+                        "approved_image_digest": img_digest,
+                    }
+                ]
                 st, enq = _http_json(
                     "POST",
                     f"{base_url}/api/v2/control/campaigns/enqueue",
@@ -379,24 +400,11 @@ class GC2WorkerPythonR2EndToEndTests(unittest.TestCase):
                     body={
                         "campaign_id": cid,
                         "officiality": DataOfficiality.OFFICIAL_SANDBOXED.value,
-                        "tasks": [
-                            {
-                                "task_id": f"{cid}_t1",
-                                "stage": "stage_a_screening",
-                                "entrant_id": "flaml_automl",
-                                "dataset_id": "oml_kr_vs_kp",
-                                "task_type": "binary",
-                                "category": "iid_classification",
-                                "primary_metric": "roc_auc",
-                                "split_kind": "iid",
-                                "tier": "medium",
-                                "budget_s": 60,
-                                "seed": 303,
-                                "shard_id": 0,
-                                "order_index": 1,
-                                "approved_image_digest": img_digest,
-                            }
-                        ],
+                        "scheduler_version": SCHEDULER_VERSION,
+                        "frozen_config_sha256": "e" * 64,
+                        "schedule_sha256": AdaptiveBenchmarkController.compute_schedule_digest(e2e_tasks),
+                        "task_manifest_sha256": AdaptiveBenchmarkController.compute_task_manifest_digest(e2e_tasks),
+                        "tasks": e2e_tasks,
                     },
                 )
                 self.assertEqual(st, 201)
@@ -625,6 +633,26 @@ class GC2WorkerPythonR2EndToEndTests(unittest.TestCase):
                 boot = json.loads(boot_line)
                 base_url = f"http://127.0.0.1:{boot['port']}"
                 cid = "GC2-E2E-TAMPER"
+                tamper_tasks = [
+                    {
+                        "task_id": f"{cid}_t1",
+                        "stage": "stage_a_screening",
+                        "cohort_id": "stage_a_screening:oml_kr_vs_kp:s303",
+                        "cohort_position": 1,
+                        "entrant_id": "flaml_automl",
+                        "dataset_id": "oml_kr_vs_kp",
+                        "task_type": "binary",
+                        "category": "iid_classification",
+                        "primary_metric": "roc_auc",
+                        "split_kind": "iid",
+                        "tier": "medium",
+                        "budget_s": 60,
+                        "seed": 303,
+                        "shard_id": 0,
+                        "order_index": 1,
+                        "approved_image_digest": img_digest,
+                    }
+                ]
                 st, _ = _http_json(
                     "POST",
                     f"{base_url}/api/v2/control/campaigns/enqueue",
@@ -632,24 +660,11 @@ class GC2WorkerPythonR2EndToEndTests(unittest.TestCase):
                     body={
                         "campaign_id": cid,
                         "officiality": DataOfficiality.OFFICIAL_SANDBOXED.value,
-                        "tasks": [
-                            {
-                                "task_id": f"{cid}_t1",
-                                "stage": "stage_a_screening",
-                                "entrant_id": "flaml_automl",
-                                "dataset_id": "oml_kr_vs_kp",
-                                "task_type": "binary",
-                                "category": "iid_classification",
-                                "primary_metric": "roc_auc",
-                                "split_kind": "iid",
-                                "tier": "medium",
-                                "budget_s": 60,
-                                "seed": 303,
-                                "shard_id": 0,
-                                "order_index": 1,
-                                "approved_image_digest": img_digest,
-                            }
-                        ],
+                        "scheduler_version": SCHEDULER_VERSION,
+                        "frozen_config_sha256": "f" * 64,
+                        "schedule_sha256": AdaptiveBenchmarkController.compute_schedule_digest(tamper_tasks),
+                        "task_manifest_sha256": AdaptiveBenchmarkController.compute_task_manifest_digest(tamper_tasks),
+                        "tasks": tamper_tasks,
                     },
                 )
                 self.assertEqual(st, 201)

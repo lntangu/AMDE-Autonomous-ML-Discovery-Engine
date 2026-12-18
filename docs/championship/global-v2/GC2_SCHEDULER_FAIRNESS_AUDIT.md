@@ -61,13 +61,14 @@ Inputs (eligible entrants by entrant_id, datasets by (tier_order, dataset_id), a
 - **Verified immutable frozen task definitions (`1,350` rows, contiguous `1..1350`):** `True`
 - **Baseline Schedule SHA-256:** `6ec7f76475d0d5e2c2152f505e34262f6e3a24ec984ecce62dd7d7cf6ce02720`
 - **Observed Frozen Definition SHA-256:** `6ec7f76475d0d5e2c2152f505e34262f6e3a24ec984ecce62dd7d7cf6ce02720`
-- **Mutable Runtime State Summary (expected to evolve during live execution):** `{"max_attempt_number": 2, "note": "Mutable runtime columns (state, attempt_number, worker_id, lease_id, updated_utc) evolve normally during execution.", "state_counts": {"COMPLETED": 66, "FAILED": 16, "QUEUED": 1267, "RUNNING": 1}}`
+- **Mutable Runtime State Summary (expected to evolve during live execution):** `{"max_attempt_number": 2, "note": "Mutable runtime columns (state, attempt_number, worker_id, lease_id, updated_utc) evolve normally during execution.", "state_counts": {"COMPLETED": 70, "FAILED": 20, "LEASED": 1, "QUEUED": 1259}}`
 - **Methodology Limitation Disclosure:** Active campaign AMDE-GC2-ULTIMATE-001 was frozen before neutral scheduler hardening and executes in fixed registry order (LEGACY_FIXED_ORDER, amde_v7_1_automl at cohort position 10/10). Its 1,350 immutable task definitions remain preserved without modification.
 
 ## 8. Automated Test Results
 
 - **manifest_sha256_entries:** `1402/1402 verified`
 - **node_control_plane_conformance:** `14/14 PASS (0 failed, 0 skipped)`
+- **python_e2e_worker_r2_referee:** `PASS (exact Python/Node schedule_sha256 & task_manifest_sha256 parity)`
 - **python_fairness_and_provenance:** `9/9 PASS (0 failed, 0 skipped)`
 - **python_gc2_full_discovery:** `96 run: 95 PASS, 0 FAIL, 1 skipped (Docker daemon active check)`
 - **python_v7_1_1_lifecycle:** `5/5 PASS`
