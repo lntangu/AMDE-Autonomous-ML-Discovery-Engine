@@ -51,6 +51,160 @@ async function sha256Hex(input) {
     .join("");
 }
 
+const NEUTRAL_SCHEDULER_VERSION = "2.2.0-neutral-balanced-latin";
+const VALID_SCHEDULER_TIERS = new Set(["small", "medium", "large"]);
+
+function isHex64(val) {
+  return typeof val === "string" && /^[a-f0-9]{64}$/.test(val.toLowerCase());
+}
+
+async function computeCanonicalScheduleSha256(tasks) {
+  const ordered = [...tasks].sort((a, b) => Number(a.order_index) - Number(b.order_index));
+  const rows = ordered.map((t) =>
+    canonicalSort({
+      order_index: Number(t.order_index),
+      stage: String(t.stage),
+      cohort_id: String(t.cohort_id || ""),
+      cohort_position: Number(t.cohort_position || 0),
+      dataset_id: String(t.dataset_id),
+      seed: Number(t.seed),
+      entrant_id: String(t.entrant_id),
+      tier: String(t.tier || "small"),
+      budget_s: Number(t.budget_s),
+    })
+  );
+  return sha256Hex(JSON.stringify(rows));
+}
+
+async function computeCanonicalTaskManifestSha256(tasks) {
+  const ordered = [...tasks].sort((a, b) => Number(a.order_index) - Number(b.order_index));
+  const rows = ordered.map((t) =>
+    canonicalSort({
+      approved_image_digest: t.approved_image_digest == null ? "" : String(t.approved_image_digest).toLowerCase(),
+      budget_s: Number(t.budget_s),
+      category: String(t.category || "iid_classification"),
+      cohort_id: String(t.cohort_id || ""),
+      cohort_position: Number(t.cohort_position || 0),
+      dataset_id: String(t.dataset_id),
+      entrant_id: String(t.entrant_id),
+      order_index: Number(t.order_index),
+      primary_metric: String(t.primary_metric || "roc_auc"),
+      seed: Number(t.seed),
+      shard_id: Number(t.shard_id ?? 0),
+      split_kind: String(t.split_kind || "iid"),
+      stage: String(t.stage),
+      task_id: String(t.task_id),
+      task_type: String(t.task_type || ""),
+      tier: String(t.tier || "small"),
+    })
+  );
+  return sha256Hex(JSON.stringify(rows));
+}
+
+function validateOfficialNeutralSchedule(sortedTasks) {
+  for (let i = 0; i < sortedTasks.length; i++) {
+    if (Number(sortedTasks[i].order_index) !== i + 1) {
+      return `order_index sequence must be contiguous 1..${sortedTasks.length}; found ${sortedTasks[i].order_index} at position ${i + 1}.`;
+    }
+  }
+  const entrantSet = new Set(sortedTasks.map((t) => t.entrant_id));
+  const kEntrants = entrantSet.size;
+  if (kEntrants < 1) return "Official schedule must contain at least 1 entrant.";
+
+  const cohorts = new Map();
+  for (const t of sortedTasks) {
+    if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(String(t.cohort_id || ""))) {
+      return `Task ${t.task_id} missing valid cohort_id.`;
+    }
+    if (!Number.isSafeInteger(Number(t.cohort_position)) || Number(t.cohort_position) < 1 || Number(t.cohort_position) > kEntrants) {
+      return `Task ${t.task_id} has invalid cohort_position=${t.cohort_position} for K=${kEntrants}.`;
+    }
+    if (!VALID_SCHEDULER_TIERS.has(String(t.tier || ""))) {
+      return `Task ${t.task_id} has unsupported tier=${t.tier}.`;
+    }
+    if (!t.task_type || !t.category || !t.primary_metric || !t.split_kind) {
+      return `Task ${t.task_id} is missing immutable definition metadata (task_type/category/primary_metric/split_kind).`;
+    }
+    if (!cohorts.has(t.cohort_id)) cohorts.set(t.cohort_id, []);
+    cohorts.get(t.cohort_id).push(t);
+  }
+
+  const globalPos = new Map();
+  const stagePos = new Map();
+  for (const eid of entrantSet) {
+    globalPos.set(eid, Array(kEntrants).fill(0));
+  }
+
+  for (const [cohortId, members] of cohorts.entries()) {
+    if (members.length !== kEntrants) {
+      return `Cohort ${cohortId} has ${members.length} tasks; expected complete coverage of ${kEntrants} entrants.`;
+    }
+    const orderedMembers = [...members].sort((a, b) => a.order_index - b.order_index);
+    const ref = orderedMembers[0];
+    const seenEntrants = new Set();
+    for (let p = 0; p < orderedMembers.length; p++) {
+      const m = orderedMembers[p];
+      if (seenEntrants.has(m.entrant_id)) {
+        return `Cohort ${cohortId} contains duplicate entrant ${m.entrant_id}.`;
+      }
+      seenEntrants.add(m.entrant_id);
+      if (Number(m.cohort_position) !== p + 1) {
+        return `Cohort ${cohortId} member ${m.task_id} has cohort_position=${m.cohort_position}; expected ${p + 1}.`;
+      }
+      if (
+        m.stage !== ref.stage ||
+        m.dataset_id !== ref.dataset_id ||
+        Number(m.seed) !== Number(ref.seed) ||
+        m.tier !== ref.tier ||
+        Number(m.budget_s) !== Number(ref.budget_s)
+      ) {
+        return `Cohort ${cohortId} has mismatched task parameters across entrants.`;
+      }
+      globalPos.get(m.entrant_id)[p] += 1;
+      if (!stagePos.has(m.stage)) {
+        const sMap = new Map();
+        for (const eid of entrantSet) sMap.set(eid, Array(kEntrants).fill(0));
+        stagePos.set(m.stage, sMap);
+      }
+      stagePos.get(m.stage).get(m.entrant_id)[p] += 1;
+    }
+    if (seenEntrants.size !== kEntrants) {
+      return `Cohort ${cohortId} has incomplete entrant coverage.`;
+    }
+  }
+
+  for (const [eid, counts] of globalPos.entries()) {
+    const diff = Math.max(...counts) - Math.min(...counts);
+    if (diff > 1) {
+      return `Position-balance invariant violated for entrant ${eid}: max-min diff=${diff} > 1.`;
+    }
+  }
+  for (const [st, sMap] of stagePos.entries()) {
+    for (const [eid, counts] of sMap.entries()) {
+      const diff = Math.max(...counts) - Math.min(...counts);
+      if (diff > 1) {
+        return `Stage ${st} position-balance invariant violated for entrant ${eid}: max-min diff=${diff} > 1.`;
+      }
+    }
+  }
+  return null;
+}
+
+function buildCompactCohortManifest(sortedTasks) {
+  const cohorts = [];
+  const cohortIdx = new Map();
+  const entries = [];
+  for (const t of sortedTasks) {
+    const cid = String(t.cohort_id || `${t.stage}:${t.dataset_id}:s${t.seed}`);
+    if (!cohortIdx.has(cid)) {
+      cohortIdx.set(cid, cohorts.length);
+      cohorts.push(cid);
+    }
+    entries.push([cohortIdx.get(cid), Number(t.cohort_position || 0)]);
+  }
+  return { cohorts, entries };
+}
+
 function scrubSecrets(val) {
   if (typeof val === "string") {
     return val
@@ -1290,27 +1444,108 @@ export default {
           const budget = Number(t.budget_s ?? 60);
           const seed = Number(t.seed ?? 101);
           const shard = Number(t.shard_id ?? 0);
-          const order = Number(t.order_index ?? idx + 1);
+          const defaultOrder = off === "DEMO_NON_OFFICIAL" ? idx + 1 : NaN;
+          const order = t.order_index === undefined || t.order_index === null ? defaultOrder : Number(t.order_index);
+          const cohortId = String(t.cohort_id ?? "");
+          const cohortPos = t.cohort_position === undefined || t.cohort_position === null ? null : Number(t.cohort_position);
           if (!/^[A-Za-z0-9_.-]{1,128}$/.test(taskId) || ids.has(taskId) ||
               !/^[A-Za-z0-9_.-]{1,128}$/.test(stage) || !/^[A-Za-z0-9_.-]{1,128}$/.test(entrant) || !/^[A-Za-z0-9_.-]{1,128}$/.test(dataset) ||
               !Number.isFinite(budget) || budget <= 0 || budget > 86400 || !Number.isSafeInteger(seed) || !Number.isInteger(shard) || shard < 0 || shard > 3 || !Number.isSafeInteger(order) || order < 1 || orders.has(order) ||
               (off === "OFFICIAL_SANDBOXED" && !/^sha256:[a-f0-9]{64}$/.test(digest || ""))) {
-            return jsonResponse({ error: `Invalid or duplicate task/order_index definition at index ${idx}; official tasks require a sha256 image digest and unique order_index.` }, 400, request, env);
+            return jsonResponse({ error: `Invalid or duplicate task/order_index definition at index ${idx}; official tasks require explicit unique order_index and a sha256 image digest.` }, 400, request, env);
           }
           ids.add(taskId);
           orders.add(order);
-          normalized.push({ ...t, task_id: taskId, stage, entrant_id: entrant, dataset_id: dataset, approved_image_digest: digest, budget_s: budget, seed, shard_id: shard, order_index: order });
+          normalized.push({
+            ...t,
+            task_id: taskId,
+            stage,
+            entrant_id: entrant,
+            dataset_id: dataset,
+            task_type: String(t.task_type || ""),
+            category: String(t.category || "iid_classification"),
+            primary_metric: String(t.primary_metric || "roc_auc"),
+            split_kind: String(t.split_kind || "iid"),
+            tier: String(t.tier || "small"),
+            approved_image_digest: digest,
+            budget_s: budget,
+            seed,
+            shard_id: shard,
+            order_index: order,
+            cohort_id: cohortId,
+            cohort_position: cohortPos,
+          });
         }
-        const schedulerVersion = String(body.scheduler_version || body.spec?.scheduler_version || "2.2.0-neutral-balanced-latin");
-        const suppliedScheduleSha = body.schedule_sha256 || body.spec?.schedule_sha256 || null;
-        if (suppliedScheduleSha !== null && !/^[a-f0-9]{64}$/.test(String(suppliedScheduleSha).toLowerCase())) {
-          return jsonResponse({ error: "Invalid schedule_sha256; expected 64-char lowercase hex SHA-256." }, 400, request, env);
+        const sortedNormalized = [...normalized].sort((a, b) => a.order_index - b.order_index);
+        const specObj = body.spec && typeof body.spec === "object" && !Array.isArray(body.spec) ? body.spec : {};
+        const pickMeta = (key) => {
+          const topVal = Object.hasOwn(body, key) && body[key] != null ? String(body[key]) : null;
+          const specVal = Object.hasOwn(specObj, key) && specObj[key] != null ? String(specObj[key]) : null;
+          if (topVal !== null && specVal !== null && topVal !== specVal) return { conflict: true, value: null };
+          return { conflict: false, value: topVal ?? specVal };
+        };
+        const schedVerPick = pickMeta("scheduler_version");
+        const schedShaPick = pickMeta("schedule_sha256");
+        const manifestShaPick = pickMeta("task_manifest_sha256");
+        const cfgShaPick = pickMeta("frozen_config_sha256");
+        if (schedVerPick.conflict || schedShaPick.conflict || manifestShaPick.conflict || cfgShaPick.conflict) {
+          return jsonResponse({ error: "Conflicting scheduling metadata between top-level body and spec." }, 400, request, env);
         }
+
+        const recomputedScheduleSha = await computeCanonicalScheduleSha256(sortedNormalized);
+        const recomputedTaskManifestSha = await computeCanonicalTaskManifestSha256(sortedNormalized);
+        let schedulerVersion = schedVerPick.value;
+        let suppliedScheduleSha = schedShaPick.value ? schedShaPick.value.toLowerCase() : null;
+        let suppliedTaskManifestSha = manifestShaPick.value ? manifestShaPick.value.toLowerCase() : null;
+        let suppliedFrozenCfgSha = cfgShaPick.value ? cfgShaPick.value.toLowerCase() : null;
+        let scheduleProvenance = "DEMO_UNVERIFIED";
+
+        if (off === "OFFICIAL_SANDBOXED") {
+          if (!schedulerVersion || schedulerVersion !== NEUTRAL_SCHEDULER_VERSION) {
+            return jsonResponse({ error: `OFFICIAL_SANDBOXED requires explicit scheduler_version='${NEUTRAL_SCHEDULER_VERSION}'.` }, 400, request, env);
+          }
+          if (!isHex64(suppliedScheduleSha) || !isHex64(suppliedTaskManifestSha) || !isHex64(suppliedFrozenCfgSha)) {
+            return jsonResponse({ error: "OFFICIAL_SANDBOXED requires valid 64-char hex schedule_sha256, task_manifest_sha256, and frozen_config_sha256." }, 400, request, env);
+          }
+          const validationErr = validateOfficialNeutralSchedule(sortedNormalized);
+          if (validationErr) {
+            return jsonResponse({ error: `Official neutral schedule validation failed: ${validationErr}` }, 400, request, env);
+          }
+          if (recomputedScheduleSha !== suppliedScheduleSha) {
+            return jsonResponse({ error: "schedule_sha256 mismatch: supplied schedule digest does not match recomputed canonical schedule." }, 400, request, env);
+          }
+          if (recomputedTaskManifestSha !== suppliedTaskManifestSha) {
+            return jsonResponse({ error: "task_manifest_sha256 mismatch: supplied task manifest digest does not match recomputed canonical task manifest." }, 400, request, env);
+          }
+          scheduleProvenance = "VERIFIED_NEUTRAL_BALANCED_LATIN";
+        } else {
+          if (schedulerVersion === NEUTRAL_SCHEDULER_VERSION) {
+            if (!isHex64(suppliedScheduleSha) || !isHex64(suppliedTaskManifestSha) ||
+                recomputedScheduleSha !== suppliedScheduleSha || recomputedTaskManifestSha !== suppliedTaskManifestSha) {
+              return jsonResponse({ error: "Supplied neutral schedule/task manifest SHA-256 mismatch." }, 400, request, env);
+            }
+            scheduleProvenance = "DEMO_NEUTRAL_VERIFIED";
+          } else {
+            schedulerVersion = schedulerVersion || "DEMO_UNVERIFIED";
+            if (suppliedScheduleSha !== null && (!isHex64(suppliedScheduleSha) || recomputedScheduleSha !== suppliedScheduleSha)) {
+              return jsonResponse({ error: "Invalid or mismatched schedule_sha256." }, 400, request, env);
+            }
+            if (suppliedTaskManifestSha !== null && (!isHex64(suppliedTaskManifestSha) || recomputedTaskManifestSha !== suppliedTaskManifestSha)) {
+              return jsonResponse({ error: "Invalid or mismatched task_manifest_sha256." }, 400, request, env);
+            }
+          }
+        }
+
+        const cohortManifest = off === "OFFICIAL_SANDBOXED" ? buildCompactCohortManifest(sortedNormalized) : null;
         const persistedSpec = {
-          ...(body.spec && typeof body.spec === "object" && !Array.isArray(body.spec) ? body.spec : {}),
+          ...specObj,
           officiality: off,
           scheduler_version: schedulerVersion,
-          ...(suppliedScheduleSha ? { schedule_sha256: String(suppliedScheduleSha).toLowerCase() } : {}),
+          schedule_provenance: scheduleProvenance,
+          schedule_sha256: recomputedScheduleSha,
+          task_manifest_sha256: recomputedTaskManifestSha,
+          ...(suppliedFrozenCfgSha ? { frozen_config_sha256: suppliedFrozenCfgSha } : {}),
+          ...(cohortManifest ? { cohort_manifest: cohortManifest } : {}),
         };
         const reservationId = `schedule_${crypto.randomUUID().replace(/-/g, "")}`;
         const reserve = db.prepare(
@@ -1320,29 +1555,32 @@ export default {
              COALESCE((SELECT SUM(scheduled_count) FROM cluster_budget_reservations WHERE officiality=?), 0) + ? <= 1350 AND
              COALESCE((SELECT SUM(scheduled_count + contingency_count) FROM cluster_budget_reservations WHERE officiality=?), 0) + ? <= 1367 AND
              COALESCE((SELECT SUM(contingency_count) FROM cluster_budget_reservations WHERE officiality=?), 0) <= 17`
-        ).bind(reservationId, cid, off, tasks.length, now, tasks.length, tasks.length, off, tasks.length, off, tasks.length, off);
+        ).bind(reservationId, cid, off, sortedNormalized.length, now, sortedNormalized.length, sortedNormalized.length, off, sortedNormalized.length, off, sortedNormalized.length, off);
         const campaignStmt = db.prepare(
           `INSERT INTO campaigns (campaign_id, protocol_version, officiality, status, max_budget, scheduled_budget, contingency_reserve, spec_json, created_utc)
            SELECT ?, '2.0.0', ?, 'OPEN', 1367, 1350, 17, ?, ?
            WHERE EXISTS (SELECT 1 FROM cluster_budget_reservations WHERE reservation_id = ?)`
         ).bind(cid, off, JSON.stringify(scrubSecrets(persistedSpec)), now, reservationId);
-        const taskStmts = normalized.map((t) => db.prepare(
+        const taskStmts = sortedNormalized.map((t) => db.prepare(
           `INSERT INTO cluster_tasks (task_id, campaign_id, officiality, stage, entrant_id, dataset_id, task_type, category, primary_metric, split_kind, tier, budget_s, seed, shard_id, order_index, state, attempt_number, approved_image_digest, created_utc, updated_utc)
            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', 1, ?, ?, ?
            WHERE EXISTS (SELECT 1 FROM cluster_budget_reservations WHERE reservation_id = ?)`
-        ).bind(t.task_id, cid, off, t.stage, t.entrant_id, t.dataset_id, String(t.task_type || ""), String(t.category || "iid_classification"), String(t.primary_metric || "roc_auc"), String(t.split_kind || "iid"), String(t.tier || "small"), t.budget_s, t.seed, t.shard_id, t.order_index, t.approved_image_digest, now, now, reservationId));
+        ).bind(t.task_id, cid, off, t.stage, t.entrant_id, t.dataset_id, t.task_type, t.category, t.primary_metric, t.split_kind, t.tier, t.budget_s, t.seed, t.shard_id, t.order_index, t.approved_image_digest, now, now, reservationId));
         try { await db.batch([reserve, campaignStmt, ...taskStmts]); }
         catch { return jsonResponse({ error: "Campaign already exists or task reservation conflicts; no tasks were enqueued." }, 409, request, env); }
         const reserved = await db.prepare("SELECT scheduled_count FROM cluster_budget_reservations WHERE reservation_id=?").bind(reservationId).first();
         if (!reserved) return jsonResponse({ error: "Budget reservation unavailable; no tasks were enqueued." }, 409, request, env);
         const actual = await db.prepare("SELECT COUNT(*) AS c FROM cluster_tasks WHERE campaign_id=?").bind(cid).first();
-        if (Number(actual?.c || 0) !== tasks.length) return jsonResponse({ error: "Reservation/task count mismatch; campaign is not eligible for execution." }, 409, request, env);
+        if (Number(actual?.c || 0) !== sortedNormalized.length) return jsonResponse({ error: "Reservation/task count mismatch; campaign is not eligible for execution." }, 409, request, env);
         return jsonResponse({
           campaign_id: cid,
-          enqueued: tasks.length,
-          scheduled_reserved: tasks.length,
+          enqueued: sortedNormalized.length,
+          scheduled_reserved: sortedNormalized.length,
           scheduler_version: schedulerVersion,
-          schedule_sha256: suppliedScheduleSha ? String(suppliedScheduleSha).toLowerCase() : null,
+          schedule_provenance: scheduleProvenance,
+          schedule_sha256: recomputedScheduleSha,
+          task_manifest_sha256: recomputedTaskManifestSha,
+          ...(suppliedFrozenCfgSha ? { frozen_config_sha256: suppliedFrozenCfgSha } : {}),
         }, 201, request, env);
       }
 
@@ -1374,99 +1612,123 @@ export default {
           clauses.push("shard_id = ?");
           params.push(Number(body.shard_id));
         }
-        const cand = await db
-          .prepare(`SELECT * FROM cluster_tasks WHERE ${clauses.join(" AND ")} ORDER BY order_index ASC, task_id ASC LIMIT 1`)
-          .bind(...params)
-          .first();
-        if (!cand) return jsonResponse({ task: null }, 200, request, env);
-        if (campaign.officiality === "OFFICIAL_SANDBOXED" && !credentialAllowsImage(workerCredential, cand.approved_image_digest)) {
-          return jsonResponse({ error: "Task image digest is not bound to this worker's approved qualification." }, 403, request, env);
-        }
-        const reservation = await db.prepare("SELECT reservation_id FROM cluster_budget_reservations WHERE campaign_id=? AND scheduled_count>0 LIMIT 1").bind(cand.campaign_id).first();
-        if (!reservation) return jsonResponse({ error: "No scheduled budget reservation exists for campaign." }, 409, request, env);
-        const leaseId = `lease_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
         const ttl = Number(body.lease_ttl_s ?? 480);
         if (!Number.isFinite(ttl) || ttl < 30 || ttl > 1800) return jsonResponse({ error: "lease_ttl_s must be between 30 and 1,800 seconds." }, 400, request, env);
         const expires = new Date(Date.now() + ttl * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
-        const runId = `${cand.campaign_id}_${cand.stage}_${cand.entrant_id}_${cand.dataset_id}_s${cand.seed}_a${cand.attempt_number}`;
-        const runPayload = {
-          run_id: runId,
-          campaign_id: cand.campaign_id,
-          officiality: cand.officiality,
-          stage: cand.stage,
-          entrant_id: cand.entrant_id,
-          dataset_id: cand.dataset_id,
-          task_type: cand.task_type,
-          split_kind: cand.split_kind,
-          seed: cand.seed,
-          attempt_number: cand.attempt_number,
-          state: "QUEUED",
-          execution_stage_label: `LEASED (${wid})`,
-          worker_id: wid,
-          budget_s: cand.budget_s,
-          updated_utc: now,
-        };
-        const eventInput = {
-          event_id: `${runId}_LEASE_${leaseId.slice(-8)}`,
-          timestamp_utc: now,
-          campaign_id: cand.campaign_id,
-          run_id: runId,
-          attempt_number: cand.attempt_number,
-          officiality: cand.officiality,
-          stage: cand.stage,
-          entrant_id: cand.entrant_id,
-          dataset_id: cand.dataset_id,
-          task_type: cand.task_type,
-          seed: cand.seed,
-          worker_id: wid,
-          event_type: "RUN_QUEUED",
-          state: "QUEUED",
-          execution_stage_label: `Leased by ${worker.provider} (${wid})`,
-          progress_measurable: false,
-          telemetry: { cpu_pct: 0, ram_mb: 0, elapsed_s: 0, budget_s: cand.budget_s },
-        };
+        let leasedCand = null;
+        let leaseId = null;
+        let runId = null;
         let leaseCommitted = false;
-        for (let retry = 0; retry < 5 && !leaseCommitted; retry++) {
-          const chain = await prepareChainEvent(db, eventInput, { sql: "task_id=? AND lease_id=? AND state='LEASED'", params: [cand.task_id, leaseId] });
-          const statements = [
-            db.prepare(
-              `INSERT INTO cluster_worker_lease_slots (lease_id, worker_id, task_id, active, created_utc)
-               SELECT ?, ?, ?, 1, ? WHERE
-                 (SELECT COUNT(*) FROM cluster_worker_lease_slots WHERE worker_id=? AND active=1) < ? AND
-                 EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='QUEUED')`
-            ).bind(leaseId, wid, cand.task_id, now, wid, Number(worker.max_concurrency), cand.task_id),
-            db.prepare(
-              `UPDATE cluster_tasks SET state='LEASED', worker_id=?, lease_id=?, lease_expires_utc=?, lease_generation=lease_generation+1, updated_utc=?
-               WHERE task_id=? AND state='QUEUED' AND campaign_id=? AND officiality=? AND
-                 EXISTS (SELECT 1 FROM cluster_worker_lease_slots WHERE lease_id=? AND active=1)`
-            ).bind(wid, leaseId, expires, now, cand.task_id, cand.campaign_id, cand.officiality, leaseId),
-            db.prepare(
-              `INSERT INTO runs (run_id, campaign_id, officiality, stage, entrant_id, dataset_id, task_type, split_kind, seed, attempt_number, state, execution_stage_label, worker_id, budget_s, updated_utc, payload_json)
-               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?
-               WHERE EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='LEASED' AND lease_id=?)`
-            ).bind(runId, cand.campaign_id, cand.officiality, cand.stage, cand.entrant_id, cand.dataset_id, cand.task_type, cand.split_kind, cand.seed, cand.attempt_number, runPayload.execution_stage_label, wid, cand.budget_s, now, JSON.stringify(runPayload), cand.task_id, leaseId),
-          ];
-          if (chain.statement) statements.push(chain.statement);
-          const assertionId = `lease_${crypto.randomUUID()}`;
-          statements.push(...transactionAssertion(db, assertionId,
-            `NOT EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='LEASED' AND lease_id=?) OR (
-               EXISTS (SELECT 1 FROM cluster_worker_lease_slots WHERE lease_id=? AND worker_id=? AND task_id=? AND active=1) AND
-               EXISTS (SELECT 1 FROM runs WHERE run_id=? AND attempt_number=? AND state='QUEUED') AND
-               EXISTS (SELECT 1 FROM events WHERE event_id=?)
-             )`,
-            [cand.task_id, leaseId, leaseId, wid, cand.task_id, runId, cand.attempt_number, eventInput.event_id]));
-          try {
-            const result = await db.batch(statements);
-            leaseCommitted = Number(result?.[1]?.meta?.changes || 0) === 1;
-            if (leaseCommitted && (!result?.[2]?.meta?.changes || (chain.statement && !result?.[3]?.meta?.changes))) {
-              throw new Error("Lease side effects did not commit consistently.");
+        for (let candAttempt = 0; candAttempt < 4 && !leaseCommitted; candAttempt++) {
+          const cand = await db
+            .prepare(`SELECT * FROM cluster_tasks WHERE ${clauses.join(" AND ")} ORDER BY order_index ASC, task_id ASC LIMIT 1`)
+            .bind(...params)
+            .first();
+          if (!cand) return jsonResponse({ task: null }, 200, request, env);
+          if (campaign.officiality === "OFFICIAL_SANDBOXED" && !credentialAllowsImage(workerCredential, cand.approved_image_digest)) {
+            return jsonResponse({ error: "Task image digest is not bound to this worker's approved qualification." }, 403, request, env);
+          }
+          const reservation = await db.prepare("SELECT reservation_id FROM cluster_budget_reservations WHERE campaign_id=? AND scheduled_count>0 LIMIT 1").bind(cand.campaign_id).first();
+          if (!reservation) return jsonResponse({ error: "No scheduled budget reservation exists for campaign." }, 409, request, env);
+          leaseId = `lease_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+          runId = `${cand.campaign_id}_${cand.stage}_${cand.entrant_id}_${cand.dataset_id}_s${cand.seed}_a${cand.attempt_number}`;
+          const runPayload = {
+            run_id: runId,
+            campaign_id: cand.campaign_id,
+            officiality: cand.officiality,
+            stage: cand.stage,
+            entrant_id: cand.entrant_id,
+            dataset_id: cand.dataset_id,
+            task_type: cand.task_type,
+            split_kind: cand.split_kind,
+            seed: cand.seed,
+            attempt_number: cand.attempt_number,
+            planned_order_index: Number(cand.order_index),
+            lease_acquired_utc: now,
+            retry_attempt: Number(cand.attempt_number),
+            state: "QUEUED",
+            execution_stage_label: `LEASED (${wid})`,
+            worker_id: wid,
+            budget_s: cand.budget_s,
+            updated_utc: now,
+          };
+          const eventInput = {
+            event_id: `${runId}_LEASE_${leaseId.slice(-8)}`,
+            timestamp_utc: now,
+            campaign_id: cand.campaign_id,
+            run_id: runId,
+            attempt_number: cand.attempt_number,
+            officiality: cand.officiality,
+            stage: cand.stage,
+            entrant_id: cand.entrant_id,
+            dataset_id: cand.dataset_id,
+            task_type: cand.task_type,
+            seed: cand.seed,
+            worker_id: wid,
+            event_type: "RUN_QUEUED",
+            state: "QUEUED",
+            execution_stage_label: `Leased by ${worker.provider} (${wid})`,
+            progress_measurable: false,
+            telemetry: { cpu_pct: 0, ram_mb: 0, elapsed_s: 0, budget_s: cand.budget_s, planned_order_index: Number(cand.order_index) },
+          };
+          for (let retry = 0; retry < 5 && !leaseCommitted; retry++) {
+            const chain = await prepareChainEvent(db, eventInput, { sql: "task_id=? AND lease_id=? AND state='LEASED'", params: [cand.task_id, leaseId] });
+            const statements = [
+              db.prepare(
+                `INSERT INTO cluster_worker_lease_slots (lease_id, worker_id, task_id, active, created_utc)
+                 SELECT ?, ?, ?, 1, ? WHERE
+                   (SELECT COUNT(*) FROM cluster_worker_lease_slots WHERE worker_id=? AND active=1) < ? AND
+                   EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='QUEUED')`
+              ).bind(leaseId, wid, cand.task_id, now, wid, Number(worker.max_concurrency), cand.task_id),
+              db.prepare(
+                `UPDATE cluster_tasks SET state='LEASED', worker_id=?, lease_id=?, lease_expires_utc=?, lease_generation=lease_generation+1, updated_utc=?
+                 WHERE task_id=? AND state='QUEUED' AND campaign_id=? AND officiality=? AND
+                   EXISTS (SELECT 1 FROM cluster_worker_lease_slots WHERE lease_id=? AND active=1)`
+              ).bind(wid, leaseId, expires, now, cand.task_id, cand.campaign_id, cand.officiality, leaseId),
+              db.prepare(
+                `INSERT INTO runs (run_id, campaign_id, officiality, stage, entrant_id, dataset_id, task_type, split_kind, seed, attempt_number, state, execution_stage_label, worker_id, budget_s, updated_utc, payload_json)
+                 SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?
+                 WHERE EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='LEASED' AND lease_id=?)`
+              ).bind(runId, cand.campaign_id, cand.officiality, cand.stage, cand.entrant_id, cand.dataset_id, cand.task_type, cand.split_kind, cand.seed, cand.attempt_number, runPayload.execution_stage_label, wid, cand.budget_s, now, JSON.stringify(runPayload), cand.task_id, leaseId),
+            ];
+            if (chain.statement) statements.push(chain.statement);
+            const assertionId = `lease_${crypto.randomUUID()}`;
+            statements.push(...transactionAssertion(db, assertionId,
+              `NOT EXISTS (SELECT 1 FROM cluster_tasks WHERE task_id=? AND state='LEASED' AND lease_id=?) OR (
+                 EXISTS (SELECT 1 FROM cluster_worker_lease_slots WHERE lease_id=? AND worker_id=? AND task_id=? AND active=1) AND
+                 EXISTS (SELECT 1 FROM runs WHERE run_id=? AND attempt_number=? AND state='QUEUED') AND
+                 EXISTS (SELECT 1 FROM events WHERE event_id=?)
+               )`,
+              [cand.task_id, leaseId, leaseId, wid, cand.task_id, runId, cand.attempt_number, eventInput.event_id]));
+            try {
+              const result = await db.batch(statements);
+              leaseCommitted = Number(result?.[1]?.meta?.changes || 0) === 1;
+              if (leaseCommitted && (!result?.[2]?.meta?.changes || (chain.statement && !result?.[3]?.meta?.changes))) {
+                throw new Error("Lease side effects did not commit consistently.");
+              }
+            } catch (err) {
+              if (!/UNIQUE constraint|SQLITE_CONSTRAINT/i.test(String(err?.message || err)) || retry === 4) throw err;
             }
-          } catch (err) {
-            if (!/UNIQUE constraint|SQLITE_CONSTRAINT/i.test(String(err?.message || err)) || retry === 4) throw err;
+          }
+          if (leaseCommitted) leasedCand = cand;
+          else {
+            const slotCheck = await db.prepare("SELECT COUNT(*) AS c FROM cluster_worker_lease_slots WHERE worker_id=? AND active=1").bind(wid).first();
+            if (Number(slotCheck?.c || 0) >= Number(worker.max_concurrency)) break;
           }
         }
-        if (!leaseCommitted) return jsonResponse({ task: null, reason: "CONCURRENCY_CAP_OR_LEASE_RACE" }, 200, request, env);
-        return jsonResponse({ task: { ...cand, worker_id: wid, lease_id: leaseId, lease_expires_utc: expires, run_id: runId } }, 200, request, env);
+        if (!leaseCommitted || !leasedCand) return jsonResponse({ task: null, reason: "CONCURRENCY_CAP_OR_LEASE_RACE" }, 200, request, env);
+        return jsonResponse({
+          task: {
+            ...leasedCand,
+            worker_id: wid,
+            lease_id: leaseId,
+            lease_expires_utc: expires,
+            run_id: runId,
+            planned_order_index: Number(leasedCand.order_index),
+            lease_acquired_utc: now,
+            retry_attempt: Number(leasedCand.attempt_number),
+          },
+        }, 200, request, env);
       }
 
       if (path === "/api/v2/control/workers/heartbeat") {
@@ -1912,6 +2174,15 @@ export default {
       const effectiveStatus = rawCampStatus === "OPEN"
         ? (hasStartedRuns ? "RUNNING" : "OFFICIALLY_OPENED")
         : (rawCampStatus || defaultStatus);
+      let parsedCampSpec = {};
+      try {
+        if (camps[0]?.spec_json) parsedCampSpec = JSON.parse(camps[0].spec_json);
+      } catch {
+        parsedCampSpec = {};
+      }
+      const inferredProvenance = camps.length > 0
+        ? (parsedCampSpec.schedule_provenance || (officiality === "OFFICIAL_SANDBOXED" ? "LEGACY_FIXED_ORDER" : "DEMO_UNVERIFIED"))
+        : null;
       return jsonResponse(
         {
           protocol_version: env.GC2_PROTOCOL_VERSION || "2.0.0",
@@ -1919,6 +2190,11 @@ export default {
           campaign_status: effectiveStatus,
           officiality,
           officiality_label: label,
+          scheduler_version: parsedCampSpec.scheduler_version || (camps.length > 0 ? "LEGACY_FIXED_ORDER" : null),
+          schedule_provenance: inferredProvenance,
+          schedule_sha256: parsedCampSpec.schedule_sha256 || null,
+          task_manifest_sha256: parsedCampSpec.task_manifest_sha256 || null,
+          frozen_config_sha256: parsedCampSpec.frozen_config_sha256 || null,
           eligible_systems: eligibleCount,
           total_registered_systems: comps.length,
           executing_entrants: Number(entrantStats?.executing_entrants || 0),
@@ -1937,6 +2213,77 @@ export default {
         request,
         env,
         5
+      );
+    }
+
+    if (path === "/api/v2/campaigns/schedule-provenance") {
+      if (!requestedCampaign) {
+        return jsonResponse({ error: "campaign_id query parameter is required." }, 400, request, env);
+      }
+      const camp = await db
+        .prepare(`SELECT campaign_id, officiality, status, spec_json, created_utc FROM campaigns WHERE ${offFilter} AND campaign_id=? LIMIT 1`)
+        .bind(requestedCampaign)
+        .first();
+      if (!camp) {
+        return jsonResponse({ error: "Campaign not found in requested officiality lane." }, 404, request, env);
+      }
+      let specObj = {};
+      try {
+        specObj = camp.spec_json ? JSON.parse(camp.spec_json) : {};
+      } catch {
+        return jsonResponse({ error: "Malformed campaign spec_json." }, 500, request, env);
+      }
+      const rows = (
+        await db
+          .prepare(
+            `SELECT task_id, order_index, stage, entrant_id, dataset_id, seed, tier, budget_s, task_type, category, primary_metric, split_kind, shard_id, approved_image_digest
+             FROM cluster_tasks
+             WHERE ${offFilter} AND campaign_id=?
+             ORDER BY order_index ASC, task_id ASC`
+          )
+          .bind(requestedCampaign)
+          .all()
+      ).results || [];
+      const cohortManifest = specObj.cohort_manifest;
+      const cohortsList = Array.isArray(cohortManifest?.cohorts) ? cohortManifest.cohorts : null;
+      const entriesList = Array.isArray(cohortManifest?.entries) ? cohortManifest.entries : null;
+      const hasExactCohortManifest = Boolean(cohortsList && entriesList && entriesList.length === rows.length);
+      const hydrated = rows.map((r, idx) => {
+        let cohId = `${r.stage}:${r.dataset_id}:s${r.seed}`;
+        let cohPos = 0;
+        if (hasExactCohortManifest) {
+          const [cIdx, cPos] = entriesList[idx];
+          cohId = String(cohortsList[cIdx] ?? cohId);
+          cohPos = Number(cPos || 0);
+        }
+        return { ...r, cohort_id: cohId, cohort_position: cohPos };
+      });
+      const orderIndicesContiguous = hydrated.every((r, idx) => Number(r.order_index) === idx + 1);
+      const recomputedScheduleSha = hydrated.length > 0 ? await computeCanonicalScheduleSha256(hydrated) : null;
+      const recomputedTaskManifestSha = hydrated.length > 0 ? await computeCanonicalTaskManifestSha256(hydrated) : null;
+      const hasNeutralMeta = Boolean(
+        specObj.scheduler_version || specObj.schedule_sha256 || specObj.task_manifest_sha256 || specObj.schedule_provenance === "VERIFIED_NEUTRAL_BALANCED_LATIN"
+      );
+      return jsonResponse(
+        {
+          campaign_id: camp.campaign_id,
+          officiality: camp.officiality,
+          status: camp.status,
+          created_utc: camp.created_utc,
+          task_count: hydrated.length,
+          order_indices_contiguous: orderIndicesContiguous,
+          has_cohort_manifest: hasExactCohortManifest,
+          scheduler_version: specObj.scheduler_version || (hasNeutralMeta ? null : "LEGACY_FIXED_ORDER"),
+          schedule_provenance: specObj.schedule_provenance || (hasNeutralMeta ? "INCOMPLETE_PROVENANCE" : "LEGACY_FIXED_ORDER"),
+          stored_schedule_sha256: specObj.schedule_sha256 || null,
+          stored_task_manifest_sha256: specObj.task_manifest_sha256 || null,
+          stored_frozen_config_sha256: specObj.frozen_config_sha256 || null,
+          recomputed_schedule_sha256: recomputedScheduleSha,
+          recomputed_task_manifest_sha256: recomputedTaskManifestSha,
+        },
+        200,
+        request,
+        env
       );
     }
 

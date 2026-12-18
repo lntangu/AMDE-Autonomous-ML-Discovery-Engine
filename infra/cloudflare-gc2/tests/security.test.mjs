@@ -706,13 +706,45 @@ test("SELF_HOSTED_LOCAL mode fails closed on remote hostnames and separates loca
   }), env);
   assert.equal(localQualRes.status, 201);
 
+  const selfHostedTask = {
+    task_id: "t1",
+    stage: "stage_a_screening",
+    cohort_id: "stage_a_screening:oml_kr_vs_kp:s101",
+    cohort_position: 1,
+    entrant_id: "amde_v7_1_automl",
+    dataset_id: "oml_kr_vs_kp",
+    task_type: "binary",
+    category: "iid_classification",
+    primary_metric: "roc_auc",
+    split_kind: "iid",
+    tier: "small",
+    budget_s: 60,
+    seed: 101,
+    shard_id: 0,
+    order_index: 1,
+    approved_image_digest: digest,
+  };
+  const selfHostedSchedSha = sha(canonicalJson([{
+    budget_s: 60, cohort_id: selfHostedTask.cohort_id, cohort_position: 1, dataset_id: "oml_kr_vs_kp",
+    entrant_id: "amde_v7_1_automl", order_index: 1, seed: 101, stage: "stage_a_screening", tier: "small",
+  }]));
+  const selfHostedManifestSha = sha(canonicalJson([{
+    approved_image_digest: digest, budget_s: 60, category: "iid_classification", cohort_id: selfHostedTask.cohort_id,
+    cohort_position: 1, dataset_id: "oml_kr_vs_kp", entrant_id: "amde_v7_1_automl", order_index: 1,
+    primary_metric: "roc_auc", seed: 101, shard_id: 0, split_kind: "iid", stage: "stage_a_screening",
+    task_id: "t1", task_type: "binary", tier: "small",
+  }]));
   const enqRes = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/campaigns/enqueue", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}` },
     body: JSON.stringify({
       campaign_id: "GC2-SELFHOSTED-TEST",
       officiality: "OFFICIAL_SANDBOXED",
-      tasks: [{ task_id: "t1", stage: "stage_a_screening", entrant_id: "amde_v7_1_automl", dataset_id: "oml_kr_vs_kp", task_type: "binary", primary_metric: "roc_auc", approved_image_digest: digest }],
+      scheduler_version: "2.2.0-neutral-balanced-latin",
+      frozen_config_sha256: "a".repeat(64),
+      schedule_sha256: selfHostedSchedSha,
+      task_manifest_sha256: selfHostedManifestSha,
+      tasks: [selfHostedTask],
     }),
   }), env);
   assert.equal(enqRes.status, 201);
@@ -912,19 +944,22 @@ test("T8 + T9: Control Plane SQL lease order matches frozen schedule and retry r
   }, env.GC2_ADMIN_TOKEN);
   assert.equal(qualRes.status, 201);
 
-  // Interleaved cohorts where alphabetical task_id differs from scheduled order_index
+  // Balanced 4-cohort x 4-entrant = 16-task interleaved Latin schedule (alphabetical differs from order_index)
   const cohorts = [
     ["pycaret_automl", "flaml_automl", "h2o_automl_oss", "amde_v7_1_automl"],
-    ["amde_v7_1_automl", "h2o_automl_oss", "pycaret_automl", "flaml_automl"],
-    ["flaml_automl", "amde_v7_1_automl", "h2o_automl_oss", "pycaret_automl"],
+    ["amde_v7_1_automl", "pycaret_automl", "flaml_automl", "h2o_automl_oss"],
+    ["h2o_automl_oss", "amde_v7_1_automl", "pycaret_automl", "flaml_automl"],
+    ["flaml_automl", "h2o_automl_oss", "amde_v7_1_automl", "pycaret_automl"],
   ];
   const scheduled = [];
   let ord = 1;
   cohorts.forEach((orderEntrants, cIdx) => {
-    orderEntrants.forEach((eid) => {
+    orderEntrants.forEach((eid, posZero) => {
       scheduled.push({
         task_id: `${cid}_sA_${eid}_ds${cIdx}`,
         stage: "stage_a_screening",
+        cohort_id: `stage_a_screening:ds${cIdx}:s${101 + cIdx}`,
+        cohort_position: posZero + 1,
         entrant_id: eid,
         dataset_id: `ds${cIdx}`,
         task_type: "binary",
@@ -941,34 +976,104 @@ test("T8 + T9: Control Plane SQL lease order matches frozen schedule and retry r
     });
   });
 
-  // Duplicate order_index must be rejected so alphabetical task_id tie-break can never happen
-  const dupTasks = scheduled.slice(0, 2).map((t) => ({ ...t, order_index: 1 }));
-  const dupRes = await localFetch("/api/v2/control/campaigns/enqueue", {
-    campaign_id: `${cid}-DUP`,
-    officiality: "OFFICIAL_SANDBOXED",
-    scheduler_version: "2.2.0-neutral-balanced-latin",
-    schedule_sha256: "e".repeat(64),
-    tasks: dupTasks,
-  }, env.GC2_ADMIN_TOKEN);
-  assert.equal(dupRes.status, 400);
+  const computeSchedSha = (list) => sha(canonicalJson([...list].sort((a, b) => a.order_index - b.order_index).map((t) => ({
+    budget_s: t.budget_s, cohort_id: t.cohort_id, cohort_position: t.cohort_position, dataset_id: t.dataset_id,
+    entrant_id: t.entrant_id, order_index: t.order_index, seed: t.seed, stage: t.stage, tier: t.tier,
+  }))));
+  const computeManifestSha = (list) => sha(canonicalJson([...list].sort((a, b) => a.order_index - b.order_index).map((t) => ({
+    approved_image_digest: t.approved_image_digest, budget_s: t.budget_s, category: t.category, cohort_id: t.cohort_id,
+    cohort_position: t.cohort_position, dataset_id: t.dataset_id, entrant_id: t.entrant_id, order_index: t.order_index,
+    primary_metric: t.primary_metric, seed: t.seed, shard_id: t.shard_id, split_kind: t.split_kind, stage: t.stage,
+    task_id: t.task_id, task_type: t.task_type, tier: t.tier,
+  }))));
 
-  const scheduleSha = "f".repeat(64);
-  const enqRes = await localFetch("/api/v2/control/campaigns/enqueue", {
+  const validSchedSha = computeSchedSha(scheduled);
+  const validManifestSha = computeManifestSha(scheduled);
+  const frozenCfgSha = "c".repeat(64);
+  const basePayload = {
     campaign_id: cid,
     officiality: "OFFICIAL_SANDBOXED",
     scheduler_version: "2.2.0-neutral-balanced-latin",
-    schedule_sha256: scheduleSha,
-    spec: { scheduler_version: "2.2.0-neutral-balanced-latin", schedule_sha256: scheduleSha },
+    frozen_config_sha256: frozenCfgSha,
+    schedule_sha256: validSchedSha,
+    task_manifest_sha256: validManifestSha,
     tasks: scheduled,
+  };
+
+  // P0 negative enforcement matrix (11 invalid official payloads must return 400)
+  const invalidCases = [
+    ["missing scheduler_version", (() => { const x = { ...basePayload, campaign_id: `${cid}-NOV` }; delete x.scheduler_version; return x; })()],
+    ["unknown scheduler_version", { ...basePayload, campaign_id: `${cid}-UNK`, scheduler_version: "2.0.0-legacy" }],
+    ["missing schedule_sha256", (() => { const x = { ...basePayload, campaign_id: `${cid}-NOSHA` }; delete x.schedule_sha256; return x; })()],
+    ["incorrect schedule_sha256", { ...basePayload, campaign_id: `${cid}-BADSHA`, schedule_sha256: "0".repeat(64) }],
+    ["incorrect task_manifest_sha256", { ...basePayload, campaign_id: `${cid}-BADMAN`, task_manifest_sha256: "1".repeat(64) }],
+    ["task_id tampering detected", (() => {
+      const mod = scheduled.map((t, idx) => (idx === 0 ? { ...t, task_id: "tampered_task_id" } : t));
+      return { ...basePayload, campaign_id: `${cid}-TID`, tasks: mod };
+    })()],
+    ["image_digest tampering detected", (() => {
+      const mod = scheduled.map((t, idx) => (idx === 0 ? { ...t, approved_image_digest: `sha256:${"9".repeat(64)}` } : t));
+      return { ...basePayload, campaign_id: `${cid}-IMG`, schedule_sha256: computeSchedSha(mod), tasks: mod };
+    })()],
+    ["order_index tampering detected", (() => {
+      const mod = scheduled.map((t, idx) => (idx === 0 ? { ...t, order_index: 2 } : idx === 1 ? { ...t, order_index: 1 } : t));
+      return { ...basePayload, campaign_id: `${cid}-ORD`, tasks: mod };
+    })()],
+    ["non-contiguous order_index rejected", (() => {
+      const mod = scheduled.map((t, idx) => (idx === scheduled.length - 1 ? { ...t, order_index: scheduled.length + 1 } : t));
+      return { ...basePayload, campaign_id: `${cid}-GAP`, schedule_sha256: computeSchedSha(mod), task_manifest_sha256: computeManifestSha(mod), tasks: mod };
+    })()],
+    ["duplicate or missing cohort entrant rejected", (() => {
+      const mod = scheduled.map((t, idx) => (idx === 1 ? { ...t, task_id: `${t.task_id}_dup`, entrant_id: scheduled[0].entrant_id, approved_image_digest: scheduled[0].approved_image_digest } : t));
+      return { ...basePayload, campaign_id: `${cid}-DUPENT`, schedule_sha256: computeSchedSha(mod), task_manifest_sha256: computeManifestSha(mod), tasks: mod };
+    })()],
+    ["unbalanced fixed-position schedule rejected", (() => {
+      const fixedOrder = ["pycaret_automl", "flaml_automl", "h2o_automl_oss", "amde_v7_1_automl"];
+      const unbal = [];
+      let o = 1;
+      for (let c = 0; c < 4; c++) {
+        fixedOrder.forEach((eid, pZero) => {
+          unbal.push({
+            task_id: `${cid}_UNB_${eid}_${c}`, stage: "stage_a_screening", cohort_id: `stage_a_screening:ds${c}:s${101 + c}`,
+            cohort_position: pZero + 1, entrant_id: eid, dataset_id: `ds${c}`, task_type: "binary", category: "iid_classification",
+            primary_metric: "roc_auc", split_kind: "iid", tier: "small", budget_s: 60, seed: 101 + c, shard_id: 0, order_index: o++,
+            approved_image_digest: digests[eid],
+          });
+        });
+      }
+      return { ...basePayload, campaign_id: `${cid}-UNBAL`, schedule_sha256: computeSchedSha(unbal), task_manifest_sha256: computeManifestSha(unbal), tasks: unbal };
+    })()],
+  ];
+  for (const [label, badBody] of invalidCases) {
+    const res = await localFetch("/api/v2/control/campaigns/enqueue", badBody, env.GC2_ADMIN_TOKEN);
+    assert.equal(res.status, 400, `Expected 400 for ${label}, got ${res.status}`);
+  }
+
+  const enqRes = await localFetch("/api/v2/control/campaigns/enqueue", {
+    ...basePayload,
+    spec: { scheduler_version: "2.2.0-neutral-balanced-latin", frozen_config_sha256: frozenCfgSha },
   }, env.GC2_ADMIN_TOKEN);
   assert.equal(enqRes.status, 201);
   const enqBody = await enqRes.json();
   assert.equal(enqBody.scheduler_version, "2.2.0-neutral-balanced-latin");
-  assert.equal(enqBody.schedule_sha256, scheduleSha);
+  assert.equal(enqBody.schedule_sha256, validSchedSha);
+  assert.equal(enqBody.task_manifest_sha256, validManifestSha);
+  assert.equal(enqBody.schedule_provenance, "VERIFIED_NEUTRAL_BALANCED_LATIN");
 
   const storedCampaign = JSON.parse(db.prepare("SELECT spec_json FROM campaigns WHERE campaign_id=?").get(cid).spec_json);
   assert.equal(storedCampaign.scheduler_version, "2.2.0-neutral-balanced-latin");
-  assert.equal(storedCampaign.schedule_sha256, scheduleSha);
+  assert.equal(storedCampaign.schedule_sha256, validSchedSha);
+  assert.equal(storedCampaign.task_manifest_sha256, validManifestSha);
+  assert.equal(storedCampaign.frozen_config_sha256, frozenCfgSha);
+
+  // Verify GET /api/v2/campaigns/schedule-provenance recomputes exact hashes from live D1 rows
+  const provRes = await worker.fetch(new Request(`http://127.0.0.1:8787/api/v2/campaigns/schedule-provenance?campaign_id=${cid}`, { method: "GET" }), env);
+  assert.equal(provRes.status, 200);
+  const provBody = await provRes.json();
+  assert.equal(provBody.recomputed_schedule_sha256, validSchedSha);
+  assert.equal(provBody.recomputed_task_manifest_sha256, validManifestSha);
+  assert.equal(provBody.stored_schedule_sha256, validSchedSha);
+  assert.equal(provBody.stored_task_manifest_sha256, validManifestSha);
 
   // Register 4 qualified workers (max_concurrency=1 each) and verify SQL lease order matches scheduled order_index 1..4
   const workers = [];
@@ -984,7 +1089,7 @@ test("T8 + T9: Control Plane SQL lease order matches frozen schedule and retry r
     workers.push({ wid, wt });
   }
 
-  // Lease first 4 tasks across the 4 workers -> must match cohort 0 order_index 1..4 exactly (NOT alphabetical!)
+  // Lease first 4 tasks sequentially -> must match cohort 0 order_index 1..4 exactly (NOT alphabetical!)
   const leasedFirstBatch = [];
   for (let i = 0; i < 4; i++) {
     const res = await localFetch("/api/v2/control/tasks/lease", {
@@ -996,12 +1101,14 @@ test("T8 + T9: Control Plane SQL lease order matches frozen schedule and retry r
     assert.equal(res.status, 200);
     const payload = await res.json();
     assert.ok(payload.task, `Expected task for worker ${workers[i].wid}`);
+    assert.equal(Number(payload.task.planned_order_index), i + 1);
+    assert.ok(payload.task.lease_acquired_utc);
+    assert.equal(Number(payload.task.retry_attempt), 1);
     leasedFirstBatch.push(payload.task);
   }
   assert.deepEqual(leasedFirstBatch.map((t) => t.task_id), scheduled.slice(0, 4).map((t) => t.task_id));
-  assert.deepEqual(leasedFirstBatch.map((t) => Number(t.order_index)), [1, 2, 3, 4]);
 
-  // T9: Expire task #2 (flaml_automl at order_index=2) and reap -> contingency retry must keep order_index=2 & run BEFORE order_index >= 5
+  // T9: Expire task #2 (flaml_automl at order_index=2) and reap -> contingency retry preserves order_index=2 & runs before >=5
   const expiredTask = leasedFirstBatch[1];
   db.prepare("UPDATE cluster_tasks SET lease_expires_utc='2000-01-01T00:00:00Z' WHERE task_id=?").run(expiredTask.task_id);
   const reapRes = await localFetch("/api/v2/control/tasks/reap", {}, env.GC2_ADMIN_TOKEN);
@@ -1011,7 +1118,7 @@ test("T8 + T9: Control Plane SQL lease order matches frozen schedule and retry r
   assert.equal(reapedRow.state, "QUEUED");
   assert.equal(Number(reapedRow.attempt_number), 2);
 
-  // Release slots for tasks 1,3,4 and confirm next lease gets order_index=2 (attempt 2), then 5..12
+  // Release slots for tasks 1,3,4 and confirm next lease gets order_index=2 (attempt 2), then concurrent Promise.all on 5..8 produces zero duplicates
   db.prepare("UPDATE cluster_tasks SET state='COMPLETED' WHERE task_id IN (?,?,?)").run(
     leasedFirstBatch[0].task_id,
     leasedFirstBatch[2].task_id,
@@ -1019,8 +1126,45 @@ test("T8 + T9: Control Plane SQL lease order matches frozen schedule and retry r
   );
   db.prepare("UPDATE cluster_worker_lease_slots SET active=0").run();
 
-  const resumedOrder = [];
-  for (let i = 0; i < 9; i++) {
+  const retryLeaseRes = await localFetch("/api/v2/control/tasks/lease", {
+    worker_id: workers[0].wid,
+    campaign_id: cid,
+    officiality: "OFFICIAL_SANDBOXED",
+    lease_ttl_s: 300,
+  }, workers[0].wt);
+  const retryTask = (await retryLeaseRes.json()).task;
+  assert.equal(retryTask.task_id, expiredTask.task_id);
+  assert.equal(Number(retryTask.attempt_number), 2);
+  assert.equal(Number(retryTask.retry_attempt), 2);
+  assert.equal(Number(retryTask.order_index), 2);
+  assert.equal(Number(retryTask.planned_order_index), 2);
+  db.prepare("UPDATE cluster_tasks SET state='COMPLETED' WHERE task_id=?").run(retryTask.task_id);
+  db.prepare("UPDATE cluster_worker_lease_slots SET active=0 WHERE task_id=?").run(retryTask.task_id);
+
+  // Concurrent Promise.all lease race across 4 workers must claim distinct order_index 5..8 without duplicates
+  const concurrentRes = await Promise.all(
+    workers.map((w) =>
+      localFetch("/api/v2/control/tasks/lease", {
+        worker_id: w.wid,
+        campaign_id: cid,
+        officiality: "OFFICIAL_SANDBOXED",
+        lease_ttl_s: 300,
+      }, w.wt).then((r) => r.json())
+    )
+  );
+  const concTasks = concurrentRes.map((r) => r.task);
+  assert.ok(concTasks.every((t) => t && t.task_id), "Concurrent lease race returned null while queued tasks existed");
+  assert.equal(new Set(concTasks.map((t) => t.task_id)).size, 4, "Concurrent lease produced duplicate task leases");
+  assert.deepEqual(
+    concTasks.map((t) => Number(t.planned_order_index)).sort((a, b) => a - b),
+    [5, 6, 7, 8]
+  );
+  db.prepare("UPDATE cluster_tasks SET state='COMPLETED' WHERE order_index BETWEEN 5 AND 8").run();
+  db.prepare("UPDATE cluster_worker_lease_slots SET active=0").run();
+
+  // Remaining sequential 9..16 must match scheduled.slice(8)
+  const tailOrder = [];
+  for (let i = 0; i < 8; i++) {
     const res = await localFetch("/api/v2/control/tasks/lease", {
       worker_id: workers[0].wid,
       campaign_id: cid,
@@ -1029,17 +1173,11 @@ test("T8 + T9: Control Plane SQL lease order matches frozen schedule and retry r
     }, workers[0].wt);
     assert.equal(res.status, 200);
     const body = await res.json();
-    resumedOrder.push(body.task);
+    tailOrder.push(body.task);
     db.prepare("UPDATE cluster_tasks SET state='COMPLETED' WHERE task_id=?").run(body.task.task_id);
     db.prepare("UPDATE cluster_worker_lease_slots SET active=0 WHERE task_id=?").run(body.task.task_id);
   }
-  assert.equal(resumedOrder[0].task_id, expiredTask.task_id);
-  assert.equal(Number(resumedOrder[0].attempt_number), 2);
-  assert.equal(Number(resumedOrder[0].order_index), 2);
-  assert.deepEqual(
-    resumedOrder.slice(1).map((t) => t.task_id),
-    scheduled.slice(4).map((t) => t.task_id)
-  );
+  assert.deepEqual(tailOrder.map((t) => t.task_id), scheduled.slice(8).map((t) => t.task_id));
   db.close();
 });
 

@@ -1,40 +1,38 @@
 {
-  "active_campaign_immutability": {
+  "active_campaign_frozen_definition_integrity": {
     "baseline_schedule_sha256": "6ec7f76475d0d5e2c2152f505e34262f6e3a24ec984ecce62dd7d7cf6ce02720",
     "campaign_id": "AMDE-GC2-ULTIMATE-001",
-    "methodology_limitation": "Active campaign AMDE-GC2-ULTIMATE-001 was frozen before scheduler remediation and dispatched in fixed registry order (amde_v7_1_automl at position 10/10 per cohort). It remains strictly unmodified under frozen protocol rules.",
-    "observed_schedule_sha256": "6ec7f76475d0d5e2c2152f505e34262f6e3a24ec984ecce62dd7d7cf6ce02720",
-    "read_only_mode": true,
-    "retroactively_modified": false,
-    "row_count": 1350,
+    "claim": "ACTIVE_CAMPAIGN_FROZEN_DEFINITION_INTEGRITY",
+    "frozen_definitions_mutated": false,
+    "frozen_task_definition_count": 1350,
+    "methodology_limitation": "Active campaign AMDE-GC2-ULTIMATE-001 was frozen before neutral scheduler hardening and executes in fixed registry order (LEGACY_FIXED_ORDER, amde_v7_1_automl at cohort position 10/10). Its 1,350 immutable task definitions remain preserved without modification.",
+    "mutable_runtime_state_summary": {
+      "max_attempt_number": 2,
+      "note": "Mutable runtime columns (state, attempt_number, worker_id, lease_id, updated_utc) evolve normally during execution.",
+      "state_counts": {
+        "COMPLETED": 66,
+        "FAILED": 16,
+        "QUEUED": 1267,
+        "RUNNING": 1
+      }
+    },
+    "observed_frozen_definition_sha256": "6ec7f76475d0d5e2c2152f505e34262f6e3a24ec984ecce62dd7d7cf6ce02720",
+    "order_indices_contiguous": true,
+    "read_only_inspection": true,
     "verified": true
   },
-  "algorithm_description": "Inputs (eligible entrants by entrant_id, datasets by (tier_order, dataset_id), and sorted seeds) are canonicalized before scheduling so competitor_registry_draft.json document order has zero effect. Within each stage, full cohort blocks of size N use independent SHA-256 hash base permutations rotated across positions 1..N; trailing stage remainder cohorts step through a shared global cyclic Latin permutation so per-stage and overall positional counts satisfy max-min <= 1 (and Stage B max-min == 0).",
+  "algorithm_description": "Inputs (eligible entrants by entrant_id, datasets by (tier_order, dataset_id), and sorted seeds) are canonicalized before scheduling so competitor_registry_draft.json document order has zero effect. Full cohort blocks of size N use independent SHA-256 hash base permutations rotated across positions 1..N; trailing stage remainder cohorts step through a shared global cyclic Latin permutation so per-stage and overall positional counts satisfy max-min <= 1 (Stage B exact max-min == 0).",
   "control_plane_conformance": {
-    "duplicate_order_index_rejected": true,
+    "enqueue_enforces_cohort_completeness_and_position_balance": true,
+    "enqueue_enforces_contiguous_order_index": true,
+    "enqueue_enforces_scheduler_version": "2.2.0-neutral-balanced-latin",
+    "enqueue_recomputes_schedule_sha256_and_task_manifest_sha256": true,
+    "execution_concurrency_semantics": "Control Plane guarantees deterministic planned_order_index assignment and conflict-free atomic lease priority. Self-hosted official supervisor runs SERIAL_SINGLE_WORKER to preserve thermal/cache position exposure; under concurrent multi-worker leases, wall-clock execution start order is not serialized globally.",
     "expired_lease_retry_preserves_order_index": true,
-    "lease_sql": "SELECT * FROM cluster_tasks WHERE state = 'QUEUED' AND campaign_id = ? AND officiality = ? ORDER BY order_index ASC, task_id ASC LIMIT 1",
-    "schedule_metadata_persisted_in_spec_json": [
-      "scheduler_version",
-      "schedule_sha256",
-      "frozen_config_sha256"
-    ]
+    "lease_sql": "SELECT * FROM cluster_tasks WHERE state = 'QUEUED' AND campaign_id = ? AND officiality = ? ORDER BY order_index ASC, task_id ASC LIMIT 1"
   },
   "coverage_and_stratification": {
-    "identical_dataset_seed_coverage": true,
     "identical_total_budget_s": true,
-    "per_entrant_task_counts": {
-      "amde_v7_1_automl": 135,
-      "autogluon_tabular": 135,
-      "bluecast_automl": 135,
-      "fedot_automl": 135,
-      "flaml_automl": 135,
-      "h2o_automl_oss": 135,
-      "lightautoml": 135,
-      "mljar_supervised": 135,
-      "pycaret_core": 135,
-      "tpot2_automl": 135
-    },
     "per_entrant_total_budget_s": {
       "amde_v7_1_automl": 16860,
       "autogluon_tabular": 16860,
@@ -67,6 +65,9 @@
     }
   },
   "frozen_config_sha256": "d0a8f6af6991565e16f5eea789ecb4fdbdddf0d40fa2fb96387d8fa6ad2f60db",
+  "independent_recomputed_schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7",
+  "independent_recomputed_task_manifest_sha256": "12902bae43dd73e082ffc6d0ae6946d5285fece1891d65c1aad7174ac4b063ca",
+  "independent_verification_passed": true,
   "position_distribution_overall": {
     "amde_v7_1_automl": {
       "1": 13,
@@ -247,27 +248,35 @@
     "variants": {
       "alphabetical_asc": {
         "exact_task_sequence_equal": true,
-        "matches_baseline_sha256": true,
-        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7"
+        "matches_baseline_schedule_sha256": true,
+        "matches_baseline_task_manifest_sha256": true,
+        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7",
+        "task_manifest_sha256": "12902bae43dd73e082ffc6d0ae6946d5285fece1891d65c1aad7174ac4b063ca"
       },
       "deliberately_amde_last": {
         "exact_task_sequence_equal": true,
-        "matches_baseline_sha256": true,
-        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7"
+        "matches_baseline_schedule_sha256": true,
+        "matches_baseline_task_manifest_sha256": true,
+        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7",
+        "task_manifest_sha256": "12902bae43dd73e082ffc6d0ae6946d5285fece1891d65c1aad7174ac4b063ca"
       },
       "reversed": {
         "exact_task_sequence_equal": true,
-        "matches_baseline_sha256": true,
-        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7"
+        "matches_baseline_schedule_sha256": true,
+        "matches_baseline_task_manifest_sha256": true,
+        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7",
+        "task_manifest_sha256": "12902bae43dd73e082ffc6d0ae6946d5285fece1891d65c1aad7174ac4b063ca"
       },
       "shuffled": {
         "exact_task_sequence_equal": true,
-        "matches_baseline_sha256": true,
-        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7"
+        "matches_baseline_schedule_sha256": true,
+        "matches_baseline_task_manifest_sha256": true,
+        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7",
+        "task_manifest_sha256": "12902bae43dd73e082ffc6d0ae6946d5285fece1891d65c1aad7174ac4b063ca"
       }
     }
   },
-  "report_type": "GC2_INDEPENDENT_SCHEDULER_FAIRNESS_AUDIT",
+  "report_type": "GC2_SCHEDULER_FAIRNESS_AUDIT_AND_INDEPENDENT_VERIFICATION",
   "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7",
   "scheduler_version": "2.2.0-neutral-balanced-latin",
   "stage_cohorts": {
@@ -278,8 +287,8 @@
   },
   "stage_position_balance": {
     "stage_a_screening": {
-      "balanced": true,
-      "max_min_diff_overall": 1,
+      "cohorts": 64,
+      "max_min_diff": 1,
       "position_counts": {
         "amde_v7_1_automl": {
           "1": 6,
@@ -401,12 +410,11 @@
           "8": 6,
           "9": 7
         }
-      },
-      "total_cohorts": 64
+      }
     },
     "stage_b_confirmatory": {
-      "balanced": true,
-      "max_min_diff_overall": 0,
+      "cohorts": 60,
+      "max_min_diff": 0,
       "position_counts": {
         "amde_v7_1_automl": {
           "1": 6,
@@ -528,12 +536,11 @@
           "8": 6,
           "9": 6
         }
-      },
-      "total_cohorts": 60
+      }
     },
     "stage_c_robustness": {
-      "balanced": true,
-      "max_min_diff_overall": 1,
+      "cohorts": 8,
+      "max_min_diff": 1,
       "position_counts": {
         "amde_v7_1_automl": {
           "1": 1,
@@ -655,12 +662,11 @@
           "8": 1,
           "9": 0
         }
-      },
-      "total_cohorts": 8
+      }
     },
     "stage_d_independent_replay": {
-      "balanced": true,
-      "max_min_diff_overall": 1,
+      "cohorts": 3,
+      "max_min_diff": 1,
       "position_counts": {
         "amde_v7_1_automl": {
           "1": 0,
@@ -782,18 +788,19 @@
           "8": 1,
           "9": 1
         }
-      },
-      "total_cohorts": 3
+      }
     }
   },
+  "task_manifest_sha256": "12902bae43dd73e082ffc6d0ae6946d5285fece1891d65c1aad7174ac4b063ca",
   "test_results": {
-    "manifest_sha256_entries": "1401/1401 verified",
-    "node_control_plane_including_T8_T9": "14/14 PASS (0 failed, 0 skipped)",
-    "python_fairness_T1_to_T7_T9_to_T12": "8/8 PASS (0 failed, 0 skipped)",
-    "python_gc2_full_suite": "95 run: 94 PASS, 0 FAIL, 1 skipped (Docker daemon active check)",
+    "manifest_sha256_entries": "1402/1402 verified",
+    "node_control_plane_conformance": "14/14 PASS (0 failed, 0 skipped)",
+    "python_fairness_and_provenance": "9/9 PASS (0 failed, 0 skipped)",
+    "python_gc2_full_discovery": "96 run: 95 PASS, 0 FAIL, 1 skipped (Docker daemon active check)",
     "python_v7_1_1_lifecycle": "5/5 PASS"
   },
   "total_cohorts": 135,
   "total_entrants": 10,
-  "total_tasks": 1350
+  "total_tasks": 1350,
+  "verifier": "scripts/verify_gc2_schedule_independently.py (stdlib-only, generator-independent)"
 }

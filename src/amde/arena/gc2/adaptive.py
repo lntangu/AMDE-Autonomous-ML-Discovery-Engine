@@ -316,6 +316,35 @@ class AdaptiveBenchmarkController:
         return hashlib.sha256(payload).hexdigest()
 
     @staticmethod
+    def compute_task_manifest_digest(tasks: Sequence[Mapping[str, Any]]) -> str:
+        """Compute canonical SHA-256 digest over all immutable normalized task definitions."""
+        canonical_rows: list[dict[str, Any]] = []
+        for task in sorted(tasks, key=lambda t: int(t["order_index"])):
+            digest = task.get("approved_image_digest")
+            canonical_rows.append(
+                {
+                    "approved_image_digest": "" if digest is None else str(digest).lower(),
+                    "budget_s": int(task["budget_s"]),
+                    "category": str(task.get("category") or "iid_classification"),
+                    "cohort_id": str(task.get("cohort_id") or ""),
+                    "cohort_position": int(task.get("cohort_position") or 0),
+                    "dataset_id": str(task["dataset_id"]),
+                    "entrant_id": str(task["entrant_id"]),
+                    "order_index": int(task["order_index"]),
+                    "primary_metric": str(task.get("primary_metric") or "roc_auc"),
+                    "seed": int(task["seed"]),
+                    "shard_id": int(task.get("shard_id") if task.get("shard_id") is not None else 0),
+                    "split_kind": str(task.get("split_kind") or "iid"),
+                    "stage": str(task["stage"]),
+                    "task_id": str(task["task_id"]),
+                    "task_type": str(task.get("task_type") or ""),
+                    "tier": str(task.get("tier") or "small"),
+                }
+            )
+        payload = json.dumps(canonical_rows, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return hashlib.sha256(payload).hexdigest()
+
+    @staticmethod
     def summarize_position_balance(jobs: Sequence[ScheduledJob | Mapping[str, Any]]) -> dict[str, Any]:
         """Compute per-entrant position frequency histograms across cohorts in ``jobs``."""
         cohorts: dict[str, list[ScheduledJob | Mapping[str, Any]]] = {}

@@ -527,11 +527,13 @@ def build_frozen_schedule_plan(
         datasets=datasets,
         budget_doc=budget_doc,
     )
+    task_manifest_sha256 = AdaptiveBenchmarkController.compute_task_manifest_digest(tasks)
     return {
         "campaign_id": campaign_id,
         "scheduler_version": controller.scheduler_version,
         "frozen_config_sha256": frozen_config_sha256,
         "schedule_sha256": fairness["schedule_sha256"],
+        "task_manifest_sha256": task_manifest_sha256,
         "total_tasks": len(tasks),
         "total_cohorts": fairness["total_cohorts"],
         "eligible_entrants": eligible_entrants,
@@ -928,6 +930,83 @@ def run_qualification(
     return res
 
 
+def _verify_neutral_resume_provenance(
+    *,
+    repo_root: Path,
+    campaign_id: str,
+    provenance: dict[str, Any],
+    runtime_dir: Path | None,
+) -> dict[str, Any]:
+    sched_ver = str(provenance.get("scheduler_version") or "")
+    if sched_ver != AdaptiveBenchmarkController.scheduler_version:
+        raise ValueError(
+            f"Unsupported scheduler_version={sched_ver!r} on resume of {campaign_id!r}; "
+            f"open a new campaign_id with {AdaptiveBenchmarkController.scheduler_version!r}."
+        )
+    stored_sched_sha = str(provenance.get("stored_schedule_sha256") or "").lower()
+    stored_manifest_sha = str(provenance.get("stored_task_manifest_sha256") or "").lower()
+    stored_cfg_sha = str(provenance.get("stored_frozen_config_sha256") or "").lower()
+    recomp_sched_sha = str(provenance.get("recomputed_schedule_sha256") or "").lower()
+    recomp_manifest_sha = str(provenance.get("recomputed_task_manifest_sha256") or "").lower()
+
+    if len(stored_sched_sha) != 64 or len(stored_manifest_sha) != 64 or len(stored_cfg_sha) != 64:
+        raise ValueError(f"Incomplete neutral provenance hashes on resume of {campaign_id!r}; fail closed.")
+    if not provenance.get("order_indices_contiguous"):
+        raise ValueError(f"Non-contiguous D1 order_index detected on resume of {campaign_id!r}; fail closed.")
+    if stored_sched_sha != recomp_sched_sha:
+        raise ValueError(
+            f"D1 schedule_sha256 mismatch on resume of {campaign_id!r}: "
+            f"stored={stored_sched_sha} != recomputed={recomp_sched_sha}"
+        )
+    if stored_manifest_sha != recomp_manifest_sha:
+        raise ValueError(
+            f"D1 task_manifest_sha256 mismatch on resume of {campaign_id!r}: "
+            f"stored={stored_manifest_sha} != recomputed={recomp_manifest_sha}"
+        )
+
+    canonical_plan = build_frozen_schedule_plan(repo_root, campaign_id, require_qualified_digests=False)
+    if stored_cfg_sha != canonical_plan["frozen_config_sha256"]:
+        raise ValueError(
+            f"frozen_config_sha256 mismatch on resume of {campaign_id!r}: "
+            f"stored={stored_cfg_sha} != expected={canonical_plan['frozen_config_sha256']}"
+        )
+    if stored_sched_sha != canonical_plan["schedule_sha256"]:
+        raise ValueError(
+            f"Neutral schedule_sha256 differs from canonical plan on resume of {campaign_id!r}."
+        )
+
+    if runtime_dir is not None:
+        sched_path = runtime_dir / f"frozen_schedule_{campaign_id}.json"
+        if not sched_path.exists():
+            raise ValueError(
+                f"Persisted frozen schedule artifact missing at {sched_path}; cannot verify neutral resume provenance."
+            )
+        persisted = json.loads(sched_path.read_text(encoding="utf-8"))
+        persisted_tasks = list(persisted.get("tasks") or [])
+        persisted_sched_sha = AdaptiveBenchmarkController.compute_schedule_digest(persisted_tasks)
+        persisted_manifest_sha = AdaptiveBenchmarkController.compute_task_manifest_digest(persisted_tasks)
+        if (
+            persisted.get("scheduler_version") != AdaptiveBenchmarkController.scheduler_version
+            or persisted.get("schedule_sha256") != stored_sched_sha
+            or persisted.get("task_manifest_sha256") != stored_manifest_sha
+            or persisted.get("frozen_config_sha256") != stored_cfg_sha
+            or persisted_sched_sha != stored_sched_sha
+            or persisted_manifest_sha != stored_manifest_sha
+        ):
+            raise ValueError(f"Persisted schedule artifact {sched_path} failed provenance verification on resume.")
+
+    return {
+        "resumed": True,
+        "campaign_id": campaign_id,
+        "classification": "NEUTRAL_PROVENANCE_VERIFIED",
+        "neutral_scheduler_verified": True,
+        "scheduler_version": sched_ver,
+        "schedule_sha256": stored_sched_sha,
+        "task_manifest_sha256": stored_manifest_sha,
+        "frozen_config_sha256": stored_cfg_sha,
+    }
+
+
 def ensure_official_campaign_opened(
     *,
     repo_root: Path,
@@ -936,6 +1015,7 @@ def ensure_official_campaign_opened(
     campaign_id: str,
     journal: SupervisorJournal,
     runtime_dir: Path | None = None,
+    require_neutral_on_resume: bool = False,
 ) -> dict[str, Any]:
     seed_control_plane_metadata(repo_root=repo_root, control_plane_url=control_plane_url, admin_token=admin_token)
     _, overview = _local_http_json(
@@ -944,8 +1024,60 @@ def ensure_official_campaign_opened(
         timeout_s=10.0,
     )
     if overview.get("campaign_id") == campaign_id and overview.get("officiality") == "OFFICIAL_SANDBOXED":
-        journal.record_event("OFFICIALLY_OPENED", "OFFICIAL_CAMPAIGN_RESUMED", {"campaign_id": campaign_id})
-        return {"resumed": True, "campaign_id": campaign_id}
+        _, provenance = _local_http_json(
+            "GET",
+            f"{control_plane_url}/api/v2/campaigns/schedule-provenance?campaign_id={urllib.parse.quote(campaign_id)}",
+            timeout_s=10.0,
+        )
+        raw_ver = provenance.get("scheduler_version")
+        raw_prov = provenance.get("schedule_provenance")
+        has_any_neutral = any(
+            [
+                raw_ver not in (None, "", "LEGACY_FIXED_ORDER", "2.0.0"),
+                provenance.get("stored_schedule_sha256") is not None,
+                provenance.get("stored_task_manifest_sha256") is not None,
+                provenance.get("stored_frozen_config_sha256") is not None,
+                raw_prov not in (None, "", "LEGACY_FIXED_ORDER"),
+            ]
+        )
+        if has_any_neutral:
+            res = _verify_neutral_resume_provenance(
+                repo_root=repo_root,
+                campaign_id=campaign_id,
+                provenance=provenance,
+                runtime_dir=runtime_dir,
+            )
+            journal.set_meta("schedule_classification", res["classification"])
+            journal.set_meta("neutral_scheduler_verified", "true")
+            journal.record_event("OFFICIALLY_OPENED", "OFFICIAL_CAMPAIGN_RESUMED", res)
+            return res
+
+        # Case B: Existing legacy campaign without neutral scheduler claims (e.g., AMDE-GC2-ULTIMATE-001)
+        task_count = int(provenance.get("task_count") or 0)
+        if task_count != 1350 or not provenance.get("order_indices_contiguous"):
+            raise ValueError(
+                f"Campaign {campaign_id!r} lacks complete valid tasks or provenance (task_count={task_count}); "
+                "fail closed rather than claiming neutral or valid legacy state. Use a new campaign_id."
+            )
+        if require_neutral_on_resume:
+            raise ValueError(
+                f"Campaign {campaign_id!r} is LEGACY_FIXED_ORDER and does not satisfy neutral scheduler provenance; "
+                "create a new campaign_id with 2.2.0-neutral-balanced-latin."
+            )
+        legacy_res = {
+            "resumed": True,
+            "campaign_id": campaign_id,
+            "classification": "LEGACY_FIXED_ORDER",
+            "neutral_scheduler_verified": False,
+            "legacy_fixed_order": True,
+            "scheduler_version": "LEGACY_FIXED_ORDER",
+            "task_count": task_count,
+            "recomputed_task_manifest_sha256": provenance.get("recomputed_task_manifest_sha256"),
+        }
+        journal.set_meta("schedule_classification", "LEGACY_FIXED_ORDER")
+        journal.set_meta("neutral_scheduler_verified", "false")
+        journal.record_event("OFFICIALLY_OPENED", "OFFICIAL_CAMPAIGN_RESUMED", legacy_res)
+        return legacy_res
 
     plan = build_frozen_schedule_plan(repo_root, campaign_id, require_qualified_digests=True)
     tasks = plan["tasks"]
@@ -956,6 +1088,7 @@ def ensure_official_campaign_opened(
             "scheduler_version": plan["scheduler_version"],
             "frozen_config_sha256": plan["frozen_config_sha256"],
             "schedule_sha256": plan["schedule_sha256"],
+            "task_manifest_sha256": plan["task_manifest_sha256"],
             "total_tasks": plan["total_tasks"],
             "total_cohorts": plan["total_cohorts"],
             "fairness": plan["fairness"],
@@ -975,10 +1108,13 @@ def ensure_official_campaign_opened(
             "officiality": "OFFICIAL_SANDBOXED",
             "scheduler_version": plan["scheduler_version"],
             "schedule_sha256": plan["schedule_sha256"],
+            "task_manifest_sha256": plan["task_manifest_sha256"],
+            "frozen_config_sha256": plan["frozen_config_sha256"],
             "spec": {
                 "officiality": "OFFICIAL_SANDBOXED",
                 "scheduler_version": plan["scheduler_version"],
                 "schedule_sha256": plan["schedule_sha256"],
+                "task_manifest_sha256": plan["task_manifest_sha256"],
                 "frozen_config_sha256": plan["frozen_config_sha256"],
                 "total_cohorts": plan["total_cohorts"],
                 "stage_summaries": plan["stage_summaries"],
@@ -989,6 +1125,8 @@ def ensure_official_campaign_opened(
         },
         timeout_s=60.0,
     )
+    journal.set_meta("schedule_classification", "NEUTRAL_PROVENANCE_VERIFIED")
+    journal.set_meta("neutral_scheduler_verified", "true")
     journal.record_event("OFFICIALLY_OPENED", "OFFICIAL_CAMPAIGN_OPENED", enq)
     return enq
 
@@ -1375,7 +1513,21 @@ def _run_main_command(
                 write_status_files(runtime_dir=runtime_dir, journal=journal, control_plane_url=cp_url, campaign_id=args.campaign_id)
                 return 0
 
-            journal.record_event("RUNNING", "TASK_LEASED", {"task_id": leased["task_id"], "attempt": leased["attempt_number"]})
+            planned_order_idx = leased.get("planned_order_index") or leased.get("order_index")
+            lease_acquired_utc = str(leased.get("lease_acquired_utc") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            retry_attempt = int(leased.get("retry_attempt") or leased["attempt_number"])
+            journal.record_event(
+                "RUNNING",
+                "TASK_LEASED",
+                {
+                    "task_id": leased["task_id"],
+                    "attempt": int(leased["attempt_number"]),
+                    "retry_attempt": retry_attempt,
+                    "planned_order_index": planned_order_idx,
+                    "lease_acquired_utc": lease_acquired_utc,
+                    "execution_concurrency_profile": "SERIAL_SINGLE_WORKER",
+                },
+            )
             hb_stop = threading.Event()
 
             def _heartbeat_loop() -> None:
@@ -1390,6 +1542,7 @@ def _run_main_command(
                     except Exception:
                         pass
 
+            execution_started_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             hb_thread = threading.Thread(target=_heartbeat_loop, daemon=True)
             hb_thread.start()
             try:
@@ -1402,6 +1555,20 @@ def _run_main_command(
             finally:
                 hb_stop.set()
                 hb_thread.join(timeout=2.0)
+            execution_completed_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            journal.record_event(
+                "RUNNING",
+                "TASK_EXECUTION_TIMING",
+                {
+                    "task_id": str(leased["task_id"]),
+                    "planned_order_index": planned_order_idx,
+                    "lease_acquired_utc": lease_acquired_utc,
+                    "execution_started_utc": execution_started_utc,
+                    "execution_completed_utc": execution_completed_utc,
+                    "retry_attempt": retry_attempt,
+                    "execution_concurrency_profile": "SERIAL_SINGLE_WORKER",
+                },
+            )
             art = executed["artifact"]
             art["prediction_artifact_sha256"] = compute_prediction_artifact_sha256(art)
             up = worker.submit_prediction_artifact(

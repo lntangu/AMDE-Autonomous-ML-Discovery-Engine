@@ -21,6 +21,10 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 import gc2_local_supervisor as gls
+from verify_gc2_schedule_independently import (
+    verify_active_campaign_frozen_definition_integrity,
+    verify_persisted_schedule_independently,
+)
 from amde.arena.gc2.adaptive import (
     SCHEDULER_VERSION,
     TIER_ORDER,
@@ -249,41 +253,52 @@ class GC2NeutralSchedulerFairnessTests(unittest.TestCase):
         self.assertEqual(sum(1 for t in stage_b_tiers.values() if t == "medium"), 11)
         self.assertEqual(sum(1 for t in stage_b_tiers.values() if t == "large"), 2)
 
-    def test_t10_active_campaign_immutability_protection(self) -> None:
-        """T10: Running active campaign AMDE-GC2-ULTIMATE-001 must remain completely untouched."""
+    def test_t10_active_campaign_frozen_definition_integrity(self) -> None:
+        """T10: ACTIVE_CAMPAIGN_FROZEN_DEFINITION_INTEGRITY leaves 1,350 frozen definitions untouched."""
         d1_path = _locate_active_wrangler_d1_sqlite()
         if d1_path is None:
             self.skipTest("Active local Wrangler D1 database not present on this host/CI runner")
-        con = sqlite3.connect(f"file:{d1_path.as_posix()}?mode=ro", uri=True)
-        try:
-            rows = con.execute(
-                """
-                SELECT task_id, order_index, entrant_id, dataset_id, seed, stage, tier, budget_s, approved_image_digest, created_utc
-                FROM cluster_tasks
-                WHERE campaign_id = 'AMDE-GC2-ULTIMATE-001'
-                ORDER BY order_index ASC, task_id ASC
-                """
-            ).fetchall()
-        finally:
-            con.close()
+        report = verify_active_campaign_frozen_definition_integrity(REPO_ROOT)
+        self.assertEqual(report["claim"], "ACTIVE_CAMPAIGN_FROZEN_DEFINITION_INTEGRITY")
+        self.assertTrue(report["verified"], f"Frozen definition integrity failed: {report}")
+        self.assertEqual(report["frozen_task_definition_count"], 1350)
+        self.assertTrue(report["order_indices_contiguous"])
+        self.assertEqual(report["observed_frozen_definition_sha256"], ACTIVE_CAMPAIGN_BASELINE_SHA256)
+        self.assertIn("mutable_runtime_state_summary", report)
 
-        self.assertEqual(len(rows), 1350)
-        digest = hashlib.sha256(
-            json.dumps([list(r) for r in rows], separators=(",", ":")).encode("utf-8")
-        ).hexdigest()
-        self.assertEqual(digest, ACTIVE_CAMPAIGN_BASELINE_SHA256)
-
-    def test_t11_schedule_integrity_digest_and_tamper_detection(self) -> None:
-        """T11: Persisted schedule manifest verifies against SHA-256 and detects tampering."""
+    def test_t11_schedule_and_task_manifest_integrity_and_independent_verifier(self) -> None:
+        """T11: Persisted schedule & task_manifest hashes are distinct, verified independently, and detect tampering."""
         plan = gls.build_frozen_schedule_plan(REPO_ROOT, "AMDE-GC2-INTEGRITY-TEST", require_qualified_digests=False)
-        recomputed = AdaptiveBenchmarkController.compute_schedule_digest(plan["tasks"])
-        self.assertEqual(recomputed, plan["schedule_sha256"])
+        recomputed_sched = AdaptiveBenchmarkController.compute_schedule_digest(plan["tasks"])
+        recomputed_manifest = AdaptiveBenchmarkController.compute_task_manifest_digest(plan["tasks"])
+        self.assertEqual(recomputed_sched, plan["schedule_sha256"])
+        self.assertEqual(recomputed_manifest, plan["task_manifest_sha256"])
+        self.assertNotEqual(plan["schedule_sha256"], plan["task_manifest_sha256"])
         self.assertEqual(plan["scheduler_version"], SCHEDULER_VERSION)
 
-        # Negative tampering check: swapping two tasks' entrants changes SHA-256 immediately
-        tampered = [dict(t) for t in plan["tasks"]]
-        tampered[0]["entrant_id"], tampered[1]["entrant_id"] = tampered[1]["entrant_id"], tampered[0]["entrant_id"]
-        self.assertNotEqual(AdaptiveBenchmarkController.compute_schedule_digest(tampered), plan["schedule_sha256"])
+        # Independent verifier check (zero shared generator imports)
+        ind_doc = {
+            "scheduler_version": SCHEDULER_VERSION,
+            "schedule_sha256": plan["schedule_sha256"],
+            "task_manifest_sha256": plan["task_manifest_sha256"],
+            "tasks": plan["tasks"],
+        }
+        ind_res = verify_persisted_schedule_independently(ind_doc)
+        self.assertTrue(ind_res["verified"], f"Independent verifier failed: {ind_res.get('errors')}")
+        self.assertEqual(ind_res["recomputed_schedule_sha256"], plan["schedule_sha256"])
+        self.assertEqual(ind_res["recomputed_task_manifest_sha256"], plan["task_manifest_sha256"])
+
+        # Tampering with immutable task_id/image_digest leaves schedule_sha256 unchanged but breaks task_manifest_sha256!
+        tampered_tid = [dict(t) for t in plan["tasks"]]
+        tampered_tid[0]["task_id"] = "tampered_tid"
+        self.assertEqual(AdaptiveBenchmarkController.compute_schedule_digest(tampered_tid), plan["schedule_sha256"])
+        self.assertNotEqual(AdaptiveBenchmarkController.compute_task_manifest_digest(tampered_tid), plan["task_manifest_sha256"])
+        self.assertFalse(verify_persisted_schedule_independently({**ind_doc, "tasks": tampered_tid})["verified"])
+
+        tampered_img = [dict(t) for t in plan["tasks"]]
+        tampered_img[0]["approved_image_digest"] = "sha256:" + "9" * 64
+        self.assertNotEqual(AdaptiveBenchmarkController.compute_task_manifest_digest(tampered_img), plan["task_manifest_sha256"])
+        self.assertFalse(verify_persisted_schedule_independently({**ind_doc, "tasks": tampered_img})["verified"])
 
         # Duplicate order_index fails verify_fairness_invariants
         ctrl = AdaptiveBenchmarkController(campaign_id="dup_check")
@@ -294,7 +309,7 @@ class GC2NeutralSchedulerFairnessTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             AdaptiveBenchmarkController.verify_fairness_invariants(dup_jobs)
 
-        # T9 + T11: ensure_official_campaign_opened persists schedule artifact before enqueue
+        # ensure_official_campaign_opened persists schedule & task_manifest hashes before enqueue
         captured_posts: list[tuple[str, dict[str, Any]]] = []
 
         class MockCP(http.server.BaseHTTPRequestHandler):
@@ -335,15 +350,158 @@ class GC2NeutralSchedulerFairnessTests(unittest.TestCase):
                 self.assertTrue(persisted.exists())
                 doc = json.loads(persisted.read_text(encoding="utf-8"))
                 self.assertEqual(doc["scheduler_version"], SCHEDULER_VERSION)
-                self.assertEqual(
-                    doc["schedule_sha256"],
-                    AdaptiveBenchmarkController.compute_schedule_digest(doc["tasks"]),
-                )
+                self.assertEqual(doc["schedule_sha256"], AdaptiveBenchmarkController.compute_schedule_digest(doc["tasks"]))
+                self.assertEqual(doc["task_manifest_sha256"], AdaptiveBenchmarkController.compute_task_manifest_digest(doc["tasks"]))
+                self.assertTrue(verify_persisted_schedule_independently(doc)["verified"])
                 enq_calls = [p for path, p in captured_posts if path == "/api/v2/control/campaigns/enqueue"]
                 self.assertEqual(len(enq_calls), 1)
                 self.assertEqual(enq_calls[0]["schedule_sha256"], doc["schedule_sha256"])
+                self.assertEqual(enq_calls[0]["task_manifest_sha256"], doc["task_manifest_sha256"])
+                self.assertEqual(enq_calls[0]["frozen_config_sha256"], doc["frozen_config_sha256"])
                 self.assertEqual(enq_calls[0]["scheduler_version"], SCHEDULER_VERSION)
-                self.assertEqual(enq_calls[0]["spec"]["schedule_sha256"], doc["schedule_sha256"])
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_resume_provenance_classification_neutral_legacy_and_fail_closed(self) -> None:
+        """P1: Resume verifies neutral provenance, keeps legacy marked LEGACY_FIXED_ORDER, and fails closed on mismatch."""
+        plan = gls.build_frozen_schedule_plan(REPO_ROOT, "AMDE-GC2-RESUME-NEUTRAL", require_qualified_digests=False)
+        server_state: dict[str, Any] = {"overview": {}, "provenance": {}}
+        post_paths: list[str] = []
+
+        class ResumeCP(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:
+                return
+
+            def do_GET(self) -> None:
+                if self.path.startswith("/api/v2/overview"):
+                    payload = server_state["overview"]
+                elif self.path.startswith("/api/v2/campaigns/schedule-provenance"):
+                    payload = server_state["provenance"]
+                else:
+                    payload = {}
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(payload).encode("utf-8"))
+
+            def do_POST(self) -> None:
+                ln = int(self.headers.get("Content-Length", "0"))
+                if ln > 0:
+                    self.rfile.read(ln)
+                post_paths.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"ok":true}')
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ResumeCP)
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            cp_url = f"http://127.0.0.1:{srv.server_port}"
+
+            # Case A: Existing neutral campaign resumes cleanly ONLY when D1 + persisted artifact hashes match
+            with tempfile.TemporaryDirectory() as td:
+                rt = Path(td)
+                sched_file = rt / "frozen_schedule_AMDE-GC2-RESUME-NEUTRAL.json"
+                sched_file.write_text(
+                    json.dumps(
+                        {
+                            "campaign_id": "AMDE-GC2-RESUME-NEUTRAL",
+                            "scheduler_version": SCHEDULER_VERSION,
+                            "frozen_config_sha256": plan["frozen_config_sha256"],
+                            "schedule_sha256": plan["schedule_sha256"],
+                            "task_manifest_sha256": plan["task_manifest_sha256"],
+                            "tasks": plan["tasks"],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                server_state["overview"] = {"campaign_id": "AMDE-GC2-RESUME-NEUTRAL", "officiality": "OFFICIAL_SANDBOXED"}
+                server_state["provenance"] = {
+                    "campaign_id": "AMDE-GC2-RESUME-NEUTRAL",
+                    "officiality": "OFFICIAL_SANDBOXED",
+                    "task_count": 1350,
+                    "order_indices_contiguous": True,
+                    "scheduler_version": SCHEDULER_VERSION,
+                    "schedule_provenance": "VERIFIED_NEUTRAL_BALANCED_LATIN",
+                    "stored_schedule_sha256": plan["schedule_sha256"],
+                    "stored_task_manifest_sha256": plan["task_manifest_sha256"],
+                    "stored_frozen_config_sha256": plan["frozen_config_sha256"],
+                    "recomputed_schedule_sha256": plan["schedule_sha256"],
+                    "recomputed_task_manifest_sha256": plan["task_manifest_sha256"],
+                }
+                journal_ok = gls.SupervisorJournal(rt / "journal.sqlite")
+                res_ok = gls.ensure_official_campaign_opened(
+                    repo_root=REPO_ROOT, control_plane_url=cp_url, admin_token="t",
+                    campaign_id="AMDE-GC2-RESUME-NEUTRAL", journal=journal_ok, runtime_dir=rt,
+                )
+                self.assertEqual(res_ok["classification"], "NEUTRAL_PROVENANCE_VERIFIED")
+                self.assertTrue(res_ok["neutral_scheduler_verified"])
+                self.assertEqual(journal_ok.get_meta("schedule_classification"), "NEUTRAL_PROVENANCE_VERIFIED")
+                self.assertNotIn("/api/v2/control/campaigns/enqueue", post_paths)
+
+                # Case C1: Mismatched recomputed task_manifest_sha256 fails closed
+                server_state["provenance"]["recomputed_task_manifest_sha256"] = "0" * 64
+                with self.assertRaises(ValueError):
+                    gls.ensure_official_campaign_opened(
+                        repo_root=REPO_ROOT, control_plane_url=cp_url, admin_token="t",
+                        campaign_id="AMDE-GC2-RESUME-NEUTRAL", journal=journal_ok, runtime_dir=rt,
+                    )
+
+                # Case C2: Mismatched persisted local artifact fails closed
+                server_state["provenance"]["recomputed_task_manifest_sha256"] = plan["task_manifest_sha256"]
+                tampered_doc = json.loads(sched_file.read_text(encoding="utf-8"))
+                tampered_doc["tasks"][0]["task_id"] = "tampered_local"
+                sched_file.write_text(json.dumps(tampered_doc), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    gls.ensure_official_campaign_opened(
+                        repo_root=REPO_ROOT, control_plane_url=cp_url, admin_token="t",
+                        campaign_id="AMDE-GC2-RESUME-NEUTRAL", journal=journal_ok, runtime_dir=rt,
+                    )
+
+                # Case C3: Missing persisted schedule artifact fails closed
+                sched_file.unlink()
+                with self.assertRaises(ValueError):
+                    gls.ensure_official_campaign_opened(
+                        repo_root=REPO_ROOT, control_plane_url=cp_url, admin_token="t",
+                        campaign_id="AMDE-GC2-RESUME-NEUTRAL", journal=journal_ok, runtime_dir=rt,
+                    )
+
+            # Case B: Valid legacy campaign resumes as LEGACY_FIXED_ORDER without mutation, never labelled neutral
+            post_paths.clear()
+            with tempfile.TemporaryDirectory() as td:
+                rt = Path(td)
+                server_state["overview"] = {"campaign_id": "AMDE-GC2-ULTIMATE-001", "officiality": "OFFICIAL_SANDBOXED"}
+                server_state["provenance"] = {
+                    "campaign_id": "AMDE-GC2-ULTIMATE-001",
+                    "officiality": "OFFICIAL_SANDBOXED",
+                    "task_count": 1350,
+                    "order_indices_contiguous": True,
+                    "scheduler_version": "LEGACY_FIXED_ORDER",
+                    "schedule_provenance": "LEGACY_FIXED_ORDER",
+                    "stored_schedule_sha256": None,
+                    "stored_task_manifest_sha256": None,
+                    "stored_frozen_config_sha256": None,
+                    "recomputed_task_manifest_sha256": "b" * 64,
+                }
+                journal_leg = gls.SupervisorJournal(rt / "journal.sqlite")
+                res_leg = gls.ensure_official_campaign_opened(
+                    repo_root=REPO_ROOT, control_plane_url=cp_url, admin_token="t",
+                    campaign_id="AMDE-GC2-ULTIMATE-001", journal=journal_leg, runtime_dir=rt,
+                )
+                self.assertEqual(res_leg["classification"], "LEGACY_FIXED_ORDER")
+                self.assertFalse(res_leg["neutral_scheduler_verified"])
+                self.assertEqual(journal_leg.get_meta("schedule_classification"), "LEGACY_FIXED_ORDER")
+                self.assertEqual(journal_leg.get_meta("neutral_scheduler_verified"), "false")
+                self.assertNotIn("/api/v2/control/campaigns/enqueue", post_paths)
+                with self.assertRaises(ValueError):
+                    gls.ensure_official_campaign_opened(
+                        repo_root=REPO_ROOT, control_plane_url=cp_url, admin_token="t",
+                        campaign_id="AMDE-GC2-ULTIMATE-001", journal=journal_leg, runtime_dir=rt,
+                        require_neutral_on_resume=True,
+                    )
         finally:
             srv.shutdown()
             srv.server_close()
