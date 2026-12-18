@@ -17,6 +17,7 @@ import os
 import shutil
 import sqlite3
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -40,7 +41,7 @@ from amde.arena.gc2.cluster import (
     ProviderAuthState,
     RuntimeQualificationState,
 )
-from amde.arena.gc2.protocol import DataOfficiality
+from amde.arena.gc2.protocol import DataOfficiality, get_tier_resource_policy
 from amde.arena.gc2.registry import validate_competitor_registry
 from amde.arena.gc2.remote_referee import RemoteRefereeClient, _scrub_text_and_urls
 from amde.arena.gc2.runner import (
@@ -323,6 +324,8 @@ def build_frozen_tasks(
     # Stage A (640) + Stage B (600) = 1,240
     for ds in datasets:
         stage = str(ds["stage"])
+        tier = str(ds.get("budget_tier", "medium"))
+        tier_budget_s = int(ds.get("budget_s") or get_tier_resource_policy(tier)["time_budget_s"])
         seeds = seeds_by_stage.get(stage, [101, 202] if stage == "stage_a_screening" else [303, 404])
         for seed in seeds:
             for eid in eligible_entrants:
@@ -337,8 +340,8 @@ def build_frozen_tasks(
                         "category": ds.get("category", "iid_classification"),
                         "primary_metric": ds["primary_metric"],
                         "split_kind": ds.get("split_kind", "iid"),
-                        "tier": ds.get("budget_tier", "medium"),
-                        "budget_s": int(ds.get("budget_s", 180)),
+                        "tier": tier,
+                        "budget_s": tier_budget_s,
                         "seed": int(seed),
                         "shard_id": (order - 1) % 4,
                         "order_index": order,
@@ -354,6 +357,8 @@ def build_frozen_tasks(
     for c_idx, cond in enumerate(stage_c_conditions):
         cond_id = str(cond["condition_id"])
         ds = stage_a_ds[c_idx % len(stage_a_ds)]
+        tier = str(ds.get("budget_tier", "small"))
+        tier_budget_s = int(ds.get("budget_s") or get_tier_resource_policy(tier)["time_budget_s"])
         seed = 501 + c_idx
         for eid in eligible_entrants:
             tid = f"{campaign_id}_c_{eid}_{cond_id}"[:128]
@@ -368,8 +373,8 @@ def build_frozen_tasks(
                     "category": ds.get("category", "iid_classification"),
                     "primary_metric": ds["primary_metric"],
                     "split_kind": ds.get("split_kind", "iid"),
-                    "tier": ds.get("budget_tier", "small"),
-                    "budget_s": int(ds.get("budget_s", 60)),
+                    "tier": tier,
+                    "budget_s": tier_budget_s,
                     "seed": seed,
                     "shard_id": (order - 1) % 4,
                     "order_index": order,
@@ -389,6 +394,8 @@ def build_frozen_tasks(
     }
     for d_idx, case_id in enumerate(stage_d_cases):
         ds = by_cat.get(str(case_id), stage_a_ds[d_idx % len(stage_a_ds)])
+        tier = str(ds.get("budget_tier", "small"))
+        tier_budget_s = int(ds.get("budget_s") or get_tier_resource_policy(tier)["time_budget_s"])
         seed = 601 + d_idx
         for eid in eligible_entrants:
             tid = f"{campaign_id}_d_{eid}_{case_id}"[:128]
@@ -403,8 +410,8 @@ def build_frozen_tasks(
                     "category": ds.get("category", "iid_classification"),
                     "primary_metric": ds["primary_metric"],
                     "split_kind": ds.get("split_kind", "iid"),
-                    "tier": ds.get("budget_tier", "small"),
-                    "budget_s": int(ds.get("budget_s", 60)),
+                    "tier": tier,
+                    "budget_s": tier_budget_s,
                     "seed": seed,
                     "shard_id": (order - 1) % 4,
                     "order_index": order,
@@ -682,9 +689,10 @@ def run_canary(
     if not runs_list or runs_list[0].get("referee_evaluated") is not True:
         raise RuntimeError(f"Canary run missing referee_evaluated=True in D1: {demo_runs}")
 
+    _, _, eligible_entrants = _load_frozen_metadata(repo_root)
     analysis = compute_gc2_leaderboards_and_verdict(
         runs_list,
-        eligible_entrants=["amde_v7_1_automl"],
+        eligible_entrants=eligible_entrants,
         expected_stage_b_datasets=["oml_diabetes"],
     )
     lb_payload = {
@@ -693,6 +701,7 @@ def run_canary(
         "reason": f"Non-official canary verification ({cid})",
         "refereed_run_count": len(runs_list),
         "leaderboards": analysis.get("leaderboards", {}),
+        "pairwise_vs_leader": analysis.get("pairwise_vs_leader", {}),
     }
     _local_http_json(
         "POST",
@@ -1087,7 +1096,12 @@ def _run_main_command(
                 control_token=str(wt_resp["worker_token"]),
                 allow_insecure_http=True,
             )
-            worker._http_post("/api/v2/control/tasks/reap", {})
+            _local_http_json(
+                "POST",
+                f"{cp_url}/api/v2/control/tasks/reap",
+                headers={"Authorization": f"Bearer {admin_tok}"},
+                body={},
+            )
             ref_cli = RemoteRefereeClient(
                 control_plane_url=cp_url,
                 referee_token=str(rt_resp["referee_token"]),
@@ -1103,7 +1117,7 @@ def _run_main_command(
                 officiality="OFFICIAL_SANDBOXED",
                 max_tasks=10,
             )
-            leased = worker.lease_next(campaign_id=args.campaign_id, officiality="OFFICIAL_SANDBOXED", lease_ttl_s=600)
+            leased = worker.lease_next(campaign_id=args.campaign_id, officiality="OFFICIAL_SANDBOXED", lease_ttl_s=900)
             if leased is None:
                 _, ov_check = _local_http_json(
                     "GET",
@@ -1128,12 +1142,32 @@ def _run_main_command(
                 return 0
 
             journal.record_event("RUNNING", "TASK_LEASED", {"task_id": leased["task_id"], "attempt": leased["attempt_number"]})
-            executed = runner.execute_worker_task(
-                leased,
-                worker_id="w_local_wsl2_1",
-                use_container=True,
-                require_gvisor=True,
-            )
+            hb_stop = threading.Event()
+
+            def _heartbeat_loop() -> None:
+                lease_ref = {
+                    "task_id": str(leased["task_id"]),
+                    "lease_id": str(leased["lease_id"]),
+                    "attempt_number": int(leased["attempt_number"]),
+                }
+                while not hb_stop.wait(60.0):
+                    try:
+                        worker.heartbeat(active_leases=[lease_ref], lease_extend_s=600)
+                    except Exception:
+                        pass
+
+            hb_thread = threading.Thread(target=_heartbeat_loop, daemon=True)
+            hb_thread.start()
+            try:
+                executed = runner.execute_worker_task(
+                    leased,
+                    worker_id="w_local_wsl2_1",
+                    use_container=True,
+                    require_gvisor=True,
+                )
+            finally:
+                hb_stop.set()
+                hb_thread.join(timeout=2.0)
             art = executed["artifact"]
             art["prediction_artifact_sha256"] = compute_prediction_artifact_sha256(art)
             up = worker.submit_prediction_artifact(

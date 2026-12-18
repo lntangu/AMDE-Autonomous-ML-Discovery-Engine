@@ -40,6 +40,147 @@ class GC2LocalSupervisorTests(unittest.TestCase):
         self.assertEqual(by_stage["stage_d_independent_replay"], 30)
         self.assertEqual(len(digests), 10)
         self.assertNotIn("tabicl_v2", digests)
+        expected_tier_budgets = {"small": 60, "medium": 180, "large": 300}
+        seen_tiers = set()
+        for t in tasks:
+            self.assertEqual(t["budget_s"], expected_tier_budgets[t["tier"]])
+            seen_tiers.add(t["tier"])
+        self.assertEqual(seen_tiers, {"small", "medium", "large"})
+
+    def test_start_loop_uses_admin_token_for_reap_and_executes_one_iteration(self) -> None:
+        calls: list[tuple[str, str]] = []
+
+        class _Handler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args) -> None:  # noqa: A002
+                return
+
+            def do_GET(self) -> None:  # noqa: N802
+                if self.path.startswith("/api/v2/health"):
+                    body = json.dumps(
+                        {
+                            "status": "ok",
+                            "deployment_profile": "SELF_HOSTED_LOCAL",
+                            "read_only": False,
+                            "local_d1": True,
+                            "local_r2": True,
+                            "event_chain": {"valid": True, "checked_events": 1},
+                        }
+                    ).encode()
+                else:
+                    body = json.dumps(
+                        {
+                            "campaign_id": "AMDE-GC2-ULTIMATE-001",
+                            "officiality": "OFFICIAL_SANDBOXED",
+                            "queued_jobs": 1,
+                            "running_jobs": 0,
+                        }
+                    ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self) -> None:  # noqa: N802
+                auth = self.headers.get("Authorization", "")
+                calls.append((self.path, auth))
+                if self.path == "/api/v2/control/tasks/reap":
+                    if auth != "Bearer admin-secret-value-at-least-24-chars":
+                        self.send_response(401)
+                        self.end_headers()
+                        self.wfile.write(b'{"error":"Admin token required"}')
+                        return
+                    body = json.dumps({"reaped_count": 0, "reaped": []}).encode()
+                elif self.path == "/api/v2/control/local/worker-token":
+                    body = json.dumps({"worker_token": "wt-local-test-token"}).encode()
+                elif self.path == "/api/v2/control/local/referee-session":
+                    body = json.dumps({"referee_token": "rt-local-test-token"}).encode()
+                elif self.path == "/api/v2/control/tasks/lease":
+                    body = json.dumps(
+                        {
+                            "task": {
+                                "task_id": "t_1",
+                                "attempt_number": 1,
+                                "lease_id": "lease_0123456789abcdef",
+                                "campaign_id": "AMDE-GC2-ULTIMATE-001",
+                            }
+                        }
+                    ).encode()
+                elif self.path == "/api/v2/control/tasks/artifact":
+                    body = json.dumps({"state": "EVALUATING", "artifact_sha256": "a" * 64}).encode()
+                elif self.path == "/api/v2/control/referee/claim":
+                    body = json.dumps({"task": None}).encode()
+                else:
+                    body = json.dumps({"ok": True}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            url = f"http://127.0.0.1:{srv.server_address[1]}"
+            with tempfile.TemporaryDirectory() as tmp:
+                tp = Path(tmp)
+                staging = tp / "staged"
+                staging.mkdir()
+                for i in range(62):
+                    (staging / f"oml_ds_{i}").mkdir()
+                journal = gls.SupervisorJournal(tp / "supervisor_state.sqlite")
+                journal.set_meta("canary_status", "PASSED (REAL_GVISOR_CONTAINER)")
+                fake_runner = SimpleNamespace(
+                    execute_worker_task=lambda *a, **kw: {
+                        "artifact": {
+                            "task_id": "t_1",
+                            "entrant_id": "amde_v7_1_automl",
+                            "dataset_id": "oml_diabetes",
+                            "seed": 101,
+                            "y_test_pred": [0, 1],
+                            "y_test_absent_verified": True,
+                        }
+                    }
+                )
+                with patch.dict(
+                    "os.environ",
+                    {
+                        "GC2_ADMIN_TOKEN": "admin-secret-value-at-least-24-chars",
+                        "GC2_SELF_HOSTED_REFEREE_SECRET": "referee-secret-diff-least-24-chars",
+                    },
+                ), patch.object(gls.shutil, "disk_usage", return_value=SimpleNamespace(total=200 * 1024**3, used=50 * 1024**3, free=150 * 1024**3)), patch.object(
+                    gls, "probe_live_gvisor_runtime", return_value=(True, "ok")
+                ), patch.object(gls, "run_qualification", return_value={"accepted": True}), patch.object(
+                    gls, "GC2CampaignRunner", return_value=fake_runner
+                ), patch.object(
+                    gls.FederatedWorkerClient,
+                    "submit_prediction_artifact",
+                    return_value={"state": "EVALUATING", "artifact_sha256": "a" * 64},
+                ), patch.object(
+                    gls.RemoteRefereeClient,
+                    "run_until_empty",
+                    return_value=[{"accepted": True, "state": "COMPLETED"}],
+                ):
+                    rc = gls.main(
+                        [
+                            "start",
+                            "--repo-root",
+                            str(REPO_ROOT),
+                            "--staging-dir",
+                            str(staging),
+                            "--runtime-dir",
+                            str(tp),
+                            "--control-plane-url",
+                            url,
+                            "--max-iterations",
+                            "1",
+                        ]
+                    )
+                self.assertEqual(rc, 0)
+                reap_calls = [auth for path, auth in calls if path == "/api/v2/control/tasks/reap"]
+                self.assertEqual(reap_calls, ["Bearer admin-secret-value-at-least-24-chars"])
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_preflight_fails_closed_when_secrets_identical_or_gvisor_unavailable(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

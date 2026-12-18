@@ -100,6 +100,7 @@ def generate_final_bundle(
         "refereed_run_count": len(official_refereed),
         "expected_stage_b_datasets": len(stage_b_ds),
         "leaderboards": analysis.get("leaderboards", {}),
+        "pairwise_vs_leader": analysis.get("pairwise_vs_leader", {}),
     }
     lb_json.write_text(json.dumps(lb_doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
