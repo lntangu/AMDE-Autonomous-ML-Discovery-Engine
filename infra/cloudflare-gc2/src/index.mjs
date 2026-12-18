@@ -1246,12 +1246,19 @@ export default {
         if (!camp || camp.officiality !== officiality) {
           return jsonResponse({ error: "Campaign officiality mismatch for leaderboard publication." }, 409, request, env);
         }
+        const isProvisionalOfficial =
+          officiality === "OFFICIAL_SANDBOXED" &&
+          (Boolean(payload.provisional) || String(payload.verdict || "") === "INCOMPLETE");
+        const analysisStatus = isProvisionalOfficial
+          ? "PROVISIONAL_EXPLORATORY_REFEREE_VERIFIED"
+          : "TRUSTED_OPTION_A_VERIFIED";
         const stored = scrubSecrets({
           ...payload,
           campaign_id: campaignId,
           officiality,
           stage,
-          analysis_status: "TRUSTED_OPTION_A_VERIFIED",
+          provisional: isProvisionalOfficial ? true : Boolean(payload.provisional),
+          analysis_status: analysisStatus,
           published_utc: now,
         });
         await db.prepare(
@@ -1849,6 +1856,29 @@ export default {
         totalRuns += count;
         if (String(r.latest || "") > latest) latest = String(r.latest || "");
       }
+      const targetCampaign = requestedCampaign || camps[0]?.campaign_id || null;
+      const taskSql = targetCampaign
+        ? `SELECT state, COUNT(*) AS c FROM cluster_tasks WHERE ${offFilter} AND campaign_id=? GROUP BY state`
+        : null;
+      const taskRows = taskSql ? ((await db.prepare(taskSql).bind(targetCampaign).all()).results || []) : [];
+      const taskCounts = { QUEUED: 0, LEASED: 0, RUNNING: 0, COMPLETED: 0, FAILED: 0, CANCELLED: 0 };
+      let scheduledTaskTotal = 0;
+      for (const tr of taskRows) {
+        const cnt = Number(tr.c || 0);
+        taskCounts[tr.state] = (taskCounts[tr.state] || 0) + cnt;
+        scheduledTaskTotal += cnt;
+      }
+      const entrantStatSql = `SELECT
+        COUNT(DISTINCT CASE WHEN state IN ('INITIALIZING','RUNNING','EVALUATING','QUEUED') THEN entrant_id END) AS executing_entrants,
+        COUNT(DISTINCT CASE WHEN state='COMPLETED' AND json_extract(payload_json, '$.referee_evaluated')=1 THEN entrant_id END) AS scored_entrants
+        FROM runs WHERE ${offFilter}${targetCampaign ? " AND campaign_id=?" : ""}`;
+      const entrantStats = await db.prepare(entrantStatSql).bind(...(targetCampaign ? [targetCampaign] : [])).first();
+      const effectiveQueued = scheduledTaskTotal > 0 ? taskCounts.QUEUED : counts.QUEUED;
+      const effectiveRunning =
+        scheduledTaskTotal > 0
+          ? counts.RUNNING + counts.INITIALIZING + counts.EVALUATING + counts.QUEUED
+          : counts.RUNNING + counts.INITIALIZING + counts.EVALUATING;
+      counts.QUEUED = effectiveQueued;
       const officiality = demo ? "DEMO_NON_OFFICIAL" : camps.length > 0 ? "OFFICIAL_SANDBOXED" : "NO_OFFICIAL_RUNS_RECORDED";
       const label =
         officiality === "DEMO_NON_OFFICIAL"
@@ -1872,8 +1902,11 @@ export default {
           officiality_label: label,
           eligible_systems: eligibleCount,
           total_registered_systems: comps.length,
-          running_jobs: counts.RUNNING + counts.INITIALIZING + counts.EVALUATING,
-          queued_jobs: counts.QUEUED,
+          executing_entrants: Number(entrantStats?.executing_entrants || 0),
+          scored_entrants: Number(entrantStats?.scored_entrants || 0),
+          running_jobs: effectiveRunning,
+          queued_jobs: effectiveQueued,
+          scheduled_tasks_total: scheduledTaskTotal,
           completed_jobs: counts.COMPLETED,
           failed_jobs: counts.FAILED + counts.CANCELLED,
           total_recorded_runs: totalRuns,
@@ -1930,7 +1963,7 @@ export default {
       if (published?.payload_json) {
         return jsonResponse(JSON.parse(published.payload_json), 200, request, env, 5);
       }
-      const rows = await db.prepare(`SELECT COUNT(*) AS c FROM runs WHERE ${offFilter} AND campaign_id=? AND stage=? AND state IN ('COMPLETED','FAILED','CANCELLED')`).bind(campaign.campaign_id, stage).first();
+      const rows = await db.prepare(`SELECT COUNT(*) AS c FROM runs WHERE ${offFilter} AND campaign_id=? AND state IN ('COMPLETED','FAILED','CANCELLED')`).bind(campaign.campaign_id).first();
       return jsonResponse(incompleteStatistics({ officiality, campaignId: campaign.campaign_id, stage, runCount: Number(rows?.c || 0) }), 200, request, env, 5);
     }
 
@@ -1946,7 +1979,7 @@ export default {
       if (published?.payload_json) {
         res = JSON.parse(published.payload_json);
       } else {
-        const countRow = await db.prepare(`SELECT COUNT(*) AS c FROM runs WHERE ${offFilter} AND campaign_id=? AND stage=? AND state IN ('COMPLETED','FAILED','CANCELLED')`).bind(requestedCampaign, stage).first();
+        const countRow = await db.prepare(`SELECT COUNT(*) AS c FROM runs WHERE ${offFilter} AND campaign_id=? AND state IN ('COMPLETED','FAILED','CANCELLED')`).bind(requestedCampaign).first();
         res = incompleteStatistics({ officiality, campaignId: requestedCampaign, stage, runCount: Number(countRow?.c || 0) });
       }
       const rows = (res.leaderboards && res.leaderboards[board]) || [];

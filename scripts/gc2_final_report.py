@@ -36,18 +36,18 @@ def _fetch_json(url: str) -> dict[str, Any]:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def generate_final_bundle(
+def compute_campaign_leaderboard_doc(
     *,
     repo_root: Path,
     control_plane_url: str,
     campaign_id: str,
-    out_dir: Path,
-    allow_incomplete_snapshot: bool = False,
-) -> dict[str, Any]:
+    provisional: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], int]:
+    """Reconcile Referee-verified runs via the Control Plane without writing final bundle files."""
     cp = control_plane_url.rstrip("/")
     health = _fetch_json(f"{cp}/api/v2/health")
     if not (health.get("event_chain") or {}).get("valid"):
-        raise RuntimeError("Event-chain integrity check failed; refusing finalization.")
+        raise RuntimeError("Event-chain integrity check failed; refusing leaderboard publication.")
 
     runs: list[dict[str, Any]] = []
     offset = 0
@@ -62,7 +62,9 @@ def generate_final_bundle(
     official_refereed = [
         r
         for r in runs
-        if r.get("officiality") == "OFFICIAL_SANDBOXED" and r.get("referee_evaluated") is True
+        if r.get("officiality") == "OFFICIAL_SANDBOXED"
+        and r.get("referee_evaluated") is True
+        and r.get("state") in ("COMPLETED", "FAILED", "CANCELLED")
     ]
 
     reg_doc = json.loads((repo_root / "docs" / "championship" / "global-v2" / "competitor_registry_draft.json").read_text(encoding="utf-8"))
@@ -78,11 +80,44 @@ def generate_final_bundle(
         eligible_entrants=eligible,
         expected_stage_b_datasets=stage_b_ds,
     )
+    lb_doc = {
+        "campaign_id": campaign_id,
+        "deployment_profile": health.get("deployment_profile", "SELF_HOSTED_LOCAL"),
+        "protocol_version": "2.0.0",
+        "provisional": bool(provisional or analysis.get("verdict") == "INCOMPLETE"),
+        "exploratory_only": bool(analysis.get("exploratory_only", True)),
+        "verdict": analysis.get("verdict"),
+        "reason": analysis.get("reason"),
+        "leader": analysis.get("leader"),
+        "runner_up": analysis.get("runner_up"),
+        "refereed_run_count": len(official_refereed),
+        "expected_stage_b_datasets": len(stage_b_ds),
+        "leaderboards": analysis.get("leaderboards", {}),
+        "pairwise_vs_leader": analysis.get("pairwise_vs_leader", {}),
+    }
+    return lb_doc, analysis, health, len(stage_b_ds)
+
+
+def generate_final_bundle(
+    *,
+    repo_root: Path,
+    control_plane_url: str,
+    campaign_id: str,
+    out_dir: Path,
+    allow_incomplete_snapshot: bool = False,
+) -> dict[str, Any]:
+    lb_doc, analysis, health, stage_b_count = compute_campaign_leaderboard_doc(
+        repo_root=repo_root,
+        control_plane_url=control_plane_url,
+        campaign_id=campaign_id,
+        provisional=allow_incomplete_snapshot,
+    )
     if not allow_incomplete_snapshot and analysis.get("verdict") == "INCOMPLETE":
         raise RuntimeError(f"Campaign verdict is INCOMPLETE ({analysis.get('reason')}); refusing final publication.")
 
     out_dir.mkdir(parents=True, exist_ok=True)
     overall = analysis.get("leaderboards", {}).get("overall_complete_automl") or analysis.get("leaderboards", {}).get("predictive_quality") or []
+    official_refereed_count = int(lb_doc.get("refereed_run_count", 0))
 
     lb_json = out_dir / "GC2_FINAL_LEADERBOARD.json"
     lb_csv = out_dir / "GC2_FINAL_LEADERBOARD.csv"
@@ -90,18 +125,6 @@ def generate_final_bundle(
     report_md = out_dir / "GC2_FINAL_REPORT.md"
     manifest_json = out_dir / "GC2_FINAL_EVIDENCE_MANIFEST.json"
     sums_txt = out_dir / "GC2_FINAL_CHECKSUMS.txt"
-
-    lb_doc = {
-        "campaign_id": campaign_id,
-        "deployment_profile": health.get("deployment_profile", "SELF_HOSTED_LOCAL"),
-        "protocol_version": "2.0.0",
-        "verdict": analysis.get("verdict"),
-        "reason": analysis.get("reason"),
-        "refereed_run_count": len(official_refereed),
-        "expected_stage_b_datasets": len(stage_b_ds),
-        "leaderboards": analysis.get("leaderboards", {}),
-        "pairwise_vs_leader": analysis.get("pairwise_vs_leader", {}),
-    }
     lb_json.write_text(json.dumps(lb_doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     with lb_csv.open("w", newline="", encoding="utf-8") as fh:
@@ -142,8 +165,8 @@ def generate_final_bundle(
                 f"- **Deployment Profile:** `{lb_doc['deployment_profile']}` (distinct from Cloudflare-hosted cloud edition)",
                 f"- **Verdict:** `{analysis.get('verdict')}`",
                 f"- **Reason:** {analysis.get('reason')}",
-                f"- **Authoritative Referee Runs:** `{len(official_refereed)}`",
-                f"- **Stage B Confirmatory Denominator:** `{len(stage_b_ds)}` datasets",
+                f"- **Authoritative Referee Runs:** `{official_refereed_count}`",
+                f"- **Stage B Confirmatory Denominator:** `{stage_b_count}` datasets",
                 f"- **Event Chain Valid:** `{health['event_chain'].get('valid')}` (checked `{health['event_chain'].get('checked_events')}` events)",
                 "",
                 "Results are finite-suite OpenML Option-A evaluations under Protocol 2.0.0; public OpenML labels are not secret holdouts.",

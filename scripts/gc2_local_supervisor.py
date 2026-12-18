@@ -825,6 +825,44 @@ def ensure_official_campaign_opened(
     return enq
 
 
+def publish_provisional_leaderboard(
+    *,
+    repo_root: Path,
+    runtime_dir: Path,
+    control_plane_url: str,
+    admin_token: str,
+    referee_secret: str,
+    campaign_id: str,
+) -> dict[str, Any] | None:
+    """Publish genuine Referee-verified provisional standings without marking INCOMPLETE campaigns as final."""
+    import gc2_final_report as gfr
+
+    lb_doc, _, _, _ = gfr.compute_campaign_leaderboard_doc(
+        repo_root=repo_root,
+        control_plane_url=control_plane_url,
+        campaign_id=campaign_id,
+        provisional=True,
+    )
+    if int(lb_doc.get("refereed_run_count", 0)) < 1:
+        return None
+    (runtime_dir / "provisional_leaderboard.json").write_text(
+        json.dumps(lb_doc, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    _local_http_json(
+        "POST",
+        f"{control_plane_url.rstrip('/')}/api/v2/control/local/leaderboards/publish",
+        headers={"Authorization": f"Bearer {admin_token}", "X-GC2-Referee-Secret": referee_secret},
+        body={
+            "campaign_id": campaign_id,
+            "officiality": "OFFICIAL_SANDBOXED",
+            "stage": "StageB",
+            "payload": lb_doc,
+        },
+    )
+    return lb_doc
+
+
 def finalize_campaign(
     *,
     repo_root: Path,
@@ -1054,6 +1092,7 @@ def _run_main_command(
 
     consecutive_transient = 0
     iterations = 0
+    synced_provisional = False
     runner = GC2CampaignRunner(
         repo_root=repo_root,
         store=ObservatoryStore(runtime_dir / "runner_local.sqlite"),
@@ -1112,11 +1151,21 @@ def _run_main_command(
                 allow_insecure_http=True,
             )
             # Drain any tasks left in EVALUATING from an interrupted run before leasing new work.
-            ref_cli.run_until_empty(
+            drained = ref_cli.run_until_empty(
                 campaign_id=args.campaign_id,
                 officiality="OFFICIAL_SANDBOXED",
                 max_tasks=10,
             )
+            if not synced_provisional or drained:
+                publish_provisional_leaderboard(
+                    repo_root=repo_root,
+                    runtime_dir=runtime_dir,
+                    control_plane_url=cp_url,
+                    admin_token=admin_tok,
+                    referee_secret=ref_sec,
+                    campaign_id=args.campaign_id,
+                )
+                synced_provisional = True
             leased = worker.lease_next(campaign_id=args.campaign_id, officiality="OFFICIAL_SANDBOXED", lease_ttl_s=900)
             if leased is None:
                 _, ov_check = _local_http_json(
@@ -1182,6 +1231,15 @@ def _run_main_command(
                 officiality="OFFICIAL_SANDBOXED",
                 max_tasks=1,
             )
+            if eval_res:
+                publish_provisional_leaderboard(
+                    repo_root=repo_root,
+                    runtime_dir=runtime_dir,
+                    control_plane_url=cp_url,
+                    admin_token=admin_tok,
+                    referee_secret=ref_sec,
+                    campaign_id=args.campaign_id,
+                )
             journal.upsert_checkpoint(
                 task_id=str(leased["task_id"]),
                 campaign_id=args.campaign_id,

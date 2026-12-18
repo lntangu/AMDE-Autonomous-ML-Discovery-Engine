@@ -148,6 +148,20 @@ While the overall architecture, V1/V2/V2.1/V7.1 non-overwrite preservation, SAP 
 
 ---
 
+## Independent Review — Pass 9 (Commit `1204dcf66daab636fa911c08e87c8fc5976f5f53`, Self-Hosted Local Gate 10)
+
+### Pass-9 Verdict: PASS
+
+- **Reviewer:** Fresh Pass-9 Independent Read-Only Subagent Auditor (`13f685d4-9a5e-4b27-a21b-1bd32f3cec51`)
+- **Commit Audited:** `1204dcf66daab636fa911c08e87c8fc5976f5f53` (delta from Pass-8 `6942ea0fbd78ba15aff4c159fc514159b81aeaa8`)
+- **Execution Profile:** `SELF_HOSTED_LOCAL` (`docs/championship/global-v2/GC2_SELF_HOSTED_EXECUTION_PROFILE_V1.md`)
+- **Findings:** `0` Critical, `0` High, `0` Medium; `2` Low non-blocking test/assumption observations
+- **Summary:**
+  - Verified `_current_head_sha` and `_translate_windows_drive_for_wsl` in `src/amde/arena/gc2/runner.py` cleanly resolve Windows worktree `gitdir` pointers and `packed-refs` inside detached WSL2 daemon sessions without `git.exe` interop, while failing closed on non-40-hex outputs.
+  - Verified `verify_manifest.py` (`1397/1397`), `test_gc2_runner_and_preflight.py` + `test_manifest_completeness.py` (`21 passed, 1 skipped` for unavailable-daemon path), `test_gc2_local_supervisor.py` (`5 passed`), and zero non-GC2 changes to V7.1.1 core (`origin/release-amde-automl` `7b033ec7e48f44dcb48f5de8e227ae3a91621c46`).
+
+---
+
 ## Independent External Review — Post-`3e327554` Remediation Gate (`G13`)
 
 **Status:** **`NOT_VERIFIED`** *(This section is a template for a genuine independent external reviewer evaluating the post-remediation integrated candidate SHA. Internal agent checks do NOT satisfy `G13`.)*

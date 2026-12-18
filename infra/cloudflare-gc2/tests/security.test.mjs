@@ -837,8 +837,38 @@ test("SELF_HOSTED_LOCAL mode fails closed on remote hostnames and separates loca
     }),
   }), env);
   assert.equal(artUp.status, 202);
+  // Overview before leasing still reports queued scheduler tasks from cluster_tasks (`ovBefore.queued_jobs === 1`)
+  assert.equal(ovBefore.queued_jobs, 1);
+  assert.equal(ovBefore.scheduled_tasks_total, 1);
+
   const ovRunning = await (await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/overview?campaign_id=GC2-SELFHOSTED-TEST"), env)).json();
   assert.equal(ovRunning.campaign_status, "RUNNING");
+  assert.equal(ovRunning.queued_jobs, 0);
+  assert.equal(ovRunning.running_jobs, 1);
+  assert.equal(ovRunning.executing_entrants, 1);
+
+  // Provisional official snapshot keeps verdict=INCOMPLETE and PROVISIONAL_EXPLORATORY_REFEREE_VERIFIED analysis_status
+  const provPub = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/local/leaderboards/publish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}`, "X-GC2-Referee-Secret": env.GC2_SELF_HOSTED_REFEREE_SECRET },
+    body: JSON.stringify({
+      campaign_id: "GC2-SELFHOSTED-TEST",
+      officiality: "OFFICIAL_SANDBOXED",
+      stage: "StageB",
+      payload: {
+        provisional: true,
+        verdict: "INCOMPLETE",
+        exploratory_only: true,
+        reason: "Provisional Stage A screening only",
+        leaderboards: { overall_complete_automl: [{ rank: 1, entrant_id: "entrant-x", composite_score: null, composite_status: "INCOMPLETE_COMPONENTS", completion_rate: 1.0 }] },
+      },
+    }),
+  }), env);
+  assert.equal(provPub.status, 200);
+  const offProv = await (await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/leaderboards?campaign_id=GC2-SELFHOSTED-TEST&stage=StageB"), env)).json();
+  assert.equal(offProv.analysis_status, "PROVISIONAL_EXPLORATORY_REFEREE_VERIFIED");
+  assert.equal(offProv.provisional, true);
+  assert.equal(offProv.verdict, "INCOMPLETE");
   db.prepare("UPDATE cluster_tasks SET lease_expires_utc='2000-01-01T00:00:00Z' WHERE task_id=?").run(leasedTask.task_id);
   const recoveredClaim = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/referee/claim", {
     method: "POST",

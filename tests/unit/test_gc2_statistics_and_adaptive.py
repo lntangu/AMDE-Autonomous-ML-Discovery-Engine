@@ -405,6 +405,69 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         self.assertEqual(out_cd["estimand_scope"], "finite_benchmark_suite_option_a")
         self.assertTrue(out_cd["composite_is_descriptive_index"])
 
+    def test_control_plane_completed_state_without_status_populates_provisional_standings(self) -> None:
+        cp_runs = [
+            {
+                "run_id": "AMDE-GC2-ULTIMATE-001_stage_a_screening_flaml_automl_oml_kr_vs_kp_s101_a1",
+                "campaign_id": "AMDE-GC2-ULTIMATE-001",
+                "officiality": "OFFICIAL_SANDBOXED",
+                "stage": "stage_a_screening",
+                "entrant_id": "flaml_automl",
+                "dataset_id": "oml_kr_vs_kp",
+                "task_type": "binary",
+                "primary_metric_name": "roc_auc",
+                "split_kind": "iid",
+                "seed": 101,
+                "state": "COMPLETED",
+                "score": 1.0,
+                "skill_score": 1.0,
+                "baseline_score": 0.5,
+                "train_time_s": 193.0,
+                "budget_s": 180,
+                "referee_evaluated": True,
+            },
+            {
+                "run_id": "AMDE-GC2-ULTIMATE-001_stage_a_screening_autogluon_tabular_oml_kr_vs_kp_s101_a1",
+                "campaign_id": "AMDE-GC2-ULTIMATE-001",
+                "officiality": "OFFICIAL_SANDBOXED",
+                "stage": "stage_a_screening",
+                "entrant_id": "autogluon_tabular",
+                "dataset_id": "oml_kr_vs_kp",
+                "task_type": "binary",
+                "primary_metric_name": "roc_auc",
+                "split_kind": "iid",
+                "seed": 101,
+                "state": "COMPLETED",
+                "score": 0.999922,
+                "skill_score": 0.999843,
+                "baseline_score": 0.5,
+                "train_time_s": 91.0,
+                "budget_s": 180,
+                "referee_evaluated": True,
+            },
+        ]
+        res = compute_gc2_leaderboards_and_verdict(
+            cp_runs,
+            eligible_entrants=["flaml_automl", "autogluon_tabular", "h2o_automl_oss"],
+            bootstrap_reps=200,
+        )
+        self.assertEqual(res["verdict"], GC2Verdict.INCOMPLETE.value)
+        self.assertTrue(res["exploratory_only"])
+        pq = {r["entrant_id"]: r for r in res["leaderboards"]["predictive_quality"]}
+        self.assertEqual(pq["flaml_automl"]["status"], "OK")
+        self.assertEqual(pq["flaml_automl"]["valid_runs"], 1)
+        self.assertEqual(pq["flaml_automl"]["mean_score"], 1.0)
+        self.assertEqual(pq["flaml_automl"]["mean_rank"], 1.0)
+        self.assertEqual(pq["autogluon_tabular"]["status"], "OK")
+        self.assertEqual(pq["autogluon_tabular"]["mean_rank"], 2.0)
+        self.assertEqual(pq["h2o_automl_oss"]["status"], "NO_RECORDS")
+        overall = {r["entrant_id"]: r for r in res["leaderboards"]["overall_complete_automl"]}
+        self.assertEqual(overall["autogluon_tabular"]["rank"], 1)
+        self.assertEqual(overall["flaml_automl"]["rank"], 2)
+        self.assertEqual(overall["h2o_automl_oss"]["rank"], 3)
+        self.assertEqual(overall["flaml_automl"]["composite_status"], "INCOMPLETE_COMPONENTS")
+        self.assertIsNone(overall["flaml_automl"]["composite_score"])
+
 
 if __name__ == "__main__":
     unittest.main()

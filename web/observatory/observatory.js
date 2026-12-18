@@ -187,6 +187,18 @@
     banner.dataset.officiality = off;
 
     document.getElementById("kpi-eligible").textContent = String(ov.eligible_systems ?? "—");
+    const execEntrants = new Set(
+      state.runs.filter((r) => ["INITIALIZING", "RUNNING", "EVALUATING", "QUEUED"].includes(r.state)).map((r) => r.entrant_id)
+    );
+    const scoredEntrants = new Set(
+      state.runs.filter((r) => r.state === "COMPLETED" && r.referee_evaluated !== false).map((r) => r.entrant_id)
+    );
+    const execCount = typeof ov.executing_entrants === "number" ? ov.executing_entrants : execEntrants.size;
+    const scoredCount = typeof ov.scored_entrants === "number" ? ov.scored_entrants : scoredEntrants.size;
+    const elSub = document.getElementById("kpi-eligible-sub");
+    if (elSub) {
+      elSub.textContent = `${ov.total_registered_systems ?? 22} registered · ${execCount} running · ${scoredCount} scored`;
+    }
     document.getElementById("kpi-running").textContent = String(ov.running_jobs ?? "—");
     document.getElementById("kpi-queued").textContent = String(ov.queued_jobs ?? "—");
     document.getElementById("kpi-completed").textContent = String(ov.completed_jobs ?? "—");
@@ -196,16 +208,32 @@
 
     const lb = state.leaderboards || {};
     const verdictBox = document.getElementById("overview-verdict-box");
-    verdictBox.textContent = `${lb.verdict || "INCOMPLETE"} — ${lb.reason || "Awaiting runs"}`;
+    const analysisStatus = lb.analysis_status ? ` [${lb.analysis_status}]` : "";
+    verdictBox.textContent = `${lb.verdict || "INCOMPLETE"}${analysisStatus} — ${lb.reason || "Awaiting runs"}`;
 
     const tbody = document.getElementById("overview-standings-tbody");
     clearNode(tbody);
     const overall = (lb.leaderboards && lb.leaderboards.overall_complete_automl) || [];
-    overall.slice(0, 6).forEach((row) => {
+    overall.forEach((row) => {
       const tr = document.createElement("tr");
+      const entRuns = state.runs.filter((r) => r.entrant_id === row.entrant_id);
+      const isExec = entRuns.some((r) => ["INITIALIZING", "RUNNING", "EVALUATING", "QUEUED"].includes(r.state));
+      const validRuns = Number(row.valid_runs ?? 0);
+      const statusBadge = isExec
+        ? `EXECUTING (${validRuns} scored)`
+        : validRuns > 0
+          ? `SCORED (${validRuns})`
+          : (row.failures > 0 ? `FAILED (${row.failures})` : "QUEUED (0 scored)");
       tr.appendChild(el("td", row.rank));
       tr.appendChild(el("td", row.entrant_id));
-      tr.appendChild(el("td", typeof row.composite_score === "number" ? row.composite_score.toFixed(4) : "—"));
+      tr.appendChild(el("td", statusBadge));
+      tr.appendChild(el("td", typeof row.mean_score === "number" ? row.mean_score.toFixed(4) : "—"));
+      const compText = typeof row.composite_score === "number"
+        ? row.composite_score.toFixed(4)
+        : (typeof row.available_weight_coverage === "number" && row.available_weight_coverage > 0
+          ? `— (${Math.round(row.available_weight_coverage * 100)}% cov)`
+          : "—");
+      tr.appendChild(el("td", compText));
       tr.appendChild(el("td", typeof row.mean_rank === "number" ? row.mean_rank.toFixed(2) : "—"));
       tr.appendChild(el("td", `${((row.completion_rate || 0) * 100).toFixed(1)}%`));
       tbody.appendChild(tr);
@@ -325,7 +353,18 @@
     list.forEach((c) => {
       const card = el("article", null, "card");
       card.appendChild(el("h3", `${c.display_name} (${c.entrant_id})`));
-      card.appendChild(el("div", `Track: ${c.track} · Status: ${c.eligibility_status}`, "muted"));
+      card.appendChild(el("div", `Track: ${c.track} · Eligibility: ${c.eligibility_status}`, "muted"));
+      const entRuns = state.runs.filter((r) => r.entrant_id === c.entrant_id);
+      const activeRun = entRuns.find((r) => ["INITIALIZING", "RUNNING", "EVALUATING", "QUEUED"].includes(r.state));
+      const scoredCount = entRuns.filter((r) => r.state === "COMPLETED" && r.referee_evaluated !== false).length;
+      const liveState = c.eligibility_status !== "ELIGIBLE"
+        ? `EXCLUDED (${c.eligibility_status})`
+        : activeRun
+          ? `EXECUTING (${activeRun.dataset_id}) · ${scoredCount} Referee-scored`
+          : scoredCount > 0
+            ? `SCORED (${scoredCount} official Referee runs)`
+            : "ELIGIBLE / QUEUED (awaiting execution slot)";
+      card.appendChild(el("div", `Execution State: ${liveState}`, "muted"));
       card.appendChild(el("div", `Version: ${c.pinned_version} · License: ${c.license_spdx} · Python: ${c.python_requires}`, "muted"));
       card.appendChild(el("p", c.eligibility_rationale));
       const btn = el("button", "Inspect JSON", "btn btn-sm");
@@ -600,23 +639,27 @@
             });
           }
           if (state.overview) {
-            let running = 0, queued = 0, completed = 0, failed = 0;
+            let running = 0, completed = 0, failed = 0;
             for (const r of state.runs) {
-              if (r.state === "RUNNING" || r.state === "INITIALIZING" || r.state === "EVALUATING") running += 1;
-              else if (r.state === "QUEUED") queued += 1;
+              if (r.state === "RUNNING" || r.state === "INITIALIZING" || r.state === "EVALUATING" || r.state === "QUEUED") running += 1;
               else if (r.state === "COMPLETED") completed += 1;
               else if (r.state === "FAILED" || r.state === "CANCELLED") failed += 1;
             }
-            state.overview.running_jobs = running;
-            state.overview.queued_jobs = queued;
-            state.overview.completed_jobs = completed;
-            state.overview.failed_jobs = failed;
-            state.overview.total_recorded_runs = state.runs.length;
+            if (!state.cluster || !state.overview.scheduled_tasks_total) {
+              state.overview.running_jobs = running;
+              state.overview.completed_jobs = completed;
+              state.overview.failed_jobs = failed;
+              state.overview.total_recorded_runs = state.runs.length;
+            }
             if (ev.timestamp_utc) state.overview.last_update_utc = ev.timestamp_utc;
           }
           renderLiveCenter();
           renderOverview();
+          renderCompetitors();
           if (state.activityCtrl) state.activityCtrl.update(state.runs);
+          if (["RUN_COMPLETED", "RUN_FAILED", "RUN_CANCELLED", "FIT_STARTED"].includes(ev.event_type)) {
+            refreshLiveTelemetry();
+          }
         }
       } catch (_) {}
     };
@@ -753,6 +796,7 @@
       state.lastSeq = state.events.reduce((m, x) => Math.max(m, x.seq || 0), 0);
       renderAll();
       connectSSE();
+      setInterval(refreshLiveTelemetry, 15000);
     } catch (_) {
       // A demo snapshot must never be presented in official mode. When the
       // official API is unavailable, show an explicit empty INCOMPLETE view.
@@ -779,6 +823,29 @@
       }
       pill.className = "pill pill-warn";
       renderAll();
+    }
+  }
+
+  let refreshInFlight = false;
+  async function refreshLiveTelemetry() {
+    if (refreshInFlight || state.snapshotFallback) return;
+    refreshInFlight = true;
+    try {
+      const [ov, lb, runs, cl] = await Promise.all([
+        fetchJson(apiUrl("/api/v2/overview")),
+        fetchJson(apiUrl("/api/v2/leaderboards")),
+        fetchJson(apiUrl("/api/v2/runs?limit=200")),
+        fetchJson(apiUrl("/api/v2/cluster/status")).catch(() => null),
+      ]);
+      state.overview = ov;
+      state.leaderboards = lb;
+      state.runs = runs.runs || [];
+      if (cl) state.cluster = cl;
+      state.lastApiSuccessMs = Date.now();
+      renderAll();
+    } catch (_) {
+    } finally {
+      refreshInFlight = false;
     }
   }
 

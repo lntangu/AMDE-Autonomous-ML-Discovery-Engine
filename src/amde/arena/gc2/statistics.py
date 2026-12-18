@@ -507,7 +507,9 @@ def classify_record_outcome(rec: Mapping[str, Any]) -> tuple[RecordOutcomeKind, 
     if err_cls in _INFRA_FAILURE_NAMES:
         return RecordOutcomeKind.INFRA_INVALID, err_cls
 
-    status = str(rec.get("status", "")).strip().lower()
+    raw_status = str(rec.get("status") or "").strip().lower()
+    raw_state = str(rec.get("state") or "").strip().lower()
+    status = raw_status or ("ok" if raw_state == "completed" else raw_state)
     if status == "ok":
         # Must carry a finite metric/skill score to be counted valid
         raw = rec.get("skill_score")

@@ -271,6 +271,8 @@ class GC2LocalSupervisorTests(unittest.TestCase):
             self.assertEqual(journal2.get_state(), "PAUSED")
 
     def test_final_report_refuses_incomplete_and_emits_verified_checksum_bundle(self) -> None:
+        mock_runs = {"value": []}
+
         class _Handler(BaseHTTPRequestHandler):
             def log_message(self, format: str, *args) -> None:  # noqa: A002
                 return
@@ -285,7 +287,7 @@ class GC2LocalSupervisorTests(unittest.TestCase):
                         }
                     ).encode()
                 else:
-                    body = json.dumps({"total": 0, "returned": 0, "runs": []}).encode()
+                    body = json.dumps({"total": len(mock_runs["value"]), "returned": len(mock_runs["value"]), "runs": mock_runs["value"]}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
@@ -319,6 +321,57 @@ class GC2LocalSupervisorTests(unittest.TestCase):
                 for line in sums_lines:
                     expected_hex, fname = line.split("  ", 1)
                     self.assertEqual(hashlib.sha256((out_dir / fname).read_bytes()).hexdigest(), expected_hex)
+
+                published_calls = []
+
+                def _fake_http(method, url_arg, *, headers=None, body=None, timeout_s=20.0):
+                    published_calls.append((method, url_arg, headers, body))
+                    return 200, {"published": True}
+
+                with unittest.mock.patch.object(gls, "_local_http_json", side_effect=_fake_http):
+                    empty_doc = gls.publish_provisional_leaderboard(
+                        repo_root=REPO_ROOT,
+                        runtime_dir=out_dir,
+                        control_plane_url=url,
+                        admin_token="adm",
+                        referee_secret="ref",
+                        campaign_id="AMDE-GC2-ULTIMATE-001",
+                    )
+                    self.assertIsNone(empty_doc)
+                    self.assertEqual(len(published_calls), 0)
+                    mock_runs["value"] = [
+                        {
+                            "run_id": "AMDE-GC2-ULTIMATE-001_stage_a_screening_autogluon_tabular_oml_kr_vs_kp_s101_a1",
+                            "campaign_id": "AMDE-GC2-ULTIMATE-001",
+                            "officiality": "OFFICIAL_SANDBOXED",
+                            "stage": "stage_a_screening",
+                            "entrant_id": "autogluon_tabular",
+                            "dataset_id": "oml_kr_vs_kp",
+                            "task_type": "binary",
+                            "primary_metric_name": "roc_auc",
+                            "split_kind": "iid",
+                            "seed": 101,
+                            "state": "COMPLETED",
+                            "score": 0.9999,
+                            "skill_score": 0.9998,
+                            "train_time_s": 90.0,
+                            "budget_s": 180,
+                            "referee_evaluated": True,
+                        }
+                    ]
+                    prov_doc = gls.publish_provisional_leaderboard(
+                        repo_root=REPO_ROOT,
+                        runtime_dir=out_dir,
+                        control_plane_url=url,
+                        admin_token="adm",
+                        referee_secret="ref",
+                        campaign_id="AMDE-GC2-ULTIMATE-001",
+                    )
+                self.assertIsNotNone(prov_doc)
+                self.assertTrue(prov_doc["provisional"])
+                self.assertEqual(prov_doc["refereed_run_count"], 1)
+                self.assertEqual(len(published_calls), 1)
+                self.assertTrue(published_calls[0][1].endswith("/api/v2/control/local/leaderboards/publish"))
         finally:
             srv.shutdown()
             srv.server_close()
