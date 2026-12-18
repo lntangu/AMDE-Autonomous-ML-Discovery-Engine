@@ -52,5 +52,7 @@ results/*
 github-recovery-codes.txt
 catboost_info/
 
-# local wrangler cache
+# local wrangler cache and GC2 self-hosted local runtime
 **/.wrangler/
+.gc2_local_runtime/
+infra/cloudflare-gc2/.dev.vars

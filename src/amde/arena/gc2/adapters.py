@@ -920,7 +920,7 @@ class GC2TPOT2Adapter:
         budget_protocol: str = "compute_budget",
     ) -> AutoMLFitResult:
         try:
-            from tpot import TPOTClassifier, TPOTRegressor  # type: ignore
+            from tpot import TPOTClassifier, TPOTEstimator, TPOTRegressor  # type: ignore
         except ImportError as exc:
             return _missing_pkg_result(self.entrant_id, "tpot", exc)
 
@@ -936,6 +936,8 @@ class GC2TPOT2Adapter:
 
             cls = TPOTRegressor if task_type == "regression" else TPOTClassifier
             sig = inspect.signature(cls.__init__)
+            est_sig = inspect.signature(TPOTEstimator.__init__)
+            accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
             mins = max(0.08, float(time_budget_s) / 60.0)
             cand_kwargs: dict[str, Any] = {
                 "max_time_mins": mins,
@@ -945,13 +947,20 @@ class GC2TPOT2Adapter:
                 "random_state": int(seed),
                 "verbose": 0,
             }
+            if "processes" in sig.parameters or (accepts_var_kw and "processes" in est_sig.parameters):
+                # Avoid Dask subprocess spawning overhead/PID pressure under gVisor runsc containers.
+                cand_kwargs["processes"] = False
             if task_type == "binary":
                 cand_kwargs["scorers"] = ["roc_auc"]
             elif task_type == "multiclass":
                 cand_kwargs["scorers"] = ["neg_log_loss"]
             else:
                 cand_kwargs["scorers"] = ["neg_mean_squared_error"]
-            filtered = {k: v for k, v in cand_kwargs.items() if k in sig.parameters}
+            filtered = {
+                k: v
+                for k, v in cand_kwargs.items()
+                if k in sig.parameters or (accepts_var_kw and k in est_sig.parameters)
+            }
 
             classes = np.unique(y_tr)
             with scoped_thread_limits(max(1, int(max_workers))), warnings.catch_warnings():

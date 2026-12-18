@@ -7,11 +7,11 @@
   "docker_probe_detail": "docker daemon reachable",
   "gvisor_runsc_available": true,
   "runsc_version": "runsc version release-20261214.0",
-  "github_actions_gvisor_verified": true,
+  "github_actions_gvisor_verified": false,
   "host_measurements": {
-    "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "os": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
     "cpu_model": "Measured at qualification runtime",
-    "cpu_count_logical": 4
+    "cpu_count_logical": 6
   },
   "trust_boundary_statement": "Hardened non-root Linux containers (--network=none, --read-only, --cap-drop=ALL, --security-opt=no-new-privileges, --pids-limit=256, --memory-swap==--memory) satisfy Tier-1 vetted open-source entrant isolation. Arbitrary untrusted third-party contributor code requires gVisor (runsc) or Firecracker/Kata microVM isolation and must not be executed under ordinary Docker or host CI.",
   "default_runtime_flags": [
@@ -43,6 +43,7 @@
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.autogluon_tabular",
       "dockerfile_sha256": "b0d2ccb56ff2f69939164e82f0aed95fff4811a3b9c311df55c91d46cca7202b",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.11-slim-bookworm",
       "verified_pins": [
         "autogluon.tabular==1.6.3",
@@ -55,14 +56,14 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-autogluon_tabular:2.0.0",
-      "image_digest": "sha256:703a3461b48e9a31992bce47ea54dd596da9e45247f5927ef6ea5aec75c4fdd7",
+      "image_digest": "sha256:1ed53d96cf62c819625f973670c14d56d3d3ee16f70ea530c41e20d7066233cc",
       "sbom_packages": [
         "autogluon.common==1.6.3",
         "autogluon.core==1.6.3",
         "autogluon.features==1.6.3",
         "autogluon.tabular==1.6.3",
-        "boto3==1.45.2",
-        "botocore==1.45.2",
+        "boto3==1.45.3",
+        "botocore==1.45.3",
         "certifi==2026.11.20",
         "charset-normalizer==3.5.3",
         "cloudpickle==3.1.3",
@@ -116,11 +117,13 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
         "pids_limit_enforced": true,
-        "pids_spawned_before_limit": 111,
+        "pids_spawned_before_limit": 110,
         "memory_limit_enforced": true
       },
       "worker_smoke_status": "ok",
@@ -132,8 +135,8 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 4.2233,
-            "wall_s": 4.356,
+            "train_time_s": 18.5101,
+            "wall_s": 19.288,
             "budget_respected": true,
             "thread_quota": true,
             "roc_auc": 0.909091,
@@ -143,14 +146,14 @@
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 3.0499,
+            "train_time_s": 10.3805,
             "log_loss": 0.545311,
             "skill_score": 0.503914,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 3.4598,
+            "train_time_s": 10.7063,
             "norm_rmse_skill": 0.786628,
             "error": null
           },
@@ -169,17 +172,16 @@
         "resource_stdout": "RESOURCE_PROBE_OK\n",
         "resource_stderr": "",
         "memory_probe_rc": 137,
-        "worker_stderr": "ption caused XGBoost to fail during training (ImportError)... Skipping this model.\n\t\t`import xgboost` failed. A quick tip is to install via `pip install autogluon.tabular[xgboost]==1.6.3`.\n\tWarning: Exception caused LightGBMLarge to fail during training (ImportError)... Skipping this model.\n\t\t`import lightgbm` failed. A quick tip is to install via `pip install autogluon.tabular[lightgbm]==1.6.3`.\n",
+        "worker_stderr": "xception caused NeuralNetFastAI to fail during training (ImportError)... Skipping this model.\n\t\tImport fastai failed. A quick tip is to install via `pip install autogluon.tabular[fastai]==1.6.3`. \n\tWarning: Exception caused XGBoost to fail during training (ImportError)... Skipping this model.\n\t\t`import xgboost` failed. A quick tip is to install via `pip install autogluon.tabular[xgboost]==1.6.3`.\n",
         "smoke_stderr": "used NeuralNetFastAI to fail during training (ImportError)... Skipping this model.\n\t\tImport fastai failed. A quick tip is to install via `pip install autogluon.tabular[fastai]==1.6.3`. \n\tWarning: Exception caused XGBoost to fail during training (ImportError)... Skipping this model.\n\t\t`import xgboost` failed. A quick tip is to install via `pip install autogluon.tabular[xgboost]==1.6.3`.\n\tWarning: Exception caused LightGBMLarge to fail during training (ImportError)... Skipping this model.\n\t\t`import lightgbm` failed. A quick tip is to install via `pip install autogluon.tabular[lightgbm]==1.6.3`.\n"
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+      }
     },
     {
       "entrant_id": "flaml_automl",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.flaml_automl",
       "dockerfile_sha256": "b8335771ce1c2043670a8d9fe6b7823226e5b9dbf7457997e7b9dae99b0da9f7",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.12-slim-bookworm",
       "verified_pins": [
         "flaml[automl]==2.8.0",
@@ -191,7 +193,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-flaml_automl:2.0.0",
-      "image_digest": "sha256:6b3489a1a8d95cf05a8937b8aa5b95843f84b053532e89b90784f4062a2a6767",
+      "image_digest": "sha256:b968720339eb047524a7794fcd697877f4901936e5c49075c412f3c9ec261bb4",
       "sbom_packages": [
         "cloudpickle==3.1.3",
         "FLAML==2.8.0",
@@ -222,11 +224,13 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
         "pids_limit_enforced": true,
-        "pids_spawned_before_limit": 110,
+        "pids_spawned_before_limit": 111,
         "memory_limit_enforced": true
       },
       "worker_smoke_status": "ok",
@@ -238,26 +242,26 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 15.9977,
-            "wall_s": 16.049,
+            "train_time_s": 16.0014,
+            "wall_s": 16.243,
             "budget_respected": true,
             "thread_quota": true,
-            "roc_auc": 0.732057,
-            "skill_score": 0.464115,
+            "roc_auc": 0.770335,
+            "skill_score": 0.54067,
             "error": null
           },
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 16.0015,
-            "log_loss": 0.804656,
-            "skill_score": 0.26798,
+            "train_time_s": 15.9863,
+            "log_loss": 0.803207,
+            "skill_score": 0.269298,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 15.9956,
-            "norm_rmse_skill": 0.536525,
+            "train_time_s": 16.0086,
+            "norm_rmse_skill": 0.540321,
             "error": null
           },
           "structured_failure": {
@@ -277,15 +281,14 @@
         "memory_probe_rc": 137,
         "worker_stderr": "propagate the scikit-learn configuration of the current thread to the joblib workers.\n  warnings.warn(\n/usr/local/lib/python3.12/site-packages/sklearn/utils/parallel.py:144: UserWarning: `sklearn.utils.parallel.delayed` should be used with `sklearn.utils.parallel.Parallel` to make it possible to propagate the scikit-learn configuration of the current thread to the joblib workers.\n  warnings.warn(\n",
         "smoke_stderr": ""
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+      }
     },
     {
       "entrant_id": "h2o_automl_oss",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.h2o_automl_oss",
       "dockerfile_sha256": "0e80b99e05facc081f9e02f82cfd159ce73cf36c10a1532201486646fbaea524",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.11-slim-bookworm",
       "verified_pins": [
         "h2o==3.46.0.12",
@@ -298,7 +301,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-h2o_automl_oss:2.0.0",
-      "image_digest": "sha256:6f69c0a3c63da174d06fd342d078e91dfe3dd3d7b6a7136f164256a803efdd89",
+      "image_digest": "sha256:0d6c09f142770311b2fcae111a9407f7ead06511d84882b2a027179b278e0060",
       "sbom_packages": [
         "certifi==2026.11.20",
         "charset-normalizer==3.5.3",
@@ -332,11 +335,13 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
         "pids_limit_enforced": true,
-        "pids_spawned_before_limit": 110,
+        "pids_spawned_before_limit": 111,
         "memory_limit_enforced": true
       },
       "worker_smoke_status": "ok",
@@ -348,26 +353,26 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 23.5292,
-            "wall_s": 25.256,
+            "train_time_s": 36.5473,
+            "wall_s": 39.544,
             "budget_respected": true,
             "thread_quota": true,
-            "roc_auc": 0.770335,
-            "skill_score": 0.54067,
+            "roc_auc": 0.923445,
+            "skill_score": 0.84689,
             "error": null
           },
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 22.9686,
-            "log_loss": 1.049157,
-            "skill_score": 0.04555,
+            "train_time_s": 36.0288,
+            "log_loss": 0.816355,
+            "skill_score": 0.257337,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 22.9915,
-            "norm_rmse_skill": 0.937836,
+            "train_time_s": 36.3139,
+            "norm_rmse_skill": 0.926713,
             "error": null
           },
           "structured_failure": {
@@ -387,15 +392,14 @@
         "memory_probe_rc": 137,
         "worker_stderr": "/usr/local/lib/python3.11/site-packages/h2o/frame.py:1983: H2ODependencyWarning: Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using multi-thread, install polars and pyarrow and use it as pandas_df = h2o_df.as_data_frame(use_multi_thread=True)\n\n  warnings.warn(\"Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using\"\n",
         "smoke_stderr": "install polars and pyarrow and use it as pandas_df = h2o_df.as_data_frame(use_multi_thread=True)\n\n  warnings.warn(\"Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using\"\n/usr/local/lib/python3.11/site-packages/h2o/frame.py:1983: H2ODependencyWarning: Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using multi-thread, install polars and pyarrow and use it as pandas_df = h2o_df.as_data_frame(use_multi_thread=True)\n\n  warnings.warn(\"Converting H2O frame to pandas dataframe using single-thread.  For faster conversion using\"\n"
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+      }
     },
     {
       "entrant_id": "lightautoml",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.lightautoml",
       "dockerfile_sha256": "4946fe0b6b6e2e20fd14bde26858b52c632d9c2a9b3a41abd2ccc0981a1473a0",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.11-slim-bookworm",
       "verified_pins": [
         "lightautoml==0.4.2",
@@ -408,7 +412,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-lightautoml:2.0.0",
-      "image_digest": "sha256:c2d0281ad8214fd291b64fb06303bd2b107674123085ff81a32a437ee25e285b",
+      "image_digest": "sha256:3604f6a5acd5fae07b649c3cabdd8dbf57bf4faac8ff2121a4949ece32480cfe",
       "sbom_packages": [
         "alembic==1.20.1",
         "anyio==4.16.0",
@@ -432,7 +436,7 @@
         "holidays==0.111",
         "httpcore2==2.18.1",
         "httpx2==2.18.1",
-        "huggingface_hub==2.7.0",
+        "huggingface_hub==2.8.0",
         "idna==3.22",
         "Jinja2==3.1.6",
         "joblib==1.6.0",
@@ -495,6 +499,8 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
@@ -511,26 +517,26 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 0.9827,
-            "wall_s": 3.118,
+            "train_time_s": 5.0263,
+            "wall_s": 16.127,
             "budget_respected": true,
             "thread_quota": true,
-            "roc_auc": 0.909091,
-            "skill_score": 0.818182,
+            "roc_auc": 0.923445,
+            "skill_score": 0.84689,
             "error": null
           },
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 2.6388,
-            "log_loss": 0.437678,
-            "skill_score": 0.601832,
+            "train_time_s": 8.2841,
+            "log_loss": 0.437298,
+            "skill_score": 0.602177,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 1.4279,
-            "norm_rmse_skill": 0.961861,
+            "train_time_s": 8.0246,
+            "norm_rmse_skill": 0.961834,
             "error": null
           },
           "structured_failure": {
@@ -550,15 +556,14 @@
         "memory_probe_rc": 137,
         "worker_stderr": "age isn't installed\")\n/usr/local/lib/python3.11/site-packages/lightautoml/text/embed.py:24: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n/usr/local/lib/python3.11/site-packages/lightautoml/text/dl_transformers.py:25: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n",
         "smoke_stderr": "/usr/local/lib/python3.11/site-packages/lightautoml/ml_algo/dl_model.py:40: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n/usr/local/lib/python3.11/site-packages/lightautoml/text/embed.py:24: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n/usr/local/lib/python3.11/site-packages/lightautoml/text/dl_transformers.py:25: UserWarning: 'transformers' - package isn't installed\n  warnings.warn(\"'transformers' - package isn't installed\")\n"
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+      }
     },
     {
       "entrant_id": "mljar_supervised",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.mljar_supervised",
       "dockerfile_sha256": "b000e0a2a61d9f82a482a66fd5d0b7e7236b9b50fc9d6ccbe0b12545d2224c12",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.12-slim-bookworm",
       "verified_pins": [
         "mljar-supervised==1.4.1",
@@ -570,7 +575,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-mljar_supervised:2.0.0",
-      "image_digest": "sha256:ec8f526b2927af69c3ba5e8b1a5d160e9dcc29d8ff46a4791466b424f703913a",
+      "image_digest": "sha256:7d4a12ed285eb426d16081725fb354b564a5099026d48a64e8971eff03180b6c",
       "sbom_packages": [
         "alembic==1.20.1",
         "asttokens==3.0.2",
@@ -646,11 +651,13 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
         "pids_limit_enforced": true,
-        "pids_spawned_before_limit": 111,
+        "pids_spawned_before_limit": 110,
         "memory_limit_enforced": true
       },
       "worker_smoke_status": "ok",
@@ -662,25 +669,25 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 13.6363,
-            "wall_s": 14.981,
+            "train_time_s": 27.214,
+            "wall_s": 32.808,
             "budget_respected": true,
             "thread_quota": true,
-            "roc_auc": 0.889952,
-            "skill_score": 0.779904,
+            "roc_auc": 0.933014,
+            "skill_score": 0.866029,
             "error": null
           },
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 8.9115,
+            "train_time_s": 21.3722,
             "log_loss": 0.428104,
             "skill_score": 0.610541,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 7.4135,
+            "train_time_s": 19.8046,
             "norm_rmse_skill": 0.965789,
             "error": null
           },
@@ -701,15 +708,14 @@
         "memory_probe_rc": 137,
         "worker_stderr": "",
         "smoke_stderr": ""
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+      }
     },
     {
       "entrant_id": "fedot_automl",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.fedot_automl",
       "dockerfile_sha256": "41c543f4b70a3e27dd80be59e1acb835cbd50fe0e4a742e47b0ff0728ddb7645",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.11-slim-bookworm",
       "verified_pins": [
         "fedot==0.7.5",
@@ -723,7 +729,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-fedot_automl:2.0.0",
-      "image_digest": "sha256:6e8fe2d67868b573c464cf8e85961b1c76a6d6be790f98ed7d6b60bd65ee6e8c",
+      "image_digest": "sha256:169acd455bc138cfa5e67de16310b1960f5fe2d350cc128243070be9c7ba511d",
       "sbom_packages": [
         "alabaster==1.0.0",
         "alembic==1.20.1",
@@ -812,7 +818,7 @@
         "sktime==1.3.0",
         "snowballstemmer==3.2.1",
         "Sphinx==9.0.4",
-        "sphinx_rtd_theme==3.1.0",
+        "sphinx_rtd_theme==3.1.1",
         "sphinxcontrib-applehelp==2.0.0",
         "sphinxcontrib-details-directive==0.1.0",
         "sphinxcontrib-devhelp==2.0.0",
@@ -851,6 +857,8 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
@@ -867,26 +875,26 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 17.0283,
-            "wall_s": 18.802,
+            "train_time_s": 4.1274,
+            "wall_s": 14.312,
             "budget_respected": true,
             "thread_quota": true,
-            "roc_auc": 0.880383,
-            "skill_score": 0.760766,
+            "roc_auc": 0.904306,
+            "skill_score": 0.808612,
             "error": null
           },
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 1.4893,
+            "train_time_s": 3.5421,
             "log_loss": 0.625893,
             "skill_score": 0.430606,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 20.4047,
-            "norm_rmse_skill": 0.472588,
+            "train_time_s": 1.7018,
+            "norm_rmse_skill": 0.440458,
             "error": null
           },
           "structured_failure": {
@@ -906,15 +914,14 @@
         "memory_probe_rc": 137,
         "worker_stderr": "",
         "smoke_stderr": ""
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+      }
     },
     {
       "entrant_id": "tpot2_automl",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.tpot2_automl",
       "dockerfile_sha256": "e7e2b68dadd633ee1954a1ce3b8011b39c2fc5fbd125f452817cff12fb6b955b",
+      "worker_code_sha256": "4001131f9b556c78d9ffed612b451713e5322d3eecb11812b3d014fdf86beafe",
       "python_base": "3.12-slim-bookworm",
       "verified_pins": [
         "tpot==1.1.0",
@@ -928,7 +935,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-tpot2_automl:2.0.0",
-      "image_digest": "sha256:699f3ca59b9531e121cca52edafde42652de0ff1ec6b67d871470928b620b155",
+      "image_digest": "sha256:22cc589de84d8445a78feb8955d7eefbe6dc31f1e200a05a52f404617fff60f4",
       "sbom_packages": [
         "alembic==1.20.1",
         "click==8.5.1",
@@ -1001,6 +1008,8 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
@@ -1017,8 +1026,8 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 20.6197,
-            "wall_s": 21.725,
+            "train_time_s": 21.607,
+            "wall_s": 25.935,
             "budget_respected": true,
             "thread_quota": true,
             "roc_auc": 0.913876,
@@ -1028,14 +1037,14 @@
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 21.7116,
-            "log_loss": 0.507748,
-            "skill_score": 0.538087,
+            "train_time_s": 22.9933,
+            "log_loss": 0.819758,
+            "skill_score": 0.254242,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 21.5595,
+            "train_time_s": 22.2575,
             "norm_rmse_skill": 0.965405,
             "error": null
           },
@@ -1054,17 +1063,16 @@
         "resource_stdout": "RESOURCE_PROBE_OK\n",
         "resource_stderr": "",
         "memory_probe_rc": 137,
-        "worker_stderr": "from using this package or pin to Setuptools<81.\n  import pkg_resources\n/usr/local/lib/python3.12/site-packages/stopit/__init__.py:10: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\n",
-        "smoke_stderr": "py:10: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\n/usr/local/lib/python3.12/site-packages/stopit/__init__.py:10: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\n"
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+        "worker_stderr": "/usr/local/lib/python3.12/site-packages/stopit/__init__.py:10: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\n",
+        "smoke_stderr": "/usr/local/lib/python3.12/site-packages/stopit/__init__.py:10: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.\n  import pkg_resources\n"
+      }
     },
     {
       "entrant_id": "pycaret_core",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.pycaret_core",
       "dockerfile_sha256": "419500f260a28d2bd8278b69e81e20a6efe4f73e65cc50b2d170be4c65576130",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.12-slim-bookworm",
       "verified_pins": [
         "pycaret-core==3.5.0",
@@ -1077,7 +1085,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-pycaret_core:2.0.0",
-      "image_digest": "sha256:f96fd3db21f0fbbf5e9c17e7694bd48916bb564eaf526c3b1407701087b1ff7c",
+      "image_digest": "sha256:de4cfed5d094345929a5bb6443c87bb62ae6591c0ca9a4cd815de2bd85a0299f",
       "sbom_packages": [
         "annotated-types==0.8.0",
         "asttokens==3.0.2",
@@ -1133,7 +1141,7 @@
         "patsy==1.0.3",
         "pexpect==4.9.0",
         "pillow==13.0.0",
-        "platformdirs==4.15.1",
+        "platformdirs==4.16.0",
         "plotly==6.9.0",
         "plotly-resampler==0.11.1",
         "pmdarima==2.0.4",
@@ -1145,7 +1153,7 @@
         "pydantic==2.14.4",
         "pydantic_core==2.50.5",
         "Pygments==2.21.0",
-        "pyod==3.6.9",
+        "pyod==3.6.10",
         "pyparsing==3.3.4",
         "python-dateutil==4.0.0",
         "pytz==2026.6",
@@ -1195,6 +1203,8 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
@@ -1211,8 +1221,8 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 3.5643,
-            "wall_s": 5.439,
+            "train_time_s": 7.4056,
+            "wall_s": 15.486,
             "budget_respected": true,
             "thread_quota": true,
             "roc_auc": 0.952153,
@@ -1222,14 +1232,14 @@
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 3.9649,
-            "log_loss": 1.159554,
-            "skill_score": -0.054881,
+            "train_time_s": 8.1502,
+            "log_loss": 0.521343,
+            "skill_score": 0.525719,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 3.8818,
+            "train_time_s": 7.5079,
             "norm_rmse_skill": 0.965765,
             "error": null
           },
@@ -1250,15 +1260,14 @@
         "memory_probe_rc": 137,
         "worker_stderr": "ocal/lib/python3.12/logging/__init__.py\", line 1231, in __init__\n    StreamHandler.__init__(self, self._open())\n                                 ^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/logging/__init__.py\", line 1263, in _open\n    return open_func(self.baseFilename, self.mode,\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nPermissionError: [Errno 13] Permission denied: '/work/logs.log'\n",
         "smoke_stderr": "all last):\n  File \"/usr/local/lib/python3.12/site-packages/pycaret/internal/logging.py\", line 131, in create_logger\n    ch = logging.FileHandler(path)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/logging/__init__.py\", line 1231, in __init__\n    StreamHandler.__init__(self, self._open())\n                                 ^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/logging/__init__.py\", line 1263, in _open\n    return open_func(self.baseFilename, self.mode,\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nPermissionError: [Errno 13] Permission denied: '/work/logs.log'\n"
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+      }
     },
     {
       "entrant_id": "bluecast_automl",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.bluecast_automl",
       "dockerfile_sha256": "1ba78caa1bbc0759bfc6d044d3b4336697bd80cecd2f8d1f565131b357953791",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.12-slim-bookworm",
       "verified_pins": [
         "bluecast==1.6.4",
@@ -1271,7 +1280,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-bluecast_automl:2.0.0",
-      "image_digest": "sha256:20612e0f4af3fad508b77f47ae537b9d0ed252f6c966dafb73cf6d6af137b961",
+      "image_digest": "sha256:ea3b2745838867aaad5d3c6f9ec9e9b1397d65e533d800cc29f55740df6d45bb",
       "sbom_packages": [
         "aiobotocore==3.10.0",
         "aiohappyeyeballs==2.7.1",
@@ -1353,11 +1362,13 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
         "pids_limit_enforced": true,
-        "pids_spawned_before_limit": 110,
+        "pids_spawned_before_limit": 111,
         "memory_limit_enforced": true
       },
       "worker_smoke_status": "ok",
@@ -1369,8 +1380,8 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 17.6023,
-            "wall_s": 19.06,
+            "train_time_s": 23.065,
+            "wall_s": 28.253,
             "budget_respected": true,
             "thread_quota": true,
             "roc_auc": 0.897129,
@@ -1380,15 +1391,15 @@
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 20.6998,
+            "train_time_s": 21.8646,
             "log_loss": 0.688386,
             "skill_score": 0.373755,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 19.7967,
-            "norm_rmse_skill": 0.593409,
+            "train_time_s": 24.9201,
+            "norm_rmse_skill": 0.473057,
             "error": null
           },
           "structured_failure": {
@@ -1406,17 +1417,16 @@
         "resource_stdout": "RESOURCE_PROBE_OK\n",
         "resource_stderr": "",
         "memory_probe_rc": 137,
-        "worker_stderr": "2026-12-17 06:59:36,472 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-17 06:59:36,473 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-17 06:59:36,474 - root - INFO - Predicting...\n2026-12-17 06:59:36,474 - root - INFO - Start predicting on new data using Xgboost model.\n2026-12-17 06:59:36,489 - root - INFO - Finished predicting\n",
-        "smoke_stderr": "6-12-17 07:00:38,913 - root - INFO - Start date column conversion (transform).\n2026-12-17 07:00:38,913 - root - INFO - Start checking if DataFrame schema of new data is consistent with previous data.\n2026-12-17 07:00:38,913 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-17 07:00:38,913 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-17 07:00:38,915 - root - INFO - Predicting...\n2026-12-17 07:00:38,915 - root - INFO - Start predicting on new data using Xgboost model.\n2026-12-17 07:00:38,926 - root - INFO - Finished predicting\n"
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+        "worker_stderr": "2026-12-18 05:08:06,267 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-18 05:08:06,267 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-18 05:08:06,270 - root - INFO - Predicting...\n2026-12-18 05:08:06,270 - root - INFO - Start predicting on new data using Xgboost model.\n2026-12-18 05:08:06,291 - root - INFO - Finished predicting\n",
+        "smoke_stderr": "6-12-18 05:09:31,191 - root - INFO - Start date column conversion (transform).\n2026-12-18 05:09:31,191 - root - INFO - Start checking if DataFrame schema of new data is consistent with previous data.\n2026-12-18 05:09:31,193 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-18 05:09:31,193 - root - INFO - Start transforming categories with binary target encoder.\n2026-12-18 05:09:31,196 - root - INFO - Predicting...\n2026-12-18 05:09:31,197 - root - INFO - Start predicting on new data using Xgboost model.\n2026-12-18 05:09:31,207 - root - INFO - Finished predicting\n"
+      }
     },
     {
       "entrant_id": "amde_v7_1_automl",
       "track": "main_complete_automl",
       "dockerfile": "docker/gc2/Dockerfile.amde_v7_1_automl",
       "dockerfile_sha256": "9ea853f67809937300971395ec84e6ab2a3c23b8137df9d2a2c2a34d767ead5c",
+      "worker_code_sha256": "9f061f38e79bf2edd6df60f1b91072945816d820c4dcdd39614b3464d3df7907",
       "python_base": "3.12-slim-bookworm",
       "verified_pins": [
         "amde-automl==7.1.1",
@@ -1429,7 +1439,7 @@
       "static_security_ok": true,
       "static_security_issues": [],
       "image_tag": "amde/gc2-amde_v7_1_automl:2.0.0",
-      "image_digest": "sha256:e45d5a6c49e0c6b2d016aef03e111b1356da7b74cc80678ab6475d961de8cf6b",
+      "image_digest": "sha256:227deab3ab55e65c14015ddd4a7ef8262793ed12097fd6744b4af84c6c647913",
       "sbom_packages": [
         "amde-automl==7.1.1",
         "amde-v7-native==7.1.1",
@@ -1480,6 +1490,8 @@
       "status": "QUALIFIED_LINUX_CONTAINER",
       "runtime_used": "runsc",
       "runsc_version": "runsc version release-20261214.0",
+      "container_isolation_passed": true,
+      "predictive_qualified": true,
       "resource_enforcement_checks": {
         "cpu_thread_env_enforced": true,
         "tmpfs_noexec_enforced": true,
@@ -1496,26 +1508,26 @@
           "binary": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 10.0459,
-            "wall_s": 10.273,
+            "train_time_s": 14.2547,
+            "wall_s": 14.489,
             "budget_respected": true,
             "thread_quota": true,
-            "roc_auc": 0.923445,
-            "skill_score": 0.84689,
+            "roc_auc": 0.904306,
+            "skill_score": 0.808612,
             "error": null
           },
           "multiclass": {
             "status": "ok",
             "prob_valid": true,
-            "train_time_s": 11.2204,
-            "log_loss": 0.456317,
-            "skill_score": 0.584875,
+            "train_time_s": 13.5394,
+            "log_loss": 0.552097,
+            "skill_score": 0.497741,
             "error": null
           },
           "regression": {
             "status": "ok",
-            "train_time_s": 4.8718,
-            "norm_rmse_skill": 0.964821,
+            "train_time_s": 14.0865,
+            "norm_rmse_skill": 0.527979,
             "error": null
           },
           "structured_failure": {
@@ -1556,9 +1568,7 @@
           "gil_released": true
         },
         "gc2_adapters_file": "/opt/amde/src/amde/arena/gc2/adapters.py"
-      },
-      "container_isolation_passed": true,
-      "predictive_qualified": true
+      }
     },
     {
       "entrant_id": "tabicl_v2",

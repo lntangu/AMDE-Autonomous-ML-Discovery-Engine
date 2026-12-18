@@ -64,6 +64,7 @@ class LocalD1 {
       "migrations/0001_init.sql",
       "migrations/0002_security_reservations.sql",
       "migrations/0003_private_referee_artifacts.sql",
+      "migrations/0004_self_hosted_local_canary_and_leaderboards.sql",
     ]) {
       this.sqlite.exec(readFileSync(`${cfDir}/${mig}`, "utf8"));
     }

@@ -1,0 +1,7 @@
+# Example local Wrangler configuration for SELF_HOSTED_LOCAL mode.
+# Copy to .dev.vars ONLY on the local machine; never commit real secrets.
+GC2_EXECUTION_PROFILE=SELF_HOSTED_LOCAL
+GC2_ALLOW_PRODUCTION_OPENING=0
+GC2_ADMIN_TOKEN=replace-with-random-local-admin-secret-at-least-32-chars
+GC2_SELF_HOSTED_REFEREE_SECRET=replace-with-distinct-local-referee-secret-at-least-32-chars
+GC2_PROTOCOL_VERSION=2.0.0

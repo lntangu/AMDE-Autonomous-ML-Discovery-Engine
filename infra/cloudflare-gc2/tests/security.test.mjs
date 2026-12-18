@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import worker from "../src/index.mjs";
 
 const root = new URL("..", import.meta.url);
-const migrations = ["migrations/0001_init.sql", "migrations/0002_security_reservations.sql", "migrations/0003_private_referee_artifacts.sql"];
+const migrations = ["migrations/0001_init.sql", "migrations/0002_security_reservations.sql", "migrations/0003_private_referee_artifacts.sql", "migrations/0004_self_hosted_local_canary_and_leaderboards.sql"];
 const repo = "lntangu/AMDE-Autonomous-ML-Discovery-Engine";
 const protectedRef = "refs/heads/remediation/gc2-antigravity";
 const workerWorkflow = `${repo}/.github/workflows/gc2-federated-worker.yml@${protectedRef}`;
@@ -665,6 +665,189 @@ test("GitHub Actions dispatch inputs match the Python adapter and untrusted inpu
   assert.match(workflow, /r\.get\('head_sha'\) == os\.environ\['GITHUB_SHA'\]/);
   assert.match(workflow, /matches\.sort\(key=lambda r: \(int\(r\.get\('run_number'/);
   assert.doesNotMatch(workflow, /run:\s*\|[\s\S]{0,500}\$\{\{\s*inputs\./);
+});
+
+test("SELF_HOSTED_LOCAL mode fails closed on remote hostnames and separates local worker/referee secrets", async () => {
+  const { db, env } = fixture({
+    GC2_EXECUTION_PROFILE: "SELF_HOSTED_LOCAL",
+    GC2_ADMIN_TOKEN: "local-admin-secret-at-least-24-chars",
+    GC2_SELF_HOSTED_REFEREE_SECRET: "local-referee-secret-diff-24-chars",
+  });
+  const remoteHealth = await call(env, "/api/v2/health", null, null, "GET");
+  assert.equal(remoteHealth.response.status, 200);
+  assert.equal(remoteHealth.body.read_only, true);
+  assert.equal(remoteHealth.body.deployment_profile, "CLOUDFLARE_READ_ONLY");
+
+  const localHealthReq = new Request("http://127.0.0.1:8787/api/v2/health", { method: "GET" });
+  const localHealthRes = await worker.fetch(localHealthReq, env);
+  const localHealth = await localHealthRes.json();
+  assert.equal(localHealthRes.status, 200);
+  assert.equal(localHealth.read_only, false);
+  assert.equal(localHealth.deployment_profile, "SELF_HOSTED_LOCAL");
+  assert.equal(localHealth.self_hosted_dispatch_enabled, true);
+  assert.equal(localHealth.remote_production_dispatch_enabled, false);
+
+  const deniedRemoteRes = await worker.fetch(new Request("https://gc2.test/api/v2/control/local/qualifications/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}` },
+    body: JSON.stringify({
+      report: { qualification_status: "QUALIFIED_GVISOR_SANDBOXED", local_gvisor_verified: true, images: [{ entrant_id: "amde_v7_1_automl", image_digest: `sha256:${"a".repeat(64)}`, runtime_used: "runsc", container_smoke_passed: true }] },
+    }),
+  }), env);
+  assert.equal(deniedRemoteRes.status, 403);
+
+  const digest = `sha256:${"b".repeat(64)}`;
+  const localQualRes = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/local/qualifications/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}` },
+    body: JSON.stringify({
+      report: { qualification_status: "QUALIFIED_GVISOR_SANDBOXED", local_gvisor_verified: true, images: [{ entrant_id: "amde_v7_1_automl", image_digest: digest, runtime_used: "runsc", container_smoke_passed: true }] },
+    }),
+  }), env);
+  assert.equal(localQualRes.status, 201);
+
+  const enqRes = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/campaigns/enqueue", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}` },
+    body: JSON.stringify({
+      campaign_id: "GC2-SELFHOSTED-TEST",
+      officiality: "OFFICIAL_SANDBOXED",
+      tasks: [{ task_id: "t1", stage: "stage_a_screening", entrant_id: "amde_v7_1_automl", dataset_id: "oml_kr_vs_kp", task_type: "binary", primary_metric: "roc_auc", approved_image_digest: digest }],
+    }),
+  }), env);
+  assert.equal(enqRes.status, 201);
+
+  const refDenied = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/local/referee-session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}`, "X-GC2-Referee-Secret": env.GC2_ADMIN_TOKEN },
+    body: JSON.stringify({ campaign_id: "GC2-SELFHOSTED-TEST" }),
+  }), env);
+  assert.equal(refDenied.status, 401);
+
+  const refOk = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/local/referee-session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}`, "X-GC2-Referee-Secret": env.GC2_SELF_HOSTED_REFEREE_SECRET },
+    body: JSON.stringify({ campaign_id: "GC2-SELFHOSTED-TEST" }),
+  }), env);
+  assert.equal(refOk.status, 201);
+  const refBody = await refOk.json();
+  assert.ok(refBody.referee_token);
+
+  // Canary DEMO_NON_OFFICIAL campaign must NOT consume OFFICIAL_SANDBOXED 1,350 budget and its referee session cannot cross lanes
+  const canaryEnq = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/campaigns/enqueue", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}` },
+    body: JSON.stringify({
+      campaign_id: "GC2-CANARY-ISOLATED",
+      officiality: "DEMO_NON_OFFICIAL",
+      tasks: [{ task_id: "canary-1", stage: "stage_a_screening", entrant_id: "amde_v7_1_automl", dataset_id: "oml_diabetes", task_type: "binary", primary_metric: "roc_auc" }],
+    }),
+  }), env);
+  assert.equal(canaryEnq.response?.status ?? canaryEnq.status, 201);
+  const officialResRow = db.prepare("SELECT COALESCE(SUM(scheduled_count),0) AS n FROM cluster_budget_reservations WHERE officiality='OFFICIAL_SANDBOXED'").first();
+  assert.equal(Number(officialResRow.n), 1);
+
+  const demoRefOk = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/local/referee-session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}`, "X-GC2-Referee-Secret": env.GC2_SELF_HOSTED_REFEREE_SECRET },
+    body: JSON.stringify({ campaign_id: "GC2-CANARY-ISOLATED" }),
+  }), env);
+  assert.equal(demoRefOk.status, 201);
+  const demoRefBody = await demoRefOk.json();
+  assert.equal(demoRefBody.officiality, "DEMO_NON_OFFICIAL");
+  // Demo referee session cannot claim official tasks
+  const crossClaim = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/referee/claim", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${demoRefBody.referee_token}` },
+    body: JSON.stringify({ campaign_id: "GC2-SELFHOSTED-TEST", officiality: "OFFICIAL_SANDBOXED" }),
+  }), env);
+  assert.equal(crossClaim.status, 401);
+
+  // Trusted Option-A leaderboard publication requires referee secret and remains lane-separated
+  const pubRes = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/local/leaderboards/publish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}`, "X-GC2-Referee-Secret": env.GC2_SELF_HOSTED_REFEREE_SECRET },
+    body: JSON.stringify({
+      campaign_id: "GC2-CANARY-ISOLATED",
+      officiality: "DEMO_NON_OFFICIAL",
+      stage: "StageB",
+      payload: {
+        verdict: "INCOMPLETE",
+        exploratory_only: true,
+        reason: "Canary Option-A check",
+        leaderboards: { overall_complete_automl: [{ rank: 1, entrant_id: "amde_v7_1_automl", composite_score: 0.51, completion_rate: 1.0 }] },
+      },
+    }),
+  }), env);
+  assert.equal(pubRes.status, 200);
+  const demoLb = await (await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/leaderboards?officiality=demo&campaign_id=GC2-CANARY-ISOLATED&stage=StageB"), env)).json();
+  assert.equal(demoLb.analysis_status, "TRUSTED_OPTION_A_VERIFIED");
+  assert.equal(demoLb.leaderboards.overall_complete_automl[0].entrant_id, "amde_v7_1_automl");
+  const offLb = await (await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/leaderboards?campaign_id=GC2-SELFHOSTED-TEST&stage=StageB"), env)).json();
+  assert.equal(offLb.analysis_status, "TRUSTED_STATISTICAL_ANALYSIS_NOT_AVAILABLE");
+
+  // Overview campaign_status reports OFFICIALLY_OPENED before runs start and never REGISTRATION_OPEN
+  const ovBefore = await (await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/overview?campaign_id=GC2-SELFHOSTED-TEST"), env)).json();
+  assert.equal(ovBefore.campaign_status, "OFFICIALLY_OPENED");
+
+  // Interruption recovery: EVALUATING task can still be claimed by referee even if worker lease_expires_utc passed
+  const wtRes = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/local/worker-token", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GC2_ADMIN_TOKEN}` },
+    body: JSON.stringify({ worker_id: "w-local-1", campaign_id: "GC2-SELFHOSTED-TEST", officiality: "OFFICIAL_SANDBOXED" }),
+  }), env);
+  assert.equal(wtRes.status, 201);
+  const wtBody = await wtRes.json();
+  const leaseRes = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/tasks/lease", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${wtBody.worker_token}` },
+    body: JSON.stringify({ worker_id: "w-local-1", campaign_id: "GC2-SELFHOSTED-TEST", officiality: "OFFICIAL_SANDBOXED" }),
+  }), env);
+  assert.equal(leaseRes.status, 200);
+  const leasedTask = (await leaseRes.json()).task;
+  assert.ok(leasedTask);
+  const artObj = { task_id: leasedTask.task_id, y_test_pred: [0, 1], y_test_absent_verified: true };
+  artObj.prediction_artifact_sha256 = sha(canonicalJson(artObj));
+  const artSorted = canonicalJson(artObj);
+  const artBytes = new TextEncoder().encode(artSorted);
+  const artUp = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/tasks/artifact", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${wtBody.worker_token}` },
+    body: JSON.stringify({
+      task_id: leasedTask.task_id,
+      worker_id: "w-local-1",
+      lease_id: leasedTask.lease_id,
+      attempt_number: 1,
+      prediction_artifact_sha256: artObj.prediction_artifact_sha256,
+      artifact_sha256: sha(artBytes),
+      size_bytes: artBytes.byteLength,
+      artifact_format: "application/json",
+      approved_image_digest: digest,
+      artifact_metadata: {
+        entrant_id: "amde_v7_1_automl",
+        dataset_id: "oml_kr_vs_kp",
+        dataset_content_sha256: "a".repeat(64),
+        seed: 101,
+        execution_kind: "REAL_GVISOR_CONTAINER",
+        docker_runtime: "runsc",
+        image_digest: digest,
+        y_test_absent_verified: true,
+      },
+      artifact: artObj,
+    }),
+  }), env);
+  assert.equal(artUp.status, 202);
+  const ovRunning = await (await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/overview?campaign_id=GC2-SELFHOSTED-TEST"), env)).json();
+  assert.equal(ovRunning.campaign_status, "RUNNING");
+  db.prepare("UPDATE cluster_tasks SET lease_expires_utc='2000-01-01T00:00:00Z' WHERE task_id=?").run(leasedTask.task_id);
+  const recoveredClaim = await worker.fetch(new Request("http://127.0.0.1:8787/api/v2/control/referee/claim", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${refBody.referee_token}` },
+    body: JSON.stringify({ campaign_id: "GC2-SELFHOSTED-TEST", task_id: leasedTask.task_id, officiality: "OFFICIAL_SANDBOXED" }),
+  }), env);
+  assert.equal(recoveredClaim.status, 200);
+  assert.equal((await recoveredClaim.json()).task.task_id, leasedTask.task_id);
+  db.close();
 });
 
 test.after(() => { globalThis.fetch = originalFetch; });

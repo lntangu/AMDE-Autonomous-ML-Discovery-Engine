@@ -126,6 +126,20 @@ function checkAdminAuth(request, env) {
   return constantTimeEqual(bearerToken(request), secret);
 }
 
+function isSelfHostedLocal(env, request) {
+  if (String(env.GC2_EXECUTION_PROFILE || "") !== "SELF_HOSTED_LOCAL") return false;
+  if (String(env.GC2_ALLOW_PRODUCTION_OPENING || "") === "1") return false;
+  const adminSecret = String(env.GC2_ADMIN_TOKEN || "");
+  const refSecret = String(env.GC2_SELF_HOSTED_REFEREE_SECRET || "");
+  if (adminSecret.length < 24 || refSecret.length < 24 || constantTimeEqual(adminSecret, refSecret)) return false;
+  try {
+    const u = new URL(request.url);
+    return u.hostname === "127.0.0.1" || u.hostname === "localhost";
+  } catch {
+    return false;
+  }
+}
+
 function base64UrlBytes(input) {
   const normalized = String(input).replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
@@ -262,11 +276,18 @@ async function authenticateRefereeSession(request, env, action, campaignId = und
   const token = bearerToken(request);
   if (!token || token.length > 512) return null;
   const tokenHash = await sha256Hex(token);
-  const session = await env.GC2_DB.prepare(
+  let session = await env.GC2_DB.prepare(
     `SELECT token_sha256, identity_subject, repository, workflow_ref, workflow_sha, commit_sha, run_id, run_attempt,
             campaign_id, officiality, actions_json, expires_epoch, revoked
      FROM cluster_referee_sessions WHERE token_sha256=?`
   ).bind(tokenHash).first();
+  if (!session && isSelfHostedLocal(env, request)) {
+    session = await env.GC2_DB.prepare(
+      `SELECT token_sha256, identity_subject, repository, workflow_ref, workflow_sha, commit_sha, run_id, run_attempt,
+              campaign_id, officiality, actions_json, expires_epoch, revoked
+       FROM cluster_demo_referee_sessions WHERE token_sha256=?`
+    ).bind(tokenHash).first();
+  }
   if (!session || Number(session.revoked) !== 0 || Number(session.expires_epoch) <= Math.floor(Date.now() / 1000) ||
       (session.campaign_id && campaignId !== undefined && String(campaignId) !== session.campaign_id)) return null;
   let actions;
@@ -279,9 +300,9 @@ function includeDemoRequested(url) {
   return url.searchParams.get("officiality") === "demo";
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = MAX_REQUEST_BYTES) {
   const declared = Number(request.headers.get("Content-Length") || 0);
-  if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) {
+  if (Number.isFinite(declared) && declared > maxBytes) {
     const error = new Error("Request body exceeds size limit.");
     error.status = 413;
     throw error;
@@ -294,7 +315,7 @@ async function readJsonBody(request) {
     const { value, done } = await reader.read();
     if (done) break;
     total += value.byteLength;
-    if (total > MAX_REQUEST_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel();
       const error = new Error("Request body exceeds size limit.");
       error.status = 413;
@@ -532,10 +553,10 @@ async function reapExpiredTasks(db, now = utcNow()) {
              SELECT 1 FROM cluster_tasks t WHERE t.task_id=? AND t.state IN ('LEASED','RUNNING') AND t.worker_id=? AND t.lease_id=? AND t.attempt_number=? AND t.lease_expires_utc < ?
            ) AND
            (SELECT COUNT(*) FROM cluster_budget_reservations WHERE reservation_id=?) = 0 AND
-             COALESCE((SELECT SUM(contingency_count) FROM cluster_budget_reservations), 0) < 17 AND
-             COALESCE((SELECT SUM(scheduled_count + contingency_count) FROM cluster_budget_reservations), 0) < COALESCE((SELECT max_budget FROM campaigns WHERE campaign_id=?), 1367) AND
-             COALESCE((SELECT SUM(scheduled_count + contingency_count) FROM cluster_budget_reservations), 0) < 1367`
-        ).bind(retryId, row.campaign_id, row.officiality, now, attempt === 1 ? 1 : 0, row.task_id, row.worker_id, row.lease_id, attempt, now, retryId, row.campaign_id),
+             COALESCE((SELECT SUM(contingency_count) FROM cluster_budget_reservations WHERE officiality=?), 0) < 17 AND
+             COALESCE((SELECT SUM(scheduled_count + contingency_count) FROM cluster_budget_reservations WHERE officiality=?), 0) < COALESCE((SELECT max_budget FROM campaigns WHERE campaign_id=?), 1367) AND
+             COALESCE((SELECT SUM(scheduled_count + contingency_count) FROM cluster_budget_reservations WHERE officiality=?), 0) < 1367`
+        ).bind(retryId, row.campaign_id, row.officiality, now, attempt === 1 ? 1 : 0, row.task_id, row.worker_id, row.lease_id, attempt, now, retryId, row.officiality, row.officiality, row.campaign_id, row.officiality),
         db.prepare(
           `UPDATE cluster_tasks SET
              state=CASE WHEN EXISTS (SELECT 1 FROM cluster_budget_reservations WHERE reservation_id=?) THEN 'QUEUED' ELSE 'FAILED' END,
@@ -745,7 +766,10 @@ export default {
       let body;
       let rawArtifact = null;
       try {
-        if (request.method === "POST") body = await readJsonBody(request);
+        const jsonLimit = path === "/api/v2/control/campaigns/enqueue" && checkAdminAuth(request, env)
+          ? 1048576
+          : MAX_REQUEST_BYTES;
+        if (request.method === "POST") body = await readJsonBody(request, jsonLimit);
         else {
           body = {};
           if (request.method === "PUT") rawArtifact = await readBoundedRawBody(request);
@@ -963,7 +987,10 @@ export default {
       if (path === "/api/v2/control/referee/claim") {
         const wantedTask = String(body.task_id || "");
         const campaignId = String(body.campaign_id || refereeClaims.campaign_id || "");
-        if (body.officiality && body.officiality !== "OFFICIAL_SANDBOXED") return jsonResponse({ error: "Referee claims are official-only." }, 400, request, env);
+        const expectedOfficiality = refereeClaims.officiality || "OFFICIAL_SANDBOXED";
+        if (body.officiality && body.officiality !== expectedOfficiality) {
+          return jsonResponse({ error: expectedOfficiality === "OFFICIAL_SANDBOXED" ? "Referee claims are official-only." : "Referee session officiality mismatch." }, 400, request, env);
+        }
         if (refereeClaims.campaign_id && campaignId !== refereeClaims.campaign_id) return jsonResponse({ error: "Campaign is outside referee session scope." }, 403, request, env);
         await db.prepare("UPDATE cluster_referee_claims SET state='EXPIRED' WHERE state='CLAIMED' AND expires_epoch<?").bind(Math.floor(Date.now() / 1000)).run();
         const target = await db.prepare(
@@ -971,13 +998,13 @@ export default {
                   a.image_digest, a.artifact_metadata_json
            FROM cluster_tasks t JOIN cluster_prediction_artifacts a
              ON a.task_id=t.task_id AND a.attempt_number=t.attempt_number AND a.lease_id=t.lease_id
-           WHERE t.officiality='OFFICIAL_SANDBOXED' AND t.state='EVALUATING'
+           WHERE t.officiality=? AND t.state='EVALUATING'
              AND t.campaign_id=?
              AND (?='' OR t.task_id=?)
              AND NOT EXISTS (SELECT 1 FROM cluster_referee_claims cl
                WHERE cl.task_id=t.task_id AND cl.attempt_number=t.attempt_number AND cl.state='CLAIMED' AND cl.expires_epoch>=?)
            ORDER BY t.created_utc,t.task_id LIMIT 1`
-        ).bind(campaignId, wantedTask, wantedTask, Math.floor(Date.now() / 1000)).first();
+        ).bind(expectedOfficiality, campaignId, wantedTask, wantedTask, Math.floor(Date.now() / 1000)).first();
         if (!target) return jsonResponse({ task: null }, 200, request, env);
         const claimId = `rc_${crypto.randomUUID().replace(/-/g, "")}`;
         const claimTtl = Math.min(refereeClaims.expires_epoch, Math.floor(Date.now() / 1000) + 600);
@@ -986,10 +1013,10 @@ export default {
             `INSERT INTO cluster_referee_claims
               (claim_id,token_sha256,task_id,campaign_id,worker_id,lease_id,attempt_number,artifact_id,artifact_sha256,prediction_artifact_sha256,expires_epoch,state,created_utc)
              SELECT ?,?,?,?,?,?,?,?,?,?,?,'CLAIMED',? WHERE EXISTS
-               (SELECT 1 FROM cluster_tasks t WHERE t.task_id=? AND t.attempt_number=? AND t.lease_id=? AND t.state='EVALUATING' AND t.lease_expires_utc>=?)`
+               (SELECT 1 FROM cluster_tasks t WHERE t.task_id=? AND t.attempt_number=? AND t.lease_id=? AND t.state='EVALUATING')`
           ).bind(claimId, refereeClaims.token_sha256, target.task_id, target.campaign_id, target.worker_id, target.lease_id,
             target.attempt_number, target.artifact_id, target.artifact_sha256, target.prediction_artifact_sha256,
-            claimTtl, now, target.task_id, target.attempt_number, target.lease_id, now).run();
+            claimTtl, now, target.task_id, target.attempt_number, target.lease_id).run();
           if (Number(insert?.meta?.changes || 0) !== 1) return jsonResponse({ error: "Task claim lost to concurrent referee." }, 409, request, env);
         } catch {
           return jsonResponse({ error: "Task attempt was already claimed by a referee." }, 409, request, env);
@@ -1079,6 +1106,163 @@ export default {
         return jsonResponse({ competitors_seeded: comps.length, datasets_seeded: dss.length }, 200, request, env);
       }
 
+      if (path === "/api/v2/control/local/qualifications/register") {
+        if (!isSelfHostedLocal(env, request)) {
+          return jsonResponse({ error: "Self-hosted local profile is disabled outside verified localhost execution." }, 403, request, env);
+        }
+        const report = body.report;
+        if (!report || typeof report !== "object" || !Array.isArray(report.images) || report.images.length === 0 ||
+            report.local_gvisor_verified !== true || report.qualification_status !== "QUALIFIED_GVISOR_SANDBOXED") {
+          return jsonResponse({ error: "Local qualification report is incomplete or not gVisor-qualified." }, 422, request, env);
+        }
+        const safeReport = scrubSecrets(report);
+        const reportHash = await sha256Hex(JSON.stringify(canonicalSort(safeReport)));
+        const runId = String(body.run_id || `local_qual_${Date.now()}`);
+        if (!/^[A-Za-z0-9_.-]{1,64}$/.test(runId)) return jsonResponse({ error: "Invalid run_id." }, 422, request, env);
+        const stmts = [];
+        const qids = [];
+        for (const image of safeReport.images) {
+          const digest = String(image.image_digest || "").toLowerCase();
+          const entrant = String(image.entrant_id || "");
+          if (!/^sha256:[a-f0-9]{64}$/.test(digest) || image.container_smoke_passed !== true || image.runtime_used !== "runsc" ||
+              !/^[A-Za-z0-9_.-]{1,128}$/.test(entrant)) {
+            return jsonResponse({ error: "Every locally qualified image requires a sha256 digest, successful smoke, and verified runsc runtime." }, 422, request, env);
+          }
+          const qid = `qloc_${runId}_${entrant}_${digest.replace(/^sha256:/, "").slice(0, 16)}`;
+          qids.push(qid);
+          stmts.push(db.prepare(
+            `INSERT INTO cluster_qualifications (qualification_id, image_digest, repository, workflow_ref, workflow_sha, commit_sha, run_id, report_sha256, report_json, qualified_utc, expires_epoch)
+             VALUES (?, ?, 'self_hosted_local', 'SELF_HOSTED_LOCAL/gvisor_runsc', ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(qualification_id) DO NOTHING`
+          ).bind(qid, digest, String(report.candidate_sha || "0".repeat(40)), String(report.candidate_sha || "0".repeat(40)), runId, reportHash, JSON.stringify(canonicalSort(safeReport)), now, Math.floor(Date.now() / 1000) + 30 * 24 * 3600));
+        }
+        await db.batch(stmts);
+        return jsonResponse({ accepted: true, deployment_profile: "SELF_HOSTED_LOCAL", report_sha256: reportHash, qualified_images: stmts.length, qualification_ids: qids }, 201, request, env);
+      }
+
+      if (path === "/api/v2/control/local/worker-token") {
+        if (!isSelfHostedLocal(env, request)) {
+          return jsonResponse({ error: "Self-hosted local worker issuance is disabled outside verified localhost execution." }, 403, request, env);
+        }
+        const campaignId = String(body.campaign_id || "");
+        const workerId = String(body.worker_id || "");
+        const officiality = String(body.officiality || "");
+        const requestedDigest = body.approved_image_digest == null ? null : String(body.approved_image_digest).toLowerCase();
+        if (!/^[A-Za-z0-9_.-]{1,128}$/.test(campaignId) || !/^[A-Za-z0-9_.-]{1,128}$/.test(workerId) ||
+            !["OFFICIAL_SANDBOXED", "DEMO_NON_OFFICIAL"].includes(officiality) ||
+            (requestedDigest !== null && !/^sha256:[a-f0-9]{64}$/.test(requestedDigest))) {
+          return jsonResponse({ error: "Invalid local worker parameters." }, 400, request, env);
+        }
+        const campaign = await db.prepare("SELECT officiality, status FROM campaigns WHERE campaign_id=?").bind(campaignId).first();
+        if (!campaign || campaign.status !== "OPEN") return jsonResponse({ error: "Campaign is unavailable." }, 404, request, env);
+        if (campaign.officiality !== officiality) return jsonResponse({ error: "Worker officiality must match campaign." }, 403, request, env);
+        let qualification = null;
+        if (campaign.officiality === "OFFICIAL_SANDBOXED") {
+          qualification = await db.prepare(
+            `SELECT qualification_id, image_digest, report_sha256 FROM cluster_qualifications
+             WHERE (? IS NULL OR image_digest=?) AND repository='self_hosted_local' AND workflow_ref='SELF_HOSTED_LOCAL/gvisor_runsc'
+               AND expires_epoch>? AND revoked=0 ORDER BY qualified_utc DESC LIMIT 1`
+          ).bind(requestedDigest, requestedDigest, Math.floor(Date.now() / 1000)).first();
+          if (!qualification) return jsonResponse({ error: "No active local gVisor runsc qualification for requested image digest." }, 403, request, env);
+        }
+        const expiresEpoch = Math.floor(Date.now() / 1000) + WORKER_TOKEN_TTL_SECONDS;
+        const rawWorkerToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+        const tokenHash = await sha256Hex(rawWorkerToken);
+        const actions = ["register", "lease", "heartbeat", "artifact", "result"];
+        const subj = `self_hosted_local:worker:${workerId}`;
+        const runId = String(body.run_id || `loc_${Date.now()}`);
+        const runtimeQualification = qualification ? "QUALIFIED_GVISOR_SANDBOXED" : "UNQUALIFIED";
+        const officialAuth = qualification ? "OFFICIAL_AUTHORIZED" : "NON_OFFICIAL_ONLY";
+        const concurrency = computeAdaptiveConcurrency(1, 8);
+        await db.batch([
+          db.prepare(
+            `INSERT INTO cluster_workers (worker_id, provider, auth_state, runtime_qualification, official_auth, vcpu_count, available_ram_gb, max_concurrency, status, last_heartbeat_utc, metadata_json, identity_subject, qualification_evidence_sha256, image_digest, approved_workflow_ref, identity_run_id, identity_run_attempt)
+             VALUES (?, 'self_hosted_wsl2_gvisor', 'AUTHENTICATED', ?, ?, 1, 8, ?, 'ONLINE', ?, ?, ?, ?, ?, 'SELF_HOSTED_LOCAL/worker', ?, 1)
+             ON CONFLICT(worker_id) DO UPDATE SET last_heartbeat_utc=excluded.last_heartbeat_utc, status='ONLINE',
+               runtime_qualification=excluded.runtime_qualification, official_auth=excluded.official_auth,
+               qualification_evidence_sha256=excluded.qualification_evidence_sha256, image_digest=excluded.image_digest`
+          ).bind(workerId, runtimeQualification, officialAuth, concurrency, now, JSON.stringify({ deployment_profile: "SELF_HOSTED_LOCAL", run_id: runId }), subj, qualification?.report_sha256 || null, requestedDigest, runId),
+          db.prepare(
+            `INSERT INTO cluster_worker_credentials (token_sha256, worker_id, campaign_id, actions_json, identity_subject, run_id, run_attempt, qualification_id, image_digest, expires_epoch, created_utc)
+             VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
+          ).bind(tokenHash, workerId, campaignId, JSON.stringify(actions), subj, runId, qualification?.qualification_id || null, requestedDigest, expiresEpoch, now),
+        ]);
+        return jsonResponse({ worker_id: workerId, worker_token: rawWorkerToken, token_type: "Bearer", expires_epoch: expiresEpoch, campaign_id: campaignId, qualification_id: qualification?.qualification_id || null, approved_image_digest: requestedDigest, deployment_profile: "SELF_HOSTED_LOCAL" }, 201, request, env, 0, true);
+      }
+
+      if (path === "/api/v2/control/local/referee-session") {
+        if (!isSelfHostedLocal(env, request)) {
+          return jsonResponse({ error: "Self-hosted local referee session is disabled outside verified localhost execution." }, 403, request, env);
+        }
+        const providedRefSecret = String(request.headers.get("X-GC2-Referee-Secret") || "");
+        if (!constantTimeEqual(providedRefSecret, String(env.GC2_SELF_HOSTED_REFEREE_SECRET || ""))) {
+          return jsonResponse({ error: "Separate self-hosted referee secret required." }, 401, request, env);
+        }
+        const refereeId = String(body.referee_id || "gc2_local_trusted_referee");
+        const campaignId = String(body.campaign_id || "");
+        if (!/^[A-Za-z0-9_.-]{1,128}$/.test(refereeId) || !/^[A-Za-z0-9_.-]{1,128}$/.test(campaignId)) {
+          return jsonResponse({ error: "Invalid referee_id or campaign_id." }, 400, request, env);
+        }
+        const campaign = await db.prepare("SELECT officiality, status FROM campaigns WHERE campaign_id=?").bind(campaignId).first();
+        if (!campaign || campaign.status !== "OPEN" || !["OFFICIAL_SANDBOXED", "DEMO_NON_OFFICIAL"].includes(campaign.officiality)) {
+          return jsonResponse({ error: "Referee sessions require an OPEN OFFICIAL_SANDBOXED or DEMO_NON_OFFICIAL campaign." }, 403, request, env);
+        }
+        const expiresEpoch = Math.floor(Date.now() / 1000) + 900;
+        const rawRefereeToken = `rfs_${crypto.randomUUID().replace(/-/g, "")}${crypto.randomUUID().replace(/-/g, "")}`;
+        const tokenHash = await sha256Hex(rawRefereeToken);
+        const runId = String(body.run_id || `ref_${Date.now()}`);
+        const candidateSha = String(body.candidate_sha || "0".repeat(40));
+        if (!/^[a-f0-9]{40}$/i.test(candidateSha)) {
+          return jsonResponse({ error: "Invalid candidate_sha." }, 400, request, env);
+        }
+        const actions = ["claim", "artifact_read", "result"];
+        const targetTable = campaign.officiality === "OFFICIAL_SANDBOXED" ? "cluster_referee_sessions" : "cluster_demo_referee_sessions";
+        await db.prepare(
+          `INSERT INTO ${targetTable}
+            (token_sha256, identity_subject, repository, workflow_ref, workflow_sha, commit_sha, run_id, run_attempt, campaign_id, officiality, actions_json, expires_epoch, revoked, created_utc)
+           VALUES (?, ?, 'self_hosted_local', 'SELF_HOSTED_LOCAL/referee', ?, ?, ?, 1, ?, ?, ?, ?, 0, ?)`
+        ).bind(tokenHash, `self_hosted_local:referee:${refereeId}`, candidateSha, candidateSha, runId, campaignId, campaign.officiality, JSON.stringify(actions), expiresEpoch, now).run();
+        return jsonResponse({ referee_id: refereeId, campaign_id: campaignId, officiality: campaign.officiality, referee_token: rawRefereeToken, token_type: "Bearer", expires_epoch: expiresEpoch, actions, deployment_profile: "SELF_HOSTED_LOCAL" }, 201, request, env, 0, true);
+      }
+
+      if (path === "/api/v2/control/local/leaderboards/publish") {
+        if (!isSelfHostedLocal(env, request)) {
+          return jsonResponse({ error: "Self-hosted local leaderboard publication is disabled outside verified localhost execution." }, 403, request, env);
+        }
+        const providedRefSecret = String(request.headers.get("X-GC2-Referee-Secret") || "");
+        if (!constantTimeEqual(providedRefSecret, String(env.GC2_SELF_HOSTED_REFEREE_SECRET || ""))) {
+          return jsonResponse({ error: "Separate self-hosted referee secret required." }, 401, request, env);
+        }
+        const campaignId = String(body.campaign_id || "");
+        const officiality = String(body.officiality || "");
+        const stage = String(body.stage || "StageB");
+        const payload = body.payload;
+        if (!/^[A-Za-z0-9_.-]{1,128}$/.test(campaignId) || !["OFFICIAL_SANDBOXED", "DEMO_NON_OFFICIAL"].includes(officiality) ||
+            !/^[A-Za-z0-9_.-]{1,64}$/.test(stage) || !payload || typeof payload !== "object" || Array.isArray(payload) ||
+            !payload.leaderboards || typeof payload.leaderboards !== "object") {
+          return jsonResponse({ error: "Invalid Option-A leaderboard publication payload." }, 400, request, env);
+        }
+        const camp = await db.prepare("SELECT officiality FROM campaigns WHERE campaign_id=?").bind(campaignId).first();
+        if (!camp || camp.officiality !== officiality) {
+          return jsonResponse({ error: "Campaign officiality mismatch for leaderboard publication." }, 409, request, env);
+        }
+        const stored = scrubSecrets({
+          ...payload,
+          campaign_id: campaignId,
+          officiality,
+          stage,
+          analysis_status: "TRUSTED_OPTION_A_VERIFIED",
+          published_utc: now,
+        });
+        await db.prepare(
+          `INSERT INTO cluster_leaderboards (campaign_id, officiality, stage, payload_json, published_by, updated_utc)
+           VALUES (?, ?, ?, ?, 'self_hosted_local:referee', ?)
+           ON CONFLICT(campaign_id, officiality, stage) DO UPDATE SET
+             payload_json=excluded.payload_json, published_by=excluded.published_by, updated_utc=excluded.updated_utc`
+        ).bind(campaignId, officiality, stage, JSON.stringify(canonicalSort(stored)), now).run();
+        return jsonResponse({ published: true, campaign_id: campaignId, officiality, stage }, 200, request, env);
+      }
+
       if (path === "/api/v2/control/campaigns/enqueue") {
         const cid = String(body.campaign_id || "");
         if (!/^[A-Za-z0-9_.-]{1,128}$/.test(cid)) return jsonResponse({ error: "Invalid campaign_id." }, 400, request, env);
@@ -1113,10 +1297,10 @@ export default {
           `INSERT INTO cluster_budget_reservations (reservation_id, campaign_id, officiality, scheduled_count, contingency_count, created_utc)
            SELECT ?, ?, ?, ?, 0, ?
            WHERE ? <= 1350 AND ? <= 1367 AND
-             COALESCE((SELECT SUM(scheduled_count) FROM cluster_budget_reservations), 0) + ? <= 1350 AND
-             COALESCE((SELECT SUM(scheduled_count + contingency_count) FROM cluster_budget_reservations), 0) + ? <= 1367 AND
-             COALESCE((SELECT SUM(contingency_count) FROM cluster_budget_reservations), 0) <= 17`
-        ).bind(reservationId, cid, off, tasks.length, now, tasks.length, tasks.length, tasks.length, tasks.length);
+             COALESCE((SELECT SUM(scheduled_count) FROM cluster_budget_reservations WHERE officiality=?), 0) + ? <= 1350 AND
+             COALESCE((SELECT SUM(scheduled_count + contingency_count) FROM cluster_budget_reservations WHERE officiality=?), 0) + ? <= 1367 AND
+             COALESCE((SELECT SUM(contingency_count) FROM cluster_budget_reservations WHERE officiality=?), 0) <= 17`
+        ).bind(reservationId, cid, off, tasks.length, now, tasks.length, tasks.length, off, tasks.length, off, tasks.length, off);
         const campaignStmt = db.prepare(
           `INSERT INTO campaigns (campaign_id, protocol_version, officiality, status, max_budget, scheduled_budget, contingency_reserve, spec_json, created_utc)
            SELECT ?, '2.0.0', ?, 'OPEN', 1367, 1350, 17, ?, ?
@@ -1463,8 +1647,8 @@ export default {
         if (!isReferee && task.officiality === "OFFICIAL_SANDBOXED") {
           return jsonResponse({ error: "Worker-submitted official results are disabled; trusted referee identity is required." }, 403, request, env);
         }
-        if (isReferee && task.officiality !== "OFFICIAL_SANDBOXED") {
-          return jsonResponse({ error: "Referee completion is restricted to official tasks." }, 403, request, env);
+        if (isReferee && task.officiality !== (refereeClaims.officiality || "OFFICIAL_SANDBOXED")) {
+          return jsonResponse({ error: "Referee completion officiality does not match task." }, 403, request, env);
         }
         if (isReferee) {
           const artifact = await db.prepare("SELECT prediction_artifact_sha256, artifact_sha256, artifact_id, attempt_number, lease_id FROM cluster_prediction_artifacts WHERE task_id=? AND attempt_number=?").bind(tid, attempt).first();
@@ -1635,7 +1819,19 @@ export default {
 
     if (path === "/api/v2/health") {
       const chain = await verifyEventChain(db);
-      return jsonResponse({ status: chain.valid ? "ok" : "degraded", protocol_version: env.GC2_PROTOCOL_VERSION || "2.0.0", read_only: true, backend: "cloudflare_d1_free_tier", event_chain: chain }, 200, request, env);
+      const selfHosted = isSelfHostedLocal(env, request);
+      return jsonResponse({
+        status: chain.valid ? "ok" : "degraded",
+        protocol_version: env.GC2_PROTOCOL_VERSION || "2.0.0",
+        read_only: !selfHosted,
+        deployment_profile: selfHosted ? "SELF_HOSTED_LOCAL" : "CLOUDFLARE_READ_ONLY",
+        self_hosted_dispatch_enabled: selfHosted,
+        remote_production_dispatch_enabled: false,
+        local_d1: selfHosted ? Boolean(env.GC2_DB) : false,
+        local_r2: selfHosted ? Boolean(env.GC2_ARTIFACTS) : false,
+        backend: selfHosted ? "wrangler_local_d1_r2" : "cloudflare_d1_free_tier",
+        event_chain: chain,
+      }, 200, request, env);
     }
 
     if (path === "/api/v2/overview") {
@@ -1660,14 +1856,21 @@ export default {
           : officiality === "OFFICIAL_SANDBOXED"
             ? "OFFICIAL_SANDBOXED"
             : "OFFICIAL MODE — No Official Runs Recorded Yet";
+      const eligibleCount = comps.filter((c) => c.eligibility_status === "ELIGIBLE").length;
+      const defaultStatus = demo ? "NO_CAMPAIGN" : "AWAITING_OFFICIAL_OPENING";
+      const rawCampStatus = camps[0]?.status || "";
+      const hasStartedRuns = totalRuns > 0 || counts.RUNNING > 0 || counts.INITIALIZING > 0 || counts.EVALUATING > 0;
+      const effectiveStatus = rawCampStatus === "OPEN"
+        ? (hasStartedRuns ? "RUNNING" : "OFFICIALLY_OPENED")
+        : (rawCampStatus || defaultStatus);
       return jsonResponse(
         {
           protocol_version: env.GC2_PROTOCOL_VERSION || "2.0.0",
           campaign_id: requestedCampaign || camps[0]?.campaign_id || "none",
-          campaign_status: camps[0]?.status || (demo ? "NO_CAMPAIGN" : "AWAITING_OFFICIAL_OPENING"),
+          campaign_status: effectiveStatus,
           officiality,
           officiality_label: label,
-          eligible_systems: comps.filter((c) => c.eligibility_status === "ELIGIBLE").length,
+          eligible_systems: eligibleCount,
           total_registered_systems: comps.length,
           running_jobs: counts.RUNNING + counts.INITIALIZING + counts.EVALUATING,
           queued_jobs: counts.QUEUED,
@@ -1723,6 +1926,10 @@ export default {
         : await db.prepare(`SELECT campaign_id FROM campaigns WHERE officiality=? ORDER BY created_utc DESC, campaign_id ASC LIMIT 1`).bind(officiality).first();
       if (requestedCampaign && !campaign) return jsonResponse({ error: "Campaign not found in the requested officiality lane." }, 404, request, env);
       if (!campaign) return jsonResponse(incompleteStatistics({ officiality, campaignId: requestedCampaign || null, stage, runCount: 0 }), 200, request, env, 5);
+      const published = await db.prepare("SELECT payload_json FROM cluster_leaderboards WHERE campaign_id=? AND officiality=? AND stage=?").bind(campaign.campaign_id, officiality, stage).first();
+      if (published?.payload_json) {
+        return jsonResponse(JSON.parse(published.payload_json), 200, request, env, 5);
+      }
       const rows = await db.prepare(`SELECT COUNT(*) AS c FROM runs WHERE ${offFilter} AND campaign_id=? AND stage=? AND state IN ('COMPLETED','FAILED','CANCELLED')`).bind(campaign.campaign_id, stage).first();
       return jsonResponse(incompleteStatistics({ officiality, campaignId: campaign.campaign_id, stage, runCount: Number(rows?.c || 0) }), 200, request, env, 5);
     }
@@ -1733,9 +1940,16 @@ export default {
       if (!boards.has(board)) return jsonResponse({ error: "Unknown leaderboard export." }, 404, request, env);
       const stage = String(url.searchParams.get("stage") || "");
       if (!requestedCampaign || !/^[A-Za-z0-9_.-]{1,64}$/.test(stage)) return jsonResponse({ error: "campaign_id and stage are required for campaign-scoped exports." }, 400, request, env);
-      const countRow = await db.prepare(`SELECT COUNT(*) AS c FROM runs WHERE ${offFilter} AND campaign_id=? AND stage=? AND state IN ('COMPLETED','FAILED','CANCELLED')`).bind(requestedCampaign, stage).first();
-      const res = incompleteStatistics({ officiality: demo ? "DEMO_NON_OFFICIAL" : "OFFICIAL_SANDBOXED", campaignId: requestedCampaign, stage, runCount: Number(countRow?.c || 0) });
-      const rows = res.leaderboards[board];
+      const officiality = demo ? "DEMO_NON_OFFICIAL" : "OFFICIAL_SANDBOXED";
+      const published = await db.prepare("SELECT payload_json FROM cluster_leaderboards WHERE campaign_id=? AND officiality=? AND stage=?").bind(requestedCampaign, officiality, stage).first();
+      let res;
+      if (published?.payload_json) {
+        res = JSON.parse(published.payload_json);
+      } else {
+        const countRow = await db.prepare(`SELECT COUNT(*) AS c FROM runs WHERE ${offFilter} AND campaign_id=? AND stage=? AND state IN ('COMPLETED','FAILED','CANCELLED')`).bind(requestedCampaign, stage).first();
+        res = incompleteStatistics({ officiality, campaignId: requestedCampaign, stage, runCount: Number(countRow?.c || 0) });
+      }
+      const rows = (res.leaderboards && res.leaderboards[board]) || [];
       const lines = ["rank,entrant_id,mean_score,ci_low,ci_high,completion_rate,mean_train_time_s,composite_status,verdict,officiality"];
       for (const r of rows) {
         lines.push(
@@ -1876,7 +2090,7 @@ export default {
         JOIN campaigns cp ON cp.campaign_id=c.campaign_id
         LEFT JOIN cluster_qualifications q ON q.qualification_id=c.qualification_id
         WHERE cp.officiality=? AND cp.campaign_id=? AND c.revoked=0 AND c.expires_epoch>?
-        ${demo ? "" : "AND w.auth_state='AUTHENTICATED' AND w.official_auth='OFFICIAL_AUTHORIZED' AND w.runtime_qualification='QUALIFIED_GVISOR_SANDBOXED' AND c.qualification_id IS NOT NULL AND q.revoked=0 AND q.expires_epoch>? AND c.image_digest=q.image_digest"}
+        ${demo ? "" : "AND w.auth_state='AUTHENTICATED' AND w.official_auth='OFFICIAL_AUTHORIZED' AND w.runtime_qualification='QUALIFIED_GVISOR_SANDBOXED' AND c.qualification_id IS NOT NULL AND q.revoked=0 AND q.expires_epoch>? AND (c.image_digest=q.image_digest OR (c.image_digest IS NULL AND q.repository='self_hosted_local'))"}
         ORDER BY w.last_heartbeat_utc DESC LIMIT 200`;
       const workerParams = [demo ? "DEMO_NON_OFFICIAL" : "OFFICIAL_SANDBOXED", statusCampaign || "", Math.floor(Date.now() / 1000)];
       if (!demo) workerParams.push(Math.floor(Date.now() / 1000));
@@ -1944,6 +2158,7 @@ export default {
       env.GC2_DB.prepare("DELETE FROM cluster_rate_limits WHERE window_start_epoch < ?").bind(epoch - 3600),
       env.GC2_DB.prepare("UPDATE cluster_worker_credentials SET revoked=1 WHERE expires_epoch < ? AND revoked=0").bind(epoch),
       env.GC2_DB.prepare("UPDATE cluster_referee_sessions SET revoked=1 WHERE expires_epoch<? AND revoked=0").bind(epoch),
+      env.GC2_DB.prepare("UPDATE cluster_demo_referee_sessions SET revoked=1 WHERE expires_epoch<? AND revoked=0").bind(epoch),
       env.GC2_DB.prepare("UPDATE cluster_referee_claims SET state='EXPIRED' WHERE expires_epoch<? AND state='CLAIMED'").bind(epoch),
       env.GC2_DB.prepare("UPDATE cluster_artifact_uploads SET state='EXPIRED' WHERE expires_epoch<? AND state='PENDING'").bind(epoch),
     ]);

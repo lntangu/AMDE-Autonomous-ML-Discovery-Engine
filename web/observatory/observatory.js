@@ -25,6 +25,10 @@
       return window.GC2_API_BASE.trim().replace(/\/+$/, "");
     }
     if (typeof window !== "undefined" && window.location && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(window.location.hostname)) {
+      if (window.location.port === "8052") {
+        const host = window.location.hostname === "[::1]" ? "127.0.0.1" : window.location.hostname;
+        return `http://${host}:8787`;
+      }
       return "";
     }
     const meta = document.querySelector('meta[name="gc2-api-base"]');
@@ -168,8 +172,11 @@
       badge.textContent = "OFFLINE — STATIC DEMO SNAPSHOT";
       bText.textContent = "Live backend API unreachable. Showing cached static DEMO snapshot only (not live competition telemetry).";
     } else if (off === "OFFICIAL_SANDBOXED") {
-      badge.textContent = "OFFICIAL_SANDBOXED";
-      bText.textContent = "Verified OFFICIAL_SANDBOXED campaign standings.";
+      const st = ov.campaign_status || "RUNNING";
+      badge.textContent = `OFFICIAL_SANDBOXED — ${st}`;
+      bText.textContent = st === "RUNNING"
+        ? "OFFICIAL_SANDBOXED competition is RUNNING. Verified standings update from trusted Referee evaluations."
+        : "OFFICIAL_SANDBOXED competition is OFFICIALLY_OPENED. Waiting for initial task execution.";
     } else if (off === "NO_OFFICIAL_RUNS_RECORDED") {
       badge.textContent = "OFFICIAL MODE — AWAITING RUNS";
       bText.textContent = "Official mode active. No official sandboxed runs have been recorded yet.";
