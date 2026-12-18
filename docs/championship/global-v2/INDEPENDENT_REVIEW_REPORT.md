@@ -162,6 +162,21 @@ While the overall architecture, V1/V2/V2.1/V7.1 non-overwrite preservation, SAP 
 
 ---
 
+## Independent Review — Pass 10 (Commit `3b1a1647ccce4c8c96f8fb621ad5b53a99c0e18f`, Self-Hosted Local Gate 10)
+
+### Pass-10 Verdict: PASS
+
+- **Reviewer:** Fresh Pass-10 Independent Read-Only Subagent Auditor (`ae401381-3b02-4062-b7ac-6066ab07fe31`)
+- **Commit Audited:** `3b1a1647ccce4c8c96f8fb621ad5b53a99c0e18f` (delta from Pass-9 `1204dcf66daab636fa911c08e87c8fc5976f5f53`)
+- **Execution Profile:** `SELF_HOSTED_LOCAL` (`docs/championship/global-v2/GC2_SELF_HOSTED_EXECUTION_PROFILE_V1.md`)
+- **Findings:** `0` Critical, `0` High, `0` Medium; `3` Low non-blocking observations
+- **Summary:**
+  - Verified `classify_record_outcome()` in `src/amde/arena/gc2/statistics.py` handles Control Plane `state="COMPLETED"` records while preserving fail-closed scoring and `INCOMPLETE_COMPONENTS` non-renormalization.
+  - Verified `/api/v2/overview` queue reporting from `cluster_tasks`, `PROVISIONAL_EXPLORATORY_REFEREE_VERIFIED` status guard in `/api/v2/control/local/leaderboards/publish`, `publish_provisional_leaderboard` in `scripts/gc2_local_supervisor.py` & `scripts/gc2_final_report.py`, and CSP-clean Observatory UI updates.
+  - Executed checks: `node --test infra/cloudflare-gc2/tests/security.test.mjs` (`13 passed`), `pytest` (`23 passed`), `verify_manifest.py` (`1397/1397`), and `0` non-GC2 core V7.1.1 diff.
+
+---
+
 ## Independent External Review — Post-`3e327554` Remediation Gate (`G13`)
 
 **Status:** **`NOT_VERIFIED`** *(This section is a template for a genuine independent external reviewer evaluating the post-remediation integrated candidate SHA. Internal agent checks do NOT satisfy `G13`.)*

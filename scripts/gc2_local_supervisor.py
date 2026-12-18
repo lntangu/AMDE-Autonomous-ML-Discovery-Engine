@@ -845,6 +845,22 @@ def publish_provisional_leaderboard(
     )
     if int(lb_doc.get("refereed_run_count", 0)) < 1:
         return None
+    try:
+        _, existing_lb = _local_http_json(
+            "GET",
+            f"{control_plane_url.rstrip('/')}/api/v2/leaderboards?campaign_id={urllib.parse.quote(campaign_id)}&stage=StageB",
+            timeout_s=10.0,
+        )
+        new_ver = str(lb_doc.get("ranking_implementation_version") or "2.1.0-common-cohort")
+        old_ver = str(existing_lb.get("ranking_implementation_version") or "2.0.0-legacy")
+        if existing_lb.get("leaderboards") and int(existing_lb.get("refereed_run_count") or 0) > 0 and old_ver != new_ver:
+            hist_dir = runtime_dir / "leaderboard_history"
+            hist_dir.mkdir(parents=True, exist_ok=True)
+            ts_tag = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            hist_path = hist_dir / f"StageB_{old_ver}_{ts_tag}.json"
+            hist_path.write_text(json.dumps(existing_lb, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except Exception:
+        pass
     (runtime_dir / "provisional_leaderboard.json").write_text(
         json.dumps(lb_doc, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

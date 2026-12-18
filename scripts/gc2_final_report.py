@@ -75,21 +75,35 @@ def compute_campaign_leaderboard_doc(
     ds_manifest = json.loads((repo_root / "docs" / "championship" / "global-v2" / "dataset_staging_manifest.json").read_text(encoding="utf-8"))
     stage_b_ds = [d["dataset_id"] for d in ds_manifest.get("datasets", []) if d.get("stage") == "stage_b_confirmatory"]
 
+    scheduled_runs_by_entrant: dict[str, int] | None = None
+    try:
+        cl = _fetch_json(f"{cp}/api/v2/cluster/status?campaign_id={urllib.parse.quote(campaign_id)}")
+        total_tasks = int(cl.get("total_tasks") or 0)
+        if total_tasks > 0 and eligible and total_tasks % len(eligible) == 0:
+            per_ent = total_tasks // len(eligible)
+            scheduled_runs_by_entrant = {e: per_ent for e in eligible}
+    except Exception:
+        scheduled_runs_by_entrant = None
+
     analysis = compute_gc2_leaderboards_and_verdict(
         official_refereed,
         eligible_entrants=eligible,
         expected_stage_b_datasets=stage_b_ds,
+        scheduled_runs_by_entrant=scheduled_runs_by_entrant,
     )
     lb_doc = {
         "campaign_id": campaign_id,
         "deployment_profile": health.get("deployment_profile", "SELF_HOSTED_LOCAL"),
         "protocol_version": "2.0.0",
+        "ranking_implementation_version": analysis.get("ranking_implementation_version", "2.1.0-common-cohort"),
+        "provisional_ranking_mode": bool(analysis.get("provisional_ranking_mode", True)),
         "provisional": bool(provisional or analysis.get("verdict") == "INCOMPLETE"),
         "exploratory_only": bool(analysis.get("exploratory_only", True)),
         "verdict": analysis.get("verdict"),
         "reason": analysis.get("reason"),
         "leader": analysis.get("leader"),
         "runner_up": analysis.get("runner_up"),
+        "common_cohort": analysis.get("common_cohort", {}),
         "refereed_run_count": len(official_refereed),
         "expected_stage_b_datasets": len(stage_b_ds),
         "leaderboards": analysis.get("leaderboards", {}),

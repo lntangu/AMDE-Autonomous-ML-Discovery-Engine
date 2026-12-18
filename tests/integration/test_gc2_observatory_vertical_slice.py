@@ -232,12 +232,18 @@ def test_observatory_static_csp_and_playwright_live_render(tmp_path: Path) -> No
 
             page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
             assert "DEMO — NON-OFFICIAL" in page.locator("#officiality-badge").inner_text()
+            assert "PROVISIONAL — NOT FINAL" in page.locator("#provisional-status-badge").inner_text()
+            assert "Provisional" in page.locator("#ov-standings-title").inner_text()
+            assert "NOT FINAL" in page.locator("#ov-standings-title").inner_text()
             assert page.locator("#kpi-eligible").inner_text() == "10"
             assert page.locator("#motion-toggle-btn").get_attribute("aria-pressed") == "true"
             assert "Resume Motion" in page.locator("#motion-toggle-btn").inner_text()
 
             # Switch across tabs, test sortable leaderboard, dialog modal, 2D and 3D canvases
             page.click("#tab-leaderboard")
+            assert page.locator("#board-select").input_value() == "predictive_quality"
+            assert "Overall Composite — Provisional / Incomplete" in page.locator("#opt-overall-board").inner_text()
+            assert "PROVISIONAL — NOT FINAL" in page.locator("#leaderboard-cohort-banner").inner_text()
             assert page.locator("#leaderboard-tbody tr").count() == 10
             page.click("#tab-statistics")
             box_2d = page.locator("#canvas-pareto-2d").bounding_box()

@@ -370,8 +370,30 @@ class GC2LocalSupervisorTests(unittest.TestCase):
                 self.assertIsNotNone(prov_doc)
                 self.assertTrue(prov_doc["provisional"])
                 self.assertEqual(prov_doc["refereed_run_count"], 1)
-                self.assertEqual(len(published_calls), 1)
-                self.assertTrue(published_calls[0][1].endswith("/api/v2/control/local/leaderboards/publish"))
+                post_calls = [c for c in published_calls if c[0] == "POST"]
+                self.assertEqual(len(post_calls), 1)
+                self.assertTrue(post_calls[0][1].endswith("/api/v2/control/local/leaderboards/publish"))
+                self.assertEqual(prov_doc["ranking_implementation_version"], "2.1.0-common-cohort")
+
+                # Verify previous snapshot version transition archives into leaderboard_history/
+                with unittest.mock.patch.object(
+                    gls,
+                    "_local_http_json",
+                    side_effect=[
+                        (200, {"ranking_implementation_version": "2.0.0-legacy", "refereed_run_count": 5, "leaderboards": {"predictive_quality": []}}),
+                        (200, {"published": True}),
+                    ],
+                ):
+                    gls.publish_provisional_leaderboard(
+                        repo_root=REPO_ROOT,
+                        runtime_dir=out_dir,
+                        control_plane_url=url,
+                        admin_token="adm",
+                        referee_secret="ref",
+                        campaign_id="AMDE-GC2-ULTIMATE-001",
+                    )
+                hist_files = list((out_dir / "leaderboard_history").glob("StageB_2.0.0-legacy_*.json"))
+                self.assertEqual(len(hist_files), 1)
         finally:
             srv.shutdown()
             srv.server_close()

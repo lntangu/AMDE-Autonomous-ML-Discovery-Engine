@@ -468,6 +468,88 @@ class GC2StatisticsAndAdaptiveTests(unittest.TestCase):
         self.assertEqual(overall["flaml_automl"]["composite_status"], "INCOMPLETE_COMPONENTS")
         self.assertIsNone(overall["flaml_automl"]["composite_score"])
 
+    def test_common_cohort_staggered_coverage_pending_pairwise_ties_and_final_composite(self) -> None:
+        # 1. Easy-only (valid_ds=1) vs easy+hard (valid_ds=2), plus genuine failure vs unexecuted queued entrant
+        records = [
+            # Easy dataset (s101 & s202): all 4 executed entrants completed or failed here
+            {"entrant_id": "flaml_automl", "dataset_id": "oml_kr_vs_kp", "stage": "stage_a_screening", "task_type": "binary", "seed": 101, "state": "COMPLETED", "score": 1.0, "skill_score": 1.0, "train_time_s": 190.0, "budget_s": 180},
+            {"entrant_id": "flaml_automl", "dataset_id": "oml_kr_vs_kp", "stage": "stage_a_screening", "task_type": "binary", "seed": 202, "state": "COMPLETED", "score": 0.99995, "skill_score": 0.99990, "train_time_s": 190.0, "budget_s": 180},
+            {"entrant_id": "pycaret_core", "dataset_id": "oml_kr_vs_kp", "stage": "stage_a_screening", "task_type": "binary", "seed": 101, "state": "COMPLETED", "score": 0.99990, "skill_score": 0.99980, "train_time_s": 100.0, "budget_s": 180},
+            {"entrant_id": "pycaret_core", "dataset_id": "oml_kr_vs_kp", "stage": "stage_a_screening", "task_type": "binary", "seed": 202, "state": "COMPLETED", "score": 0.99990, "skill_score": 0.99980, "train_time_s": 100.0, "budget_s": 180},
+            {"entrant_id": "tpot2_automl", "dataset_id": "oml_kr_vs_kp", "stage": "stage_a_screening", "task_type": "binary", "seed": 101, "state": "FAILED", "error_class": "INVALID_ARTIFACT"},
+            {"entrant_id": "tpot2_automl", "dataset_id": "oml_kr_vs_kp", "stage": "stage_a_screening", "task_type": "binary", "seed": 202, "state": "FAILED", "error_class": "INVALID_ARTIFACT"},
+            # Hard dataset completed FIRST only by flaml_automl (pycaret_core is merely queued)
+            {"entrant_id": "flaml_automl", "dataset_id": "oml_credit_g", "stage": "stage_a_screening", "task_type": "binary", "seed": 101, "state": "COMPLETED", "score": 0.79, "skill_score": 0.58, "train_time_s": 70.0, "budget_s": 60},
+        ]
+        res = compute_gc2_leaderboards_and_verdict(
+            records,
+            eligible_entrants=["flaml_automl", "pycaret_core", "tpot2_automl", "amde_queued"],
+            scheduled_runs_by_entrant={"flaml_automl": 135, "pycaret_core": 135, "tpot2_automl": 135, "amde_queued": 135},
+            bootstrap_reps=200,
+        )
+        self.assertEqual(res["verdict"], GC2Verdict.INCOMPLETE.value)
+        self.assertTrue(res["provisional_ranking_mode"])
+        cc = res["common_cohort"]
+        self.assertEqual(cc["common_dataset_count"], 1)
+        self.assertEqual(cc["common_seed_count"], 2)
+        self.assertEqual(cc["common_datasets"], ["oml_kr_vs_kp"])
+        self.assertEqual(cc["statistical_status"], "EXPLORATORY_INSUFFICIENT_COHORT")
+        self.assertFalse(cc["sufficient_for_conclusions"])
+
+        pq = {r["entrant_id"]: r for r in res["leaderboards"]["predictive_quality"]}
+        # PyCaret MUST NOT jump ahead of FLAML on predictive_quality due to skipping hard oml_credit_g
+        self.assertEqual(pq["flaml_automl"]["rank"], 1)
+        self.assertEqual(pq["pycaret_core"]["rank"], 2)
+        # Unexecuted neutral queued entrant (0 failures) stays ahead of actual 100%-failed entrant (tpot2)
+        self.assertEqual(pq["amde_queued"]["rank"], 3)
+        self.assertEqual(pq["tpot2_automl"]["rank"], 4)
+        # Common cohort means ignore oml_credit_g so FLAML keeps 0.99995 instead of penalized 0.79
+        self.assertAlmostEqual(pq["flaml_automl"]["mean_score"], 0.99995, places=5)
+        self.assertEqual(pq["flaml_automl"]["valid_completed_runs"], 3)
+        self.assertEqual(pq["flaml_automl"]["common_valid_runs"], 2)
+        self.assertEqual(pq["flaml_automl"]["partial_coverage_datasets"], 2)
+        self.assertAlmostEqual(pq["flaml_automl"]["coverage_pct"], round(100.0 * 3 / 135, 2), places=2)
+        self.assertEqual(pq["flaml_automl"]["pending_executions"], 132)
+        self.assertEqual(pq["pycaret_core"]["pending_executions"], 133)
+        # Missing queued entrant has 0 failures, is excluded from pairwise losses, and keeps neutral BT ~1500
+        self.assertEqual(pq["amde_queued"]["failures"], 0)
+        self.assertEqual(pq["amde_queued"]["pending_executions"], 135)
+        self.assertIsNone(pq["amde_queued"]["mean_rank"])
+        self.assertGreater(pq["flaml_automl"]["bradley_terry_rating"], pq["pycaret_core"]["bradley_terry_rating"])
+        self.assertGreater(pq["amde_queued"]["bradley_terry_rating"], pq["tpot2_automl"]["bradley_terry_rating"])
+        # Actual failure stays penalized with failures=2
+        self.assertEqual(pq["tpot2_automl"]["failures"], 2)
+        self.assertEqual(pq["tpot2_automl"]["completion_rate"], 0.0)
+        # Overall composite remains incomplete with null composite_score
+        ov = {r["entrant_id"]: r for r in res["leaderboards"]["overall_complete_automl"]}
+        self.assertIsNone(ov["flaml_automl"]["composite_score"])
+        self.assertEqual(ov["flaml_automl"]["composite_status"], "INCOMPLETE_COMPONENTS")
+
+        # 2. Disjoint staggered datasets (common_cell_count == 0) must refuse cross-subset mean comparison
+        disjoint = [
+            {"entrant_id": "a", "dataset_id": "ds_easy", "stage": "stage_a_screening", "task_type": "binary", "seed": 101, "state": "COMPLETED", "score": 0.99, "skill_score": 0.98},
+            {"entrant_id": "b", "dataset_id": "ds_hard", "stage": "stage_a_screening", "task_type": "binary", "seed": 101, "state": "COMPLETED", "score": 0.65, "skill_score": 0.30},
+        ]
+        res_dis = compute_gc2_leaderboards_and_verdict(disjoint, eligible_entrants=["a", "b"], bootstrap_reps=100)
+        self.assertEqual(res_dis["common_cohort"]["common_cell_count"], 0)
+        self.assertEqual(res_dis["common_cohort"]["statistical_status"], "NO_COMMON_COHORT")
+        ov_dis = {r["entrant_id"]: r for r in res_dis["leaderboards"]["overall_complete_automl"]}
+        self.assertEqual(ov_dis["a"]["status"], "NO_COMMON_COHORT")
+        self.assertIsNone(ov_dis["a"]["provisional_weighted_contribution"])
+        self.assertIsNone(ov_dis["a"]["mean_score"])
+
+        # 3. Deterministic ties on identical common cohort
+        ties = [
+            {"entrant_id": "beta", "dataset_id": "ds_t", "stage": "stage_a_screening", "task_type": "binary", "seed": 101, "state": "COMPLETED", "score": 0.90, "skill_score": 0.80, "train_time_s": 30.0, "budget_s": 60},
+            {"entrant_id": "alpha", "dataset_id": "ds_t", "stage": "stage_a_screening", "task_type": "binary", "seed": 101, "state": "COMPLETED", "score": 0.90, "skill_score": 0.80, "train_time_s": 30.0, "budget_s": 60},
+        ]
+        res_tie = compute_gc2_leaderboards_and_verdict(ties, bootstrap_reps=100)
+        pq_tie = {r["entrant_id"]: r for r in res_tie["leaderboards"]["predictive_quality"]}
+        self.assertEqual(pq_tie["alpha"]["mean_rank"], 1.5)
+        self.assertEqual(pq_tie["beta"]["mean_rank"], 1.5)
+        self.assertEqual(pq_tie["alpha"]["rank"], 1)
+        self.assertEqual(pq_tie["beta"]["rank"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

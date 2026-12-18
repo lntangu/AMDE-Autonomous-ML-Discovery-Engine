@@ -49,6 +49,7 @@
   <div id="officiality-banner" class="officiality-banner" role="region" aria-label="Officiality Disclosure">
     <div class="container banner-inner">
       <span class="badge-demo" id="officiality-badge">DEMO — NON-OFFICIAL</span>
+      <span class="badge-demo" id="provisional-status-badge">PROVISIONAL — NOT FINAL</span>
       <span id="officiality-text">Viewing development qualification slice. Demo records never enter official Global Championship II standings.</span>
     </div>
   </div>
@@ -77,18 +78,20 @@
           <div id="overview-verdict-box" class="verdict-box">Loading verdict...</div>
         </article>
         <article class="card">
-          <h3>Provisional Overall Complete AutoML Top Standings</h3>
+          <h3 id="ov-standings-title">Provisional Predictive Quality Standings (Common Cohort — NOT FINAL)</h3>
+          <p class="muted" id="ov-cohort-summary">Loading common-cohort status...</p>
           <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ov-standings-cap">
             <table>
-              <caption id="ov-standings-cap">Provisional Top Entrants (Subject to Officiality Banner)</caption>
+              <caption id="ov-standings-cap">Common-Cohort Provisional Standings (Queued &amp; Partial Runs Excluded from Rank)</caption>
               <thead>
                 <tr>
-                  <th scope="col">Rank</th>
+                  <th scope="col">Rank (Common)</th>
                   <th scope="col">Entrant</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Mean Skill</th>
-                  <th scope="col">Composite</th>
-                  <th scope="col">Mean Rank</th>
+                  <th scope="col">Common Skill</th>
+                  <th scope="col">Common Cohort</th>
+                  <th scope="col">Partial / Pending</th>
+                  <th scope="col">Common Mean Rank</th>
                   <th scope="col">Completion</th>
                 </tr>
               </thead>
@@ -151,8 +154,8 @@
         <div class="filter-bar">
           <label for="board-select">Leaderboard</label>
           <select id="board-select">
-            <option value="overall_complete_automl">Overall Complete AutoML</option>
-            <option value="predictive_quality">Predictive Quality</option>
+            <option value="predictive_quality">Predictive Quality (Provisional — Common Cohort)</option>
+            <option value="overall_complete_automl" id="opt-overall-board">Overall Composite — Provisional / Incomplete</option>
             <option value="classification">Classification</option>
             <option value="regression">Regression</option>
             <option value="generalization">Generalization (Beyond-IID)</option>
@@ -160,11 +163,12 @@
             <option value="reliability">Reliability</option>
             <option value="robustness">Robustness (Stage C)</option>
           </select>
-          <a id="export-csv-link" class="btn btn-sm" href="/api/v2/export/overall_complete_automl.csv" download="gc2_overall_complete_automl.csv">Export CSV</a>
+          <a id="export-csv-link" class="btn btn-sm" href="/api/v2/export/predictive_quality.csv" download="gc2_predictive_quality.csv">Export CSV</a>
           <button type="button" id="export-json-btn" class="btn btn-sm">Inspect JSON</button>
         </div>
       </div>
 
+      <div id="leaderboard-cohort-banner" class="verdict-box mb-sm" role="status" aria-live="polite">PROVISIONAL — NOT FINAL · Loading common-cohort metadata...</div>
       <div id="leaderboard-summary" class="muted mb-sm" role="status" aria-live="polite"></div>
       <div id="leaderboard-status" class="visually-hidden" role="status" aria-live="polite"></div>
       <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="leaderboard-caption">
@@ -174,11 +178,12 @@
             <tr>
               <th scope="col" data-type="number" aria-sort="ascending"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Rank</button></th>
               <th scope="col" data-type="text"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Entrant</button></th>
-              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Mean Rank</button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Mean Rank (Common)</button></th>
               <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Score / Composite</button></th>
-              <th scope="col">95% Bootstrap CI</th>
+              <th scope="col">95% Common CI</th>
               <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">BT Rating</button></th>
-              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Completion</button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Completion (Fail / Pending)</button></th>
+              <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Coverage &amp; Partial Runs</button></th>
               <th scope="col" data-type="number"><button type="button" commandfor="leaderboard-table" command="--sort" aria-description="Sortable">Mean Time (s)</button></th>
               <th scope="col">Verification Label</th>
             </tr>

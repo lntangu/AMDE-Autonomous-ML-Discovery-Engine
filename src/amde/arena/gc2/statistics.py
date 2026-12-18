@@ -600,7 +600,12 @@ def _rank_board(
     include_viz_percentile: bool = True,
     score_failures_with_extractor: bool = False,
 ) -> dict[str, Any]:
-    """Rank entrants using cohort-independent valid scores and two-part failure accounting."""
+    """Rank entrants using cohort-independent valid scores and two-part failure accounting.
+
+    Queued / not-yet-dispatched datasets (where an entrant has neither a valid execution,
+    an entrant failure, nor an infra invalidation) are excluded from ordinal failure ranks
+    and pairwise losses.
+    """
     all_entrants = sorted(set(eligible_entrants or []) | {str(r["entrant_id"]) for r in records})
     if not all_entrants:
         return {"standings": [], "bradley_terry": {}, "n_datasets": 0, "ds_means_per_ent": {}}
@@ -619,6 +624,7 @@ def _rank_board(
     failure_breakdown: dict[str, Counter[str]] = defaultdict(Counter)
     wall_times: dict[str, list[float]] = defaultdict(list)
     peak_rss: dict[str, list[float]] = defaultdict(list)
+    pending_ds_counts: dict[str, int] = defaultdict(int)
 
     for r in records:
         ent = str(r["entrant_id"])
@@ -673,11 +679,12 @@ def _rank_board(
                 m = sum(vals) / len(vals)
                 ds_valid_means[ent][ds] = m
                 valid_entries.append((ent, m))
-            elif ent in infra_only_by_ds_ent[ds] and ent not in fail_by_ds_ent[ds]:
-                # Infrastructure-invalidated cell is exempt from fault penalty
-                continue
-            else:
+            elif ent in fail_by_ds_ent[ds]:
                 failed_ents.append(ent)
+            else:
+                # Pending / unscheduled / infra-exempt cell: exclude from dataset ranks and pairwise losses
+                pending_ds_counts[ent] += 1
+                continue
 
         ordered = sorted(valid_entries, key=lambda kv: kv[1], reverse=higher_is_better)
         i = 0
@@ -756,8 +763,8 @@ def _rank_board(
         rel_adj_skill = round(mean_sc * comp_rate, 6) if mean_sc is not None else 0.0
 
         r_list = ranks_per_ent.get(ent)
-        m_rank = round(mean(r_list), 4) if r_list else float(len(all_entrants))
-        med_rank = round(median(r_list), 4) if r_list else float(len(all_entrants))
+        m_rank: float | None = round(mean(r_list), 4) if r_list else None
+        med_rank: float | None = round(median(r_list), 4) if r_list else None
 
         wt = sorted(wall_times[ent])
         p95_wt = float(np.percentile(wt, 95)) if wt else 0.0
@@ -775,9 +782,11 @@ def _rank_board(
                 "bradley_terry_rating": bt_ratings.get(ent, 1500.0),
                 "completion_rate": round(comp_rate, 4),
                 "valid_runs": v_cnt,
+                "valid_completed_runs": v_cnt,
                 "failures": ef_cnt,
                 "infra_invalid_runs": infra_invalid_counts[ent],
                 "total_runs": total_counts[ent],
+                "pending_datasets": pending_ds_counts[ent] + max(0, n_expected_ds - len(observed_ds_set)),
                 "valid_datasets": len(v_map),
                 "expected_datasets": n_expected_ds,
                 "dataset_coverage": round(len(v_map) / max(1, n_expected_ds), 4) if n_expected_ds > 0 else 0.0,
@@ -793,7 +802,8 @@ def _rank_board(
     standings.sort(
         key=lambda row: (
             row["valid_runs"] == 0,
-            row["mean_rank"],
+            row["failures"] > 0 and row["valid_runs"] == 0,
+            row["mean_rank"] if row["mean_rank"] is not None else float(len(all_entrants)),
             -(row["mean_score"] if row["mean_score"] is not None else -999.0),
             -row["bradley_terry_rating"],
             -row["completion_rate"],
@@ -811,11 +821,202 @@ def _rank_board(
     }
 
 
+def _build_boards_and_overall(
+    primary_recs: Sequence[Mapping[str, Any]],
+    rob_recs: Sequence[Mapping[str, Any]],
+    *,
+    entrants_present: Sequence[str],
+    eff_expected_primary_ds: Sequence[str] | None,
+    has_invalid_stage: bool,
+    has_stage_b: bool,
+    exploratory_only: bool,
+    alpha: float,
+    bootstrap_reps: int,
+    seed: int,
+) -> dict[str, Any]:
+    """Build all 8 GC2 boards and 5-component overall composite without renormalization."""
+
+    def _compute_eff_score(r: Mapping[str, Any]) -> float | None:
+        sk = _record_fixed_skill(r)
+        if sk is None:
+            return None
+        t = max(0.01, float(r.get("train_time_s", 1.0)))
+        b = max(1.0, float(r.get("budget_s", 60.0)))
+        speed_bonus = max(0.0, 1.0 - t / b)
+        return round(0.7 * max(0.0, sk) + 0.3 * speed_bonus, 6)
+
+    def _reliability_extractor(r: Mapping[str, Any]) -> float | None:
+        outcome, _ = classify_record_outcome(r)
+        if outcome == RecordOutcomeKind.VALID:
+            return 1.0
+        if outcome == RecordOutcomeKind.ENTRANT_FAILURE:
+            return 0.0
+        return None
+
+    pq_board = _rank_board(
+        primary_recs,
+        eligible_entrants=entrants_present,
+        expected_datasets=eff_expected_primary_ds,
+        score_extractor=_record_fixed_skill,
+        alpha=alpha,
+        bootstrap_reps=bootstrap_reps,
+        seed=seed,
+    )
+    cls_recs = [r for r in primary_recs if r.get("task_type") in ("binary", "multiclass")]
+    reg_recs = [r for r in primary_recs if r.get("task_type") == "regression"]
+    gen_recs = [r for r in primary_recs if r.get("split_kind") in ("temporal", "grouped", "shift") or r.get("track_scope") == "beyond_iid"]
+
+    cls_board = (
+        _rank_board(cls_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
+        if cls_recs
+        else {"standings": [], "n_datasets": 0}
+    )
+    reg_board = (
+        _rank_board(reg_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
+        if reg_recs
+        else {"standings": [], "n_datasets": 0}
+    )
+    gen_board = (
+        _rank_board(gen_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
+        if gen_recs
+        else {"standings": [], "n_datasets": 0}
+    )
+    ce_board = (
+        _rank_board(
+            primary_recs,
+            eligible_entrants=entrants_present,
+            score_extractor=_compute_eff_score,
+            alpha=alpha,
+            bootstrap_reps=bootstrap_reps,
+            seed=seed,
+            include_viz_percentile=False,
+        )
+        if primary_recs
+        else {"standings": [], "n_datasets": 0}
+    )
+    rel_recs = (
+        list(primary_recs) + (list(rob_recs) if rob_recs else [])
+        if (has_stage_b and not has_invalid_stage)
+        else list(primary_recs)
+    )
+    rel_board = _rank_board(
+        rel_recs,
+        eligible_entrants=entrants_present,
+        score_extractor=_reliability_extractor,
+        alpha=alpha,
+        bootstrap_reps=bootstrap_reps,
+        seed=seed,
+        include_viz_percentile=False,
+        score_failures_with_extractor=True,
+    )
+    rob_board = (
+        _rank_board(rob_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
+        if rob_recs
+        else {"standings": [], "n_datasets": 0}
+    )
+
+    def _lookup_valid(board: Mapping[str, Any], *, use_completion: bool = False) -> dict[str, float | None]:
+        out: dict[str, float | None] = {}
+        for row in board.get("standings", []):
+            eid = row["entrant_id"]
+            if use_completion:
+                out[eid] = (
+                    float(row["completion_rate"])
+                    if (int(row.get("valid_runs", 0)) + int(row.get("failures", 0))) > 0
+                    else None
+                )
+            else:
+                out[eid] = float(row["mean_score"]) if row.get("mean_score") is not None else None
+        return out
+
+    pq_map = _lookup_valid(pq_board)
+    gen_map = _lookup_valid(gen_board)
+    rel_map = _lookup_valid(rel_board, use_completion=True)
+    rob_map = _lookup_valid(rob_board)
+    ce_map = _lookup_valid(ce_board)
+
+    weighted_components = [
+        ("predictive_quality", 0.45, pq_map),
+        ("generalization", 0.20, gen_map),
+        ("reliability", 0.15, rel_map),
+        ("robustness", 0.10, rob_map),
+        ("compute_efficiency", 0.10, ce_map),
+    ]
+
+    overall_rows: list[dict[str, Any]] = []
+    pq_by_ent = {row["entrant_id"]: row for row in pq_board["standings"]}
+    for ent in entrants_present:
+        comp_values = {name: mp.get(ent) for name, _, mp in weighted_components}
+        missing_components = [name for name, val in comp_values.items() if val is None]
+        avail_w = sum(w for name, w, _ in weighted_components if comp_values[name] is not None)
+        weighted_sum = sum(w * float(comp_values[name]) for name, w, _ in weighted_components if comp_values[name] is not None)
+        is_complete = len(missing_components) == 0
+
+        base_row = dict(
+            pq_by_ent.get(
+                ent,
+                {
+                    "entrant_id": ent,
+                    "status": "NO_RECORDS",
+                    "mean_rank": None,
+                    "completion_rate": 0.0,
+                    "total_runs": 0,
+                    "valid_runs": 0,
+                    "valid_completed_runs": 0,
+                    "failures": 0,
+                    "pending_datasets": 0,
+                    "valid_datasets": 0,
+                    "expected_datasets": 0,
+                    "dataset_coverage": 0.0,
+                    "mean_train_time_s": 0.0,
+                },
+            )
+        )
+        base_row["composite_complete"] = is_complete
+        base_row["composite_status"] = (
+            ("PROVISIONAL_EXPLORATORY" if exploratory_only else "COMPLETE")
+            if is_complete
+            else "INCOMPLETE_COMPONENTS"
+        )
+        base_row["composite_score"] = round(weighted_sum, 6) if is_complete else None
+        base_row["provisional_weighted_contribution"] = round(weighted_sum, 6)
+        base_row["available_weight_coverage"] = round(avail_w, 4)
+        base_row["missing_components"] = missing_components
+        base_row["components"] = comp_values
+        overall_rows.append(base_row)
+
+    overall_rows.sort(
+        key=lambda r: (
+            not bool(r["composite_complete"]),
+            -(r["composite_score"] if r["composite_score"] is not None else r["provisional_weighted_contribution"]),
+            r["mean_rank"] if r["mean_rank"] is not None else float(len(entrants_present)),
+            -float(r.get("completion_rate", 0.0)),
+            r["entrant_id"],
+        )
+    )
+    for pos, row in enumerate(overall_rows, start=1):
+        row["rank"] = pos
+
+    leaderboards = {
+        "predictive_quality": pq_board["standings"],
+        "classification": cls_board["standings"],
+        "regression": reg_board["standings"],
+        "generalization": gen_board["standings"],
+        "compute_efficiency": ce_board["standings"],
+        "reliability": rel_board["standings"],
+        "robustness": rob_board["standings"],
+        "overall_complete_automl": overall_rows,
+    }
+    return {"leaderboards": leaderboards, "pq_board": pq_board, "overall_rows": overall_rows}
+
+
 def compute_gc2_leaderboards_and_verdict(
     records: Sequence[Mapping[str, Any]],
     *,
     eligible_entrants: Sequence[str] | None = None,
     expected_stage_b_datasets: Sequence[str] | None = None,
+    scheduled_runs_by_entrant: Mapping[str, int] | None = None,
+    pending_runs_by_entrant: Mapping[str, int] | None = None,
     alpha: float = 0.05,
     rope_delta: float = 0.01,
     min_rank_gap: float = 0.25,
@@ -823,7 +1024,7 @@ def compute_gc2_leaderboards_and_verdict(
     bootstrap_reps: int = 2000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Produce all 8 GC2 leaderboards with fixed-baseline scoring, zero composite renormalization, and Holm inference."""
+    """Produce all 8 GC2 leaderboards with common-cohort provisional comparability, fixed skills, and Holm inference."""
     if any(
         r.get("leakage_audit_passed") is False
         or r.get("invalidated") is True
@@ -886,157 +1087,22 @@ def compute_gc2_leaderboards_and_verdict(
         non_confirmatory_only = True
         eff_expected_primary_ds = None
 
-    def _compute_eff_score(r: Mapping[str, Any]) -> float | None:
-        sk = _record_fixed_skill(r)
-        if sk is None:
-            return None
-        t = max(0.01, float(r.get("train_time_s", 1.0)))
-        b = max(1.0, float(r.get("budget_s", 60.0)))
-        speed_bonus = max(0.0, 1.0 - t / b)
-        # Map skill [-1, 1] -> [0, 1] positively on skill above naive baseline
-        return round(0.7 * max(0.0, sk) + 0.3 * speed_bonus, 6)
-
-    def _reliability_extractor(r: Mapping[str, Any]) -> float | None:
-        outcome, _ = classify_record_outcome(r)
-        if outcome == RecordOutcomeKind.VALID:
-            return 1.0
-        if outcome == RecordOutcomeKind.ENTRANT_FAILURE:
-            return 0.0
-        return None
-
-    pq_board = _rank_board(
-        primary_recs,
-        eligible_entrants=entrants_present,
-        expected_datasets=eff_expected_primary_ds,
-        score_extractor=_record_fixed_skill,
-        alpha=alpha,
-        bootstrap_reps=bootstrap_reps,
-        seed=seed,
-    )
-    cls_recs = [r for r in primary_recs if r.get("task_type") in ("binary", "multiclass")]
-    reg_recs = [r for r in primary_recs if r.get("task_type") == "regression"]
-    gen_recs = [r for r in primary_recs if r.get("split_kind") in ("temporal", "grouped", "shift") or r.get("track_scope") == "beyond_iid"]
     rob_recs = [r for r in records if r.get("stage") == "stage_c_robustness"]
-
-    cls_board = (
-        _rank_board(cls_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
-        if cls_recs
-        else {"standings": [], "n_datasets": 0}
-    )
-    reg_board = (
-        _rank_board(reg_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
-        if reg_recs
-        else {"standings": [], "n_datasets": 0}
-    )
-    gen_board = (
-        _rank_board(gen_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
-        if gen_recs
-        else {"standings": [], "n_datasets": 0}
-    )
-    ce_board = _rank_board(
+    full_bundle = _build_boards_and_overall(
         primary_recs,
-        eligible_entrants=entrants_present,
-        score_extractor=_compute_eff_score,
+        rob_recs,
+        entrants_present=entrants_present,
+        eff_expected_primary_ds=eff_expected_primary_ds,
+        has_invalid_stage=has_invalid_stage,
+        has_stage_b=bool(stage_b_recs),
+        exploratory_only=exploratory_only,
         alpha=alpha,
         bootstrap_reps=bootstrap_reps,
         seed=seed,
-        include_viz_percentile=False,
     )
-    rel_recs = (
-        primary_recs + ([r for r in records if r.get("stage") == CampaignStage.ROBUSTNESS.value] if rob_recs else [])
-        if (stage_b_recs and not has_invalid_stage)
-        else primary_recs
-    )
-    rel_board = _rank_board(
-        rel_recs,
-        eligible_entrants=entrants_present,
-        score_extractor=_reliability_extractor,
-        alpha=alpha,
-        bootstrap_reps=bootstrap_reps,
-        seed=seed,
-        include_viz_percentile=False,
-        score_failures_with_extractor=True,
-    )
-    rob_board = (
-        _rank_board(rob_recs, eligible_entrants=entrants_present, score_extractor=_record_fixed_skill, alpha=alpha, bootstrap_reps=bootstrap_reps, seed=seed)
-        if rob_recs
-        else {"standings": [], "n_datasets": 0}
-    )
-
-    # 8. Fixed Overall Composite (0.45 / 0.20 / 0.15 / 0.10 / 0.10) — ZERO silent renormalization!
-    def _lookup_valid(board: Mapping[str, Any], *, use_completion: bool = False) -> dict[str, float | None]:
-        out: dict[str, float | None] = {}
-        for row in board.get("standings", []):
-            eid = row["entrant_id"]
-            if use_completion:
-                out[eid] = (
-                    float(row["completion_rate"])
-                    if (int(row.get("valid_runs", 0)) + int(row.get("failures", 0))) > 0
-                    else None
-                )
-            else:
-                out[eid] = float(row["mean_score"]) if row.get("mean_score") is not None else None
-        return out
-
-    pq_map = _lookup_valid(pq_board)
-    gen_map = _lookup_valid(gen_board)
-    rel_map = _lookup_valid(rel_board, use_completion=True)
-    rob_map = _lookup_valid(rob_board)
-    ce_map = _lookup_valid(ce_board)
-
-    weighted_components = [
-        ("predictive_quality", 0.45, pq_map),
-        ("generalization", 0.20, gen_map),
-        ("reliability", 0.15, rel_map),
-        ("robustness", 0.10, rob_map),
-        ("compute_efficiency", 0.10, ce_map),
-    ]
-
-    overall_rows: list[dict[str, Any]] = []
-    pq_by_ent = {row["entrant_id"]: row for row in pq_board["standings"]}
-    for ent in entrants_present:
-        comp_values = {name: mp.get(ent) for name, _, mp in weighted_components}
-        missing_components = [name for name, val in comp_values.items() if val is None]
-        avail_w = sum(w for name, w, _ in weighted_components if comp_values[name] is not None)
-        weighted_sum = sum(w * float(comp_values[name]) for name, w, _ in weighted_components if comp_values[name] is not None)
-        is_complete = len(missing_components) == 0
-
-        base_row = dict(pq_by_ent.get(ent, {"entrant_id": ent, "mean_rank": len(entrants_present), "completion_rate": 0.0, "total_runs": 0, "valid_runs": 0}))
-        base_row["composite_complete"] = is_complete
-        base_row["composite_status"] = (
-            ("PROVISIONAL_EXPLORATORY" if exploratory_only else "COMPLETE")
-            if is_complete
-            else "INCOMPLETE_COMPONENTS"
-        )
-        base_row["composite_score"] = round(weighted_sum, 6) if is_complete else None
-        base_row["provisional_weighted_contribution"] = round(weighted_sum, 6)
-        base_row["available_weight_coverage"] = round(avail_w, 4)
-        base_row["missing_components"] = missing_components
-        base_row["components"] = comp_values
-        overall_rows.append(base_row)
-
-    overall_rows.sort(
-        key=lambda r: (
-            not bool(r["composite_complete"]),
-            -(r["composite_score"] if r["composite_score"] is not None else r["provisional_weighted_contribution"]),
-            r["mean_rank"],
-            -float(r.get("completion_rate", 0.0)),
-            r["entrant_id"],
-        )
-    )
-    for pos, row in enumerate(overall_rows, start=1):
-        row["rank"] = pos
-
-    leaderboards = {
-        "predictive_quality": pq_board["standings"],
-        "classification": cls_board["standings"],
-        "regression": reg_board["standings"],
-        "generalization": gen_board["standings"],
-        "compute_efficiency": ce_board["standings"],
-        "reliability": rel_board["standings"],
-        "robustness": rob_board["standings"],
-        "overall_complete_automl": overall_rows,
-    }
+    pq_board = full_bundle["pq_board"]
+    leaderboards = full_bundle["leaderboards"]
+    overall_rows = full_bundle["overall_rows"]
 
     composite_leader = overall_rows[0]["entrant_id"] if overall_rows else None
     pq_standings = pq_board["standings"]
@@ -1098,7 +1164,7 @@ def compute_gc2_leaderboards_and_verdict(
         )
         else min(all_ent_ds_seed_counts, default=0)
     )
-    if (
+    is_incomplete_verdict = bool(
         has_invalid_stage
         or exploratory_only
         or non_confirmatory_only
@@ -1107,7 +1173,189 @@ def compute_gc2_leaderboards_and_verdict(
         or min_multi_seed_ds < 2
         or min_multi_seed_rate < min_completion_rate
         or min_seeds_observed < 2
-    ):
+    )
+
+    # Full-cohort (potentially uneven/partial) per-entrant metrics retained for transparency
+    full_pq_by_ent = {r["entrant_id"]: r for r in pq_board["standings"]}
+    exec_cells_by_ent: dict[str, set[tuple[str, Any]]] = {e: set() for e in entrants_present}
+    all_valid_runs_by_ent: dict[str, int] = defaultdict(int)
+    all_fail_runs_by_ent: dict[str, int] = defaultdict(int)
+    all_observed_cells: set[tuple[str, Any]] = set()
+    for r in primary_recs:
+        ent = str(r["entrant_id"])
+        outcome, _ = classify_record_outcome(r)
+        cell = (str(r["dataset_id"]), r.get("seed"))
+        if outcome == RecordOutcomeKind.VALID:
+            exec_cells_by_ent[ent].add(cell)
+            all_observed_cells.add(cell)
+        elif outcome == RecordOutcomeKind.ENTRANT_FAILURE:
+            exec_cells_by_ent[ent].add(cell)
+            all_observed_cells.add(cell)
+    for r in records:
+        ent = str(r["entrant_id"])
+        outcome, _ = classify_record_outcome(r)
+        if outcome == RecordOutcomeKind.VALID:
+            all_valid_runs_by_ent[ent] += 1
+        elif outcome == RecordOutcomeKind.ENTRANT_FAILURE:
+            all_fail_runs_by_ent[ent] += 1
+
+    cohort_participants = [e for e in entrants_present if len(exec_cells_by_ent[e]) > 0]
+    cohort_participant_set = set(cohort_participants)
+    if cohort_participants:
+        common_cells = sorted(
+            set.intersection(*(exec_cells_by_ent[e] for e in cohort_participants)),
+            key=lambda x: (x[0], str(x[1])),
+        )
+    else:
+        common_cells = []
+    common_cell_set = set(common_cells)
+    common_datasets = sorted({ds for ds, _ in common_cells})
+    common_seeds = sorted({s for _, s in common_cells if s is not None})
+    common_dataset_count = len(common_datasets)
+    common_seed_count = len(common_seeds) if common_seeds else (1 if common_cells else 0)
+    common_cell_count = len(common_cells)
+    excluded_partial_runs = sum(1 for r in primary_recs if (str(r["dataset_id"]), r.get("seed")) not in common_cell_set)
+
+    if is_incomplete_verdict:
+        common_primary_recs = [r for r in primary_recs if (str(r["dataset_id"]), r.get("seed")) in common_cell_set]
+        rob_exec_cells: dict[str, set[tuple[str, Any]]] = {e: set() for e in entrants_present}
+        for r in rob_recs:
+            ent = str(r["entrant_id"])
+            if classify_record_outcome(r)[0] in (RecordOutcomeKind.VALID, RecordOutcomeKind.ENTRANT_FAILURE):
+                rob_exec_cells[ent].add((str(r["dataset_id"]), r.get("seed")))
+        if cohort_participants and all(rob_exec_cells[e] for e in cohort_participants):
+            common_rob_cells = set.intersection(*(rob_exec_cells[e] for e in cohort_participants))
+        else:
+            common_rob_cells = set()
+        common_rob_recs = [r for r in rob_recs if (str(r["dataset_id"]), r.get("seed")) in common_rob_cells]
+
+        active_bundle = _build_boards_and_overall(
+            common_primary_recs,
+            common_rob_recs,
+            entrants_present=entrants_present,
+            eff_expected_primary_ds=tuple(common_datasets) if common_datasets else None,
+            has_invalid_stage=has_invalid_stage,
+            has_stage_b=bool(stage_b_recs),
+            exploratory_only=exploratory_only,
+            alpha=alpha,
+            bootstrap_reps=bootstrap_reps,
+            seed=seed,
+        )
+        leaderboards = active_bundle["leaderboards"]
+        pq_board = active_bundle["pq_board"]
+        overall_rows = active_bundle["overall_rows"]
+
+        if common_cell_count == 0:
+            # Disjoint/staggered runs with zero shared (dataset, seed) cohort: forbid subset-mean comparison
+            for row in leaderboards["predictive_quality"]:
+                e = row["entrant_id"]
+                row["status"] = "NO_COMMON_COHORT" if e in cohort_participant_set else "NO_RECORDS"
+                row["mean_score"] = None
+                row["ci_low"] = None
+                row["ci_high"] = None
+                row["mean_rank"] = None
+                row["median_rank"] = None
+            leaderboards["predictive_quality"].sort(
+                key=lambda r: (
+                    all_valid_runs_by_ent[r["entrant_id"]] == 0,
+                    all_fail_runs_by_ent[r["entrant_id"]] > 0 and all_valid_runs_by_ent[r["entrant_id"]] == 0,
+                    -all_valid_runs_by_ent[r["entrant_id"]],
+                    r["entrant_id"],
+                )
+            )
+            for pos, row in enumerate(leaderboards["predictive_quality"], 1):
+                row["rank"] = pos
+            for row in overall_rows:
+                e = row["entrant_id"]
+                row["status"] = "NO_COMMON_COHORT" if e in cohort_participant_set else "NO_RECORDS"
+                row["provisional_weighted_contribution"] = None
+                row["mean_score"] = None
+                row["mean_rank"] = None
+            overall_rows.sort(
+                key=lambda r: (
+                    all_valid_runs_by_ent[r["entrant_id"]] == 0,
+                    all_fail_runs_by_ent[r["entrant_id"]] > 0 and all_valid_runs_by_ent[r["entrant_id"]] == 0,
+                    -all_valid_runs_by_ent[r["entrant_id"]],
+                    r["entrant_id"],
+                )
+            )
+            for pos, row in enumerate(overall_rows, 1):
+                row["rank"] = pos
+        else:
+            # Common cohort exists: executed cohort entrants rank above unexecuted/queued entrants
+            overall_rows.sort(
+                key=lambda r: (
+                    r["entrant_id"] not in cohort_participant_set,
+                    int(r.get("valid_runs", 0)) == 0,
+                    not bool(r["composite_complete"]),
+                    -(r["composite_score"] if r["composite_score"] is not None else float(r["provisional_weighted_contribution"] or 0.0)),
+                    r["mean_rank"] if r["mean_rank"] is not None else float(len(entrants_present)),
+                    -float(r.get("completion_rate", 0.0)),
+                    r["entrant_id"],
+                )
+            )
+            for pos, row in enumerate(overall_rows, 1):
+                row["rank"] = pos
+
+    ranking_basis = (
+        "FINAL_CONFIRMATORY"
+        if not is_incomplete_verdict
+        else ("COMMON_EXECUTED_COHORT" if common_cell_count > 0 else "INSUFFICIENT_COMMON_COHORT")
+    )
+    statistical_status = (
+        "SUFFICIENT_CONFIRMATORY"
+        if not is_incomplete_verdict
+        else ("NO_COMMON_COHORT" if common_cell_count == 0 else ("EXPLORATORY_INSUFFICIENT_COHORT" if (common_dataset_count < 5 or exploratory_only) else "PROVISIONAL_STAGE_B_COHORT"))
+    )
+    common_cohort_meta = {
+        "cohort_mode": ranking_basis,
+        "ranking_implementation_version": "2.1.0-common-cohort",
+        "common_dataset_count": common_dataset_count,
+        "common_seed_count": common_seed_count,
+        "common_cell_count": common_cell_count,
+        "common_datasets": common_datasets,
+        "common_seeds": common_seeds,
+        "common_cells": [[ds, s] for ds, s in common_cells],
+        "participant_count": len(cohort_participants),
+        "participant_entrants": cohort_participants,
+        "excluded_partial_runs": excluded_partial_runs if is_incomplete_verdict else 0,
+        "sufficient_for_conclusions": bool(not is_incomplete_verdict and common_dataset_count >= 5),
+        "statistical_status": statistical_status,
+    }
+
+    # Enrich all 8 boards with explicit common-cohort, total-completed, pending, and partial-coverage metadata
+    for board_rows in leaderboards.values():
+        for row in board_rows:
+            ent = str(row["entrant_id"])
+            full_pq = full_pq_by_ent.get(ent, {})
+            valid_total = int(all_valid_runs_by_ent[ent])
+            fail_total = int(all_fail_runs_by_ent[ent])
+            sched_ent = int(scheduled_runs_by_entrant[ent]) if (scheduled_runs_by_entrant and ent in scheduled_runs_by_entrant) else 0
+            if pending_runs_by_entrant and ent in pending_runs_by_entrant:
+                pending_ent = int(pending_runs_by_entrant[ent])
+            elif sched_ent > 0:
+                pending_ent = max(0, sched_ent - valid_total - fail_total)
+            else:
+                pending_ent = max(0, len(all_observed_cells) - len(exec_cells_by_ent[ent]))
+            denom = sched_ent if sched_ent > 0 else max(1, len(all_observed_cells))
+            cov_pct = round(100.0 * valid_total / denom, 2) if (all_observed_cells or sched_ent > 0) else 0.0
+            in_cohort = ent in cohort_participant_set and common_cell_count > 0
+            row["common_dataset_count"] = common_dataset_count if in_cohort else 0
+            row["common_seed_count"] = common_seed_count if in_cohort else 0
+            row["common_cell_count"] = common_cell_count if in_cohort else 0
+            row["common_valid_runs"] = int(row.get("valid_runs", 0))
+            row["valid_completed_runs"] = valid_total
+            row["failures"] = fail_total if is_incomplete_verdict else int(row.get("failures", 0))
+            row["pending_executions"] = pending_ent
+            row["coverage_pct"] = cov_pct
+            row["in_common_cohort"] = in_cohort
+            row["ranking_basis"] = ranking_basis
+            row["partial_coverage_valid_runs"] = int(full_pq.get("valid_runs", valid_total))
+            row["partial_coverage_datasets"] = int(full_pq.get("valid_datasets", 0))
+            row["partial_coverage_mean_score"] = full_pq.get("mean_score")
+
+    if is_incomplete_verdict:
+        standings = pq_board["standings"]
         reason_msg = (
             f"Untagged, malformed, or unknown stage provenance detected on {len(invalid_stage_recs)} record(s); fail-closed to INCOMPLETE."
             if has_invalid_stage
@@ -1124,11 +1372,14 @@ def compute_gc2_leaderboards_and_verdict(
         return {
             "verdict": GC2Verdict.INCOMPLETE.value,
             "reason": reason_msg,
-            "exploratory_only": exploratory_only,
+            "exploratory_only": True,
+            "provisional_ranking_mode": True,
+            "ranking_implementation_version": "2.1.0-common-cohort",
+            "common_cohort": common_cohort_meta,
             "has_invalid_stage_records": has_invalid_stage,
             "invalid_stage_record_count": len(invalid_stage_recs),
-            "leader": None if has_invalid_stage else (standings[0]["entrant_id"] if standings else None),
-            "runner_up": None if has_invalid_stage else (standings[1]["entrant_id"] if len(standings) > 1 else None),
+            "leader": None if (has_invalid_stage or common_cell_count == 0) else (standings[0]["entrant_id"] if standings else None),
+            "runner_up": None if (has_invalid_stage or common_cell_count == 0) else (standings[1]["entrant_id"] if len(standings) > 1 else None),
             "normalization_method": "fixed_reference_baseline_skill",
             "leaderboards": leaderboards,
             "pairwise_vs_leader": {},
@@ -1290,6 +1541,9 @@ def compute_gc2_leaderboards_and_verdict(
         "verdict": verdict,
         "reason": reason,
         "exploratory_only": False,
+        "provisional_ranking_mode": False,
+        "ranking_implementation_version": "2.1.0-common-cohort",
+        "common_cohort": common_cohort_meta,
         "has_invalid_stage_records": has_invalid_stage,
         "invalid_stage_record_count": len(invalid_stage_recs),
         "normalization_method": "fixed_reference_baseline_skill",

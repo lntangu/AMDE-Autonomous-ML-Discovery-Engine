@@ -207,35 +207,84 @@
     document.getElementById("last-update-label").textContent = `Campaign: ${ov.campaign_id || "none"} · Last update: ${ov.last_update_utc || "—"}`;
 
     const lb = state.leaderboards || {};
+    const overallRows = (lb.leaderboards && lb.leaderboards.overall_complete_automl) || [];
+    const pqRows = (lb.leaderboards && lb.leaderboards.predictive_quality) || [];
+    const isProvisional = (lb.verdict || "INCOMPLETE") === "INCOMPLETE"
+      || Boolean(lb.provisional)
+      || Boolean(lb.provisional_ranking_mode)
+      || overallRows.some((r) => r && r.composite_complete === false);
+    const provBadge = document.getElementById("provisional-status-badge");
+    if (provBadge) {
+      provBadge.hidden = !isProvisional;
+      provBadge.textContent = "PROVISIONAL — NOT FINAL";
+    }
+    const overallOpt = document.getElementById("opt-overall-board");
+    if (overallOpt) {
+      overallOpt.textContent = isProvisional
+        ? "Overall Composite — Provisional / Incomplete"
+        : "Overall Complete AutoML";
+    }
+    const pqOpt = document.querySelector("#board-select option[value='predictive_quality']");
+    if (pqOpt) {
+      pqOpt.textContent = isProvisional
+        ? "Predictive Quality (Provisional — Common Cohort)"
+        : "Predictive Quality";
+    }
     const verdictBox = document.getElementById("overview-verdict-box");
     const analysisStatus = lb.analysis_status ? ` [${lb.analysis_status}]` : "";
-    verdictBox.textContent = `${lb.verdict || "INCOMPLETE"}${analysisStatus} — ${lb.reason || "Awaiting runs"}`;
+    const provPrefix = isProvisional ? "PROVISIONAL — NOT FINAL · " : "";
+    verdictBox.textContent = `${provPrefix}${lb.verdict || "INCOMPLETE"}${analysisStatus} — ${lb.reason || "Awaiting runs"}`;
+
+    const cc = lb.common_cohort || {};
+    const ovTitle = document.getElementById("ov-standings-title");
+    if (ovTitle) {
+      ovTitle.textContent = isProvisional
+        ? "Provisional Predictive Quality Standings (Common Cohort — NOT FINAL)"
+        : "Final Overall Complete AutoML Standings";
+    }
+    const ovCohortSum = document.getElementById("ov-cohort-summary");
+    if (ovCohortSum) {
+      const dsCnt = cc.common_dataset_count ?? 0;
+      const sdCnt = cc.common_seed_count ?? 0;
+      const cStatus = cc.statistical_status || (isProvisional ? "EXPLORATORY_INSUFFICIENT_COHORT" : "SUFFICIENT_CONFIRMATORY");
+      const excl = cc.excluded_partial_runs ?? 0;
+      ovCohortSum.textContent = isProvisional
+        ? `PROVISIONAL — NOT FINAL · Common Cohort: ${dsCnt} dataset(s) × ${sdCnt} seed(s) (${cStatus}) · Partial runs excluded from rank: ${excl}`
+        : `FINAL CONFIRMATORY · All ${dsCnt} datasets verified (${cStatus})`;
+    }
 
     const tbody = document.getElementById("overview-standings-tbody");
     clearNode(tbody);
-    const overall = (lb.leaderboards && lb.leaderboards.overall_complete_automl) || [];
-    overall.forEach((row) => {
+    const displayRows = isProvisional ? (pqRows.length ? pqRows : overallRows) : overallRows;
+    displayRows.forEach((row) => {
       const tr = document.createElement("tr");
       const entRuns = state.runs.filter((r) => r.entrant_id === row.entrant_id);
       const isExec = entRuns.some((r) => ["INITIALIZING", "RUNNING", "EVALUATING", "QUEUED"].includes(r.state));
-      const validRuns = Number(row.valid_runs ?? 0);
+      const validTotal = Number(row.valid_completed_runs ?? row.valid_runs ?? 0);
+      const commonValid = Number(row.common_valid_runs ?? row.valid_runs ?? 0);
+      const failCnt = Number(row.failures ?? 0);
+      const pendCnt = Number(row.pending_executions ?? row.pending_datasets ?? 0);
       const statusBadge = isExec
-        ? `EXECUTING (${validRuns} scored)`
-        : validRuns > 0
-          ? `SCORED (${validRuns})`
-          : (row.failures > 0 ? `FAILED (${row.failures})` : "QUEUED (0 scored)");
+        ? `EXECUTING (${validTotal} total)`
+        : row.status === "NO_COMMON_COHORT"
+          ? `PARTIAL ONLY (${validTotal})`
+          : validTotal > 0
+            ? `SCORED (${validTotal})`
+            : (failCnt > 0 ? `FAILED (${failCnt})` : "QUEUED (0)");
       tr.appendChild(el("td", row.rank));
       tr.appendChild(el("td", row.entrant_id));
       tr.appendChild(el("td", statusBadge));
       tr.appendChild(el("td", typeof row.mean_score === "number" ? row.mean_score.toFixed(4) : "—"));
-      const compText = typeof row.composite_score === "number"
-        ? row.composite_score.toFixed(4)
-        : (typeof row.available_weight_coverage === "number" && row.available_weight_coverage > 0
-          ? `— (${Math.round(row.available_weight_coverage * 100)}% cov)`
-          : "—");
-      tr.appendChild(el("td", compText));
+      const cohortText = `${row.common_dataset_count ?? 0}d × ${row.common_seed_count ?? 0}s (${commonValid} ok)`;
+      tr.appendChild(el("td", cohortText));
+      const partialScore = typeof row.partial_coverage_mean_score === "number"
+        ? row.partial_coverage_mean_score.toFixed(3)
+        : "—";
+      const partialText = `${row.partial_coverage_valid_runs ?? validTotal} ok (${row.partial_coverage_datasets ?? 0}d, ${partialScore}) / ${pendCnt} pend`;
+      tr.appendChild(el("td", partialText));
       tr.appendChild(el("td", typeof row.mean_rank === "number" ? row.mean_rank.toFixed(2) : "—"));
-      tr.appendChild(el("td", `${((row.completion_rate || 0) * 100).toFixed(1)}%`));
+      const covPct = typeof row.coverage_pct === "number" ? `${row.coverage_pct.toFixed(1)}%` : `${((row.completion_rate || 0) * 100).toFixed(1)}%`;
+      tr.appendChild(el("td", covPct));
       tbody.appendChild(tr);
     });
   }
@@ -313,10 +362,31 @@
     clearNode(tbody);
     const verLabel = lb.officiality === "OFFICIAL_SANDBOXED" ? "OFFICIAL_SANDBOXED" : "DEMO — NON-OFFICIAL";
 
+    const isProvisional = (lb.verdict || "INCOMPLETE") === "INCOMPLETE"
+      || Boolean(lb.provisional)
+      || Boolean(lb.provisional_ranking_mode);
+    const cohortBanner = document.getElementById("leaderboard-cohort-banner");
+    if (cohortBanner) {
+      const cc = lb.common_cohort || {};
+      const ver = lb.ranking_implementation_version || cc.ranking_implementation_version || "2.1.0-common-cohort";
+      const dsCnt = cc.common_dataset_count ?? 0;
+      const sdCnt = cc.common_seed_count ?? 0;
+      const cellCnt = cc.common_cell_count ?? 0;
+      const excl = cc.excluded_partial_runs ?? 0;
+      const statStatus = cc.statistical_status || (isProvisional ? "EXPLORATORY_INSUFFICIENT_COHORT" : "SUFFICIENT_CONFIRMATORY");
+      cohortBanner.textContent = isProvisional
+        ? `PROVISIONAL — NOT FINAL (Impl: ${ver}) · Common Cohort: ${dsCnt} dataset(s) × ${sdCnt} seed(s) = ${cellCnt} shared cells (${statStatus}) · Queued/unscheduled runs excluded from failure & pairwise losses · Partial runs excluded from rank: ${excl}`
+        : `FINAL OFFICIAL STANDINGS (Impl: ${ver}) · ${statStatus} · Common Cohort: ${dsCnt} dataset(s) × ${sdCnt} seed(s)`;
+    }
+
     const sumEl = document.getElementById("leaderboard-summary");
     if (sumEl) {
       const compStatus = (rows[0] && rows[0].composite_status) ? ` · Composite: ${rows[0].composite_status}` : "";
-      sumEl.textContent = `Board: ${boardKey} · Verdict: ${lb.verdict || "UNKNOWN"}${compStatus} · Fixed pre-registered skill baselines (cohort percentile viz-only)`;
+      const miss = (rows[0] && Array.isArray(rows[0].missing_components) && rows[0].missing_components.length)
+        ? ` (missing: ${rows[0].missing_components.join(", ")})`
+        : "";
+      const provTag = isProvisional ? "PROVISIONAL — NOT FINAL · " : "";
+      sumEl.textContent = `${provTag}Board: ${boardKey} · Verdict: ${lb.verdict || "UNKNOWN"}${compStatus}${miss} · Common-cohort ranked (cohort percentile viz-only)`;
     }
 
     rows.forEach((r) => {
@@ -325,22 +395,36 @@
       const cRank = el("td", r.rank); cRank.dataset.value = String(r.rank);
       const cEnt = el("td", r.entrant_id); cEnt.dataset.value = r.entrant_id;
       const cMR = el("td", typeof r.mean_rank === "number" ? r.mean_rank.toFixed(3) : "—"); cMR.dataset.value = String(r.mean_rank ?? 99);
+      const provContribText = typeof r.provisional_weighted_contribution === "number"
+        ? `common contrib ${r.provisional_weighted_contribution.toFixed(4)} @ ${Math.round((r.available_weight_coverage || 0) * 100)}% · `
+        : "";
       const scoreText = typeof scoreVal === "number"
         ? (typeof r.viz_cohort_percentile === "number" ? `${scoreVal.toFixed(4)} (p${Math.round(r.viz_cohort_percentile * 100)})` : scoreVal.toFixed(4))
-        : `— (${r.composite_status || "INCOMPLETE"})`;
-      const cSc = el("td", scoreText); cSc.dataset.value = String(typeof scoreVal === "number" ? scoreVal : -999);
+        : `— (${provContribText}${r.composite_status || r.status || "INCOMPLETE"})`;
+      const sortScore = typeof scoreVal === "number"
+        ? scoreVal
+        : (typeof r.provisional_weighted_contribution === "number" ? r.provisional_weighted_contribution : -999);
+      const cSc = el("td", scoreText); cSc.dataset.value = String(sortScore);
       const ciText = typeof r.ci_low === "number" ? `[${r.ci_low.toFixed(3)}, ${r.ci_high.toFixed(3)}]` : "—";
       const cCi = el("td", ciText);
       const bt = r.bradley_terry_rating ?? 1500;
       const cBt = el("td", Number(bt).toFixed(1)); cBt.dataset.value = String(bt);
       const compPct = ((r.completion_rate ?? 0) * 100).toFixed(1);
-      const cComp = el("td", `${compPct}% (${r.failures ?? 0} fail)`); cComp.dataset.value = String(r.completion_rate ?? 0);
+      const pendText = r.pending_executions !== undefined ? `, ${r.pending_executions} pend` : "";
+      const cComp = el("td", `${compPct}% (${r.failures ?? 0} fail${pendText})`); cComp.dataset.value = String(r.completion_rate ?? 0);
+      const covVal = typeof r.coverage_pct === "number" ? r.coverage_pct : ((r.dataset_coverage ?? 0) * 100);
+      const partMean = typeof r.partial_coverage_mean_score === "number" ? r.partial_coverage_mean_score.toFixed(3) : "—";
+      const covText = `${covVal.toFixed(1)}% (${r.valid_completed_runs ?? r.valid_runs ?? 0} valid / ${r.partial_coverage_datasets ?? r.valid_datasets ?? 0}d, partial ${partMean})`;
+      const cCov = el("td", covText); cCov.dataset.value = String(covVal);
       const tMean = r.mean_train_time_s ?? 0;
       const cTime = el("td", Number(tMean).toFixed(2)); cTime.dataset.value = String(tMean);
-      const labelOut = r.composite_status ? `${verLabel} · ${r.composite_status}` : verLabel;
+      const basisTag = r.ranking_basis || (isProvisional ? "COMMON_EXECUTED_COHORT" : "FINAL_CONFIRMATORY");
+      const labelOut = isProvisional
+        ? `${verLabel} · PROVISIONAL (${basisTag})`
+        : (r.composite_status ? `${verLabel} · ${r.composite_status}` : verLabel);
       const cVer = el("td", labelOut);
 
-      tr.append(cRank, cEnt, cMR, cSc, cCi, cBt, cComp, cTime, cVer);
+      tr.append(cRank, cEnt, cMR, cSc, cCi, cBt, cComp, cCov, cTime, cVer);
       tbody.appendChild(tr);
     });
   }
