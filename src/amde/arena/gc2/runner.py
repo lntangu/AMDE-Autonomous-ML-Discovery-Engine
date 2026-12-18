@@ -68,6 +68,15 @@ def _sample_process_telemetry(*, elapsed_s: float, budget_s: float, proc: psutil
     }
 
 
+def _translate_windows_drive_for_wsl(raw_path: str) -> Path:
+    text = raw_path.strip()
+    if os.name != "nt" and len(text) >= 3 and text[1] == ":" and text[2] in ("/", "\\"):
+        drive = text[0].lower()
+        rest = text[2:].replace("\\", "/").lstrip("/")
+        return Path(f"/mnt/{drive}/{rest}")
+    return Path(text)
+
+
 def _current_head_sha(repo_root: Path) -> str | None:
     for git_cmd in ("git", "git.exe"):
         try:
@@ -84,6 +93,53 @@ def _current_head_sha(repo_root: Path) -> str | None:
                 return sha
         except Exception:
             continue
+    # Fallback for detached WSL2 daemons where Windows interop (git.exe) is closed
+    # and .git is a Windows-formatted worktree pointer (`gitdir: C:/...`).
+    try:
+        dot_git = repo_root / ".git"
+        if dot_git.is_file():
+            first_line = dot_git.read_text(encoding="utf-8", errors="replace").splitlines()[0].strip()
+            if not first_line.lower().startswith("gitdir:"):
+                return None
+            raw_dir = first_line.split(":", 1)[1].strip()
+            git_dir = _translate_windows_drive_for_wsl(raw_dir)
+            if not git_dir.is_absolute():
+                git_dir = (repo_root / git_dir).resolve()
+        elif dot_git.is_dir():
+            git_dir = dot_git
+        else:
+            return None
+        head_file = git_dir / "HEAD"
+        if not head_file.is_file():
+            return None
+        head_val = head_file.read_text(encoding="utf-8", errors="replace").strip()
+        if re.fullmatch(r"[0-9a-fA-F]{40}", head_val):
+            return head_val.lower()
+        if not head_val.startswith("ref:"):
+            return None
+        ref_rel = head_val.split(":", 1)[1].strip()
+        common_dir = git_dir
+        commondir_file = git_dir / "commondir"
+        if commondir_file.is_file():
+            cd_raw = commondir_file.read_text(encoding="utf-8", errors="replace").strip()
+            cd_path = _translate_windows_drive_for_wsl(cd_raw)
+            common_dir = cd_path if cd_path.is_absolute() else (git_dir / cd_path).resolve()
+        for base in (git_dir, common_dir):
+            ref_path = base / ref_rel
+            if ref_path.is_file():
+                sha = ref_path.read_text(encoding="utf-8", errors="replace").strip()
+                if re.fullmatch(r"[0-9a-fA-F]{40}", sha):
+                    return sha.lower()
+        packed = common_dir / "packed-refs"
+        if packed.is_file():
+            for line in packed.read_text(encoding="utf-8", errors="replace").splitlines():
+                if not line or line.startswith("#") or line.startswith("^"):
+                    continue
+                parts = line.split()
+                if len(parts) == 2 and parts[1] == ref_rel and re.fullmatch(r"[0-9a-fA-F]{40}", parts[0]):
+                    return parts[0].lower()
+    except Exception:
+        return None
     return None
 
 

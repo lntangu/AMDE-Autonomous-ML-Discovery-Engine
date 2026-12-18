@@ -950,6 +950,25 @@ print(json.dumps({
             self.assertIn((CampaignStage.SCREENING.value, "amde_v7_1_automl", "oml_diabetes", 101), snap["completed_keys"])
             self.assertTrue(store2.verify_event_chain()["valid"])
 
+    def test_current_head_sha_falls_back_to_gitdir_without_git_subprocess(self) -> None:
+        from amde.arena.gc2.runner import _current_head_sha
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            wt = tp / "worktree"
+            gd = tp / "main_git" / "worktrees" / "wt1"
+            main_refs = tp / "main_git" / "refs" / "heads"
+            wt.mkdir(parents=True)
+            gd.mkdir(parents=True)
+            main_refs.mkdir(parents=True)
+            expected_sha = "a1b2c3d4" * 5
+            (main_refs / "gc2-test").write_text(expected_sha + "\n", encoding="utf-8")
+            (gd / "HEAD").write_text("ref: refs/heads/gc2-test\n", encoding="utf-8")
+            (gd / "commondir").write_text("../..\n", encoding="utf-8")
+            (wt / ".git").write_text(f"gitdir: {gd}\n", encoding="utf-8")
+            with mock.patch("amde.arena.gc2.runner.subprocess.check_output", side_effect=OSError("no git")):
+                self.assertEqual(_current_head_sha(wt), expected_sha)
+
 
 if __name__ == "__main__":
     unittest.main()
