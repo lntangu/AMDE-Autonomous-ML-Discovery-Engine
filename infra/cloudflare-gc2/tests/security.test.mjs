@@ -880,4 +880,167 @@ test("SELF_HOSTED_LOCAL mode fails closed on remote hostnames and separates loca
   db.close();
 });
 
+test("T8 + T9: Control Plane SQL lease order matches frozen schedule and retry recovery preserves order_index", async () => {
+  const { db, env } = fixture({
+    GC2_EXECUTION_PROFILE: "SELF_HOSTED_LOCAL",
+    GC2_ADMIN_TOKEN: "local-admin-secret-at-least-24-chars",
+    GC2_SELF_HOSTED_REFEREE_SECRET: "local-referee-secret-diff-24-chars",
+  });
+  const localFetch = (path, body, token) => worker.fetch(new Request(`http://127.0.0.1:8787${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  }), env);
+
+  const entrants = ["pycaret_automl", "flaml_automl", "h2o_automl_oss", "amde_v7_1_automl"];
+  const digests = Object.fromEntries(entrants.map((eid, idx) => [eid, `sha256:${String(idx + 1).repeat(64)}`]));
+  const cid = "CP-CONFORMANCE-T8-T9";
+  const qualRes = await localFetch("/api/v2/control/local/qualifications/register", {
+    report: {
+      qualification_status: "QUALIFIED_GVISOR_SANDBOXED",
+      local_gvisor_verified: true,
+      images: entrants.map((entrant_id) => ({
+        entrant_id,
+        image_digest: digests[entrant_id],
+        runtime_used: "runsc",
+        container_smoke_passed: true,
+      })),
+    },
+  }, env.GC2_ADMIN_TOKEN);
+  assert.equal(qualRes.status, 201);
+
+  // Interleaved cohorts where alphabetical task_id differs from scheduled order_index
+  const cohorts = [
+    ["pycaret_automl", "flaml_automl", "h2o_automl_oss", "amde_v7_1_automl"],
+    ["amde_v7_1_automl", "h2o_automl_oss", "pycaret_automl", "flaml_automl"],
+    ["flaml_automl", "amde_v7_1_automl", "h2o_automl_oss", "pycaret_automl"],
+  ];
+  const scheduled = [];
+  let ord = 1;
+  cohorts.forEach((orderEntrants, cIdx) => {
+    orderEntrants.forEach((eid) => {
+      scheduled.push({
+        task_id: `${cid}_sA_${eid}_ds${cIdx}`,
+        stage: "stage_a_screening",
+        entrant_id: eid,
+        dataset_id: `ds${cIdx}`,
+        task_type: "binary",
+        category: "iid_classification",
+        primary_metric: "roc_auc",
+        split_kind: "iid",
+        tier: "small",
+        budget_s: 60,
+        seed: 101 + cIdx,
+        shard_id: 0,
+        order_index: ord++,
+        approved_image_digest: digests[eid],
+      });
+    });
+  });
+
+  // Duplicate order_index must be rejected so alphabetical task_id tie-break can never happen
+  const dupTasks = scheduled.slice(0, 2).map((t) => ({ ...t, order_index: 1 }));
+  const dupRes = await localFetch("/api/v2/control/campaigns/enqueue", {
+    campaign_id: `${cid}-DUP`,
+    officiality: "OFFICIAL_SANDBOXED",
+    scheduler_version: "2.2.0-neutral-balanced-latin",
+    schedule_sha256: "e".repeat(64),
+    tasks: dupTasks,
+  }, env.GC2_ADMIN_TOKEN);
+  assert.equal(dupRes.status, 400);
+
+  const scheduleSha = "f".repeat(64);
+  const enqRes = await localFetch("/api/v2/control/campaigns/enqueue", {
+    campaign_id: cid,
+    officiality: "OFFICIAL_SANDBOXED",
+    scheduler_version: "2.2.0-neutral-balanced-latin",
+    schedule_sha256: scheduleSha,
+    spec: { scheduler_version: "2.2.0-neutral-balanced-latin", schedule_sha256: scheduleSha },
+    tasks: scheduled,
+  }, env.GC2_ADMIN_TOKEN);
+  assert.equal(enqRes.status, 201);
+  const enqBody = await enqRes.json();
+  assert.equal(enqBody.scheduler_version, "2.2.0-neutral-balanced-latin");
+  assert.equal(enqBody.schedule_sha256, scheduleSha);
+
+  const storedCampaign = JSON.parse(db.prepare("SELECT spec_json FROM campaigns WHERE campaign_id=?").get(cid).spec_json);
+  assert.equal(storedCampaign.scheduler_version, "2.2.0-neutral-balanced-latin");
+  assert.equal(storedCampaign.schedule_sha256, scheduleSha);
+
+  // Register 4 qualified workers (max_concurrency=1 each) and verify SQL lease order matches scheduled order_index 1..4
+  const workers = [];
+  for (let i = 0; i < 4; i++) {
+    const wid = `w-conform-${i}`;
+    const wtRes = await localFetch("/api/v2/control/local/worker-token", {
+      worker_id: wid,
+      campaign_id: cid,
+      officiality: "OFFICIAL_SANDBOXED",
+    }, env.GC2_ADMIN_TOKEN);
+    assert.equal(wtRes.status, 201);
+    const { worker_token: wt } = await wtRes.json();
+    workers.push({ wid, wt });
+  }
+
+  // Lease first 4 tasks across the 4 workers -> must match cohort 0 order_index 1..4 exactly (NOT alphabetical!)
+  const leasedFirstBatch = [];
+  for (let i = 0; i < 4; i++) {
+    const res = await localFetch("/api/v2/control/tasks/lease", {
+      worker_id: workers[i].wid,
+      campaign_id: cid,
+      officiality: "OFFICIAL_SANDBOXED",
+      lease_ttl_s: 300,
+    }, workers[i].wt);
+    assert.equal(res.status, 200);
+    const payload = await res.json();
+    assert.ok(payload.task, `Expected task for worker ${workers[i].wid}`);
+    leasedFirstBatch.push(payload.task);
+  }
+  assert.deepEqual(leasedFirstBatch.map((t) => t.task_id), scheduled.slice(0, 4).map((t) => t.task_id));
+  assert.deepEqual(leasedFirstBatch.map((t) => Number(t.order_index)), [1, 2, 3, 4]);
+
+  // T9: Expire task #2 (flaml_automl at order_index=2) and reap -> contingency retry must keep order_index=2 & run BEFORE order_index >= 5
+  const expiredTask = leasedFirstBatch[1];
+  db.prepare("UPDATE cluster_tasks SET lease_expires_utc='2000-01-01T00:00:00Z' WHERE task_id=?").run(expiredTask.task_id);
+  const reapRes = await localFetch("/api/v2/control/tasks/reap", {}, env.GC2_ADMIN_TOKEN);
+  assert.equal(reapRes.status, 200);
+  const reapedRow = db.prepare("SELECT order_index, state, attempt_number FROM cluster_tasks WHERE task_id=?").get(expiredTask.task_id);
+  assert.equal(Number(reapedRow.order_index), 2);
+  assert.equal(reapedRow.state, "QUEUED");
+  assert.equal(Number(reapedRow.attempt_number), 2);
+
+  // Release slots for tasks 1,3,4 and confirm next lease gets order_index=2 (attempt 2), then 5..12
+  db.prepare("UPDATE cluster_tasks SET state='COMPLETED' WHERE task_id IN (?,?,?)").run(
+    leasedFirstBatch[0].task_id,
+    leasedFirstBatch[2].task_id,
+    leasedFirstBatch[3].task_id
+  );
+  db.prepare("UPDATE cluster_worker_lease_slots SET active=0").run();
+
+  const resumedOrder = [];
+  for (let i = 0; i < 9; i++) {
+    const res = await localFetch("/api/v2/control/tasks/lease", {
+      worker_id: workers[0].wid,
+      campaign_id: cid,
+      officiality: "OFFICIAL_SANDBOXED",
+      lease_ttl_s: 300,
+    }, workers[0].wt);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    resumedOrder.push(body.task);
+    db.prepare("UPDATE cluster_tasks SET state='COMPLETED' WHERE task_id=?").run(body.task.task_id);
+    db.prepare("UPDATE cluster_worker_lease_slots SET active=0 WHERE task_id=?").run(body.task.task_id);
+  }
+  assert.equal(resumedOrder[0].task_id, expiredTask.task_id);
+  assert.equal(Number(resumedOrder[0].attempt_number), 2);
+  assert.equal(Number(resumedOrder[0].order_index), 2);
+  assert.deepEqual(
+    resumedOrder.slice(1).map((t) => t.task_id),
+    scheduled.slice(4).map((t) => t.task_id)
+  );
+  db.close();
+});
+
 test.after(() => { globalThis.fetch = originalFetch; });

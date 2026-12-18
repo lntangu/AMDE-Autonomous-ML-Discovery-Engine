@@ -1279,6 +1279,7 @@ export default {
         if (tasks.length < 1 || tasks.length > MAX_SCHEDULED_BUDGET) return jsonResponse({ error: "tasks must contain 1 to 1,350 entries." }, 400, request, env);
         const normalized = [];
         const ids = new Set();
+        const orders = new Set();
         for (let idx = 0; idx < tasks.length; idx++) {
           const t = tasks[idx] || {};
           const taskId = String(t.task_id || "");
@@ -1292,13 +1293,25 @@ export default {
           const order = Number(t.order_index ?? idx + 1);
           if (!/^[A-Za-z0-9_.-]{1,128}$/.test(taskId) || ids.has(taskId) ||
               !/^[A-Za-z0-9_.-]{1,128}$/.test(stage) || !/^[A-Za-z0-9_.-]{1,128}$/.test(entrant) || !/^[A-Za-z0-9_.-]{1,128}$/.test(dataset) ||
-              !Number.isFinite(budget) || budget <= 0 || budget > 86400 || !Number.isSafeInteger(seed) || !Number.isInteger(shard) || shard < 0 || shard > 3 || !Number.isSafeInteger(order) || order < 1 ||
+              !Number.isFinite(budget) || budget <= 0 || budget > 86400 || !Number.isSafeInteger(seed) || !Number.isInteger(shard) || shard < 0 || shard > 3 || !Number.isSafeInteger(order) || order < 1 || orders.has(order) ||
               (off === "OFFICIAL_SANDBOXED" && !/^sha256:[a-f0-9]{64}$/.test(digest || ""))) {
-            return jsonResponse({ error: `Invalid task definition at index ${idx}; official tasks require a sha256 image digest.` }, 400, request, env);
+            return jsonResponse({ error: `Invalid or duplicate task/order_index definition at index ${idx}; official tasks require a sha256 image digest and unique order_index.` }, 400, request, env);
           }
           ids.add(taskId);
+          orders.add(order);
           normalized.push({ ...t, task_id: taskId, stage, entrant_id: entrant, dataset_id: dataset, approved_image_digest: digest, budget_s: budget, seed, shard_id: shard, order_index: order });
         }
+        const schedulerVersion = String(body.scheduler_version || body.spec?.scheduler_version || "2.2.0-neutral-balanced-latin");
+        const suppliedScheduleSha = body.schedule_sha256 || body.spec?.schedule_sha256 || null;
+        if (suppliedScheduleSha !== null && !/^[a-f0-9]{64}$/.test(String(suppliedScheduleSha).toLowerCase())) {
+          return jsonResponse({ error: "Invalid schedule_sha256; expected 64-char lowercase hex SHA-256." }, 400, request, env);
+        }
+        const persistedSpec = {
+          ...(body.spec && typeof body.spec === "object" && !Array.isArray(body.spec) ? body.spec : {}),
+          officiality: off,
+          scheduler_version: schedulerVersion,
+          ...(suppliedScheduleSha ? { schedule_sha256: String(suppliedScheduleSha).toLowerCase() } : {}),
+        };
         const reservationId = `schedule_${crypto.randomUUID().replace(/-/g, "")}`;
         const reserve = db.prepare(
           `INSERT INTO cluster_budget_reservations (reservation_id, campaign_id, officiality, scheduled_count, contingency_count, created_utc)
@@ -1312,7 +1325,7 @@ export default {
           `INSERT INTO campaigns (campaign_id, protocol_version, officiality, status, max_budget, scheduled_budget, contingency_reserve, spec_json, created_utc)
            SELECT ?, '2.0.0', ?, 'OPEN', 1367, 1350, 17, ?, ?
            WHERE EXISTS (SELECT 1 FROM cluster_budget_reservations WHERE reservation_id = ?)`
-        ).bind(cid, off, JSON.stringify(scrubSecrets(body.spec || { officiality: off })), now, reservationId);
+        ).bind(cid, off, JSON.stringify(scrubSecrets(persistedSpec)), now, reservationId);
         const taskStmts = normalized.map((t) => db.prepare(
           `INSERT INTO cluster_tasks (task_id, campaign_id, officiality, stage, entrant_id, dataset_id, task_type, category, primary_metric, split_kind, tier, budget_s, seed, shard_id, order_index, state, attempt_number, approved_image_digest, created_utc, updated_utc)
            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', 1, ?, ?, ?
@@ -1324,7 +1337,13 @@ export default {
         if (!reserved) return jsonResponse({ error: "Budget reservation unavailable; no tasks were enqueued." }, 409, request, env);
         const actual = await db.prepare("SELECT COUNT(*) AS c FROM cluster_tasks WHERE campaign_id=?").bind(cid).first();
         if (Number(actual?.c || 0) !== tasks.length) return jsonResponse({ error: "Reservation/task count mismatch; campaign is not eligible for execution." }, 409, request, env);
-        return jsonResponse({ campaign_id: cid, enqueued: tasks.length, scheduled_reserved: tasks.length }, 201, request, env);
+        return jsonResponse({
+          campaign_id: cid,
+          enqueued: tasks.length,
+          scheduled_reserved: tasks.length,
+          scheduler_version: schedulerVersion,
+          schedule_sha256: suppliedScheduleSha ? String(suppliedScheduleSha).toLowerCase() : null,
+        }, 201, request, env);
       }
 
       if (path === "/api/v2/control/workers/register") {

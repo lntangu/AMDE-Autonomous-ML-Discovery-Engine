@@ -1,0 +1,799 @@
+{
+  "active_campaign_immutability": {
+    "baseline_schedule_sha256": "6ec7f76475d0d5e2c2152f505e34262f6e3a24ec984ecce62dd7d7cf6ce02720",
+    "campaign_id": "AMDE-GC2-ULTIMATE-001",
+    "methodology_limitation": "Active campaign AMDE-GC2-ULTIMATE-001 was frozen before scheduler remediation and dispatched in fixed registry order (amde_v7_1_automl at position 10/10 per cohort). It remains strictly unmodified under frozen protocol rules.",
+    "observed_schedule_sha256": "6ec7f76475d0d5e2c2152f505e34262f6e3a24ec984ecce62dd7d7cf6ce02720",
+    "read_only_mode": true,
+    "retroactively_modified": false,
+    "row_count": 1350,
+    "verified": true
+  },
+  "algorithm_description": "Inputs (eligible entrants by entrant_id, datasets by (tier_order, dataset_id), and sorted seeds) are canonicalized before scheduling so competitor_registry_draft.json document order has zero effect. Within each stage, full cohort blocks of size N use independent SHA-256 hash base permutations rotated across positions 1..N; trailing stage remainder cohorts step through a shared global cyclic Latin permutation so per-stage and overall positional counts satisfy max-min <= 1 (and Stage B max-min == 0).",
+  "control_plane_conformance": {
+    "duplicate_order_index_rejected": true,
+    "expired_lease_retry_preserves_order_index": true,
+    "lease_sql": "SELECT * FROM cluster_tasks WHERE state = 'QUEUED' AND campaign_id = ? AND officiality = ? ORDER BY order_index ASC, task_id ASC LIMIT 1",
+    "schedule_metadata_persisted_in_spec_json": [
+      "scheduler_version",
+      "schedule_sha256",
+      "frozen_config_sha256"
+    ]
+  },
+  "coverage_and_stratification": {
+    "identical_dataset_seed_coverage": true,
+    "identical_total_budget_s": true,
+    "per_entrant_task_counts": {
+      "amde_v7_1_automl": 135,
+      "autogluon_tabular": 135,
+      "bluecast_automl": 135,
+      "fedot_automl": 135,
+      "flaml_automl": 135,
+      "h2o_automl_oss": 135,
+      "lightautoml": 135,
+      "mljar_supervised": 135,
+      "pycaret_core": 135,
+      "tpot2_automl": 135
+    },
+    "per_entrant_total_budget_s": {
+      "amde_v7_1_automl": 16860,
+      "autogluon_tabular": 16860,
+      "bluecast_automl": 16860,
+      "fedot_automl": 16860,
+      "flaml_automl": 16860,
+      "h2o_automl_oss": 16860,
+      "lightautoml": 16860,
+      "mljar_supervised": 16860,
+      "pycaret_core": 16860,
+      "tpot2_automl": 16860
+    },
+    "stratification": {
+      "stage_a_screening": {
+        "monotonic_small_to_large": true,
+        "tier_task_counts": {
+          "large": 20,
+          "medium": 380,
+          "small": 240
+        }
+      },
+      "stage_b_confirmatory": {
+        "monotonic_small_to_large": true,
+        "tier_task_counts": {
+          "large": 40,
+          "medium": 220,
+          "small": 340
+        }
+      }
+    }
+  },
+  "frozen_config_sha256": "d0a8f6af6991565e16f5eea789ecb4fdbdddf0d40fa2fb96387d8fa6ad2f60db",
+  "position_distribution_overall": {
+    "amde_v7_1_automl": {
+      "1": 13,
+      "10": 13,
+      "2": 14,
+      "3": 14,
+      "4": 14,
+      "5": 14,
+      "6": 14,
+      "7": 13,
+      "8": 13,
+      "9": 13
+    },
+    "autogluon_tabular": {
+      "1": 13,
+      "10": 13,
+      "2": 13,
+      "3": 13,
+      "4": 13,
+      "5": 14,
+      "6": 14,
+      "7": 14,
+      "8": 14,
+      "9": 14
+    },
+    "bluecast_automl": {
+      "1": 14,
+      "10": 14,
+      "2": 13,
+      "3": 13,
+      "4": 13,
+      "5": 13,
+      "6": 13,
+      "7": 14,
+      "8": 14,
+      "9": 14
+    },
+    "fedot_automl": {
+      "1": 13,
+      "10": 13,
+      "2": 13,
+      "3": 14,
+      "4": 14,
+      "5": 14,
+      "6": 14,
+      "7": 14,
+      "8": 13,
+      "9": 13
+    },
+    "flaml_automl": {
+      "1": 14,
+      "10": 14,
+      "2": 14,
+      "3": 14,
+      "4": 13,
+      "5": 13,
+      "6": 13,
+      "7": 13,
+      "8": 13,
+      "9": 14
+    },
+    "h2o_automl_oss": {
+      "1": 14,
+      "10": 13,
+      "2": 14,
+      "3": 14,
+      "4": 14,
+      "5": 14,
+      "6": 13,
+      "7": 13,
+      "8": 13,
+      "9": 13
+    },
+    "lightautoml": {
+      "1": 13,
+      "10": 13,
+      "2": 13,
+      "3": 13,
+      "4": 14,
+      "5": 14,
+      "6": 14,
+      "7": 14,
+      "8": 14,
+      "9": 13
+    },
+    "mljar_supervised": {
+      "1": 13,
+      "10": 14,
+      "2": 13,
+      "3": 13,
+      "4": 13,
+      "5": 13,
+      "6": 14,
+      "7": 14,
+      "8": 14,
+      "9": 14
+    },
+    "pycaret_core": {
+      "1": 14,
+      "10": 14,
+      "2": 14,
+      "3": 14,
+      "4": 14,
+      "5": 13,
+      "6": 13,
+      "7": 13,
+      "8": 13,
+      "9": 13
+    },
+    "tpot2_automl": {
+      "1": 14,
+      "10": 14,
+      "2": 14,
+      "3": 13,
+      "4": 13,
+      "5": 13,
+      "6": 13,
+      "7": 13,
+      "8": 14,
+      "9": 14
+    }
+  },
+  "position_frequency_summary": {
+    "amde_v7_1_automl": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "autogluon_tabular": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "bluecast_automl": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "fedot_automl": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "flaml_automl": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "h2o_automl_oss": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "lightautoml": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "mljar_supervised": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "pycaret_core": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    },
+    "tpot2_automl": {
+      "diff": 1,
+      "max": 14,
+      "min": 13
+    }
+  },
+  "reference_campaign_id": "AMDE-GC2-NEUTRAL-REFERENCE-001",
+  "registry_permutation_invariance": {
+    "all_invariant": true,
+    "variants": {
+      "alphabetical_asc": {
+        "exact_task_sequence_equal": true,
+        "matches_baseline_sha256": true,
+        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7"
+      },
+      "deliberately_amde_last": {
+        "exact_task_sequence_equal": true,
+        "matches_baseline_sha256": true,
+        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7"
+      },
+      "reversed": {
+        "exact_task_sequence_equal": true,
+        "matches_baseline_sha256": true,
+        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7"
+      },
+      "shuffled": {
+        "exact_task_sequence_equal": true,
+        "matches_baseline_sha256": true,
+        "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7"
+      }
+    }
+  },
+  "report_type": "GC2_INDEPENDENT_SCHEDULER_FAIRNESS_AUDIT",
+  "schedule_sha256": "94b479ebfc1b2adbd6e5f404d8a83413af964b29a0d3e751819e521fdbb424d7",
+  "scheduler_version": "2.2.0-neutral-balanced-latin",
+  "stage_cohorts": {
+    "stage_a_screening": 64,
+    "stage_b_confirmatory": 60,
+    "stage_c_robustness": 8,
+    "stage_d_independent_replay": 3
+  },
+  "stage_position_balance": {
+    "stage_a_screening": {
+      "balanced": true,
+      "max_min_diff_overall": 1,
+      "position_counts": {
+        "amde_v7_1_automl": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 7,
+          "4": 7,
+          "5": 7,
+          "6": 7,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "autogluon_tabular": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 7,
+          "7": 7,
+          "8": 7,
+          "9": 7
+        },
+        "bluecast_automl": {
+          "1": 7,
+          "10": 7,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 7,
+          "9": 7
+        },
+        "fedot_automl": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 7,
+          "5": 7,
+          "6": 7,
+          "7": 7,
+          "8": 6,
+          "9": 6
+        },
+        "flaml_automl": {
+          "1": 7,
+          "10": 7,
+          "2": 7,
+          "3": 7,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "h2o_automl_oss": {
+          "1": 6,
+          "10": 6,
+          "2": 7,
+          "3": 7,
+          "4": 7,
+          "5": 7,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "lightautoml": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 7,
+          "6": 7,
+          "7": 7,
+          "8": 7,
+          "9": 6
+        },
+        "mljar_supervised": {
+          "1": 6,
+          "10": 7,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 7,
+          "8": 7,
+          "9": 7
+        },
+        "pycaret_core": {
+          "1": 7,
+          "10": 6,
+          "2": 7,
+          "3": 7,
+          "4": 7,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "tpot2_automl": {
+          "1": 7,
+          "10": 7,
+          "2": 7,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 7
+        }
+      },
+      "total_cohorts": 64
+    },
+    "stage_b_confirmatory": {
+      "balanced": true,
+      "max_min_diff_overall": 0,
+      "position_counts": {
+        "amde_v7_1_automl": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "autogluon_tabular": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "bluecast_automl": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "fedot_automl": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "flaml_automl": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "h2o_automl_oss": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "lightautoml": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "mljar_supervised": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "pycaret_core": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "tpot2_automl": {
+          "1": 6,
+          "10": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        }
+      },
+      "total_cohorts": 60
+    },
+    "stage_c_robustness": {
+      "balanced": true,
+      "max_min_diff_overall": 1,
+      "position_counts": {
+        "amde_v7_1_automl": {
+          "1": 1,
+          "10": 1,
+          "2": 1,
+          "3": 0,
+          "4": 0,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "autogluon_tabular": {
+          "1": 1,
+          "10": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 0,
+          "7": 0,
+          "8": 1,
+          "9": 1
+        },
+        "bluecast_automl": {
+          "1": 1,
+          "10": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 0,
+          "9": 0
+        },
+        "fedot_automl": {
+          "1": 1,
+          "10": 1,
+          "2": 1,
+          "3": 1,
+          "4": 0,
+          "5": 0,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "flaml_automl": {
+          "1": 0,
+          "10": 0,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "h2o_automl_oss": {
+          "1": 1,
+          "10": 1,
+          "2": 0,
+          "3": 0,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "lightautoml": {
+          "1": 1,
+          "10": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 0,
+          "6": 0,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "mljar_supervised": {
+          "1": 1,
+          "10": 1,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 0,
+          "8": 0,
+          "9": 1
+        },
+        "pycaret_core": {
+          "1": 0,
+          "10": 1,
+          "2": 0,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "tpot2_automl": {
+          "1": 1,
+          "10": 0,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 0
+        }
+      },
+      "total_cohorts": 8
+    },
+    "stage_d_independent_replay": {
+      "balanced": true,
+      "max_min_diff_overall": 1,
+      "position_counts": {
+        "amde_v7_1_automl": {
+          "1": 0,
+          "10": 0,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "5": 0,
+          "6": 0,
+          "7": 0,
+          "8": 0,
+          "9": 0
+        },
+        "autogluon_tabular": {
+          "1": 0,
+          "10": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "8": 0,
+          "9": 0
+        },
+        "bluecast_automl": {
+          "1": 0,
+          "10": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 1,
+          "8": 1,
+          "9": 1
+        },
+        "fedot_automl": {
+          "1": 0,
+          "10": 0,
+          "2": 0,
+          "3": 1,
+          "4": 1,
+          "5": 1,
+          "6": 0,
+          "7": 0,
+          "8": 0,
+          "9": 0
+        },
+        "flaml_automl": {
+          "1": 1,
+          "10": 1,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 0,
+          "8": 0,
+          "9": 1
+        },
+        "h2o_automl_oss": {
+          "1": 1,
+          "10": 0,
+          "2": 1,
+          "3": 1,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 0,
+          "8": 0,
+          "9": 0
+        },
+        "lightautoml": {
+          "1": 0,
+          "10": 0,
+          "2": 0,
+          "3": 0,
+          "4": 1,
+          "5": 1,
+          "6": 1,
+          "7": 0,
+          "8": 0,
+          "9": 0
+        },
+        "mljar_supervised": {
+          "1": 0,
+          "10": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "9": 0
+        },
+        "pycaret_core": {
+          "1": 1,
+          "10": 1,
+          "2": 1,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 0,
+          "8": 0,
+          "9": 0
+        },
+        "tpot2_automl": {
+          "1": 0,
+          "10": 1,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0,
+          "6": 0,
+          "7": 0,
+          "8": 1,
+          "9": 1
+        }
+      },
+      "total_cohorts": 3
+    }
+  },
+  "test_results": {
+    "manifest_sha256_entries": "1401/1401 verified",
+    "node_control_plane_including_T8_T9": "14/14 PASS (0 failed, 0 skipped)",
+    "python_fairness_T1_to_T7_T9_to_T12": "8/8 PASS (0 failed, 0 skipped)",
+    "python_gc2_full_suite": "95 run: 94 PASS, 0 FAIL, 1 skipped (Docker daemon active check)",
+    "python_v7_1_1_lifecycle": "5/5 PASS"
+  },
+  "total_cohorts": 135,
+  "total_entrants": 10,
+  "total_tasks": 1350
+}

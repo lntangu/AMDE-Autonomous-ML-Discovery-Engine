@@ -81,6 +81,9 @@ class GC2LocalSupervisorTests(unittest.TestCase):
                 self.wfile.write(body)
 
             def do_POST(self) -> None:  # noqa: N802
+                ln = int(self.headers.get("Content-Length", "0") or "0")
+                if ln > 0:
+                    self.rfile.read(ln)
                 auth = self.headers.get("Authorization", "")
                 calls.append((self.path, auth))
                 if self.path == "/api/v2/control/tasks/reap":

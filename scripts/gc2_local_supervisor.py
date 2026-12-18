@@ -34,6 +34,7 @@ if str(REPO_ROOT / "src") not in sys.path:
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+from amde.arena.gc2.adaptive import TIER_ORDER, AdaptiveBenchmarkController, ScheduledJob, _dataset_tier
 from amde.arena.gc2.budget import validate_campaign_budget_spec
 from amde.arena.gc2.cluster import (
     FederatedWorkerClient,
@@ -274,22 +275,99 @@ def _load_frozen_metadata(repo_root: Path) -> tuple[list[dict[str, Any]], list[d
     reg_summary = validate_competitor_registry(reg_doc, schema_doc)
     if not reg_summary.get("valid"):
         raise ValueError("Frozen competitor registry validation failed.")
-    eligible_entrants = list(reg_summary["eligible_main_track_ids"])
+    eligible_entrants = sorted(str(eid) for eid in reg_summary["eligible_main_track_ids"])
     ds_manifest = json.loads((global_v2 / "dataset_staging_manifest.json").read_text(encoding="utf-8"))
     datasets = list(ds_manifest.get("datasets", []))
     if len(datasets) != 62:
         raise RuntimeError(f"Expected 62 staged datasets, found {len(datasets)}")
-    competitors = list(reg_doc.get("entrants", []))
+    competitors = sorted(list(reg_doc.get("entrants", [])), key=lambda e: str(e.get("entrant_id") or ""))
     return competitors, datasets, eligible_entrants
 
 
-def build_frozen_tasks(
+def _canonical_frozen_config_digest(
+    *,
+    eligible_entrants: list[str],
+    datasets: list[dict[str, Any]],
+    budget_doc: dict[str, Any],
+) -> str:
+    canonical_payload = {
+        "eligible_entrants": sorted(str(e) for e in eligible_entrants),
+        "datasets": [
+            {
+                "dataset_id": str(d["dataset_id"]),
+                "stage": str(d["stage"]),
+                "tier": _dataset_tier(d),
+                "task_type": str(d.get("task_type", "")),
+                "primary_metric": str(d.get("primary_metric", "")),
+                "split_kind": str(d.get("split_kind", "iid")),
+                "budget_s": int(d.get("budget_s") or get_tier_resource_policy(_dataset_tier(d))["time_budget_s"]),
+            }
+            for d in sorted(datasets, key=lambda item: (str(item["stage"]), TIER_ORDER.get(_dataset_tier(item), 1), str(item["dataset_id"])))
+        ],
+        "seeds_by_stage": {
+            str(k): sorted(int(s) for s in v)
+            for k, v in sorted((budget_doc.get("seeds_by_stage") or {}).items())
+        },
+        "stage_c_conditions": [
+            str(c.get("condition_id", ""))
+            for c in ((budget_doc.get("stages", {}).get("stage_c_robustness") or {}).get("conditions") or [])
+        ],
+        "stage_d_cases": [
+            str(case_id)
+            for case_id in ((budget_doc.get("stages", {}).get("stage_d_independent_replay") or {}).get("cases") or [])
+        ],
+    }
+    return hashlib.sha256(
+        json.dumps(canonical_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
+def _job_to_control_task(
+    job: ScheduledJob,
+    *,
+    campaign_id: str,
+    digests: dict[str, str],
+) -> dict[str, Any]:
+    if job.stage == "stage_c_robustness":
+        tid = f"{campaign_id}_c_{job.entrant_id}_{job.condition_id}"[:128]
+    elif job.stage == "stage_d_independent_replay":
+        tid = f"{campaign_id}_d_{job.entrant_id}_{job.replay_case_id}"[:128]
+    else:
+        tid = f"{campaign_id}_{job.stage}_{job.entrant_id}_{job.dataset_id}_s{job.seed}"[:128]
+
+    task: dict[str, Any] = {
+        "task_id": tid,
+        "stage": job.stage,
+        "entrant_id": job.entrant_id,
+        "dataset_id": job.dataset_id,
+        "task_type": job.task_type,
+        "category": job.category,
+        "primary_metric": job.primary_metric,
+        "split_kind": job.split_kind,
+        "tier": job.tier,
+        "budget_s": job.budget_s,
+        "seed": job.seed,
+        "shard_id": (job.order_index - 1) % 4,
+        "order_index": job.order_index,
+        "cohort_id": job.cohort_id,
+        "cohort_index": job.cohort_index,
+        "cohort_position": job.cohort_position,
+        "approved_image_digest": digests.get(job.entrant_id),
+    }
+    if job.condition_id:
+        task["condition_id"] = job.condition_id
+    if job.replay_case_id:
+        task["replay_case_id"] = job.replay_case_id
+    return task
+
+
+def build_frozen_schedule_plan(
     repo_root: Path,
     campaign_id: str,
     *,
     require_qualified_digests: bool = True,
-) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    """Build the full 1,350-task frozen GC2 schedule (640 A + 600 B + 80 C + 30 D)."""
+) -> dict[str, Any]:
+    """Build and verify the 1,350-task neutral balanced schedule across Stages A-D."""
     import yaml
 
     global_v2 = repo_root / "docs" / "championship" / "global-v2"
@@ -298,7 +376,7 @@ def build_frozen_tasks(
     if not budget_summary.get("valid"):
         raise ValueError(f"Frozen budget spec invalid: {budget_summary}")
 
-    _, datasets, eligible_entrants = _load_frozen_metadata(repo_root)
+    competitors, datasets, eligible_entrants = _load_frozen_metadata(repo_root)
     if len(eligible_entrants) != 10:
         raise RuntimeError(f"Expected 10 eligible Main Track entrants, found {len(eligible_entrants)}")
 
@@ -316,72 +394,85 @@ def build_frozen_tasks(
         if missing_img:
             raise RuntimeError(f"Eligible entrants lack qualified image digests: {missing_img}")
 
-    tasks: list[dict[str, Any]] = []
-    order = 1
-    seeds_by_stage = budget_doc.get("seeds_by_stage", {"stage_a_screening": [101, 202], "stage_b_confirmatory": [303, 404]})
-    stage_a_ds = [d for d in datasets if d.get("stage") == "stage_a_screening"]
+    eligible_set = set(eligible_entrants)
+    entrant_records = sorted(
+        [dict(comp) for comp in competitors if str(comp.get("entrant_id") or "") in eligible_set],
+        key=lambda e: str(e["entrant_id"]),
+    )
 
-    # Stage A (640) + Stage B (600) = 1,240
-    for ds in datasets:
-        stage = str(ds["stage"])
-        tier = str(ds.get("budget_tier", "medium"))
-        tier_budget_s = int(ds.get("budget_s") or get_tier_resource_policy(tier)["time_budget_s"])
-        seeds = seeds_by_stage.get(stage, [101, 202] if stage == "stage_a_screening" else [303, 404])
-        for seed in seeds:
-            for eid in eligible_entrants:
-                tid = f"{campaign_id}_{stage}_{eid}_{ds['dataset_id']}_s{seed}"
-                tasks.append(
-                    {
-                        "task_id": tid[:128],
-                        "stage": stage,
-                        "entrant_id": eid,
-                        "dataset_id": ds["dataset_id"],
-                        "task_type": ds["task_type"],
-                        "category": ds.get("category", "iid_classification"),
-                        "primary_metric": ds["primary_metric"],
-                        "split_kind": ds.get("split_kind", "iid"),
-                        "tier": tier,
-                        "budget_s": tier_budget_s,
-                        "seed": int(seed),
-                        "shard_id": (order - 1) % 4,
-                        "order_index": order,
-                        "approved_image_digest": digests.get(eid),
-                    }
-                )
-                order += 1
+    tier_budgets_s = {
+        t: int(get_tier_resource_policy(t)["time_budget_s"])
+        for t in ("small", "medium", "large")
+    }
+    controller = AdaptiveBenchmarkController(campaign_id=campaign_id, tier_budgets_s=tier_budgets_s)
+
+    def _enrich_ds(ds: dict[str, Any]) -> dict[str, Any]:
+        tier = _dataset_tier(ds)
+        out = dict(ds)
+        out["tier"] = tier
+        out["budget_s"] = int(ds.get("budget_s") or tier_budgets_s.get(tier, 180))
+        return out
+
+    seeds_by_stage = budget_doc.get("seeds_by_stage", {"stage_a_screening": [101, 202], "stage_b_confirmatory": [303, 404]})
+    stage_a_raw = [_enrich_ds(d) for d in datasets if d.get("stage") == "stage_a_screening"]
+    stage_b_raw = [_enrich_ds(d) for d in datasets if d.get("stage") == "stage_b_confirmatory"]
+    stage_a_ds = sorted(stage_a_raw, key=lambda d: (TIER_ORDER.get(d["tier"], 1), str(d["dataset_id"])))
+    n_entrants = len(entrant_records)
+
+    # Stage A (640 jobs = 64 cohorts x 10 entrants)
+    stage_a_seeds = [int(s) for s in seeds_by_stage.get("stage_a_screening", [101, 202])]
+    stage_a_jobs = controller.plan_stage_schedule(
+        stage="stage_a_screening",
+        datasets=stage_a_ds,
+        seeds=stage_a_seeds,
+        entrants=entrant_records,
+        container_batching=False,
+        start_order_index=1,
+        cohort_start_index=0,
+        remainder_offset=0,
+    )
+    rem_after_a = (len(stage_a_ds) * len(stage_a_seeds)) % n_entrants
+
+    # Stage B (600 jobs = 60 cohorts x 10 entrants)
+    stage_b_seeds = [int(s) for s in seeds_by_stage.get("stage_b_confirmatory", [303, 404])]
+    stage_b_jobs = controller.plan_stage_schedule(
+        stage="stage_b_confirmatory",
+        datasets=stage_b_raw,
+        seeds=stage_b_seeds,
+        entrants=entrant_records,
+        container_batching=False,
+        start_order_index=len(stage_a_jobs) + 1,
+        cohort_start_index=len(stage_a_ds) * len(stage_a_seeds),
+        remainder_offset=rem_after_a,
+    )
+    rem_after_b = rem_after_a + ((len(stage_b_raw) * len(stage_b_seeds)) % n_entrants)
 
     # Stage C Robustness (8 conditions x 10 entrants = 80)
     stage_c_conditions = list((budget_doc.get("stages", {}).get("stage_c_robustness") or {}).get("conditions") or [])
     if len(stage_c_conditions) != 8:
         raise RuntimeError(f"Expected 8 Stage C conditions, found {len(stage_c_conditions)}")
+    stage_c_cohorts: list[dict[str, Any]] = []
     for c_idx, cond in enumerate(stage_c_conditions):
         cond_id = str(cond["condition_id"])
         ds = stage_a_ds[c_idx % len(stage_a_ds)]
-        tier = str(ds.get("budget_tier", "small"))
-        tier_budget_s = int(ds.get("budget_s") or get_tier_resource_policy(tier)["time_budget_s"])
-        seed = 501 + c_idx
-        for eid in eligible_entrants:
-            tid = f"{campaign_id}_c_{eid}_{cond_id}"[:128]
-            tasks.append(
-                {
-                    "task_id": tid,
-                    "stage": "stage_c_robustness",
-                    "condition_id": cond_id,
-                    "entrant_id": eid,
-                    "dataset_id": ds["dataset_id"],
-                    "task_type": ds["task_type"],
-                    "category": ds.get("category", "iid_classification"),
-                    "primary_metric": ds["primary_metric"],
-                    "split_kind": ds.get("split_kind", "iid"),
-                    "tier": tier,
-                    "budget_s": tier_budget_s,
-                    "seed": seed,
-                    "shard_id": (order - 1) % 4,
-                    "order_index": order,
-                    "approved_image_digest": digests.get(eid),
-                }
-            )
-            order += 1
+        stage_c_cohorts.append(
+            {
+                "cohort_id": f"stage_c_robustness:{cond_id}",
+                "condition_id": cond_id,
+                "dataset": ds,
+                "seed": 501 + c_idx,
+                "budget_s": int(ds["budget_s"]),
+            }
+        )
+    stage_c_jobs = controller.plan_cohort_list_schedule(
+        stage_key="stage_c_robustness",
+        cohorts=stage_c_cohorts,
+        entrants=entrant_records,
+        start_order_index=len(stage_a_jobs) + len(stage_b_jobs) + 1,
+        cohort_start_index=(len(stage_a_ds) * len(stage_a_seeds)) + (len(stage_b_raw) * len(stage_b_seeds)),
+        remainder_offset=rem_after_b,
+    )
+    rem_after_c = rem_after_b + (len(stage_c_cohorts) % n_entrants)
 
     # Stage D Independent Replay (3 cases x 10 entrants = 30)
     stage_d_cases = list((budget_doc.get("stages", {}).get("stage_d_independent_replay") or {}).get("cases") or [])
@@ -392,37 +483,79 @@ def build_frozen_tasks(
         "clean_worker_replay_iid_regression": next((d for d in stage_a_ds if d.get("category") == "iid_regression"), stage_a_ds[0]),
         "clean_worker_replay_beyond_iid_temporal": next((d for d in stage_a_ds if d.get("category") == "temporal_generalization"), stage_a_ds[0]),
     }
+    stage_d_cohorts: list[dict[str, Any]] = []
     for d_idx, case_id in enumerate(stage_d_cases):
         ds = by_cat.get(str(case_id), stage_a_ds[d_idx % len(stage_a_ds)])
-        tier = str(ds.get("budget_tier", "small"))
-        tier_budget_s = int(ds.get("budget_s") or get_tier_resource_policy(tier)["time_budget_s"])
-        seed = 601 + d_idx
-        for eid in eligible_entrants:
-            tid = f"{campaign_id}_d_{eid}_{case_id}"[:128]
-            tasks.append(
-                {
-                    "task_id": tid,
-                    "stage": "stage_d_independent_replay",
-                    "replay_case_id": str(case_id),
-                    "entrant_id": eid,
-                    "dataset_id": ds["dataset_id"],
-                    "task_type": ds["task_type"],
-                    "category": ds.get("category", "iid_classification"),
-                    "primary_metric": ds["primary_metric"],
-                    "split_kind": ds.get("split_kind", "iid"),
-                    "tier": tier,
-                    "budget_s": tier_budget_s,
-                    "seed": seed,
-                    "shard_id": (order - 1) % 4,
-                    "order_index": order,
-                    "approved_image_digest": digests.get(eid),
-                }
-            )
-            order += 1
+        stage_d_cohorts.append(
+            {
+                "cohort_id": f"stage_d_independent_replay:{case_id}",
+                "replay_case_id": str(case_id),
+                "dataset": ds,
+                "seed": 601 + d_idx,
+                "budget_s": int(ds["budget_s"]),
+            }
+        )
+    stage_d_jobs = controller.plan_cohort_list_schedule(
+        stage_key="stage_d_independent_replay",
+        cohorts=stage_d_cohorts,
+        entrants=entrant_records,
+        start_order_index=len(stage_a_jobs) + len(stage_b_jobs) + len(stage_c_jobs) + 1,
+        cohort_start_index=(len(stage_a_ds) * len(stage_a_seeds)) + (len(stage_b_raw) * len(stage_b_seeds)) + len(stage_c_cohorts),
+        remainder_offset=rem_after_c,
+    )
 
+    all_jobs = stage_a_jobs + stage_b_jobs + stage_c_jobs + stage_d_jobs
+    fairness = controller.verify_fairness_invariants(all_jobs, require_position_balance=True)
+    stage_summaries = {
+        stage_name: AdaptiveBenchmarkController.summarize_position_balance(stage_jobs)
+        for stage_name, stage_jobs in (
+            ("stage_a_screening", stage_a_jobs),
+            ("stage_b_confirmatory", stage_b_jobs),
+            ("stage_c_robustness", stage_c_jobs),
+            ("stage_d_independent_replay", stage_d_jobs),
+        )
+    }
+    if not all(summary["balanced"] for summary in stage_summaries.values()):
+        raise RuntimeError(f"Per-stage positional balance invariant failed: {stage_summaries}")
+
+    tasks = [_job_to_control_task(job, campaign_id=campaign_id, digests=digests) for job in all_jobs]
     if len(tasks) != 1350:
         raise RuntimeError(f"Frozen scheduled task total mismatch: expected 1350, got {len(tasks)}")
-    return tasks, digests
+
+    frozen_config_sha256 = _canonical_frozen_config_digest(
+        eligible_entrants=eligible_entrants,
+        datasets=datasets,
+        budget_doc=budget_doc,
+    )
+    return {
+        "campaign_id": campaign_id,
+        "scheduler_version": controller.scheduler_version,
+        "frozen_config_sha256": frozen_config_sha256,
+        "schedule_sha256": fairness["schedule_sha256"],
+        "total_tasks": len(tasks),
+        "total_cohorts": fairness["total_cohorts"],
+        "eligible_entrants": eligible_entrants,
+        "fairness": fairness,
+        "stage_summaries": stage_summaries,
+        "decision_log": list(controller.decision_log),
+        "tasks": tasks,
+        "digests": digests,
+    }
+
+
+def build_frozen_tasks(
+    repo_root: Path,
+    campaign_id: str,
+    *,
+    require_qualified_digests: bool = True,
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Build the full 1,350-task frozen GC2 schedule (640 A + 600 B + 80 C + 30 D)."""
+    plan = build_frozen_schedule_plan(
+        repo_root,
+        campaign_id,
+        require_qualified_digests=require_qualified_digests,
+    )
+    return plan["tasks"], plan["digests"]
 
 
 def write_status_files(
@@ -802,6 +935,7 @@ def ensure_official_campaign_opened(
     admin_token: str,
     campaign_id: str,
     journal: SupervisorJournal,
+    runtime_dir: Path | None = None,
 ) -> dict[str, Any]:
     seed_control_plane_metadata(repo_root=repo_root, control_plane_url=control_plane_url, admin_token=admin_token)
     _, overview = _local_http_json(
@@ -813,12 +947,46 @@ def ensure_official_campaign_opened(
         journal.record_event("OFFICIALLY_OPENED", "OFFICIAL_CAMPAIGN_RESUMED", {"campaign_id": campaign_id})
         return {"resumed": True, "campaign_id": campaign_id}
 
-    tasks, _ = build_frozen_tasks(repo_root, campaign_id, require_qualified_digests=True)
+    plan = build_frozen_schedule_plan(repo_root, campaign_id, require_qualified_digests=True)
+    tasks = plan["tasks"]
+    if runtime_dir is not None:
+        sched_path = runtime_dir / f"frozen_schedule_{campaign_id}.json"
+        sched_payload = {
+            "campaign_id": campaign_id,
+            "scheduler_version": plan["scheduler_version"],
+            "frozen_config_sha256": plan["frozen_config_sha256"],
+            "schedule_sha256": plan["schedule_sha256"],
+            "total_tasks": plan["total_tasks"],
+            "total_cohorts": plan["total_cohorts"],
+            "fairness": plan["fairness"],
+            "stage_summaries": plan["stage_summaries"],
+            "tasks": tasks,
+        }
+        tmp_sched = sched_path.with_suffix(".tmp")
+        tmp_sched.write_text(json.dumps(sched_payload, indent=2, sort_keys=True), encoding="utf-8")
+        os.replace(tmp_sched, sched_path)
+
     _, enq = _local_http_json(
         "POST",
         f"{control_plane_url}/api/v2/control/campaigns/enqueue",
         headers={"Authorization": f"Bearer {admin_token}"},
-        body={"campaign_id": campaign_id, "officiality": "OFFICIAL_SANDBOXED", "tasks": tasks},
+        body={
+            "campaign_id": campaign_id,
+            "officiality": "OFFICIAL_SANDBOXED",
+            "scheduler_version": plan["scheduler_version"],
+            "schedule_sha256": plan["schedule_sha256"],
+            "spec": {
+                "officiality": "OFFICIAL_SANDBOXED",
+                "scheduler_version": plan["scheduler_version"],
+                "schedule_sha256": plan["schedule_sha256"],
+                "frozen_config_sha256": plan["frozen_config_sha256"],
+                "total_cohorts": plan["total_cohorts"],
+                "stage_summaries": plan["stage_summaries"],
+                "fairness_verified": plan["fairness"]["fair"],
+                "position_balance_max_min_diff": plan["fairness"]["max_min_diff_overall"],
+            },
+            "tasks": tasks,
+        },
         timeout_s=60.0,
     )
     journal.record_event("OFFICIALLY_OPENED", "OFFICIAL_CAMPAIGN_OPENED", enq)
@@ -1104,6 +1272,7 @@ def _run_main_command(
         admin_token=admin_tok,
         campaign_id=args.campaign_id,
         journal=journal,
+        runtime_dir=runtime_dir,
     )
 
     consecutive_transient = 0
