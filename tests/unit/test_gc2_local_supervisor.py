@@ -66,6 +66,22 @@ class GC2LocalSupervisorTests(unittest.TestCase):
                             "event_chain": {"valid": True, "checked_events": 1},
                         }
                     ).encode()
+                elif self.path.startswith("/api/v2/campaigns/schedule-provenance"):
+                    body = json.dumps(
+                        {
+                            "campaign_id": "AMDE-GC2-ULTIMATE-001",
+                            "officiality": "OFFICIAL_SANDBOXED",
+                            "status": "OPEN",
+                            "task_count": 1350,
+                            "order_indices_contiguous": True,
+                            "scheduler_version": "LEGACY_FIXED_ORDER",
+                            "schedule_provenance": "LEGACY_FIXED_ORDER",
+                            "stored_schedule_sha256": None,
+                            "stored_task_manifest_sha256": None,
+                            "stored_frozen_config_sha256": None,
+                            "recomputed_task_manifest_sha256": "a" * 64,
+                        }
+                    ).encode()
                 else:
                     body = json.dumps(
                         {
@@ -81,6 +97,9 @@ class GC2LocalSupervisorTests(unittest.TestCase):
                 self.wfile.write(body)
 
             def do_POST(self) -> None:  # noqa: N802
+                ln = int(self.headers.get("Content-Length", "0") or "0")
+                if ln > 0:
+                    self.rfile.read(ln)
                 auth = self.headers.get("Authorization", "")
                 calls.append((self.path, auth))
                 if self.path == "/api/v2/control/tasks/reap":
