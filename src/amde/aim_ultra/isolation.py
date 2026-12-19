@@ -334,6 +334,33 @@ def _source_root_for_worker() -> str:
     return str(Path(__file__).resolve().parents[2])
 
 
+def _record_pid_identity(tracked: dict[int, float | None], pid: int) -> None:
+    if pid in tracked:
+        return
+    try:
+        tracked[pid] = psutil.Process(pid).create_time()
+    except (psutil.Error, OSError):
+        tracked[pid] = None
+
+
+def _alive_tracked_pids(tracked: Mapping[int, float | None]) -> list[int]:
+    """Return tracked PIDs genuinely still alive (avoids PID-reuse and POSIX zombie false positives)."""
+    alive: list[int] = []
+    for pid, expected_ct in tracked.items():
+        if not psutil.pid_exists(pid):
+            continue
+        try:
+            ps = psutil.Process(pid)
+            if ps.status() == psutil.STATUS_ZOMBIE:
+                continue
+            if expected_ct is not None and abs(ps.create_time() - expected_ct) >= 0.5:
+                continue
+            alive.append(pid)
+        except (psutil.Error, OSError):
+            continue
+    return sorted(alive)
+
+
 def _kill_process_tree(pid: int) -> None:
     try:
         parent = psutil.Process(pid)
@@ -507,6 +534,8 @@ def run_isolated_candidate_worker(
                 job_created = False
                 raise IsolationError("Failed to assign isolated worker PID to Windows Job Object (fail-closed)")
 
+        tracked_pids: dict[int, float | None] = {}
+        _record_pid_identity(tracked_pids, proc.pid)
         overflow_evt = threading.Event()
         stop_evt = threading.Event()
         rss_acc: list[float] = []
@@ -539,10 +568,10 @@ def run_isolated_candidate_worker(
 
         if timed_out or overflowed:
             # Query peak commit & tracked PIDs BEFORE terminating/closing the job handle!
-            seen_pids: list[int] = [proc.pid]
             if job_created:
                 peak_commit_mib = job.query_peak_commit_mib()
-                seen_pids.extend(pid for pid in job.active_pids() if pid not in seen_pids)
+                for apid in job.active_pids():
+                    _record_pid_identity(tracked_pids, apid)
                 job.terminate_and_close()
                 job_created = False
             elif os.name != "nt":
@@ -555,10 +584,13 @@ def run_isolated_candidate_worker(
                 proc.wait(timeout=2.0)
             except Exception:
                 pass
-            orphan_pids = [pid for pid in seen_pids if psutil.pid_exists(pid)]
+            orphan_pids = _alive_tracked_pids(tracked_pids)
         exit_code = proc.returncode
         t_out.join(timeout=1.5)
         t_err.join(timeout=1.5)
+        # Re-check after pipe readers finish so fast children cannot race past the poll loop.
+        if overflow_evt.is_set():
+            overflowed = True
         stop_evt.set()
         poller.join(timeout=1.0)
         if rss_acc:
@@ -568,9 +600,11 @@ def run_isolated_candidate_worker(
 
         if job_created:
             peak_commit_mib = job.query_peak_commit_mib()
-            orphan_pids = [pid for pid in job.active_pids() if pid != proc.pid or proc.poll() is None]
-        elif (not timed_out) and (not overflowed) and proc is not None and psutil.pid_exists(proc.pid) and proc.poll() is None:
-            orphan_pids = [proc.pid]
+            for apid in job.active_pids():
+                _record_pid_identity(tracked_pids, apid)
+            orphan_pids = _alive_tracked_pids(tracked_pids)
+        elif (not timed_out) and (not overflowed):
+            orphan_pids = _alive_tracked_pids(tracked_pids)
     finally:
         if job_created:
             job.terminate_and_close()
@@ -702,6 +736,8 @@ def run_bounded_subprocess_command(
                 job.terminate_and_close()
                 job_created = False
                 raise IsolationError("Failed to assign bounded command PID to Windows Job Object (fail-closed)")
+        tracked_pids: dict[int, float | None] = {}
+        _record_pid_identity(tracked_pids, proc.pid)
         overflow_evt = threading.Event()
         t_out = threading.Thread(target=_read_stream_bounded, args=(proc.stdout, max_output_bytes, stdout_buf, overflow_evt), daemon=True)
         t_err = threading.Thread(target=_read_stream_bounded, args=(proc.stderr, max_output_bytes, stderr_buf, overflow_evt), daemon=True)
@@ -709,6 +745,11 @@ def run_bounded_subprocess_command(
         t_err.start()
         deadline = t0 + timeout_s
         while proc.poll() is None:
+            try:
+                for kid in psutil.Process(proc.pid).children(recursive=True):
+                    _record_pid_identity(tracked_pids, kid.pid)
+            except (psutil.Error, OSError):
+                pass
             if overflow_evt.is_set():
                 overflowed = True
                 break
@@ -718,6 +759,8 @@ def run_bounded_subprocess_command(
             time.sleep(0.02)
         if timed_out or overflowed:
             if job_created:
+                for apid in job.active_pids():
+                    _record_pid_identity(tracked_pids, apid)
                 job.terminate_and_close()
                 job_created = False
             elif os.name != "nt":
@@ -730,8 +773,21 @@ def run_bounded_subprocess_command(
                 proc.wait(timeout=2.0)
             except Exception:
                 pass
+        else:
+            if job_created:
+                for apid in job.active_pids():
+                    _record_pid_identity(tracked_pids, apid)
+            try:
+                for kid in psutil.Process(proc.pid).children(recursive=True):
+                    _record_pid_identity(tracked_pids, kid.pid)
+            except (psutil.Error, OSError):
+                pass
         t_out.join(timeout=1.5)
         t_err.join(timeout=1.5)
+        # Re-check after pipe readers finish so fast children cannot race past the poll loop.
+        if overflow_evt.is_set():
+            overflowed = True
+        alive_after = _alive_tracked_pids(tracked_pids)
         return {
             "exit_code": proc.returncode,
             "timed_out": timed_out,
@@ -740,7 +796,8 @@ def run_bounded_subprocess_command(
             "stdout": bytes(stdout_buf)[:max_output_bytes].decode("utf-8", errors="replace"),
             "stderr": bytes(stderr_buf)[:max_output_bytes].decode("utf-8", errors="replace"),
             "job_object_assigned": job.assigned if os.name == "nt" else None,
-            "pid_alive_after": psutil.pid_exists(proc.pid),
+            "pid_alive_after": len(alive_after) > 0,
+            "alive_pids_after": alive_after,
         }
     finally:
         if job_created:

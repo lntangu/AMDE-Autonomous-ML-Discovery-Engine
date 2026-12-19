@@ -197,14 +197,7 @@ def test_algir_v6_parity_steps0_formal_bounds_and_safe_canon() -> None:
     assert r_unb.decision == VerificationDecision.FAIL
     assert any("formal_bounds_required" in f for f in r_unb.failures)
 
-    # 3. Genuine V6 cross-check parity across momentum, adam_like, and sign_momentum!
-    auth_v6 = IndependentVerificationAuthority(VerificationPolicy(require_formal_bounds=False, require_replay_check=False))
-    for prog in (make_momentum_program(0.9), make_adam_like_program(0.9, 0.999), make_sign_momentum_program(0.9)):
-        rep = auth_v6.verify_candidate(prog, steps=6, use_isolated_worker=False, cross_check_v6=True)
-        assert rep.decision == VerificationDecision.PASS, (prog.name, rep.failures)
-        assert rep.test_scope["cross_check_v6"] is True
-
-    # 3b. require_replay_check=True MUST fail when use_isolated_worker=False skips replay!
+    # 3. require_replay_check=True MUST fail when use_isolated_worker=False skips replay!
     auth_rp = IndependentVerificationAuthority(VerificationPolicy(require_formal_bounds=True, require_replay_check=True))
     r_norp = auth_rp.verify_candidate(make_sign_momentum_program(), steps=4, use_isolated_worker=False)
     assert r_norp.decision == VerificationDecision.FAIL
@@ -221,6 +214,19 @@ def test_algir_v6_parity_steps0_formal_bounds_and_safe_canon() -> None:
     res_va = canonicalize_program(v_add)
     assert res_va.canonical_program.m_expr.op == "var"
     assert res_va.rules_applied == ("add_zero_left",)
+
+
+def test_optional_v6_cross_check_parity() -> None:
+    """Optional cross-check against amde.v6.verifier (skipped only when optional V6 ML deps absent)."""
+    try:
+        import amde.v6.verifier  # noqa: F401
+    except ImportError as exc:
+        pytest.skip(f"BLOCKED_OPTIONAL_DEP: amde.v6.verifier unavailable ({exc})")
+    auth_v6 = IndependentVerificationAuthority(VerificationPolicy(require_formal_bounds=False, require_replay_check=False))
+    for prog in (make_momentum_program(0.9), make_adam_like_program(0.9, 0.999), make_sign_momentum_program(0.9)):
+        rep = auth_v6.verify_candidate(prog, steps=6, use_isolated_worker=False, cross_check_v6=True)
+        assert rep.decision == VerificationDecision.PASS, (prog.name, rep.failures)
+        assert rep.test_scope["cross_check_v6"] is True
 
 
 def test_memory_binding_holdout_relabel_and_amf_lifecycle_hardening(tmp_path: Path) -> None:

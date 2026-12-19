@@ -768,6 +768,13 @@ def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> str:
 
 _MAX_VAULT_PAYLOAD_BYTES = 4 * 1024 * 1024
 _MAX_VAULT_LOG_ENTRIES = 512
+_WINDOWS_RESERVED_DEVICE_NAMES: frozenset[str] = frozenset(
+    {
+        "CON", "PRN", "AUX", "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+)
 
 
 class SealedHoldoutVault:
@@ -782,8 +789,18 @@ class SealedHoldoutVault:
 
     def _safe_key(self, key: str) -> str:
         k = require_non_empty_str(key, "holdout_key", max_len=128)
-        if not all(ch.isalnum() or ch in ("_", "-", ".") for ch in k) or ".." in k or k.startswith("."):
+        if (
+            any(ord(ch) < 32 for ch in k)
+            or not all(ch.isalnum() or ch in ("_", "-", ".") for ch in k)
+            or ".." in k
+            or k.startswith(".")
+            or k.endswith(".")
+            or k.endswith(" ")
+        ):
             raise HoldoutAccessError(f"Unsafe holdout key: {k!r}")
+        stem = k.split(".", 1)[0].upper()
+        if stem in _WINDOWS_RESERVED_DEVICE_NAMES:
+            raise HoldoutAccessError(f"Unsafe holdout key (reserved Windows device name): {k!r}")
         # Case-fold key on case-insensitive filesystems (Windows) to prevent alias collisions.
         return k.lower()
 
