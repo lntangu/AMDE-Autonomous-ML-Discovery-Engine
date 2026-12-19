@@ -3,12 +3,14 @@
 DO NOT EXECUTE until G23 independent design review passes with 0 open CRITICAL/HIGH findings
 and docs/research/VCFE_V2_PREREGISTRATION.md is frozen & hashed.
 
-Fixes ALL v1 custody & persistence defects:
-- Persists content-addressed ArtifactStore blobs under docs/research/vcfe_v2_evidence/artifact_store/.
+Closes ALL G17 & G23 persistence/custody defects:
+- Runs strictly HOLDOUT_METHODS_V2 (11 frozen methods; dev-only eig_cost/voi excluded).
+- Persists EXACT scored certificates for ALL 10 non-oracle methods in a SINGLE pass (zero double execution).
 - Persists vault_custody_receipt.json (hash-checked SealedHoldoutVault audit log; raw hidden blob stays out of public git).
-- Persists per_family_scores.json + per_case_public_results.jsonl (zero ground-truth labels) for LOFO/secondary audit.
-- Runs offline replay strictly from persisted store + ledger (ZERO re-execution of VCFE!).
-- Writes ALL JSON/JSONL/manifest/SHA256SUMS files strictly with LF bytes (no CRLF cross-platform checksum breakage!).
+- Persists per_family_scores.json + per_case_public_results.jsonl (zero hidden labels).
+- Runs offline replay strictly from persisted store + ledger + cross-checks per_case_public_results.jsonl.
+- Enforces regex DRAFT lock, non-empty out_dir refusal, externalized salt >= 16 chars (rejects public literals),
+  thread-cap <= 4 check, peak OS RSS <= 2048 MiB assertion, and LF-only bytes across all outputs.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -29,19 +32,22 @@ import numpy as np
 from amde.aim_ultra.contracts import AuthorityRole, sha256_bytes, utc_now_iso
 from amde.aim_ultra.data import SealedHoldoutVault
 from amde.aim_ultra.evidence import AppendOnlyEventLedger, ArtifactStore
-from amde.aim_ultra.resources import probe_host_resources
+from amde.aim_ultra.resources import THREAD_LIMIT_ENV_VARS, probe_host_resources
 from amde.aim_ultra.vcfe_v2 import (
-    ALL_METHODS_V2,
     DEV_FAMILIES_V2,
     HOLDOUT_FAMILIES_V2,
+    HOLDOUT_METHODS_V2,
     build_vcfe_suite_v2,
     evaluate_vcfe_v2_benchmark,
     replay_vcfe_v2_from_store,
-    run_vcfe_v2_method,
     suite_manifest_sha256_v2,
-    validate_suite_v2,
 )
-from amde.aim_ultra.vcfe_v2.benchmark import BlindCaseHandleV2, HiddenCaseSpecV2
+from amde.aim_ultra.vcfe_v2.benchmark import HiddenCaseSpecV2
+
+_FORBIDDEN_PUBLIC_SALTS: frozenset[str] = frozenset(
+    {"vcfe-blind-salt-v1", "vcfe-v2-blind-salt-20261219", "vcfe-v2-dev-salt-public"}
+)
+_DEV_SALT_PUBLIC = "vcfe-v2-dev-salt-public"
 
 
 def _write_lf_json(path: Path, obj: Any) -> str:
@@ -87,37 +93,62 @@ def _spec_from_json(d: dict[str, Any]) -> HiddenCaseSpecV2:
     )
 
 
+def _validate_prereg_frozen(prereg_text: str) -> None:
+    if re.search(r"status[\s:\*]+draft\b", prereg_text, flags=re.IGNORECASE):
+        raise RuntimeError("Refusing to open v2 holdout while VCFE_V2_PREREGISTRATION.md is marked DRAFT!")
+
+
+def _validate_out_dir_empty(out_dir: Path) -> None:
+    if out_dir.exists() and any(out_dir.iterdir()):
+        raise RuntimeError(f"Output dir {out_dir} is non-empty. Refusing run/retry to uphold single-shot policy.")
+
+
+def _validate_holdout_salt(raw: str) -> str:
+    salt = raw.strip()
+    if len(salt) < 16 or salt in _FORBIDDEN_PUBLIC_SALTS:
+        raise RuntimeError("VCFE_V2_HOLDOUT_SALT must be >= 16 chars and must not equal a public/default literal.")
+    return salt
+
+
 def main() -> int:
     repo_root = Path(__file__).resolve().parents[2]
     prereg_path = repo_root / "docs" / "research" / "VCFE_V2_PREREGISTRATION.md"
     if not prereg_path.exists():
         raise FileNotFoundError(f"Missing frozen v2 preregistration: {prereg_path}")
-    prereg_text = prereg_path.read_text(encoding="utf-8")
-    if "**Status:** **DRAFT**" in prereg_text:
-        raise RuntimeError("Refusing to open v2 holdout while VCFE_V2_PREREGISTRATION.md is still DRAFT!")
+    _validate_prereg_frozen(prereg_path.read_text(encoding="utf-8"))
 
     out_dir = repo_root / "docs" / "research" / "vcfe_v2_evidence"
-    if (out_dir / "vcfe_v2_blind_eval_summary.json").exists():
-        raise RuntimeError(f"v2 summary already exists at {out_dir}. Refusing rerun to uphold single-shot policy.")
-    out_dir.mkdir(parents=True, exist_ok=True)
+    _validate_out_dir_empty(out_dir)
 
     host = probe_host_resources(repo_root)
     if host.free_ram_gib < 6.0:
         raise RuntimeError(f"Free RAM {host.free_ram_gib:.2f} GiB below 6.0 GiB floor")
 
-    holdout_salt = os.environ.get("VCFE_V2_HOLDOUT_SALT", "").strip()
-    if not holdout_salt:
-        raise RuntimeError("Set VCFE_V2_HOLDOUT_SALT env var (externalized custodian salt required for v2 blind holdout)")
+    # Enforce global thread cap <= 4 via env inspection.
+    thread_env = {k: os.environ.get(k, "") for k in THREAD_LIMIT_ENV_VARS}
+    for k, v in thread_env.items():
+        if v and int(v) > 4:
+            raise RuntimeError(f"Thread env {k}={v} exceeds global cap <= 4")
+
+    holdout_salt = _validate_holdout_salt(os.environ.get("VCFE_V2_HOLDOUT_SALT", ""))
     salt_sha = sha256_bytes(holdout_salt.encode("utf-8"))
     prereg_sha = hashlib.sha256(prereg_path.read_bytes()).hexdigest()
     commit_sha = _git_head(repo_root)
     assert set(DEV_FAMILIES_V2).isdisjoint(HOLDOUT_FAMILIES_V2)
 
+    out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.perf_counter()
-    dev_specs = build_vcfe_suite_v2(split="dev", master_seed=20261220, salt="vcfe-v2-dev-salt-public")
-    dev_res = evaluate_vcfe_v2_benchmark(dev_specs, methods=ALL_METHODS_V2, seed=20261220, boot_reps=10000, sign_flip_reps=100000)
 
-    # Seal blind holdout; persist custody receipt JSON (excluding raw hidden blob from public repo!).
+    dev_specs = build_vcfe_suite_v2(split="dev", master_seed=20261220, salt=_DEV_SALT_PUBLIC)
+    dev_res = evaluate_vcfe_v2_benchmark(
+        dev_specs,
+        methods=HOLDOUT_METHODS_V2,
+        seed=20261220,
+        boot_reps=10000,
+        sign_flip_reps=100000,
+        random_repeats=5,
+    )
+
     with tempfile.TemporaryDirectory(prefix="amde_vcfe_v2_vault_") as vault_tmp:
         vault = SealedHoldoutVault(Path(vault_tmp), max_access_per_key=1)
         ho_raw = build_vcfe_suite_v2(split="holdout", master_seed=20261220, salt=holdout_salt)
@@ -134,56 +165,76 @@ def main() -> int:
         vault_state_text = (Path(vault_tmp) / ".sealed_access.json").read_text(encoding="utf-8")
         _write_lf_json(out_dir / "vault_custody_receipt.json", json.loads(vault_state_text))
 
-        ho_res = evaluate_vcfe_v2_benchmark(ho_specs, methods=ALL_METHODS_V2, seed=20261220, boot_reps=10000, sign_flip_reps=100000)
-
-        # Persist content-addressed certificate blobs & ledger for offline replay (NO re-running VCFE!).
-        store_dir = out_dir / "artifact_store"
-        store = ArtifactStore(store_dir)
+        # Single-pass evaluation persisting ALL 10 non-oracle methods directly (NO double execution!).
+        store = ArtifactStore(out_dir / "artifact_store")
         ledger_path = out_dir / "vcfe_v2_event_ledger.jsonl"
         ledger = AppendOnlyEventLedger(ledger_path)
+        ho_res = evaluate_vcfe_v2_benchmark(
+            ho_specs,
+            methods=HOLDOUT_METHODS_V2,
+            seed=20261220,
+            boot_reps=10000,
+            sign_flip_reps=100000,
+            random_repeats=5,
+            artifact_store=store,
+            ledger=ledger,
+        )
 
-        valid_ho, _ = validate_suite_v2(ho_specs)
-        persisted_methods = ("vcfe_v2_gde_eig", "vcfe_v1_frozen", "dynamic_rule_probes", "static_rule_probes")
+        # Write non-leaky per_case_public_results.jsonl from EXACT scored certs (excluding oracle_upper_bound!).
+        pub_rows: dict[str, dict[str, Any]] = {}
         pub_lines: list[str] = []
-        for idx, spec in enumerate(valid_ho):
-            for meth in persisted_methods:
-                cert = run_vcfe_v2_method(meth, BlindCaseHandleV2(spec), rng_seed=20261220 + idx, artifact_store=store, ledger=ledger)
-                assert cert.evidence_pointer is not None
-                # Public non-leaky record: zero ground_truth_causes, family, category, or twin!
-                pub_lines.append(
-                    json.dumps(
-                        {
-                            "certificate_id": cert.certificate_id,
-                            "case_token": cert.case_token,
-                            "method": cert.method,
-                            "predicted_causes": list(cert.predicted_causes),
-                            "abstained": cert.abstained,
-                            "confidence": cert.confidence,
-                            "artifact_sha256": cert.evidence_pointer.artifact_sha256,
-                            "ledger_seq": cert.evidence_pointer.ledger_seq,
-                        },
-                        sort_keys=True,
-                    )
-                )
+        for meth, cert_list in ho_res["certificates"].items():
+            if meth == "oracle_upper_bound":
+                continue
+            for cert in cert_list:
+                if cert.evidence_pointer is None:
+                    continue
+                rec = {
+                    "certificate_id": cert.certificate_id,
+                    "case_token": cert.case_token,
+                    "method": cert.method,
+                    "predicted_causes": list(cert.predicted_causes),
+                    "abstained": cert.abstained,
+                    "confidence": cert.confidence,
+                    "artifact_sha256": cert.evidence_pointer.artifact_sha256,
+                    "ledger_seq": cert.evidence_pointer.ledger_seq,
+                }
+                pub_rows[cert.evidence_pointer.artifact_sha256] = rec
+                pub_lines.append(json.dumps(rec, sort_keys=True))
         (out_dir / "per_case_public_results.jsonl").write_bytes(("\n".join(pub_lines) + "\n").encode("utf-8"))
 
+        # Offline replay strictly from persisted store + ledger + cross-check vs per_case_public_results.jsonl!
         ledger_check = ledger.verify_chain(require_anchor=True)
         raw_ledger_rows = [json.loads(line) for line in ledger_path.read_text(encoding="utf-8").splitlines() if line.strip()]
         offline_ok = 0
         offline_fail: list[dict[str, Any]] = []
         for row in raw_ledger_rows:
-            rep = replay_vcfe_v2_from_store(row["payload"]["artifact_sha256"], row, store)
+            asha = row["payload"]["artifact_sha256"]
+            rep = replay_vcfe_v2_from_store(asha, row, store)
             if rep["outcome"] == "VERIFIED_OFFLINE_MATCH":
-                offline_ok += 1
+                pub = pub_rows.get(asha)
+                stored = store.get_json(asha)
+                if (
+                    pub is None
+                    or pub["predicted_causes"] != stored.get("predicted_causes")
+                    or pub["abstained"] != stored.get("abstained")
+                    or pub["confidence"] != stored.get("confidence")
+                    or pub["ledger_seq"] != row.get("seq")
+                ):
+                    offline_fail.append({"certificate_id": rep["certificate_id"], "outcome": "PUBLIC_JSONL_MISMATCH"})
+                else:
+                    offline_ok += 1
             else:
                 offline_fail.append(rep)
 
-    # Persist per-family vectors (enables independent LOFO sensitivity checks!).
-    _write_lf_json(out_dir / "per_family_scores.json", ho_res["per_family_scores"])
+    peak_rss = ho_res["peak_rss_mib"]
+    if peak_rss is not None and peak_rss > 2048.0:
+        raise RuntimeError(f"Peak RSS {peak_rss} MiB exceeded 2048 MiB preregistered limit")
 
+    _write_lf_json(out_dir / "per_family_scores.json", ho_res["per_family_scores"])
     gen_gaps = {
         m: round(float(dev_res["metrics"][m]["family_mean_eca"]) - float(ho_res["metrics"][m]["family_mean_eca"]), 6)
-        for m in ALL_METHODS_V2
+        for m in HOLDOUT_METHODS_V2
     }
     summary = {
         "protocol_id": "vcfe-blind-prereg-v2",
@@ -192,14 +243,21 @@ def main() -> int:
         "preregistration_path": "docs/research/VCFE_V2_PREREGISTRATION.md",
         "preregistration_sha256": prereg_sha,
         "holdout_salt_sha256": salt_sha,
+        "dev_salt_public": _DEV_SALT_PUBLIC,
         "sealed_holdout_manifest_sha256": ho_manifest_sha,
         "sealed_holdout_blob_sha256": seal_sha,
         "vault_remaining_quota_after_eval": remaining,
+        "methods_evaluated": list(HOLDOUT_METHODS_V2),
+        "random_repeats": 5,
+        "tau_abstain": 0.55,
+        "pair_parsimony": 0.55,
+        "stopping_threshold": 0.96,
         "python_version": sys.version,
         "numpy_version": np.__version__,
         "platform": platform.platform(),
+        "thread_env": thread_env,
         "free_ram_gib_at_start": host.free_ram_gib,
-        "peak_rss_mib": ho_res["peak_rss_mib"],
+        "peak_rss_mib": peak_rss,
         "peak_rss_source": ho_res["peak_rss_source"],
         "total_wall_seconds": round(time.perf_counter() - t0, 3),
         "dev_summary": {k: v for k, v in dev_res.items() if k not in ("certificates", "per_family_scores")},
@@ -213,6 +271,11 @@ def main() -> int:
             "ledger_chain_valid": ledger_check["valid"],
             "ledger_head_sha256": ledger_check["head_sha256"],
         },
+        "note": (
+            "Raw hidden ground-truth specs stay excluded from public outputs. "
+            "If n_oracle_excluded > 0, holdout_summary.oracle_invalid_reasons lists excluded cases' metadata "
+            "solely for pre-scoring exclusion auditability."
+        ),
     }
     _write_lf_json(out_dir / "vcfe_v2_blind_eval_summary.json", summary)
     _write_lf_json(
@@ -223,10 +286,16 @@ def main() -> int:
             "code_commit_sha": commit_sha,
             "preregistration_sha256": prereg_sha,
             "holdout_salt_sha256": salt_sha,
+            "dev_salt_public": _DEV_SALT_PUBLIC,
             "sealed_holdout_manifest_sha256": ho_manifest_sha,
             "master_seed": 20261220,
             "boot_reps": 10000,
             "sign_flip_reps": 100000,
+            "random_repeats": 5,
+            "tau_abstain": 0.55,
+            "pair_parsimony": 0.55,
+            "stopping_threshold": 0.96,
+            "thread_env": thread_env,
             "python_version": sys.version,
             "numpy_version": np.__version__,
         },

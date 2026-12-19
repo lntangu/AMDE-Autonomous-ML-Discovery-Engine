@@ -7,7 +7,7 @@ from typing import Any, Sequence
 
 from ..contracts import CanonicalRecord, SCHEMA_VERSION
 from ..vcfe.benchmark import CAUSE_TO_INTERVENTION
-from .benchmark import HiddenCaseSpecV2, execute_case_rollout_v2
+from .benchmark import HiddenCaseSpecV2, compute_incremental_positive, execute_case_rollout_v2
 
 
 @dataclass(frozen=True)
@@ -97,21 +97,16 @@ def validate_case_v2(spec: HiddenCaseSpecV2) -> OracleValidationResultV2:
             or rem_obs["shift_detected"]
             or (rem_obs["final_loss"] < base["final_loss"] * 0.5 and rem_obs["final_loss"] < base["final_loss"] - 0.5)
         )
-        # G17 #2 fix: verify intervention specificity (unrelated probes must NOT falsely resolve single fault!).
+        # G17 #2 + G23 H2 fix: verify FULL incremental_positive specificity on every non-planted allowed action!
         if ok:
             for other_act in spec.allowed_interventions:
                 if other_act == inv:
                     continue
                 o_obs = _rollout_with_action(spec, other_act)
-                if (
-                    o_obs["reached_target"]
-                    or o_obs["eval_discrepancy_detected"]
-                    or o_obs["backend_discrepancy_detected"]
-                    or o_obs["shift_detected"]
-                ):
+                if compute_incremental_positive(base, o_obs):
                     return OracleValidationResultV2(
                         spec.case_token, spec.family, spec.category, False,
-                        f"non_specific_action_{other_act}_resolved_{cause}",
+                        f"non_specific_action_{other_act}_triggered_{cause}",
                         base_reached, bool(rem_obs["reached_target"]), None, None, None,
                     )
         return OracleValidationResultV2(
@@ -132,6 +127,13 @@ def validate_case_v2(spec: HiddenCaseSpecV2) -> OracleValidationResultV2:
             return OracleValidationResultV2(
                 spec.case_token, spec.family, spec.category, False,
                 "multi_contains_no_fault",
+                base_reached, None, None, None, None,
+            )
+        i1, i2 = CAUSE_TO_INTERVENTION[c1], CAUSE_TO_INTERVENTION[c2]
+        if i1 not in spec.allowed_interventions or i2 not in spec.allowed_interventions:
+            return OracleValidationResultV2(
+                spec.case_token, spec.family, spec.category, False,
+                "multi_required_action_blocked",
                 base_reached, None, None, None, None,
             )
         r1 = execute_case_rollout_v2(
@@ -155,12 +157,30 @@ def validate_case_v2(spec: HiddenCaseSpecV2) -> OracleValidationResultV2:
             use_independent_evaluator=("EVALUATOR_VERIFIER_FAULT" in (c1, c2)),
             check_shift_probe=("DISTRIBUTION_SHIFT" in (c1, c2)),
         )
+        # G23 C2 fix: verify BOTH orders unlock sequentially via incremental_positive (zero AND-gate deadlocks!).
+        o1_inc = compute_incremental_positive(base, r1)
+        o2_inc = compute_incremental_positive(base, r2)
+        rb_after_1 = execute_case_rollout_v2(
+            spec, frozenset({c1, c2}), prior_remediated=frozenset({c1}),
+            lr_sweep_active=(c2 == "HYPERPARAM_SEARCH_POLICY"),
+            use_independent_backend=(c2 == "BACKEND_DEFECT"),
+            use_independent_evaluator=(c2 == "EVALUATOR_VERIFIER_FAULT"),
+            check_shift_probe=(c2 == "DISTRIBUTION_SHIFT"),
+        )
+        rb_after_2 = execute_case_rollout_v2(
+            spec, frozenset({c1, c2}), prior_remediated=frozenset({c2}),
+            lr_sweep_active=(c1 == "HYPERPARAM_SEARCH_POLICY"),
+            use_independent_backend=(c1 == "BACKEND_DEFECT"),
+            use_independent_evaluator=(c1 == "EVALUATOR_VERIFIER_FAULT"),
+            check_shift_probe=(c1 == "DISTRIBUTION_SHIFT"),
+        )
+        both_orders_unlock = o1_inc and o2_inc and bool(rb_after_1["reached_target"]) and bool(rb_after_2["reached_target"])
         p_blocked = (not r1["reached_target"]) and (not r2["reached_target"])
         joint_ok = bool(rb["reached_target"])
-        ok = p_blocked and joint_ok
+        ok = p_blocked and joint_ok and both_orders_unlock
         return OracleValidationResultV2(
             spec.case_token, spec.family, spec.category, ok,
-            "multi_non_redundant_verified" if ok else f"multi_invalid(p1={r1['reached_target']},p2={r2['reached_target']},both={rb['reached_target']})",
+            "multi_non_redundant_both_orders_verified" if ok else f"multi_invalid(p1={r1['reached_target']},p2={r2['reached_target']},both={rb['reached_target']},inc1={o1_inc},inc2={o2_inc})",
             base_reached, joint_ok, p_blocked, None, None,
         )
 

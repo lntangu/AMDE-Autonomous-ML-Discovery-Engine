@@ -14,6 +14,7 @@ from .benchmark import (
 )
 from .engine import (
     ALL_METHODS_V2,
+    HOLDOUT_METHODS_V2,
     HYPOTHESIS_KEYS,
     VcfeV2Certificate,
     replay_vcfe_v2_from_store,
@@ -25,6 +26,7 @@ from .oracle import OracleValidationResultV2, validate_case_v2, validate_suite_v
 
 __all__ = [
     "ALL_METHODS_V2",
+    "HOLDOUT_METHODS_V2",
     "BlindCaseHandleV2",
     "DEV_FAMILIES_V2",
     "HOLDOUT_FAMILIES_V2",

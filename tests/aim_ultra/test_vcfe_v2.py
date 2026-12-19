@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import importlib.util
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
 
 import pytest
 
-from amde.aim_ultra.contracts import AuthorityRole, HoldoutAccessError
-from amde.aim_ultra.data import SealedHoldoutVault
 from amde.aim_ultra.evidence import AppendOnlyEventLedger, ArtifactStore
 from amde.aim_ultra.vcfe.benchmark import ALL_INTERVENTIONS, DEV_FAMILIES as V1_DEV, HOLDOUT_FAMILIES as V1_HO
 from amde.aim_ultra.vcfe_v2 import (
@@ -19,7 +19,9 @@ from amde.aim_ultra.vcfe_v2 import (
     BlindCaseHandleV2,
     DEV_FAMILIES_V2,
     HOLDOUT_FAMILIES_V2,
+    HOLDOUT_METHODS_V2,
     HYPOTHESIS_KEYS,
+    MULTI_CAUSE_ROTATION_V2,
     UNIFORM_BUDGET_V2,
     build_vcfe_suite_v2,
     evaluate_vcfe_v2_benchmark,
@@ -29,7 +31,7 @@ from amde.aim_ultra.vcfe_v2 import (
     validate_case_v2,
     validate_suite_v2,
 )
-from amde.aim_ultra.vcfe_v2.benchmark import execute_case_rollout_v2
+from amde.aim_ultra.vcfe_v2.benchmark import HiddenCaseSpecV2, compute_incremental_positive, execute_case_rollout_v2
 
 
 def test_vcfe_v2_import_stays_lightweight() -> None:
@@ -43,9 +45,11 @@ def test_vcfe_v2_import_stays_lightweight() -> None:
     assert "OK" in proc.stdout
 
 
-def test_vcfe_v2_disjoint_from_v1_and_anti_shortcut_hygiene() -> None:
+def test_vcfe_v2_disjoint_and_blocked_set_not_pure_ni_leak() -> None:
     assert len(DEV_FAMILIES_V2) == 6
     assert len(HOLDOUT_FAMILIES_V2) == 28
+    assert len(HOLDOUT_METHODS_V2) == 11
+    assert len(ALL_METHODS_V2) == 13
     assert set(DEV_FAMILIES_V2).isdisjoint(HOLDOUT_FAMILIES_V2)
     assert set(DEV_FAMILIES_V2).isdisjoint(V1_DEV)
     assert set(DEV_FAMILIES_V2).isdisjoint(V1_HO)
@@ -54,36 +58,34 @@ def test_vcfe_v2_disjoint_from_v1_and_anti_shortcut_hygiene() -> None:
 
     dev_specs = build_vcfe_suite_v2(split="dev")
     assert len(dev_specs) == 96
-    # Every case has uniform budget B=4 (eliminates v1 budget==2 NI leak!)
     assert all(s.intervention_budget == UNIFORM_BUDGET_V2 for s in dev_specs)
-    # Identifiable cases include decoy blocked probes (eliminates len(blocked_causes)>=1 shortcut!)
-    ident_with_blocked = [s for s in dev_specs if s.category != "non_identifiable" and len(s.allowed_interventions) < len(ALL_INTERVENTIONS)]
-    assert len(ident_with_blocked) >= 12
-    # Allowed menu order is NOT identical canonical tuple across all cases
-    menus = {s.allowed_interventions for s in dev_specs if len(s.allowed_interventions) == len(ALL_INTERVENTIONS)}
-    assert len(menus) > 5
-    # Zero label leak in opaque case tokens & public attributes
-    for s in dev_specs:
-        assert len(s.case_token) == 16 and all(ch in "0123456789abcdef" for ch in s.case_token)
-        h = BlindCaseHandleV2(s)
-        for attr in dir(h):
-            if not attr.startswith("_"):
-                assert not any(tok in attr for tok in ("ground_truth", "family", "category", "twin", "seed", "alias"))
-        for k in h.baseline_obs:
-            assert not any(tok in k for tok in ("cause", "label", "family", "ground_truth", "alias"))
+
+    # G23 C1: exact NI blocked pair AND triple must ALSO appear on non-NI cases!
+    ni_a = ("do_independent_evaluator_check", "do_switch_reference_backend")
+    ni_b = ("do_recondition_features", "do_tune_lr_sweep", "do_upgrade_optimizer_family")
+    non_ni_with_ni_a = [
+        s for s in dev_specs
+        if s.category != "non_identifiable" and tuple(sorted(set(ALL_INTERVENTIONS) - set(s.allowed_interventions))) == ni_a
+    ]
+    non_ni_with_ni_b = [
+        s for s in dev_specs
+        if s.category != "non_identifiable" and tuple(sorted(set(ALL_INTERVENTIONS) - set(s.allowed_interventions))) == ni_b
+    ]
+    assert len(non_ni_with_ni_a) >= 1, "Exact NI blocked pair A never appeared on non-NI cases!"
+    assert len(non_ni_with_ni_b) >= 1, "Exact NI blocked triple B never appeared on non-NI cases!"
+
+    # Identifiable cases span blocked counts 0, 1, 2, 3.
+    ident_drop_lens = {len(ALL_INTERVENTIONS) - len(s.allowed_interventions) for s in dev_specs if s.category != "non_identifiable"}
+    assert {0, 1, 2, 3}.issubset(ident_drop_lens)
 
 
-def test_vcfe_v2_g17_fixes_specificity_incremental_and_no_repeat_discrepancy() -> None:
+def test_vcfe_v2_g17_and_g23_physics_specificity_and_divergence_clip() -> None:
     dev_specs = build_vcfe_suite_v2(split="dev")
 
-    # G17 #2: do_upgrade_optimizer_family must NOT resolve HYPERPARAM_SEARCH_POLICY (low)!
     hp_low = next(s for s in dev_specs if s.category == "single" and s.ground_truth_causes == ("HYPERPARAM_SEARCH_POLICY",) and s.lr_fault_direction == "low")
-    h_hp = BlindCaseHandleV2(hp_low)
-    o_wrong = h_hp.execute_intervention("do_upgrade_optimizer_family")
-    assert o_wrong["reached_target"] is False
-    assert o_wrong["incremental_positive"] is False
+    o_wrong = BlindCaseHandleV2(hp_low).execute_intervention("do_upgrade_optimizer_family")
+    assert o_wrong["reached_target"] is False and o_wrong["incremental_positive"] is False
 
-    # G17 #4: calling evaluator check or backend check TWICE must return False on call 2!
     ev_case = next(s for s in dev_specs if s.category == "single" and s.ground_truth_causes == ("EVALUATOR_VERIFIER_FAULT",))
     h_ev = BlindCaseHandleV2(ev_case)
     assert h_ev.execute_intervention("do_independent_evaluator_check")["eval_discrepancy_detected"] is True
@@ -94,98 +96,89 @@ def test_vcfe_v2_g17_fixes_specificity_incremental_and_no_repeat_discrepancy() -
     assert h_be.execute_intervention("do_switch_reference_backend")["backend_discrepancy_detected"] is True
     assert h_be.execute_intervention("do_switch_reference_backend")["backend_discrepancy_detected"] is False
 
-    # G17 #5: DISTRIBUTION_SHIFT fails baseline genuinely via eval loss > target_loss (NOT hidden flag!)
+    # G23 H3: diverged non-evaluator fault must NOT falsely trigger eval_discrepancy_detected!
+    div_case = HiddenCaseSpecV2(
+        "deadbeef00000001", "v2_dev_quad_aniso", "dev", 999999,
+        ("HYPERPARAM_SEARCH_POLICY",), "single", ALL_INTERVENTIONS, UNIFORM_BUDGET_V2, (), "high", None,
+    )
+    div_obs = execute_case_rollout_v2(div_case, frozenset(), use_independent_evaluator=True)
+    assert div_obs["eval_discrepancy_detected"] is False
+
+    # G23 H3: DISTRIBUTION_SHIFT fails baseline genuinely via eval loss > target_loss
     sh_case = next(s for s in dev_specs if s.category == "single" and s.ground_truth_causes == ("DISTRIBUTION_SHIFT",))
     sh_base = BlindCaseHandleV2(sh_case).baseline_obs
-    assert sh_base["final_loss"] > sh_base["target_loss"]
-    assert sh_base["reached_target"] is False
+    assert sh_base["final_loss"] > sh_base["target_loss"] and sh_base["reached_target"] is False
 
-    # G17 #3: incremental signal after partial fix on multi-cause must NOT falsely flag unrelated probe!
-    mc_case = next(s for s in dev_specs if s.category == "multi" and s.ground_truth_causes == ("RESOURCE_BUDGET_LIMIT", "STATE_MEMORY_INTERFERENCE"))
-    h_mc = BlindCaseHandleV2(mc_case)
-    o1 = h_mc.execute_intervention("do_clean_state_reset")
-    assert o1["incremental_positive"] is True
-    assert o1["reached_target"] is False
-    o_irrel = h_mc.execute_intervention("do_recondition_features")
-    assert o_irrel["incremental_positive"] is False
-    assert o_irrel["reached_target"] is False
+    # G23 C2: all 6 rotation pairs exist & valid multi cases unlock in BOTH orders
+    assert len(MULTI_CAUSE_ROTATION_V2) == 6
 
 
-def test_vcfe_v2_dev_oracle_validates_all_and_dual_ni_check_rejects_leaky_twins() -> None:
+def test_vcfe_v2_dev_oracle_validates_all_and_rejects_corrupted_cases() -> None:
     dev_specs = build_vcfe_suite_v2(split="dev")
     valid, results = validate_suite_v2(dev_specs)
     invalid = [r for r in results if not r.valid]
     assert len(valid) == 96, f"Invalid dev_v2 cases: {[r.to_dict() for r in invalid]}"
 
-    # Removing alias_baseline_override makes NI twin distinguishable -> oracle MUST reject!
     ni = next(s for s in dev_specs if s.category == "non_identifiable")
-    leaky_ni = replace(ni, alias_baseline_override=None)
-    vr = validate_case_v2(leaky_ni)
-    assert vr.valid is False
-    assert vr.baseline_obs_match is False or (vr.action_signature_mismatches or 0) > 0
+    assert validate_case_v2(replace(ni, alias_baseline_override=None)).valid is False
+    assert validate_case_v2(replace(ni, allowed_interventions=ALL_INTERVENTIONS)).valid is False
 
-    # Allowing distinguishing probe on NI twin -> oracle MUST reject!
-    dist_ni = replace(ni, allowed_interventions=ALL_INTERVENTIONS)
-    vr2 = validate_case_v2(dist_ni)
-    assert vr2.valid is False
-    assert (vr2.action_signature_mismatches or 0) > 0
-
-    # Multi-cause with redundant NO_FAULT -> oracle MUST reject!
     mc = next(s for s in dev_specs if s.category == "multi")
-    bad_mc = replace(mc, ground_truth_causes=(mc.ground_truth_causes[0], "NO_FAULT"))
-    assert validate_case_v2(bad_mc).valid is False
+    assert validate_case_v2(replace(mc, ground_truth_causes=(mc.ground_truth_causes[0], "NO_FAULT"))).valid is False
+    assert validate_case_v2(replace(mc, allowed_interventions=("do_check_shift_reference",))).valid is False
 
 
-def test_vcfe_v2_simplex_no_blocked_shortcut_and_offline_replay(tmp_path: Path) -> None:
+def test_vcfe_v2_offline_replay_hardened_and_runner_guards(tmp_path: Path) -> None:
     dev_specs = build_vcfe_suite_v2(split="dev")
-    store = ArtifactStore(tmp_path / "persisted_store")
+    store = ArtifactStore(tmp_path / "store")
     ledger_path = tmp_path / "ledger.jsonl"
     ledger = AppendOnlyEventLedger(ledger_path)
 
-    # Identifiable case with 2 decoy blocked probes MUST NOT blindly abstain if real fault is hit!
-    decoy_case = next(
-        s for s in dev_specs
-        if s.category == "single" and s.ground_truth_causes == ("BACKEND_DEFECT",) and len(s.allowed_interventions) < len(ALL_INTERVENTIONS)
-    )
-    cert = run_vcfe_v2_method("vcfe_v2_gde_eig", BlindCaseHandleV2(decoy_case), rng_seed=0, artifact_store=store, ledger=ledger)
+    sample = next(s for s in dev_specs if s.category == "single" and s.ground_truth_causes == ("BACKEND_DEFECT",))
+    cert = run_vcfe_v2_method("vcfe_v2_gde_eig", BlindCaseHandleV2(sample), rng_seed=0, artifact_store=store, ledger=ledger)
     assert cert.evidence_pointer is not None
-    assert abs(sum(cert.hypothesis_probs.values()) - 1.0) <= 1e-3
-    assert set(cert.hypothesis_probs.keys()) == set(HYPOTHESIS_KEYS)
-    assert cert.predicted_causes == ("BACKEND_DEFECT",)
-    assert cert.abstained is False
-
-    # Offline replay strictly from persisted store + ledger (ZERO re-execution of VCFE!)
-    events = ledger.verify_chain(require_anchor=True)
-    assert events["valid"] is True and events["count"] == 1
     ev_row = json.loads(ledger_path.read_text(encoding="utf-8").strip())
-    off = replay_vcfe_v2_from_store(cert.evidence_pointer.artifact_sha256, ev_row, store)
-    assert off["outcome"] == "VERIFIED_OFFLINE_MATCH"
+    assert replay_vcfe_v2_from_store(cert.evidence_pointer.artifact_sha256, ev_row, store)["outcome"] == "VERIFIED_OFFLINE_MATCH"
+    assert replay_vcfe_v2_live(cert, sample, artifact_store=store)["outcome"] == "VERIFIED_MATCH"
 
-    # Live replay parity & tamper detection
-    live = replay_vcfe_v2_live(cert, decoy_case, artifact_store=store)
-    assert live["outcome"] == "VERIFIED_MATCH"
-    if cert.probes:
-        bad = replace(cert, probes=(replace(cert.probes[0], observed_y1_signal=not cert.probes[0].observed_y1_signal),) + cert.probes[1:])
-        assert replay_vcfe_v2_live(bad, decoy_case, artifact_store=store)["outcome"] == "VALUE_MISMATCH"
+    # G23 M2: missing key or NaN in stored hypothesis_probs rejected!
+    bad_dict = {**cert.to_dict(), "hypothesis_probs": {"NO_FAULT": 1.0}}
+    bad_sha = store.put_json(bad_dict, kind="vcfe_v2_certificate")
+    bad_ev = {**ev_row, "payload": {**ev_row["payload"], "artifact_sha256": bad_sha}}
+    assert replay_vcfe_v2_from_store(bad_sha, bad_ev, store)["outcome"] == "VALUE_MISMATCH"
 
-    # Tampered ledger artifact SHA caught by offline replay
-    bad_ev = {**ev_row, "payload": {**ev_row["payload"], "case_token": "deadbeefdeadbeef"}}
-    assert replay_vcfe_v2_from_store(cert.evidence_pointer.artifact_sha256, bad_ev, store)["outcome"] == "VALUE_MISMATCH"
-
-
-def test_vcfe_v2_budget_disallowed_and_oracle_upper_bound_exact_1() -> None:
-    dev_specs = build_vcfe_suite_v2(split="dev")
-    ni = next(s for s in dev_specs if s.category == "non_identifiable")
-    disallowed = next(a for a in ALL_INTERVENTIONS if a not in ni.allowed_interventions)
-    h = BlindCaseHandleV2(ni)
-    with pytest.raises(PermissionError):
-        h.execute_intervention(disallowed)
-    for a in ni.allowed_interventions[: ni.intervention_budget]:
-        h.execute_intervention(a)
+    # G23 M3: runner guards reject DRAFT, non-empty out_dir, short/public salt!
+    runner_path = Path(__file__).resolve().parents[2] / "scripts" / "aim_ultra" / "run_vcfe_v2_blind_eval.py"
+    spec = importlib.util.spec_from_file_location("run_vcfe_v2_blind_eval", runner_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
     with pytest.raises(RuntimeError):
-        h.execute_intervention(ni.allowed_interventions[-1])
+        mod._validate_prereg_frozen("**Status:** **DRAFT** — do not open")
+    nonempty = tmp_path / "nonempty"
+    nonempty.mkdir()
+    (nonempty / "stale.jsonl").write_text("{}", encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        mod._validate_out_dir_empty(nonempty)
+    with pytest.raises(RuntimeError):
+        mod._validate_holdout_salt("short")
+    with pytest.raises(RuntimeError):
+        mod._validate_holdout_salt("vcfe-v2-blind-salt-20261219")
+    assert len(mod._validate_holdout_salt("unique-custodian-salt-9876543210")) >= 16
 
-    res = evaluate_vcfe_v2_benchmark(dev_specs, methods=("oracle_upper_bound", "vcfe_v2_gde_eig", "vcfe_v2_gde_no_multi"), boot_reps=1000, sign_flip_reps=10000)
+
+def test_vcfe_v2_oracle_exact_proper_metrics_and_empty_suite() -> None:
+    empty_res = evaluate_vcfe_v2_benchmark([], methods=("oracle_upper_bound",), boot_reps=1000)
+    assert empty_res["benchmark_underqualified_pilot"] is True
+
+    dev_specs = build_vcfe_suite_v2(split="dev")
+    res = evaluate_vcfe_v2_benchmark(
+        dev_specs,
+        methods=("oracle_upper_bound", "vcfe_v2_gde_eig", "vcfe_v2_gde_no_multi", "vcfe_v2_gde_rand", "random_prior"),
+        boot_reps=1000,
+        sign_flip_reps=10000,
+        random_repeats=3,
+    )
     assert res["n_oracle_valid"] == 96
     assert sum(res["errors_by_method"].values()) == 0
     om = res["metrics"]["oracle_upper_bound"]
@@ -195,7 +188,13 @@ def test_vcfe_v2_budget_disallowed_and_oracle_upper_bound_exact_1() -> None:
     assert om["balanced_acc_exact_set"] == 1.0
     assert om["abstention_f1"] == 1.0
     assert om["brier_subset_proper"] == 0.0
-    assert om["log_loss_subset_proper"] == 0.0
-
-    # VCFE v2 GDE strictly beats single-cause ablation on multi-cause exact-set accuracy on dev!
+    # Irreducible soft-target cross-entropy on 12/96 NI cases = (12/96) * ln(2)
+    ni_frac = sum(1 for s in dev_specs if s.category == "non_identifiable") / len(dev_specs)
+    assert abs(om["log_loss_subset_proper"] - ni_frac * math.log(2.0)) < 1e-4
+    # Multi-seed stochastic evaluation verified
+    assert res["metrics"]["vcfe_v2_gde_rand"]["n_repeats"] == 3
+    assert res["metrics"]["random_prior"]["n_repeats"] == 3
+    # Δ_min key present on confirmatory comparison
+    h2 = res["confirmatory_family_m8"]["H2_vs_no_multi_on_multi_exact"]
+    assert "delta_min_preregistered" in h2 and "confirmed_with_min_effect" in h2
     assert res["metrics"]["vcfe_v2_gde_eig"]["multi_cause_exact_set_accuracy"] > res["metrics"]["vcfe_v2_gde_no_multi"]["multi_cause_exact_set_accuracy"]

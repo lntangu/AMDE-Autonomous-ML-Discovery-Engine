@@ -52,7 +52,7 @@
      \]
    - Break ties by `-INTERVENTION_COSTS[a_k]`, then deterministic action name (independent of menu order!).
 5. **Stopping & principled abstention (ZERO `blocked_causes` shortcut!):**
-   - Stop when `remaining_budget == 0` OR `max_S P(S) >= 0.96` (if `y2 == 1` already observed).
+   - Stop when `remaining_budget == 0` OR (`y2 == True` AND `max_S P(S) >= 0.96`).
    - Output `ABSTAIN` strictly iff `max_{S ∈ H} P(S) < τ_abstain` (pure posterior uncertainty — never inspects `len(blocked_causes)`!).
    - Proper probability simplex: emit `{tuple_key: p}` summing strictly to `1.0` over \(\mathcal{H}\) (with `abstain_prob = 1.0 - max_S P(S)` documented cleanly alongside `pred_set`).
 
@@ -74,7 +74,8 @@
    - **Dual indistinguishability oracle check:** For every `NON_IDENTIFIABLE` twin pair, `oracle_v2` verifies:
      1. Baseline observations are indistinguishable across ALL observable fields (`|o_a - o_b| <= ε` for numeric metrics, exact equality for booleans/step counts!).
      2. Post-intervention outcomes match identically across **every** action in `allowed_interventions`!
-   - Construct true indistinguishable twins cleanly: e.g., **matched observationally-aliased fault configurations** where both twins stall with identical `steps_executed=40`, matching loss/oscillation regime, AND disallowed distinguishing remedies! (Any twin failing either check is rejected pre-scoring by `oracle_v2`.)
+   - **True dual-checked sensor-aliasing confounder model (`alias_baseline_override`):** Discloses honestly that NI twin pairs use an explicit stale/aliased sensor readout wrapper (NOT claiming identical physical gradient equations), matched with decoy aliased single-fault `BACKEND_DEFECT`/`EVALUATOR_VERIFIER_FAULT` cases so probe deltas alone cannot identify NI status. `oracle_v2` enforces full observable-dict equality (`initial_loss`, `final_loss`, `best_loss`, `relative_reduction`, `oscillation_count`, `steps_executed`, `diverged`, `reached_target`) across baseline AND every allowed intervention.
+   - **Independent decoy masking (`C1` fix):** Non-NI cases sample blocked subsets of size `0..3` including the exact NI blocked pair and triple whenever irrelevant, eliminating blocked-set/count metadata leaks.
 4. **Budget parity:** Primary budget **`B = 4`** interventions across all active methods (enough to reliably probe 2 simultaneous causes without relying on luck); secondary descriptive sensitivity check at `B = 3` only on `dev` (not repeated peeking on holdout!).
 5. **Eleven fair methods (identical `BlindCaseHandle` & `B = 4`):**
    `random_prior`, `majority_prior`, `symptom_heuristic`, `static_rule_probes`, `dynamic_rule_probes`, `vcfe_v1_frozen`, `vcfe_v2_gde_rand`, `vcfe_v2_gde_no_abstain`, `vcfe_v2_gde_no_multi`, `vcfe_v2_gde_eig`, `oracle_upper_bound` *(privileged upper bound, NOT competitor)*.

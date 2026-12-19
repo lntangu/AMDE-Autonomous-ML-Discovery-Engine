@@ -41,6 +41,20 @@ HYPOTHESIS_KEYS: tuple[str, ...] = tuple(hyp_key(h) for h in ALL_HYPS)
 _KEY_TO_SET: dict[str, frozenset[str]] = {hyp_key(h): frozenset(h) for h in ALL_HYPS}
 _INV_TO_CAUSE: dict[str, str] = {v: k for k, v in CAUSE_TO_INTERVENTION.items()}
 
+HOLDOUT_METHODS_V2: tuple[str, ...] = (
+    "random_prior",
+    "majority_prior",
+    "symptom_heuristic",
+    "static_rule_probes",
+    "dynamic_rule_probes",
+    "vcfe_v1_frozen",
+    "vcfe_v2_gde_rand",
+    "vcfe_v2_gde_no_abstain",
+    "vcfe_v2_gde_no_multi",
+    "vcfe_v2_gde_eig",
+    "oracle_upper_bound",
+)
+
 ALL_METHODS_V2: tuple[str, ...] = (
     "random_prior",
     "majority_prior",
@@ -71,7 +85,7 @@ class ProbeRecordV2(CanonicalRecord):
     observed_final_loss: float
     entropy_before: float
     entropy_after: float
-    max_prob_before: float
+    max_prob_before: float | None
 
 
 @dataclass(frozen=True)
@@ -136,8 +150,9 @@ def _mechanism_odds(obs: Mapping[str, Any]) -> dict[str, float]:
         q["DATA_CORRUPTION_OR_NOISE"] = max(q["DATA_CORRUPTION_OR_NOISE"], 0.48)
         q["HYPERPARAM_SEARCH_POLICY"] = max(q["HYPERPARAM_SEARCH_POLICY"], 0.45)
         q["EVALUATOR_VERIFIER_FAULT"] = max(q["EVALUATOR_VERIFIER_FAULT"], 0.40)
-        if obs["initial_loss"] > 35.0 and obs["final_loss"] > 10.0:
-            q["DISTRIBUTION_SHIFT"] = 0.52
+    # G23 M1 fix: DISTRIBUTION_SHIFT minimizes shifted train_target, so eval final_loss > initial_loss * 2!
+    if obs["final_loss"] > obs["initial_loss"] * 2.0 and not obs["diverged"]:
+        q["DISTRIBUTION_SHIFT"] = max(q["DISTRIBUTION_SHIFT"], 0.56)
     if obs["final_loss"] < 5.0 and obs["steps_executed"] > 6 and not obs["diverged"]:
         q["REPRESENTATION_SCALING_DEFECT"] = 0.42
         q["ALGORITHMIC_EXPRESSIVITY_LIMIT"] = 0.42
@@ -174,7 +189,8 @@ def _likelihood_2bit(
     res_err = 0.03
     if target_cause in h_set:
         p1 = (1.0 - fnr) if y1 else fnr
-        rem = h_set - (remediated | {target_cause})
+        # G23 M4 fix: BlindCaseHandleV2 retains target_cause ONLY when y1 is True!
+        rem = h_set - (remediated | {target_cause}) if y1 else (h_set - remediated)
         p_reach = (1.0 - res_err) if not rem else res_err
     else:
         p1 = fpr if y1 else (1.0 - fpr)
@@ -243,7 +259,7 @@ def _dynamic_rule_order(obs: Mapping[str, Any], allowed: Sequence[str]) -> list[
     """Strong telemetry-branching deterministic rule baseline (zero hidden labels)."""
     if obs["steps_executed"] <= 6:
         pref = ["do_extend_steps", "do_clean_state_reset", "do_tune_lr_sweep", "do_switch_reference_backend"]
-    elif obs["initial_loss"] > 35.0 and obs["final_loss"] > 10.0 and not obs["diverged"]:
+    elif obs["final_loss"] > obs["initial_loss"] * 2.0 and not obs["diverged"]:
         pref = ["do_check_shift_reference", "do_independent_evaluator_check", "do_tune_lr_sweep", "do_recondition_features"]
     elif obs["diverged"]:
         pref = ["do_switch_reference_backend", "do_tune_lr_sweep", "do_clean_state_reset", "do_denoise_gradients"]
@@ -281,7 +297,7 @@ def _symptom_heuristic_guess(obs: Mapping[str, Any]) -> tuple[str, float]:
         return "NO_FAULT", 0.95
     if obs["steps_executed"] <= 6:
         return "RESOURCE_BUDGET_LIMIT", 0.65
-    if obs["initial_loss"] > 35.0 and obs["final_loss"] > 10.0 and not obs["diverged"]:
+    if obs["final_loss"] > obs["initial_loss"] * 2.0 and not obs["diverged"]:
         return "DISTRIBUTION_SHIFT", 0.55
     if obs["final_loss"] > 20.0 and obs["oscillation_count"] == 0:
         return "EVALUATOR_VERIFIER_FAULT", 0.50
@@ -359,7 +375,7 @@ def run_vcfe_v2_method(
                     observed_final_loss=pr.observed_final_loss,
                     entropy_before=pr.entropy_before,
                     entropy_after=pr.entropy_after,
-                    max_prob_before=0.0,
+                    max_prob_before=None,  # v1 does not expose unified 46-hyp max_prob (G23 H6)
                 )
             )
         h_init = probes[0].entropy_before if probes else _entropy(probs)
@@ -484,7 +500,8 @@ def run_vcfe_v2_method(
                     max_prob_before=round(m_b, 6),
                 )
             )
-            if y2 and max(cur_p.values()) >= 0.90:
+            # G23 H6 fix: align stopping threshold 0.96 with VCFE_V2_BENCHMARK_DESIGN.md!
+            if y2 and max(cur_p.values()) >= 0.96:
                 resolved = True
 
         h_final = _entropy(cur_p)
@@ -564,8 +581,20 @@ def replay_vcfe_v2_from_store(
         mismatches.append("case_token_mismatch")
     if payload.get("method") != stored.get("method"):
         mismatches.append("method_mismatch")
+    # G23 M2 fix: strict key-set, finiteness, [0,1] range, and simplex validation!
     probs = stored.get("hypothesis_probs", {})
-    if not isinstance(probs, dict) or abs(sum(float(v) for v in probs.values()) - 1.0) > 1e-3:
+    if (
+        not isinstance(probs, dict)
+        or set(probs.keys()) != set(HYPOTHESIS_KEYS)
+        or any(
+            isinstance(v, bool)
+            or not isinstance(v, (int, float))
+            or not math.isfinite(float(v))
+            or not (0.0 <= float(v) <= 1.0)
+            for v in probs.values()
+        )
+        or abs(sum(float(v) for v in probs.values()) - 1.0) > 1e-3
+    ):
         mismatches.append("hypothesis_simplex_invalid")
     return {
         "certificate_id": stored.get("certificate_id"),

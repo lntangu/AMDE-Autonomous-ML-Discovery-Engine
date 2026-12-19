@@ -2,7 +2,7 @@
 
 **Protocol ID:** `vcfe-blind-prereg-v2`  
 **Status:** **DRAFT** — **MUST pass independent read-only design review (G23) AND be committed/hashed BEFORE creating or opening the v2 blind holdout (G24)!**  
-**Salt Policy:** Fresh independent salt `vcfe-v2-blind-salt-20261219` (distinct from v1's `vcfe-blind-salt-v1`).  
+**Salt Policy:** Fresh externalized custodian salt supplied via `VCFE_V2_HOLDOUT_SALT` (>= 16 chars, never committed to git; SHA-256 recorded at runtime inside `replay_manifest.json`).  
 **Evidence Namespace:** `docs/research/vcfe_v2_evidence/` (never touches `docs/research/vcfe_evidence/`).
 
 ---
@@ -43,7 +43,10 @@ Using Holm worst-case `α = 0.05 / 8 = 0.00625`, two-sided, `target_power = 0.80
 ## 3. All-Outcome, Exclusion & Benchmark-Invalidation Rules
 
 - **All-outcome accounting:** Any crash, timeout, exception, or malformed prediction in any method stays in the denominator as `0.0` (wrong) with explicit status logged.
-- **Pre-scoring oracle exclusions ONLY:** Only cases failing independent `oracle_v2` validation *before* any method runs (healthy fails, single fails to break baseline, multi partial remedy resolves, or NI twin fails dual baseline+action indistinguishability) are excluded, with exact counts by family and cause logged.
+- **Multi-seed stochastic evaluation:** `random_prior` and `vcfe_v2_gde_rand` averaged over `R = 5` fixed independent seeds per case/family (`seed_eca_sd` reported).
+- **Proper scoring rules & NI floor:** Both `brier_subset_proper` and `log_loss_subset_proper` use soft target `{k1: 0.5, k2: 0.5}` on `NON_IDENTIFIABLE` twins (unique global minimizer `(0.5, 0.5)`; irreducible `log_loss` floor = `ln(2)` per NI case).
+- **Minimum effect (`Δ_min`):** Reported explicitly alongside Holm-adjusted `p <= 0.05` and CI low `> 0.0` (`confirmed_with_min_effect`).
+- **Pre-scoring oracle exclusions ONLY:** Only cases failing independent `oracle_v2` validation *before* any method runs (healthy fails, single fails necessity or full `incremental_positive` specificity, multi fails both-order sequential unlock / non-redundancy / allowed actions, or NI twin fails dual baseline+full-action indistinguishability) are excluded, with exact counts by family and cause logged.
 - **Benchmark invalidation threshold:** If `> 5%` (`> 22 / 448`) of holdout cases are rejected by `oracle_v2`, OR any entire family loses `>= 4 / 16` cases, mark the holdout benchmark **`UNDERQUALIFIED_PILOT`** rather than a fully qualified confirmatory benchmark.
 - **Stopping & anti-peeking rule:** Holdout sealed in `SealedHoldoutVault(max_access_per_key=1)` with durable custody receipt. Opened **once** as `VERIFIER`. Zero threshold tuning, prior edits, or re-runs allowed after opening.
 

@@ -83,11 +83,34 @@ assert set(HOLDOUT_FAMILIES_V2).isdisjoint(V1_HOLDOUT_FAMILIES)
 MULTI_CAUSE_ROTATION_V2: tuple[tuple[str, str], ...] = (
     ("RESOURCE_BUDGET_LIMIT", "STATE_MEMORY_INTERFERENCE"),
     ("BACKEND_DEFECT", "EVALUATOR_VERIFIER_FAULT"),
-    ("DATA_CORRUPTION_OR_NOISE", "REPRESENTATION_SCALING_DEFECT"),
-    ("HYPERPARAM_SEARCH_POLICY", "STATE_MEMORY_INTERFERENCE"),
+    ("RESOURCE_BUDGET_LIMIT", "BACKEND_DEFECT"),
+    ("RESOURCE_BUDGET_LIMIT", "DISTRIBUTION_SHIFT"),
     ("DISTRIBUTION_SHIFT", "EVALUATOR_VERIFIER_FAULT"),
-    ("ALGORITHMIC_EXPRESSIVITY_LIMIT", "DATA_CORRUPTION_OR_NOISE"),
+    ("REPRESENTATION_SCALING_DEFECT", "EVALUATOR_VERIFIER_FAULT"),
 )
+
+
+def _clip_loss(val: float) -> float:
+    return 1e6 if (not math.isfinite(val) or val > 1e6) else float(val)
+
+
+def compute_incremental_positive(prev_obs: dict[str, Any], post_obs: dict[str, Any]) -> bool:
+    """Unified observable incremental-improvement predicate shared by handle, oracle, and engines."""
+    prev_l = float(prev_obs.get("final_loss", 1e6))
+    post_l = float(post_obs.get("final_loss", 1e6))
+    prev_osc = int(prev_obs.get("oscillation_count", 0))
+    post_osc = int(post_obs.get("oscillation_count", 0))
+    prev_steps = int(prev_obs.get("steps_executed", 0))
+    post_steps = int(post_obs.get("steps_executed", 0))
+    return bool(
+        post_obs.get("eval_discrepancy_detected")
+        or post_obs.get("backend_discrepancy_detected")
+        or post_obs.get("shift_detected")
+        or (post_obs.get("reached_target") and not prev_obs.get("reached_target"))
+        or (post_l < prev_l * 0.5 and post_l < prev_l - 0.5)
+        or (prev_osc >= 6 and post_osc <= max(2, prev_osc // 3))
+        or (prev_steps <= 4 and post_steps >= prev_steps * 5)
+    )
 
 UNIFORM_BUDGET_V2 = 4
 
@@ -268,7 +291,7 @@ def execute_case_rollout_v2(
     x0 = obj.x0.copy()
     dim = obj.dim
 
-    # Varied fault severities per case seed (closes G17 #15 identical-constant template issue)
+    # Varied fault severities per case seed (note: trunc_steps fixed at 2 to reliably break convergence).
     trunc_steps = 2
     eval_bias = float(sev_rng.uniform(18.0, 36.0))
     spike_mag = float(sev_rng.uniform(22.0, 36.0))
@@ -305,12 +328,12 @@ def execute_case_rollout_v2(
 
     # G17 #5 fix: real distribution shift — optimizer steps minimize shifted train_target,
     # while reported evaluation loss measures unshifted eval_target (zero hardcoded reached leak!).
+    shift_vec = np.full(dim, shift_mag, dtype=np.float64)
+    prev_train_target = (eval_target + shift_vec) if "DISTRIBUTION_SHIFT" in prev_active else eval_target
     if "DISTRIBUTION_SHIFT" in active:
-        shift_vec = np.full(dim, shift_mag, dtype=np.float64)
         train_target = eval_target + shift_vec
-        shift_distance = float(np.linalg.norm(shift_vec))
     else:
-        shift_distance = 0.0
+        train_target = eval_target
 
     state = OptimizerState.zeros_like(x0)
     if "STATE_MEMORY_INTERFERENCE" in active:
@@ -374,9 +397,9 @@ def execute_case_rollout_v2(
         return float(losses[0]), float(losses[-1]), losses, st.x
 
     if lr_sweep_active:
-        # Realistic observable LR-bracket calibrator: probes safe factors around calibrated base_lr
-        # when lr is outside [0.25, 3.0] * base_lr (never leaks ground_truth_causes; stays no-op otherwise).
-        cand_lrs = (lr * 0.8, lr, lr * 1.15)
+        # Observable LR-bracket calibrator: probes safe factors around calibrated base_lr
+        # when lr is outside [0.02, 10.0] * base_lr; narrow local tweak otherwise (prevents H2 false positives).
+        cand_lrs = (lr * 0.9, lr, lr * 1.05)
         if lr < 0.02 * obj.base_lr or lr > 10.0 * obj.base_lr:
             cand_lrs = (obj.base_lr * 0.5, obj.base_lr, obj.base_lr * 1.5)
         best_res = None
@@ -395,16 +418,19 @@ def execute_case_rollout_v2(
     for i in range(1, len(losses) - 1):
         if (losses[i] - losses[i - 1]) * (losses[i + 1] - losses[i]) < 0:
             oscillations += 1
-    # Pure loss-based threshold — zero hardcoded fault check!
     reached = final_l <= obj.target_loss
 
-    # G17 #4 fix: compare strictly against pre-action active faults (prev_active), so repeating probe returns False!
+    # G17 #4 + G23 H3 fixes: clip identically to final_l & compare observable train-vs-eval loss on shift!
     eval_bias_detected = False
     if use_independent_evaluator:
-        unverified_l = obj.loss_fn(final_x, weights, eval_target) + (eval_bias if "EVALUATOR_VERIFIER_FAULT" in prev_active else 0.0)
+        unverified_raw = obj.loss_fn(final_x, weights, eval_target) + (eval_bias if "EVALUATOR_VERIFIER_FAULT" in prev_active else 0.0)
+        unverified_l = _clip_loss(unverified_raw)
         eval_bias_detected = abs(unverified_l - final_l) > 1.0
-    # Shift probe checks active shift vs unshifted reference ONLY when shift was still active prior to probe!
-    shift_detected = bool(check_shift_probe and ("DISTRIBUTION_SHIFT" in prev_active))
+    shift_detected = False
+    if check_shift_probe:
+        train_loss_at_x = _clip_loss(obj.loss_fn(final_x, weights, prev_train_target))
+        eval_loss_at_x = _clip_loss(obj.loss_fn(final_x, weights, eval_target))
+        shift_detected = abs(train_loss_at_x - eval_loss_at_x) > 1.0
     backend_mismatch_detected = False
     if use_independent_backend:
         _, active_l, _, _ = _run_once(lr, False, force_active_backend_bug=True)
@@ -492,16 +518,8 @@ class BlindCaseHandleV2:
             use_independent_evaluator=(action == "do_independent_evaluator_check"),
             check_shift_probe=(action == "do_check_shift_reference"),
         )
-        # G17 #3 fix: unified incremental signal check against previous cumulative state (_current_obs)!
-        prev_l = float(self._current_obs.get("final_loss", 1e6))
-        post_l = float(obs.get("final_loss", 1e6))
-        inc_pos = bool(
-            obs["eval_discrepancy_detected"]
-            or obs["backend_discrepancy_detected"]
-            or obs["shift_detected"]
-            or (obs["reached_target"] and not self._current_obs.get("reached_target"))
-            or (post_l < prev_l * 0.5 and post_l < prev_l - 0.5)
-        )
+        # G17 #3 + G23 C2 fix: unified incremental signal helper shared across handle, oracle, and engines!
+        inc_pos = compute_incremental_positive(self._current_obs, obs)
         if self._cumulative_mode and inc_pos:
             self._applied_remediations.add(cause_key)
             self._current_obs = dict(obs)
@@ -555,54 +573,61 @@ def build_vcfe_suite_v2(
         raise ValueError(f"split must be 'dev' or 'holdout', got {split!r}")
 
     specs: list[HiddenCaseSpecV2] = []
+    # Exact NI blocked sets are reused as decoy masks on non-NI cases where irrelevant (closes G23 C1!).
+    _ni_drop_a = ("do_switch_reference_backend", "do_independent_evaluator_check")
+    _ni_drop_b = ("do_recondition_features", "do_upgrade_optimizer_family", "do_tune_lr_sweep")
+
     for f_idx, fam in enumerate(families):
         pair_1 = MULTI_CAUSE_ROTATION_V2[f_idx % len(MULTI_CAUSE_ROTATION_V2)]
         pair_2 = MULTI_CAUSE_ROTATION_V2[(f_idx + 2) % len(MULTI_CAUSE_ROTATION_V2)]
-        # Rotate decoy masked irrelevant interventions onto selected identifiable cases
-        # so blocked intervention count NEVER signals non-identifiability!
-        decoy_drop_1 = ("do_check_shift_reference",)
-        decoy_drop_2 = ("do_clean_state_reset", "do_denoise_gradients")
-        decoy_drop_3 = ("do_recondition_features", "do_check_shift_reference")
+        fam_rng = random.Random(base_seed + f_idx * 31 + 17)
 
-        template: list[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...], str, bool]] = [
-            ("healthy", ("NO_FAULT",), tuple(a for a in ALL_INTERVENTIONS if a not in decoy_drop_1), (), "low", False),
-            ("single", ("RESOURCE_BUDGET_LIMIT",), ALL_INTERVENTIONS, (), "low", False),
-            ("single", ("STATE_MEMORY_INTERFERENCE",), ALL_INTERVENTIONS, (), "low", False),
-            ("single", ("REPRESENTATION_SCALING_DEFECT",), tuple(a for a in ALL_INTERVENTIONS if a not in decoy_drop_2), (), "low", False),
-            ("single", ("HYPERPARAM_SEARCH_POLICY",), ALL_INTERVENTIONS, (), "low", False),
-            ("single", ("HYPERPARAM_SEARCH_POLICY",), tuple(a for a in ALL_INTERVENTIONS if a not in decoy_drop_3), (), "high", False),
-            ("single", ("ALGORITHMIC_EXPRESSIVITY_LIMIT",), ALL_INTERVENTIONS, (), "low", False),
-            ("single", ("BACKEND_DEFECT",), tuple(a for a in ALL_INTERVENTIONS if a not in decoy_drop_2), (), "low", False),
-            ("single", ("EVALUATOR_VERIFIER_FAULT",), ALL_INTERVENTIONS, (), "low", False),
-            ("single", ("DATA_CORRUPTION_OR_NOISE",), ALL_INTERVENTIONS, (), "low", False),
-            ("single", ("DISTRIBUTION_SHIFT",), ALL_INTERVENTIONS, (), "low", False),
-            ("single", ("STATE_MEMORY_INTERFERENCE",), tuple(a for a in ALL_INTERVENTIONS if a not in decoy_drop_3), (), "high", False),
-            ("multi", pair_1, ALL_INTERVENTIONS, (), "low", False),
-            ("multi", pair_2, ALL_INTERVENTIONS, (), "low", False),
-            (
-                "non_identifiable",
-                ("BACKEND_DEFECT",),
-                tuple(a for a in ALL_INTERVENTIONS if a not in ("do_switch_reference_backend", "do_independent_evaluator_check")),
-                ("EVALUATOR_VERIFIER_FAULT",),
-                "low",
-                True,
-            ),
-            (
-                "non_identifiable",
-                ("REPRESENTATION_SCALING_DEFECT",),
-                tuple(a for a in ALL_INTERVENTIONS if a not in ("do_recondition_features", "do_upgrade_optimizer_family", "do_tune_lr_sweep")),
-                ("ALGORITHMIC_EXPRESSIVITY_LIMIT",),
-                "low",
-                True,
-            ),
+        raw_templates: list[tuple[str, tuple[str, ...], tuple[str, ...], str, bool]] = [
+            ("healthy", ("NO_FAULT",), (), "low", False),
+            ("single", ("RESOURCE_BUDGET_LIMIT",), (), "low", False),
+            ("single", ("STATE_MEMORY_INTERFERENCE",), (), "low", False),
+            ("single", ("REPRESENTATION_SCALING_DEFECT",), (), "low", False),
+            ("single", ("HYPERPARAM_SEARCH_POLICY",), (), "low", False),
+            ("single", ("HYPERPARAM_SEARCH_POLICY",), (), "high", False),
+            ("single", ("ALGORITHMIC_EXPRESSIVITY_LIMIT",), (), "low", False),
+            ("single", ("BACKEND_DEFECT",), (), "low", False),
+            ("single", ("EVALUATOR_VERIFIER_FAULT",), (), "low", False),
+            ("single", ("DATA_CORRUPTION_OR_NOISE",), (), "low", False),
+            ("single", ("DISTRIBUTION_SHIFT",), (), "low", False),
+            ("single", ("RESOURCE_BUDGET_LIMIT",), (), "low", False),
+            ("multi", pair_1, (), "low", False),
+            ("multi", pair_2, (), "low", False),
+            ("non_identifiable", ("BACKEND_DEFECT",), ("EVALUATOR_VERIFIER_FAULT",), "low", True),
+            ("non_identifiable", ("REPRESENTATION_SCALING_DEFECT",), ("ALGORITHMIC_EXPRESSIVITY_LIMIT",), "low", True),
         ]
-        for c_idx, (cat, causes, allowed, twin, lr_dir, use_alias) in enumerate(template):
+        # Build non-NI decoy pool per case (sizes 0..3 including exact NI blocked sets when non-causal!).
+        for c_idx, (cat, causes, twin, lr_dir, use_alias) in enumerate(raw_templates):
             c_seed = base_seed + f_idx * 100 + c_idx
             tok = _opaque_token(salt, fam, c_seed)
+            if cat == "non_identifiable":
+                drop = _ni_drop_a if "BACKEND_DEFECT" in causes else _ni_drop_b
+                allowed = tuple(a for a in ALL_INTERVENTIONS if a not in drop)
+            else:
+                req = {CAUSE_TO_INTERVENTION[c] for c in causes if c in CAUSE_TO_INTERVENTION}
+                eligible_drops: list[tuple[str, ...]] = [()]
+                if not (req & set(_ni_drop_a)):
+                    eligible_drops.append(_ni_drop_a)
+                if not (req & set(_ni_drop_b)):
+                    eligible_drops.append(_ni_drop_b)
+                pool = [a for a in ALL_INTERVENTIONS if a not in req]
+                if len(pool) >= 1:
+                    eligible_drops.append((fam_rng.choice(pool),))
+                if len(pool) >= 2:
+                    eligible_drops.append(tuple(sorted(fam_rng.sample(pool, 2))))
+                if len(pool) >= 3:
+                    eligible_drops.append(tuple(sorted(fam_rng.sample(pool, 3))))
+                drop = fam_rng.choice(eligible_drops)
+                allowed = tuple(a for a in ALL_INTERVENTIONS if a not in drop)
+
             shuffled = _shuffled_allowed(salt, tok, allowed)
             alias = None
-            if use_alias:
-                # Build shared aliased baseline from primary cause so BOTH twins produce identical baseline_obs!
+            # Apply stale/aliased sensor readout to NI twins AND selected single BE/EV/RS confounders (closes G23 H1!)
+            if use_alias or (cat == "single" and causes[0] in ("BACKEND_DEFECT", "EVALUATOR_VERIFIER_FAULT") and (c_idx + f_idx) % 2 == 0):
                 probe_spec = HiddenCaseSpecV2(tok, fam, split, c_seed, causes, cat, shuffled, UNIFORM_BUDGET_V2, twin, lr_dir, None)
                 alias = _shared_alias_baseline(probe_spec)
             specs.append(
