@@ -21,7 +21,7 @@ from typing import Any
 from amde.aim_ultra.contracts import AuthorityRole, sha256_bytes, sha256_canonical, strict_canonical_json, utc_now_iso
 from amde.aim_ultra.data import SealedHoldoutVault
 from amde.aim_ultra.evidence import AppendOnlyEventLedger, ArtifactStore
-from amde.aim_ultra.resources import sample_host_memory_gib, sample_process_memory_mib
+from amde.aim_ultra.resources import probe_host_resources, sample_process_memory_mib
 from amde.aim_ultra.vcfe import (
     ALL_METHODS,
     DEV_FAMILIES,
@@ -83,8 +83,9 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Check RAM floor (>= 6 GiB free) before running evaluation
-    _, free_ram_gib = sample_host_memory_gib()
-    if free_ram_gib is not None and free_ram_gib < 6.0:
+    host_state = probe_host_resources(repo_root)
+    free_ram_gib = host_state.free_ram_gib
+    if free_ram_gib < 6.0:
         raise RuntimeError(f"Free physical RAM {free_ram_gib:.2f} GiB below required 6.0 GiB floor")
 
     prereg_sha = hashlib.sha256(prereg_path.read_bytes()).hexdigest()
@@ -196,7 +197,7 @@ def main() -> int:
                 "mismatch_count": len(replay_mismatches),
                 "mismatches": replay_mismatches,
                 "ledger_chain_valid": ledger_check["valid"],
-                "ledger_event_count": ledger_check["event_count"],
+                "ledger_event_count": ledger_check["count"],
                 "ledger_head_sha256": ledger_check["head_sha256"],
             },
             "preregistered_checks": {
