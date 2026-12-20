@@ -581,9 +581,12 @@ def replay_vcfe_v2_from_store(
         mismatches.append("case_token_mismatch")
     if payload.get("method") != stored.get("method"):
         mismatches.append("method_mismatch")
-    # G23 M2 fix: strict key-set, finiteness, [0,1] range, and simplex validation!
+    # G23 Round 2 M2/M3 fix: skip strict simplex check ONLY for explicitly marked status=="ERROR" fallback certs.
     probs = stored.get("hypothesis_probs", {})
-    if (
+    if stored.get("status") == "ERROR":
+        if not isinstance(probs, dict) or set(probs.keys()) != set(HYPOTHESIS_KEYS):
+            mismatches.append("error_cert_keys_invalid")
+    elif (
         not isinstance(probs, dict)
         or set(probs.keys()) != set(HYPOTHESIS_KEYS)
         or any(

@@ -11,6 +11,7 @@ import psutil
 
 from amde.research.statistics import bootstrap_mean_ci, holm_bonferroni, paired_sign_flip
 
+from ..contracts import AuthorityRole, CanonicalRecord, EvidencePointer, SCHEMA_VERSION, utc_now_iso
 from ..evidence import AppendOnlyEventLedger, ArtifactStore
 from ..vcfe.benchmark import CAUSE_TO_INTERVENTION
 from .benchmark import BlindCaseHandleV2, HiddenCaseSpecV2
@@ -185,8 +186,8 @@ def evaluate_vcfe_v2_benchmark(
                     )
                 except Exception as exc:
                     err_cnt += 1
-                    # G23 M6 fix: worst-case error penalty so crashes cannot beat confident guesses on Brier/LogL!
-                    cert = VcfeV2Certificate(
+                    # G23 M6 + Round 2 H4 fix: worst-case penalty AND persist synthetic ERROR cert so zero scored certs are dropped!
+                    err_cert = VcfeV2Certificate(
                         certificate_id=f"err_{method}_{spec.case_token}_r{rep_i}",
                         case_token=spec.case_token,
                         method=method,
@@ -205,6 +206,21 @@ def evaluate_vcfe_v2_benchmark(
                         status="ERROR",
                         error_detail=f"{type(exc).__name__}:{exc}",
                     )
+                    if persist_this_rep and artifact_store is not None:
+                        art_sha = artifact_store.put_json(err_cert.to_dict(), kind="vcfe_v2_certificate")
+                        lseq = None
+                        lsha = None
+                        if ledger is not None:
+                            ev = ledger.append(
+                                "VCFE_V2_CERTIFICATE_ISSUED",
+                                {"certificate_id": err_cert.certificate_id, "case_token": spec.case_token, "method": method, "artifact_sha256": art_sha},
+                                actor_role=AuthorityRole.VERIFIER,
+                            )
+                            lseq = int(ev["seq"])
+                            lsha = str(ev["event_sha256"])
+                        cert = VcfeV2Certificate(**{**err_cert.__dict__, "evidence_pointer": EvidencePointer(art_sha, "vcfe_v2_certificate", err_cert.certificate_id, lseq, lsha)})
+                    else:
+                        cert = err_cert
                 if rep_i == 0:
                     certs.append(cert)
 

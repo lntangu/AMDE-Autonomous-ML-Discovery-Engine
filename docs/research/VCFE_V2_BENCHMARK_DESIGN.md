@@ -75,12 +75,12 @@
      1. Baseline observations are indistinguishable across ALL observable fields (`|o_a - o_b| <= ε` for numeric metrics, exact equality for booleans/step counts!).
      2. Post-intervention outcomes match identically across **every** action in `allowed_interventions`!
    - **True dual-checked sensor-aliasing confounder model (`alias_baseline_override`):** Discloses honestly that NI twin pairs use an explicit stale/aliased sensor readout wrapper (NOT claiming identical physical gradient equations), matched with decoy aliased single-fault `BACKEND_DEFECT`/`EVALUATOR_VERIFIER_FAULT` cases so probe deltas alone cannot identify NI status. `oracle_v2` enforces full observable-dict equality (`initial_loss`, `final_loss`, `best_loss`, `relative_reduction`, `oscillation_count`, `steps_executed`, `diverged`, `reached_target`) across baseline AND every allowed intervention.
-   - **Independent decoy masking (`C1` fix):** Non-NI cases sample blocked subsets of size `0..3` including the exact NI blocked pair and triple whenever irrelevant, eliminating blocked-set/count metadata leaks.
+   - **Balanced `{ni_a, ni_b}` decoy masking (`C1` Round 2 fix):** *Every* case (`healthy`, `single`, `multi`, `non_identifiable`) drops either `ni_a` (`do_switch_reference_backend`, `do_independent_evaluator_check`) or `ni_b` (`do_recondition_features`, `do_upgrade_optimizer_family`, `do_tune_lr_sweep`) with exact `50/50` balance per family (and across every 6-family rotation cycle for `healthy`/`single`/`multi`/`NI`), giving `MI(blocked_set; is_ni) == 0.0`, `MI(len(blocked); is_ni) == 0.0`, and `MI(blocked_set; category) == 0.0` (on full cycles). Note the inherent mathematical boundary: required causal actions cannot be blocked on identifiable cases, so conditional `MI(blocked_set; cause)` remains non-zero structurally, while `vcfe_v2_gde_eig` never inspects `blocked_set` directly.
 4. **Budget parity:** Primary budget **`B = 4`** interventions across all active methods (enough to reliably probe 2 simultaneous causes without relying on luck); secondary descriptive sensitivity check at `B = 3` only on `dev` (not repeated peeking on holdout!).
 5. **Eleven fair methods (identical `BlindCaseHandle` & `B = 4`):**
    `random_prior`, `majority_prior`, `symptom_heuristic`, `static_rule_probes`, `dynamic_rule_probes`, `vcfe_v1_frozen`, `vcfe_v2_gde_rand`, `vcfe_v2_gde_no_abstain`, `vcfe_v2_gde_no_multi`, `vcfe_v2_gde_eig`, `oracle_upper_bound` *(privileged upper bound, NOT competitor)*.
 6. **Persistent offline-replayable evidence (`docs/research/vcfe_v2_evidence/`):**
-   - Persists `artifact_store/` (all JSON cert blobs), `per_case_public_results.jsonl` (zero hidden labels), `per_family_scores.json`, `vcfe_v2_event_ledger.jsonl` + `.anchor.json`, `vault_custody_receipt.json` (copied hash-checked `.sealed_access.json` audit log; raw hidden blob kept out of public tree with SHA-256 recorded), `replay_manifest.json` (full Python/NumPy/env/salts/commit), **all LF-only (`newline="\n"`)**, and `SHA256SUMS.txt`.
+   - Persists `artifact_store/` (all 10 non-oracle method cert blobs, including synthetic `ERROR` fallback certs; stochastic `R=5` methods persist rep `0` as audit sample), `per_case_public_results.jsonl` (zero hidden labels), `per_family_scores.json`, `vcfe_v2_event_ledger.jsonl` + `.anchor.json`, `vault_custody_receipt.json` (copied hash-checked `.sealed_access.json` audit log; raw hidden blob kept out of public tree with SHA-256 recorded), `replay_manifest.json` (full Python/NumPy/env/salts/commit), **all LF-only (`newline="\n"`)**, and `SHA256SUMS.txt`.
 
 ## 4. Corrected Metric Definitions (Fixing All G18 Defects)
 
@@ -89,12 +89,12 @@
 - **`multi_cause_exact_set_accuracy`:** `I[pred_set == sorted(truth)]` strictly on `category == "multi"`.
 - **`macro_f1_exact_set` & `balanced_acc_exact_set`:** computed over canonical **exact-set labels** (sorted tuple string; fixes v1 unsorted `[0]` bug so `oracle_upper_bound = 1.0000`!).
 - **`brier_subset_proper`:** \(\sum_{h \in \mathcal{H}} (p(h) - \mathbb{I}[h = Y])^2\) over strict probability simplex (`sum(p) == 1.0`; `range [0, 2]`, `0.0` perfect!).
-- **`log_loss_subset_proper`:** \(-\ln(\max(10^{-6}, p(Y)))\).
+- **`log_loss_subset_proper`:** \(-\ln(\max(10^{-6}, p(Y)))\) on identifiable cases; on `NON_IDENTIFIABLE` twin pairs `{k1, k2}`, consistent soft target `{k1: 0.5, k2: 0.5}` cross-entropy \(-0.5\ln(\max(10^{-6}, p(k_1))) - 0.5\ln(\max(10^{-6}, p(k_2)))\) (unique global minimizer `(0.5, 0.5)`; irreducible `ln(2)` floor per NI case).
 - **`brier_confidence_mse`:** `(conf - exact_ok)^2` (clearly renamed from v1 `brier_score`!).
 - **`ece_10bin` & `ece_adaptive_10bin`:** fixed-width & equal-mass 10-bin ECE.
 - **`false_confidence_rate`:** `mean(I[conf >= 0.80 and pred_set != exp_set])`.
 - **`abstention_f1` / `precision` / `recall`:** on `category == "non_identifiable"`.
-- **`mean_info_gain_per_cost`:** strictly `(H(P_0) - H(P_T)) / total_cost` over the **single unified posterior** `P`.
-- **`unnecessary_probe_rate`:** probes executed *after* `max_h P(h) >= 0.90` OR on `healthy` cases / total probes (non-degenerate!).
+- **`mean_info_gain_per_cost`:** strictly `(H(P_0) - H(P_T)) / total_cost` over the **single unified posterior** `P` (`None` for `vcfe_v1_frozen`, which uses an incompatible 9-singleton entropy).
+- **`unnecessary_probe_rate`:** probes executed on `healthy` cases OR after resolution (`y2 == True`) OR after `max_prob_before >= 0.75`, divided by eligible probes (`max_prob_before is not None`; `None` for `vcfe_v1_frozen`).
 - **`mean_active_regret_vs_oracle`:** computed strictly for active-probing methods (not 0-probe guessers).
 - **`peak_rss_os_mib`:** OS `peak_wset` (Windows) / `ru_maxrss` (POSIX) when available, else snapshot RSS clearly labeled.

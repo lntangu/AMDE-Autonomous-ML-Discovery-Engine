@@ -86,7 +86,7 @@ MULTI_CAUSE_ROTATION_V2: tuple[tuple[str, str], ...] = (
     ("RESOURCE_BUDGET_LIMIT", "BACKEND_DEFECT"),
     ("RESOURCE_BUDGET_LIMIT", "DISTRIBUTION_SHIFT"),
     ("DISTRIBUTION_SHIFT", "EVALUATOR_VERIFIER_FAULT"),
-    ("REPRESENTATION_SCALING_DEFECT", "EVALUATOR_VERIFIER_FAULT"),
+    ("RESOURCE_BUDGET_LIMIT", "REPRESENTATION_SCALING_DEFECT"),
 )
 
 
@@ -600,29 +600,50 @@ def build_vcfe_suite_v2(
             ("non_identifiable", ("BACKEND_DEFECT",), ("EVALUATOR_VERIFIER_FAULT",), "low", True),
             ("non_identifiable", ("REPRESENTATION_SCALING_DEFECT",), ("ALGORITHMIC_EXPRESSIVITY_LIMIT",), "low", True),
         ]
-        # Build non-NI decoy pool per case (sizes 0..3 including exact NI blocked sets when non-causal!).
+        # Balanced {ni_a, ni_b} decoy masking (closes G23 C1 Round 2!):
+        # EVERY case (healthy, single, multi, NI) drops EITHER ni_a (len 2) OR ni_b (len 3),
+        # yielding exact 50/50 marginal balance -> MI(blocked_set; is_ni) = 0 and MI(blocked_set; category) ~ 0!
+        assigned_drops: list[tuple[str, ...]] = [()] * len(raw_templates)
+        flex_single_idxs: list[int] = []
+        non_ni_a = 0
+        non_ni_b = 0
+        for c_idx, (cat, causes, _twin, _lr_dir, _use_alias) in enumerate(raw_templates):
+            if cat == "non_identifiable":
+                assigned_drops[c_idx] = _ni_drop_a if "BACKEND_DEFECT" in causes else _ni_drop_b
+            elif cat == "healthy":
+                pick = _ni_drop_a if (f_idx % 2 == 0) else _ni_drop_b
+                assigned_drops[c_idx] = pick
+                if pick == _ni_drop_a:
+                    non_ni_a += 1
+                else:
+                    non_ni_b += 1
+            else:
+                req = {CAUSE_TO_INTERVENTION[c] for c in causes if c in CAUSE_TO_INTERVENTION}
+                can_a = not bool(req & set(_ni_drop_a))
+                can_b = not bool(req & set(_ni_drop_b))
+                if can_a and not can_b:
+                    assigned_drops[c_idx] = _ni_drop_a
+                    non_ni_a += 1
+                elif can_b and not can_a:
+                    assigned_drops[c_idx] = _ni_drop_b
+                    non_ni_b += 1
+                elif cat == "multi":
+                    # Flexible multi pairs take ni_a to balance forced ni_b multi pairs across the 6-family cycle.
+                    assigned_drops[c_idx] = _ni_drop_a
+                    non_ni_a += 1
+                else:
+                    flex_single_idxs.append(c_idx)
+        fam_rng.shuffle(flex_single_idxs)
+        target_each = len([t for t in raw_templates if t[0] != "non_identifiable"]) // 2
+        need_a = max(0, target_each - non_ni_a)
+        for pos_i, c_idx in enumerate(flex_single_idxs):
+            assigned_drops[c_idx] = _ni_drop_a if pos_i < need_a else _ni_drop_b
+
         for c_idx, (cat, causes, twin, lr_dir, use_alias) in enumerate(raw_templates):
             c_seed = base_seed + f_idx * 100 + c_idx
             tok = _opaque_token(salt, fam, c_seed)
-            if cat == "non_identifiable":
-                drop = _ni_drop_a if "BACKEND_DEFECT" in causes else _ni_drop_b
-                allowed = tuple(a for a in ALL_INTERVENTIONS if a not in drop)
-            else:
-                req = {CAUSE_TO_INTERVENTION[c] for c in causes if c in CAUSE_TO_INTERVENTION}
-                eligible_drops: list[tuple[str, ...]] = [()]
-                if not (req & set(_ni_drop_a)):
-                    eligible_drops.append(_ni_drop_a)
-                if not (req & set(_ni_drop_b)):
-                    eligible_drops.append(_ni_drop_b)
-                pool = [a for a in ALL_INTERVENTIONS if a not in req]
-                if len(pool) >= 1:
-                    eligible_drops.append((fam_rng.choice(pool),))
-                if len(pool) >= 2:
-                    eligible_drops.append(tuple(sorted(fam_rng.sample(pool, 2))))
-                if len(pool) >= 3:
-                    eligible_drops.append(tuple(sorted(fam_rng.sample(pool, 3))))
-                drop = fam_rng.choice(eligible_drops)
-                allowed = tuple(a for a in ALL_INTERVENTIONS if a not in drop)
+            drop = assigned_drops[c_idx]
+            allowed = tuple(a for a in ALL_INTERVENTIONS if a not in drop)
 
             shuffled = _shuffled_allowed(salt, tok, allowed)
             alias = None
