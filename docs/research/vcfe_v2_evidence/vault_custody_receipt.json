@@ -1,0 +1,36 @@
+{
+  "counts": {
+    "vcfe_holdout_v2": 1
+  },
+  "denied_dropped": 0,
+  "items": {
+    "vcfe_holdout_v2": {
+      "blob_sha256": "a2d9d713cd252e5fce011cf2ffe5f486feb9f2bf9f17ea1a2de3070b6656c110",
+      "generator_family": null,
+      "materialized_sha256": null,
+      "max_access": 1,
+      "sealed_at": "2026-12-20T14:38:44Z"
+    }
+  },
+  "log": [
+    {
+      "action": "SEAL",
+      "allowed": true,
+      "key": "vcfe_holdout_v2",
+      "role": "HOLDOUT_CUSTODIAN",
+      "sha256": "a2d9d713cd252e5fce011cf2ffe5f486feb9f2bf9f17ea1a2de3070b6656c110",
+      "ts": "2026-12-20T14:38:44Z"
+    },
+    {
+      "access_number": 1,
+      "action": "ACCESS_GRANTED",
+      "allowed": true,
+      "key": "vcfe_holdout_v2",
+      "purpose": "g24_preregistered_single_shot_v2",
+      "role": "VERIFIER",
+      "ts": "2026-12-20T14:38:44Z"
+    }
+  ],
+  "persisted_max_access": 1,
+  "state_sha256": "03ac4f361683bb3c86c42f919efe9389bcbdc423bbeb4f5190743ef25be8f93c"
+}
