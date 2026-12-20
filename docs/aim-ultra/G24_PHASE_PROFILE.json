@@ -1,0 +1,106 @@
+{
+  "dev_end_to_end_profile": {
+    "eval_total_s": 126.7006,
+    "ledger_subbreakdown_s": {
+      "atomic_write_both_store_and_anchor_s": 8.5094,
+      "read_rows_unlocked_s": 20.0745,
+      "sha256_file_s": 22.7928
+    },
+    "method_wall_sum_s": 25.5983,
+    "n_cases": 96,
+    "n_persisted_events": 960,
+    "n_replayed_ok": 960,
+    "n_sha_entries": 963,
+    "n_store_puts": 960,
+    "n_valid": 96,
+    "phases_s": {
+      "dev_oracle_validation_standalone_s": 9.3351,
+      "dev_suite_build_s": 0.2628,
+      "eval_compute_and_stats_s": 59.5341,
+      "eval_oracle_internal_s": 9.6895,
+      "ledger_append_s": 41.1585,
+      "offline_replay_s": 2.9413,
+      "public_jsonl_write_s": 0.0189,
+      "sha256sums_s": 0.5269,
+      "store_put_json_s": 16.3186,
+      "verify_chain_s": 0.1423
+    },
+    "phases_sum_s": 139.928,
+    "process_mem": {
+      "commit_label": "windows_private_commit",
+      "commit_mib": 40.168,
+      "rss_mib": 52.91
+    },
+    "total_wall_s": 140.4229,
+    "unexplained_pct": 0.3524,
+    "unexplained_s": 0.4949
+  },
+  "empirical_append_slowdown_ratio_4480_vs_500": 6.58,
+  "g24_reference": {
+    "method_wall_sum_s": 119.519,
+    "n_holdout_events": 4480,
+    "non_method_wall_s": 937.092,
+    "total_wall_seconds": 1056.611
+  },
+  "generated_at_utc": "2026-12-20T15:51:15Z",
+  "note": "Synthetic ledger test isolates AppendOnlyEventLedger.append() on identical NTFS filesystem and ~512B/line payload matching G24 (2.29 MB / 4480 lines). Actual G24 run also included an unpersisted dev evaluation, 4480 blob fsync writes, 4480 offline replays, and 4487-file SHA256SUMS generation.",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "schema_version": "4.0.0",
+  "scope": "DEV_SPLIT_PLUS_SYNTHETIC_LEDGER_SCALE (ZERO holdout access, ZERO protected mutations)",
+  "synthetic_ledger_scale_4480": {
+    "chain_valid": true,
+    "checkpoints": [
+      {
+        "batch_n": 500,
+        "batch_s": 15.834,
+        "cumulative_s": 15.834,
+        "ledger_bytes": 240392,
+        "ms_per_append_in_batch": 31.669,
+        "seq_reached": 500
+      },
+      {
+        "batch_n": 500,
+        "batch_s": 27.643,
+        "cumulative_s": 43.477,
+        "ledger_bytes": 480893,
+        "ms_per_append_in_batch": 55.285,
+        "seq_reached": 1000
+      },
+      {
+        "batch_n": 1000,
+        "batch_s": 91.478,
+        "cumulative_s": 134.955,
+        "ledger_bytes": 962893,
+        "ms_per_append_in_batch": 91.478,
+        "seq_reached": 2000
+      },
+      {
+        "batch_n": 1000,
+        "batch_s": 145.532,
+        "cumulative_s": 280.487,
+        "ledger_bytes": 1444893,
+        "ms_per_append_in_batch": 145.532,
+        "seq_reached": 3000
+      },
+      {
+        "batch_n": 1000,
+        "batch_s": 199.52,
+        "cumulative_s": 480.007,
+        "ledger_bytes": 1926893,
+        "ms_per_append_in_batch": 199.52,
+        "seq_reached": 4000
+      },
+      {
+        "batch_n": 480,
+        "batch_s": 99.98,
+        "cumulative_s": 579.987,
+        "ledger_bytes": 2158253,
+        "ms_per_append_in_batch": 208.293,
+        "seq_reached": 4480
+      }
+    ],
+    "n_events": 4480,
+    "verify_chain_s": 0.419
+  }
+}

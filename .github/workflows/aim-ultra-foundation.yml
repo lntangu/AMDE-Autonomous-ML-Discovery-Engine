@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/aim-ultra-foundation
+      - research/aim-ultra-completion
     paths:
       - "src/amde/aim_ultra/**"
       - "tests/aim_ultra/**"
@@ -25,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-2022]
-        python-version: ['3.11', '3.12']
+        python-version: ['3.11', '3.12', '3.14']
     runs-on: ${{ matrix.os }}
     env:
       PYTHONUTF8: "1"

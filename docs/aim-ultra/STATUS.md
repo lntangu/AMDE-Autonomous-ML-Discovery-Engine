@@ -1,17 +1,38 @@
 # AIM ULTRA — Canonical Foundation & Post-Foundation Status
 
 **Updated:** 2026-12-20 (UTC+07:00)  
-**Active Research Branch:** `research/vcfe-blind-v2` (branched from `research/aim-ultra-foundation` @ `879f98456914bb691ff4028d29f43d28d5db3e2c`)  
+**Active Integration Branch:** `research/aim-ultra-completion` (branched from `research/vcfe-blind-v2` @ `b9c30ffe08c2a2ffa49c4a95a053f97ce132a011`)  
 **Worktree:** `C:\Users\Admin\Downloads\amde-aim-ultra`  
 **Protected Baselines (Unchanged):**
 - Tag `v7.1.1`: object `4ea46e661f33b83a02b93173a3447ea8b40d80e6` → commit `7b033ec7e48f44dcb48f5de8e227ae3a91621c46`
 - Foundation anchor: `faed1e5f21bc83f25b0afb052294bf8426e57f55`
 - Foundation baseline: `c15799816f0808e89601b77815e00ce51bf8a5e8`
+- Foundation HEAD: `879f98456914bb691ff4028d29f43d28d5db3e2c` (also VCFE v1 historical evidence, untouched)
+- VCFE v2 frozen branch: `research/vcfe-blind-v2` @ `b9c30ffe08c2a2ffa49c4a95a053f97ce132a011` (untouched; erratum recorded separately in `docs/research/VCFE_V2_ERRATUM_20261220.md`)
 - AIM V3 reference (read-only): `94ea47f358a4e8f5418e688e8411693da19919e4`
 - Dirty original repo (untouched): `05cda2582ca30300db63b6abd3bb2dc3739e3219` (`25` dirty status lines)
-- VCFE v1 historical evidence (untouched): `879f98456914bb691ff4028d29f43d28d5db3e2c`
+- Planning workspace (read-only): `aim_ultra_architecture_plan` @ `05cda2582ca30300db63b6abd3bb2dc3739e3219`
 
-**Current Status:** Foundation **G0–G11 PASS** (CI green 4/4). VCFE v1 **G16–G19 COMPLETE (`G17 = FAIL`, archived read-only)**. VCFE v2 **G20–G24 PASS**, **G25 `CONDITIONAL PASS`** (valid reproducible synthesis & strong improvement over v1 on multi-cause/proper-scoring, **negative/not-supported** vs strong hybrid rule baselines `static_rule_probes`/`dynamic_rule_probes`).
+**Current Status:** Foundation **G0–G11 PASS** (CI green 4/4). VCFE v1 **G16–G19 COMPLETE (`G17 = FAIL`, archived read-only)**. VCFE v2 **G20–G24 PASS**, **G25 `CONDITIONAL PASS`** (valid reproducible synthesis & strong improvement over v1 on multi-cause/proper-scoring, **negative/not-supported** vs strong hybrid rule baselines `static_rule_probes`/`dynamic_rule_probes`). **M0 (`research/aim-ultra-completion`) complete pending review & CI check; M1–M2 authorized staged post-review; M3–M6 NOT yet authorized.**
+
+## 0. Progress Estimates (Weighted Engineering Estimates — Not Probabilities)
+
+- **Foundation WBS (narrow frozen G0–G9 checklist + G11 CI):** `100%` (historical frozen baseline)
+- **Foundation Completion (strict engineering rubric):** **`86.30%`** `[77.05%, 92.28%]`
+- **Functional AIM ULTRA Product Completion:** **`30.57%`** `[22.60%, 38.38%]` *(binary-only conservative floor intuition: `~15–20%`)*
+- **Qualification / Readiness Completion:** **`19.20%`** `[15.34%, 22.36%]` *(updated only when verifiable deliverable evidence changes)*
+- **Mandatory Post-M6 Condition:** Repeat **full-system Track B qualification** under enforced Linux cgroup v2 `memory.max = 2147483648` bytes *after* M6 integrates real local AMF/Strategic Reasoner (M5 core result alone is insufficient).
+- **Mandatory Stable-Release Blocker:** `Q-10` external independent replication (`PENDING_EXTERNAL` — outside primary authoring host, OS user, and model-subagent environment).
+
+## 0.1 M0 Deliverables (`research/aim-ultra-completion`)
+
+| Deliverable | Path | Evidence |
+|---|---|---|
+| CI branch + Python 3.14 matrix | `.github/workflows/aim-ultra-foundation.yml` | Added `research/aim-ultra-completion` trigger & Python `'3.14'` |
+| Dated VCFE v2 erratum | `docs/research/VCFE_V2_ERRATUM_20261220.md` | Documents `b8bc3a3` vs `01c71f7` discrepancy & null vault metadata without altering frozen files |
+| G24 phase profile | `docs/aim-ultra/G24_PHASE_PROFILE.json` | Dev end-to-end `140.42s` (`0.35%` unexplained): `ledger_append_s=41.16s`, `eval_compute_and_stats_s=59.53s` (`methods=25.60s`), `store_put_json_s=16.32s`, `oracle=9.69s+9.34s`, `replay=2.94s`; synthetic `N=4,480` NTFS ledger = **`579.99s`** (`6.58x` slower per append at 4,480 vs 500) |
+| Track B cgroup v2 probe & report | `scripts/aim_ultra/probe_cgroup_v2.py`, `docs/aim-ultra/CGROUP_V2_CAPABILITY_CHECK.md` | WSL2 Ubuntu **`CAPABLE_VERIFIED`** (`memory.max=2147483648`, `memory.swap.max=0`, `bwrap 0.11.1`); Kaggle `NOT_CHECKED_NO_SESSION` |
+| Local verification | `tests/aim_ultra` | `compileall` exit `0`; `52 passed, 1 skipped` (Py `3.14.7`, `109.13s`) |
 
 ## 1. Gate Summary (G0–G25)
 
