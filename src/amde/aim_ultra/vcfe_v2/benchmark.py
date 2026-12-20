@@ -202,13 +202,14 @@ def _make_objective_v2(family: str, seed: int) -> _ObjectiveV2:
         gf = lambda x, w, t: w * (x - t) + 0.20 * ((x - t) ** 3)
         base_lr = 0.18
     elif family in ("v2_ho_powell_block", "v2_ho_block_diag_stiff"):
-        lf = lambda x, w, t: float(0.5 * np.sum(w * (x - t) ** 2) + 0.12 * np.sum(((x[0::2] - t[0::2]) + 0.5 * (x[1::2] - t[1::2])) ** 2))
+        n_even = (dim // 2) * 2
+        lf = lambda x, w, t: float(0.5 * np.sum(w * (x - t) ** 2) + 0.12 * np.sum(((x[0:n_even:2] - t[0:n_even:2]) + 0.5 * (x[1:n_even:2] - t[1:n_even:2])) ** 2))
         def gf(x: np.ndarray, w: np.ndarray, t: np.ndarray) -> np.ndarray:
             d = x - t
             g = w * d
-            s = d[0::2] + 0.5 * d[1::2]
-            g[0::2] += 0.24 * s
-            g[1::2] += 0.12 * s
+            s = d[0:n_even:2] + 0.5 * d[1:n_even:2]
+            g[0:n_even:2] += 0.24 * s
+            g[1:n_even:2] += 0.12 * s
             return g
     elif family in ("v2_ho_rotated_huber", "v2_ho_berhu_smooth"):
         delta = 0.7

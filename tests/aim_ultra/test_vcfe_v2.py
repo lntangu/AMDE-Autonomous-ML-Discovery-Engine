@@ -220,6 +220,19 @@ def test_vcfe_v2_error_cert_persisted_and_replayed(tmp_path: Path, monkeypatch: 
         assert rep["outcome"] == "VERIFIED_OFFLINE_MATCH"
 
 
+def test_vcfe_v2_all_objective_shapes_odd_and_even_dims() -> None:
+    """Pure numerical contract test (zero fault/holdout generation): every objective handles dims 4..8 cleanly."""
+    import numpy as np
+    from amde.aim_ultra.vcfe_v2.benchmark import _make_objective_v2
+    for fam in DEV_FAMILIES_V2 + HOLDOUT_FAMILIES_V2:
+        for seed in range(10):
+            obj = _make_objective_v2(fam, seed)
+            val = obj.loss_fn(obj.x0, obj.base_weights, obj.target)
+            grad = obj.grad_fn(obj.x0, obj.base_weights, obj.target)
+            assert math.isfinite(val), f"{fam} seed={seed} non-finite loss"
+            assert grad.shape == obj.x0.shape and np.all(np.isfinite(grad)), f"{fam} seed={seed} bad grad"
+
+
 def test_vcfe_v2_oracle_exact_proper_metrics_and_empty_suite() -> None:
     empty_res = evaluate_vcfe_v2_benchmark([], methods=("oracle_upper_bound",), boot_reps=1000)
     assert empty_res["benchmark_underqualified_pilot"] is True
