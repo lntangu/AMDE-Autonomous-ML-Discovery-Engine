@@ -17,6 +17,7 @@ AMDE is an open-source Python project for **automated machine learning on struct
 - **V7.1.1 public technical overview:** [`docs/AMDE_V7_1_1_TECHNICAL_OVERVIEW.md`](docs/AMDE_V7_1_1_TECHNICAL_OVERVIEW.md) — architecture, capabilities, native runtime, GPU boundaries, evidence, and limitations.
 - **V7.1.0 OMEGA v3.0 benchmark & engineering audit:** [`benchmarks/OMEGA/v3.0/README.md`](benchmarks/OMEGA/v3.0/README.md)
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
+- **Historical source archives:** [archive/ARCHIVE_INDEX.md](archive/ARCHIVE_INDEX.md) — verified ZIP snapshots for every Git tag, with commit pins and SHA-256 download verification.
 - **V7.1 Stable product requirements:** [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
 - **Historical V7.0 Alpha reference (`7.0.0a1`):** [`docs/V7_ALPHA_COMPARISON.md`](docs/V7_ALPHA_COMPARISON.md), [`docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md`](docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md)
 - **Issues and bug reports:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues>

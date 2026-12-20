@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "repository": "lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+  "inventory_date": "2026-12-19",
+  "inventory_source": "GitHub refs/tags and GitHub Releases API; annotated tags dereferenced to commit SHAs",
+  "archive_method": "GitHub-generated source archives addressed by immutable commit SHA",
+  "notes": [
+    "Each archive is a source snapshot of the exact pinned commit, not a wheel or release-asset bundle.",
+    "Commit-addressed archives remain stable even if a Git tag is later moved.",
+    "GitHub-generated archives do not contain the .git directory or commit history.",
+    "Release assets such as wheels and SHA256SUMS remain on the corresponding GitHub Release page.",
+    "Only refs/tags present during the inventory are listed. Version labels without a Git tag are not fabricated."
+  ],
+  "tags": [
+    {
+      "tag": "testpypi-v6.0.0b1",
+      "commit": "cf7a6bca48e01f0461c687aa809dd5955647375a",
+      "classification": "TestPyPI prerelease tag; no GitHub Release",
+      "release_url": null,
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/cf7a6bca48e01f0461c687aa809dd5955647375a.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/cf7a6bca48e01f0461c687aa809dd5955647375a.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/testpypi-v6.0.0b1.zip"
+    },
+    {
+      "tag": "v2.0.3",
+      "commit": "47f8a79d0039414ce72b0da865118a7df9b17118",
+      "classification": "GitHub Release",
+      "release_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v2.0.3",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/47f8a79d0039414ce72b0da865118a7df9b17118.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/47f8a79d0039414ce72b0da865118a7df9b17118.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v2.0.3.zip"
+    },
+    {
+      "tag": "v4.0.1",
+      "commit": "0a4176f1048cac69d0b150b16dad5ae9b1f6cefe",
+      "classification": "GitHub Release",
+      "release_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v4.0.1",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/0a4176f1048cac69d0b150b16dad5ae9b1f6cefe.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/0a4176f1048cac69d0b150b16dad5ae9b1f6cefe.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v4.0.1.zip"
+    },
+    {
+      "tag": "v4.0.2",
+      "commit": "837b399639e37dd012d206ee147360c7eb08a552",
+      "classification": "GitHub Release",
+      "release_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v4.0.2",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/837b399639e37dd012d206ee147360c7eb08a552.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/837b399639e37dd012d206ee147360c7eb08a552.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v4.0.2.zip"
+    },
+    {
+      "tag": "v4.1.0",
+      "commit": "33cf4325fde4e5791243aff1581f6f29907cbf1b",
+      "classification": "Tag only; no GitHub Release",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/33cf4325fde4e5791243aff1581f6f29907cbf1b.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/33cf4325fde4e5791243aff1581f6f29907cbf1b.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v4.1.0.zip"
+    },
+    {
+      "tag": "v5.0.0",
+      "commit": "d007170ea4b39fcaa10b370bc82136f7c85aa477",
+      "classification": "GitHub Release",
+      "release_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v5.0.0",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/d007170ea4b39fcaa10b370bc82136f7c85aa477.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/d007170ea4b39fcaa10b370bc82136f7c85aa477.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v5.0.0.zip"
+    },
+    {
+      "tag": "v5.0.1",
+      "commit": "cae5aa0df55d932e2843c55b1b258bf7e2838426",
+      "classification": "Tag only; no GitHub Release",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/cae5aa0df55d932e2843c55b1b258bf7e2838426.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/cae5aa0df55d932e2843c55b1b258bf7e2838426.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v5.0.1.zip"
+    },
+    {
+      "tag": "v5.1.0",
+      "commit": "33b3e4d0191954d4f652e8f4e4bab1ce38658bfa",
+      "classification": "Tag only; no GitHub Release",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/33b3e4d0191954d4f652e8f4e4bab1ce38658bfa.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/33b3e4d0191954d4f652e8f4e4bab1ce38658bfa.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v5.1.0.zip"
+    },
+    {
+      "tag": "v6.0.0",
+      "commit": "1d983e171d9c0ae370c55b45e099750871221e23",
+      "classification": "GitHub Release",
+      "release_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v6.0.0",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/1d983e171d9c0ae370c55b45e099750871221e23.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/1d983e171d9c0ae370c55b45e099750871221e23.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v6.0.0.zip"
+    },
+    {
+      "tag": "v7.0.0a1",
+      "commit": "9340a38d588914171a86f7b437abdaae40192453",
+      "classification": "GitHub prerelease",
+      "release_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.0.0a1",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/9340a38d588914171a86f7b437abdaae40192453.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/9340a38d588914171a86f7b437abdaae40192453.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v7.0.0a1.zip"
+    },
+    {
+      "tag": "v7.1.0",
+      "commit": "6289f3021ad5c7666b2d2522c030b33641661139",
+      "classification": "GitHub Release",
+      "release_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.1.0",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/6289f3021ad5c7666b2d2522c030b33641661139.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/6289f3021ad5c7666b2d2522c030b33641661139.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v7.1.0.zip"
+    },
+    {
+      "tag": "v7.1.1",
+      "commit": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46",
+      "classification": "Current stable release; preserve unchanged",
+      "release_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.1.1",
+      "source_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/7b033ec7e48f44dcb48f5de8e227ae3a91621c46.zip",
+      "source_tar_gz_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/7b033ec7e48f44dcb48f5de8e227ae3a91621c46.tar.gz",
+      "tag_ref_zip_url": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/v7.1.1.zip"
+    }
+  ]
+}
