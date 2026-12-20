@@ -70,7 +70,7 @@
    - Shuffle `allowed_interventions` deterministically per case via salted SHA-256.
    - Rotate `MULTI_CAUSE` pairs across **multiple distinct pairs** (NOT always the same 2 templates!).
 3. **Eliminate `NON_IDENTIFIABLE` shortcuts (both `blocked_causes` AND `baseline_obs`!):**
-   - **Masked-decoy interventions:** Randomly omit 1 irrelevant (non-causal) intervention on selected `single` / `multi` / `healthy` cases too, so `len(blocked_causes) >= 1` cannot reveal `NON_IDENTIFIABLE`!
+   - **Balanced masking on every case:** See the exact 50/50 `{ni_a, ni_b}` decoy masking protocol below (replaces earlier 1-probe decoy draft).
    - **Dual indistinguishability oracle check:** For every `NON_IDENTIFIABLE` twin pair, `oracle_v2` verifies:
      1. Baseline observations are indistinguishable across ALL observable fields (`|o_a - o_b| <= ε` for numeric metrics, exact equality for booleans/step counts!).
      2. Post-intervention outcomes match identically across **every** action in `allowed_interventions`!

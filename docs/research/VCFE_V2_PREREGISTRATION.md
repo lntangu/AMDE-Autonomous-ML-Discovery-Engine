@@ -1,7 +1,7 @@
 # VCFE v2 — Preregistration Protocol (G21)
 
 **Protocol ID:** `vcfe-blind-prereg-v2`  
-**Status:** **DRAFT** — **MUST pass independent read-only design review (G23) AND be committed/hashed BEFORE creating or opening the v2 blind holdout (G24)!**  
+**Status:** **FROZEN** *(G23 Round 3 independent read-only pre-holdout audit `f4d0fa5d` returned `PASS` / `GO` on `b8bc3a3e754700cb1418b4176d3bff4d4b4552eb`, 0 CRITICAL/HIGH/MEDIUM open; hashed & committed BEFORE generating or opening the v2 blind holdout in G24!)*  
 **Salt Policy:** Fresh externalized custodian salt supplied via `VCFE_V2_HOLDOUT_SALT` (>= 16 chars, never committed to git; SHA-256 recorded at runtime inside `replay_manifest.json`).  
 **Evidence Namespace:** `docs/research/vcfe_v2_evidence/` (never touches `docs/research/vcfe_evidence/`).
 
@@ -53,7 +53,7 @@ Using Holm worst-case `α = 0.05 / 8 = 0.00625`, two-sided, `target_power = 0.80
 ## 4. Acceptance Criteria (Frozen Prior to G24 Holdout)
 
 1. All G23 automated adversarial tests AND independent design review completed with **0 open CRITICAL/HIGH findings**.
-2. Zero hidden-label, metadata, ordering, `blocked_causes`, or `baseline_obs` NI leakage.
+2. Zero hidden-label, metadata, ordering, marginal `blocked_set` NI leakage (`MI(blocked_set; is_ni) = 0.0`, `MI(len(blocked); is_ni) = 0.0`, `MI(blocked_set; category) = 0.0` via exact 50/50 `{ni_a, ni_b}` masking), or `baseline_obs`-only NI separation. *(Inherent structural boundary disclosed: identifiable faults cannot block their required causal action, so conditional `MI(blocked_set; cause) > 0` and joint `(blocked_set, baseline_obs)` separation exist mathematically; `vcfe_v2_gde_eig` never inspects `blocked_set` directly.)*
 3. `oracle_upper_bound` scores `1.0000` on `ECA`, `multi_cause_exact_set_accuracy`, `macro_f1_exact_set`, `balanced_acc_exact_set`, and `abstention_f1`.
 4. Persisted `artifact_store/`, `.sealed_access.json` receipt, `per_family_scores.json`, `per_case_public_results.jsonl`, `vcfe_v2_event_ledger.jsonl` + anchor, LF-only `SHA256SUMS.txt`, and offline replay verifying **100% of stored blobs without re-running VCFE**.
 5. Peak OS RSS `<= 2048 MiB`, global threads `<= 4`, zero GPU/network/LLM dependency.
