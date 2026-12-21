@@ -1,0 +1,61 @@
+{
+  "baseline_commit": "953a941c77b3521e8698f11862f97e5970a9ceaa",
+  "calibration_version": "vcfe-v3-calib-iter4-4.0.0",
+  "cost_model": {
+    "loss_abstain_ident": 0.45,
+    "loss_abstain_ni": 0.1,
+    "loss_correct": 0.0,
+    "loss_correct_ni_class": 0.0,
+    "loss_unnecessary_post_y2": 0.25,
+    "loss_wrong_ambig_on_multi": 1.25,
+    "loss_wrong_healthy": 1.0,
+    "loss_wrong_multi": 1.25,
+    "loss_wrong_ni_commit": 1.5,
+    "loss_wrong_single": 1.0,
+    "schema_version": "4.0.0",
+    "weight_probe_cost": 0.05
+  },
+  "default_prior": {
+    "interpretation": "benchmark_prevalence_only_not_deployment_claim",
+    "p_healthy": 0.125,
+    "p_multi": 0.1875,
+    "p_ni": 0.125,
+    "p_single": 0.5625,
+    "prior_id": "benchmark_prevalence_v4"
+  },
+  "execution_head_at_freeze": "953a941c77b3521e8698f11862f97e5970a9ceaa",
+  "final_holdout_seeds": [
+    10101,
+    10102,
+    10103
+  ],
+  "freeze_manifest_sha256": "809e1f4c4bc668f12c6c2960c30f60c109dce56f06a6bfbb929acd2c2341d61d",
+  "frozen_at": "2026-12-21T05:44:43Z",
+  "generator_version": "vcfe-v3-dev-iter4-4.0.0",
+  "ipc_protocol_version": "vcfe-ipc-4.0.0",
+  "model_sha256": "97bbe8da077a97dcb9c9d5317d86d711df5eee4626dc27eaa13c69bba1d556b5",
+  "primary_candidate": "v4_seq_vod_ni_bayes",
+  "prior_version": "vcfe-v3-hier-prior-4.0.0",
+  "source_sha256": {
+    "src/amde/aim_ultra/vcfe_v3/__init__.py": "f4074272e57a762e3bea3534a2d0425fa81b00f0fb8abb1a490adf668e8abc22",
+    "src/amde/aim_ultra/vcfe_v3/_candidate_worker.py": "2822e1ed5a797ab34217ae5cd802e9868bd613c55c6c37c738b8ec4386294910",
+    "src/amde/aim_ultra/vcfe_v3/_worker_v4.py": "b353db2381506f132d655ea9cd552de50d8f2461849bb548ae907e7d3ad0e7cc",
+    "src/amde/aim_ultra/vcfe_v3/benchmark.py": "79367bb9b0fc5cbc8f95a0fa5233607c225ca12e1b1d49b6ebd253109dc9a656",
+    "src/amde/aim_ultra/vcfe_v3/benchmark_v4.py": "c56b090314583c16a2660c6f65deaa2af6e8540870bbc91c9c86739449e7a594",
+    "src/amde/aim_ultra/vcfe_v3/calibration.py": "7c889029ce383a85b28e6b519f515c27fb3922867d0e55c7600c4a083401c621",
+    "src/amde/aim_ultra/vcfe_v3/calibration_v2.py": "4d5f4e737b348750ac77fbbd39a7c9b2a28e1175a9515e538da53efb4698fc36",
+    "src/amde/aim_ultra/vcfe_v3/calibration_v4.py": "95ec1c768a1de0760ce975fc3f0681b6d38d7d986932ea012338958388ab0112",
+    "src/amde/aim_ultra/vcfe_v3/decision.py": "e923fa571429e9fbe6aac337b23f397575f72314ee4528a9a1c832a5cac9592e",
+    "src/amde/aim_ultra/vcfe_v3/decision_v4.py": "de68a1e1ff81ba7ccedfa48043fe7ff4845625cd4eb9b2d09765b918c4ac1038",
+    "src/amde/aim_ultra/vcfe_v3/engine.py": "d61a08ad745223613133a0e6b4806605d5dc01eb150045889314ac21f6bc7a2e",
+    "src/amde/aim_ultra/vcfe_v3/engine_v2.py": "1aca51a34d2c0e9c43ebb63ce5c87571d912c61a959c0ed1ad999c500ee3bec2",
+    "src/amde/aim_ultra/vcfe_v3/eval.py": "5a97329426ded858a73b171eee888404fed16a87c5539155cf3be20a9e610f5c",
+    "src/amde/aim_ultra/vcfe_v3/eval_v4.py": "f91dfd4fa3a1293c24b268b3d49b521947043beb45e70116433006b9836b4df4",
+    "src/amde/aim_ultra/vcfe_v3/ipc_v4.py": "c9ad28005a2a1b7254f0f9913b7cd8649fa1ae0724d1b1d72fb3fe448323edf6",
+    "src/amde/aim_ultra/vcfe_v3/isolation_ipc.py": "040f9b8f977da37c9314668284bafbe35d5a8dddb170a3b6a5b78464df9a64ed",
+    "src/amde/aim_ultra/vcfe_v3/priors.py": "afd9cdd29f03405a61ee92b31e48bd0065f0a68c72714125195356571a4b2279"
+  },
+  "tau_coverage_constrained": 0.55,
+  "tau_selective_risk": 0.65,
+  "temperature_star": 0.9
+}
