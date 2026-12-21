@@ -164,7 +164,20 @@ class CeOceContract(Protocol):
 
 
 class WsCpsContract(Protocol):
+    """Wake-Sleep Compositional Program Synthesis & Warm-Start Synthesis contract."""
+
     def warm_start(self, target_task_fp: str, memory_summary: Mapping[str, Any]) -> list[dict[str, Any]]: ...
+
+    def sleep_compress(self, trajectories: Sequence[Mapping[str, Any]], *, max_motifs: int = 24) -> dict[str, Any]: ...
+
+    def wake_sleep_cycle(
+        self,
+        target_task_fp: str,
+        memory_summary: Mapping[str, Any],
+        trajectories: Sequence[Mapping[str, Any]] = (),
+        *,
+        seed: int = 0,
+    ) -> dict[str, Any]: ...
 
 
 class MetaSearchEvolutionContract(Protocol):
@@ -374,7 +387,7 @@ def default_research_tracks() -> tuple[ResearchTrackContract, ...]:
     return (
         ResearchTrackContract("SG-NNE", "Surrogate-guided novelty navigation beats unguided mutation on unseen families", "random_search", ("surrogate", "novelty_archive")),
         ResearchTrackContract("CE-OCE", "Counterexample-driven open-ended evolution expands verified frontier coverage", "uniform_curriculum", ("counterexample_gen", "frontier_filter")),
-        ResearchTrackContract("WS-CPS", "Warm-start cross-problem synthesis transfers motifs to new generator families", "cold_start", ("motif_retrieval", "type_filter")),
+        ResearchTrackContract("WS-CPS", "Wake-sleep compositional synthesis and warm-start motif transfer beat cold-start on new generator families", "cold_start", ("motif_retrieval", "sleep_compression", "type_filter")),
         ResearchTrackContract("META-SEARCH", "Meta-search evolution improves matched-budget verified target-reaching rate", "fixed_policy", ("experience_ledger", "rollback_gate")),
         ResearchTrackContract("TTA", "Bounded test-time adaptation improves shifted tasks within fixed budget", "static_eval", ("adaptation_cap", "divergence_guard")),
     )

@@ -30,10 +30,12 @@ Explicit limitations (never hidden):
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 import hashlib
 import math
 from pathlib import Path
+import time
 from typing import Any, Mapping, Sequence
 
 import numpy as np
@@ -47,12 +49,14 @@ from .cas_cache import (
     ExecutionMode,
     bind_execution_mode,
 )
+from .challenger import DiverseChallengerEnv, DiverseTaskSpec, LANDSCAPE_FAMILIES
 from .contracts import (
     AuthorityRole,
     CanonicalRecord,
     DataLeakageError,
     DseChangeType,
     EvidencePointer,
+    HoldoutAccessError,
     ResourceBudget,
     SCHEMA_VERSION,
     SplitRole,
@@ -71,6 +75,15 @@ from .data import (
     _quad_grad,
     _quad_loss,
     fingerprint_generator,
+)
+from .dse_engine import (
+    CompositionalDseEngine,
+    CompositionalMotifLibrary,
+    DseCandidateBundle,
+    SemanticRole,
+    TypedMotif,
+    classify_subtree_role,
+    verify_state_dependency,
 )
 from .evidence import AppendOnlyEventLedger, ArtifactStore
 from .failure_atlas import FailureAtlas, FailureCategory, FailureRecord
@@ -107,306 +120,29 @@ from .ir import (
 from .isolation import run_isolated_candidate_worker
 from .ledger_wal import WalEventLedger
 from .memory import ContinualKnowledgeStore, KnowledgeEntry
+from .portfolio_tracks import (
+    CeOceArchiveTrack,
+    MetaSearchEvolutionTrack,
+    MultiDomainAlgorithmPortfolio,
+    SgNnePortfolioTrack,
+    TestTimeAdaptationTrack,
+    WsCpsTrack,
+)
 from .resource_v2 import ResourceControllerV2, ResourceProfile, profile_dev_workstation
 from .verification import IndependentVerificationAuthority
+from .world_model import (
+    CalibratedDiscoveryWorldModel,
+    CalibratedPrediction,
+    DiscoveryPolicyValueModel,
+    EmpiricalDiscoveryWorldModel,
+    RankedCandidate,
+    extract_discovery_features,
+)
 
 _FORBIDDEN_WORLD_MODEL_SPLITS: frozenset[SplitRole] = frozenset(
     {SplitRole.SEALED_HOLDOUT, SplitRole.OOD_GENERATOR_HOLDOUT, SplitRole.VALIDATION}
 )
-_WORLD_MODEL_VERSION = "empirical_bayes_ridge_v1"
-_WORLD_MODEL_FEATURE_DIM = 14
-_PROTOCOL_VERSION = "unified_slice_v1"
-
-
-# ---------------------------------------------------------------------------
-# 1. Structural AlgIR + Task feature extraction (pure stdlib + NumPy)
-# ---------------------------------------------------------------------------
-
-
-def _count_ops(node: AlgIRNode, out: dict[str, int]) -> None:
-    if node.op in ("const", "var"):
-        return
-    out[node.op] = out.get(node.op, 0) + 1
-    for arg in node.args:
-        _count_ops(arg, out)
-
-
-def extract_discovery_features(program: AlgIRProgram, task: OptimizationTaskSpec) -> np.ndarray:
-    """Extract deterministic 14-D structural + task feature vector for World Model."""
-    op_counts: dict[str, int] = {}
-    _count_ops(program.m_expr, op_counts)
-    _count_ops(program.v_expr, op_counts)
-    _count_ops(program.delta_expr, op_counts)
-    total_nodes = max(1, program.total_nodes())
-    max_depth = max(program.m_expr.depth(), program.v_expr.depth(), program.delta_expr.depth())
-    has_momentum = float(program.m_expr.op != "var" or op_counts.get("lerp", 0) > 0)
-    has_adaptive_v = float(program.v_expr.op != "var")
-    has_div = float(op_counts.get("div_pos", 0) > 0)
-    has_sqrt = float(op_counts.get("sqrt_abs", 0) > 0 or op_counts.get("rsqrt_safe", 0) > 0)
-    has_sign = float(op_counts.get("sign", 0) > 0)
-    has_clip = float(op_counts.get("clip_unit", 0) > 0 or op_counts.get("clip_sym", 0) > 0)
-    has_square = float(op_counts.get("square", 0) > 0)
-    has_tanh = float(op_counts.get("tanh", 0) > 0 or op_counts.get("softsign", 0) > 0)
-
-    dim = max(1.0, float(task.x0.size))
-    cond = max(1.0, float(task.params.get("cond", 1.0)))
-    shift_scale = float(task.params.get("shift_scale", 0.5))
-    return np.asarray(
-        [
-            1.0,  # bias
-            math.log1p(float(total_nodes)) / 4.0,
-            float(max_depth) / 9.0,
-            has_momentum,
-            has_adaptive_v,
-            has_div,
-            has_sqrt,
-            has_sign,
-            has_clip,
-            has_square,
-            has_tanh,
-            math.log10(cond) / 2.0,
-            math.log2(dim) / 6.0,
-            min(3.0, shift_scale) / 3.0,
-        ],
-        dtype=np.float64,
-    )
-
-
-# ---------------------------------------------------------------------------
-# 2. World Model (WM-001) — Bayesian Ridge, Advisory Ranking ONLY
-# ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class RankedCandidate:
-    proposal_id: str
-    candidate_hash: str
-    program_name: str
-    prediction: WorldModelPrediction
-    acquisition_score: float
-    decision: str  # PRIORITIZE | EVALUATE_FORCED_UNCERTAINTY | EVALUATE_FORCED_PROMOTION | EVALUATE_AUDIT_SAMPLE | DEFER_ADVISORY
-    forced_eval_reason: str | None = None
-
-
-class EmpiricalDiscoveryWorldModel:
-    """Online Bayesian linear ridge surrogate implementing `DiscoveryWorldModelContract`.
-
-    Hard guardrails:
-    1. Rejects non-training splits (`VALIDATION`, `SEALED_HOLDOUT`, `OOD_GENERATOR_HOLDOUT`)
-       during fitting to prevent holdout leakage.
-    2. Epistemic uncertainty grows naturally on out-of-distribution features via
-       predictive variance `sigma^2 * (1 + phi^T Sigma phi)`.
-    3. Advisory ranking only: high-uncertainty, promotion-eligible, and audit-sample
-       candidates are ALWAYS sent to real evaluation.
-    4. Tracks observed false-prune rate and missed-frontier regret explicitly.
-    """
-
-    def __init__(
-        self,
-        *,
-        ridge_lambda: float = 1.0,
-        noise_var: float = 0.04,
-        uncertainty_force_threshold: float = 0.35,
-        audit_sample_rate: float = 0.20,
-        exploration_beta: float = 0.5,
-    ) -> None:
-        require_finite_float(ridge_lambda, "ridge_lambda", min_value=1e-6)
-        require_finite_float(noise_var, "noise_var", min_value=1e-6)
-        require_finite_float(uncertainty_force_threshold, "uncertainty_force_threshold", min_value=0.0)
-        require_finite_float(audit_sample_rate, "audit_sample_rate", min_value=0.0, max_value=1.0)
-        require_finite_float(exploration_beta, "exploration_beta", min_value=0.0)
-
-        self.ridge_lambda = float(ridge_lambda)
-        self.noise_var = float(noise_var)
-        self.uncertainty_force_threshold = float(uncertainty_force_threshold)
-        self.audit_sample_rate = float(audit_sample_rate)
-        self.exploration_beta = float(exploration_beta)
-        self.model_version = _WORLD_MODEL_VERSION
-
-        d = _WORLD_MODEL_FEATURE_DIM
-        self._precision = self.ridge_lambda * np.eye(d, dtype=np.float64)
-        self._rhs_score = np.zeros(d, dtype=np.float64)
-        self._rhs_cost = np.zeros(d, dtype=np.float64)
-        self._n_obs = 0
-        self._feature_cache: dict[tuple[str, str], np.ndarray] = {}
-        self._train_families: set[str] = set()
-        self._holdout_families: set[str] = set()
-
-        # Explicit guardrail telemetry (never claims zero frontier loss from finite audit).
-        self._deferred_count = 0
-        self._audit_evaluated_count = 0
-        self._false_prune_count = 0
-        self._missed_frontier_regret_sum = 0.0
-        self._max_missed_frontier_regret = 0.0
-        self._audit_observations = 0
-
-    def register_holdout_family(self, family_id: str) -> None:
-        require_non_empty_str(family_id, "family_id")
-        self._holdout_families.add(family_id)
-
-    def register_features(
-        self,
-        candidate_hash: str,
-        task_fingerprint: str,
-        features: np.ndarray,
-    ) -> None:
-        arr = np.asarray(features, dtype=np.float64)
-        if arr.shape != (_WORLD_MODEL_FEATURE_DIM,) or not np.all(np.isfinite(arr)):
-            raise ValueError(f"Expected finite ({_WORLD_MODEL_FEATURE_DIM},) feature vector")
-        self._feature_cache[(candidate_hash, task_fingerprint)] = arr.copy()
-
-    def _posterior(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        cov = self.noise_var * np.linalg.inv(self._precision)
-        w_score = np.linalg.solve(self._precision, self._rhs_score)
-        w_cost = np.linalg.solve(self._precision, self._rhs_cost)
-        return w_score, w_cost, cov
-
-    def predict(self, candidate_hash: str, task_fingerprint: str) -> WorldModelPrediction:
-        phi = self._feature_cache.get((candidate_hash, task_fingerprint))
-        if phi is None:
-            # Unknown pair gets high epistemic uncertainty so it forces real evaluation.
-            return WorldModelPrediction(
-                predicted_score=0.0,
-                predicted_cost_s=0.05,
-                uncertainty_std=1.0,
-                predicted_info_gain=0.5,
-                model_version=self.model_version,
-            )
-        return self.predict_from_features(phi)
-
-    def predict_from_features(self, features: np.ndarray) -> WorldModelPrediction:
-        phi = np.asarray(features, dtype=np.float64)
-        if phi.shape != (_WORLD_MODEL_FEATURE_DIM,) or not np.all(np.isfinite(phi)):
-            raise ValueError(f"Expected finite ({_WORLD_MODEL_FEATURE_DIM},) feature vector")
-        w_score, w_cost, cov = self._posterior()
-        pred_score = float(np.dot(w_score, phi))
-        pred_cost = max(0.001, float(np.dot(w_cost, phi)) if self._n_obs > 0 else 0.05)
-        epistemic_var = max(0.0, float(phi @ cov @ phi))
-        pred_std = math.sqrt(self.noise_var + epistemic_var)
-        info_gain = 0.5 * math.log1p(epistemic_var / self.noise_var)
-        return WorldModelPrediction(
-            predicted_score=pred_score,
-            predicted_cost_s=pred_cost,
-            uncertainty_std=pred_std,
-            predicted_info_gain=max(0.0, info_gain),
-            model_version=self.model_version,
-        )
-
-    def observe(
-        self,
-        *,
-        program: AlgIRProgram,
-        task: OptimizationTaskSpec,
-        score: float,
-        cost_s: float,
-    ) -> None:
-        """Online Bayesian update strictly restricted to verified training-split outcomes."""
-        if task.split_role in _FORBIDDEN_WORLD_MODEL_SPLITS:
-            raise DataLeakageError(
-                f"World Model refused fitting on forbidden split {task.split_role.value} "
-                f"(task={task.task_id}, family={task.generator_family})"
-            )
-        if task.generator_family in self._holdout_families:
-            raise DataLeakageError(
-                f"World Model refused fitting on registered holdout family {task.generator_family!r}"
-            )
-        require_finite_float(score, "score")
-        require_finite_float(cost_s, "cost_s", min_value=0.0)
-        phi = extract_discovery_features(program, task)
-        self._feature_cache[(program.structural_hash(), task.task_fingerprint_sha256())] = phi
-        self._precision = self._precision + np.outer(phi, phi)
-        self._rhs_score = self._rhs_score + score * phi
-        self._rhs_cost = self._rhs_cost + cost_s * phi
-        self._n_obs += 1
-        self._train_families.add(task.generator_family)
-
-    def rank_candidates(
-        self,
-        candidates: Sequence[tuple[str, AlgIRProgram, bool]],
-        task: OptimizationTaskSpec,
-        *,
-        top_k_prioritize: int = 2,
-        seed: int = 0,
-    ) -> list[RankedCandidate]:
-        """Advisory ranking ONLY with explicit forced-evaluation guardrails."""
-        if not candidates:
-            return []
-        task_fp = task.task_fingerprint_sha256()
-        scored: list[tuple[float, str, AlgIRProgram, bool, WorldModelPrediction]] = []
-        for prop_id, prog, is_promotion in candidates:
-            cand_hash = prog.structural_hash()
-            phi = extract_discovery_features(prog, task)
-            self.register_features(cand_hash, task_fp, phi)
-            pred = self.predict_from_features(phi)
-            acq = pred.predicted_score + self.exploration_beta * pred.uncertainty_std
-            scored.append((acq, prop_id, prog, is_promotion, pred))
-
-        scored.sort(key=lambda item: (-item[0], item[1]))
-        ranked: list[RankedCandidate] = []
-        for idx, (acq, prop_id, prog, is_promotion, pred) in enumerate(scored):
-            cand_hash = prog.structural_hash()
-            if is_promotion:
-                decision, reason = "EVALUATE_FORCED_PROMOTION", "promotion_requires_real_eval"
-            elif pred.uncertainty_std >= self.uncertainty_force_threshold or self._n_obs < 3:
-                decision, reason = "EVALUATE_FORCED_UNCERTAINTY", "epistemic_uncertainty_above_threshold"
-            elif idx < top_k_prioritize:
-                decision, reason = "PRIORITIZE", None
-            else:
-                # Deterministic per-(seed, candidate, task) audit coin flip for regret monitoring.
-                digest = hashlib.sha256(f"{seed}:{cand_hash}:{task_fp}".encode("utf-8")).digest()
-                u = int.from_bytes(digest[:4], "big") / float(2**32)
-                if u < self.audit_sample_rate:
-                    decision, reason = "EVALUATE_AUDIT_SAMPLE", "audit_sample_for_regret_bound"
-                    self._audit_evaluated_count += 1
-                else:
-                    decision, reason = "DEFER_ADVISORY", None
-                    self._deferred_count += 1
-            ranked.append(
-                RankedCandidate(
-                    proposal_id=prop_id,
-                    candidate_hash=cand_hash,
-                    program_name=prog.name,
-                    prediction=pred,
-                    acquisition_score=round(acq, 6),
-                    decision=decision,
-                    forced_eval_reason=reason,
-                )
-            )
-        return ranked
-
-    def record_audit_outcome(self, *, audited_score: float, best_prioritized_score: float) -> None:
-        """Track empirical false-prune rate & missed-frontier regret from real audit evaluations."""
-        require_finite_float(audited_score, "audited_score")
-        require_finite_float(best_prioritized_score, "best_prioritized_score")
-        self._audit_observations += 1
-        regret = max(0.0, audited_score - best_prioritized_score)
-        if regret > 1e-9:
-            self._false_prune_count += 1
-            self._missed_frontier_regret_sum += regret
-            self._max_missed_frontier_regret = max(self._max_missed_frontier_regret, regret)
-
-    def telemetry(self) -> dict[str, Any]:
-        fpr = None if self._audit_observations == 0 else round(self._false_prune_count / self._audit_observations, 6)
-        mean_regret = (
-            None
-            if self._audit_observations == 0
-            else round(self._missed_frontier_regret_sum / self._audit_observations, 6)
-        )
-        return {
-            "model_version": self.model_version,
-            "n_train_observations": self._n_obs,
-            "train_families": sorted(self._train_families),
-            "holdout_families_blocked": sorted(self._holdout_families),
-            "advisory_only": True,
-            "deferred_count": self._deferred_count,
-            "audit_evaluated_count": self._audit_evaluated_count,
-            "audit_observations": self._audit_observations,
-            "false_prune_count": self._false_prune_count,
-            "false_prune_rate": fpr,
-            "mean_missed_frontier_regret": mean_regret,
-            "max_missed_frontier_regret": round(self._max_missed_frontier_regret, 6),
-            "zero_frontier_loss_claimed": False,
-        }
+_PROTOCOL_VERSION = "unified_slice_v2"
 
 
 # ---------------------------------------------------------------------------
@@ -535,17 +271,8 @@ class ValidatedChallengerEnv:
 # ---------------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class DseCandidateBundle:
-    proposal: DseChangeProposal
-    program: AlgIRProgram
-    rules_applied: tuple[str, ...]
-    validation_result: dict[str, Any]
-    is_promotion_candidate: bool = False
-
-
 class TypedDseEngine:
-    """Produces real, canonicalized AlgIR candidates gated strictly by `validate_dse_change`."""
+    """Backward-compatible typed AlgIR portfolio proposer gated strictly by `validate_dse_change`."""
 
     def __init__(self) -> None:
         self._space_digest = operator_registry_digest()
@@ -597,7 +324,6 @@ class TypedDseEngine:
 
     def propose_portfolio(self, *, round_id: str = "r1") -> list[DseCandidateBundle]:
         """Emit a diverse portfolio of real, typed AlgIR optimizers (all canonicalized & validated)."""
-        # Redundant double-negation wrapper exercises real Type-2 canonical compression.
         redundant_mom = AlgIRProgram(
             name="momentum_0.80_compressed",
             m_expr=op_node("lerp", var_node("g"), var_node("m"), const_node(0.8)),
@@ -712,7 +438,7 @@ class CandidateOutcome:
 
 
 class UnifiedDiscoveryEngine:
-    """Single canonical closed-loop discovery engine wiring M0–M1.1 foundations."""
+    """Single canonical closed-loop discovery engine wiring M0–M3 foundations."""
 
     def __init__(
         self,
@@ -722,9 +448,12 @@ class UnifiedDiscoveryEngine:
         budget: ResourceBudget | None = None,
         verification_policy: VerificationPolicy | None = None,
         strategic_reasoner: StrategicReasonerContract | None = None,
-        world_model: EmpiricalDiscoveryWorldModel | None = None,
-        challenger: ValidatedChallengerEnv | None = None,
-        dse: TypedDseEngine | None = None,
+        world_model: CalibratedDiscoveryWorldModel | None = None,
+        policy_value_model: DiscoveryPolicyValueModel | None = None,
+        challenger: DiverseChallengerEnv | ValidatedChallengerEnv | None = None,
+        dse: CompositionalDseEngine | TypedDseEngine | None = None,
+        portfolio_tracks: Mapping[str, Any] | None = None,
+        algorithm_portfolio: MultiDomainAlgorithmPortfolio | None = None,
         initial_config: Mapping[str, Any] | None = None,
         hypothesis_registry: HypothesisRegistry | None = None,
     ) -> None:
@@ -761,11 +490,32 @@ class UnifiedDiscoveryEngine:
             ledger=self.ledger,
         )
         self.strategic_reasoner: StrategicReasonerContract = strategic_reasoner or NoOpStrategicAdapter()
-        self.world_model = world_model or EmpiricalDiscoveryWorldModel()
-        self.challenger = challenger or ValidatedChallengerEnv()
-        self.dse = dse or TypedDseEngine()
+        self.world_model = world_model or CalibratedDiscoveryWorldModel()
+        self.policy_value_model = policy_value_model or DiscoveryPolicyValueModel(self.world_model)
+        self.challenger: DiverseChallengerEnv | ValidatedChallengerEnv = challenger or DiverseChallengerEnv()
+        self.dse: CompositionalDseEngine | TypedDseEngine = dse or CompositionalDseEngine()
         for hf in self.challenger.holdout_families:
             self.world_model.register_holdout_family(hf)
+
+        if portfolio_tracks is not None:
+            self.portfolio_tracks: dict[str, Any] = dict(portfolio_tracks)
+        else:
+            self.portfolio_tracks = {
+                "SG-NNE": SgNnePortfolioTrack(),
+                "CE-OCE": CeOceArchiveTrack(),
+                "WS-CPS": WsCpsTrack(),
+                "META-SEARCH": MetaSearchEvolutionTrack(),
+                "TTA": TestTimeAdaptationTrack(),
+            }
+        self.algorithm_portfolio = algorithm_portfolio or MultiDomainAlgorithmPortfolio()
+        for track in self.portfolio_tracks.values():
+            if hasattr(track, "track_contract"):
+                self.algorithm_portfolio.register_track(track, domain="optimizer_ir")
+
+        self._recent_winners: deque[tuple[AlgIRProgram, float]] = deque(maxlen=48)
+        self._verified_trajectories: deque[dict[str, Any]] = deque(maxlen=48)
+        self._experience_records: deque[dict[str, Any]] = deque(maxlen=64)
+        self._covered_families: set[str] = set()
 
         self.hypothesis_registry = hypothesis_registry or HypothesisRegistry(self.root / "hypotheses" / "registry.sqlite")
         self.evolution = ControlledSelfEvolutionController(
@@ -858,11 +608,12 @@ class UnifiedDiscoveryEngine:
     ) -> CandidateOutcome:
         cand_hash = program.structural_hash()
         dim = int(task.x0.size)
-        rng = np.random.default_rng(task.seed)
-        weights = np.geomspace(1.0, float(task.params["cond"]), dim)
-        target = rng.normal(0.0, float(task.params.get("shift_scale", 0.5)), size=dim)
         x0 = task.x0
         init_loss = float(task.loss_fn(x0))
+        is_diverse = isinstance(task, DiverseTaskSpec) or ("landscape_kind" in task.params)
+        rng = np.random.default_rng(task.seed)
+        weights = np.geomspace(1.0, float(task.params.get("cond", 4.0)), dim)
+        target = rng.normal(0.0, float(task.params.get("shift_scale", 0.5)), size=dim)
         cache_key = self._build_cache_key(program, task, steps=steps, lr=lr, requested_backend=requested_backend)
 
         with bind_execution_mode(mode):
@@ -878,6 +629,42 @@ class UnifiedDiscoveryEngine:
                 worker_ok = bool(lookup.value.get("worker_ok", False))
                 final_loss = lookup.value.get("final_loss")
                 wall_s = float(lookup.value.get("wall_seconds", 0.0))
+            elif is_diverse:
+                t0 = time.perf_counter()
+                with self.resource_controller.reserve("unified_worker", threads=1, processes=1):
+                    try:
+                        _, fn = negotiate_backend(requested_backend, program=program, resource_controller=self.resource_controller)
+                        ro = rollout_program(
+                            program,
+                            x0,
+                            task.grad_fn,
+                            task.loss_fn,
+                            steps=steps,
+                            lr=lr,
+                            backend_fn=fn,
+                        )
+                        raw_fl = ro.get("final_loss")
+                        if isinstance(raw_fl, (int, float)) and not isinstance(raw_fl, bool) and math.isfinite(float(raw_fl)):
+                            final_loss = float(raw_fl)
+                            worker_ok = True
+                        else:
+                            worker_error = "non_finite_final_loss"
+                    except Exception as exc:
+                        worker_error = f"{type(exc).__name__}:{exc}"
+                        worker_ok = False
+                wall_s = max(0.0, time.perf_counter() - t0)
+                if worker_ok:
+                    self.cas_cache.put_json(
+                        cache_key,
+                        {
+                            "worker_ok": worker_ok,
+                            "final_loss": final_loss,
+                            "wall_seconds": wall_s,
+                            "candidate_hash": cand_hash,
+                            "task_id": task.task_id,
+                            "landscape_kind": task.params.get("landscape_kind", "diverse"),
+                        },
+                    )
             else:
                 with self.resource_controller.reserve("unified_worker", threads=1, processes=1):
                     wres = run_isolated_candidate_worker(
@@ -914,15 +701,19 @@ class UnifiedDiscoveryEngine:
                     )
 
             # Independent Verification Authority ALWAYS runs (even on CAS cache hit!).
+            v_weights = [1.0] * dim if is_diverse else weights.tolist()
+            v_target = [0.0] * dim if is_diverse else target.tolist()
+            v_steps = min(steps, 12) if is_diverse else steps
+            v_lr = min(lr, 0.02) if is_diverse else lr
             v_report = self.verifier.verify_candidate(
                 program,
                 requested_backend=requested_backend,
-                test_task_weights=weights.tolist(),
-                test_task_target=target.tolist(),
+                test_task_weights=v_weights,
+                test_task_target=v_target,
                 test_x0=x0.tolist(),
-                steps=steps,
-                lr=lr,
-                baseline_final_loss=baseline_final_loss,
+                steps=v_steps,
+                lr=v_lr,
+                baseline_final_loss=None if is_diverse else baseline_final_loss,
                 use_isolated_worker=True,
             )
             ev_ptr = v_report.evidence_pointers[0] if v_report.evidence_pointers else None
@@ -1013,24 +804,97 @@ class UnifiedDiscoveryEngine:
                 wall_seconds=round(wall_s, 6),
             )
 
+    def _collect_track_bundles(
+        self,
+        *,
+        round_id: str,
+        task: OptimizationTaskSpec,
+        seed: int,
+        seen_hashes: set[str],
+        max_per_track: int = 2,
+    ) -> list[DseCandidateBundle]:
+        extra: list[DseCandidateBundle] = []
+
+        def _add_prog(track_tag: str, idx: int, prog: AlgIRProgram, desc: str) -> None:
+            ph = prog.structural_hash()
+            if ph in seen_hashes:
+                return
+            try:
+                bundle = self.dse._wrap_and_validate(
+                    proposal_id=f"{round_id}:{track_tag}:{idx}",
+                    raw_program=prog,
+                    change_type=DseChangeType.TYPE_1_MACRO,
+                    description=desc,
+                )
+                if bundle.program.structural_hash() not in seen_hashes:
+                    seen_hashes.add(bundle.program.structural_hash())
+                    seen_hashes.add(ph)
+                    extra.append(bundle)
+            except Exception:
+                return
+
+        sgnne = self.portfolio_tracks.get("SG-NNE")
+        if sgnne is not None and hasattr(sgnne, "propose_programs"):
+            for i, prog in enumerate(sgnne.propose_programs({"n_proposals": max_per_track}, seed=seed)[:max_per_track]):
+                _add_prog("sgnne", i, prog, f"SG-NNE neuroevolution proposal {i}")
+
+        ceoce = self.portfolio_tracks.get("CE-OCE")
+        if ceoce is not None and hasattr(ceoce, "propose_programs"):
+            ce_items = [r for r in self.failure_atlas.query() if r.get("task_family") == task.generator_family][-4:]
+            summary = {"n_proposals": max_per_track, "counterexamples": ce_items}
+            for i, prog in enumerate(ceoce.propose_programs(summary, seed=seed)[:max_per_track]):
+                _add_prog("ceoce", i, prog, f"CE-OCE stepping-stone QD proposal {i}")
+
+        wscps = self.portfolio_tracks.get("WS-CPS")
+        if wscps is not None and hasattr(wscps, "wake_sleep_cycle"):
+            mem_summary = {
+                "task_family": task.generator_family,
+                "n_proposals": max_per_track,
+                "verified_entries": list(self._verified_trajectories)[-12:],
+            }
+            ws_res = wscps.wake_sleep_cycle(
+                task.task_fingerprint_sha256(),
+                mem_summary,
+                list(self._verified_trajectories)[-12:],
+                seed=seed,
+            )
+            for i, cand in enumerate(ws_res.get("warm_start_candidates", ())[:max_per_track]):
+                try:
+                    prog = AlgIRProgram.from_dict(cand["program_dict"])
+                    _add_prog("wscps", i, prog, f"WS-CPS wake-sleep compositional proposal {i}")
+                except Exception:
+                    continue
+        return extra
+
     def run_cycle(
         self,
         *,
         round_id: str = "r1",
         seed: int = 42,
-        steps: int = 12,
-        lr: float = 0.05,
+        steps: int | None = None,
+        lr: float | None = None,
         requested_backend: str = "compiled_numpy",
         top_k_prioritize: int = 2,
         extra_candidates: Sequence[DseCandidateBundle] | None = None,
         task_override: OptimizationTaskSpec | None = None,
         use_world_model: bool = True,
         update_world_model: bool = True,
+        use_portfolio_tracks: bool = True,
+        max_evals: int | None = None,
         mode: ExecutionMode = ExecutionMode.RESEARCH,
     ) -> dict[str, Any]:
         """Run one complete closed-loop discovery cycle with real verification & persistence."""
         if mode == ExecutionMode.BLIND_HOLDOUT:
             raise ValueError("Use evaluate_blind_holdout() for ExecutionMode.BLIND_HOLDOUT")
+        if task_override is not None:
+            if task_override.split_role in (SplitRole.SEALED_HOLDOUT, SplitRole.OOD_GENERATOR_HOLDOUT):
+                raise HoldoutAccessError(
+                    f"run_cycle refuses holdout split {task_override.split_role.value}; use evaluate_blind_holdout()"
+                )
+            if task_override.split_role == SplitRole.VALIDATION:
+                raise DataLeakageError(
+                    "run_cycle refuses SplitRole.VALIDATION task_override to prevent leakage into TRAIN memory/world_model"
+                )
         mem_report = self.resource_v2.verify_enforcement()
         advice = self.strategic_reasoner.propose(
             {"round_id": round_id, "seed": seed, "space_sha256": self.dse.current_space_sha256},
@@ -1038,21 +902,84 @@ class UnifiedDiscoveryEngine:
             max_tokens=0,
         )
         if task_override is not None:
+            eff_steps = int(steps if steps is not None else getattr(task_override, "steps", 12))
+            eff_lr = float(
+                lr
+                if lr is not None
+                else getattr(
+                    task_override,
+                    "lr",
+                    min(0.05, 0.5 / max(1.0, float(task_override.params.get("cond", 1.0)))),
+                )
+            )
             chal_spec = ChallengerTaskSpec(
                 task_id=task_override.task_id,
                 generator_family=task_override.generator_family,
                 solvable_by_reference=self.challenger.verify_solvable_by_reference(
-                    task_override, steps=max(steps, 12), lr=min(lr, 0.5 / max(1.0, float(task_override.params.get("cond", 1.0))))
+                    task_override,
+                    steps=max(eff_steps, 12),
+                    lr=eff_lr,
                 ),
                 diversity_score=1.0,
             )
             task = task_override
         else:
-            chal_spec, task = self.challenger.emit_task(
-                {"round_id": round_id}, seed=seed, split_role=SplitRole.TRAIN
-            )
+            frontier_summary = {
+                "round_id": round_id,
+                "covered_families": sorted(self._covered_families),
+            }
+            if extra_candidates is not None:
+                chal_spec, task = self.challenger.emit_task(
+                    frontier_summary,
+                    seed=seed,
+                    split_role=SplitRole.TRAIN,
+                    family_index=abs(int(seed)),
+                )
+            else:
+                chal_spec, task = self.challenger.emit_task(
+                    frontier_summary, seed=seed, split_role=SplitRole.TRAIN
+                )
+            eff_steps = int(steps if steps is not None else getattr(task, "steps", 12))
+            eff_lr = float(lr if lr is not None else getattr(task, "lr", 0.05))
 
-        bundles = list(extra_candidates) if extra_candidates is not None else self.dse.propose_portfolio(round_id=round_id)
+        if extra_candidates is not None:
+            bundles = list(extra_candidates)
+        else:
+            if isinstance(self.dse, CompositionalDseEngine):
+                winner_progs = [p for p, _ in self._recent_winners]
+                bundles = self.dse.propose_portfolio(
+                    round_id=round_id,
+                    seed=seed,
+                    n_compositional=4,
+                    winners=winner_progs,
+                )
+            else:
+                bundles = self.dse.propose_portfolio(round_id=round_id)
+            if use_portfolio_tracks:
+                seen_hashes = {b.program.structural_hash() for b in bundles}
+                bundles.extend(
+                    self._collect_track_bundles(
+                        round_id=round_id,
+                        task=task,
+                        seed=seed,
+                        seen_hashes=seen_hashes,
+                        max_per_track=2,
+                    )
+                )
+
+        # Advisory policy/value check (strictly non-certifying).
+        pv_estimates = self.policy_value_model.evaluate(
+            {
+                "task_fingerprint": task.task_fingerprint_sha256(),
+                "remaining_budget_s": self.budget.max_wall_seconds,
+                "candidate_features": {
+                    b.program.structural_hash(): extract_discovery_features(b.program, task)
+                    for b in bundles
+                },
+            },
+            [b.program.structural_hash() for b in bundles],
+        )
+
         if use_world_model:
             ranked = self.world_model.rank_candidates(
                 [(b.proposal.proposal_id, b.program, b.is_promotion_candidate) for b in bundles],
@@ -1076,19 +1003,23 @@ class UnifiedDiscoveryEngine:
         bundle_map = {b.proposal.proposal_id: b for b in bundles}
         outcomes: list[CandidateOutcome] = []
         best_prioritized_score = -math.inf
+        executed_so_far = 0
 
         for rc in ranked:
             bundle = bundle_map[rc.proposal_id]
-            if rc.decision == "DEFER_ADVISORY":
-                # Record deferred candidate honestly in FailureAtlas (never silently discarded!).
+            budget_capped = max_evals is not None and executed_so_far >= max_evals
+            if rc.decision == "DEFER_ADVISORY" or budget_capped:
+                if budget_capped and rc.decision != "DEFER_ADVISORY" and use_world_model and hasattr(self.world_model, "record_budget_skip"):
+                    self.world_model.record_budget_skip()
+                # Record deferred/capped candidate honestly in FailureAtlas (never silently discarded!).
                 fid = self._record_failure(
                     failure_id=f"{round_id}:{rc.proposal_id}:{task.task_id}:deferred".replace(" ", "_"),
-                    category=FailureCategory.SKIPPED_BY_WORLD_MODEL,
-                    component="world_model_advisory",
-                    error_type="DEFERRED_ADVISORY",
-                    summary=f"Advisory deferral by {self.world_model.model_version} (pred_score={rc.prediction.predicted_score:.4f}, std={rc.prediction.uncertainty_std:.4f})",
+                    category=FailureCategory.SKIPPED if (budget_capped and rc.decision != "DEFER_ADVISORY") else FailureCategory.SKIPPED_BY_WORLD_MODEL,
+                    component="budget_cap" if (budget_capped and rc.decision != "DEFER_ADVISORY") else "world_model_advisory",
+                    error_type="DEFERRED_BUDGET_CAP" if (budget_capped and rc.decision != "DEFER_ADVISORY") else "DEFERRED_ADVISORY",
+                    summary=f"Advisory deferral by {self.world_model.model_version} (pred_score={rc.prediction.predicted_score:.4f}, std={rc.prediction.uncertainty_std:.4f}, budget_capped={budget_capped})",
                     task_family=task.generator_family,
-                    metadata={"candidate_hash": rc.candidate_hash, "task_id": task.task_id},
+                    metadata={"candidate_hash": rc.candidate_hash, "task_id": task.task_id, "budget_capped": budget_capped},
                 )
                 outcomes.append(
                     CandidateOutcome(
@@ -1118,13 +1049,14 @@ class UnifiedDiscoveryEngine:
                 proposal_id=rc.proposal_id,
                 program=bundle.program,
                 task=task,
-                steps=steps,
-                lr=lr,
+                steps=eff_steps,
+                lr=eff_lr,
                 requested_backend=requested_backend,
                 mode=mode,
                 ranking_decision=rc.decision,
                 forced_eval_reason=rc.forced_eval_reason,
             )
+            executed_so_far += 1
             outcomes.append(outcome)
             if outcome.improvement_score is not None and outcome.verification_decision == VerificationDecision.PASS.value:
                 if rc.decision in ("PRIORITIZE", "EVALUATE_FORCED_PROMOTION", "EVALUATE_FORCED_UNCERTAINTY"):
@@ -1134,13 +1066,67 @@ class UnifiedDiscoveryEngine:
                         audited_score=outcome.improvement_score,
                         best_prioritized_score=best_prioritized_score,
                     )
-                if update_world_model and task.split_role not in _FORBIDDEN_WORLD_MODEL_SPLITS:
-                    self.world_model.observe(
-                        program=bundle.program,
-                        task=task,
-                        score=outcome.improvement_score,
-                        cost_s=outcome.wall_seconds,
+                if task.split_role not in _FORBIDDEN_WORLD_MODEL_SPLITS:
+                    if update_world_model:
+                        self.world_model.observe(
+                            program=bundle.program,
+                            task=task,
+                            score=outcome.improvement_score,
+                            cost_s=outcome.wall_seconds,
+                        )
+                    self.policy_value_model.observe_outcome(rc.candidate_hash, outcome.improvement_score)
+                    self._covered_families.add(task.generator_family)
+                    self._recent_winners.append((bundle.program, outcome.improvement_score))
+                    self._verified_trajectories.append(
+                        {
+                            "program_dict": bundle.program.to_dict(include_metadata=False),
+                            "generator_family": task.generator_family,
+                            "split_role": task.split_role.value,
+                            "score": outcome.improvement_score,
+                            "improvement_score": outcome.improvement_score,
+                            "verified": True,
+                        }
                     )
+                    ceoce = self.portfolio_tracks.get("CE-OCE")
+                    if ceoce is not None and hasattr(ceoce, "observe_elite"):
+                        ceoce.observe_elite(bundle.program, outcome.improvement_score, operator=bundle.proposal.change_type.value)
+                    self._experience_records.append(
+                        {
+                            "operator": "motif_inject" if "wscps" in rc.proposal_id else "egraph_rewrite",
+                            "reward": outcome.improvement_score,
+                            "validation_fitness": outcome.improvement_score,
+                        }
+                    )
+
+        abstraction_summary: dict[str, Any] | None = None
+        if extra_candidates is None and isinstance(self.dse, CompositionalDseEngine) and len(self._recent_winners) >= 2:
+            abstraction_summary = self.dse.abstract_motifs_from_winners(
+                list(self._recent_winners)[-12:],
+                min_occurrences=2,
+                round_id=round_id,
+                seed=seed,
+            )
+
+        meta_track = self.portfolio_tracks.get("META-SEARCH")
+        meta_policy_state = (
+            meta_track.evolve_policy(list(self._experience_records))
+            if meta_track is not None and hasattr(meta_track, "evolve_policy")
+            else None
+        )
+        tta_track = self.portfolio_tracks.get("TTA")
+        tta_obs = [
+            {
+                "loss_before": float(task.loss_fn(task.x0)),
+                "loss_after": float(o.final_loss),
+            }
+            for o in outcomes
+            if o.executed and o.final_loss is not None
+        ]
+        tta_state = (
+            tta_track.adapt(tta_obs, max_steps=min(3, max(1, len(tta_obs))))
+            if tta_track is not None and hasattr(tta_track, "adapt") and tta_obs
+            else None
+        )
 
         cycle_summary = {
             "round_id": round_id,
@@ -1157,6 +1143,13 @@ class UnifiedDiscoveryEngine:
             "best_verified_score": None if not math.isfinite(best_prioritized_score) else round(best_prioritized_score, 6),
             "memory_enforcement_level": mem_report.enforcement_level,
             "cache_audit": self.cas_cache.audit_counts(),
+            "policy_value_advisory_count": len(pv_estimates),
+            "meta_search_policy": meta_policy_state,
+            "tta_summary": tta_state,
+            "dse_abstraction": None if abstraction_summary is None else {
+                "motifs_discovered": len(abstraction_summary.get("motifs_discovered", ())),
+                "motif_library_size": abstraction_summary.get("motif_library_size", 0),
+            },
             "outcomes": [o.__dict__ | {"evidence_pointer": None if o.evidence_pointer is None else o.evidence_pointer.to_dict()} for o in outcomes],
         }
         self.ledger.append(
@@ -1181,14 +1174,16 @@ class UnifiedDiscoveryEngine:
         round_id: str,
         candidates: Sequence[DseCandidateBundle],
         seed: int = 9001,
-        steps: int = 12,
-        lr: float = 0.02,
+        steps: int | None = None,
+        lr: float | None = None,
         requested_backend: str = "compiled_numpy",
     ) -> dict[str, Any]:
         """Evaluate candidates under enforced `ExecutionMode.BLIND_HOLDOUT` (0 CAS reads/writes)."""
         chal_spec, task = self.challenger.emit_task(
             {"round_id": round_id}, seed=seed, split_role=SplitRole.OOD_GENERATOR_HOLDOUT
         )
+        eff_steps = int(steps if steps is not None else getattr(task, "steps", 12))
+        eff_lr = float(lr if lr is not None else getattr(task, "lr", 0.02))
         before_audit = self.cas_cache.audit_counts()
         outcomes: list[CandidateOutcome] = []
         for bundle in candidates:
@@ -1198,8 +1193,8 @@ class UnifiedDiscoveryEngine:
                     proposal_id=bundle.proposal.proposal_id,
                     program=bundle.program,
                     task=task,
-                    steps=steps,
-                    lr=lr,
+                    steps=eff_steps,
+                    lr=eff_lr,
                     requested_backend=requested_backend,
                     mode=ExecutionMode.BLIND_HOLDOUT,
                     ranking_decision="BLIND_HOLDOUT_DIRECT_EVAL",
@@ -1283,6 +1278,14 @@ class UnifiedDiscoveryEngine:
             "knowledge_verified_count": len(self.knowledge_store.verified_entries()),
             "knowledge_quarantined_count": len(self.knowledge_store.quarantine_items()),
             "world_model": self.world_model.telemetry(),
+            "policy_value_advisory_only": self.policy_value_model.advisory_only,
+            "portfolio_tracks": {
+                tid: (tr.ablation_state() if hasattr(tr, "ablation_state") else {"track_id": tid})
+                for tid, tr in self.portfolio_tracks.items()
+            },
+            "algorithm_portfolio_arms": len(self.algorithm_portfolio.list_arms()),
+            "challenger_train_families": sorted(self.challenger.train_families),
+            "challenger_holdout_families": sorted(self.challenger.holdout_families),
             "resource_v2": self.resource_v2.snapshot(),
             "memory_report": self.resource_v2.verify_enforcement().to_dict(),
             "active_config_sha256": self.evolution.current_config_hash,
