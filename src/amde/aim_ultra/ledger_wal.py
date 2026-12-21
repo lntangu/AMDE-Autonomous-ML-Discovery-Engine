@@ -38,7 +38,9 @@ from .contracts import (
     BrokenChainError,
     SCHEMA_VERSION,
     TamperDetectedError,
+    require_int_not_bool,
     require_non_empty_str,
+    require_sha256,
     sha256_canonical,
     sha256_file,
     strict_canonical_json,
@@ -442,6 +444,77 @@ class WalEventLedger:
             "full_history_verified": True,
             "anchor_verified": anchor_verified,
         }
+
+    def verify_chain(self, *, require_anchor: bool = False) -> dict[str, Any]:
+        """Protocol-compatible alias for full O(N) `verify_chain_streaming()`."""
+        return self.verify_chain_streaming(require_anchor=require_anchor)
+
+    def get_verified_event(self, seq: int, event_sha256: str) -> dict[str, Any] | None:
+        """Fetch a single event inside a consistent WAL snapshot after verifying its digest and immediate link.
+
+        NOTE: Unlike `verify_chain_streaming()`, this verifies only the requested row and its
+        `prev_sha256` link to `seq - 1` (or `GENESIS_HASH` for `seq == 1`). Callers requiring
+        full-history integrity MUST call `verify_chain()` / `verify_chain_streaming()`.
+        """
+        require_int_not_bool(seq, "seq", min_value=1)
+        require_sha256(event_sha256, "event_sha256")
+        with self._connection() as conn:
+            conn.execute("BEGIN;")
+            try:
+                row = conn.execute(
+                    "SELECT seq, event_id, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256 "
+                    "FROM events WHERE seq = ?;",
+                    (seq,),
+                ).fetchone()
+                if row is None:
+                    conn.execute("COMMIT;")
+                    return None
+                prev_expected = GENESIS_HASH
+                if seq > 1:
+                    prev_row = conn.execute(
+                        "SELECT event_sha256 FROM events WHERE seq = ?;",
+                        (seq - 1,),
+                    ).fetchone()
+                    if prev_row is None:
+                        raise BrokenChainError(f"Chain gap detected before seq {seq}: missing seq {seq - 1}")
+                    prev_expected = str(prev_row[0])
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise
+
+        r_seq, eid, sv, prev_sha, ts, etype, arole, pjson, rec_sha = row
+        if isinstance(r_seq, bool) or int(r_seq) != seq:
+            raise BrokenChainError(f"Stored seq mismatch for requested seq {seq}: got {r_seq!r}")
+        if str(prev_sha) != prev_expected:
+            raise BrokenChainError(f"Chain link break at seq {seq}: prev_sha256 mismatch")
+        try:
+            payload_obj = strict_json_loads(pjson)
+        except Exception as exc:
+            raise BrokenChainError(f"Invalid payload_json at seq {seq}: {exc}") from exc
+        body = {
+            "schema_version": sv,
+            "seq": int(r_seq),
+            "prev_sha256": prev_sha,
+            "ts": ts,
+            "event_type": etype,
+            "actor_role": arole,
+            "payload": payload_obj,
+        }
+        recomputed = self._event_digest(body)
+        if str(rec_sha) != recomputed:
+            raise BrokenChainError(f"Event tampered at seq {seq}: {rec_sha} != {recomputed}")
+        if recomputed != event_sha256:
+            return None
+        return {
+            **body,
+            "event_id": str(eid),
+            "event_sha256": recomputed,
+        }
+
+    def contains_event(self, seq: int, event_sha256: str) -> bool:
+        """Cross-check membership against snapshot-verified row digest."""
+        return self.get_verified_event(seq, event_sha256) is not None
 
     def export_anchor(self, target_path: str | Path | None = None) -> dict[str, Any]:
         """Write atomic head anchor sidecar matching `AppendOnlyEventLedger` fields."""

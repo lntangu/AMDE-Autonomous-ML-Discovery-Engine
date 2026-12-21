@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 import math
-from typing import Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 import numpy as np
 
@@ -25,6 +25,9 @@ from .contracts import (
     utc_now_iso,
 )
 from .evidence import AppendOnlyEventLedger, ArtifactStore
+
+if TYPE_CHECKING:
+    from .ledger_wal import WalEventLedger
 
 _FORBIDDEN_TRAINING_SPLITS: frozenset[SplitRole] = frozenset(
     {SplitRole.SEALED_HOLDOUT, SplitRole.OOD_GENERATOR_HOLDOUT, SplitRole.VALIDATION}
@@ -120,7 +123,7 @@ class ContinualKnowledgeStore:
     def __init__(
         self,
         *,
-        ledger: AppendOnlyEventLedger | None = None,
+        ledger: AppendOnlyEventLedger | WalEventLedger | None = None,
         artifact_store: ArtifactStore | None = None,
     ) -> None:
         self.ledger = ledger
