@@ -9,6 +9,7 @@ AMDE is an open-source Python project for **automated machine learning on struct
 > **Scope & Scientific Integrity:** AMDE V7.1 (`7.1.1`) is a stabilization, reliability, scientific-hygiene, and packaging release. It is not a claim that AMDE is universally more accurate or faster than V6, Optuna, FLAML, AutoGluon, or other AutoML systems outside preregistered protocols. Research modules (`AlgIR` / `E-Graph` / optional `wgpu` ACR device discovery) retain clear capability boundaries, and CPU execution does not require CUDA.
 
 - **Official Website / Portal:** <https://amde-autonomous-ml-discovery-engine.pages.dev/>
+- **GC2-001 Historical Publication (2026-12-21):** [Forensic audit, historical/non-qualified standings, diagnostic sensitivity results, and limitations](docs/championship/GC2_ULTIMATE_001_HISTORICAL_PUBLICATION.md) — qualification verdict: `NO-GO`; not a validated championship ranking.
 - **PyPI Packages:** <https://pypi.org/project/amde-automl/> · <https://pypi.org/project/amde-v7-native/>
 - **GitHub repository:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine>
 - **Getting Started (EN / VI):** [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md)
