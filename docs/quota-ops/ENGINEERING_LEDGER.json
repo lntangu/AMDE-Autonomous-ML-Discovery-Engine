@@ -1,0 +1,30 @@
+{
+  "schema_version": "aim-ultra-quota-ops-v1.1",
+  "project": "AIM ULTRA / AMDE",
+  "branch": "aim-ultra/quota-ops-remediation",
+  "base_commit": "8c38d437dfb01d245f2801d904693a158858bd9b",
+  "policy_doc": "docs/quota-ops/ROUTING_POLICY.md",
+  "notes": "Quota values remain null with quota_source='unavailable' because Antigravity agent tools do not expose live remaining quota. Record manual UI readings ('ui_observed') or CLI /usage ('cli_usage') before claiming quota savings.",
+  "entries": [
+    {
+      "entry_id": "m1_quota_ops_closure",
+      "timestamp_utc": "2026-12-21T12:34:15Z",
+      "workload_id": "M1-quota-ops-bounded-remediation-closure",
+      "tier": "B",
+      "model_or_tool": "Teamwork (implementer + test_writer + reviewer + challenger)",
+      "worker_count": 4,
+      "context_strategy": "SPEC.md Section 2.2 + disjoint file ownership + independent Gate 1/Gate 2",
+      "status": "PASS",
+      "verification_evidence": "31/31 test_quota_ops.py PASS; 25/25 resource/split/arena PASS; verify_research_manifest.py PASS (1274 release + 4870 research); SHA256SUMS.txt byte-identical (aedc09d1...); Gate 2 Reviewer + Challenger PASS.",
+      "defects_found": 5,
+      "rework_count": 0,
+      "elapsed_seconds": 15.37,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
+    }
+  ],
+  "comparisons": []
+}
