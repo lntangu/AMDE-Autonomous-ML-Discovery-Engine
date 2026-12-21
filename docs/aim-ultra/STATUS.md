@@ -13,7 +13,7 @@
 - Dirty original repo (untouched): `05cda2582ca30300db63b6abd3bb2dc3739e3219` (`25` dirty status lines)
 - Planning workspace (read-only): `aim_ultra_architecture_plan` @ `05cda2582ca30300db63b6abd3bb2dc3739e3219`
 
-**Current Status:** Foundation **G0–G11 PASS** (CI green 4/4). VCFE v1 **G16–G19 COMPLETE (`G17 = FAIL`, archived read-only)**. VCFE v2 **G20–G24 PASS**, **G25 `CONDITIONAL PASS`** (valid reproducible synthesis & strong improvement over v1 on multi-cause/proper-scoring, **negative/not-supported** vs strong hybrid rule baselines `static_rule_probes`/`dynamic_rule_probes`). **M0 (`b412eed`), M0.1 (`ae6b4d6`, `331acc4` — CI `6/6 success`), and M1 core spine COMPLETE pending review; M2–M6 NOT yet started.**
+**Current Status:** Foundation **G0–G11 PASS** (CI green 4/4). VCFE v1 **G16–G19 COMPLETE (`G17 = FAIL`, archived read-only)**. VCFE v2 **G20–G24 PASS**, **G25 `CONDITIONAL PASS`** (valid reproducible synthesis & strong improvement over v1 on multi-cause/proper-scoring, **negative/not-supported** vs strong hybrid rule baselines `static_rule_probes`/`dynamic_rule_probes`). **M0 (`b412eed`), M0.1 (`ae6b4d6`, `331acc4` — CI `6/6 success`), M1 (`8e71825`), and M1.1 integrity hardening COMPLETE pending review; M2–M6 NOT yet started.**
 
 ## 0. Progress Estimates (Weighted Engineering Estimates — Not Probabilities)
 
@@ -38,6 +38,7 @@
 | M1 | Resource profiles & 6-metric accounting | `src/amde/aim_ultra/resource_v2.py` | `HOST_2GIB_CGROUP` / `DEV_WORKSTATION` / `KAGGLE_DUAL_T4` (non-pooled `gpu_0`/`gpu_1`, BF16 disabled on `sm_75`), honest `SOFTWARE_SELF_CAP_ONLY` on Windows, thread oversubscription guard. |
 | M1 | Failure Atlas | `src/amde/aim_ultra/failure_atlas.py` | Typed negative-evidence SQLite WAL store rejecting success statuses, optional `WalEventLedger` linkage. |
 | M1 | Custody metadata validation | `src/amde/aim_ultra/data.py` | `validate_custody_metadata`, `verify_custody_receipt`, `seal(..., require_custody_metadata=True)`; historical `null` receipts honestly classified `HISTORICAL_NULL_METADATA` (frozen VCFE v2 receipt untouched). |
+| M1.1 | Targeted integrity hardening | `ledger_wal.py`, `cas_cache.py`, `resource_v2.py`, `failure_atlas.py`, `data.py`, `tests/aim_ultra/test_m1_1_hardening.py` | (1) Full-chain WAL verification before missing-`ledger_meta` recovery, consistent snapshot read tx, explicit `ts` idempotency conflict; (2) CAS fail-closed `mode` (no `DEV` default), ambient `BLIND_HOLDOUT` dominance, `CacheConflictError`; (3) `resource_v2` enforces **both** `memory.max` & `memory.swap.max`, honest `SOFTWARE_RESERVATION_ONLY` thread label; (4) Failure Atlas durable `PENDING_LEDGER` outbox/reconciliation + `query()` digest tamper detection; (5) strict custody requires verified `DatasetFingerprint` provenance (no WBS inflation — defect closure within M1). |
 
 ## 1. Gate Summary (G0–G25)
 

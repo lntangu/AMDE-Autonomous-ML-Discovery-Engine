@@ -117,75 +117,182 @@ class FailureAtlas:
                         task_family TEXT,
                         record_sha256 TEXT NOT NULL,
                         record_json TEXT NOT NULL,
-                        recorded_at TEXT NOT NULL
+                        recorded_at TEXT NOT NULL,
+                        ledger_status TEXT NOT NULL DEFAULT 'NO_LEDGER',
+                        ledger_event_id TEXT,
+                        ledger_seq INTEGER
                     );
                     """
                 )
+                cols = {r[1] for r in conn.execute("PRAGMA table_info(failures);").fetchall()}
+                if "ledger_status" not in cols:
+                    conn.execute("ALTER TABLE failures ADD COLUMN ledger_status TEXT NOT NULL DEFAULT 'NO_LEDGER';")
+                if "ledger_event_id" not in cols:
+                    conn.execute("ALTER TABLE failures ADD COLUMN ledger_event_id TEXT;")
+                if "ledger_seq" not in cols:
+                    conn.execute("ALTER TABLE failures ADD COLUMN ledger_seq INTEGER;")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_failures_cat ON failures(category);")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_failures_lstatus ON failures(ledger_status);")
                 conn.execute("COMMIT;")
             except Exception:
                 conn.execute("ROLLBACK;")
                 raise
 
+    def _link_to_ledger(
+        self,
+        failure_id: str,
+        category: str,
+        component: str,
+        task_family: str | None,
+        record_sha: str,
+        actor_role: AuthorityRole,
+    ) -> int:
+        assert self.ledger is not None
+        event_id = f"failure_atlas:{failure_id}"
+        ev = self.ledger.append(
+            "FAILURE_ATLAS_RECORDED",
+            {
+                "failure_id": failure_id,
+                "category": category,
+                "component": component,
+                "task_family": task_family,
+                "record_sha256": record_sha,
+            },
+            actor_role=actor_role,
+            event_id=event_id,
+        )
+        lseq = int(ev["seq"])
+        with self._connection() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                conn.execute(
+                    "UPDATE failures SET ledger_status = 'LINKED', ledger_event_id = ?, ledger_seq = ? "
+                    "WHERE failure_id = ?;",
+                    (event_id, lseq, failure_id),
+                )
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise
+        return lseq
+
     def record(self, rec: FailureRecord, *, actor_role: AuthorityRole = AuthorityRole.VERIFIER) -> dict[str, Any]:
-        """Persist a FailureRecord idempotently (conflicting reuse of failure_id raises)."""
+        """Persist a FailureRecord with durable outbox/reconciliation for WAL ledger linkage.
+
+        - If Atlas write succeeds and WAL append fails, the row remains explicitly
+          `PENDING_LEDGER` and the exception propagates (never hides split-commit).
+        - Retrying an identical `failure_id` reconciles the missing WAL event using
+          stable idempotency key `failure_atlas:<failure_id>`.
+        """
         rec_json = strict_canonical_json(rec.to_dict())
         rec_sha = sha256_canonical(rec.to_dict())
+        event_id = f"failure_atlas:{rec.failure_id}"
+        initial_status = "PENDING_LEDGER" if self.ledger is not None else "NO_LEDGER"
+        was_existing = False
+        existing_status = initial_status
+        existing_seq: int | None = None
+
         with self._connection() as conn:
             conn.execute("BEGIN IMMEDIATE;")
             try:
                 existing = conn.execute(
-                    "SELECT record_sha256 FROM failures WHERE failure_id = ?;",
+                    "SELECT record_sha256, ledger_status, ledger_seq FROM failures WHERE failure_id = ?;",
                     (rec.failure_id,),
                 ).fetchone()
                 if existing is not None:
-                    if str(existing[0]) != rec_sha:
+                    was_existing = True
+                    ex_sha, existing_status, existing_seq = str(existing[0]), str(existing[1]), existing[2]
+                    if ex_sha != rec_sha:
                         raise ContractValidationError(
                             f"Conflicting duplicate failure_id {rec.failure_id!r}"
                         )
                     conn.execute("COMMIT;")
-                    return {"status": "IDEMPOTENT_EXISTS", "failure_id": rec.failure_id, "record_sha256": rec_sha}
-                conn.execute(
-                    "INSERT INTO failures (failure_id, category, component, task_family, record_sha256, record_json, recorded_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?);",
-                    (
-                        rec.failure_id,
-                        rec.category.value,
-                        rec.component,
-                        rec.task_family,
-                        rec_sha,
-                        rec_json,
-                        rec.recorded_at,
-                    ),
-                )
-                conn.execute("COMMIT;")
+                else:
+                    conn.execute(
+                        "INSERT INTO failures "
+                        "(failure_id, category, component, task_family, record_sha256, record_json, recorded_at, "
+                        "ledger_status, ledger_event_id, ledger_seq) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                        (
+                            rec.failure_id,
+                            rec.category.value,
+                            rec.component,
+                            rec.task_family,
+                            rec_sha,
+                            rec_json,
+                            rec.recorded_at,
+                            initial_status,
+                            (event_id if self.ledger is not None else None),
+                            None,
+                        ),
+                    )
+                    conn.execute("COMMIT;")
             except Exception:
                 conn.execute("ROLLBACK;")
                 raise
 
-        ledger_seq = None
-        if self.ledger is not None:
-            ev = self.ledger.append(
-                "FAILURE_ATLAS_RECORDED",
-                {
+        if was_existing:
+            if self.ledger is None or existing_status == "LINKED":
+                return {
+                    "status": "IDEMPOTENT_EXISTS",
                     "failure_id": rec.failure_id,
-                    "category": rec.category.value,
-                    "component": rec.component,
-                    "task_family": rec.task_family,
                     "record_sha256": rec_sha,
-                },
-                actor_role=actor_role,
-                event_id=f"failure_atlas:{rec.failure_id}",
+                    "ledger_status": existing_status,
+                    "ledger_seq": existing_seq,
+                }
+            # Reconcile pending/unlinked record against WAL ledger!
+            lseq = self._link_to_ledger(
+                rec.failure_id, rec.category.value, rec.component, rec.task_family, rec_sha, actor_role
             )
-            ledger_seq = int(ev["seq"])
+            return {
+                "status": "RECONCILED_LEDGER",
+                "failure_id": rec.failure_id,
+                "record_sha256": rec_sha,
+                "ledger_status": "LINKED",
+                "ledger_seq": lseq,
+            }
+
+        ledger_seq: int | None = None
+        final_status = initial_status
+        if self.ledger is not None:
+            ledger_seq = self._link_to_ledger(
+                rec.failure_id, rec.category.value, rec.component, rec.task_family, rec_sha, actor_role
+            )
+            final_status = "LINKED"
         return {
             "status": "RECORDED",
             "failure_id": rec.failure_id,
             "record_sha256": rec_sha,
+            "ledger_status": final_status,
             "ledger_seq": ledger_seq,
         }
 
-    def query(self, *, category: FailureCategory | None = None, component: str | None = None) -> list[dict[str, Any]]:
+    def reconcile_pending(self, *, actor_role: AuthorityRole = AuthorityRole.VERIFIER) -> dict[str, Any]:
+        """Reconcile all `PENDING_LEDGER` records against the configured `WalEventLedger`."""
+        if self.ledger is None:
+            return {"reconciled": 0, "remaining_pending": len(self.query(ledger_status="PENDING_LEDGER"))}
+        with self._connection() as conn:
+            rows = conn.execute(
+                "SELECT failure_id, category, component, task_family, record_sha256, record_json "
+                "FROM failures WHERE ledger_status = 'PENDING_LEDGER' ORDER BY recorded_at ASC, failure_id ASC;"
+            ).fetchall()
+        reconciled = 0
+        for fid, cat, comp, tfam, rsha, rjson in rows:
+            parsed = strict_json_loads(rjson)
+            if sha256_canonical(parsed) != str(rsha):
+                raise TamperDetectedError(f"FailureAtlas record tampered for failure_id={fid!r}")
+            self._link_to_ledger(str(fid), str(cat), str(comp), tfam, str(rsha), actor_role)
+            reconciled += 1
+        return {"reconciled": reconciled, "remaining_pending": 0}
+
+    def query(
+        self,
+        *,
+        category: FailureCategory | None = None,
+        component: str | None = None,
+        ledger_status: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Query records while recomputing and verifying `record_sha256` for every row."""
         clauses: list[str] = []
         params: list[Any] = []
         if category is not None:
@@ -194,21 +301,49 @@ class FailureAtlas:
         if component is not None:
             clauses.append("component = ?")
             params.append(component)
+        if ledger_status is not None:
+            clauses.append("ledger_status = ?")
+            params.append(ledger_status)
         where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
         with self._connection() as conn:
             rows = conn.execute(
-                f"SELECT record_json FROM failures{where} ORDER BY recorded_at ASC, failure_id ASC;",
+                f"SELECT failure_id, record_sha256, record_json, ledger_status, ledger_event_id, ledger_seq "
+                f"FROM failures{where} ORDER BY recorded_at ASC, failure_id ASC;",
                 tuple(params),
             ).fetchall()
-        return [strict_json_loads(r[0]) for r in rows]
+        out: list[dict[str, Any]] = []
+        for fid, stored_sha, rjson, lstatus, leid, lseq in rows:
+            try:
+                parsed = strict_json_loads(rjson)
+            except Exception as exc:
+                raise TamperDetectedError(f"Corrupt FailureAtlas JSON for failure_id={fid!r}: {exc}") from exc
+            if not isinstance(parsed, dict):
+                raise TamperDetectedError(f"FailureAtlas record not a JSON object for failure_id={fid!r}")
+            recomputed = sha256_canonical(parsed)
+            if recomputed != str(stored_sha):
+                raise TamperDetectedError(
+                    f"FailureAtlas record tampered for failure_id={fid!r}: "
+                    f"stored={stored_sha} != recomputed={recomputed}"
+                )
+            enriched = dict(parsed)
+            enriched["_custody"] = {
+                "record_sha256": str(stored_sha),
+                "ledger_status": str(lstatus),
+                "ledger_event_id": leid,
+                "ledger_seq": lseq,
+            }
+            out.append(enriched)
+        return out
 
     def summary(self) -> dict[str, Any]:
         with self._connection() as conn:
-            rows = conn.execute("SELECT category, component FROM failures;").fetchall()
+            rows = conn.execute("SELECT category, component, ledger_status FROM failures;").fetchall()
         by_cat = Counter(r[0] for r in rows)
         by_comp = Counter(r[1] for r in rows)
+        by_lstat = Counter(r[2] for r in rows)
         return {
             "total": len(rows),
             "by_category": dict(sorted(by_cat.items())),
             "by_component": dict(sorted(by_comp.items())),
+            "by_ledger_status": dict(sorted(by_lstat.items())),
         }

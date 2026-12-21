@@ -870,13 +870,31 @@ class SealedHoldoutVault:
                     "Conflicting generator_family vs DatasetFingerprint.generator_family"
                 )
         if require_custody_metadata:
-            validate_custody_metadata(mat_sha, gen_fam)
+            if not isinstance(fingerprint, DatasetFingerprint):
+                raise HoldoutAccessError(
+                    "require_custody_metadata=True requires a verified DatasetFingerprint provenance object "
+                    "(raw caller-asserted metadata strings are rejected)"
+                )
+            mat_sha, gen_fam = validate_custody_metadata(
+                fingerprint.materialized_sha256,
+                fingerprint.generator_family,
+            )
+            provenance_source: str | None = "verified_dataset_fingerprint"
+        elif fingerprint is not None:
+            mat_sha, gen_fam = validate_custody_metadata(
+                fingerprint.materialized_sha256,
+                fingerprint.generator_family,
+            )
+            provenance_source = "verified_dataset_fingerprint"
         elif mat_sha is not None or gen_fam is not None:
-            # Validate whichever field is explicitly supplied (fail closed on malformed metadata!).
+            # Validate whichever field is explicitly supplied; mark strictly unverified!
             if mat_sha is not None:
                 require_sha256(mat_sha, "materialized_sha256")
             if gen_fam is not None:
                 require_non_empty_str(gen_fam, "generator_family", max_len=256)
+            provenance_source = "caller_asserted_unverified"
+        else:
+            provenance_source = None
         encoded = (strict_canonical_json(dict(payload)) + "\n").encode("utf-8")
         if len(encoded) > _MAX_VAULT_PAYLOAD_BYTES:
             raise HoldoutAccessError(f"Holdout payload size {len(encoded)} exceeds limit {_MAX_VAULT_PAYLOAD_BYTES}")
@@ -895,6 +913,7 @@ class SealedHoldoutVault:
                 "max_access": min(self.max_access_per_key, int(state["persisted_max_access"])),
                 "materialized_sha256": mat_sha,
                 "generator_family": gen_fam,
+                "provenance_source": provenance_source,
             }
             state["log"].append(
                 {
@@ -906,6 +925,7 @@ class SealedHoldoutVault:
                     "sha256": digest,
                     "materialized_sha256": mat_sha,
                     "generator_family": gen_fam,
+                    "provenance_source": provenance_source,
                 }
             )
             self._save_state(state)
@@ -1039,12 +1059,20 @@ def verify_custody_receipt(
             continue
         mat = meta.get("materialized_sha256")
         fam = meta.get("generator_family")
+        prov_src = meta.get("provenance_source")
         if mat is None or fam is None:
             if require_binding:
                 classifications[str(key)] = "INVALID_METADATA"
                 errors.append(f"{key}: missing mandatory materialized_sha256 or generator_family")
             else:
                 classifications[str(key)] = "HISTORICAL_NULL_METADATA"
+            continue
+        if require_binding and prov_src != "verified_dataset_fingerprint":
+            classifications[str(key)] = "INVALID_METADATA"
+            errors.append(
+                f"{key}: unverified provenance_source={prov_src!r} "
+                "(strict mode requires 'verified_dataset_fingerprint')"
+            )
             continue
         try:
             mat_v, fam_v = validate_custody_metadata(str(mat), str(fam))

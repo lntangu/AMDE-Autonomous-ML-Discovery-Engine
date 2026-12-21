@@ -183,19 +183,50 @@ class WalEventLedger:
                 )
                 row = conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE id = 1;").fetchone()
                 if row is None:
-                    cnt, last_seq, last_sha = conn.execute(
-                        "SELECT COUNT(*), COALESCE(MAX(seq), 0), "
-                        "COALESCE((SELECT event_sha256 FROM events ORDER BY seq DESC LIMIT 1), ?) "
-                        "FROM events;",
-                        (GENESIS_HASH,),
-                    ).fetchone()
-                    if cnt != last_seq:
-                        raise BrokenChainError(
-                            f"Cannot initialize missing ledger_meta: count={cnt} != max_seq={last_seq}"
-                        )
+                    # If events table is truly empty, initialize genesis metadata normally.
+                    # If events exist without ledger_meta, NEVER trust COUNT/MAX/latest alone:
+                    # stream-verify the complete chain before recovering ledger_meta!
+                    expected_prev = GENESIS_HASH
+                    count = 0
+                    cur = conn.execute(
+                        "SELECT seq, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256 "
+                        "FROM events ORDER BY seq ASC;"
+                    )
+                    for erow in cur:
+                        count += 1
+                        seq, sv, prev_sha, ts, etype, arole, pjson, rec_sha = erow
+                        if isinstance(seq, bool) or int(seq) != count:
+                            raise BrokenChainError(
+                                f"Cannot recover missing ledger_meta: non-monotonic seq at pos {count}: got {seq!r}"
+                            )
+                        if str(prev_sha) != expected_prev:
+                            raise BrokenChainError(
+                                f"Cannot recover missing ledger_meta: prev_sha256 chain break at seq {count}"
+                            )
+                        try:
+                            payload_obj = strict_json_loads(pjson)
+                        except Exception as exc:
+                            raise BrokenChainError(
+                                f"Cannot recover missing ledger_meta: invalid payload_json at seq {count}: {exc}"
+                            ) from exc
+                        body = {
+                            "schema_version": sv,
+                            "seq": int(seq),
+                            "prev_sha256": prev_sha,
+                            "ts": ts,
+                            "event_type": etype,
+                            "actor_role": arole,
+                            "payload": payload_obj,
+                        }
+                        recomputed = self._event_digest(body)
+                        if str(rec_sha) != recomputed:
+                            raise BrokenChainError(
+                                f"Cannot recover missing ledger_meta: tampered event at seq {count}"
+                            )
+                        expected_prev = recomputed
                     conn.execute(
                         "INSERT INTO ledger_meta (id, head_seq, head_sha256, updated_at) VALUES (1, ?, ?, ?);",
-                        (int(last_seq), str(last_sha), utc_now_iso()),
+                        (count, expected_prev if count > 0 else GENESIS_HASH, utc_now_iso()),
                     )
                 conn.execute("COMMIT;")
             except Exception:
@@ -257,12 +288,29 @@ class WalEventLedger:
                 ).fetchone()
                 if existing is not None:
                     ex_seq, ex_sv, ex_prev, ex_ts, ex_type, ex_role, ex_pjson, ex_sha = existing
+                    # If caller supplied an explicit timestamp, mismatch MUST be rejected as conflict.
+                    ts_matches = (ts is None) or (str(ex_ts) == str(event_ts))
                     if (
-                        ex_type == etype
+                        ts_matches
+                        and ex_type == etype
                         and ex_role == actor_role.value
                         and ex_pjson == payload_json
                         and ex_sv == SCHEMA_VERSION
                     ):
+                        # Confirm existing stored row digest is untampered before returning idempotent replay.
+                        ex_body = {
+                            "schema_version": ex_sv,
+                            "seq": int(ex_seq),
+                            "prev_sha256": ex_prev,
+                            "ts": ex_ts,
+                            "event_type": ex_type,
+                            "actor_role": ex_role,
+                            "payload": strict_json_loads(ex_pjson),
+                        }
+                        if self._event_digest(ex_body) != str(ex_sha):
+                            raise BrokenChainError(
+                                f"Stored event for idempotent event_id {eid!r} (seq={ex_seq}) failed digest check"
+                            )
                         conn.execute("COMMIT;")
                         return {
                             "schema_version": ex_sv,
@@ -272,12 +320,13 @@ class WalEventLedger:
                             "ts": ex_ts,
                             "event_type": ex_type,
                             "actor_role": ex_role,
-                            "payload": strict_json_loads(ex_pjson),
+                            "payload": ex_body["payload"],
                             "event_sha256": ex_sha,
                             "idempotent_replay": True,
                         }
                     raise IdempotencyConflictError(
                         f"Duplicate event_id {eid!r} submitted with conflicting content"
+                        + (" (explicit timestamp mismatch)" if not ts_matches else "")
                     )
 
                 meta = conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE id = 1;").fetchone()
@@ -318,38 +367,49 @@ class WalEventLedger:
         return rec
 
     def verify_chain_streaming(self, *, require_anchor: bool = False) -> dict[str, Any]:
-        """Stream and cryptographically verify every event row (full-history integrity audit)."""
+        """Stream and cryptographically verify every event row inside a consistent read snapshot.
+
+        NOTE: This is a full O(N)-time streaming audit over all rows (NOT O(1)).
+        The explicit `BEGIN ... COMMIT` read transaction pins a single SQLite WAL
+        snapshot so concurrent appends never cause false meta-vs-stream mismatches.
+        """
         expected_prev = GENESIS_HASH
         count = 0
         with self._connection() as conn:
-            meta = conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE id = 1;").fetchone()
-            if meta is None:
-                raise BrokenChainError("ledger_meta row missing")
-            meta_seq, meta_sha = int(meta[0]), str(meta[1])
-            cur = conn.execute(
-                "SELECT seq, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256 "
-                "FROM events ORDER BY seq ASC;"
-            )
-            for row in cur:
-                count += 1
-                seq, sv, prev_sha, ts, etype, arole, pjson, rec_sha = row
-                if int(seq) != count:
-                    raise BrokenChainError(f"Non-monotonic seq at position {count}: got {seq!r}")
-                if str(prev_sha) != expected_prev:
-                    raise BrokenChainError(f"Chain break at seq {count}: prev_sha256 mismatch")
-                body = {
-                    "schema_version": sv,
-                    "seq": int(seq),
-                    "prev_sha256": prev_sha,
-                    "ts": ts,
-                    "event_type": etype,
-                    "actor_role": arole,
-                    "payload": strict_json_loads(pjson),
-                }
-                recomputed = self._event_digest(body)
-                if str(rec_sha) != recomputed:
-                    raise BrokenChainError(f"Event tampered at seq {count}: {rec_sha} != {recomputed}")
-                expected_prev = recomputed
+            conn.execute("BEGIN;")
+            try:
+                meta = conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE id = 1;").fetchone()
+                if meta is None:
+                    raise BrokenChainError("ledger_meta row missing")
+                meta_seq, meta_sha = int(meta[0]), str(meta[1])
+                cur = conn.execute(
+                    "SELECT seq, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256 "
+                    "FROM events ORDER BY seq ASC;"
+                )
+                for row in cur:
+                    count += 1
+                    seq, sv, prev_sha, ts, etype, arole, pjson, rec_sha = row
+                    if isinstance(seq, bool) or int(seq) != count:
+                        raise BrokenChainError(f"Non-monotonic seq at position {count}: got {seq!r}")
+                    if str(prev_sha) != expected_prev:
+                        raise BrokenChainError(f"Chain break at seq {count}: prev_sha256 mismatch")
+                    body = {
+                        "schema_version": sv,
+                        "seq": int(seq),
+                        "prev_sha256": prev_sha,
+                        "ts": ts,
+                        "event_type": etype,
+                        "actor_role": arole,
+                        "payload": strict_json_loads(pjson),
+                    }
+                    recomputed = self._event_digest(body)
+                    if str(rec_sha) != recomputed:
+                        raise BrokenChainError(f"Event tampered at seq {count}: {rec_sha} != {recomputed}")
+                    expected_prev = recomputed
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise
 
         head_sha = expected_prev if count > 0 else GENESIS_HASH
         if meta_seq != count or meta_sha != head_sha:

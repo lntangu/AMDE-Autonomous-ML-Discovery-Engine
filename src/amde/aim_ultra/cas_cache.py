@@ -14,6 +14,7 @@ Hard invariants:
 from __future__ import annotations
 
 from contextlib import contextmanager
+import contextvars
 from dataclasses import dataclass
 from enum import Enum
 import os
@@ -23,6 +24,7 @@ import tempfile
 from typing import Any, Iterator
 
 from .contracts import (
+    AimUltraError,
     CanonicalRecord,
     ContractValidationError,
     SCHEMA_VERSION,
@@ -39,6 +41,30 @@ from .contracts import (
 from .evidence import _validate_safe_relpath
 
 _BUSY_TIMEOUT_MS = 30000
+_UNSET: Any = object()
+_ACTIVE_EXECUTION_MODE: contextvars.ContextVar[ExecutionMode | None] = contextvars.ContextVar(
+    "aim_ultra_cas_execution_mode",
+    default=None,
+)
+
+
+class CacheConflictError(AimUltraError):
+    """Raised when conflicting payload bytes/content are written under an identical CacheKey."""
+
+
+@contextmanager
+def bind_execution_mode(mode: ExecutionMode) -> Iterator[ExecutionMode]:
+    """Bind an explicit ambient execution context; BLIND_HOLDOUT dominates inner calls."""
+    if not isinstance(mode, ExecutionMode):
+        raise ContractValidationError(f"bind_execution_mode requires ExecutionMode, got {mode!r}")
+    prev = _ACTIVE_EXECUTION_MODE.get()
+    # Never allow downgrading an active BLIND_HOLDOUT scope!
+    effective = ExecutionMode.BLIND_HOLDOUT if prev == ExecutionMode.BLIND_HOLDOUT else mode
+    token = _ACTIVE_EXECUTION_MODE.set(effective)
+    try:
+        yield effective
+    finally:
+        _ACTIVE_EXECUTION_MODE.reset(token)
 
 
 class ExecutionMode(str, Enum):
@@ -186,14 +212,22 @@ class ContentAddressedCache:
                         misses INTEGER NOT NULL,
                         corrupt_recovered INTEGER NOT NULL,
                         blind_holdout_reads_blocked INTEGER NOT NULL,
-                        blind_holdout_writes_blocked INTEGER NOT NULL
+                        blind_holdout_writes_blocked INTEGER NOT NULL,
+                        invalid_context_blocked INTEGER NOT NULL DEFAULT 0,
+                        conflict_rejected INTEGER NOT NULL DEFAULT 0
                     );
                     """
                 )
+                cols = {r[1] for r in conn.execute("PRAGMA table_info(cache_audit);").fetchall()}
+                if "invalid_context_blocked" not in cols:
+                    conn.execute("ALTER TABLE cache_audit ADD COLUMN invalid_context_blocked INTEGER NOT NULL DEFAULT 0;")
+                if "conflict_rejected" not in cols:
+                    conn.execute("ALTER TABLE cache_audit ADD COLUMN conflict_rejected INTEGER NOT NULL DEFAULT 0;")
                 conn.execute(
                     "INSERT OR IGNORE INTO cache_audit "
-                    "(id, hits, misses, corrupt_recovered, blind_holdout_reads_blocked, blind_holdout_writes_blocked) "
-                    "VALUES (1, 0, 0, 0, 0, 0);"
+                    "(id, hits, misses, corrupt_recovered, blind_holdout_reads_blocked, "
+                    "blind_holdout_writes_blocked, invalid_context_blocked, conflict_rejected) "
+                    "VALUES (1, 0, 0, 0, 0, 0, 0, 0);"
                 )
                 conn.execute("COMMIT;")
             except Exception:
@@ -229,6 +263,8 @@ class ContentAddressedCache:
             "corrupt_recovered",
             "blind_holdout_reads_blocked",
             "blind_holdout_writes_blocked",
+            "invalid_context_blocked",
+            "conflict_rejected",
         }
         if column not in allowed:
             raise ValueError(f"Invalid audit column: {column}")
@@ -241,10 +277,33 @@ class ContentAddressedCache:
                 conn.execute("ROLLBACK;")
                 raise
 
+    def _resolve_mode(self, mode: Any) -> ExecutionMode:
+        """Fail closed on omitted/unknown mode; active BLIND_HOLDOUT ambient context always dominates."""
+        ambient = _ACTIVE_EXECUTION_MODE.get()
+        if ambient == ExecutionMode.BLIND_HOLDOUT:
+            return ExecutionMode.BLIND_HOLDOUT
+        if mode is _UNSET or mode is None:
+            if ambient is not None:
+                return ambient
+            self._bump_audit("invalid_context_blocked")
+            raise ContractValidationError(
+                "Cache operation requires an explicit ExecutionMode (or active bind_execution_mode context)"
+            )
+        if not isinstance(mode, ExecutionMode):
+            self._bump_audit("invalid_context_blocked")
+            raise ContractValidationError(f"Invalid or unknown ExecutionMode: {mode!r}")
+        if ambient is not None and mode != ambient:
+            self._bump_audit("invalid_context_blocked")
+            raise ContractValidationError(
+                f"ExecutionMode mismatch: explicit mode={mode.value} conflicts with bound context={ambient.value}"
+            )
+        return mode
+
     def audit_counts(self) -> dict[str, int]:
         with self._connection() as conn:
             row = conn.execute(
-                "SELECT hits, misses, corrupt_recovered, blind_holdout_reads_blocked, blind_holdout_writes_blocked "
+                "SELECT hits, misses, corrupt_recovered, blind_holdout_reads_blocked, "
+                "blind_holdout_writes_blocked, invalid_context_blocked, conflict_rejected "
                 "FROM cache_audit WHERE id = 1;"
             ).fetchone()
         return {
@@ -253,6 +312,8 @@ class ContentAddressedCache:
             "corrupt_recovered": int(row[2]),
             "blind_holdout_reads_blocked": int(row[3]),
             "blind_holdout_writes_blocked": int(row[4]),
+            "invalid_context_blocked": int(row[5]),
+            "conflict_rejected": int(row[6]),
         }
 
     def put_json(
@@ -260,13 +321,16 @@ class ContentAddressedCache:
         key: CacheKey,
         value: Any,
         *,
-        mode: ExecutionMode = ExecutionMode.DEV,
+        mode: Any = _UNSET,
     ) -> dict[str, Any]:
-        """Store a JSON-serializable result addressed by key provenance + payload SHA-256."""
-        if not isinstance(mode, ExecutionMode):
-            raise ContractValidationError(f"mode must be ExecutionMode, got {mode!r}")
+        """Store a JSON-serializable result addressed by key provenance + payload SHA-256.
+
+        Fails closed when `mode` is omitted/unknown. Rejects conflicting payloads for an
+        existing identical `CacheKey` instead of silently overwriting.
+        """
+        eff_mode = self._resolve_mode(mode)
         key_sha = key.digest()
-        if mode == ExecutionMode.BLIND_HOLDOUT:
+        if eff_mode == ExecutionMode.BLIND_HOLDOUT:
             self._bump_audit("blind_holdout_writes_blocked")
             return {
                 "status": CacheStatus.CACHE_WRITE_REFUSED_BLIND_HOLDOUT.value,
@@ -293,14 +357,41 @@ class ContentAddressedCache:
         with self._connection() as conn:
             conn.execute("BEGIN IMMEDIATE;")
             try:
+                existing = conn.execute(
+                    "SELECT blob_sha256, key_json FROM cache_entries WHERE key_sha256 = ?;",
+                    (key_sha,),
+                ).fetchone()
+                if existing is not None:
+                    ex_blob_sha, ex_key_json = str(existing[0]), str(existing[1])
+                    if ex_key_json != key_json:
+                        raise TamperDetectedError(f"Cache index key_json collision/tamper for {key_sha}")
+                    if ex_blob_sha == blob_sha:
+                        conn.execute(
+                            "UPDATE cache_entries SET last_hit_at = ? WHERE key_sha256 = ?;",
+                            (now, key_sha),
+                        )
+                        conn.execute("COMMIT;")
+                        return {
+                            "status": "IDEMPOTENT_EXISTS",
+                            "key_sha256": key_sha,
+                            "blob_sha256": blob_sha,
+                            "size_bytes": len(raw),
+                            "requires_independent_verification": True,
+                        }
+                    conn.execute("UPDATE cache_audit SET conflict_rejected = conflict_rejected + 1 WHERE id = 1;")
+                    conn.execute("COMMIT;")
+                    raise CacheConflictError(
+                        f"Conflicting payload written under identical CacheKey {key_sha}: "
+                        f"existing={ex_blob_sha} != new={blob_sha}"
+                    )
                 conn.execute(
                     "INSERT INTO cache_entries (key_sha256, namespace, blob_sha256, key_json, size_bytes, created_at, last_hit_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?) "
-                    "ON CONFLICT(key_sha256) DO UPDATE SET "
-                    "blob_sha256=excluded.blob_sha256, size_bytes=excluded.size_bytes, last_hit_at=excluded.last_hit_at;",
+                    "VALUES (?, ?, ?, ?, ?, ?, ?);",
                     (key_sha, key.namespace, blob_sha, key_json, len(raw), now, now),
                 )
                 conn.execute("COMMIT;")
+            except CacheConflictError:
+                raise
             except Exception:
                 conn.execute("ROLLBACK;")
                 raise
@@ -316,20 +407,19 @@ class ContentAddressedCache:
         self,
         key: CacheKey,
         *,
-        mode: ExecutionMode = ExecutionMode.DEV,
+        mode: Any = _UNSET,
     ) -> CacheLookupResult:
-        """Look up a cached result. ALWAYS bypasses reads in `BLIND_HOLDOUT` mode."""
-        if not isinstance(mode, ExecutionMode):
-            raise ContractValidationError(f"mode must be ExecutionMode, got {mode!r}")
+        """Look up a cached result. Fails closed on omitted/unknown mode; ALWAYS blocks `BLIND_HOLDOUT`."""
+        eff_mode = self._resolve_mode(mode)
         key_sha = key.digest()
-        if mode == ExecutionMode.BLIND_HOLDOUT:
+        if eff_mode == ExecutionMode.BLIND_HOLDOUT:
             self._bump_audit("blind_holdout_reads_blocked")
             return CacheLookupResult(
                 status=CacheStatus.CACHE_BYPASSED_BLIND_HOLDOUT,
                 key_sha256=key_sha,
                 value=None,
                 blob_sha256=None,
-                execution_mode=mode,
+                execution_mode=eff_mode,
                 requires_independent_verification=True,
                 detail="Result cache reads are strictly forbidden in BLIND_HOLDOUT mode",
             )
@@ -346,7 +436,7 @@ class ContentAddressedCache:
                 key_sha256=key_sha,
                 value=None,
                 blob_sha256=None,
-                execution_mode=mode,
+                execution_mode=eff_mode,
                 requires_independent_verification=True,
             )
 
@@ -363,7 +453,7 @@ class ContentAddressedCache:
                 key_sha256=key_sha,
                 value=None,
                 blob_sha256=blob_sha,
-                execution_mode=mode,
+                execution_mode=eff_mode,
                 requires_independent_verification=True,
                 detail="Indexed blob missing on disk; evicted deterministically",
             )
@@ -376,7 +466,7 @@ class ContentAddressedCache:
                 key_sha256=key_sha,
                 value=None,
                 blob_sha256=blob_sha,
-                execution_mode=mode,
+                execution_mode=eff_mode,
                 requires_independent_verification=True,
                 detail=f"Blob SHA-256 mismatch (expected={blob_sha}, actual={actual_sha}); quarantined and evicted",
             )
@@ -390,7 +480,7 @@ class ContentAddressedCache:
                 key_sha256=key_sha,
                 value=None,
                 blob_sha256=blob_sha,
-                execution_mode=mode,
+                execution_mode=eff_mode,
                 requires_independent_verification=True,
                 detail=f"Corrupt JSON payload ({type(exc).__name__}); quarantined and evicted",
             )
@@ -413,7 +503,7 @@ class ContentAddressedCache:
             key_sha256=key_sha,
             value=parsed,
             blob_sha256=blob_sha,
-            execution_mode=mode,
+            execution_mode=eff_mode,
             requires_independent_verification=True,
         )
 

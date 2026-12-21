@@ -422,32 +422,41 @@ def test_failure_atlas_rejects_success_and_persists_negative_evidence(tmp_path: 
 
 
 def test_custody_metadata_strict_validation_and_historical_null_honesty(tmp_path: Path) -> None:
+    import numpy as np
+    from amde.aim_ultra.data import fingerprint_dataset
+
     vault = SealedHoldoutVault(tmp_path / "vault", max_access_per_key=1)
     with pytest.raises(HoldoutAccessError):
         vault.seal("missing_meta", {"x": 1}, role=AuthorityRole.HOLDOUT_CUSTODIAN, require_custody_metadata=True)
-    with pytest.raises(ContractValidationError):
+    with pytest.raises(HoldoutAccessError):
+        # Raw caller-asserted strings WITHOUT verified DatasetFingerprint are rejected in strict mode!
         vault.seal(
-            "bad_sha",
+            "raw_strings_only",
             {"x": 1},
             role=AuthorityRole.HOLDOUT_CUSTODIAN,
-            materialized_sha256="not-a-sha",
+            materialized_sha256=_H_A,
             generator_family="fam_x",
             require_custody_metadata=True,
         )
 
+    fp = fingerprint_dataset(
+        np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float64),
+        np.array([0, 1], dtype=np.int64),
+        dataset_id="ds_m1_test",
+        generator_family="v3_mech_stochastic",
+    )
     vault.seal(
         "valid_ds",
         {"cases": [1, 2]},
         role=AuthorityRole.HOLDOUT_CUSTODIAN,
-        materialized_sha256=_H_A,
-        generator_family="v3_mech_stochastic",
+        fingerprint=fp,
         require_custody_metadata=True,
     )
     receipt = json.loads((tmp_path / "vault" / ".sealed_access.json").read_text(encoding="utf-8"))
     ver = verify_custody_receipt(
         receipt,
         require_binding=True,
-        expected_materialized_sha256=_H_A,
+        expected_materialized_sha256=fp.materialized_sha256,
         expected_generator_family="v3_mech_stochastic",
     )
     assert ver["valid"] is True

@@ -137,14 +137,23 @@ class MemoryReport(CanonicalRecord):
     enforcement_level: str = "SOFTWARE_SELF_CAP_ONLY"
 
 
-def _read_cgroup_int(path: Path) -> int | None:
+def _read_cgroup_limit_state(path: Path) -> tuple[int | None, str]:
+    """Return `(value_bytes_or_None, state)` where state in `FINITE | UNLIMITED | UNREADABLE`."""
     try:
         raw = path.read_text(encoding="utf-8").strip()
-        if raw in ("", "max"):
-            return None
-        return int(raw)
-    except (OSError, ValueError):
-        return None
+    except OSError:
+        return None, "UNREADABLE"
+    if raw == "max":
+        return None, "UNLIMITED"
+    if not raw:
+        return None, "UNREADABLE"
+    try:
+        val = int(raw)
+        if val < 0:
+            return None, "UNREADABLE"
+        return val, "FINITE"
+    except ValueError:
+        return None, "UNREADABLE"
 
 
 def _read_cgroup_kv(path: Path) -> dict[str, int]:
@@ -195,36 +204,61 @@ def collect_memory_report(
     pid: int | None = None,
     *,
     expected_cgroup_max_bytes: int | None = None,
+    expected_swap_max_bytes: int | None = None,
     probe_gpu: bool = False,
+    cgroup_dir_override: Path | None = None,
 ) -> MemoryReport:
-    """Measure all 6 memory categories honestly without conflating metrics or fabricating values."""
+    """Measure all 6 memory categories honestly without conflating metrics or fabricating values.
+
+    `enforcement_level == "CGROUP_V2_ENFORCED"` ONLY when BOTH `memory.max` AND
+    `memory.swap.max` are readable finite limits within the requested profile caps.
+    """
     rss_mib, commit_mib, commit_label = sample_process_memory_mib(pid)
 
     cg_max = cg_cur = cg_peak = cg_file = cg_sw_max = cg_sw_cur = cg_oom = None
     enforcement = "SOFTWARE_SELF_CAP_ONLY"
 
-    if sys.platform.startswith("linux"):
+    cg_dir: Path | None = None
+    if cgroup_dir_override is not None:
+        cg_dir = Path(cgroup_dir_override) if Path(cgroup_dir_override).is_dir() else None
+        if cg_dir is None:
+            enforcement = "UNVERIFIED_CGROUP_READ_FAILED"
+    elif sys.platform.startswith("linux"):
         try:
             cg_line = Path("/proc/self/cgroup").read_text(encoding="utf-8").strip()
             if "::" in cg_line:
                 rel = cg_line.split("::", 1)[1].lstrip("/")
-                cg_dir = Path("/sys/fs/cgroup") / rel
-                if cg_dir.is_dir():
-                    cg_max = _read_cgroup_int(cg_dir / "memory.max")
-                    cg_cur = _read_cgroup_int(cg_dir / "memory.current")
-                    cg_peak = _read_cgroup_int(cg_dir / "memory.peak")
-                    cg_sw_max = _read_cgroup_int(cg_dir / "memory.swap.max")
-                    cg_sw_cur = _read_cgroup_int(cg_dir / "memory.swap.current")
-                    mstat = _read_cgroup_kv(cg_dir / "memory.stat")
-                    cg_file = mstat.get("file")
-                    mev = _read_cgroup_kv(cg_dir / "memory.events")
-                    cg_oom = mev.get("oom_kill")
-                    if cg_max is not None and (
-                        expected_cgroup_max_bytes is None or cg_max <= expected_cgroup_max_bytes
-                    ):
-                        enforcement = "CGROUP_V2_ENFORCED"
+                cand = Path("/sys/fs/cgroup") / rel
+                if cand.is_dir():
+                    cg_dir = cand
         except OSError:
             enforcement = "UNVERIFIED_CGROUP_READ_FAILED"
+
+    if cg_dir is not None:
+        cg_max, mem_state = _read_cgroup_limit_state(cg_dir / "memory.max")
+        cg_sw_max, swap_state = _read_cgroup_limit_state(cg_dir / "memory.swap.max")
+        cg_cur, _ = _read_cgroup_limit_state(cg_dir / "memory.current")
+        cg_peak, _ = _read_cgroup_limit_state(cg_dir / "memory.peak")
+        cg_sw_cur, _ = _read_cgroup_limit_state(cg_dir / "memory.swap.current")
+        mstat = _read_cgroup_kv(cg_dir / "memory.stat")
+        cg_file = mstat.get("file")
+        mev = _read_cgroup_kv(cg_dir / "memory.events")
+        cg_oom = mev.get("oom_kill")
+
+        if mem_state == "UNREADABLE":
+            enforcement = "CGROUP_V2_INCOMPLETE_MEM_UNREADABLE"
+        elif mem_state == "UNLIMITED":
+            enforcement = "CGROUP_V2_INCOMPLETE_MEM_UNLIMITED"
+        elif expected_cgroup_max_bytes is not None and (cg_max is None or cg_max > expected_cgroup_max_bytes):
+            enforcement = "CGROUP_V2_INCOMPLETE_MEM_EXCEEDS"
+        elif swap_state == "UNREADABLE":
+            enforcement = "CGROUP_V2_INCOMPLETE_SWAP_UNREADABLE"
+        elif swap_state == "UNLIMITED":
+            enforcement = "CGROUP_V2_INCOMPLETE_SWAP_UNLIMITED"
+        elif expected_swap_max_bytes is not None and (cg_sw_max is None or cg_sw_max > expected_swap_max_bytes):
+            enforcement = "CGROUP_V2_INCOMPLETE_SWAP_EXCEEDS"
+        else:
+            enforcement = "CGROUP_V2_ENFORCED"
 
     gpu_info = probe_gpu_vram_subprocess() if probe_gpu else {}
     return MemoryReport(
@@ -281,12 +315,17 @@ class ResourceControllerV2:
         self._leases_granted = 0
         self._leases_rejected = 0
 
-    def verify_enforcement(self) -> MemoryReport:
-        rep = collect_memory_report(expected_cgroup_max_bytes=self.profile.max_host_memory_bytes)
+    def verify_enforcement(self, *, cgroup_dir_override: Path | None = None) -> MemoryReport:
+        rep = collect_memory_report(
+            expected_cgroup_max_bytes=self.profile.max_host_memory_bytes,
+            expected_swap_max_bytes=self.profile.max_swap_bytes,
+            cgroup_dir_override=cgroup_dir_override,
+        )
         if self.profile.require_cgroup_v2 and rep.enforcement_level != "CGROUP_V2_ENFORCED":
             raise ResourceLimitError(
-                f"Profile {self.profile.profile_id} requires verified Linux cgroup v2 <= "
-                f"{self.profile.max_host_memory_bytes} bytes, got {rep.enforcement_level}"
+                f"Profile {self.profile.profile_id} requires verified Linux cgroup v2 "
+                f"(memory.max<={self.profile.max_host_memory_bytes}, swap.max<={self.profile.max_swap_bytes}), "
+                f"got {rep.enforcement_level}"
             )
         return rep
 
@@ -341,6 +380,7 @@ class ResourceControllerV2:
                 "profile_id": self.profile.profile_id,
                 "active_threads": self._active_threads,
                 "max_logical_threads": self.profile.max_logical_threads,
+                "thread_enforcement_level": "SOFTWARE_RESERVATION_ONLY",
                 "active_vram_by_device_mib": {f"gpu_{k}": round(v, 3) for k, v in sorted(self._active_vram_mib.items())},
                 "leases_granted": self._leases_granted,
                 "leases_rejected": self._leases_rejected,
