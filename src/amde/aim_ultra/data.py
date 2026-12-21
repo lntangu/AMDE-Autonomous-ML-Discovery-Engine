@@ -848,9 +848,35 @@ class SealedHoldoutVault:
         *,
         role: AuthorityRole,
         fingerprint: DatasetFingerprint | None = None,
+        materialized_sha256: str | None = None,
+        generator_family: str | None = None,
+        require_custody_metadata: bool = False,
     ) -> str:
         assert_authority(role, (AuthorityRole.HOLDOUT_CUSTODIAN, AuthorityRole.VERIFIER), "seal_holdout")
         k = self._safe_key(key)
+        mat_sha = materialized_sha256 if materialized_sha256 is not None else (
+            None if fingerprint is None else fingerprint.materialized_sha256
+        )
+        gen_fam = generator_family if generator_family is not None else (
+            None if fingerprint is None else fingerprint.generator_family
+        )
+        if fingerprint is not None:
+            if materialized_sha256 is not None and materialized_sha256 != fingerprint.materialized_sha256:
+                raise HoldoutAccessError(
+                    "Conflicting materialized_sha256 vs DatasetFingerprint.materialized_sha256"
+                )
+            if generator_family is not None and generator_family != fingerprint.generator_family:
+                raise HoldoutAccessError(
+                    "Conflicting generator_family vs DatasetFingerprint.generator_family"
+                )
+        if require_custody_metadata:
+            validate_custody_metadata(mat_sha, gen_fam)
+        elif mat_sha is not None or gen_fam is not None:
+            # Validate whichever field is explicitly supplied (fail closed on malformed metadata!).
+            if mat_sha is not None:
+                require_sha256(mat_sha, "materialized_sha256")
+            if gen_fam is not None:
+                require_non_empty_str(gen_fam, "generator_family", max_len=256)
         encoded = (strict_canonical_json(dict(payload)) + "\n").encode("utf-8")
         if len(encoded) > _MAX_VAULT_PAYLOAD_BYTES:
             raise HoldoutAccessError(f"Holdout payload size {len(encoded)} exceeds limit {_MAX_VAULT_PAYLOAD_BYTES}")
@@ -867,11 +893,20 @@ class SealedHoldoutVault:
                 "blob_sha256": digest,
                 "sealed_at": utc_now_iso(),
                 "max_access": min(self.max_access_per_key, int(state["persisted_max_access"])),
-                "materialized_sha256": None if fingerprint is None else fingerprint.materialized_sha256,
-                "generator_family": None if fingerprint is None else fingerprint.generator_family,
+                "materialized_sha256": mat_sha,
+                "generator_family": gen_fam,
             }
             state["log"].append(
-                {"action": "SEAL", "key": k, "role": role.value, "allowed": True, "ts": utc_now_iso(), "sha256": digest}
+                {
+                    "action": "SEAL",
+                    "key": k,
+                    "role": role.value,
+                    "allowed": True,
+                    "ts": utc_now_iso(),
+                    "sha256": digest,
+                    "materialized_sha256": mat_sha,
+                    "generator_family": gen_fam,
+                }
             )
             self._save_state(state)
             return digest
@@ -955,3 +990,81 @@ class SealedHoldoutVault:
             return max(0, cap - int(state["counts"].get(k, 0)))
         finally:
             _release_lock(self._lock_path, fd)
+
+
+def validate_custody_metadata(
+    materialized_sha256: str | None,
+    generator_family: str | None,
+) -> tuple[str, str]:
+    """Validate mandatory dataset custody metadata for new sealed holdout receipts (M1)."""
+    if materialized_sha256 is None:
+        raise HoldoutAccessError("New custody receipt requires non-null materialized_sha256")
+    if generator_family is None:
+        raise HoldoutAccessError("New custody receipt requires non-null generator_family")
+    mat = require_sha256(materialized_sha256, "materialized_sha256")
+    fam = require_non_empty_str(generator_family, "generator_family", max_len=256)
+    return mat, fam
+
+
+def verify_custody_receipt(
+    receipt: Mapping[str, Any],
+    *,
+    require_binding: bool = True,
+    expected_materialized_sha256: str | None = None,
+    expected_generator_family: str | None = None,
+) -> dict[str, Any]:
+    """Verify a SealedHoldoutVault receipt state dict without ever fabricating missing historical metadata.
+
+    Classifies each item honestly as:
+      - `COMPLETE_BINDING` (both materialized_sha256 and generator_family valid)
+      - `HISTORICAL_NULL_METADATA` (both or one null; permitted only when require_binding=False)
+      - `INVALID_METADATA` (malformed or mismatch against expected provenance)
+    """
+    if not isinstance(receipt, Mapping):
+        raise TamperDetectedError("Custody receipt must be a mapping")
+    recorded_sha = receipt.get("state_sha256")
+    body = {k: v for k, v in receipt.items() if k != "state_sha256"}
+    if recorded_sha != SealedHoldoutVault._state_digest(body):
+        raise TamperDetectedError("Custody receipt state_sha256 integrity mismatch")
+    items = body.get("items")
+    if not isinstance(items, Mapping) or not items:
+        raise HoldoutAccessError("Custody receipt contains no sealed items")
+
+    classifications: dict[str, str] = {}
+    errors: list[str] = []
+    for key, meta in items.items():
+        if not isinstance(meta, Mapping):
+            classifications[str(key)] = "INVALID_METADATA"
+            errors.append(f"{key}: item metadata is not a mapping")
+            continue
+        mat = meta.get("materialized_sha256")
+        fam = meta.get("generator_family")
+        if mat is None or fam is None:
+            if require_binding:
+                classifications[str(key)] = "INVALID_METADATA"
+                errors.append(f"{key}: missing mandatory materialized_sha256 or generator_family")
+            else:
+                classifications[str(key)] = "HISTORICAL_NULL_METADATA"
+            continue
+        try:
+            mat_v, fam_v = validate_custody_metadata(str(mat), str(fam))
+        except Exception as exc:
+            classifications[str(key)] = "INVALID_METADATA"
+            errors.append(f"{key}: invalid custody metadata ({exc})")
+            continue
+        if expected_materialized_sha256 is not None and mat_v != expected_materialized_sha256:
+            classifications[str(key)] = "INVALID_METADATA"
+            errors.append(f"{key}: materialized_sha256 mismatch")
+            continue
+        if expected_generator_family is not None and fam_v != expected_generator_family:
+            classifications[str(key)] = "INVALID_METADATA"
+            errors.append(f"{key}: generator_family mismatch")
+            continue
+        classifications[str(key)] = "COMPLETE_BINDING"
+
+    return {
+        "valid": len(errors) == 0,
+        "state_sha256": str(recorded_sha),
+        "item_classifications": classifications,
+        "errors": errors,
+    }

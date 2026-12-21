@@ -13,26 +13,31 @@
 - Dirty original repo (untouched): `05cda2582ca30300db63b6abd3bb2dc3739e3219` (`25` dirty status lines)
 - Planning workspace (read-only): `aim_ultra_architecture_plan` @ `05cda2582ca30300db63b6abd3bb2dc3739e3219`
 
-**Current Status:** Foundation **G0–G11 PASS** (CI green 4/4). VCFE v1 **G16–G19 COMPLETE (`G17 = FAIL`, archived read-only)**. VCFE v2 **G20–G24 PASS**, **G25 `CONDITIONAL PASS`** (valid reproducible synthesis & strong improvement over v1 on multi-cause/proper-scoring, **negative/not-supported** vs strong hybrid rule baselines `static_rule_probes`/`dynamic_rule_probes`). **M0 (`research/aim-ultra-completion`) complete pending review & CI check; M1–M2 authorized staged post-review; M3–M6 NOT yet authorized.**
+**Current Status:** Foundation **G0–G11 PASS** (CI green 4/4). VCFE v1 **G16–G19 COMPLETE (`G17 = FAIL`, archived read-only)**. VCFE v2 **G20–G24 PASS**, **G25 `CONDITIONAL PASS`** (valid reproducible synthesis & strong improvement over v1 on multi-cause/proper-scoring, **negative/not-supported** vs strong hybrid rule baselines `static_rule_probes`/`dynamic_rule_probes`). **M0 (`b412eed`), M0.1 (`ae6b4d6`, `331acc4` — CI `6/6 success`), and M1 core spine COMPLETE pending review; M2–M6 NOT yet started.**
 
 ## 0. Progress Estimates (Weighted Engineering Estimates — Not Probabilities)
 
 - **Foundation WBS (narrow frozen G0–G9 checklist + G11 CI):** `100%` (historical frozen baseline)
-- **Foundation Completion (strict engineering rubric):** **`86.30%`** `[77.05%, 92.28%]`
-- **Functional AIM ULTRA Product Completion:** **`30.57%`** `[22.60%, 38.38%]` *(binary-only conservative floor intuition: `~15–20%`)*
-- **Qualification / Readiness Completion:** **`19.20%`** `[15.34%, 22.36%]` *(updated only when verifiable deliverable evidence changes)*
+- **Foundation Completion (strict engineering rubric):** **`89.54%`** `[81.31%, 94.86%]` *(pre-M1: `86.30%`; delta `+3.24` pts from `F-03` `0.90→0.95`, `F-06` `0.80→0.92`, `F-10` `0.80→0.92`)*
+- **Functional AIM ULTRA Product Completion:** **`33.82%`** `[26.07%, 41.38%]` *(pre-M1: `30.57%`; delta `+3.25` pts from `P-1.2` `0.90→0.95`, `P-1.3` `0.45→0.90`, `P-2.3` `0.25→0.45`; binary-only conservative floor intuition: `~18–22%`)*
+- **Qualification / Readiness Completion:** **`21.60%`** `[18.04%, 24.46%]` *(pre-M1: `19.20%`; delta `+2.40` pts from `Q-01` `0.78→0.92`, `Q-06` `0.05→0.15`)*
 - **Mandatory Post-M6 Condition:** Repeat **full-system Track B qualification** under enforced Linux cgroup v2 `memory.max = 2147483648` bytes *after* M6 integrates real local AMF/Strategic Reasoner (M5 core result alone is insufficient).
 - **Mandatory Stable-Release Blocker:** `Q-10` external independent replication (`PENDING_EXTERNAL` — outside primary authoring host, OS user, and model-subagent environment).
 
-## 0.1 M0 Deliverables (`research/aim-ultra-completion`)
+## 0.1 M0, M0.1 & M1 Deliverables (`research/aim-ultra-completion`)
 
-| Deliverable | Path | Evidence |
-|---|---|---|
-| CI branch + Python 3.14 matrix | `.github/workflows/aim-ultra-foundation.yml` | Added `research/aim-ultra-completion` trigger & Python `'3.14'` |
-| Dated VCFE v2 erratum | `docs/research/VCFE_V2_ERRATUM_20261220.md` | Documents `b8bc3a3` vs `01c71f7` discrepancy & null vault metadata without altering frozen files |
-| G24 phase profile | `docs/aim-ultra/G24_PHASE_PROFILE.json` | Dev end-to-end `140.42s` (`0.35%` unexplained): `ledger_append_s=41.16s`, `eval_compute_and_stats_s=59.53s` (`methods=25.60s`), `store_put_json_s=16.32s`, `oracle=9.69s+9.34s`, `replay=2.94s`; synthetic `N=4,480` NTFS ledger = **`579.99s`** (`6.58x` slower per append at 4,480 vs 500) |
-| Track B cgroup v2 probe & report | `scripts/aim_ultra/probe_cgroup_v2.py`, `docs/aim-ultra/CGROUP_V2_CAPABILITY_CHECK.md` | WSL2 Ubuntu **`CAPABLE_VERIFIED`** (`memory.max=2147483648`, `memory.swap.max=0`, `bwrap 0.11.1`); Kaggle `NOT_CHECKED_NO_SESSION` |
-| Local verification | `tests/aim_ultra` | `compileall` exit `0`; `52 passed, 1 skipped` (Py `3.14.7`, `109.13s`) |
+| Phase | Deliverable | Path | Evidence |
+|---|---|---|---|
+| M0 | CI branch + Python 3.14 matrix | `.github/workflows/aim-ultra-foundation.yml` | Added `research/aim-ultra-completion` trigger & Python `'3.14'` |
+| M0 | Dated VCFE v2 erratum | `docs/research/VCFE_V2_ERRATUM_20261220.md` | Documents `b8bc3a3` vs `01c71f7` discrepancy & null vault metadata without altering frozen files |
+| M0 | G24 phase profile | `docs/aim-ultra/G24_PHASE_PROFILE.json` | Dev end-to-end `140.42s` (`0.35%` unexplained). **Profiling clarifications:** (1) ledger sub-timers (`read_rows_unlocked_s`, `sha256_file_s`, `atomic_write_both_store_and_anchor_s`) **overlap** and must NOT be summed as exclusive phases; (2) the `~33.94s` difference (`eval_compute_and_stats_s = 59.5341s` minus `method_wall_sum_s = 25.5983s`) is **not yet independently attributed** and remains an unresolved profiling target. |
+| M0 | Track B cgroup v2 probe & report | `scripts/aim_ultra/probe_cgroup_v2.py`, `docs/aim-ultra/CGROUP_V2_CAPABILITY_CHECK.md` | WSL2 Ubuntu **`CAPABLE_VERIFIED`** (`memory.max=2147483648`, `memory.swap.max=0`, `bwrap 0.11.1`); Kaggle `NOT_CHECKED_NO_SESSION` |
+| M0.1 | Separate research manifest (Option 1) | `manifests/research/RESEARCH_MANIFEST_POLICY.json`, `manifests/research/SHA256SUMS_AIM_ULTRA.txt`, `scripts/aim_ultra/verify_research_manifest.py`, `tests/aim_ultra/test_research_manifest.py` | Root `SHA256SUMS.txt` byte-identical (`aedc09d1...`, `1,274/1,274`); research `4,797/4,797`; `overlap=0`, `missing=0`, `extra=0`; CI run `50700224506`: **`6/6 success`**. Unmodified `AMDE CI` `test_manifest_covers_all_git_tracked_files` classified `EXPECTED_CONTRACT_CONFLICT` (NOT green). |
+| M1 | Synchronous SQLite WAL ledger | `src/amde/aim_ultra/ledger_wal.py`, `scripts/aim_ultra/bench_wal_ledger.py`, `docs/aim-ultra/M1_WAL_BENCHMARK_{WIN,LINUX}.json` | `WAL + synchronous=FULL + BEGIN IMMEDIATE`, persistent thread-local conn, idempotency conflict rejection, `fast_head()` vs streaming audit, multi-proc & crash-kill tests, JSONL export/replay parity. Win NTFS `50k` = `96.67s` (`1.93 ms` mean, `50k/1k=1.075`); WSL2 ext4 `50k` = `7.95s` (`0.158 ms` mean, `50k/1k=0.944`). |
+| M1 | Content-addressed cache (CAS) | `src/amde/aim_ultra/cas_cache.py` | Full provenance `CacheKey`, SHA-256 verification, quarantine recovery, symlink/traversal guards, `BLIND_HOLDOUT` zero-read/write refusal, `requires_independent_verification=True`. |
+| M1 | Resource profiles & 6-metric accounting | `src/amde/aim_ultra/resource_v2.py` | `HOST_2GIB_CGROUP` / `DEV_WORKSTATION` / `KAGGLE_DUAL_T4` (non-pooled `gpu_0`/`gpu_1`, BF16 disabled on `sm_75`), honest `SOFTWARE_SELF_CAP_ONLY` on Windows, thread oversubscription guard. |
+| M1 | Failure Atlas | `src/amde/aim_ultra/failure_atlas.py` | Typed negative-evidence SQLite WAL store rejecting success statuses, optional `WalEventLedger` linkage. |
+| M1 | Custody metadata validation | `src/amde/aim_ultra/data.py` | `validate_custody_metadata`, `verify_custody_receipt`, `seal(..., require_custody_metadata=True)`; historical `null` receipts honestly classified `HISTORICAL_NULL_METADATA` (frozen VCFE v2 receipt untouched). |
 
 ## 1. Gate Summary (G0–G25)
 

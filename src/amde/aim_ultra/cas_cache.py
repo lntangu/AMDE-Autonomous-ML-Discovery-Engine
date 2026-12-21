@@ -1,0 +1,430 @@
+"""Content-addressed memoization cache with complete provenance and blind-holdout isolation (M1).
+
+Hard invariants:
+1. Every cache key encodes full execution/semantic provenance (`CacheKey`).
+2. `ExecutionMode.BLIND_HOLDOUT` strictly forbids result-cache reads (returns
+   `CACHE_BYPASSED_BLIND_HOLDOUT`, increments audit counter) and refuses caching
+   blind-holdout result payloads.
+3. Every cache hit carries `requires_independent_verification=True` — a cache hit
+   NEVER grants verified status or bypasses `IndependentVerificationAuthority`.
+4. Atomic temp+fsync+`os.replace` writes, symlink/path-traversal/ADS/reserved-name guards,
+   SHA-256 verification on read, and deterministic quarantine+recovery on corruption.
+"""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass
+from enum import Enum
+import os
+from pathlib import Path
+import sqlite3
+import tempfile
+from typing import Any, Iterator
+
+from .contracts import (
+    CanonicalRecord,
+    ContractValidationError,
+    SCHEMA_VERSION,
+    TamperDetectedError,
+    require_non_empty_str,
+    require_sha256,
+    sha256_bytes,
+    sha256_canonical,
+    sha256_file,
+    strict_canonical_json,
+    strict_json_loads,
+    utc_now_iso,
+)
+from .evidence import _validate_safe_relpath
+
+_BUSY_TIMEOUT_MS = 30000
+
+
+class ExecutionMode(str, Enum):
+    DEV = "DEV"
+    RESEARCH = "RESEARCH"
+    BLIND_HOLDOUT = "BLIND_HOLDOUT"
+    REPLAY = "REPLAY"
+    VERIFICATION = "VERIFICATION"
+
+
+class CacheStatus(str, Enum):
+    CACHE_HIT = "CACHE_HIT"
+    CACHE_MISS = "CACHE_MISS"
+    CACHE_CORRUPT_RECOVERED = "CACHE_CORRUPT_RECOVERED"
+    CACHE_BYPASSED_BLIND_HOLDOUT = "CACHE_BYPASSED_BLIND_HOLDOUT"
+    CACHE_WRITE_REFUSED_BLIND_HOLDOUT = "CACHE_WRITE_REFUSED_BLIND_HOLDOUT"
+
+
+@dataclass(frozen=True)
+class CacheKey(CanonicalRecord):
+    """Complete semantic + execution provenance key preventing cross-protocol contamination."""
+
+    namespace: str
+    dataset_materialized_sha256: str
+    schema_split_id: str
+    candidate_canonical_sha256: str
+    model_checkpoint_sha256: str
+    dependencies_sha256: str
+    compiler_runtime_sha256: str
+    seed: int
+    protocol_version: str
+    config_sha256: str
+    hw_profile: str
+    schema_version: str = SCHEMA_VERSION
+
+    def __post_init__(self) -> None:
+        require_non_empty_str(self.namespace, "namespace", max_len=64)
+        for field_name in (
+            "dataset_materialized_sha256",
+            "candidate_canonical_sha256",
+            "model_checkpoint_sha256",
+            "dependencies_sha256",
+            "compiler_runtime_sha256",
+            "config_sha256",
+        ):
+            require_sha256(getattr(self, field_name), field_name)
+        require_non_empty_str(self.schema_split_id, "schema_split_id", max_len=128)
+        require_non_empty_str(self.protocol_version, "protocol_version", max_len=64)
+        require_non_empty_str(self.hw_profile, "hw_profile", max_len=64)
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int):
+            raise ContractValidationError(f"seed must be int (not bool), got {self.seed!r}")
+        # Validate namespace as safe path segment too.
+        _validate_safe_relpath(self.namespace)
+
+    def digest(self) -> str:
+        return sha256_canonical(self.to_dict())
+
+
+@dataclass(frozen=True)
+class CacheLookupResult:
+    status: CacheStatus
+    key_sha256: str
+    value: Any | None
+    blob_sha256: str | None
+    execution_mode: ExecutionMode
+    requires_independent_verification: bool = True
+    detail: str = ""
+
+
+def _atomic_write_bytes_strict(target: Path, data: bytes, staging_dir: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=str(staging_dir), prefix=".tmp_cas_", suffix=".part")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+class ContentAddressedCache:
+    """Thread- & process-safe CAS result cache backed by SQLite WAL + sharded SHA-256 blobs."""
+
+    def __init__(self, root_dir: str | Path, *, max_entries: int = 100000) -> None:
+        self.root_dir = Path(root_dir)
+        if self.root_dir.exists() and self.root_dir.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at cache root: {self.root_dir}")
+        self.blobs_dir = self.root_dir / "blobs"
+        self.staging_dir = self.root_dir / "staging"
+        self.quarantine_dir = self.root_dir / "quarantine"
+        self.db_path = self.root_dir / "cas_index.sqlite"
+        for d in (self.blobs_dir, self.staging_dir, self.quarantine_dir):
+            d.mkdir(parents=True, exist_ok=True)
+            if d.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at cache subdir: {d}")
+        if self.db_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at cache index DB: {self.db_path}")
+        self.max_entries = max(1, int(max_entries))
+        self._init_db()
+
+    def _open_conn(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
+        conn.execute(f"PRAGMA busy_timeout = {_BUSY_TIMEOUT_MS};")
+        conn.execute("PRAGMA journal_mode = WAL;")
+        conn.execute("PRAGMA synchronous = FULL;")
+        return conn
+
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        conn = self._open_conn()
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def _init_db(self) -> None:
+        with self._connection() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS cache_entries (
+                        key_sha256 TEXT PRIMARY KEY,
+                        namespace TEXT NOT NULL,
+                        blob_sha256 TEXT NOT NULL,
+                        key_json TEXT NOT NULL,
+                        size_bytes INTEGER NOT NULL,
+                        created_at TEXT NOT NULL,
+                        last_hit_at TEXT NOT NULL
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS cache_audit (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        hits INTEGER NOT NULL,
+                        misses INTEGER NOT NULL,
+                        corrupt_recovered INTEGER NOT NULL,
+                        blind_holdout_reads_blocked INTEGER NOT NULL,
+                        blind_holdout_writes_blocked INTEGER NOT NULL
+                    );
+                    """
+                )
+                conn.execute(
+                    "INSERT OR IGNORE INTO cache_audit "
+                    "(id, hits, misses, corrupt_recovered, blind_holdout_reads_blocked, blind_holdout_writes_blocked) "
+                    "VALUES (1, 0, 0, 0, 0, 0);"
+                )
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise
+
+    def _blob_path(self, blob_sha256: str) -> Path:
+        digest = require_sha256(blob_sha256, "blob_sha256")
+        shard = self.blobs_dir / digest[:2]
+        if shard.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at cache shard dir: {shard}")
+        target = shard / digest
+        if target.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at cache blob path: {target}")
+        resolved_root = self.blobs_dir.resolve()
+        resolved = target.resolve()
+        if resolved_root not in resolved.parents:
+            raise TamperDetectedError(f"Cache blob path escaped store root: {target}")
+        return target
+
+    def _quarantine_blob(self, blob_sha256: str, path: Path) -> None:
+        if path.exists() and not path.is_symlink():
+            q_target = self.quarantine_dir / f"{blob_sha256}_{utc_now_iso().replace(':', '-')}.corrupt"
+            try:
+                os.replace(path, q_target)
+            except OSError:
+                pass
+
+    def _bump_audit(self, column: str) -> None:
+        allowed = {
+            "hits",
+            "misses",
+            "corrupt_recovered",
+            "blind_holdout_reads_blocked",
+            "blind_holdout_writes_blocked",
+        }
+        if column not in allowed:
+            raise ValueError(f"Invalid audit column: {column}")
+        with self._connection() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                conn.execute(f"UPDATE cache_audit SET {column} = {column} + 1 WHERE id = 1;")
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise
+
+    def audit_counts(self) -> dict[str, int]:
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT hits, misses, corrupt_recovered, blind_holdout_reads_blocked, blind_holdout_writes_blocked "
+                "FROM cache_audit WHERE id = 1;"
+            ).fetchone()
+        return {
+            "hits": int(row[0]),
+            "misses": int(row[1]),
+            "corrupt_recovered": int(row[2]),
+            "blind_holdout_reads_blocked": int(row[3]),
+            "blind_holdout_writes_blocked": int(row[4]),
+        }
+
+    def put_json(
+        self,
+        key: CacheKey,
+        value: Any,
+        *,
+        mode: ExecutionMode = ExecutionMode.DEV,
+    ) -> dict[str, Any]:
+        """Store a JSON-serializable result addressed by key provenance + payload SHA-256."""
+        if not isinstance(mode, ExecutionMode):
+            raise ContractValidationError(f"mode must be ExecutionMode, got {mode!r}")
+        key_sha = key.digest()
+        if mode == ExecutionMode.BLIND_HOLDOUT:
+            self._bump_audit("blind_holdout_writes_blocked")
+            return {
+                "status": CacheStatus.CACHE_WRITE_REFUSED_BLIND_HOLDOUT.value,
+                "key_sha256": key_sha,
+                "blob_sha256": None,
+                "requires_independent_verification": True,
+            }
+        raw = (strict_canonical_json(value) + "\n").encode("utf-8")
+        blob_sha = sha256_bytes(raw)
+        target = self._blob_path(blob_sha)
+
+        # Write blob atomically; if existing, verify integrity before trusting.
+        if target.exists():
+            if sha256_file(target) != blob_sha:
+                self._quarantine_blob(blob_sha, target)
+                _atomic_write_bytes_strict(target, raw, self.staging_dir)
+        else:
+            _atomic_write_bytes_strict(target, raw, self.staging_dir)
+        if sha256_file(target) != blob_sha:
+            raise TamperDetectedError(f"Post-write SHA-256 mismatch for cache blob {blob_sha}")
+
+        now = utc_now_iso()
+        key_json = strict_canonical_json(key.to_dict())
+        with self._connection() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                conn.execute(
+                    "INSERT INTO cache_entries (key_sha256, namespace, blob_sha256, key_json, size_bytes, created_at, last_hit_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(key_sha256) DO UPDATE SET "
+                    "blob_sha256=excluded.blob_sha256, size_bytes=excluded.size_bytes, last_hit_at=excluded.last_hit_at;",
+                    (key_sha, key.namespace, blob_sha, key_json, len(raw), now, now),
+                )
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise
+        return {
+            "status": "STORED",
+            "key_sha256": key_sha,
+            "blob_sha256": blob_sha,
+            "size_bytes": len(raw),
+            "requires_independent_verification": True,
+        }
+
+    def get_json(
+        self,
+        key: CacheKey,
+        *,
+        mode: ExecutionMode = ExecutionMode.DEV,
+    ) -> CacheLookupResult:
+        """Look up a cached result. ALWAYS bypasses reads in `BLIND_HOLDOUT` mode."""
+        if not isinstance(mode, ExecutionMode):
+            raise ContractValidationError(f"mode must be ExecutionMode, got {mode!r}")
+        key_sha = key.digest()
+        if mode == ExecutionMode.BLIND_HOLDOUT:
+            self._bump_audit("blind_holdout_reads_blocked")
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_BYPASSED_BLIND_HOLDOUT,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=None,
+                execution_mode=mode,
+                requires_independent_verification=True,
+                detail="Result cache reads are strictly forbidden in BLIND_HOLDOUT mode",
+            )
+
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT blob_sha256, key_json FROM cache_entries WHERE key_sha256 = ?;",
+                (key_sha,),
+            ).fetchone()
+        if row is None:
+            self._bump_audit("misses")
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_MISS,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=None,
+                execution_mode=mode,
+                requires_independent_verification=True,
+            )
+
+        blob_sha, stored_key_json = str(row[0]), str(row[1])
+        expected_key_json = strict_canonical_json(key.to_dict())
+        if stored_key_json != expected_key_json:
+            raise TamperDetectedError(f"Cache index key_json collision/tamper for {key_sha}")
+
+        target = self._blob_path(blob_sha)
+        if not target.exists():
+            self._evict_corrupt_entry(key_sha, blob_sha, target)
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_CORRUPT_RECOVERED,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=blob_sha,
+                execution_mode=mode,
+                requires_independent_verification=True,
+                detail="Indexed blob missing on disk; evicted deterministically",
+            )
+
+        actual_sha = sha256_file(target)
+        if actual_sha != blob_sha:
+            self._evict_corrupt_entry(key_sha, blob_sha, target)
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_CORRUPT_RECOVERED,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=blob_sha,
+                execution_mode=mode,
+                requires_independent_verification=True,
+                detail=f"Blob SHA-256 mismatch (expected={blob_sha}, actual={actual_sha}); quarantined and evicted",
+            )
+
+        try:
+            parsed = strict_json_loads(target.read_text(encoding="utf-8"))
+        except Exception as exc:
+            self._evict_corrupt_entry(key_sha, blob_sha, target)
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_CORRUPT_RECOVERED,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=blob_sha,
+                execution_mode=mode,
+                requires_independent_verification=True,
+                detail=f"Corrupt JSON payload ({type(exc).__name__}); quarantined and evicted",
+            )
+
+        with self._connection() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                conn.execute(
+                    "UPDATE cache_entries SET last_hit_at = ? WHERE key_sha256 = ?;",
+                    (utc_now_iso(), key_sha),
+                )
+                conn.execute("UPDATE cache_audit SET hits = hits + 1 WHERE id = 1;")
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise
+
+        return CacheLookupResult(
+            status=CacheStatus.CACHE_HIT,
+            key_sha256=key_sha,
+            value=parsed,
+            blob_sha256=blob_sha,
+            execution_mode=mode,
+            requires_independent_verification=True,
+        )
+
+    def _evict_corrupt_entry(self, key_sha: str, blob_sha: str, target: Path) -> None:
+        self._quarantine_blob(blob_sha, target)
+        with self._connection() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            try:
+                conn.execute("DELETE FROM cache_entries WHERE key_sha256 = ?;", (key_sha,))
+                conn.execute("UPDATE cache_audit SET corrupt_recovered = corrupt_recovered + 1 WHERE id = 1;")
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise

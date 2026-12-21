@@ -1,0 +1,98 @@
+{
+  "durability": "WAL + PRAGMA synchronous=FULL + BEGIN IMMEDIATE per event",
+  "empirical_scaling_ratios": {
+    "ms_per_append_ratio_10000_vs_1000": 0.947,
+    "ms_per_append_ratio_50000_vs_1000": 0.944,
+    "p50_ratio_10000_vs_1000": 0.965,
+    "p50_ratio_50000_vs_1000": 0.959
+  },
+  "generated_at_utc": "2026-12-21T00:37:13Z",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python_version": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+  "results": [
+    {
+      "cpu_s": 0.1686,
+      "db_bytes_post_ckpt": 442368,
+      "db_bytes_pre_ckpt": 409600,
+      "export_head_match": true,
+      "export_jsonl_s": 0.1001,
+      "fast_head_ms": 0.095,
+      "latency_ms": {
+        "max": 0.5038,
+        "mean": 0.1674,
+        "p50": 0.1479,
+        "p95": 0.291,
+        "p99": 0.397
+      },
+      "n_events": 1000,
+      "peak_rss_sampled_mib": 39.191,
+      "pragmas": {
+        "busy_timeout_ms": 30000,
+        "journal_mode": "wal",
+        "synchronous": 2
+      },
+      "throughput_events_per_s": 5932.89,
+      "verify_stream_s": 0.0568,
+      "verify_valid": true,
+      "wal_bytes_pre_ckpt": 4124152,
+      "wall_s": 0.1686
+    },
+    {
+      "cpu_s": 1.5952,
+      "db_bytes_post_ckpt": 4276224,
+      "db_bytes_pre_ckpt": 4214784,
+      "export_head_match": true,
+      "export_jsonl_s": 0.9848,
+      "fast_head_ms": 0.0798,
+      "latency_ms": {
+        "max": 1.5535,
+        "mean": 0.1585,
+        "p50": 0.1427,
+        "p95": 0.2265,
+        "p99": 0.3099
+      },
+      "n_events": 10000,
+      "peak_rss_sampled_mib": 43.551,
+      "pragmas": {
+        "busy_timeout_ms": 30000,
+        "journal_mode": "wal",
+        "synchronous": 2
+      },
+      "throughput_events_per_s": 6268.48,
+      "verify_stream_s": 0.586,
+      "verify_valid": true,
+      "wal_bytes_pre_ckpt": 4136512,
+      "wall_s": 1.5953
+    },
+    {
+      "cpu_s": 7.9492,
+      "db_bytes_post_ckpt": 21381120,
+      "db_bytes_pre_ckpt": 21307392,
+      "export_head_match": true,
+      "export_jsonl_s": 5.0434,
+      "fast_head_ms": 0.0697,
+      "latency_ms": {
+        "max": 1.4247,
+        "mean": 0.158,
+        "p50": 0.1419,
+        "p95": 0.2319,
+        "p99": 0.36
+      },
+      "n_events": 50000,
+      "peak_rss_sampled_mib": 49.34,
+      "pragmas": {
+        "busy_timeout_ms": 30000,
+        "journal_mode": "wal",
+        "synchronous": 2
+      },
+      "throughput_events_per_s": 6289.68,
+      "verify_stream_s": 3.1863,
+      "verify_valid": true,
+      "wal_bytes_pre_ckpt": 4148872,
+      "wall_s": 7.9495
+    }
+  ],
+  "schema_version": "4.0.0",
+  "sqlite_version": "3.46.1",
+  "sys_platform": "linux"
+}
