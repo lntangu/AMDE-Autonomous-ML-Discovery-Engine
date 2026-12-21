@@ -135,6 +135,7 @@ class MemoryReport(CanonicalRecord):
     cgroup_oom_kill_count: int | None
     gpu_vram_by_device_mib: dict[str, dict[str, float | None]] = field(default_factory=dict)
     enforcement_level: str = "SOFTWARE_SELF_CAP_ONLY"
+    cgroup_source: str = "NONE"
 
 
 def _read_cgroup_limit_state(path: Path) -> tuple[int | None, str]:
@@ -217,13 +218,17 @@ def collect_memory_report(
 
     cg_max = cg_cur = cg_peak = cg_file = cg_sw_max = cg_sw_cur = cg_oom = None
     enforcement = "SOFTWARE_SELF_CAP_ONLY"
+    cgroup_source = "NOT_LINUX"
 
     cg_dir: Path | None = None
     if cgroup_dir_override is not None:
-        cg_dir = Path(cgroup_dir_override) if Path(cgroup_dir_override).is_dir() else None
+        cgroup_source = "TEST_OVERRIDE_NOT_KERNEL"
+        cand_ov = Path(cgroup_dir_override)
+        cg_dir = cand_ov if cand_ov.is_dir() and not cand_ov.is_symlink() else None
         if cg_dir is None:
             enforcement = "UNVERIFIED_CGROUP_READ_FAILED"
     elif sys.platform.startswith("linux"):
+        cgroup_source = "UNAVAILABLE"
         try:
             cg_line = Path("/proc/self/cgroup").read_text(encoding="utf-8").strip()
             if "::" in cg_line:
@@ -231,6 +236,11 @@ def collect_memory_report(
                 cand = Path("/sys/fs/cgroup") / rel
                 if cand.is_dir():
                     cg_dir = cand
+                    cgroup_source = "KERNEL_PROC_SELF_CGROUP"
+                else:
+                    enforcement = "UNVERIFIED_CGROUP_V2_UNAVAILABLE"
+            else:
+                enforcement = "UNVERIFIED_CGROUP_V2_UNAVAILABLE"
         except OSError:
             enforcement = "UNVERIFIED_CGROUP_READ_FAILED"
 
@@ -257,6 +267,8 @@ def collect_memory_report(
             enforcement = "CGROUP_V2_INCOMPLETE_SWAP_UNLIMITED"
         elif expected_swap_max_bytes is not None and (cg_sw_max is None or cg_sw_max > expected_swap_max_bytes):
             enforcement = "CGROUP_V2_INCOMPLETE_SWAP_EXCEEDS"
+        elif cgroup_source == "TEST_OVERRIDE_NOT_KERNEL":
+            enforcement = "CGROUP_V2_TEST_OVERRIDE"
         else:
             enforcement = "CGROUP_V2_ENFORCED"
 
@@ -274,6 +286,7 @@ def collect_memory_report(
         cgroup_oom_kill_count=cg_oom,
         gpu_vram_by_device_mib=gpu_info,
         enforcement_level=enforcement,
+        cgroup_source=cgroup_source,
     )
 
 
@@ -315,13 +328,25 @@ class ResourceControllerV2:
         self._leases_granted = 0
         self._leases_rejected = 0
 
-    def verify_enforcement(self, *, cgroup_dir_override: Path | None = None) -> MemoryReport:
+    def verify_enforcement(
+        self,
+        *,
+        cgroup_dir_override: Path | None = None,
+        allow_test_override: bool = False,
+    ) -> MemoryReport:
+        if cgroup_dir_override is not None and not allow_test_override:
+            raise ResourceLimitError(
+                "cgroup_dir_override is forbidden in verify_enforcement() without explicit allow_test_override=True"
+            )
         rep = collect_memory_report(
             expected_cgroup_max_bytes=self.profile.max_host_memory_bytes,
             expected_swap_max_bytes=self.profile.max_swap_bytes,
             cgroup_dir_override=cgroup_dir_override,
         )
-        if self.profile.require_cgroup_v2 and rep.enforcement_level != "CGROUP_V2_ENFORCED":
+        accepted = {"CGROUP_V2_ENFORCED"}
+        if allow_test_override and cgroup_dir_override is not None:
+            accepted.add("CGROUP_V2_TEST_OVERRIDE")
+        if self.profile.require_cgroup_v2 and rep.enforcement_level not in accepted:
             raise ResourceLimitError(
                 f"Profile {self.profile.profile_id} requires verified Linux cgroup v2 "
                 f"(memory.max<={self.profile.max_host_memory_bytes}, swap.max<={self.profile.max_swap_bytes}), "

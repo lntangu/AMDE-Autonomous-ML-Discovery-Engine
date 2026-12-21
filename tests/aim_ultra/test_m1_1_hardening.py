@@ -286,10 +286,15 @@ def _make_fake_cgroup(tmp_path: Path, mem_max: str | None, swap_max: str | None)
 def test_resource_v2_memory_and_swap_cgroup_matrix(tmp_path: Path) -> None:
     ctrl = ResourceControllerV2(profile_host_2gib_cgroup())
 
-    # 1. Both memory and swap within limits -> CGROUP_V2_ENFORCED
+    # 0. Public verify_enforcement() refuses cgroup_dir_override unless allow_test_override=True.
     cg_ok = _make_fake_cgroup(tmp_path / "ok", "2147483648", "0")
-    rep_ok = ctrl.verify_enforcement(cgroup_dir_override=cg_ok)
-    assert rep_ok.enforcement_level == "CGROUP_V2_ENFORCED"
+    with pytest.raises(ResourceLimitError, match="allow_test_override"):
+        ctrl.verify_enforcement(cgroup_dir_override=cg_ok)
+
+    # 1. Both memory and swap within limits (explicit test override, never indistinguishable from kernel!).
+    rep_ok = ctrl.verify_enforcement(cgroup_dir_override=cg_ok, allow_test_override=True)
+    assert rep_ok.enforcement_level == "CGROUP_V2_TEST_OVERRIDE"
+    assert rep_ok.cgroup_source == "TEST_OVERRIDE_NOT_KERNEL"
     assert rep_ok.cgroup_max_bytes == 2147483648
     assert rep_ok.cgroup_swap_max_bytes == 0
     assert rep_ok.cgroup_file_cache_bytes == 4096
@@ -298,26 +303,26 @@ def test_resource_v2_memory_and_swap_cgroup_matrix(tmp_path: Path) -> None:
     # 2. Memory cap exceeded
     cg_mem_hi = _make_fake_cgroup(tmp_path / "memhi", "4294967296", "0")
     with pytest.raises(ResourceLimitError, match="MEM_EXCEEDS"):
-        ctrl.verify_enforcement(cgroup_dir_override=cg_mem_hi)
+        ctrl.verify_enforcement(cgroup_dir_override=cg_mem_hi, allow_test_override=True)
 
     # 3. Swap cap exceeded
     cg_sw_hi = _make_fake_cgroup(tmp_path / "swhi", "2147483648", "1048576")
     with pytest.raises(ResourceLimitError, match="SWAP_EXCEEDS"):
-        ctrl.verify_enforcement(cgroup_dir_override=cg_sw_hi)
+        ctrl.verify_enforcement(cgroup_dir_override=cg_sw_hi, allow_test_override=True)
 
     # 4. Swap unlimited ("max")
     cg_sw_un = _make_fake_cgroup(tmp_path / "swun", "2147483648", "max")
     with pytest.raises(ResourceLimitError, match="SWAP_UNLIMITED"):
-        ctrl.verify_enforcement(cgroup_dir_override=cg_sw_un)
+        ctrl.verify_enforcement(cgroup_dir_override=cg_sw_un, allow_test_override=True)
 
     # 5. Swap control unreadable / missing
     cg_sw_miss = _make_fake_cgroup(tmp_path / "swmiss", "2147483648", None)
     with pytest.raises(ResourceLimitError, match="SWAP_UNREADABLE"):
-        ctrl.verify_enforcement(cgroup_dir_override=cg_sw_miss)
+        ctrl.verify_enforcement(cgroup_dir_override=cg_sw_miss, allow_test_override=True)
 
     # 6. cgroup v2 directory unavailable
     with pytest.raises(ResourceLimitError, match="UNVERIFIED_CGROUP_READ_FAILED"):
-        ctrl.verify_enforcement(cgroup_dir_override=tmp_path / "does_not_exist")
+        ctrl.verify_enforcement(cgroup_dir_override=tmp_path / "does_not_exist", allow_test_override=True)
 
     # 7. Software thread reservation label honest
     snap = ctrl.snapshot()
@@ -473,3 +478,86 @@ def test_custody_verified_fingerprint_provenance_and_frozen_v2_untouched(tmp_pat
     v2_sums = (REPO_ROOT / "docs" / "research" / "vcfe_v2_evidence" / "SHA256SUMS.txt").read_text(encoding="utf-8")
     expected_line = [ln for ln in v2_sums.splitlines() if ln.endswith("  vault_custody_receipt.json")][0]
     assert hashlib.sha256(v2_bytes).hexdigest() == expected_line.split("  ", 1)[0]
+
+
+# ---------------------------------------------------------------------------
+# 6. Phase A Forensic-Closure Regressions
+# ---------------------------------------------------------------------------
+
+
+def test_phase_a_failure_atlas_sql_index_column_tamper_rejected(tmp_path: Path) -> None:
+    atlas_db = tmp_path / "atlas_idx.sqlite"
+    atlas = FailureAtlas(atlas_db, ledger=None)
+    atlas.record(FailureRecord("f_col", FailureCategory.FAILED, "solver", "ValueError", "real failure"))
+    conn = sqlite3.connect(str(atlas_db))
+    conn.execute("UPDATE failures SET category = 'SKIPPED' WHERE failure_id = 'f_col';")
+    conn.commit()
+    conn.close()
+    with pytest.raises(TamperDetectedError, match="index column 'category' mismatch"):
+        atlas.query(category=FailureCategory.SKIPPED)
+
+
+def test_phase_a_cas_conflict_leaves_no_orphan_and_enforces_max_entries(tmp_path: Path) -> None:
+    cache = ContentAddressedCache(tmp_path / "cas_bounded", max_entries=2)
+    k1, k2, k3 = _key(seed=1), _key(seed=2), _key(seed=3)
+    cache.put_json(k1, {"v": 1}, mode=ExecutionMode.DEV)
+    blobs_before = list((tmp_path / "cas_bounded" / "blobs").rglob("*"))
+    blobs_before_files = [p for p in blobs_before if p.is_file()]
+    with pytest.raises(CacheConflictError):
+        cache.put_json(k1, {"v": 999}, mode=ExecutionMode.DEV)
+    blobs_after_files = [p for p in (tmp_path / "cas_bounded" / "blobs").rglob("*") if p.is_file()]
+    assert len(blobs_after_files) == len(blobs_before_files)
+
+    cache.put_json(k2, {"v": 2}, mode=ExecutionMode.DEV)
+    cache.put_json(k3, {"v": 3}, mode=ExecutionMode.DEV)
+    # Bounded LRU evicted k1 -> k1 misses, k2 and k3 remain.
+    assert cache.get_json(k1, mode=ExecutionMode.DEV).status == CacheStatus.CACHE_MISS
+    assert cache.get_json(k2, mode=ExecutionMode.DEV).status == CacheStatus.CACHE_HIT
+    assert cache.get_json(k3, mode=ExecutionMode.DEV).status == CacheStatus.CACHE_HIT
+
+
+def test_phase_a_forged_dataset_fingerprint_and_non_string_receipt_rejected(tmp_path: Path) -> None:
+    fp = fingerprint_dataset(
+        np.array([[1.0, 2.0]], dtype=np.float64),
+        np.array([0], dtype=np.int64),
+        dataset_id="legit",
+        generator_family="fam_a",
+    )
+    forged_fp = type(fp)(**{**fp.__dict__, "materialized_sha256": sha256_bytes(b"forged")})
+    vault = SealedHoldoutVault(tmp_path / "vault_forged", max_access_per_key=1)
+    with pytest.raises(HoldoutAccessError, match="self-consistency"):
+        vault.seal("x", {"k": 1}, role=AuthorityRole.HOLDOUT_CUSTODIAN, fingerprint=forged_fp, require_custody_metadata=True)
+
+    # Non-string JSON scalars in custody receipt must fail closed.
+    bad_body = {
+        "persisted_max_access": 1,
+        "counts": {},
+        "log": [],
+        "denied_dropped": 0,
+        "items": {
+            "bad": {
+                "blob_sha256": sha256_bytes(b"b"),
+                "materialized_sha256": 12345,
+                "generator_family": True,
+                "provenance_source": "verified_dataset_fingerprint",
+            }
+        },
+    }
+    bad_receipt = {**bad_body, "state_sha256": SealedHoldoutVault._state_digest(bad_body)}
+    ver = verify_custody_receipt(bad_receipt, require_binding=True)
+    assert ver["valid"] is False
+    assert ver["item_classifications"]["bad"] == "INVALID_METADATA"
+
+
+def test_phase_a_wal_ts_validation_and_snapshot_export(tmp_path: Path) -> None:
+    db = tmp_path / "wal_pa.sqlite"
+    with WalEventLedger(db) as ld:
+        with pytest.raises(ContractValidationError):
+            ld.append("E", {"i": 1}, actor_role=AuthorityRole.VERIFIER, ts="   ")
+        ld.append("E", {"i": 1}, actor_role=AuthorityRole.VERIFIER, event_id="e1")
+        out = ld.export_jsonl(tmp_path / "exp.jsonl")
+        assert out["count"] == 1
+        assert (tmp_path / "exp.jsonl").exists()
+        assert (tmp_path / "exp.anchor.json").exists()
+    with pytest.raises(RuntimeError, match="closed"):
+        ld.fast_head()

@@ -1,0 +1,153 @@
+{
+  "evaluation": {
+    "methods": {
+      "dynamic_rule_probes": {
+        "abst_f1": 0.0,
+        "brier_proper": 0.9571,
+        "eca": 0.369,
+        "false_conf": 0.1429,
+        "mean_cost": 2.5298,
+        "mean_probes": 2.5119,
+        "multi_exact": 0.5,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 0
+      },
+      "oracle_upper_bound": {
+        "abst_f1": 1.0,
+        "brier_proper": 0.0,
+        "eca": 1.0,
+        "false_conf": 0.0,
+        "mean_cost": 0.0,
+        "mean_probes": 0.0,
+        "multi_exact": 1.0,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 0
+      },
+      "posterior_free_dynamic_rules": {
+        "abst_f1": 0.0,
+        "brier_proper": null,
+        "eca": 0.369,
+        "false_conf": 0.1429,
+        "mean_cost": 2.5298,
+        "mean_probes": 2.5119,
+        "multi_exact": 0.5,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 0
+      },
+      "posterior_free_static_rules": {
+        "abst_f1": 0.0,
+        "brier_proper": null,
+        "eca": 0.131,
+        "false_conf": 0.1429,
+        "mean_cost": 3.2333,
+        "mean_probes": 2.8095,
+        "multi_exact": 0.1667,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 0
+      },
+      "vcfe_v2_gde_eig_frozen": {
+        "abst_f1": 0.3929,
+        "brier_proper": 0.963,
+        "eca": 0.3571,
+        "false_conf": 0.0119,
+        "mean_cost": 2.4381,
+        "mean_probes": 2.75,
+        "multi_exact": 0.0556,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 14
+      },
+      "vcfe_v3_ec2": {
+        "abst_f1": 0.3793,
+        "brier_proper": 0.9743,
+        "eca": 0.3333,
+        "false_conf": 0.0119,
+        "mean_cost": 2.1964,
+        "mean_probes": 2.6071,
+        "multi_exact": 0.1111,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 0
+      },
+      "vcfe_v3_vod_lookahead": {
+        "abst_f1": 0.386,
+        "brier_proper": 0.9667,
+        "eca": 0.3452,
+        "false_conf": 0.0119,
+        "mean_cost": 2.1857,
+        "mean_probes": 2.631,
+        "multi_exact": 0.1667,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 0
+      },
+      "vcfe_v3_vod_no_abstain": {
+        "abst_f1": 0.0,
+        "brier_proper": 0.9667,
+        "eca": 0.2262,
+        "false_conf": 0.1429,
+        "mean_cost": 2.1857,
+        "mean_probes": 2.631,
+        "multi_exact": 0.1667,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 0
+      },
+      "vcfe_v3_vod_no_immediate_stop": {
+        "abst_f1": 0.386,
+        "brier_proper": 0.9676,
+        "eca": 0.3452,
+        "false_conf": 0.0119,
+        "mean_cost": 2.2988,
+        "mean_probes": 2.7857,
+        "multi_exact": 0.1667,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 13
+      },
+      "vcfe_v3_vod_no_lookahead": {
+        "abst_f1": 0.3437,
+        "brier_proper": 0.9783,
+        "eca": 0.2738,
+        "false_conf": 0.0119,
+        "mean_cost": 2.2536,
+        "mean_probes": 2.7857,
+        "multi_exact": 0.0,
+        "n_cases": 84,
+        "split_tag": "DEV_EXPLORATORY_ONLY",
+        "unnecessary_post_y2_probes": 0
+      }
+    },
+    "n_cases": 84,
+    "split_tag": "DEV_EXPLORATORY_ONLY"
+  },
+  "known_dev_findings": [
+    "Non-identifiable cases had decoy probe observability causing false_conf=0.1429 on rule baselines; true observational probe aliasing must be tightened before freeze.",
+    "Immediate stop on verified y2=True reduced unnecessary_post_y2_probes from 14 (frozen v2) and 13 (no_immediate_stop ablation) to 0 (vod_lookahead, ec2).",
+    "Noisy/stochastic/non-stationary/saddle/heavy-tail mechanisms dropped overall ECA (~0.33-0.37) vs v2 smooth objectives (~0.76-0.81), motivating mechanism-aware likelihood calibration on dev before freeze."
+  ],
+  "suite": {
+    "by_category": {
+      "multi": 18,
+      "non_identifiable": 12,
+      "single": 54
+    },
+    "digest": "6ce4c02f868aebe14a0069ac18bda7c7520b68359ab67ca068322464bd12d10c",
+    "families": [
+      "v3_dev_bounded_barrier",
+      "v3_dev_coupled_saddle",
+      "v3_dev_heavy_tail_outlier",
+      "v3_dev_periodic_drift",
+      "v3_dev_sparse_block_stiff",
+      "v3_dev_stochastic_grad"
+    ],
+    "n_cases": 84,
+    "n_families": 6,
+    "split": "DEV_EXPLORATORY_ONLY"
+  },
+  "warning": "DEV_EXPLORATORY_ONLY \u2014 NOT FROZEN, NOT BLIND HOLDOUT EVIDENCE, ZERO SUPERIORITY CLAIMS PERMITTED"
+}

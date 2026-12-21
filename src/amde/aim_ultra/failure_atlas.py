@@ -196,13 +196,17 @@ class FailureAtlas:
             conn.execute("BEGIN IMMEDIATE;")
             try:
                 existing = conn.execute(
-                    "SELECT record_sha256, ledger_status, ledger_seq FROM failures WHERE failure_id = ?;",
+                    "SELECT category, component, task_family, recorded_at, record_sha256, record_json, ledger_status, ledger_seq "
+                    "FROM failures WHERE failure_id = ?;",
                     (rec.failure_id,),
                 ).fetchone()
                 if existing is not None:
                     was_existing = True
-                    ex_sha, existing_status, existing_seq = str(existing[0]), str(existing[1]), existing[2]
-                    if ex_sha != rec_sha:
+                    ex_cat, ex_comp, ex_tfam, ex_ts, ex_sha, ex_rjson, existing_status, existing_seq = existing
+                    self._verify_row_integrity(
+                        rec.failure_id, ex_cat, ex_comp, ex_tfam, ex_ts, str(ex_sha), str(ex_rjson)
+                    )
+                    if str(ex_sha) != rec_sha or str(ex_rjson) != rec_json:
                         raise ContractValidationError(
                             f"Conflicting duplicate failure_id {rec.failure_id!r}"
                         )
@@ -267,20 +271,56 @@ class FailureAtlas:
             "ledger_seq": ledger_seq,
         }
 
+    @staticmethod
+    def _verify_row_integrity(
+        failure_id: str,
+        col_category: Any,
+        col_component: Any,
+        col_task_family: Any,
+        col_recorded_at: Any,
+        stored_sha: str,
+        rjson: str,
+    ) -> dict[str, Any]:
+        """Verify canonical digest AND denormalized SQL index columns match `record_json`."""
+        try:
+            parsed = strict_json_loads(rjson)
+        except Exception as exc:
+            raise TamperDetectedError(f"Corrupt FailureAtlas JSON for failure_id={failure_id!r}: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise TamperDetectedError(f"FailureAtlas record not a JSON object for failure_id={failure_id!r}")
+        recomputed = sha256_canonical(parsed)
+        if recomputed != str(stored_sha):
+            raise TamperDetectedError(
+                f"FailureAtlas record tampered for failure_id={failure_id!r}: "
+                f"stored={stored_sha} != recomputed={recomputed}"
+            )
+        checks = (
+            ("failure_id", failure_id, parsed.get("failure_id")),
+            ("category", col_category, parsed.get("category")),
+            ("component", col_component, parsed.get("component")),
+            ("task_family", col_task_family, parsed.get("task_family")),
+            ("recorded_at", col_recorded_at, parsed.get("recorded_at")),
+        )
+        for col_name, col_val, json_val in checks:
+            if col_val != json_val:
+                raise TamperDetectedError(
+                    f"FailureAtlas index column '{col_name}' mismatch for failure_id={failure_id!r}: "
+                    f"column={col_val!r} != record_json={json_val!r}"
+                )
+        return parsed
+
     def reconcile_pending(self, *, actor_role: AuthorityRole = AuthorityRole.VERIFIER) -> dict[str, Any]:
         """Reconcile all `PENDING_LEDGER` records against the configured `WalEventLedger`."""
         if self.ledger is None:
             return {"reconciled": 0, "remaining_pending": len(self.query(ledger_status="PENDING_LEDGER"))}
         with self._connection() as conn:
             rows = conn.execute(
-                "SELECT failure_id, category, component, task_family, record_sha256, record_json "
+                "SELECT failure_id, category, component, task_family, recorded_at, record_sha256, record_json "
                 "FROM failures WHERE ledger_status = 'PENDING_LEDGER' ORDER BY recorded_at ASC, failure_id ASC;"
             ).fetchall()
         reconciled = 0
-        for fid, cat, comp, tfam, rsha, rjson in rows:
-            parsed = strict_json_loads(rjson)
-            if sha256_canonical(parsed) != str(rsha):
-                raise TamperDetectedError(f"FailureAtlas record tampered for failure_id={fid!r}")
+        for fid, cat, comp, tfam, rts, rsha, rjson in rows:
+            self._verify_row_integrity(str(fid), cat, comp, tfam, rts, str(rsha), str(rjson))
             self._link_to_ledger(str(fid), str(cat), str(comp), tfam, str(rsha), actor_role)
             reconciled += 1
         return {"reconciled": reconciled, "remaining_pending": 0}
@@ -292,7 +332,7 @@ class FailureAtlas:
         component: str | None = None,
         ledger_status: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Query records while recomputing and verifying `record_sha256` for every row."""
+        """Query records while recomputing and verifying `record_sha256` and index columns."""
         clauses: list[str] = []
         params: list[Any] = []
         if category is not None:
@@ -307,24 +347,16 @@ class FailureAtlas:
         where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
         with self._connection() as conn:
             rows = conn.execute(
-                f"SELECT failure_id, record_sha256, record_json, ledger_status, ledger_event_id, ledger_seq "
+                f"SELECT failure_id, category, component, task_family, recorded_at, "
+                f"record_sha256, record_json, ledger_status, ledger_event_id, ledger_seq "
                 f"FROM failures{where} ORDER BY recorded_at ASC, failure_id ASC;",
                 tuple(params),
             ).fetchall()
         out: list[dict[str, Any]] = []
-        for fid, stored_sha, rjson, lstatus, leid, lseq in rows:
-            try:
-                parsed = strict_json_loads(rjson)
-            except Exception as exc:
-                raise TamperDetectedError(f"Corrupt FailureAtlas JSON for failure_id={fid!r}: {exc}") from exc
-            if not isinstance(parsed, dict):
-                raise TamperDetectedError(f"FailureAtlas record not a JSON object for failure_id={fid!r}")
-            recomputed = sha256_canonical(parsed)
-            if recomputed != str(stored_sha):
-                raise TamperDetectedError(
-                    f"FailureAtlas record tampered for failure_id={fid!r}: "
-                    f"stored={stored_sha} != recomputed={recomputed}"
-                )
+        for fid, col_cat, col_comp, col_tfam, col_ts, stored_sha, rjson, lstatus, leid, lseq in rows:
+            parsed = self._verify_row_integrity(
+                str(fid), col_cat, col_comp, col_tfam, col_ts, str(stored_sha), str(rjson)
+            )
             enriched = dict(parsed)
             enriched["_custody"] = {
                 "record_sha256": str(stored_sha),

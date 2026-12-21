@@ -141,8 +141,10 @@ class WalEventLedger:
         Still executes `BEGIN IMMEDIATE ... COMMIT` with `PRAGMA synchronous=FULL` per event
         for strict multi-process linearizability and crash durability.
         """
+        if self._closed:
+            raise RuntimeError("WalEventLedger is closed")
         conn = getattr(self._local, "conn", None)
-        if conn is None or self._closed:
+        if conn is None:
             conn = self._open_conn()
             with self._conn_lock:
                 if self._closed:
@@ -276,7 +278,7 @@ class WalEventLedger:
         eid = require_non_empty_str(event_id, "event_id", max_len=128) if event_id is not None else uuid.uuid4().hex
         payload_dict = dict(payload)
         payload_json = strict_canonical_json(payload_dict)
-        event_ts = ts if ts is not None else utc_now_iso()
+        event_ts = require_non_empty_str(ts, "ts", max_len=128) if ts is not None else utc_now_iso()
 
         with self._connection() as conn:
             conn.execute("BEGIN IMMEDIATE;")
@@ -393,6 +395,10 @@ class WalEventLedger:
                         raise BrokenChainError(f"Non-monotonic seq at position {count}: got {seq!r}")
                     if str(prev_sha) != expected_prev:
                         raise BrokenChainError(f"Chain break at seq {count}: prev_sha256 mismatch")
+                    try:
+                        payload_obj = strict_json_loads(pjson)
+                    except Exception as exc:
+                        raise BrokenChainError(f"Invalid payload_json at seq {count}: {exc}") from exc
                     body = {
                         "schema_version": sv,
                         "seq": int(seq),
@@ -400,7 +406,7 @@ class WalEventLedger:
                         "ts": ts,
                         "event_type": etype,
                         "actor_role": arole,
-                        "payload": strict_json_loads(pjson),
+                        "payload": payload_obj,
                     }
                     recomputed = self._event_digest(body)
                     if str(rec_sha) != recomputed:
@@ -441,6 +447,8 @@ class WalEventLedger:
         """Write atomic head anchor sidecar matching `AppendOnlyEventLedger` fields."""
         head = self.fast_head()
         anchor_target = Path(target_path) if target_path is not None else self.anchor_path
+        if anchor_target.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at anchor path: {anchor_target}")
         anchor = {
             "schema_version": SCHEMA_VERSION,
             "ledger_seq": head["head_seq"],
@@ -468,38 +476,61 @@ class WalEventLedger:
         if out_path.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at export path: {out_path}")
         anc_path = Path(anchor_path) if anchor_path is not None else out_path.with_suffix(".anchor.json")
+        if anc_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at export anchor path: {anc_path}")
 
         count = 0
         expected_prev = GENESIS_HASH
+        meta_seq = 0
+        meta_sha = GENESIS_HASH
         fd, tmp_name = tempfile.mkstemp(dir=str(out_path.parent), prefix=".tmp_export_", suffix=".jsonl")
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
                 with self._connection() as conn:
-                    cur = conn.execute(
-                        "SELECT seq, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256 "
-                        "FROM events ORDER BY seq ASC;"
+                    conn.execute("BEGIN;")
+                    try:
+                        meta = conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE id = 1;").fetchone()
+                        if meta is None:
+                            raise BrokenChainError("ledger_meta row missing during export")
+                        meta_seq, meta_sha = int(meta[0]), str(meta[1])
+                        cur = conn.execute(
+                            "SELECT seq, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256 "
+                            "FROM events ORDER BY seq ASC;"
+                        )
+                        for row in cur:
+                            count += 1
+                            seq, sv, prev_sha, ts, etype, arole, pjson, rec_sha = row
+                            if isinstance(seq, bool) or int(seq) != count or str(prev_sha) != expected_prev:
+                                raise BrokenChainError(f"Chain break during export at seq {count}")
+                            try:
+                                payload_obj = strict_json_loads(pjson)
+                            except Exception as exc:
+                                raise BrokenChainError(f"Invalid payload_json during export at seq {count}: {exc}") from exc
+                            rec = {
+                                "schema_version": sv,
+                                "seq": int(seq),
+                                "prev_sha256": prev_sha,
+                                "ts": ts,
+                                "event_type": etype,
+                                "actor_role": arole,
+                                "payload": payload_obj,
+                                "event_sha256": rec_sha,
+                            }
+                            # Verify digest on export as well (never emit corrupt rows!)
+                            body = {k: v for k, v in rec.items() if k != "event_sha256"}
+                            if self._event_digest(body) != str(rec_sha):
+                                raise BrokenChainError(f"Digest mismatch during export at seq {count}")
+                            fh.write(strict_canonical_json(rec) + "\n")
+                            expected_prev = str(rec_sha)
+                        conn.execute("COMMIT;")
+                    except Exception:
+                        conn.execute("ROLLBACK;")
+                        raise
+                head_sha_chk = expected_prev if count > 0 else GENESIS_HASH
+                if meta_seq != count or meta_sha != head_sha_chk:
+                    raise BrokenChainError(
+                        f"ledger_meta mismatch during export: meta=({meta_seq}, {meta_sha}) != stream=({count}, {head_sha_chk})"
                     )
-                    for row in cur:
-                        count += 1
-                        seq, sv, prev_sha, ts, etype, arole, pjson, rec_sha = row
-                        if int(seq) != count or str(prev_sha) != expected_prev:
-                            raise BrokenChainError(f"Chain break during export at seq {count}")
-                        rec = {
-                            "schema_version": sv,
-                            "seq": int(seq),
-                            "prev_sha256": prev_sha,
-                            "ts": ts,
-                            "event_type": etype,
-                            "actor_role": arole,
-                            "payload": strict_json_loads(pjson),
-                            "event_sha256": rec_sha,
-                        }
-                        # Verify digest on export as well (never emit corrupt rows!)
-                        body = {k: v for k, v in rec.items() if k != "event_sha256"}
-                        if self._event_digest(body) != str(rec_sha):
-                            raise BrokenChainError(f"Digest mismatch during export at seq {count}")
-                        fh.write(strict_canonical_json(rec) + "\n")
-                        expected_prev = str(rec_sha)
                 fh.flush()
                 os.fsync(fh.fileno())
             os.replace(tmp_name, out_path)

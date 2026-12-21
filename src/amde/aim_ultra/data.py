@@ -861,6 +861,29 @@ class SealedHoldoutVault:
             None if fingerprint is None else fingerprint.generator_family
         )
         if fingerprint is not None:
+            if not isinstance(fingerprint, DatasetFingerprint):
+                raise HoldoutAccessError(f"fingerprint must be DatasetFingerprint, got {type(fingerprint).__name__}")
+            expected_ordering = sha256_canonical(
+                {
+                    "x_order": fingerprint.x_fp.ordering_sha256,
+                    "y_order": None if fingerprint.y_fp is None else fingerprint.y_fp.ordering_sha256,
+                }
+            )
+            expected_mat = sha256_canonical(
+                {
+                    "x_content": fingerprint.x_fp.content_sha256,
+                    "y_content": None if fingerprint.y_fp is None else fingerprint.y_fp.content_sha256,
+                    "x_dtype": fingerprint.x_fp.dtype_str,
+                    "x_shape": list(fingerprint.x_fp.shape),
+                    "y_dtype": None if fingerprint.y_fp is None else fingerprint.y_fp.dtype_str,
+                    "y_shape": None if fingerprint.y_fp is None else list(fingerprint.y_fp.shape),
+                    "ordering_sha256": expected_ordering,
+                }
+            )
+            if fingerprint.ordering_sha256 != expected_ordering or fingerprint.materialized_sha256 != expected_mat:
+                raise HoldoutAccessError(
+                    "DatasetFingerprint self-consistency verification failed (forged or corrupted digest)"
+                )
             if materialized_sha256 is not None and materialized_sha256 != fingerprint.materialized_sha256:
                 raise HoldoutAccessError(
                     "Conflicting materialized_sha256 vs DatasetFingerprint.materialized_sha256"
@@ -1074,8 +1097,12 @@ def verify_custody_receipt(
                 "(strict mode requires 'verified_dataset_fingerprint')"
             )
             continue
+        if not isinstance(mat, str) or not isinstance(fam, str):
+            classifications[str(key)] = "INVALID_METADATA"
+            errors.append(f"{key}: materialized_sha256 and generator_family must be strings")
+            continue
         try:
-            mat_v, fam_v = validate_custody_metadata(str(mat), str(fam))
+            mat_v, fam_v = validate_custody_metadata(mat, fam)
         except Exception as exc:
             classifications[str(key)] = "INVALID_METADATA"
             errors.append(f"{key}: invalid custody metadata ({exc})")
