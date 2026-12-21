@@ -1,4 +1,4 @@
-"""VCFE v3 engine: Value-of-Diagnosis 2-step lookahead, EC2, immediate stopping, and posterior-free rule baselines."""
+"""VCFE v3 engine (Iteration #2): uncalibrated vs mechanism-aware calibrated VoD / EC2 / EIG & rule baselines."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from typing import Any, Mapping, Sequence
 from ..contracts import AuthorityRole, CanonicalRecord, SCHEMA_VERSION, utc_now_iso
 from ..ledger_wal import WalEventLedger
 from ..vcfe.benchmark import ALL_INTERVENTIONS, CAUSE_TO_INTERVENTION, INTERVENTION_COSTS
-from ..vcfe_v2.benchmark import FAULT_CAUSES
 from ..vcfe_v2.engine import (
     HYPOTHESIS_KEYS,
     _KEY_TO_SET,
@@ -23,6 +22,7 @@ from ..vcfe_v2.engine import (
     run_vcfe_v2_method,
 )
 from .benchmark import BlindCaseHandleV3, HiddenCaseSpecV3
+from .calibration import CalibratedModelV3
 
 _INV_TO_CAUSE: dict[str, str] = {v: k for k, v in CAUSE_TO_INTERVENTION.items()}
 
@@ -36,7 +36,22 @@ ALL_METHODS_V3: tuple[str, ...] = (
     "vcfe_v3_vod_no_abstain",
     "vcfe_v3_vod_lookahead",
     "vcfe_v3_ec2",
+    "vcfe_v3_eig_calibrated",
+    "vcfe_v3_vod_calibrated",
+    "vcfe_v3_ec2_calibrated",
+    "vcfe_v3_vod_calibrated_no_abstain",
+    "vcfe_v3_vod_calibrated_no_immediate_stop",
     "oracle_upper_bound",
+)
+
+CALIBRATED_METHODS_V3: frozenset[str] = frozenset(
+    {
+        "vcfe_v3_eig_calibrated",
+        "vcfe_v3_vod_calibrated",
+        "vcfe_v3_ec2_calibrated",
+        "vcfe_v3_vod_calibrated_no_abstain",
+        "vcfe_v3_vod_calibrated_no_immediate_stop",
+    }
 )
 
 
@@ -59,6 +74,7 @@ class VcfeV3Certificate(CanonicalRecord):
     predicted_causes: tuple[str, ...]
     abstained: bool
     posterior_used: bool
+    calibrated_model_sha256: str | None
     hypothesis_probs: dict[str, float] | None  # None for posterior-free baselines!
     confidence: float
     probes: tuple[ProbeRecordV3, ...]
@@ -71,9 +87,12 @@ class VcfeV3Certificate(CanonicalRecord):
     schema_version: str = SCHEMA_VERSION
 
 
-def _ec2_cut_weight(probs: Mapping[str, float], target_cause: str, remediated: frozenset[str]) -> float:
-    """Equivalence-Class Cutting (EC2-inspired) edge-weight reduction minus cost penalty."""
-    # Total mass of active hypotheses split by outcome (y1, y2) weighted by cross-region mass.
+# ---------------------------------------------------------------------------
+# Uncalibrated V2-likelihood scoring helpers
+# ---------------------------------------------------------------------------
+
+
+def _ec2_cut_weight_uncal(probs: Mapping[str, float], target_cause: str, remediated: frozenset[str]) -> float:
     expected_cut = 0.0
     total_pairs_mass = 1.0 - sum(p * p for p in probs.values())
     if total_pairs_mass <= 1e-12:
@@ -89,33 +108,29 @@ def _ec2_cut_weight(probs: Mapping[str, float], target_cause: str, remediated: f
                 marg += lk
                 post_sq += lk * lk
             if marg > 1e-12:
-                # Residual edge weight in posterior = marg * (1 - sum(post^2)) = marg - post_sq / marg.
                 expected_cut += marg * (1.0 - post_sq / (marg * marg))
     return max(0.0, total_pairs_mass - expected_cut)
 
 
-def _vod_1step(probs: Mapping[str, float], action: str, remediated: frozenset[str], lam_cost: float) -> float:
-    """Expected Value of Diagnosis: expected max-posterior drop minus cost penalty."""
+def _vod_1step_uncal(probs: Mapping[str, float], action: str, remediated: frozenset[str], lam_cost: float) -> float:
     c_target = _INV_TO_CAUSE[action]
     cost = INTERVENTION_COSTS[action]
     cur_max = max(probs.values())
     exp_max = 0.0
     for y1 in (False, True):
         for y2 in (False, True):
-            marg = 0.0
             best_lk = 0.0
             for k, p in probs.items():
                 if p <= 0.0 or k == "NO_FAULT":
                     continue
                 lk = p * _likelihood_2bit(_KEY_TO_SET[k], c_target, remediated, y1, y2)
-                marg += lk
                 if lk > best_lk:
                     best_lk = lk
-            exp_max += best_lk  # Note: marg * (best_lk / marg) == best_lk!
+            exp_max += best_lk
     return max(0.0, exp_max - cur_max) - lam_cost * cost
 
 
-def _vod_2step_lookahead(
+def _vod_2step_lookahead_uncal(
     probs: Mapping[str, float],
     candidates: Sequence[str],
     remediated: frozenset[str],
@@ -124,13 +139,11 @@ def _vod_2step_lookahead(
     lam_cost: float = 0.03,
     top_k: int = 4,
 ) -> str:
-    """Bounded 2-step lookahead VoD over top-K informative actions (fixes myopic EIG starvation)."""
     if remaining_budget <= 1 or len(candidates) <= 1:
-        return max(candidates, key=lambda a: (_vod_1step(probs, a, remediated, lam_cost), -INTERVENTION_COSTS[a], a))
-    # Narrow branching factor to top-K by 1-step VoD for deterministic bounded CPU cost.
+        return max(candidates, key=lambda a: (_vod_1step_uncal(probs, a, remediated, lam_cost), -INTERVENTION_COSTS[a], a))
     ranked = sorted(
         candidates,
-        key=lambda a: (_vod_1step(probs, a, remediated, lam_cost), -INTERVENTION_COSTS[a], a),
+        key=lambda a: (_vod_1step_uncal(probs, a, remediated, lam_cost), -INTERVENTION_COSTS[a], a),
         reverse=True,
     )
     shortlist = ranked[: min(top_k, len(ranked))]
@@ -138,9 +151,8 @@ def _vod_2step_lookahead(
     best_val = -1e18
     for a1 in shortlist:
         c1 = _INV_TO_CAUSE[a1]
-        cost1 = INTERVENTION_COSTS[a1]
         cur_max = max(probs.values())
-        exp_val = -lam_cost * cost1
+        exp_val = -lam_cost * INTERVENTION_COSTS[a1]
         rem_acts = [a for a in candidates if a != a1]
         for y1 in (False, True):
             for y2 in (False, True):
@@ -161,7 +173,110 @@ def _vod_2step_lookahead(
                     exp_val += marg * step1_gain
                 else:
                     next_rem = (remediated | {c1}) if y1 else remediated
-                    step2_best = max(_vod_1step(post, a2, next_rem, lam_cost) for a2 in rem_acts)
+                    step2_best = max(_vod_1step_uncal(post, a2, next_rem, lam_cost) for a2 in rem_acts)
+                    exp_val += marg * (step1_gain + max(0.0, step2_best))
+        if exp_val > best_val + 1e-12 or (abs(exp_val - best_val) <= 1e-12 and a1 < best_act):
+            best_val = exp_val
+            best_act = a1
+    return best_act
+
+
+# ---------------------------------------------------------------------------
+# Calibrated joint P(m, S) marginalized scoring helpers (ZERO family leakage!)
+# ---------------------------------------------------------------------------
+
+
+def _eig_1step_cal(
+    joint: Mapping[str, Mapping[str, float]],
+    model: CalibratedModelV3,
+    action: str,
+    remediated: frozenset[str],
+) -> float:
+    c_target = _INV_TO_CAUSE[action]
+    h_cur = _entropy(model.marginal_hypothesis_probs(joint))
+    exp_h = 0.0
+    for y1 in (False, True):
+        for y2 in (False, True):
+            marg, post_m, _ = model.marginal_outcome_prob(joint, c_target, remediated, y1, y2)
+            if marg > 1e-12:
+                exp_h += marg * _entropy(post_m)
+    return max(0.0, h_cur - exp_h)
+
+
+def _ec2_cut_weight_cal(
+    joint: Mapping[str, Mapping[str, float]],
+    model: CalibratedModelV3,
+    action: str,
+    remediated: frozenset[str],
+) -> float:
+    c_target = _INV_TO_CAUSE[action]
+    cur_m = model.marginal_hypothesis_probs(joint)
+    total_pairs_mass = 1.0 - sum(p * p for p in cur_m.values())
+    if total_pairs_mass <= 1e-12:
+        return 0.0
+    expected_res = 0.0
+    for y1 in (False, True):
+        for y2 in (False, True):
+            marg, post_m, _ = model.marginal_outcome_prob(joint, c_target, remediated, y1, y2)
+            if marg > 1e-12:
+                expected_res += marg * (1.0 - sum(p * p for p in post_m.values()))
+    return max(0.0, total_pairs_mass - expected_res)
+
+
+def _vod_1step_cal(
+    joint: Mapping[str, Mapping[str, float]],
+    model: CalibratedModelV3,
+    action: str,
+    remediated: frozenset[str],
+    lam_cost: float,
+) -> float:
+    c_target = _INV_TO_CAUSE[action]
+    cur_max = max(model.marginal_hypothesis_probs(joint).values())
+    exp_max = 0.0
+    for y1 in (False, True):
+        for y2 in (False, True):
+            marg, post_m, _ = model.marginal_outcome_prob(joint, c_target, remediated, y1, y2)
+            if marg > 1e-12:
+                exp_max += marg * max(post_m.values())
+    return max(0.0, exp_max - cur_max) - lam_cost * INTERVENTION_COSTS[action]
+
+
+def _vod_2step_lookahead_cal(
+    joint: Mapping[str, Mapping[str, float]],
+    model: CalibratedModelV3,
+    candidates: Sequence[str],
+    remediated: frozenset[str],
+    remaining_budget: int,
+    *,
+    lam_cost: float = 0.03,
+    top_k: int = 4,
+) -> str:
+    if remaining_budget <= 1 or len(candidates) <= 1:
+        return max(candidates, key=lambda a: (_vod_1step_cal(joint, model, a, remediated, lam_cost), -INTERVENTION_COSTS[a], a))
+    ranked = sorted(
+        candidates,
+        key=lambda a: (_vod_1step_cal(joint, model, a, remediated, lam_cost), -INTERVENTION_COSTS[a], a),
+        reverse=True,
+    )
+    shortlist = ranked[: min(top_k, len(ranked))]
+    best_act = shortlist[0]
+    best_val = -1e18
+    cur_max = max(model.marginal_hypothesis_probs(joint).values())
+    for a1 in shortlist:
+        c1 = _INV_TO_CAUSE[a1]
+        exp_val = -lam_cost * INTERVENTION_COSTS[a1]
+        rem_acts = [a for a in candidates if a != a1]
+        for y1 in (False, True):
+            for y2 in (False, True):
+                marg, post_m, post_j = model.marginal_outcome_prob(joint, c1, remediated, y1, y2)
+                if marg <= 1e-12:
+                    continue
+                step1_gain = max(0.0, max(post_m.values()) - cur_max)
+                if y2 or not rem_acts:
+                    exp_val += marg * step1_gain
+                else:
+                    next_rem = (remediated | {c1}) if y1 else remediated
+                    step2_best = max(_vod_1step_cal(post_j, model, a2, next_rem, lam_cost) for a2 in rem_acts)
                     exp_val += marg * (step1_gain + max(0.0, step2_best))
         if exp_val > best_val + 1e-12 or (abs(exp_val - best_val) <= 1e-12 and a1 < best_act):
             best_val = exp_val
@@ -173,6 +288,7 @@ def run_vcfe_v3_method(
     method: str,
     handle: BlindCaseHandleV3,
     *,
+    calibrated_model: CalibratedModelV3 | None = None,
     tau_abstain: float = 0.55,
     pair_parsimony: float = 0.55,
     lam_cost: float = 0.03,
@@ -181,6 +297,9 @@ def run_vcfe_v3_method(
 ) -> VcfeV3Certificate:
     if method not in ALL_METHODS_V3:
         raise ValueError(f"Unknown VCFE v3 method: {method!r}")
+    if method in CALIBRATED_METHODS_V3 and calibrated_model is None:
+        raise ValueError(f"Method {method!r} requires a frozen CalibratedModelV3")
+
     t0_w = time.perf_counter()
     t0_c = time.process_time()
     base = handle.baseline_obs
@@ -188,6 +307,7 @@ def run_vcfe_v3_method(
     probes: list[ProbeRecordV3] = []
     abstained = False
     posterior_used = True
+    cal_sha: str | None = calibrated_model.calibration_config_sha256 if method in CALIBRATED_METHODS_V3 and calibrated_model is not None else None
     probs: dict[str, float] | None = {k: 0.0 for k in HYPOTHESIS_KEYS}
     pred_causes: tuple[str, ...]
     conf = 0.0
@@ -217,7 +337,6 @@ def run_vcfe_v3_method(
             probs = {k: (1.0 if k == "NO_FAULT" else 0.0) for k in HYPOTHESIS_KEYS}
         conf = 0.99
     elif method == "vcfe_v2_gde_eig_frozen":
-        # Direct unchanged call to frozen v2 engine on identical BlindCaseHandleV3!
         v2_cert = run_vcfe_v2_method("vcfe_v2_gde_eig", handle, tau_abstain=tau_abstain, pair_parsimony=pair_parsimony)  # type: ignore[arg-type]
         for pr in v2_cert.probes:
             was_post = saw_y2
@@ -231,7 +350,6 @@ def run_vcfe_v3_method(
         probs = dict(v2_cert.hypothesis_probs)
         conf = v2_cert.confidence
     elif method in ("posterior_free_static_rules", "posterior_free_dynamic_rules"):
-        # ZERO posterior usage — pure deterministic rule-only baseline!
         posterior_used = False
         probs = None
         allowed_set = set(handle.allowed_interventions)
@@ -298,8 +416,62 @@ def run_vcfe_v3_method(
             pred_causes = ("ABSTAIN",)
             abstained = True
             conf = float(max(cur_p.values()))
+    elif method in CALIBRATED_METHODS_V3:
+        assert calibrated_model is not None
+        immediate_stop = method != "vcfe_v3_vod_calibrated_no_immediate_stop"
+        allow_abstain = method != "vcfe_v3_vod_calibrated_no_abstain"
+        joint = calibrated_model.init_joint_belief(base, allow_multi=True)
+        remediated = set()
+        tried: set[str] = set()
+        while handle.remaining_budget() > 0:
+            cands = [a for a in handle.allowed_interventions if a not in tried]
+            if not cands:
+                break
+            if method == "vcfe_v3_eig_calibrated":
+                best_act = max(
+                    cands,
+                    key=lambda a: (_eig_1step_cal(joint, calibrated_model, a, frozenset(remediated)), -INTERVENTION_COSTS[a], a),
+                )
+            elif method == "vcfe_v3_ec2_calibrated":
+                best_act = max(
+                    cands,
+                    key=lambda a: (
+                        _ec2_cut_weight_cal(joint, calibrated_model, a, frozenset(remediated)) - lam_cost * INTERVENTION_COSTS[a],
+                        -INTERVENTION_COSTS[a],
+                        a,
+                    ),
+                )
+            else:
+                best_act = _vod_2step_lookahead_cal(
+                    joint, calibrated_model, cands, frozenset(remediated), handle.remaining_budget(), lam_cost=lam_cost
+                )
+            tried.add(best_act)
+            was_post = saw_y2
+            if was_post:
+                unnec_post_y2 += 1
+            obs = handle.execute_intervention(best_act)
+            y1 = bool(obs["incremental_positive"])
+            y2 = bool(obs["reached_target"])
+            c_name = _INV_TO_CAUSE[best_act]
+            joint = calibrated_model.update_joint_belief(joint, c_name, frozenset(remediated), y1, y2)
+            if y1:
+                remediated.add(c_name)
+            probes.append(ProbeRecordV3(best_act, float(obs["cost"]), c_name, y1, y2, float(obs["final_loss"]), was_post))
+            if y2:
+                saw_y2 = True
+                if immediate_stop or max(calibrated_model.marginal_hypothesis_probs(joint).values()) >= 0.96:
+                    break
+        probs = calibrated_model.marginal_hypothesis_probs(joint)
+        top_k, top_p = max(probs.items(), key=lambda kv: (kv[1], kv[0]))
+        if allow_abstain and top_p < tau_abstain:
+            pred_causes = ("ABSTAIN",)
+            abstained = True
+            conf = float(top_p)
+        else:
+            pred_causes = tuple(sorted(_KEY_TO_SET[top_k]))
+            conf = float(top_p)
     else:
-        # VCFE v3 VoD-lookahead / EC2 policies + clean ablations.
+        # Uncalibrated V2-likelihood V3 policies + ablations.
         use_lookahead = method in ("vcfe_v3_vod_lookahead", "vcfe_v3_vod_no_immediate_stop", "vcfe_v3_vod_no_abstain")
         use_ec2 = method == "vcfe_v3_ec2"
         immediate_stop = method != "vcfe_v3_vod_no_immediate_stop"
@@ -307,7 +479,7 @@ def run_vcfe_v3_method(
 
         cur_p = _initial_gde_prior(base, allow_multi=True, pair_parsimony=pair_parsimony)
         remediated = set()
-        tried: set[str] = set()
+        tried = set()
         while handle.remaining_budget() > 0:
             cands = [a for a in handle.allowed_interventions if a not in tried]
             if not cands:
@@ -316,17 +488,17 @@ def run_vcfe_v3_method(
                 best_act = max(
                     cands,
                     key=lambda a: (
-                        _ec2_cut_weight(cur_p, _INV_TO_CAUSE[a], frozenset(remediated)) - lam_cost * INTERVENTION_COSTS[a],
+                        _ec2_cut_weight_uncal(cur_p, _INV_TO_CAUSE[a], frozenset(remediated)) - lam_cost * INTERVENTION_COSTS[a],
                         -INTERVENTION_COSTS[a],
                         a,
                     ),
                 )
             elif use_lookahead:
-                best_act = _vod_2step_lookahead(cur_p, cands, frozenset(remediated), handle.remaining_budget(), lam_cost=lam_cost)
+                best_act = _vod_2step_lookahead_uncal(cur_p, cands, frozenset(remediated), handle.remaining_budget(), lam_cost=lam_cost)
             else:
                 best_act = max(
                     cands,
-                    key=lambda a: (_vod_1step(cur_p, a, frozenset(remediated), lam_cost), -INTERVENTION_COSTS[a], a),
+                    key=lambda a: (_vod_1step_uncal(cur_p, a, frozenset(remediated), lam_cost), -INTERVENTION_COSTS[a], a),
                 )
             tried.add(best_act)
             was_post = saw_y2
@@ -365,6 +537,7 @@ def run_vcfe_v3_method(
         predicted_causes=pred_causes,
         abstained=abstained,
         posterior_used=posterior_used,
+        calibrated_model_sha256=cal_sha,
         hypothesis_probs=rounded_probs,
         confidence=round(float(max(0.0, min(1.0, conf))), 6),
         probes=tuple(probes),
@@ -376,7 +549,13 @@ def run_vcfe_v3_method(
     if ledger is not None:
         ledger.append(
             "VCFE_V3_DEV_CERT_ISSUED",
-            {"certificate_id": cert_id, "method": method, "case_token": handle.case_token, "split_tag": "DEV_EXPLORATORY_ONLY"},
+            {
+                "certificate_id": cert_id,
+                "method": method,
+                "case_token": handle.case_token,
+                "calibrated_model_sha256": cal_sha,
+                "split_tag": "DEV_EXPLORATORY_ONLY",
+            },
             actor_role=AuthorityRole.VERIFIER,
         )
     return cert
