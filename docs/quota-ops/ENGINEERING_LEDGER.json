@@ -81,6 +81,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "m5_corpus_model_kaggle_pipeline",
+      "timestamp_utc": "2026-12-21T16:26:00Z",
+      "workload_id": "M5-data002-corpus-mm001-003-phasef-kag001-pipeline",
+      "tier": "B",
+      "model_or_tool": "Teamwork (2 implementers + test_writer + reviewer + challenger)",
+      "worker_count": 5,
+      "context_strategy": "SPEC.md Section 6 M5 + disjoint files + Gate 1/Gate 2 Challenger repair loop",
+      "status": "PASS",
+      "verification_evidence": "10/10 test_corpus_and_model_pipeline.py + 8/8 test_kaggle_provider.py + 6/6 test_amf_interfaces_slices.py + 8/9 test_research_manifest.py PASS (32 passed, 1 skipped Windows symlink); kaggle_train_pipeline preflight (BLOCKED_BY_ENVIRONMENT/CONDITIONAL_GO) + local-smoke (passed=true, FIXTURE_SIMULATED, rolled_back_to=micro-lm-lora-sft) PASS; validate-ledger PASS; verify_research_manifest.py PASS (1274 release + 4888 research); SHA256SUMS.txt byte-identical (aedc09d1...).",
+      "defects_found": 7,
+      "rework_count": 3,
+      "elapsed_seconds": 48.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []
