@@ -41,7 +41,7 @@ except ImportError:  # pragma: no cover - optional [observatory] extra
 
 def _make_datasets(n: int = 3) -> list[dict[str, Any]]:
     return [
-        {"dataset_id": f"ds_{i}", "name": f"Dataset {i}", "task_type": "binary", "tier": "medium"}
+        {"dataset_id": f"ds_{i}", "name": f"Dataset {i}", "task_type": "binary", "category": "iid_classification", "tier": "medium"}
         for i in range(n)
     ]
 

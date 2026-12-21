@@ -3,14 +3,153 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
 from typing import Any, Mapping
+import hashlib
+import json
+import re
 
 
 GC2_PROTOCOL_VERSION = "2.0.0"
 GC2_MISSION_ID = "AMDE-GC2-ULTIMATE-001"
 MAX_CAMPAIGN_EXECUTIONS = 1367
+
+_HEX64_RE = re.compile(r"^[a-f0-9]{64}$")
+
+APPROVED_STAGE_C_CONDITION_IDS: frozenset[str] = frozenset(
+    {
+        "missing_values_mcar_mar_30pct",
+        "class_imbalance_10_to_1",
+        "label_noise_10pct_train_only",
+        "outliers_5pct_8iqr_train_only",
+        "high_dimensional_plus500_noise",
+        "high_cardinality_1000_levels",
+        "near_duplicate_15pct_jitter",
+        "distribution_shift_covariate",
+    }
+)
+
+# Explicit implementation registry status for the 8 Protocol 2.1.0 Stage C conditions.
+# Production transforms MUST NOT be claimed as implemented until registered and verified.
+STAGE_C_CONDITION_IMPLEMENTATION_STATUS: Mapping[str, str] = MappingProxyType(
+    {cid: "SPECIFIED_NOT_IMPLEMENTED" for cid in sorted(APPROVED_STAGE_C_CONDITION_IDS)}
+)
+
+APPROVED_STAGE_D_REPLAY_CASES: frozenset[str] = frozenset(
+    {
+        "clean_worker_replay_iid_classification",
+        "clean_worker_replay_iid_regression",
+        "clean_worker_replay_beyond_iid_temporal",
+    }
+)
+
+REQUIRED_STAGE_C_PROVENANCE_FIELDS: tuple[str, ...] = (
+    "condition_id",
+    "perturbation_id",
+    "perturbation_version",
+    "perturbation_seed",
+    "source_dataset_sha256",
+    "perturbed_content_sha256",
+    "transformation_scope",
+    "transformation_config_digest",
+)
+
+
+def compute_transformation_config_digest(config: Mapping[str, Any]) -> str:
+    """Compute canonical SHA-256 digest of a Stage C perturbation configuration mapping."""
+    payload = json.dumps(dict(config), sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def compute_split_content_sha256(splits: Mapping[str, Any]) -> str:
+    """Compute deterministic canonical SHA-256 over transformed split arrays/frames (X/y train/val/test)."""
+    h = hashlib.sha256()
+    for key in ("X_train", "y_train", "X_val", "y_val", "X_test", "y_test"):
+        h.update(f"||{key}||".encode("utf-8"))
+        val = splits.get(key)
+        if val is None:
+            h.update(b"<NONE>")
+            continue
+        if hasattr(val, "to_csv"):
+            h.update(str(list(val.columns)).encode("utf-8"))
+            h.update(val.to_csv(index=False, lineterminator="\n").encode("utf-8"))
+        elif hasattr(val, "tolist"):
+            h.update(
+                json.dumps(val.tolist(), separators=(",", ":"), sort_keys=True, ensure_ascii=True, default=str).encode("utf-8")
+            )
+        else:
+            h.update(
+                json.dumps(val, separators=(",", ":"), sort_keys=True, ensure_ascii=True, default=str).encode("utf-8")
+            )
+    return h.hexdigest()
+
+
+@dataclass(frozen=True)
+class StageCConditionContract:
+    """Immutable Stage C perturbation provenance contract separating source and transformed data."""
+
+    condition_id: str
+    perturbation_id: str
+    perturbation_version: str
+    perturbation_seed: int
+    source_dataset_sha256: str
+    perturbed_content_sha256: str
+    transformation_scope: str
+    transformation_config_digest: str
+
+    def validate(self) -> list[str]:
+        errors: list[str] = []
+        if not self.condition_id or self.condition_id not in APPROVED_STAGE_C_CONDITION_IDS:
+            errors.append(
+                f"Unrecognized or missing Stage C condition_id {self.condition_id!r}; "
+                f"expected one of {sorted(APPROVED_STAGE_C_CONDITION_IDS)}."
+            )
+        for fname in ("perturbation_id", "perturbation_version", "transformation_scope"):
+            val = getattr(self, fname)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"Missing or empty Stage C provenance field {fname!r}.")
+        if isinstance(self.perturbation_seed, bool) or not isinstance(self.perturbation_seed, int):
+            errors.append(f"Invalid perturbation_seed {self.perturbation_seed!r}; must be an integer.")
+        for dfld in ("source_dataset_sha256", "perturbed_content_sha256", "transformation_config_digest"):
+            val = str(getattr(self, dfld) or "").lower()
+            if not _HEX64_RE.match(val):
+                errors.append(f"Invalid SHA-256 digest for {dfld!r}: {val!r}.")
+        src = str(self.source_dataset_sha256 or "").lower()
+        pert = str(self.perturbed_content_sha256 or "").lower()
+        if _HEX64_RE.match(src) and _HEX64_RE.match(pert) and src == pert:
+            errors.append(
+                "Stage C perturbed_content_sha256 must differ from source_dataset_sha256; "
+                "unchanged source data cannot qualify as a robustness perturbation."
+            )
+        return errors
+
+
+@dataclass(frozen=True)
+class StageDReplayContract:
+    """Immutable Stage D independent replay provenance contract."""
+
+    replay_case_id: str
+    source_dataset_sha256: str
+    seed: int
+    clean_worker_verified: bool
+
+    def validate(self) -> list[str]:
+        errors: list[str] = []
+        if not self.replay_case_id or self.replay_case_id not in APPROVED_STAGE_D_REPLAY_CASES:
+            errors.append(
+                f"Unrecognized or missing Stage D replay_case_id {self.replay_case_id!r}; "
+                f"expected one of {sorted(APPROVED_STAGE_D_REPLAY_CASES)}."
+            )
+        src = str(self.source_dataset_sha256 or "").lower()
+        if not _HEX64_RE.match(src):
+            errors.append(f"Invalid Stage D source_dataset_sha256: {src!r}.")
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int):
+            errors.append(f"Invalid Stage D seed: {self.seed!r}.")
+        if self.clean_worker_verified is not True:
+            errors.append("Stage D replay requires clean_worker_verified=True.")
+        return errors
 
 
 FROZEN_TIER_RESOURCE_POLICY: Mapping[str, Mapping[str, Any]] = MappingProxyType(

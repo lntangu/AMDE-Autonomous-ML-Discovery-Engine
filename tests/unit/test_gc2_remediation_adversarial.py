@@ -601,7 +601,7 @@ class GC2RemediationAdversarialTests(unittest.TestCase):
                     campaign_id="cmp_no_digest",
                     officiality=DataOfficiality.OFFICIAL_SANDBOXED.value,
                     stage="stage_a_screening",
-                    datasets=[{"dataset_id": "oml_kr_vs_kp", "task_type": "binary", "tier": "small"}],
+                    datasets=[{"dataset_id": "oml_kr_vs_kp", "task_type": "binary", "category": "iid_classification", "tier": "small"}],
                     seeds=[101],
                     entrants=[{"entrant_id": "flaml_automl"}],
                 )
@@ -612,7 +612,7 @@ class GC2RemediationAdversarialTests(unittest.TestCase):
                 campaign_id="cmp_demo_only",
                 officiality=DataOfficiality.DEMO_NON_OFFICIAL.value,
                 stage="stage_a_screening",
-                datasets=[{"dataset_id": "oml_kr_vs_kp", "task_type": "binary", "tier": "small"}],
+                datasets=[{"dataset_id": "oml_kr_vs_kp", "task_type": "binary", "category": "iid_classification", "tier": "small"}],
                 seeds=[101],
                 entrants=[{"entrant_id": "amde_v7_1_automl", "approved_image_digest": good_digest}],
             )
@@ -621,7 +621,7 @@ class GC2RemediationAdversarialTests(unittest.TestCase):
                     campaign_id="cmp_demo_only",
                     officiality=DataOfficiality.OFFICIAL_SANDBOXED.value,
                     stage="stage_a_screening",
-                    datasets=[{"dataset_id": "oml_diabetes", "task_type": "binary", "tier": "small"}],
+                    datasets=[{"dataset_id": "oml_diabetes", "task_type": "binary", "category": "iid_classification", "tier": "small"}],
                     seeds=[101],
                     entrants=[{"entrant_id": "amde_v7_1_automl", "approved_image_digest": good_digest}],
                 )

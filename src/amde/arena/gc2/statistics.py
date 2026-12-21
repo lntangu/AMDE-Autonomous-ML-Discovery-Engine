@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
 from statistics import mean, median
 from typing import Any, Callable, Mapping, Sequence
@@ -163,42 +164,196 @@ def compute_fixed_skill_score(
     return {"skill_score": round(float(np.clip(val, -1.0, 1.0)), 6), "baseline_score": baseline_value, "baseline_source": baseline_source}
 
 
-def _canonical_label_token(val: Any) -> str:
-    """Canonicalize exact numeric/string label representations without guessing permutations."""
-    s = str(val).strip()
-    try:
-        fv = float(s)
+_STRICT_INT_LIKE_STR_RE = re.compile(r"^-?(?:0|[1-9]\d*)(?:\.0*)?$")
+
+
+class LabelDomainCollisionError(ValueError):
+    """Raised when distinct original class labels collapse onto the same canonical token."""
+
+
+def _is_bool_scalar(val: Any) -> bool:
+    return isinstance(val, (bool, np.bool_))
+
+
+def _is_int_scalar(val: Any) -> bool:
+    return not _is_bool_scalar(val) and isinstance(val, (int, np.integer))
+
+
+def _is_float_scalar(val: Any) -> bool:
+    return isinstance(val, (float, np.floating))
+
+
+def _is_str_scalar(val: Any) -> bool:
+    return isinstance(val, (str, np.str_))
+
+
+def _typed_label_key(val: Any, *, numeric_schema: bool = False) -> tuple[str, Any]:
+    """Build a collision-free identity key preserving distinct string representations."""
+    if _is_bool_scalar(val):
+        return ("bool", bool(val))
+    if _is_int_scalar(val):
+        return ("num", float(int(val))) if numeric_schema else ("int", int(val))
+    if _is_float_scalar(val):
+        fv = float(val)
+        if not math.isfinite(fv):
+            return ("nonfinite", str(val))
+        norm = 0.0 if fv == 0.0 else fv
+        if numeric_schema:
+            return ("num", norm)
+        return ("int", int(norm)) if norm.is_integer() else ("float", norm)
+    if _is_str_scalar(val):
+        return ("str", str(val))
+    return ("obj", repr(val))
+
+
+def _strict_numeric_equiv_token(val: Any) -> str | None:
+    """Return a canonical integer string ONLY for unambiguous numeric representations.
+
+    Leading-zero categorical strings such as '001' or '01', booleans, and non-integer
+    floats such as '1.5' return None and are never coerced.
+    """
+    if _is_bool_scalar(val):
+        return None
+    if _is_int_scalar(val):
+        return str(int(val))
+    if _is_float_scalar(val):
+        fv = float(val)
         if math.isfinite(fv) and fv.is_integer():
-            return str(int(fv))
-    except ValueError:
-        pass
-    return s
+            return "0" if fv == 0.0 else str(int(fv))
+        return None
+    if _is_str_scalar(val):
+        s = str(val).strip()
+        if not _STRICT_INT_LIKE_STR_RE.match(s):
+            return None
+        try:
+            fv = float(s)
+        except ValueError:
+            return None
+        if math.isfinite(fv) and fv.is_integer():
+            return "0" if fv == 0.0 else str(int(fv))
+    return None
+
+
+def _build_strict_numeric_token_map(labels: Sequence[Any]) -> dict[str, Any]:
+    """Build a bijective numeric-equivalence token map or fail closed on collision.
+
+    Returns an empty dict when the vocabulary is not wholly numeric-canonical.
+    Raises LabelDomainCollisionError if two distinct original classes map to one token.
+    """
+    # Deduplicate exact string/value identity first without collapsing distinct strings.
+    unique_by_exact: dict[tuple[str, Any], Any] = {}
+    for lbl in labels:
+        ek = _typed_label_key(lbl, numeric_schema=False)
+        if ek not in unique_by_exact:
+            unique_by_exact[ek] = lbl
+
+    tok_map: dict[str, Any] = {}
+    tok_src_key: dict[str, tuple[str, Any]] = {}
+    for ek, lbl in unique_by_exact.items():
+        tok = _strict_numeric_equiv_token(lbl)
+        if tok is None:
+            return {}
+        if tok in tok_map and tok_src_key[tok] != ek:
+            raise LabelDomainCollisionError(
+                f"Ambiguous canonical label collision: {tok_map[tok]!r} and {lbl!r} both map to token {tok!r}."
+            )
+        tok_map[tok] = lbl
+        tok_src_key[tok] = ek
+    return tok_map
+
+
+def _canonical_label_token(val: Any) -> str:
+    """Return a lossless typed representation token without collapsing distinct string classes."""
+    kind, inner = _typed_label_key(val, numeric_schema=False)
+    return f"{kind}:{inner}"
 
 
 def _reconcile_classification_labels(
     y_t: np.ndarray,
     y_p: np.ndarray,
     y_train: np.ndarray | None,
+    *,
+    target_dtype_kind: str | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
-    """Reconcile exact string-vs-number label representation mismatches (e.g. '0' vs 0, '1.' vs '1').
+    """Reconcile classification label representations strictly and bijectively.
 
-    Does NOT guess arbitrary integer-to-class permutations; genuine domain mismatches remain errors.
+    Rules:
+    1. Preserve distinct string labels verbatim ('001', '1', '1.0', '1.' never collide).
+    2. Under an authoritative numeric target schema (int/uint/float), int and float
+       values representing the same number (e.g. 1 and 1.0) are treated as equivalent.
+    3. Cross-representation normalization (e.g. '0'/'1' vs 0/1, H2O '1.'/'2.'/'3.' vs
+       '1'/'2'/'3') is allowed ONLY when the reference training vocabulary maps 1-to-1
+       onto unambiguous numeric tokens with zero collisions and zero leading-zero codes.
+    4. Any canonical-token collision raises LabelDomainCollisionError (fail closed).
+    5. Evaluation labels (y_true) absent from y_train are preserved intact, never dropped.
     """
     ytr_arr = np.asarray(y_train) if y_train is not None and len(y_train) > 0 else None
-    raw_allowed = set(ytr_arr.tolist()) if ytr_arr is not None else set(y_t.tolist())
-    if y_t.dtype.kind == y_p.dtype.kind and set(y_p.tolist()).issubset(raw_allowed | set(y_t.tolist())):
-        return y_t, y_p, y_train
-    yt_canon = np.asarray([_canonical_label_token(x) for x in y_t.tolist()], dtype=object)
-    yp_canon = np.asarray([_canonical_label_token(x) for x in y_p.tolist()], dtype=object)
-    ytr_canon = (
-        np.asarray([_canonical_label_token(x) for x in ytr_arr.tolist()], dtype=object)
-        if ytr_arr is not None
-        else None
+    ref_arr = ytr_arr if ytr_arr is not None else y_t
+    inferred_kind = target_dtype_kind or ref_arr.dtype.kind
+    ref_vals = ref_arr.tolist()
+    yt_vals = y_t.tolist()
+    yp_vals = y_p.tolist()
+
+    # Check if authoritative target schema is purely numeric (int/uint/float, no bools/strings).
+    numeric_schema = inferred_kind in ("i", "u", "f") or (
+        inferred_kind == "O"
+        and len(ref_vals) > 0
+        and all((_is_int_scalar(x) or _is_float_scalar(x)) for x in ref_vals)
     )
-    allowed = set(ytr_canon.tolist()) if ytr_canon is not None else set(yt_canon.tolist())
-    if set(yp_canon.tolist()).issubset(allowed) and set(yt_canon.tolist()).issubset(allowed | set(yt_canon.tolist())):
-        return yt_canon.astype(str), yp_canon.astype(str), (ytr_canon.astype(str) if ytr_canon is not None else None)
-    return y_t, y_p, y_train
+    if numeric_schema:
+        ref_num_keys = {_typed_label_key(x, numeric_schema=True) for x in ref_vals}
+        yt_num_keys = {_typed_label_key(x, numeric_schema=True) for x in yt_vals}
+        yp_num_keys = {_typed_label_key(x, numeric_schema=True) for x in yp_vals}
+        # Only coerce numeric/numeric directly; mixed string preds go through collision-checked token map below.
+        if all(k[0] == "num" for k in ref_num_keys | yp_num_keys) and all(
+            k[0] == "num" for k in yt_num_keys
+        ):
+            return (
+                np.asarray([float(x) for x in yt_vals], dtype=np.float64),
+                np.asarray([float(x) for x in yp_vals], dtype=np.float64),
+                (np.asarray([float(x) for x in ref_vals], dtype=np.float64) if ytr_arr is not None else None),
+            )
+
+    # Exact typed match: preserve distinct string labels ('001', '1', '1.0', '1.') verbatim.
+    ref_exact_keys = {_typed_label_key(x, numeric_schema=False) for x in ref_vals}
+    yt_exact_keys = {_typed_label_key(x, numeric_schema=False) for x in yt_vals}
+    yp_exact_keys = {_typed_label_key(x, numeric_schema=False) for x in yp_vals}
+    if yp_exact_keys.issubset(ref_exact_keys) and (
+        all(k[0] == "str" for k in ref_exact_keys | yt_exact_keys | yp_exact_keys)
+        or all(k[0] == "bool" for k in ref_exact_keys | yt_exact_keys | yp_exact_keys)
+        or all(k[0] == "int" for k in ref_exact_keys | yt_exact_keys | yp_exact_keys)
+    ):
+        return y_t, y_p, ytr_arr
+
+    # Strict bijective numeric-equivalence normalization for known cross-representation cases
+    # (e.g., string '0'/'1' vs int 0/1, H2O '1'/'2'/'3' vs '1.'/'2.'/'3.', mixed int/str under numeric schema).
+    # First check canonical-token collisions across the full reference vocabulary (fail closed!).
+    tok_map = _build_strict_numeric_token_map(ref_vals)
+    if not tok_map:
+        return y_t, y_p, ytr_arr
+
+    # Also verify every prediction token is unambiguous and present in tok_map.
+    yp_toks = [_strict_numeric_equiv_token(x) for x in yp_vals]
+    if any(t is None or t not in tok_map for t in yp_toks):
+        return y_t, y_p, ytr_arr
+
+    # Map predictions onto the authoritative reference vocabulary; preserve any unseen y_test labels verbatim.
+    y_p_restored = np.asarray([tok_map[t] for t in yp_toks], dtype=ref_arr.dtype if ref_arr.dtype.kind != "O" else object)
+    yt_restored_list: list[Any] = []
+    for x in yt_vals:
+        if _typed_label_key(x, numeric_schema=False) in ref_exact_keys:
+            yt_restored_list.append(x)
+        else:
+            tx = _strict_numeric_equiv_token(x)
+            yt_restored_list.append(tok_map[tx] if (tx is not None and tx in tok_map) else x)
+    # If unseen y_test labels have a different Python type than ref_arr, promote to object/str safely.
+    try:
+        y_t_restored = np.asarray(yt_restored_list, dtype=ref_arr.dtype if ref_arr.dtype.kind != "O" else object)
+    except (TypeError, ValueError):
+        y_t_restored = np.asarray([str(x) for x in yt_restored_list], dtype=str)
+        y_p_restored = np.asarray([str(x) for x in y_p_restored.tolist()], dtype=str)
+        ytr_arr = np.asarray([str(x) for x in ref_vals], dtype=str) if ytr_arr is not None else None
+    return y_t_restored, y_p_restored, ytr_arr
 
 
 def evaluate_gc2_predictions(
@@ -210,6 +365,7 @@ def evaluate_gc2_predictions(
     y_train: np.ndarray | None = None,
     primary_metric: str | None = None,
     require_train_baseline: bool = False,
+    target_dtype_kind: str | None = None,
 ) -> dict[str, Any]:
     """Compute GC2 metrics, cohort-independent fixed skill score, and strict no-substitution status."""
     y_t = np.asarray(y_true)
@@ -345,16 +501,35 @@ def evaluate_gc2_predictions(
                 "baseline_source": None,
             }
     y_train_eff: np.ndarray | None = np.asarray(y_train) if y_train is not None else None
-    y_t, y_p, y_train_eff = _reconcile_classification_labels(y_t, y_p, y_train_eff)
+    try:
+        y_t, y_p, y_train_eff = _reconcile_classification_labels(
+            y_t,
+            y_p,
+            y_train_eff,
+            target_dtype_kind=target_dtype_kind,
+        )
+    except LabelDomainCollisionError as exc:
+        return {
+            "status": "invalid_artifact",
+            "failure_class": FailureClass.INVALID_ARTIFACT.value,
+            "error": str(exc),
+            "primary_metric_name": eff_metric,
+            "primary_score": None,
+            "skill_score": None,
+            "baseline_score": None,
+            "baseline_source": None,
+        }
     y_train = y_train_eff
+    inferred_num_schema = (target_dtype_kind or (y_train.dtype.kind if y_train is not None and len(y_train) > 0 else y_t.dtype.kind)) in ("i", "u", "f")
     if y_train is not None and len(y_train) > 0:
-        allowed_labels = {_canonical_label_token(x) for x in y_train.tolist()}
-        pred_labels = {_canonical_label_token(x) for x in y_p.tolist()}
-        if not pred_labels.issubset(allowed_labels):
+        allowed_keys = {_typed_label_key(x, numeric_schema=inferred_num_schema) for x in y_train.tolist()}
+        pred_keys = {_typed_label_key(x, numeric_schema=inferred_num_schema) for x in y_p.tolist()}
+        if not pred_keys.issubset(allowed_keys):
+            unknown_display = sorted({repr(x) for x in y_p.tolist() if _typed_label_key(x, numeric_schema=inferred_num_schema) not in allowed_keys})
             return {
                 "status": "invalid_artifact",
                 "failure_class": FailureClass.INVALID_ARTIFACT.value,
-                "error": f"Classification y_pred contains unknown class labels not present in y_train: {sorted(pred_labels - allowed_labels)[:6]}",
+                "error": f"Classification y_pred contains unknown class labels not present in y_train: {unknown_display[:6]}",
                 "primary_metric_name": eff_metric,
                 "primary_score": None,
                 "skill_score": None,
@@ -379,6 +554,11 @@ def evaluate_gc2_predictions(
 
     classes_test = np.unique(y_t)
     classes_ref = np.unique(y_train) if y_train is not None and len(y_train) > 0 else classes_test
+    ref_key_set = {_typed_label_key(x, numeric_schema=inferred_num_schema) for x in classes_ref.tolist()}
+    unseen_test_labels = sorted(
+        {str(x) for x in classes_test.tolist() if _typed_label_key(x, numeric_schema=inferred_num_schema) not in ref_key_set}
+    )
+    has_unseen_test_labels = len(unseen_test_labels) > 0
     n_classes = max(2, int(len(classes_ref)))
 
     roc_auc: float | None = None
@@ -387,9 +567,13 @@ def evaluate_gc2_predictions(
     brier: float | None = None
     ece: float | None = None
 
-    pos_prevalence = float(np.mean((y_t == classes_test[-1]).astype(np.float64))) if task_type == "binary" and len(classes_test) == 2 else None
+    pos_prevalence = (
+        float(np.mean((y_t == classes_test[-1]).astype(np.float64)))
+        if (task_type == "binary" and len(classes_test) == 2 and not has_unseen_test_labels)
+        else None
+    )
 
-    if y_proba is not None:
+    if y_proba is not None and not has_unseen_test_labels:
         probs = np.asarray(y_proba, dtype=np.float64)
         if probs.ndim == 2 and probs.shape[1] >= 2 and np.all(np.isfinite(probs)):
             probs = np.clip(probs, 1e-7, 1.0 - 1e-7)
@@ -465,16 +649,27 @@ def evaluate_gc2_predictions(
     }
     primary_val = metric_lookup.get(eff_metric)
     if primary_val is None or not math.isfinite(primary_val):
-        fail_status = "undefined_metric" if y_proba is not None else "missing_probabilities"
-        fail_class = (
-            FailureClass.MISSING_PROBABILITIES.value
-            if fail_status == "missing_probabilities"
-            else FailureClass.INVALID_ARTIFACT.value
-        )
+        if has_unseen_test_labels and y_proba is not None:
+            fail_status = "undefined_metric_unseen_test_labels"
+            fail_class = FailureClass.UNSUPPORTED_TASK.value
+            fail_err = (
+                f"Evaluation set contains authentic class labels absent from y_train ({unseen_test_labels[:6]}); "
+                f"probability-domain metric {eff_metric!r} is undefined without discarding rows."
+            )
+        else:
+            fail_status = "undefined_metric" if y_proba is not None else "missing_probabilities"
+            fail_class = (
+                FailureClass.MISSING_PROBABILITIES.value
+                if fail_status == "missing_probabilities"
+                else FailureClass.INVALID_ARTIFACT.value
+            )
+            fail_err = f"Pre-registered metric {eff_metric!r} failed ({fail_status})."
         return {
             "status": fail_status,
             "failure_class": fail_class,
-            "error": f"Pre-registered metric {eff_metric!r} failed ({fail_status}).",
+            "error": fail_err,
+            "has_unseen_test_labels": has_unseen_test_labels,
+            "unseen_test_labels": unseen_test_labels,
             "primary_metric_name": eff_metric,
             "primary_score": None,
             "skill_score": None,
@@ -512,6 +707,8 @@ def evaluate_gc2_predictions(
 
     return {
         "status": "ok",
+        "has_unseen_test_labels": has_unseen_test_labels,
+        "unseen_test_labels": unseen_test_labels,
         "primary_metric_name": eff_metric,
         "primary_score": round(float(primary_val), 6),
         "skill_score": skill_info["skill_score"],
@@ -1133,6 +1330,29 @@ def compute_gc2_leaderboards_and_verdict(
     # - Only explicit Stage B ("stage_b_confirmatory") records participate in primary confirmatory inference.
     valid_stages = {s.value for s in CampaignStage}
     invalid_stage_recs = [r for r in records if r.get("stage") not in valid_stages]
+    valid_split_kinds = frozenset({"iid", "temporal", "grouped", "shift"})
+    invalid_split_kind_recs = [
+        r
+        for r in records
+        if r.get("split_kind") is not None
+        and str(r.get("split_kind")).strip() != ""
+        and str(r.get("split_kind")).strip().lower() not in valid_split_kinds
+    ]
+    if invalid_split_kind_recs:
+        return {
+            "verdict": GC2Verdict.INCOMPLETE.value,
+            "reason": (
+                f"Detected {len(invalid_split_kind_recs)} record(s) with unrecognized or UNKNOWN split_kind; "
+                "fail-closed statistical protocol refuses to default them to 'iid' or run confirmatory scoring."
+            ),
+            "exploratory_only": True,
+            "has_invalid_split_kind_records": True,
+            "invalid_split_kind_record_count": len(invalid_split_kind_recs),
+            "leader": None,
+            "runner_up": None,
+            "leaderboards": {},
+            "pairwise_vs_leader": {},
+        }
     stage_b_recs = [r for r in records if r.get("stage") == CampaignStage.CONFIRMATORY.value]
     stage_a_recs = [r for r in records if r.get("stage") == CampaignStage.SCREENING.value]
     non_confirmatory_only = False

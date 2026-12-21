@@ -17,23 +17,62 @@ TIER_ORDER: dict[str, int] = {"small": 0, "medium": 1, "large": 2}
 DEFAULT_TIER_BUDGET_S: dict[str, int] = {"small": 60, "medium": 180, "large": 300}
 
 
+VALID_SPLIT_KINDS: frozenset[str] = frozenset({"iid", "temporal", "grouped", "shift"})
+CATEGORY_TO_SPLIT_KIND: Mapping[str, str] = MappingProxyType(
+    {
+        "iid_classification": "iid",
+        "iid_regression": "iid",
+        "temporal_generalization": "temporal",
+        "grouped_generalization": "grouped",
+        "distribution_shift": "shift",
+    }
+)
+
+
+class InvalidSplitKindError(ValueError):
+    """Raised when a dataset or task split_kind/category is missing, unrecognized, or contradictory."""
+
+
 def _dataset_tier(ds: Mapping[str, Any]) -> str:
     return str(ds.get("tier") or ds.get("budget_tier") or "medium")
 
 
 def derive_split_kind(ds: Mapping[str, Any]) -> str:
-    """Derive canonical split_kind from explicit field or dataset category."""
-    explicit = str(ds.get("split_kind") or "").strip().lower()
+    """Strictly derive and validate canonical split_kind against the allowed GC2 taxonomy.
+
+    Never silently defaults missing, empty, or unrecognized categories to 'iid'.
+    Raises InvalidSplitKindError on missing, unknown, or contradictory values.
+    """
+    raw_explicit = ds.get("split_kind")
+    explicit = str(raw_explicit).strip().lower() if raw_explicit is not None else ""
+    raw_cat = ds.get("category")
+    cat = str(raw_cat).strip().lower() if raw_cat is not None else ""
+
+    if explicit and explicit not in VALID_SPLIT_KINDS:
+        raise InvalidSplitKindError(
+            f"Unsupported explicit split_kind {raw_explicit!r}; expected one of {sorted(VALID_SPLIT_KINDS)}."
+        )
+
+    cat_derived: str | None = None
+    if cat:
+        if cat not in CATEGORY_TO_SPLIT_KIND:
+            raise InvalidSplitKindError(
+                f"Unsupported dataset category {raw_cat!r}; expected one of {sorted(CATEGORY_TO_SPLIT_KIND)}."
+            )
+        cat_derived = CATEGORY_TO_SPLIT_KIND[cat]
+
+    if explicit and cat_derived is not None and explicit != cat_derived:
+        raise InvalidSplitKindError(
+            f"Contradictory split_kind {explicit!r} for dataset category {cat!r} (expected {cat_derived!r})."
+        )
+
     if explicit:
         return explicit
-    cat = str(ds.get("category") or "").strip().lower()
-    if "temporal" in cat:
-        return "temporal"
-    if "grouped" in cat:
-        return "grouped"
-    if "shift" in cat:
-        return "shift"
-    return "iid"
+    if cat_derived is not None:
+        return cat_derived
+    raise InvalidSplitKindError(
+        "Missing or empty both split_kind and category; refusing silent fallback to 'iid'."
+    )
 
 
 def _canonical_hash_permutation(campaign_id: str, scope: str, canonical_entrant_ids: Sequence[str]) -> list[int]:

@@ -23,10 +23,15 @@ from .canonical import (
 )
 from .datasets import load_staged_dataset_splits
 from .protocol import (
+    APPROVED_STAGE_C_CONDITION_IDS,
+    APPROVED_STAGE_D_REPLAY_CASES,
     GC2_PROTOCOL_VERSION,
+    REQUIRED_STAGE_C_PROVENANCE_FIELDS,
     DataOfficiality,
     FailureClass,
     RunLifecycleState,
+    StageCConditionContract,
+    StageDReplayContract,
 )
 from .runner import (
     compute_prediction_artifact_sha256,
@@ -888,6 +893,7 @@ class RemoteRefereeClient:
         referee_id: str = "gc2_remote_referee",
         http_fn: Any = _http_call,
         allow_insecure_http: bool = False,
+        stage_c_verifiers: Mapping[Any, Any] | None = None,
     ) -> None:
         self.allow_insecure_http = bool(allow_insecure_http)
         _validate_https_or_test_url(
@@ -902,6 +908,8 @@ class RemoteRefereeClient:
         self.evidence_root = Path(evidence_root) if evidence_root is not None else None
         self.referee_id = referee_id
         self._http_fn = _wrap_http_fn(http_fn, allow_insecure_http=self.allow_insecure_http, default_max_bytes=MAX_CONTROL_JSON_BYTES)
+        # Empty by default: Stage C conditions fail closed until an independent deterministic verifier is registered.
+        self._stage_c_verifiers: dict[Any, Any] = dict(stage_c_verifiers) if stage_c_verifiers else {}
 
     @classmethod
     def from_oidc_token(
@@ -1273,21 +1281,175 @@ class RemoteRefereeClient:
                 f"Task stage {task_stage!r} contradicts authoritative dataset manifest {auth_stage!r}."
             )
 
+        staged_source_sha = str(ds_data["content_sha256"]).lower()
         ds_art_sha = str(artifact.get("dataset_content_sha256") or "").lower()
         if officiality == DataOfficiality.OFFICIAL_SANDBOXED.value and not _HEX64_RE.match(ds_art_sha):
             raise RemoteLeakageViolationError(
                 "OFFICIAL_SANDBOXED artifact missing mandatory dataset_content_sha256."
             )
-        if ds_art_sha and ds_art_sha != str(ds_data["content_sha256"]).lower():
+        if ds_art_sha and ds_art_sha != staged_source_sha:
             raise RemoteLeakageViolationError(
                 f"Dataset split content SHA-256 mismatch: staged={ds_data['content_sha256']}, artifact={ds_art_sha}"
             )
 
+        score_y_test = ds_data["y_test"]
+        score_y_train = ds_data["y_train"]
+        stage_c_prov_record: dict[str, Any] | None = None
+        stage_d_prov_record: dict[str, Any] | None = None
+
+        if task_stage == "stage_c_robustness":
+            # Separate source-data identity from transformed-data identity and fail closed on any missing/unverified provenance.
+            missing_task_fields = [f for f in REQUIRED_STAGE_C_PROVENANCE_FIELDS if task.get(f) is None or str(task.get(f)).strip() == ""]
+            if missing_task_fields:
+                raise RemoteArtifactIntegrityError(
+                    f"Stage C task manifest missing required perturbation provenance fields: {missing_task_fields}"
+                )
+            missing_art_fields = [f for f in REQUIRED_STAGE_C_PROVENANCE_FIELDS if artifact.get(f) is None or str(artifact.get(f)).strip() == ""]
+            if missing_art_fields:
+                raise RemoteArtifactIntegrityError(
+                    f"Stage C worker artifact missing required perturbation provenance fields: {missing_art_fields}"
+                )
+            if isinstance(task.get("perturbation_seed"), bool) or not isinstance(task.get("perturbation_seed"), int):
+                raise RemoteArtifactIntegrityError(
+                    f"Stage C task manifest invalid perturbation_seed: {task.get('perturbation_seed')!r}"
+                )
+            if isinstance(artifact.get("perturbation_seed"), bool) or not isinstance(artifact.get("perturbation_seed"), int):
+                raise RemoteArtifactIntegrityError(
+                    f"Stage C worker artifact invalid perturbation_seed: {artifact.get('perturbation_seed')!r}"
+                )
+
+            task_contract = StageCConditionContract(
+                condition_id=str(task["condition_id"]).strip(),
+                perturbation_id=str(task["perturbation_id"]).strip(),
+                perturbation_version=str(task["perturbation_version"]).strip(),
+                perturbation_seed=int(task["perturbation_seed"]),
+                source_dataset_sha256=str(task["source_dataset_sha256"]).lower(),
+                perturbed_content_sha256=str(task["perturbed_content_sha256"]).lower(),
+                transformation_scope=str(task["transformation_scope"]).strip(),
+                transformation_config_digest=str(task["transformation_config_digest"]).lower(),
+            )
+            art_contract = StageCConditionContract(
+                condition_id=str(artifact["condition_id"]).strip(),
+                perturbation_id=str(artifact["perturbation_id"]).strip(),
+                perturbation_version=str(artifact["perturbation_version"]).strip(),
+                perturbation_seed=int(artifact["perturbation_seed"]),
+                source_dataset_sha256=str(artifact["source_dataset_sha256"]).lower(),
+                perturbed_content_sha256=str(artifact["perturbed_content_sha256"]).lower(),
+                transformation_scope=str(artifact["transformation_scope"]).strip(),
+                transformation_config_digest=str(artifact["transformation_config_digest"]).lower(),
+            )
+            c_errs = task_contract.validate()
+            if c_errs:
+                raise RemoteArtifactIntegrityError(f"Invalid Stage C task contract: {'; '.join(c_errs)}")
+            a_errs = art_contract.validate()
+            if a_errs:
+                raise RemoteArtifactIntegrityError(f"Invalid Stage C worker artifact contract: {'; '.join(a_errs)}")
+            if art_contract.source_dataset_sha256 != staged_source_sha or task_contract.source_dataset_sha256 != staged_source_sha:
+                raise RemoteLeakageViolationError(
+                    f"Stage C source_dataset_sha256 mismatch against staged Stage A source {staged_source_sha}."
+                )
+            if art_contract != task_contract:
+                mismatches = [
+                    f for f in REQUIRED_STAGE_C_PROVENANCE_FIELDS
+                    if getattr(art_contract, f) != getattr(task_contract, f)
+                ]
+                raise RemoteArtifactIntegrityError(
+                    f"Stage C artifact provenance mismatch against frozen task manifest on fields: {mismatches}"
+                )
+
+            verifier = self._stage_c_verifiers.get((task_contract.condition_id, task_contract.perturbation_version))
+            if verifier is None:
+                verifier = self._stage_c_verifiers.get(task_contract.condition_id)
+            if verifier is None or not callable(verifier):
+                raise RemoteArtifactIntegrityError(
+                    f"Stage C condition {task_contract.condition_id!r} (version {task_contract.perturbation_version!r}) "
+                    "is not registered with an independent deterministic Referee verifier."
+                )
+            verified = verifier(
+                ds_data=ds_data,
+                condition_id=task_contract.condition_id,
+                perturbation_id=task_contract.perturbation_id,
+                perturbation_version=task_contract.perturbation_version,
+                perturbation_seed=task_contract.perturbation_seed,
+                transformation_config_digest=task_contract.transformation_config_digest,
+            )
+            if not isinstance(verified, Mapping):
+                raise RemoteArtifactIntegrityError("Stage C verifier returned invalid non-mapping payload.")
+            for fld in (
+                "condition_id",
+                "perturbation_id",
+                "perturbation_version",
+                "transformation_scope",
+                "transformation_config_digest",
+                "perturbed_content_sha256",
+            ):
+                got_v = str(verified.get(fld) or "")
+                if fld.endswith("_sha256") or fld.endswith("_digest"):
+                    got_v = got_v.lower()
+                exp_v = getattr(task_contract, fld)
+                if got_v != exp_v:
+                    raise RemoteArtifactIntegrityError(
+                        f"Independent Stage C verifier mismatch for {fld}: expected={exp_v!r}, recomputed={got_v!r}"
+                    )
+            if str(verified.get("perturbed_content_sha256") or "").lower() == staged_source_sha:
+                raise RemoteArtifactIntegrityError(
+                    "Independent Stage C verifier produced unchanged source dataset hash; refusing unperturbed dataset."
+                )
+            if "y_test" in verified and verified["y_test"] is not None:
+                score_y_test = verified["y_test"]
+            if "y_train" in verified and verified["y_train"] is not None:
+                score_y_train = verified["y_train"]
+            stage_c_prov_record = {
+                "condition_id": task_contract.condition_id,
+                "perturbation_id": task_contract.perturbation_id,
+                "perturbation_version": task_contract.perturbation_version,
+                "perturbation_seed": task_contract.perturbation_seed,
+                "source_dataset_sha256": task_contract.source_dataset_sha256,
+                "perturbed_content_sha256": task_contract.perturbed_content_sha256,
+                "transformation_scope": task_contract.transformation_scope,
+                "transformation_config_digest": task_contract.transformation_config_digest,
+                "independently_verified": True,
+            }
+
+        elif task_stage == "stage_d_independent_replay":
+            task_case = str(task.get("replay_case_id") or "").strip()
+            art_case = str(artifact.get("replay_case_id") or "").strip()
+            if not task_case or not art_case:
+                raise RemoteArtifactIntegrityError(
+                    "Stage D replay requires replay_case_id on both task manifest and worker artifact."
+                )
+            if task_case != art_case:
+                raise RemoteArtifactIntegrityError(
+                    f"Stage D replay_case_id mismatch: expected={task_case!r}, got={art_case!r}"
+                )
+            src_task_sha = str(task.get("source_dataset_sha256") or staged_source_sha).lower()
+            src_art_sha = str(artifact.get("source_dataset_sha256") or ds_art_sha).lower()
+            if src_task_sha != staged_source_sha or src_art_sha != staged_source_sha:
+                raise RemoteLeakageViolationError(
+                    f"Stage D source_dataset_sha256 mismatch against staged Stage A source {staged_source_sha}."
+                )
+            clean_ok = artifact.get("replay_clean_worker_verified") is True
+            d_contract = StageDReplayContract(
+                replay_case_id=art_case,
+                source_dataset_sha256=src_art_sha,
+                seed=int(artifact["seed"]),
+                clean_worker_verified=clean_ok,
+            )
+            d_errs = d_contract.validate()
+            if d_errs:
+                raise RemoteArtifactIntegrityError(f"Invalid Stage D replay contract: {'; '.join(d_errs)}")
+            stage_d_prov_record = {
+                "replay_case_id": d_contract.replay_case_id,
+                "source_dataset_sha256": d_contract.source_dataset_sha256,
+                "seed": d_contract.seed,
+                "clean_worker_verified": d_contract.clean_worker_verified,
+            }
+
         try:
             scored = referee_score_prediction_artifact(
                 artifact,
-                y_test=ds_data["y_test"],
-                y_train=ds_data["y_train"],
+                y_test=score_y_test,
+                y_train=score_y_train,
                 repo_root=self.repo_root,
                 evidence_root=self.evidence_root,
                 referee_id=self.referee_id,
@@ -1315,6 +1477,10 @@ class RemoteRefereeClient:
         raw_ev["dataset_content_sha256"] = ds_data["content_sha256"]
         raw_ev["task_type"] = auth_task_type
         raw_ev["primary_metric"] = auth_primary_metric
+        if stage_c_prov_record is not None:
+            raw_ev["stage_c_provenance"] = stage_c_prov_record
+        if stage_d_prov_record is not None:
+            raw_ev["stage_d_provenance"] = stage_d_prov_record
         if task.get("referee_claim_id"):
             raw_ev["referee_claim_id"] = str(task["referee_claim_id"])
         clean_ev = scrub_secrets(raw_ev)

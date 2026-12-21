@@ -99,54 +99,230 @@ def _validate_inputs(
     return y_tr, y_va
 
 
+import re as _re
+
+_STRICT_INT_LIKE_STR_RE = _re.compile(r"^-?(?:0|[1-9]\d*)(?:\.0*)?$")
+
+
+def _is_bool_label(val: Any) -> bool:
+    return isinstance(val, (bool, np.bool_))
+
+
+def _is_int_label(val: Any) -> bool:
+    return not _is_bool_label(val) and isinstance(val, (int, np.integer))
+
+
+def _is_float_label(val: Any) -> bool:
+    return isinstance(val, (float, np.floating))
+
+
+def _is_str_label(val: Any) -> bool:
+    return isinstance(val, (str, np.str_))
+
+
+def _typed_label_key(val: Any, *, numeric_schema: bool = False) -> tuple[str, Any]:
+    if _is_bool_label(val):
+        return ("bool", bool(val))
+    if _is_int_label(val):
+        return ("num", float(int(val))) if numeric_schema else ("int", int(val))
+    if _is_float_label(val):
+        fv = float(val)
+        if not np.isfinite(fv):
+            return ("nonfinite", str(val))
+        norm = 0.0 if fv == 0.0 else fv
+        if numeric_schema:
+            return ("num", norm)
+        return ("int", int(norm)) if norm.is_integer() else ("float", norm)
+    if _is_str_label(val):
+        return ("str", str(val))
+    return ("obj", repr(val))
+
+
+def _strict_numeric_token(val: Any) -> Optional[str]:
+    """Canonical integer token ONLY for unambiguous numeric values/strings (rejects '001', bools, '1.5')."""
+    if _is_bool_label(val):
+        return None
+    if _is_int_label(val):
+        return str(int(val))
+    if _is_float_label(val):
+        fv = float(val)
+        if np.isfinite(fv) and fv.is_integer():
+            return "0" if fv == 0.0 else str(int(fv))
+        return None
+    if _is_str_label(val):
+        s = str(val).strip()
+        if not _STRICT_INT_LIKE_STR_RE.match(s):
+            return None
+        try:
+            fv = float(s)
+        except ValueError:
+            return None
+        if np.isfinite(fv) and fv.is_integer():
+            return "0" if fv == 0.0 else str(int(fv))
+    return None
+
+
+def _build_unique_numeric_token_map(labels: list[Any], *, context: str = "classes") -> dict[str, Any]:
+    """Build bijective numeric-equivalence token map; raise ValueError on canonical-token collision."""
+    seen_exact: dict[tuple[str, Any], Any] = {}
+    for c in labels:
+        ek = _typed_label_key(c, numeric_schema=False)
+        if ek not in seen_exact:
+            seen_exact[ek] = c
+    tok_map: dict[str, Any] = {}
+    tok_src: dict[str, tuple[str, Any]] = {}
+    for ek, c in seen_exact.items():
+        tok = _strict_numeric_token(c)
+        if tok is None:
+            return {}
+        if tok in tok_map and tok_src[tok] != ek:
+            raise ValueError(
+                f"Ambiguous canonical label collision in {context}: {tok_map[tok]!r} and {c!r} both map to {tok!r}."
+            )
+        tok_map[tok] = c
+        tok_src[tok] = ek
+    return tok_map
+
+
+def _is_zero_based_index_vocab(est_list: list[Any]) -> bool:
+    if not est_list:
+        return False
+    toks: list[int] = []
+    for e in est_list:
+        if _is_bool_label(e):
+            return False
+        if _is_int_label(e):
+            toks.append(int(e))
+        elif _is_float_label(e) and np.isfinite(float(e)) and float(e).is_integer():
+            toks.append(int(float(e)))
+        else:
+            return False
+    return sorted(toks) == list(range(len(est_list)))
+
+
+def verify_proba_prediction_consistency(
+    y_pred: Any,
+    y_proba: Any,
+    *,
+    classes: np.ndarray,
+) -> bool:
+    """Verify argmax(y_proba) class labels match restored y_pred using authoritative class order."""
+    pred_arr = np.asarray(y_pred)
+    prob_arr = np.asarray(y_proba, dtype=np.float64)
+    target_list = list(classes)
+    if (
+        pred_arr.ndim != 1
+        or prob_arr.ndim != 2
+        or prob_arr.shape[0] != len(pred_arr)
+        or prob_arr.shape[1] != len(target_list)
+        or not np.all(np.isfinite(prob_arr))
+    ):
+        return False
+    argmax_labels = [target_list[int(i)] for i in np.argmax(prob_arr, axis=1)]
+    return all(
+        _typed_label_key(p, numeric_schema=False) == _typed_label_key(a, numeric_schema=False)
+        for p, a in zip(pred_arr.tolist(), argmax_labels)
+    )
+
+
 def _restore_original_labels(
     preds: Any,
     *,
     classes: np.ndarray,
     estimator_classes: Any = None,
+    target_dtype_kind: Optional[str] = None,
+    strict: bool = False,
 ) -> np.ndarray:
-    """Map integer-encoded or stringified predictions back to original `y_train` class labels."""
+    """Map integer-encoded or stringified predictions back to original `y_train` class labels.
+
+    Preserves distinct string labels ('001', '1', '1.0', '1.') verbatim and fails closed
+    (raises ValueError) on canonical-token collisions or missing encoder metadata when strict=True.
+    """
     arr = np.asarray(preds)
     if arr.ndim != 1 or len(arr) == 0:
         return arr
     target_list = list(classes)
-    target_str_map = {str(c).strip(): c for c in target_list}
-    # If every value already matches an original class directly, return unchanged dtype/values
-    if all(v in target_list for v in arr.tolist()):
-        return arr
-    # Exact string/numeric token match (e.g. '0'/'1' vs 0/1, '1.' vs '1')
-    def _tok(x: Any) -> str:
-        s = str(x).strip()
-        try:
-            fv = float(s)
-            if np.isfinite(fv) and fv.is_integer():
-                return str(int(fv))
-        except ValueError:
-            pass
-        return s
-    tok_map = {_tok(c): c for c in target_list}
-    if all(_tok(v) in tok_map for v in arr.tolist()):
-        return np.asarray([tok_map[_tok(v)] for v in arr.tolist()])
-    # Explicit estimator_classes index mapping (e.g. TPOT2/LabelEncoder returning 0..K-1)
+    inferred_kind = target_dtype_kind or np.asarray(classes).dtype.kind
+    numeric_schema = inferred_kind in ("i", "u", "f") or (
+        inferred_kind == "O"
+        and len(target_list) > 0
+        and all((_is_int_label(c) or _is_float_label(c)) for c in target_list)
+    )
+
+    # 1. Exact typed match (preserves '001' vs '1' vs '1.0' vs '1.' verbatim; merges int/float only under numeric_schema).
+    target_exact_map: dict[tuple[str, Any], Any] = {}
+    for c in target_list:
+        ek = _typed_label_key(c, numeric_schema=numeric_schema)
+        if ek in target_exact_map:
+            raise ValueError(f"Duplicate authoritative target class key {ek!r} for {target_exact_map[ek]!r} and {c!r}.")
+        target_exact_map[ek] = c
+
+    arr_vals = arr.tolist()
+    if all(_typed_label_key(v, numeric_schema=numeric_schema) in target_exact_map for v in arr_vals):
+        # Preserve original array untouched if already matching authoritative types/values.
+        if all(
+            _typed_label_key(v, numeric_schema=False) in {_typed_label_key(c, numeric_schema=False) for c in target_list}
+            for v in arr_vals
+        ):
+            return arr
+        return np.asarray([target_exact_map[_typed_label_key(v, numeric_schema=numeric_schema)] for v in arr_vals])
+
+    # 2. Explicit estimator_classes mapping (supports reversed/permuted orders and LabelEncoder 0..K-1).
     if estimator_classes is not None and len(estimator_classes) == len(target_list):
         est_list = list(estimator_classes)
-        est_str_map = {str(c).strip(): i for i, c in enumerate(est_list)}
-        if all(str(v).strip() in est_str_map for v in arr.tolist()):
+        est_exact_map: dict[tuple[str, Any], int] = {}
+        for i, ec in enumerate(est_list):
+            ek = _typed_label_key(ec, numeric_schema=numeric_schema)
+            if ek in est_exact_map:
+                raise ValueError(f"Duplicate estimator class key {ek!r} in estimator_classes.")
+            est_exact_map[ek] = i
+
+        # 2a. Estimator classes match target classes directly (possibly reordered/reversed).
+        if set(est_exact_map.keys()) == set(target_exact_map.keys()):
+            if all(_typed_label_key(v, numeric_schema=numeric_schema) in est_exact_map for v in arr_vals):
+                return np.asarray([target_exact_map[_typed_label_key(v, numeric_schema=numeric_schema)] for v in arr_vals])
+
+        # 2b. Estimator classes are 0..K-1 indices (e.g. TPOT2/LabelEncoder).
+        if _is_zero_based_index_vocab(est_list):
             sorted_targets = sorted(target_list, key=lambda x: str(x))
-            if set(str(e).strip() for e in est_list) == {str(i) for i in range(len(target_list))}:
-                return np.asarray([sorted_targets[int(float(v))] for v in arr.tolist()])
-    # Numeric 0..K-1 fallback when targets are non-numeric strings (e.g. ['bad','good'] vs [0,1])
+            idx_map = {int(float(ec)): i for i, ec in enumerate(est_list)}
+            mapped_indices: list[int] = []
+            all_valid_idx = True
+            for v in arr_vals:
+                tok = _strict_numeric_token(v)
+                if tok is None or int(tok) not in idx_map:
+                    all_valid_idx = False
+                    break
+                mapped_indices.append(int(tok))
+            if all_valid_idx:
+                return np.asarray([sorted_targets[i] for i in mapped_indices])
+
+    # 3. Strict collision-free numeric-token equivalence (e.g. '0'/'1' vs 0/1, H2O '1.'/'2.'/'3.' vs '1'/'2'/'3').
+    tok_map = _build_unique_numeric_token_map(target_list, context="target classes")
+    if tok_map:
+        arr_toks = [_strict_numeric_token(v) for v in arr_vals]
+        if all(t is not None and t in tok_map for t in arr_toks):
+            return np.asarray([tok_map[t] for t in arr_toks])  # type: ignore[index]
+
+    # 4. Non-numeric 0..K-1 fallback when targets are purely non-numeric strings (e.g. ['bad','good'] vs [0,1]).
+    # Refused when strict=True without explicit estimator_classes metadata.
     if (
-        all(isinstance(v, (int, np.integer)) or (isinstance(v, float) and float(v).is_integer()) for v in arr.tolist())
-        and not all(str(c).strip().lstrip("-").isdigit() for c in target_list)
+        all(_is_int_label(v) or (_is_float_label(v) and np.isfinite(float(v)) and float(v).is_integer()) for v in arr_vals)
+        and all(_is_str_label(c) and not _re.fullmatch(r"\s*-?\d+(?:\.\d*)?\s*", str(c)) for c in target_list)
     ):
-        yi = [int(v) for v in arr.tolist()]
+        if strict and estimator_classes is None:
+            raise ValueError(
+                "Missing estimator_classes metadata required to restore integer-encoded predictions."
+            )
+        yi = [int(v) for v in arr_vals]
         if min(yi) >= 0 and max(yi) < len(target_list):
             sorted_targets = sorted(target_list, key=lambda x: str(x))
             return np.asarray([sorted_targets[i] for i in yi])
-    # Direct string map fallback
-    if all(str(v).strip() in target_str_map for v in arr.tolist()):
-        return np.asarray([target_str_map[str(v).strip()] for v in arr.tolist()])
+
+    if strict:
+        raise ValueError(
+            f"Cannot safely restore predictions onto authoritative classes {target_list!r} without ambiguity."
+        )
     return arr
 
 
@@ -156,27 +332,71 @@ def _align_and_validate_proba(
     n_samples: int,
     classes: np.ndarray,
     estimator_classes: Any = None,
+    y_pred: Any = None,
+    verify_pred_argmax: bool = False,
 ) -> Optional[np.ndarray]:
     if proba is None:
         return None
     p = np.asarray(proba, dtype=np.float64)
-    if p.ndim == 1 and len(classes) == 2:
+    target_list = list(classes)
+    if p.ndim == 1 and len(target_list) == 2:
         p = np.column_stack([1.0 - p, p])
-    if p.ndim != 2 or p.shape[0] != n_samples or p.shape[1] != len(classes):
+    if p.ndim != 2 or p.shape[0] != n_samples or p.shape[1] != len(target_list):
         return None
     if not np.all(np.isfinite(p)):
         return None
-    if estimator_classes is not None and len(estimator_classes) == len(classes):
+    if estimator_classes is not None:
         est_list = list(estimator_classes)
-        target_list = list(classes)
-        if est_list != target_list and set(est_list) == set(target_list):
-            idx = [est_list.index(c) for c in target_list]
+        if len(est_list) != len(target_list):
+            return None
+        inferred_kind = np.asarray(classes).dtype.kind
+        numeric_schema = inferred_kind in ("i", "u", "f") or (
+            inferred_kind == "O"
+            and len(target_list) > 0
+            and all((_is_int_label(c) or _is_float_label(c)) for c in target_list)
+        )
+        # Check exact typed-key uniqueness first.
+        est_pos_exact: dict[tuple[str, Any], int] = {}
+        for i, ec in enumerate(est_list):
+            ek = _typed_label_key(ec, numeric_schema=numeric_schema)
+            if ek in est_pos_exact:
+                raise ValueError(f"Duplicate estimator class key {ek!r} in estimator_classes.")
+            est_pos_exact[ek] = i
+        tgt_keys_exact = [_typed_label_key(c, numeric_schema=numeric_schema) for c in target_list]
+        if len(set(tgt_keys_exact)) != len(target_list):
+            raise ValueError("Duplicate class key in authoritative target classes.")
+
+        if set(est_pos_exact.keys()) == set(tgt_keys_exact):
+            idx = [est_pos_exact[tk] for tk in tgt_keys_exact]
             p = p[:, idx]
+        elif _is_zero_based_index_vocab(est_list) and all(
+            _is_str_label(c) and not _re.fullmatch(r"\s*-?\d+(?:\.\d*)?\s*", str(c)) for c in target_list
+        ):
+            sorted_targets = sorted(target_list, key=lambda x: str(x))
+            est_idx_by_int = {int(float(ec)): i for i, ec in enumerate(est_list)}
+            sorted_pos = { _typed_label_key(c, numeric_schema=False): i for i, c in enumerate(sorted_targets)}
+            idx = [est_idx_by_int[sorted_pos[_typed_label_key(c, numeric_schema=False)]] for c in target_list]
+            p = p[:, idx]
+        else:
+            # Collision-checked numeric-token alignment (e.g., H2O '1'/'2'/'3' vs '1.'/'2.'/'3.').
+            est_tok_map = _build_unique_numeric_token_map(est_list, context="estimator_classes")
+            tgt_tok_map = _build_unique_numeric_token_map(target_list, context="target classes")
+            if est_tok_map and tgt_tok_map and set(est_tok_map.keys()) == set(tgt_tok_map.keys()):
+                est_pos_tok = {_strict_numeric_token(ec): i for i, ec in enumerate(est_list)}
+                idx = [est_pos_tok[_strict_numeric_token(c)] for c in target_list]  # type: ignore[index]
+                p = p[:, idx]
+            else:
+                return None
+
     p = np.clip(p, 0.0, 1.0)
     row_sums = np.sum(p, axis=1, keepdims=True)
     if np.any(row_sums <= 0.0):
         return None
-    return p / row_sums
+    p = p / row_sums
+    if verify_pred_argmax and y_pred is not None:
+        if not verify_proba_prediction_consistency(y_pred, p, classes=classes):
+            raise ValueError("Aligned probability argmax does not match restored prediction labels.")
+    return p
 
 
 def _missing_pkg_result(entrant_id: str, pkg: str, exc: Exception) -> AutoMLFitResult:

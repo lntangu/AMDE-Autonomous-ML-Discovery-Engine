@@ -34,7 +34,13 @@ if str(REPO_ROOT / "src") not in sys.path:
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from amde.arena.gc2.adaptive import TIER_ORDER, AdaptiveBenchmarkController, ScheduledJob, _dataset_tier
+from amde.arena.gc2.adaptive import (
+    TIER_ORDER,
+    AdaptiveBenchmarkController,
+    ScheduledJob,
+    _dataset_tier,
+    derive_split_kind,
+)
 from amde.arena.gc2.budget import validate_campaign_budget_spec
 from amde.arena.gc2.cluster import (
     FederatedWorkerClient,
@@ -299,7 +305,7 @@ def _canonical_frozen_config_digest(
                 "tier": _dataset_tier(d),
                 "task_type": str(d.get("task_type", "")),
                 "primary_metric": str(d.get("primary_metric", "")),
-                "split_kind": str(d.get("split_kind", "iid")),
+                "split_kind": derive_split_kind(d),
                 "budget_s": int(d.get("budget_s") or get_tier_resource_policy(_dataset_tier(d))["time_budget_s"]),
             }
             for d in sorted(datasets, key=lambda item: (str(item["stage"]), TIER_ORDER.get(_dataset_tier(item), 1), str(item["dataset_id"])))

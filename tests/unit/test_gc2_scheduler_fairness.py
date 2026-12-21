@@ -187,7 +187,7 @@ class GC2NeutralSchedulerFairnessTests(unittest.TestCase):
         # Also test controller position balance across non-10 N/C combinations (N=3, C=7 and N=7, C=21)
         for n_ent, n_ds in ((3, 7), (7, 3)):
             ctrl = AdaptiveBenchmarkController(campaign_id=f"balance_{n_ent}_{n_ds}")
-            ds_list = [{"dataset_id": f"d{i}", "stage": "stage_a_screening", "tier": "small"} for i in range(n_ds)]
+            ds_list = [{"dataset_id": f"d{i}", "stage": "stage_a_screening", "category": "iid_classification", "tier": "small"} for i in range(n_ds)]
             ents = [{"entrant_id": f"ent_{j}", "container_image_spec": f"img_{j}"} for j in range(n_ent)]
             jobs = ctrl.plan_stage_schedule(stage=CampaignStage.SCREENING, datasets=ds_list, seeds=[101, 202], entrants=ents)
             inv = ctrl.verify_fairness_invariants(jobs, require_position_balance=True)
@@ -302,7 +302,7 @@ class GC2NeutralSchedulerFairnessTests(unittest.TestCase):
 
         # Duplicate order_index fails verify_fairness_invariants
         ctrl = AdaptiveBenchmarkController(campaign_id="dup_check")
-        ds = [{"dataset_id": "d0", "stage": "stage_a_screening", "tier": "small"}]
+        ds = [{"dataset_id": "d0", "stage": "stage_a_screening", "category": "iid_classification", "tier": "small"}]
         ents = [{"entrant_id": "e0", "container_image_spec": "i0"}, {"entrant_id": "e1", "container_image_spec": "i1"}]
         jobs = ctrl.plan_stage_schedule(stage=CampaignStage.SCREENING, datasets=ds, seeds=[101], entrants=ents)
         dup_jobs = [jobs[0], jobs[0]]

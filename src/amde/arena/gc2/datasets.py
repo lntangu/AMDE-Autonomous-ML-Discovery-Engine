@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit, ShuffleSplit, StratifiedGroupKFold, StratifiedShuffleSplit
 
+from amde.arena.gc2.adaptive import derive_split_kind
 from amde.arena.gc2.store import scrub_secrets
 
 HONEST_HOLDOUT_STATUS = "PUBLIC_OPENML_NOT_SECRET_EVALUATOR_GATED"
@@ -903,11 +904,7 @@ def load_staged_dataset_splits(
     feat_cols = [c for c in df.columns if c != target_col]
     X_df = df[feat_cols]
     y_arr = df[target_col].to_numpy()
-    split_kind = (
-        "temporal"
-        if "temporal" in category
-        else ("grouped" if "grouped" in category else ("shift" if "shift" in category else "iid"))
-    )
+    split_kind = derive_split_kind({"category": category})
 
     return {
         "dataset_id": str(dataset_id),
