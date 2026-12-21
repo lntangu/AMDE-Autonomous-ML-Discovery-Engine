@@ -30,9 +30,11 @@ def _sha(data: bytes) -> str:
 
 def _init_fixture_repo(tmp_path: Path, mod):
     """Build a minimal git repo with a release manifest, research manifest, and policy."""
-    (tmp_path / "rel.txt").write_bytes(b"release content\n")
-    (tmp_path / "res.txt").write_bytes(b"research content\n")
-    rel_line = f"{_sha(b'release content\n')}  rel.txt\n".encode("utf-8")
+    rel_bytes = b"release content\n"
+    res_bytes = b"research content\n"
+    (tmp_path / "rel.txt").write_bytes(rel_bytes)
+    (tmp_path / "res.txt").write_bytes(res_bytes)
+    rel_line = (f"{_sha(rel_bytes)}  rel.txt\n").encode("utf-8")
     (tmp_path / "SHA256SUMS.txt").write_bytes(rel_line)
     rel_sha = _sha(rel_line)
 
@@ -54,7 +56,7 @@ def _init_fixture_repo(tmp_path: Path, mod):
 
     res_lines = [
         f"{_sha(policy_bytes)}  manifests/research/RESEARCH_MANIFEST_POLICY.json",
-        f"{_sha(b'research content\n')}  res.txt",
+        f"{_sha(res_bytes)}  res.txt",
     ]
     (policy_dir / "SHA256SUMS_AIM_ULTRA.txt").write_bytes(("\n".join(sorted(res_lines, key=lambda s: s.split("  ", 1)[1])) + "\n").encode("utf-8"))
 
@@ -121,7 +123,8 @@ def test_fixture_duplicate_entry_and_overlap_fail(tmp_path: Path) -> None:
     rm = tmp_path / "manifests" / "research" / "SHA256SUMS_AIM_ULTRA.txt"
     orig = rm.read_text(encoding="utf-8")
     # Overlap with release entry rel.txt
-    rm.write_text(orig + f"{_sha(b'release content\n')}  rel.txt\n", encoding="utf-8")
+    rel_hash = _sha(b"release content\n")
+    rm.write_text(orig + f"{rel_hash}  rel.txt\n", encoding="utf-8")
     rep = mod.verify_research_manifest(root=tmp_path)
     assert rep["passed"] is False
     assert rep["overlap_count"] == 1
@@ -161,8 +164,9 @@ def test_fixture_symlink_rejected(tmp_path: Path) -> None:
     except (OSError, NotImplementedError):
         pytest.skip("BLOCKED_PLATFORM: OS symlink privilege unavailable")
     rm = tmp_path / "manifests" / "research" / "SHA256SUMS_AIM_ULTRA.txt"
+    res_hash = _sha(b"research content\n")
     rm.write_text(
-        rm.read_text(encoding="utf-8") + f"{_sha(b'research content\n')}  res_link.txt\n",
+        rm.read_text(encoding="utf-8") + f"{res_hash}  res_link.txt\n",
         encoding="utf-8",
     )
     rep = mod.verify_research_manifest(root=tmp_path)
