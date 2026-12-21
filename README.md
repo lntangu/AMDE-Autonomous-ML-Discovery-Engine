@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/branding/amde-symbol.svg" alt="AMDE Official Symbol" width="96" height="96" />
+</p>
+
 # AMDE — Autonomous Machine Learning Discovery Engine
 
 **Current release: AMDE V7.1 Stable (`7.1.1`)**

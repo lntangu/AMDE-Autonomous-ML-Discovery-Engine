@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" role="img" aria-labelledby="amde-symbol-title amde-symbol-desc">
+  <title id="amde-symbol-title">AMDE Symbol</title>
+  <desc id="amde-symbol-desc">Monochrome master symbol for AMDE (Autonomous Machine Learning Discovery Engine): two 180-degree rotationally symmetric architectural arms separated by a uniform 45-degree diagonal channel, enclosing a centered solid square core.</desc>
+  <style>
+    .amde-mark { fill: #000000; }
+    @media (prefers-color-scheme: dark) {
+      .amde-mark { fill: #FFFFFF; }
+    }
+  </style>
+  <g class="amde-mark" fill="#000000">
+    <path id="arm-upper-left" d="M 140,140 H 758.177 L 614.177,284 H 284 V 614.177 L 140,758.177 Z"/>
+    <path id="arm-lower-right" d="M 860,860 H 241.823 L 385.823,716 H 716 V 385.823 L 860,241.823 Z"/>
+    <rect id="invariant-core" x="412" y="412" width="176" height="176"/>
+  </g>
+</svg>
