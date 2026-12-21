@@ -6,10 +6,18 @@ Wire-compatible with AMDE v6 AlgIR for scalar-weight lerp and standard ops; vect
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
+import functools
+import importlib
+import importlib.util
+import json
 import math
-from typing import Any, Callable, Mapping, Sequence
+import os
+import sys
+import threading
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 import numpy as np
 
@@ -19,9 +27,11 @@ from .contracts import (
     CandidateDivergenceError,
     CanonicalRecord,
     InvalidCandidateError,
+    ResourceBudget,
     SCHEMA_VERSION,
     StaticCostLimitError,
     StaticCostReport,
+    require_int_not_bool,
     require_non_empty_str,
     sha256_canonical,
 )
@@ -630,9 +640,137 @@ def canonicalize_node(node: AlgIRNode, *, rules_out: list[str] | None = None) ->
     return op_node(op, *args)
 
 
-def canonicalize_program(program: AlgIRProgram, *, max_passes: int = 8) -> CanonicalizationResult:
-    """Iteratively normalize all three register expressions to a canonical fixed point."""
+@functools.lru_cache(maxsize=512)
+def _check_triad_native_compat(m_expr: AlgIRNode, v_expr: AlgIRNode, delta_expr: AlgIRNode) -> tuple[bool, str | None]:
+    def _walk(node: AlgIRNode) -> str | None:
+        if node.op in ("const", "var"):
+            return None
+        if node.op not in OPERATOR_REGISTRY:
+            return f"unsupported operator {node.op!r} for native v6 bridge"
+        if node.op == "lerp":
+            if len(node.args) != 3 or node.args[2].ir_type != IRType.SCALAR:
+                return "vector-weight lerp is an AIM ULTRA v2 extension unsupported by v6/rust_native/native_c"
+        for child in node.args:
+            err = _walk(child)
+            if err is not None:
+                return err
+        return None
+
+    for expr in (m_expr, v_expr, delta_expr):
+        err = _walk(expr)
+        if err is not None:
+            return False, err
+    return True, None
+
+
+def check_native_program_compatibility(program: AlgIRProgram) -> tuple[bool, str | None]:
+    """Check whether an AlgIR v2 program is compatible with v6/C99/Rust native backends.
+
+    AMDE v6, ISO C99 `_algir_core`, and Rust `amde_algir`/`amde_egraph` require scalar-weight
+    `lerp` (3rd arg `IRType.SCALAR`) and standard bounded AST limits. Vector-weight `lerp` is an
+    AIM ULTRA v2 extension that cleanly falls back to `CompiledNumpyAlgIR`.
+    """
+    if program.ir_version != IR_VERSION or program.operator_contract_version != OPERATOR_CONTRACT_VERSION:
+        return False, f"unsupported IR/contract version ({program.ir_version}, {program.operator_contract_version})"
+
+    ok, err = _check_triad_native_compat(program.m_expr, program.v_expr, program.delta_expr)
+    if not ok:
+        return False, err
+
+    cost = analyze_static_cost(program)
+    if not cost.within_limits:
+        return False, f"static limits exceeded: {'; '.join(cost.violations)}"
+    return True, None
+
+
+def egraph_canonicalize_program(
+    program: AlgIRProgram,
+    *,
+    max_iters: int = 4,
+    max_eclasses: int = 512,
+    prefer_native: bool = True,
+) -> CanonicalizationResult:
+    """Run bounded E-Graph equality saturation (Rust `amde_egraph` when available, else `amde.v6.egraph`).
+
+    Preserves exact AlgIR v2 schema, types, and semantic equivalence. Programs using v2-only
+    extensions (such as vector-weight `lerp`) skip v6/Rust E-Graph cleanly and use local
+    type-preserving algebraic canonicalization.
+    """
+    require_int_not_bool(max_iters, "max_iters", min_value=0, max_value=64)
+    require_int_not_bool(max_eclasses, "max_eclasses", min_value=1, max_value=4096)
     original_hash = program.structural_hash()
+    compat, _ = check_native_program_compatibility(program)
+    if not compat:
+        return canonicalize_program(program, use_egraph=False)
+
+    canon_prog: AlgIRProgram | None = None
+    rule_label: str | None = None
+
+    if prefer_native:
+        native_mod = _get_rust_native_module()
+        if native_mod is not None and hasattr(native_mod, "egraph_canonicalize_program_json"):
+            try:
+                prog_json = json.dumps(program.to_v6_dict(), separators=(",", ":"))
+                canon_str, _ = native_mod.egraph_canonicalize_program_json(
+                    prog_json, int(max_iters), int(max_eclasses)
+                )
+                canon_raw = json.loads(canon_str)
+                canon_prog = AlgIRProgram.from_dict(
+                    {
+                        "ir_version": program.ir_version,
+                        "operator_contract_version": program.operator_contract_version,
+                        "name": program.name,
+                        "m_expr": canon_raw["m_expr"],
+                        "v_expr": canon_raw["v_expr"],
+                        "delta_expr": canon_raw["delta_expr"],
+                        "metadata": dict(program.metadata),
+                    }
+                )
+                rule_label = "egraph_rust"
+            except Exception:
+                canon_prog = None
+                rule_label = None
+
+    if canon_prog is None:
+        from amde.v6.egraph import canonicalize_program as v6_egraph_canonicalize
+        from amde.v6.ir import AlgIRProgram as V6AlgIRProgram
+
+        v6_prog = V6AlgIRProgram.from_dict(program.to_v6_dict())
+        canon_v6, _ = v6_egraph_canonicalize(v6_prog, max_iters=max_iters, max_eclasses=max_eclasses)
+        canon_dict = canon_v6.to_dict()
+        canon_prog = AlgIRProgram.from_dict(
+            {
+                "ir_version": program.ir_version,
+                "operator_contract_version": program.operator_contract_version,
+                "name": program.name,
+                "m_expr": canon_dict["m_expr"],
+                "v_expr": canon_dict["v_expr"],
+                "delta_expr": canon_dict["delta_expr"],
+                "metadata": dict(program.metadata),
+            }
+        )
+        rule_label = "egraph_python"
+
+    validate_program(canon_prog)
+    if (
+        canon_prog.m_expr.ir_type != program.m_expr.ir_type
+        or canon_prog.v_expr.ir_type != program.v_expr.ir_type
+        or canon_prog.delta_expr.ir_type != program.delta_expr.ir_type
+    ):
+        canon_prog = program
+        rule_label = None
+
+    canon_hash = canon_prog.structural_hash()
+    rules = (rule_label,) if (rule_label is not None and canon_hash != original_hash) else ()
+    return CanonicalizationResult(
+        canonical_program=canon_prog,
+        rules_applied=rules,
+        original_hash=original_hash,
+        canonical_hash=canon_hash,
+    )
+
+
+def _canonicalize_fixed_point(program: AlgIRProgram, *, max_passes: int) -> tuple[AlgIRProgram, list[str]]:
     rules: list[str] = []
     cur = program
     for _ in range(max_passes):
@@ -649,6 +787,42 @@ def canonicalize_program(program: AlgIRProgram, *, max_passes: int = 8) -> Canon
             cur = nxt
             break
         cur = nxt
+    return cur, rules
+
+
+def canonicalize_program(
+    program: AlgIRProgram,
+    *,
+    max_passes: int = 8,
+    use_egraph: bool = True,
+    egraph_max_iters: int = 4,
+    egraph_max_eclasses: int = 512,
+    prefer_native_egraph: bool = True,
+) -> CanonicalizationResult:
+    """Iteratively normalize all three register expressions to a canonical fixed point.
+
+    Optionally applies bounded E-Graph equality saturation (Rust `amde_egraph` / Python
+    `amde.v6.egraph`) for compatible programs while preserving exact AST schema and idempotence.
+    """
+    original_hash = program.structural_hash()
+    cur, rules = _canonicalize_fixed_point(program, max_passes=max_passes)
+
+    if use_egraph:
+        compat, _ = check_native_program_compatibility(cur)
+        if compat:
+            eg_res = egraph_canonicalize_program(
+                cur,
+                max_iters=egraph_max_iters,
+                max_eclasses=egraph_max_eclasses,
+                prefer_native=prefer_native_egraph,
+            )
+            if eg_res.canonical_hash != cur.structural_hash():
+                post_eg, post_rules = _canonicalize_fixed_point(eg_res.canonical_program, max_passes=max_passes)
+                if post_eg.structural_hash() != cur.structural_hash() and post_eg.total_nodes() <= cur.total_nodes():
+                    cur = post_eg
+                    rules.extend(eg_res.rules_applied)
+                    rules.extend(post_rules)
+
     return CanonicalizationResult(
         canonical_program=cur,
         rules_applied=tuple(rules),
@@ -955,13 +1129,107 @@ class CompiledNumpyAlgIR:
         )
 
 
-def _probe_rust_native_available() -> bool:
-    try:
-        import importlib.util
+_NATIVE_THREAD_LOCK = threading.local()
+_CONFORMANCE_TOL = 1e-12
 
-        return importlib.util.find_spec("amde_native") is not None
+
+def resolve_rayon_worker_cap(
+    requested_workers: int | None = None,
+    *,
+    resource_controller: Any = None,
+    budget: ResourceBudget | None = None,
+) -> int:
+    """Compute bounded Rayon worker count capped by ResourceControllerV2 / ResourceBudget / os.cpu_count()."""
+    cpu_cap = max(1, int(os.cpu_count() or 1))
+    ctrl_cap = ResourceBudget().max_logical_threads
+    if resource_controller is not None:
+        prof = getattr(resource_controller, "profile", None)
+        bgt = getattr(resource_controller, "budget", None)
+        caps = [cpu_cap]
+        if prof is not None and hasattr(prof, "max_logical_threads"):
+            caps.append(int(prof.max_logical_threads))
+        if bgt is not None and hasattr(bgt, "max_logical_threads"):
+            caps.append(int(bgt.max_logical_threads))
+        ctrl_cap = min(caps)
+    elif budget is not None:
+        ctrl_cap = int(budget.max_logical_threads)
+
+    hard_cap = max(1, min(cpu_cap, ctrl_cap))
+    env_raw = os.environ.get("RAYON_NUM_THREADS", "").strip()
+    if env_raw:
+        try:
+            env_val = int(env_raw)
+            if env_val >= 1:
+                hard_cap = min(hard_cap, env_val)
+        except ValueError:
+            pass
+    if requested_workers is None:
+        return hard_cap
+    req = require_int_not_bool(requested_workers, "workers", min_value=1)
+    return min(req, hard_cap)
+
+
+@contextmanager
+def bounded_rayon_env(
+    workers: int | None = None,
+    *,
+    resource_controller: Any = None,
+    budget: ResourceBudget | None = None,
+) -> Iterator[int]:
+    """Clamp both `RAYON_NUM_THREADS` and explicit `workers` inside a bounded context."""
+    eff = resolve_rayon_worker_cap(
+        workers,
+        resource_controller=resource_controller,
+        budget=budget,
+    )
+    prev = os.environ.get("RAYON_NUM_THREADS")
+    os.environ["RAYON_NUM_THREADS"] = str(eff)
+    try:
+        yield eff
+    finally:
+        if prev is None:
+            os.environ.pop("RAYON_NUM_THREADS", None)
+        else:
+            os.environ["RAYON_NUM_THREADS"] = prev
+
+
+def get_or_create_rayon_pool(
+    workers: int | None = None,
+    *,
+    resource_controller: Any = None,
+    budget: ResourceBudget | None = None,
+) -> int:
+    """Enforce bounded `RAYON_NUM_THREADS` and return the capped Rayon worker count."""
+    eff = resolve_rayon_worker_cap(
+        workers,
+        resource_controller=resource_controller,
+        budget=budget,
+    )
+    os.environ["RAYON_NUM_THREADS"] = str(eff)
+    return eff
+
+
+def _get_rust_native_module() -> Any | None:
+    """Locate and import `_amde_v7_native` safely (never legacy `amde_native`)."""
+    try:
+        spec = importlib.util.find_spec("_amde_v7_native")
+        mod_name = "_amde_v7_native"
+        if spec is None:
+            spec = importlib.util.find_spec("amde.v7._amde_v7_native")
+            mod_name = "amde.v7._amde_v7_native"
+        if spec is None:
+            return None
+        if mod_name in sys.modules:
+            return sys.modules[mod_name]
+        if "_amde_v7_native" in sys.modules and sys.modules["_amde_v7_native"] is None:
+            return None
+        return importlib.import_module(mod_name)
     except Exception:
-        return False
+        return None
+
+
+def _probe_rust_native_available() -> bool:
+    return _get_rust_native_module() is not None
 
 
 def _probe_v6_native_c_available() -> bool:
@@ -974,11 +1242,420 @@ def _probe_v6_native_c_available() -> bool:
         return False
 
 
+@functools.lru_cache(maxsize=512)
+def _compile_v6_bytecode_triad(
+    m_expr: AlgIRNode,
+    v_expr: AlgIRNode,
+    delta_expr: AlgIRNode,
+) -> tuple[Any, tuple[Any, ...]]:
+    from amde.v6.backends import compile_program as v6_compile_program
+    from amde.v6.ir import AlgIRProgram as V6AlgIRProgram
+
+    v6_prog = V6AlgIRProgram.from_dict(
+        {
+            "name": "compiled",
+            "m_expr": m_expr.to_dict(),
+            "v_expr": v_expr.to_dict(),
+            "delta_expr": delta_expr.to_dict(),
+        }
+    )
+    comp = v6_compile_program(v6_prog)
+    tup = (
+        comp.code_bytes,
+        comp.n_m,
+        comp.n_v,
+        comp.n_d,
+        comp.m_reg,
+        comp.v_reg,
+        comp.d_reg,
+        comp.m_is_vec,
+        comp.v_is_vec,
+        comp.d_is_vec,
+        comp.n_regs,
+    )
+    return comp, tup
+
+
+def _compile_v6_bytecode(program: AlgIRProgram) -> tuple[Any, tuple[Any, ...]]:
+    return _compile_v6_bytecode_triad(program.m_expr, program.v_expr, program.delta_expr)
+
+
+def _get_thread_native_executor(
+    native_mod: Any,
+    triad_key: tuple[AlgIRNode, AlgIRNode, AlgIRNode],
+    compiled_tup: tuple[Any, ...],
+    dim: int,
+) -> tuple[Any, Any]:
+    from amde.v7.native import ZeroCopyStepBuffers
+
+    cache: dict[tuple[int, tuple[AlgIRNode, AlgIRNode, AlgIRNode], int], tuple[Any, Any]] | None = getattr(
+        _NATIVE_THREAD_LOCK, "exec_cache", None
+    )
+    if cache is None:
+        cache = {}
+        _NATIVE_THREAD_LOCK.exec_cache = cache
+    key = (id(native_mod), triad_key, dim)
+    entry = cache.get(key)
+    if entry is None:
+        if len(cache) >= 32:
+            cache.clear()
+        native_prog = native_mod.NativeAlgirProgram(*compiled_tup, max(1, int(dim)))
+        bufs = ZeroCopyStepBuffers(dim)
+        entry = (native_prog, bufs)
+        cache[key] = entry
+    return entry
+
+
+def _step_rust_native(
+    program: AlgIRProgram,
+    state: OptimizerState,
+    grad: np.ndarray,
+    lr: float,
+    *,
+    use_simd: bool = True,
+    on_fallback: Callable[[str], None] | None = None,
+) -> OptimizerState:
+    compat, compat_reason = _check_triad_native_compat(program.m_expr, program.v_expr, program.delta_expr)
+    if not compat:
+        if on_fallback is not None:
+            on_fallback(compat_reason or "program incompatible with rust_native")
+        return CompiledNumpyAlgIR(program).step(state, grad, lr)
+
+    native_mod = _get_rust_native_module()
+    if native_mod is None:
+        if on_fallback is not None:
+            on_fallback("_amde_v7_native unavailable")
+        return CompiledNumpyAlgIR(program).step(state, grad, lr)
+
+    g_arr = np.asarray(grad, dtype=np.float64)
+    if g_arr.shape != state.x.shape:
+        raise InvalidCandidateError(f"grad shape {g_arr.shape} != state.x shape {state.x.shape}")
+    if not np.all(np.isfinite(g_arr)):
+        raise CandidateDivergenceError("Input gradient contains non-finite values")
+    lr_f = float(lr)
+    if not math.isfinite(lr_f) or lr_f < 0.0:
+        raise InvalidCandidateError(f"lr must be finite and >= 0, got {lr!r}")
+    dim = int(state.x.size)
+
+    g_arr = np.ascontiguousarray(g_arr, dtype=np.float64)
+    x_arr = np.ascontiguousarray(state.x, dtype=np.float64)
+    m_arr = np.ascontiguousarray(state.m, dtype=np.float64)
+    v_arr = np.ascontiguousarray(state.v, dtype=np.float64)
+    pg_arr = np.ascontiguousarray(state.prev_g, dtype=np.float64)
+    px_arr = np.ascontiguousarray(state.prev_x, dtype=np.float64)
+
+    _, compiled_tup = _compile_v6_bytecode_triad(program.m_expr, program.v_expr, program.delta_expr)
+    t_val = float(state.t + 1)
+
+    try:
+        if hasattr(native_mod, "NativeAlgirProgram"):
+            native_prog, bufs = _get_thread_native_executor(
+                native_mod,
+                (program.m_expr, program.v_expr, program.delta_expr),
+                compiled_tup,
+                dim,
+            )
+            np.copyto(bufs.g, g_arr)
+            np.copyto(bufs.x, x_arr)
+            np.copyto(bufs.m, m_arr)
+            np.copyto(bufs.v, v_arr)
+            np.copyto(bufs.pg, pg_arr)
+            np.copyto(bufs.px, px_arr)
+            native_prog.step_bytearray_into(
+                bufs.g_ba,
+                bufs.x_ba,
+                bufs.m_ba,
+                bufs.v_ba,
+                bufs.pg_ba,
+                bufs.px_ba,
+                bufs.ox_ba,
+                bufs.om_ba,
+                bufs.ov_ba,
+                bufs.od_ba,
+                t_val,
+                lr_f,
+                bool(use_simd),
+                None,
+            )
+            new_x = bufs.ox.copy()
+            new_m = bufs.om.copy()
+            new_v = bufs.ov.copy()
+        elif hasattr(native_mod, "algir_step_raw"):
+            oxb, omb, ovb, odb = native_mod.algir_step_raw(
+                *compiled_tup,
+                g_arr.tobytes(),
+                x_arr.tobytes(),
+                m_arr.tobytes(),
+                v_arr.tobytes(),
+                pg_arr.tobytes(),
+                px_arr.tobytes(),
+                t_val,
+                lr_f,
+                bool(use_simd),
+            )
+            new_x = _check_finite_bounded(np.frombuffer(oxb, dtype=np.float64).copy(), "new_x")
+            new_m = _check_finite_bounded(np.frombuffer(omb, dtype=np.float64).copy(), "new_m")
+            new_v = _check_finite_bounded(np.frombuffer(ovb, dtype=np.float64).copy(), "new_v")
+            _check_finite_bounded(np.frombuffer(odb, dtype=np.float64), "delta")
+        else:
+            return CompiledNumpyAlgIR(program).step(state, grad, lr)
+    except ValueError as exc:
+        msg = str(exc)
+        low = msg.lower()
+        if "divergence" in low or "non-finite" in low or "overflow" in low:
+            # Rust amde_algir enforces MAX_ABS_VALUE=1e12 on every intermediate instruction,
+            # whereas AlgIR v2 checks MAX_ABS_VALUE only on final register outputs.
+            # If CompiledNumpyAlgIR succeeds, only Rust's stricter intermediate clamp tripped;
+            # if CompiledNumpyAlgIR also raises CandidateDivergenceError, it re-raises cleanly.
+            fallback_out = CompiledNumpyAlgIR(program).step(state, grad, lr)
+            if on_fallback is not None:
+                on_fallback("rust_native intermediate MAX_ABS_VALUE restriction")
+            return fallback_out
+        raise InvalidCandidateError(msg) from exc
+
+    return OptimizerState(
+        x=new_x,
+        m=new_m,
+        v=new_v,
+        prev_g=g_arr.copy(),
+        prev_x=x_arr.copy(),
+        t=state.t + 1,
+    )
+
+
+def _step_native_c(
+    program: AlgIRProgram,
+    state: OptimizerState,
+    grad: np.ndarray,
+    lr: float,
+    *,
+    on_fallback: Callable[[str], None] | None = None,
+) -> OptimizerState:
+    compat, compat_reason = check_native_program_compatibility(program)
+    if not compat:
+        if on_fallback is not None:
+            on_fallback(compat_reason or "program incompatible with native_c")
+        return CompiledNumpyAlgIR(program).step(state, grad, lr)
+
+    from amde.v6.backends import step_native_c
+    from amde.v6.ir import CandidateDivergenceError as V6CandidateDivergenceError, OptimizerState as V6OptimizerState
+
+    _, _, lr_f = _prepare_env(state, grad, lr)
+    g_arr = np.ascontiguousarray(grad, dtype=np.float64)
+    x_arr = np.ascontiguousarray(state.x, dtype=np.float64)
+    comp, _ = _compile_v6_bytecode(program)
+    v6_state = V6OptimizerState(
+        m=np.ascontiguousarray(state.m, dtype=np.float64),
+        v=np.ascontiguousarray(state.v, dtype=np.float64),
+        prev_g=np.ascontiguousarray(state.prev_g, dtype=np.float64),
+        prev_x=np.ascontiguousarray(state.prev_x, dtype=np.float64),
+        t=int(state.t + 1),
+    )
+    try:
+        nx, nst, nd = step_native_c(comp, v6_state, g_arr, x_arr, lr_f)
+    except V6CandidateDivergenceError:
+        fallback_out = CompiledNumpyAlgIR(program).step(state, grad, lr)
+        if on_fallback is not None:
+            on_fallback("native_c intermediate MAX_ABS_VALUE restriction")
+        return fallback_out
+
+    new_x = _check_finite_bounded(np.asarray(nx, dtype=np.float64), "new_x")
+    new_m = _check_finite_bounded(np.asarray(nst.m, dtype=np.float64), "new_m")
+    new_v = _check_finite_bounded(np.asarray(nst.v, dtype=np.float64), "new_v")
+    _check_finite_bounded(np.asarray(nd, dtype=np.float64), "delta")
+    return OptimizerState(
+        x=new_x,
+        m=new_m,
+        v=new_v,
+        prev_g=g_arr.copy(),
+        prev_x=x_arr.copy(),
+        t=state.t + 1,
+    )
+
+
+def _verify_native_conformance(
+    runner_fn: Callable[[AlgIRProgram, OptimizerState, np.ndarray, float], OptimizerState],
+    program: AlgIRProgram,
+    *,
+    tol: float = _CONFORMANCE_TOL,
+) -> tuple[bool, str | None]:
+    try:
+        x0 = np.array([0.5, -1.2, 0.3, -0.7, 1.4, -0.1, 0.8, -0.4], dtype=np.float64)
+        g0 = np.array([0.4, -0.8, 1.1, -0.2, 0.6, -0.9, 0.3, -0.5], dtype=np.float64)
+        g1 = np.array([-0.3, 0.7, -0.9, 0.5, -0.2, 0.8, -0.6, 0.4], dtype=np.float64)
+        st_ref = OptimizerState.zeros_like(x0)
+        st_nat = OptimizerState.zeros_like(x0)
+        worst = 0.0
+        for g in (g0, g1):
+            st_ref = step_program_reference(program, st_ref, g, 0.05)
+            st_nat = runner_fn(program, st_nat, g, 0.05)
+            if st_nat.t != st_ref.t:
+                return False, f"step counter mismatch: {st_nat.t} != {st_ref.t}"
+            for arr_a, arr_b in ((st_ref.x, st_nat.x), (st_ref.m, st_nat.m), (st_ref.v, st_nat.v)):
+                if not (np.all(np.isfinite(arr_a)) and np.all(np.isfinite(arr_b))):
+                    return False, "non-finite native conformance output"
+                diff = float(np.max(np.abs(arr_a - arr_b)))
+                if diff > worst:
+                    worst = diff
+        if not math.isfinite(worst) or worst > tol:
+            return False, f"native conformance mismatch: max_abs_err={worst:.3e} > {tol:.3e}"
+        return True, None
+    except Exception as exc:
+        return False, f"native conformance error ({type(exc).__name__}): {exc}"
+
+
+def canonicalize_batch_rayon(
+    programs: Sequence[AlgIRProgram],
+    *,
+    max_iters: int = 4,
+    max_eclasses: int = 512,
+    workers: int = 4,
+    resource_controller: Any = None,
+    budget: ResourceBudget | None = None,
+) -> list[CanonicalizationResult]:
+    """Bounded batch E-Graph canonicalization clamping `RAYON_NUM_THREADS` and `workers`."""
+    require_int_not_bool(max_iters, "max_iters", min_value=0, max_value=64)
+    require_int_not_bool(max_eclasses, "max_eclasses", min_value=1, max_value=4096)
+    if not programs:
+        return []
+    with bounded_rayon_env(workers, resource_controller=resource_controller, budget=budget) as eff_workers:
+        native_mod = _get_rust_native_module()
+        all_compat = all(check_native_program_compatibility(p)[0] for p in programs)
+        if native_mod is not None and all_compat and hasattr(native_mod, "egraph_canonicalize_batch_json"):
+            try:
+                _ = eff_workers
+                progs_json = json.dumps([p.to_v6_dict() for p in programs], separators=(",", ":"))
+                raw_pairs = native_mod.egraph_canonicalize_batch_json(
+                    progs_json, int(max_iters), int(max_eclasses)
+                )
+                out: list[CanonicalizationResult] = []
+                for orig_prog, (canon_str, _) in zip(programs, raw_pairs, strict=True):
+                    canon_raw = json.loads(canon_str)
+                    eg_prog = AlgIRProgram.from_dict(
+                        {
+                            "ir_version": orig_prog.ir_version,
+                            "operator_contract_version": orig_prog.operator_contract_version,
+                            "name": orig_prog.name,
+                            "m_expr": canon_raw["m_expr"],
+                            "v_expr": canon_raw["v_expr"],
+                            "delta_expr": canon_raw["delta_expr"],
+                            "metadata": dict(orig_prog.metadata),
+                        }
+                    )
+                    post_cur, post_rules = _canonicalize_fixed_point(eg_prog, max_passes=8)
+                    orig_fp, orig_rules = _canonicalize_fixed_point(orig_prog, max_passes=8)
+                    if post_cur.structural_hash() != orig_fp.structural_hash() and post_cur.total_nodes() <= orig_fp.total_nodes():
+                        rules = tuple(orig_rules) + ("egraph_rust",) + tuple(post_rules)
+                        final_prog = post_cur
+                    else:
+                        rules = tuple(orig_rules)
+                        final_prog = orig_fp
+                    out.append(
+                        CanonicalizationResult(
+                            canonical_program=final_prog,
+                            rules_applied=rules,
+                            original_hash=orig_prog.structural_hash(),
+                            canonical_hash=final_prog.structural_hash(),
+                        )
+                    )
+                return out
+            except Exception:
+                pass
+        return [
+            canonicalize_program(
+                p,
+                use_egraph=True,
+                egraph_max_iters=max_iters,
+                egraph_max_eclasses=max_eclasses,
+            )
+            for p in programs
+        ]
+
+
+def evaluate_batch_rayon(
+    programs: Sequence[AlgIRProgram],
+    tasks: Sequence[Any],
+    *,
+    lr_grid: Sequence[float] = (0.003, 0.01, 0.03, 0.1),
+    fixed_lr: float | None = None,
+    max_steps_override: int | None = None,
+    workers: int = 4,
+    use_simd: bool = True,
+    resource_controller: Any = None,
+    budget: ResourceBudget | None = None,
+) -> list[dict[str, Any]]:
+    """Bounded batch task evaluation clamping `RAYON_NUM_THREADS` and `workers`."""
+    if not programs:
+        return []
+    with bounded_rayon_env(workers, resource_controller=resource_controller, budget=budget) as eff_workers:
+        from amde.v6.ir import AlgIRProgram as V6AlgIRProgram
+        from amde.v7.native import native_eval_batch
+
+        v6_progs = []
+        for p in programs:
+            compat, reason = check_native_program_compatibility(p)
+            if not compat:
+                raise InvalidCandidateError(reason or "Program incompatible with v6/native batch eval")
+            v6_progs.append(V6AlgIRProgram.from_dict(p.to_v6_dict()))
+        return native_eval_batch(
+            v6_progs,
+            tasks,
+            lr_grid=lr_grid,
+            fixed_lr=fixed_lr,
+            max_steps_override=max_steps_override,
+            workers=eff_workers,
+            use_simd=use_simd,
+        )
+
+
+def screen_candidates_batch_rayon(
+    programs: Sequence[Any],
+    probe: Any,
+    seen_egraph_hashes: set[str],
+    seen_behavioral_hashes: set[str],
+    *,
+    check_scale_invariance: bool = True,
+    max_iters: int = 4,
+    max_eclasses: int = 512,
+    workers: int = 4,
+    resource_controller: Any = None,
+    budget: ResourceBudget | None = None,
+) -> dict[str, Any]:
+    """Bounded batch screening clamping `RAYON_NUM_THREADS` and `workers`."""
+    with bounded_rayon_env(workers, resource_controller=resource_controller, budget=budget) as eff_workers:
+        from amde.v6.ir import AlgIRProgram as V6AlgIRProgram
+        from amde.v7.native import native_screen_candidates_batch
+
+        v6_progs: list[Any] = []
+        for p in programs:
+            if isinstance(p, AlgIRProgram):
+                compat, reason = check_native_program_compatibility(p)
+                if not compat:
+                    raise InvalidCandidateError(reason or "Program incompatible with v6/native batch screening")
+                v6_progs.append(V6AlgIRProgram.from_dict(p.to_v6_dict()))
+            else:
+                v6_progs.append(p)
+        return native_screen_candidates_batch(
+            v6_progs,
+            probe,
+            seen_egraph_hashes,
+            seen_behavioral_hashes,
+            check_scale_invariance=check_scale_invariance,
+            max_iters=max_iters,
+            max_eclasses=max_eclasses,
+            workers=eff_workers,
+        )
+
+
 def negotiate_backend(
     requested: str = "compiled_numpy",
     *,
     require_conformance: bool = True,
     probe_optional_native: bool = False,
+    program: AlgIRProgram | None = None,
+    resource_controller: Any = None,
+    budget: ResourceBudget | None = None,
+    use_simd: bool = True,
 ) -> tuple[BackendRecord, Callable[[AlgIRProgram, OptimizerState, np.ndarray, float], OptimizerState]]:
     """Negotiate execution backend with explicit capability checks and honest fallback records."""
     req = requested.strip().lower()
@@ -1010,15 +1687,53 @@ def negotiate_backend(
         )
 
     if req == "rust_native":
-        if probe_optional_native and _probe_rust_native_available():
-            raise NotImplementedError("Rust native bridge requires conformance-verified amde_native wheel")
+        fallback_reason: str | None = None
+        if not probe_optional_native:
+            fallback_reason = "optional native probe disabled (probe_optional_native=False)"
+        elif program is not None and not check_native_program_compatibility(program)[0]:
+            fallback_reason = check_native_program_compatibility(program)[1]
+        elif not _probe_rust_native_available():
+            fallback_reason = "_amde_v7_native compiled extension unavailable in this environment"
+
+        if fallback_reason is None:
+            get_or_create_rayon_pool(None, resource_controller=resource_controller, budget=budget)
+            rust_fb_state: dict[str, str | None] = {"reason": None}
+
+            def _record_rust_fb(reason: str) -> None:
+                rust_fb_state["reason"] = reason
+
+            def _run_rust(prog: AlgIRProgram, st: OptimizerState, g: np.ndarray, lr: float) -> OptimizerState:
+                rust_fb_state["reason"] = None
+                return _step_rust_native(prog, st, g, lr, use_simd=use_simd, on_fallback=_record_rust_fb)
+
+            _run_rust.last_fallback_reason = lambda: rust_fb_state["reason"]  # type: ignore[attr-defined]
+
+            conformance_ok = True
+            if require_conformance:
+                probe_prog = program if program is not None else make_adam_like_program()
+                conformance_ok, conf_err = _verify_native_conformance(_run_rust, probe_prog)
+                if not conformance_ok:
+                    fallback_reason = conf_err or "rust_native conformance check failed"
+
+            if fallback_reason is None:
+                return (
+                    BackendRecord(
+                        backend_id="aim_ultra.rust_native.v7",
+                        backend_kind=BackendKind.RUST_NATIVE,
+                        requested_backend=requested,
+                        conformance_verified=True,
+                        version=IR_VERSION,
+                    ),
+                    _run_rust,
+                )
+
         return (
             BackendRecord(
                 backend_id="aim_ultra.compiled_numpy.v2",
                 backend_kind=BackendKind.COMPILED_NUMPY,
                 requested_backend=requested,
                 fallback_from="rust_native",
-                fallback_reason="amde_native compiled extension unavailable or not conformance-verified in this environment",
+                fallback_reason=fallback_reason,
                 conformance_verified=True,
                 version=IR_VERSION,
             ),
@@ -1026,26 +1741,51 @@ def negotiate_backend(
         )
 
     if req == "native_c":
-        if probe_optional_native and _probe_v6_native_c_available() and not require_conformance:
-            return (
-                BackendRecord(
-                    backend_id="aim_ultra.compiled_numpy.v2",
-                    backend_kind=BackendKind.COMPILED_NUMPY,
-                    requested_backend=requested,
-                    fallback_from="native_c",
-                    fallback_reason="Native C backend excluded from default CPU-only path pending conformance gate",
-                    conformance_verified=True,
-                    version=IR_VERSION,
-                ),
-                lambda prog, st, g, lr: CompiledNumpyAlgIR(prog).step(st, g, lr),
-            )
+        fallback_reason = None
+        if not probe_optional_native:
+            fallback_reason = "optional native probe disabled (probe_optional_native=False)"
+        elif program is not None and not check_native_program_compatibility(program)[0]:
+            fallback_reason = check_native_program_compatibility(program)[1]
+        elif not _probe_v6_native_c_available():
+            fallback_reason = "native_c (_algir_native/_algir_core) unavailable in this environment"
+
+        if fallback_reason is None:
+            c_fb_state: dict[str, str | None] = {"reason": None}
+
+            def _record_c_fb(reason: str) -> None:
+                c_fb_state["reason"] = reason
+
+            def _run_native_c(prog: AlgIRProgram, st: OptimizerState, g: np.ndarray, lr: float) -> OptimizerState:
+                c_fb_state["reason"] = None
+                return _step_native_c(prog, st, g, lr, on_fallback=_record_c_fb)
+
+            _run_native_c.last_fallback_reason = lambda: c_fb_state["reason"]  # type: ignore[attr-defined]
+
+            if require_conformance:
+                probe_prog = program if program is not None else make_adam_like_program()
+                conformance_ok, conf_err = _verify_native_conformance(_run_native_c, probe_prog)
+                if not conformance_ok:
+                    fallback_reason = conf_err or "native_c conformance check failed"
+
+            if fallback_reason is None:
+                return (
+                    BackendRecord(
+                        backend_id="aim_ultra.native_c.v6",
+                        backend_kind=BackendKind.NATIVE_C,
+                        requested_backend=requested,
+                        conformance_verified=True,
+                        version=IR_VERSION,
+                    ),
+                    _run_native_c,
+                )
+
         return (
             BackendRecord(
                 backend_id="aim_ultra.compiled_numpy.v2",
                 backend_kind=BackendKind.COMPILED_NUMPY,
                 requested_backend=requested,
                 fallback_from="native_c",
-                fallback_reason="native_c unavailable or unverified for current workload",
+                fallback_reason=fallback_reason,
                 conformance_verified=True,
                 version=IR_VERSION,
             ),

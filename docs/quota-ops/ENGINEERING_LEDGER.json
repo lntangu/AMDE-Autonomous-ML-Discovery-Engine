@@ -24,6 +24,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "m2_substrate_bridge",
+      "timestamp_utc": "2026-12-21T12:57:21Z",
+      "workload_id": "M2-substrate-bridge-egraph-rust-verification",
+      "tier": "B",
+      "model_or_tool": "Teamwork (implementer + test_writer + reviewer + challenger)",
+      "worker_count": 4,
+      "context_strategy": "SPEC.md Section 6 M2 + Gate 2 Challenger repair loop",
+      "status": "PASS",
+      "verification_evidence": "42 passed, 1 skipped (Windows symlink); verify_research_manifest.py PASS (1274 release + 4872 research); _amde_v7_native AVX2+FMA median 1.8485 ms vs 5.5622 ms reference (err=8.88e-16); Gate 2 Reviewer + Challenger PASS.",
+      "defects_found": 2,
+      "rework_count": 1,
+      "elapsed_seconds": 27.84,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

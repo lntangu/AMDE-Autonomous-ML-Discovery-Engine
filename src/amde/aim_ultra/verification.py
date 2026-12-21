@@ -18,6 +18,7 @@ import numpy as np
 
 from .contracts import (
     AuthorityRole,
+    BackendKind,
     BackendRecord,
     CanonicalRecord,
     EvidencePointer,
@@ -274,6 +275,41 @@ def _max_state_diff(a: Mapping[str, Any], b: Mapping[str, Any]) -> float:
     return worst
 
 
+def _within_state_tol(
+    cand: Mapping[str, Any],
+    ref: Mapping[str, Any],
+    *,
+    abs_tol: float,
+    rel_tol: float,
+) -> tuple[bool, float]:
+    """Check elementwise `|cand - ref| <= abs_tol + rel_tol * max(|cand|, |ref|)`.
+
+    Returns `(passed, max_abs_diff)`. Non-finite values or mismatched lengths fail closed.
+    """
+    worst_abs = 0.0
+    passed = True
+    a_tol = float(abs_tol)
+    r_tol = float(rel_tol)
+    for key in ("x", "m", "v"):
+        seq_c = cand[key]
+        seq_r = ref[key]
+        if len(seq_c) != len(seq_r):
+            return False, math.inf
+        for vc, vr in zip(seq_c, seq_r, strict=True):
+            fc = float(vc)
+            fr = float(vr)
+            if not (math.isfinite(fc) and math.isfinite(fr)):
+                return False, math.inf
+            d = abs(fc - fr)
+            if not math.isfinite(d):
+                return False, math.inf
+            if d > worst_abs:
+                worst_abs = d
+            if d > a_tol + r_tol * max(abs(fc), abs(fr)):
+                passed = False
+    return passed, worst_abs
+
+
 def _formal_interval_bound(expr_dict: Mapping[str, Any]) -> tuple[float, float] | None:
     """Conservative formal range proof for bounded-output AlgIR expressions (None = unbounded)."""
     op = expr_dict["op"]
@@ -317,6 +353,152 @@ def _formal_interval_bound(expr_dict: Mapping[str, Any]) -> tuple[float, float] 
             prods = (ba[0] * bb[0], ba[0] * bb[1], ba[1] * bb[0], ba[1] * bb[1])
             return (min(prods), max(prods))
     return None
+
+
+def verify_native_differential(
+    program: AlgIRProgram,
+    *,
+    backends: Sequence[str] = ("rust_native", "native_c"),
+    x0: Sequence[float] | None = None,
+    weights: Sequence[float] | None = None,
+    target: Sequence[float] | None = None,
+    steps: int = 6,
+    lr: float = 0.05,
+    abs_tol: float = 1e-12,
+    rel_tol: float = 1e-10,
+    max_value_bound: float = _IND_MAX_ABS,
+    resource_controller: ResourceControllerV2 | CentralResourceController | None = None,
+) -> dict[str, Any]:
+    """Cross-check pure-Python `independent_scalar_step` against optional native backends.
+
+    Native backends can corroborate or detect numerical drift, but NEVER weaken or replace
+    pure-Python scalar verification authority. Unavailable or v2-incompatible programs fall
+    back cleanly with explicit `fallback_from` / `fallback_reason` status.
+    """
+    prog_dict = program.to_dict(include_metadata=False)
+    x_arr = np.asarray(x0 if x0 is not None else np.linspace(-1.0, 1.2, 6), dtype=np.float64)
+    dim = int(x_arr.size)
+    w_arr = np.asarray(weights if weights is not None else np.geomspace(1.0, 8.0, dim), dtype=np.float64)
+    t_arr = np.asarray(target if target is not None else np.zeros(dim), dtype=np.float64)
+
+    results: list[dict[str, Any]] = []
+    any_native = False
+    all_passed = True
+    overall_worst = 0.0
+
+    for req in backends:
+        entry: dict[str, Any] = {
+            "requested_backend": req,
+            "backend_id": None,
+            "backend_kind": None,
+            "native_executed": False,
+            "fallback_from": None,
+            "fallback_reason": None,
+            "max_abs_err": None,
+            "passed": False,
+            "error": None,
+        }
+        try:
+            rec, runner = negotiate_backend(
+                req,
+                require_conformance=True,
+                probe_optional_native=True,
+                program=program,
+                resource_controller=resource_controller,
+            )
+            native_exec = rec.backend_kind in (BackendKind.RUST_NATIVE, BackendKind.NATIVE_C)
+            entry["backend_id"] = rec.backend_id
+            entry["backend_kind"] = rec.backend_kind.value
+            entry["native_executed"] = native_exec
+            entry["fallback_from"] = rec.fallback_from
+            entry["fallback_reason"] = rec.fallback_reason
+
+            st_nat = OptimizerState.zeros_like(x_arr)
+            st_ind: dict[str, Any] = {
+                "x": x_arr.tolist(),
+                "m": [0.0] * dim,
+                "v": [0.0] * dim,
+                "prev_g": [0.0] * dim,
+                "prev_x": x_arr.tolist(),
+                "t": 0,
+            }
+            worst = 0.0
+            tol_ok = True
+            runtime_fb_reason: str | None = None
+            fb_getter = getattr(runner, "last_fallback_reason", None)
+            for _ in range(max(1, int(steps))):
+                g_np = w_arr * (st_nat.x - t_arr)
+                g_ind = [float(w_arr[i]) * (st_ind["x"][i] - float(t_arr[i])) for i in range(dim)]
+                nxt_nat = runner(program, st_nat, g_np, lr)
+                if callable(fb_getter):
+                    rt_reason = fb_getter()
+                    if rt_reason:
+                        runtime_fb_reason = str(rt_reason)
+                nxt_ind = independent_scalar_step(
+                    prog_dict,
+                    x=st_ind["x"],
+                    m=st_ind["m"],
+                    v=st_ind["v"],
+                    prev_g=st_ind["prev_g"],
+                    prev_x=st_ind["prev_x"],
+                    grad=g_ind,
+                    t=st_ind["t"],
+                    lr=lr,
+                    max_abs_bound=max_value_bound,
+                )
+                step_ok, step_diff = _within_state_tol(
+                    {"x": nxt_nat.x.tolist(), "m": nxt_nat.m.tolist(), "v": nxt_nat.v.tolist()},
+                    nxt_ind,
+                    abs_tol=abs_tol,
+                    rel_tol=rel_tol,
+                )
+                if not math.isfinite(step_diff):
+                    worst = math.inf
+                    tol_ok = False
+                    break
+                worst = max(worst, step_diff)
+                if not step_ok:
+                    tol_ok = False
+                st_nat = nxt_nat
+                st_ind = {
+                    "x": nxt_ind["x"],
+                    "m": nxt_ind["m"],
+                    "v": nxt_ind["v"],
+                    "prev_g": g_ind,
+                    "prev_x": st_ind["x"],
+                    "t": nxt_ind["t"],
+                }
+
+            if runtime_fb_reason is not None and entry["native_executed"]:
+                entry["native_executed"] = False
+                entry["fallback_from"] = req
+                entry["fallback_reason"] = runtime_fb_reason
+            if entry["native_executed"]:
+                any_native = True
+
+            passed = math.isfinite(worst) and tol_ok
+            entry["max_abs_err"] = None if not math.isfinite(worst) else worst
+            entry["passed"] = passed
+            if math.isfinite(worst):
+                overall_worst = max(overall_worst, worst)
+            else:
+                overall_worst = math.inf
+            if not passed:
+                all_passed = False
+                entry["error"] = f"mismatch_exceeds_tol:max_abs_err={worst!r},abs_tol={abs_tol!r},rel_tol={rel_tol!r}"
+        except Exception as exc:
+            all_passed = False
+            overall_worst = math.inf
+            entry["passed"] = False
+            entry["error"] = f"{type(exc).__name__}: {exc}"
+        results.append(entry)
+
+    return {
+        "all_passed": all_passed,
+        "any_native_executed": any_native,
+        "max_abs_err": None if not math.isfinite(overall_worst) else overall_worst,
+        "checked_backends": results,
+    }
 
 
 @dataclass(frozen=True)
@@ -393,11 +575,17 @@ class IndependentVerificationAuthority:
         baseline_final_loss: float | None = None,
         use_isolated_worker: bool = True,
         cross_check_v6: bool = False,
+        cross_check_native: bool = True,
     ) -> VerificationReport:
         failures: list[str] = []
         policy = self._policy
         cand_hash = program.structural_hash()
-        backend_rec, runner = negotiate_backend(requested_backend)
+        backend_rec, runner = negotiate_backend(
+            requested_backend,
+            probe_optional_native=True,
+            program=program,
+            resource_controller=self.resource_controller,
+        )
 
         if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1 or steps > 2000:
             failures.append(f"invalid_steps:{steps!r} (must be int 1..2000)")
@@ -439,6 +627,7 @@ class IndependentVerificationAuthority:
         worker_final_loss: float | None = None
         worker_final_x: list[float] | None = None
         optional_v6_checked = False
+        native_diff_summary: dict[str, Any] | None = None
 
         if schema_ok and not failures:
             ind_ok = True
@@ -498,6 +687,8 @@ class IndependentVerificationAuthority:
             # 3. Independent pure-Python scalar reference semantics + differential backend check
             worst_ind = 0.0
             worst_diff = 0.0
+            ind_tol_ok = True
+            diff_tol_ok = True
             try:
                 st_cand = OptimizerState.zeros_like(x0)
                 st_ref_np = OptimizerState.zeros_like(x0)
@@ -528,16 +719,26 @@ class IndependentVerificationAuthority:
                     )
                     cand_d = {"x": nxt_cand.x.tolist(), "m": nxt_cand.m.tolist(), "v": nxt_cand.v.tolist()}
                     ref_np_d = {"x": nxt_ref_np.x.tolist(), "m": nxt_ref_np.m.tolist(), "v": nxt_ref_np.v.tolist()}
-                    step_ind_d = _max_state_diff(cand_d, nxt_ind)
-                    step_dif_d = _max_state_diff(cand_d, ref_np_d)
+                    step_ind_ok, step_ind_d = _within_state_tol(
+                        cand_d, nxt_ind, abs_tol=policy.abs_tol, rel_tol=policy.rel_tol
+                    )
+                    step_dif_ok, step_dif_d = _within_state_tol(
+                        cand_d, ref_np_d, abs_tol=policy.abs_tol, rel_tol=policy.rel_tol
+                    )
                     if not math.isfinite(step_ind_d):
                         worst_ind = math.inf
+                        ind_tol_ok = False
                         break
                     if not math.isfinite(step_dif_d):
                         worst_diff = math.inf
+                        diff_tol_ok = False
                         break
                     worst_ind = max(worst_ind, step_ind_d)
                     worst_diff = max(worst_diff, step_dif_d)
+                    if not step_ind_ok:
+                        ind_tol_ok = False
+                    if not step_dif_ok:
+                        diff_tol_ok = False
                     st_ind = {
                         "x": nxt_ind["x"],
                         "m": nxt_ind["m"],
@@ -550,11 +751,10 @@ class IndependentVerificationAuthority:
                     st_ref_np = nxt_ref_np
                 max_ind_diff = None if not math.isfinite(worst_ind) else worst_ind
                 max_diff_diff = None if not math.isfinite(worst_diff) else worst_diff
-                tol = policy.abs_tol + policy.rel_tol
-                if (not math.isfinite(worst_ind)) or worst_ind > tol:
+                if (not math.isfinite(worst_ind)) or not ind_tol_ok:
                     ind_ok = False
                     failures.append(f"independent_reference_mismatch:{worst_ind!r}")
-                if (not math.isfinite(worst_diff)) or worst_diff > tol:
+                if (not math.isfinite(worst_diff)) or not diff_tol_ok:
                     diff_ok = False
                     failures.append(f"differential_backend_mismatch:{worst_diff!r}")
                 local_d = st_cand.x - target
@@ -565,12 +765,14 @@ class IndependentVerificationAuthority:
                     failures.append(f"non_finite_local_loss:{local_loss!r}")
                 elif worker_final_loss is not None and worker_final_x is not None:
                     loss_diff = abs(local_loss - worker_final_loss) if math.isfinite(worker_final_loss) else math.inf
-                    x_diff = _max_state_diff(
+                    x_ok, x_diff = _within_state_tol(
                         {"x": st_cand.x.tolist(), "m": [0.0] * dim, "v": [0.0] * dim},
                         {"x": worker_final_x, "m": [0.0] * dim, "v": [0.0] * dim},
+                        abs_tol=policy.abs_tol,
+                        rel_tol=policy.rel_tol,
                     )
                     loss_tol = policy.abs_tol + policy.rel_tol * max(1.0, abs(local_loss))
-                    if (not math.isfinite(loss_diff)) or loss_diff > loss_tol or (not math.isfinite(x_diff)) or x_diff > tol:
+                    if (not math.isfinite(loss_diff)) or loss_diff > loss_tol or (not math.isfinite(x_diff)) or not x_ok:
                         diff_ok = False
                         replay_ok = False
                         failures.append(f"worker_vs_local_replay_mismatch:loss_diff={loss_diff!r},x_diff={x_diff!r}")
@@ -638,11 +840,13 @@ class IndependentVerificationAuthority:
                 g0 = weights * (st0.x - target)
                 out_orig = runner(program, st0, g0, lr)
                 out_canon = runner(canon_res.canonical_program, st0, g0, lr)
-                canon_diff = _max_state_diff(
+                canon_ok, canon_diff = _within_state_tol(
                     {"x": out_orig.x.tolist(), "m": out_orig.m.tolist(), "v": out_orig.v.tolist()},
                     {"x": out_canon.x.tolist(), "m": out_canon.m.tolist(), "v": out_canon.v.tolist()},
+                    abs_tol=policy.abs_tol,
+                    rel_tol=policy.rel_tol,
                 )
-                if (not math.isfinite(canon_diff)) or canon_diff > policy.abs_tol + policy.rel_tol:
+                if (not math.isfinite(canon_diff)) or not canon_ok:
                     meta_ok = False
                     failures.append(f"metamorphic_canonical_invariance:{canon_diff!r}")
 
@@ -652,11 +856,13 @@ class IndependentVerificationAuthority:
                     x=st0.x[perm], m=st0.m[perm], v=st0.v[perm], prev_g=st0.prev_g[perm], prev_x=st0.prev_x[perm], t=0
                 )
                 out_perm = runner(program, st_perm, g0[perm], lr)
-                perm_diff = _max_state_diff(
+                perm_ok, perm_diff = _within_state_tol(
                     {"x": out_orig.x[perm].tolist(), "m": out_orig.m[perm].tolist(), "v": out_orig.v[perm].tolist()},
                     {"x": out_perm.x.tolist(), "m": out_perm.m.tolist(), "v": out_perm.v.tolist()},
+                    abs_tol=policy.abs_tol,
+                    rel_tol=policy.rel_tol,
                 )
-                if (not math.isfinite(perm_diff)) or perm_diff > policy.abs_tol + policy.rel_tol:
+                if (not math.isfinite(perm_diff)) or not perm_ok:
                     meta_ok = False
                     failures.append(f"metamorphic_permutation_equivariance:{perm_diff!r}")
             except Exception as exc:
@@ -680,14 +886,39 @@ class IndependentVerificationAuthority:
                     g0_list = (weights * (x0 - target)).tolist()
                     v6_new_x, _, _ = v6_ind_step(v6p, v6_state, g0_list, x0.tolist(), lr)
                     local_nxt = runner(program, OptimizerState.zeros_like(x0), weights * (x0 - target), lr)
-                    v6_diff = float(np.max(np.abs(np.asarray(v6_new_x, dtype=np.float64) - local_nxt.x)))
+                    v6_ok, v6_diff = _within_state_tol(
+                        {"x": local_nxt.x.tolist(), "m": [0.0] * dim, "v": [0.0] * dim},
+                        {"x": [float(v) for v in v6_new_x], "m": [0.0] * dim, "v": [0.0] * dim},
+                        abs_tol=policy.abs_tol,
+                        rel_tol=policy.rel_tol,
+                    )
                     optional_v6_checked = True
-                    if (not math.isfinite(v6_diff)) or v6_diff > policy.abs_tol + policy.rel_tol:
+                    if (not math.isfinite(v6_diff)) or not v6_ok:
                         diff_ok = False
                         failures.append(f"v6_cross_check_mismatch:{v6_diff!r}")
                 except Exception as exc:
                     diff_ok = False
                     failures.append(f"v6_cross_check_error:{exc}")
+
+            # 6b. Optional cross-language differential check against rust_native / native_c
+            if cross_check_native:
+                native_diff_summary = verify_native_differential(
+                    program,
+                    x0=x0.tolist(),
+                    weights=weights.tolist(),
+                    target=target.tolist(),
+                    steps=min(steps, 6),
+                    lr=lr,
+                    abs_tol=policy.abs_tol,
+                    rel_tol=policy.rel_tol,
+                    max_value_bound=policy.max_value_bound,
+                    resource_controller=self.resource_controller,
+                )
+                if not native_diff_summary["all_passed"]:
+                    diff_ok = False
+                    failures.append(
+                        f"native_differential_mismatch:{native_diff_summary['max_abs_err']!r}"
+                    )
 
         # 7. Formal interval bound analysis (enforced when policy.require_formal_bounds=True)
         formal_bounds = {
@@ -748,6 +979,7 @@ class IndependentVerificationAuthority:
                 "property_seed": policy.property_test_seed,
                 "use_isolated_worker": use_isolated_worker,
                 "cross_check_v6": optional_v6_checked,
+                "native_differential": native_diff_summary,
                 "static_cost": None if cost_report is None else cost_report.to_dict(),
             },
             assumptions=(
@@ -755,7 +987,14 @@ class IndependentVerificationAuthority:
                 "Independent scalar reference evaluator implements AlgIR v2 operator contract 2.0.0.",
             ),
             limitations=(
-                "Independent scalar evaluator and candidate backends are both implemented in Python (no independent Rust verification binary in this environment).",
+                (
+                    "Pure-Python scalar verifier cross-checked against compiled native backend; formal proof remains interval-subtree bounded."
+                    if (
+                        backend_rec.backend_kind in (BackendKind.RUST_NATIVE, BackendKind.NATIVE_C)
+                        or (native_diff_summary is not None and native_diff_summary.get("any_native_executed"))
+                    )
+                    else "Independent scalar evaluator and active candidate backend are both implemented in Python (native Rust/C99 unavailable or fallback active)."
+                ),
                 "Formal interval analysis covers bounded-output subtrees only; general nonlinear stability is tested empirically, not proven.",
                 "Windows Job Object caps virtual commit, not working-set RSS; bare Windows is not a hostile-native-code sandbox.",
             ),
