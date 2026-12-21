@@ -226,28 +226,37 @@ class ResourceUsageTotals:
 
 
 class CentralResourceController:
-    """Thread-safe shared resource budget coordinator for all AIM ULTRA subsystems."""
+    """Deprecated compatibility facade delegating 100% to canonical `ResourceControllerV2`.
+
+    Retains legacy API (`budget`, `disk_root`, `reserve`, `check_heavy_ram_headroom`,
+    `record_snapshot`, `check_compliance`, `snapshot_totals`) without maintaining a
+    second lock, counter set, or competing resource-control authority.
+    """
 
     def __init__(self, budget: ResourceBudget | None = None, *, disk_root: str | Path | None = None) -> None:
-        self.budget = budget or ResourceBudget()
-        self.disk_root = Path(disk_root) if disk_root is not None else Path.cwd()
-        self._lock = threading.Lock()
-        self._totals = ResourceUsageTotals()
+        from .resource_v2 import ResourceControllerV2
+
+        self._delegate = ResourceControllerV2.from_budget(budget, disk_root=disk_root, profile_id="LEGACY_FACADE")
+
+    @property
+    def canonical_controller(self) -> Any:
+        return self._delegate
+
+    @property
+    def budget(self) -> ResourceBudget:
+        return self._delegate.budget
+
+    @property
+    def disk_root(self) -> Path:
+        return self._delegate.disk_root
+
+    @property
+    def profile(self) -> Any:
+        return self._delegate.profile
 
     def check_heavy_ram_headroom(self) -> HostResourceState:
-        state = probe_host_resources(self.disk_root)
-        with self._lock:
-            if self._totals.min_free_ram_gib is None or state.free_ram_gib < self._totals.min_free_ram_gib:
-                self._totals.min_free_ram_gib = state.free_ram_gib
-        if state.free_ram_gib < self.budget.min_free_ram_gib:
-            with self._lock:
-                self._totals.leases_rejected += 1
-            raise ResourceLimitError(
-                f"Free physical RAM {state.free_ram_gib:.2f} GiB < required floor {self.budget.min_free_ram_gib:.2f} GiB"
-            )
-        return state
+        return self._delegate.check_heavy_ram_headroom()
 
-    @contextmanager
     def reserve(
         self,
         component: str,
@@ -259,104 +268,20 @@ class CentralResourceController:
         cost_usd: float = 0.0,
         heavy: bool = False,
         require_gpu: bool = False,
-    ) -> Iterator[str]:
-        require_int_not_bool(threads, "threads", min_value=0, max_value=self.budget.max_logical_threads)
-        require_int_not_bool(processes, "processes", min_value=0, max_value=self.budget.max_processes)
-        require_finite_float(disk_mib, "disk_mib", min_value=0.0)
-        require_int_not_bool(api_tokens, "api_tokens", min_value=0)
-        require_finite_float(cost_usd, "cost_usd", min_value=0.0)
-
-        if require_gpu and not self.budget.allow_gpu:
-            with self._lock:
-                self._totals.leases_rejected += 1
-            raise ResourceLimitError(f"Component {component!r} requested GPU but budget.allow_gpu=False")
-
-        if heavy:
-            self.check_heavy_ram_headroom()
-
-        with self._lock:
-            if self._totals.active_threads + threads > self.budget.max_logical_threads:
-                self._totals.leases_rejected += 1
-                raise ResourceLimitError(
-                    f"Thread budget exceeded for {component!r}: "
-                    f"{self._totals.active_threads}+{threads} > {self.budget.max_logical_threads}"
-                )
-            if self._totals.active_processes + processes > self.budget.max_processes:
-                self._totals.leases_rejected += 1
-                raise ResourceLimitError(
-                    f"Process budget exceeded for {component!r}: "
-                    f"{self._totals.active_processes}+{processes} > {self.budget.max_processes}"
-                )
-            if self._totals.reserved_disk_mib + disk_mib > self.budget.max_disk_mib:
-                self._totals.leases_rejected += 1
-                raise ResourceLimitError(
-                    f"Disk budget exceeded for {component!r}: "
-                    f"{self._totals.reserved_disk_mib}+{disk_mib} > {self.budget.max_disk_mib} MiB"
-                )
-            if self._totals.total_api_tokens + api_tokens > self.budget.max_api_tokens:
-                self._totals.leases_rejected += 1
-                raise ResourceLimitError(
-                    f"API token budget exceeded for {component!r}: "
-                    f"{self._totals.total_api_tokens}+{api_tokens} > {self.budget.max_api_tokens}"
-                )
-            if self._totals.total_cost_usd + cost_usd > self.budget.max_cost_usd + 1e-12:
-                self._totals.leases_rejected += 1
-                raise ResourceLimitError(
-                    f"Cost budget exceeded for {component!r}: "
-                    f"{self._totals.total_cost_usd}+{cost_usd} > ${self.budget.max_cost_usd:.4f}"
-                )
-
-            self._totals.active_threads += threads
-            self._totals.active_processes += processes
-            self._totals.reserved_disk_mib += disk_mib
-            self._totals.total_api_tokens += api_tokens
-            self._totals.total_cost_usd += cost_usd
-            self._totals.leases_granted += 1
-            comp = self._totals.by_component.setdefault(
-                component,
-                {"leases": 0, "wall_seconds": 0.0, "cpu_seconds": 0.0, "peak_rss_mib": None, "peak_commit_mib": None},
-            )
-            comp["leases"] += 1
-
-        t0 = time.perf_counter()
-        try:
-            yield component
-        finally:
-            elapsed = max(0.0, time.perf_counter() - t0)
-            with self._lock:
-                self._totals.active_threads = max(0, self._totals.active_threads - threads)
-                self._totals.active_processes = max(0, self._totals.active_processes - processes)
-                self._totals.reserved_disk_mib = max(0.0, self._totals.reserved_disk_mib - disk_mib)
-                self._totals.total_wall_seconds += elapsed
-                comp = self._totals.by_component[component]
-                comp["wall_seconds"] = round(comp["wall_seconds"] + elapsed, 6)
+    ) -> Any:
+        return self._delegate.reserve(
+            component,
+            threads=threads,
+            processes=processes,
+            disk_mib=disk_mib,
+            api_tokens=api_tokens,
+            cost_usd=cost_usd,
+            heavy=heavy,
+            require_gpu=require_gpu,
+        )
 
     def record_snapshot(self, component: str, snap: ResourceSnapshot) -> None:
-        """Record measured snapshot values honestly (None values never overwrite or get fabricated)."""
-        with self._lock:
-            comp = self._totals.by_component.setdefault(
-                component,
-                {"leases": 0, "wall_seconds": 0.0, "cpu_seconds": 0.0, "peak_rss_mib": None, "peak_commit_mib": None},
-            )
-            if snap.cpu_seconds is not None:
-                self._totals.total_cpu_seconds += snap.cpu_seconds
-                comp["cpu_seconds"] = round(comp["cpu_seconds"] + snap.cpu_seconds, 6)
-            if snap.peak_rss_mib is not None:
-                if self._totals.peak_rss_mib is None or snap.peak_rss_mib > self._totals.peak_rss_mib:
-                    self._totals.peak_rss_mib = snap.peak_rss_mib
-                if comp["peak_rss_mib"] is None or snap.peak_rss_mib > comp["peak_rss_mib"]:
-                    comp["peak_rss_mib"] = snap.peak_rss_mib
-            if snap.peak_commit_mib is not None:
-                if self._totals.peak_commit_mib is None or snap.peak_commit_mib > self._totals.peak_commit_mib:
-                    self._totals.peak_commit_mib = snap.peak_commit_mib
-                if comp["peak_commit_mib"] is None or snap.peak_commit_mib > comp["peak_commit_mib"]:
-                    comp["peak_commit_mib"] = snap.peak_commit_mib
-            for free_val in (snap.free_ram_gib_before, snap.free_ram_gib_after):
-                if free_val is not None:
-                    if self._totals.min_free_ram_gib is None or free_val < self._totals.min_free_ram_gib:
-                        self._totals.min_free_ram_gib = free_val
-            if snap.gpu_vram_mib is not None:
-                self._totals.total_gpu_vram_mib = (self._totals.total_gpu_vram_mib or 0.0) + snap.gpu_vram_mib
+        self._delegate.record_snapshot(component, snap)
 
     def check_compliance(
         self,
@@ -365,37 +290,14 @@ class CentralResourceController:
         require_job_object_on_windows: bool = True,
         require_measured_memory: bool = True,
     ) -> tuple[bool, tuple[str, ...]]:
-        violations: list[str] = []
-        if require_measured_memory:
-            if snap.peak_rss_mib is None:
-                violations.append("peak_rss_mib unavailable")
-            if snap.wall_seconds is None:
-                violations.append("wall_seconds unavailable")
-        if snap.peak_rss_mib is not None and snap.peak_rss_mib > self.budget.max_rss_mib:
-            violations.append(f"peak_rss_mib={snap.peak_rss_mib:.2f} > {self.budget.max_rss_mib:.2f}")
-        if snap.peak_commit_mib is not None and snap.peak_commit_mib > self.budget.max_commit_mib:
-            violations.append(f"peak_commit_mib={snap.peak_commit_mib:.2f} > {self.budget.max_commit_mib:.2f}")
-        if snap.wall_seconds is not None and snap.wall_seconds > self.budget.max_wall_seconds:
-            violations.append(f"wall_seconds={snap.wall_seconds:.3f} > {self.budget.max_wall_seconds:.3f}")
-        if snap.cpu_seconds is not None and snap.cpu_seconds > self.budget.max_cpu_seconds:
-            violations.append(f"cpu_seconds={snap.cpu_seconds:.3f} > {self.budget.max_cpu_seconds:.3f}")
-        if snap.disk_written_mib is not None and snap.disk_written_mib > self.budget.max_disk_mib:
-            violations.append(f"disk_written_mib={snap.disk_written_mib:.2f} > {self.budget.max_disk_mib:.2f}")
-        if snap.peak_process_count is not None and snap.peak_process_count > self.budget.max_processes:
-            violations.append(f"peak_process_count={snap.peak_process_count} > {self.budget.max_processes}")
-        if snap.gpu_vram_mib is not None and snap.gpu_vram_mib > self.budget.max_vram_mib:
-            violations.append(f"gpu_vram_mib={snap.gpu_vram_mib:.2f} > {self.budget.max_vram_mib:.2f}")
-        if snap.api_tokens_used > self.budget.max_api_tokens:
-            violations.append(f"api_tokens_used={snap.api_tokens_used} > {self.budget.max_api_tokens}")
-        if snap.cost_usd > self.budget.max_cost_usd + 1e-12:
-            violations.append(f"cost_usd={snap.cost_usd:.6f} > {self.budget.max_cost_usd:.6f}")
-        if os.name == "nt" and require_job_object_on_windows:
-            if snap.job_object_assigned is not True:
-                violations.append("Windows Job Object was not assigned to isolated worker")
-            if snap.metric_status.get("peak_commit_mib") != MetricStatus.MEASURED.value:
-                violations.append("Windows peak_commit_mib was not measured")
-        return (len(violations) == 0, tuple(violations))
+        return self._delegate.check_compliance(
+            snap,
+            require_job_object_on_windows=require_job_object_on_windows,
+            require_measured_memory=require_measured_memory,
+        )
 
     def snapshot_totals(self) -> dict[str, Any]:
-        with self._lock:
-            return self._totals.to_dict()
+        return self._delegate.snapshot_totals()
+
+    def snapshot(self) -> dict[str, Any]:
+        return self._delegate.snapshot()

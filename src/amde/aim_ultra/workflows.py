@@ -54,7 +54,7 @@ from .ir import (
 )
 from .isolation import run_isolated_candidate_worker
 from .memory import ContinualKnowledgeStore, KnowledgeEntry
-from .resources import CentralResourceController
+from .resource_v2 import ResourceControllerV2
 from .verification import IndependentVerificationAuthority
 
 
@@ -71,7 +71,7 @@ def run_discovery_vertical_slice(
     root = Path(work_dir)
     root.mkdir(parents=True, exist_ok=True)
     budget = ResourceBudget(max_logical_threads=4, worker_threads=1, max_wall_seconds=30.0)
-    ctrl = CentralResourceController(budget, disk_root=root)
+    ctrl = ResourceControllerV2.from_budget(budget, disk_root=root, profile_id="DISCOVERY_SLICE")
     store = ArtifactStore(root / "artifacts")
     ledger = AppendOnlyEventLedger(root / "ledger" / "events.jsonl")
     policy = VerificationPolicy(property_test_trials=12, property_test_seed=seed, require_formal_bounds=False)

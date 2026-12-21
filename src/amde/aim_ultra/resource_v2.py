@@ -19,18 +19,28 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import time
 from typing import Any, Iterator, Mapping
 
 from .contracts import (
     CanonicalRecord,
     ContractValidationError,
+    MetricStatus,
+    ResourceBudget,
     ResourceLimitError,
+    ResourceSnapshot,
     SCHEMA_VERSION,
     require_finite_float,
     require_int_not_bool,
     require_non_empty_str,
 )
-from .resources import THREAD_LIMIT_ENV_VARS, sample_process_memory_mib
+from .resources import (
+    HostResourceState,
+    ResourceUsageTotals,
+    THREAD_LIMIT_ENV_VARS,
+    probe_host_resources,
+    sample_process_memory_mib,
+)
 
 
 @dataclass(frozen=True)
@@ -316,17 +326,116 @@ def verify_thread_caps(
     return observed
 
 
-class ResourceControllerV2:
-    """Thread-safe profile-aware lease manager enforcing thread caps and non-pooled GPU budgets."""
+def profile_from_budget(
+    budget: ResourceBudget,
+    *,
+    profile_id: str = "FROM_BUDGET",
+    max_swap_bytes: int = 0,
+    require_cgroup_v2: bool = False,
+) -> ResourceProfile:
+    """Build a `ResourceProfile` matching an explicit `ResourceBudget` without widening caps."""
+    max_host_bytes = max(32 * 1024 * 1024, int(round(budget.max_rss_mib * 1024.0 * 1024.0)))
+    gpu_devs: tuple[GpuDeviceBudget, ...] = ()
+    if budget.allow_gpu:
+        gpu_devs = (
+            GpuDeviceBudget(
+                device_index=0,
+                max_vram_mib=float(budget.max_vram_mib),
+                reserved_headroom_mib=0.0,
+                allow_bf16=False,  # Conservative default: never assume native BF16 support.
+            ),
+        )
+    return ResourceProfile(
+        profile_id=profile_id,
+        max_logical_threads=int(budget.max_logical_threads),
+        max_host_memory_bytes=max_host_bytes,
+        max_swap_bytes=int(max_swap_bytes),
+        min_free_ram_gib=float(budget.min_free_ram_gib),
+        require_cgroup_v2=require_cgroup_v2,
+        gpu_devices=gpu_devs,
+    )
 
-    def __init__(self, profile: ResourceProfile) -> None:
+
+def _budget_from_profile(profile: ResourceProfile) -> ResourceBudget:
+    """Derive a default `ResourceBudget` from `ResourceProfile` without widening limits."""
+    mem_mib = max(32.0, float(profile.max_host_memory_bytes) / (1024.0**2))
+    threads = min(4, max(1, int(profile.max_logical_threads)))
+    has_gpu = len(profile.gpu_devices) > 0
+    total_usable_vram = sum(d.usable_vram_mib for d in profile.gpu_devices) if has_gpu else 0.0
+    return ResourceBudget(
+        max_logical_threads=threads,
+        worker_threads=1,
+        max_rss_mib=mem_mib,
+        max_commit_mib=mem_mib,
+        min_free_ram_gib=max(0.5, float(profile.min_free_ram_gib)),
+        allow_gpu=has_gpu,
+        max_vram_mib=total_usable_vram,
+    )
+
+
+class ResourceControllerV2:
+    """Canonical thread-safe resource-control authority for AIM ULTRA.
+
+    Unifies profile-based OS enforcement verification (`cgroup v2` memory + swap,
+    honest `SOFTWARE_SELF_CAP_ONLY` fallback), non-pooled per-GPU VRAM leases,
+    shared thread/process/disk/API-token/cost leases, snapshot telemetry, and
+    post-run compliance verification under ONE lock and ONE accounting state.
+    """
+
+    def __init__(
+        self,
+        profile: ResourceProfile,
+        *,
+        budget: ResourceBudget | None = None,
+        disk_root: str | Path | None = None,
+    ) -> None:
         self.profile = profile
+        self.disk_root = Path(disk_root) if disk_root is not None else Path.cwd()
+        if budget is not None:
+            # Fail closed if an explicit budget tries to widen the ResourceProfile caps.
+            if budget.max_logical_threads > profile.max_logical_threads:
+                raise ResourceLimitError(
+                    f"Budget max_logical_threads={budget.max_logical_threads} exceeds "
+                    f"profile {profile.profile_id} cap {profile.max_logical_threads}"
+                )
+            if int(round(budget.max_rss_mib * 1024.0 * 1024.0)) > profile.max_host_memory_bytes:
+                raise ResourceLimitError(
+                    f"Budget max_rss_mib={budget.max_rss_mib:.2f} exceeds "
+                    f"profile {profile.profile_id} host memory cap ({profile.max_host_memory_bytes} bytes)"
+                )
+            if budget.allow_gpu and not profile.gpu_devices:
+                raise ResourceLimitError(
+                    f"Budget allow_gpu=True conflicts with GPU-less profile {profile.profile_id}"
+                )
+            self.budget = budget
+            self._min_free_ram_gib = float(budget.min_free_ram_gib)
+        else:
+            self.budget = _budget_from_profile(profile)
+            self._min_free_ram_gib = float(profile.min_free_ram_gib)
+
         self._lock = threading.Lock()
-        self._active_threads = 0
+        self._totals = ResourceUsageTotals()
         self._active_vram_mib: dict[int, float] = {d.device_index: 0.0 for d in profile.gpu_devices}
         self._gpu_map: dict[int, GpuDeviceBudget] = {d.device_index: d for d in profile.gpu_devices}
-        self._leases_granted = 0
-        self._leases_rejected = 0
+
+    @classmethod
+    def from_budget(
+        cls,
+        budget: ResourceBudget | None = None,
+        *,
+        disk_root: str | Path | None = None,
+        profile_id: str = "FROM_BUDGET",
+        max_swap_bytes: int = 0,
+        require_cgroup_v2: bool = False,
+    ) -> ResourceControllerV2:
+        eff = budget or ResourceBudget()
+        prof = profile_from_budget(
+            eff,
+            profile_id=profile_id,
+            max_swap_bytes=max_swap_bytes,
+            require_cgroup_v2=require_cgroup_v2,
+        )
+        return cls(prof, budget=eff, disk_root=disk_root)
 
     def verify_enforcement(
         self,
@@ -354,59 +463,254 @@ class ResourceControllerV2:
             )
         return rep
 
-    @contextmanager
-    def reserve_threads(self, component: str, threads: int = 1) -> Iterator[None]:
-        require_non_empty_str(component, "component", max_len=64)
-        require_int_not_bool(threads, "threads", min_value=1, max_value=self.profile.max_logical_threads)
+    def check_heavy_ram_headroom(self) -> HostResourceState:
+        state = probe_host_resources(self.disk_root)
         with self._lock:
-            if self._active_threads + threads > self.profile.max_logical_threads:
-                self._leases_rejected += 1
+            if self._totals.min_free_ram_gib is None or state.free_ram_gib < self._totals.min_free_ram_gib:
+                self._totals.min_free_ram_gib = state.free_ram_gib
+        if state.free_ram_gib < self._min_free_ram_gib:
+            with self._lock:
+                self._totals.leases_rejected += 1
+            raise ResourceLimitError(
+                f"Free physical RAM {state.free_ram_gib:.2f} GiB < required floor {self._min_free_ram_gib:.2f} GiB"
+            )
+        return state
+
+    @contextmanager
+    def reserve(
+        self,
+        component: str,
+        *,
+        threads: int = 1,
+        processes: int = 0,
+        disk_mib: float = 0.0,
+        api_tokens: int = 0,
+        cost_usd: float = 0.0,
+        heavy: bool = False,
+        require_gpu: bool = False,
+        gpu_device_index: int | None = None,
+        vram_mib: float = 0.0,
+    ) -> Iterator[str]:
+        require_non_empty_str(component, "component", max_len=64)
+        require_int_not_bool(threads, "threads", min_value=0, max_value=self.profile.max_logical_threads)
+        require_int_not_bool(processes, "processes", min_value=0, max_value=self.budget.max_processes)
+        require_finite_float(disk_mib, "disk_mib", min_value=0.0)
+        require_int_not_bool(api_tokens, "api_tokens", min_value=0)
+        require_finite_float(cost_usd, "cost_usd", min_value=0.0)
+        require_finite_float(vram_mib, "vram_mib", min_value=0.0)
+        if gpu_device_index is not None:
+            require_int_not_bool(gpu_device_index, "gpu_device_index", min_value=0, max_value=15)
+
+        if require_gpu and (not self.budget.allow_gpu or not self.profile.gpu_devices):
+            with self._lock:
+                self._totals.leases_rejected += 1
+            raise ResourceLimitError(f"Component {component!r} requested GPU but budget.allow_gpu=False")
+
+        dev: GpuDeviceBudget | None = None
+        if gpu_device_index is not None:
+            dev = self._gpu_map.get(gpu_device_index)
+            if dev is None:
+                with self._lock:
+                    self._totals.leases_rejected += 1
+                raise ResourceLimitError(
+                    f"GPU device {gpu_device_index} not declared in profile {self.profile.profile_id}"
+                )
+        elif vram_mib > 0.0:
+            with self._lock:
+                self._totals.leases_rejected += 1
+            raise ResourceLimitError("vram_mib > 0 requires explicit non-pooled gpu_device_index")
+
+        if heavy:
+            self.check_heavy_ram_headroom()
+
+        with self._lock:
+            max_threads = min(self.profile.max_logical_threads, self.budget.max_logical_threads)
+            if self._totals.active_threads + threads > max_threads:
+                self._totals.leases_rejected += 1
                 raise ResourceLimitError(
                     f"Thread budget exceeded for {component!r}: "
-                    f"{self._active_threads}+{threads} > {self.profile.max_logical_threads}"
+                    f"{self._totals.active_threads}+{threads} > {max_threads}"
                 )
-            self._active_threads += threads
-            self._leases_granted += 1
+            if self._totals.active_processes + processes > self.budget.max_processes:
+                self._totals.leases_rejected += 1
+                raise ResourceLimitError(
+                    f"Process budget exceeded for {component!r}: "
+                    f"{self._totals.active_processes}+{processes} > {self.budget.max_processes}"
+                )
+            if self._totals.reserved_disk_mib + disk_mib > self.budget.max_disk_mib:
+                self._totals.leases_rejected += 1
+                raise ResourceLimitError(
+                    f"Disk budget exceeded for {component!r}: "
+                    f"{self._totals.reserved_disk_mib}+{disk_mib} > {self.budget.max_disk_mib} MiB"
+                )
+            if self._totals.total_api_tokens + api_tokens > self.budget.max_api_tokens:
+                self._totals.leases_rejected += 1
+                raise ResourceLimitError(
+                    f"API token budget exceeded for {component!r}: "
+                    f"{self._totals.total_api_tokens}+{api_tokens} > {self.budget.max_api_tokens}"
+                )
+            if self._totals.total_cost_usd + cost_usd > self.budget.max_cost_usd + 1e-12:
+                self._totals.leases_rejected += 1
+                raise ResourceLimitError(
+                    f"Cost budget exceeded for {component!r}: "
+                    f"{self._totals.total_cost_usd}+{cost_usd} > ${self.budget.max_cost_usd:.4f}"
+                )
+            if dev is not None:
+                cur_vram = self._active_vram_mib[dev.device_index]
+                if cur_vram + vram_mib > dev.usable_vram_mib + 1e-9:
+                    self._totals.leases_rejected += 1
+                    raise ResourceLimitError(
+                        f"VRAM budget exceeded on gpu_{dev.device_index} for {component!r}: "
+                        f"{cur_vram:.1f}+{vram_mib:.1f} > usable {dev.usable_vram_mib:.1f} MiB"
+                    )
+
+            self._totals.active_threads += threads
+            self._totals.active_processes += processes
+            self._totals.reserved_disk_mib += disk_mib
+            self._totals.total_api_tokens += api_tokens
+            self._totals.total_cost_usd += cost_usd
+            if dev is not None:
+                self._active_vram_mib[dev.device_index] += vram_mib
+            self._totals.leases_granted += 1
+            comp = self._totals.by_component.setdefault(
+                component,
+                {"leases": 0, "wall_seconds": 0.0, "cpu_seconds": 0.0, "peak_rss_mib": None, "peak_commit_mib": None},
+            )
+            comp["leases"] += 1
+
+        t0 = time.perf_counter()
         try:
-            yield
+            yield component
         finally:
+            elapsed = max(0.0, time.perf_counter() - t0)
             with self._lock:
-                self._active_threads -= threads
+                self._totals.active_threads = max(0, self._totals.active_threads - threads)
+                self._totals.active_processes = max(0, self._totals.active_processes - processes)
+                self._totals.reserved_disk_mib = max(0.0, self._totals.reserved_disk_mib - disk_mib)
+                if dev is not None:
+                    self._active_vram_mib[dev.device_index] = max(
+                        0.0, self._active_vram_mib[dev.device_index] - vram_mib
+                    )
+                self._totals.total_wall_seconds += elapsed
+                comp = self._totals.by_component[component]
+                comp["wall_seconds"] = round(comp["wall_seconds"] + elapsed, 6)
+
+    @contextmanager
+    def reserve_threads(self, component: str, threads: int = 1) -> Iterator[None]:
+        require_int_not_bool(threads, "threads", min_value=1, max_value=self.profile.max_logical_threads)
+        with self.reserve(component, threads=threads, processes=0):
+            yield
 
     @contextmanager
     def reserve_gpu_vram(self, component: str, *, device_index: int, vram_mib: float) -> Iterator[None]:
-        require_non_empty_str(component, "component", max_len=64)
-        require_int_not_bool(device_index, "device_index", min_value=0, max_value=15)
-        require_finite_float(vram_mib, "vram_mib", min_value=0.0)
-        dev = self._gpu_map.get(device_index)
-        if dev is None:
-            with self._lock:
-                self._leases_rejected += 1
-            raise ResourceLimitError(f"GPU device {device_index} not declared in profile {self.profile.profile_id}")
-        with self._lock:
-            cur = self._active_vram_mib[device_index]
-            if cur + vram_mib > dev.usable_vram_mib + 1e-9:
-                self._leases_rejected += 1
-                raise ResourceLimitError(
-                    f"VRAM budget exceeded on gpu_{device_index} for {component!r}: "
-                    f"{cur:.1f}+{vram_mib:.1f} > usable {dev.usable_vram_mib:.1f} MiB"
-                )
-            self._active_vram_mib[device_index] = cur + vram_mib
-            self._leases_granted += 1
-        try:
+        with self.reserve(
+            component,
+            threads=0,
+            processes=0,
+            require_gpu=True,
+            gpu_device_index=device_index,
+            vram_mib=vram_mib,
+        ):
             yield
-        finally:
-            with self._lock:
-                self._active_vram_mib[device_index] -= vram_mib
+
+    def record_snapshot(self, component: str, snap: ResourceSnapshot) -> None:
+        """Record measured snapshot values honestly (None values never overwrite or get fabricated)."""
+        with self._lock:
+            comp = self._totals.by_component.setdefault(
+                component,
+                {"leases": 0, "wall_seconds": 0.0, "cpu_seconds": 0.0, "peak_rss_mib": None, "peak_commit_mib": None},
+            )
+            if snap.cpu_seconds is not None:
+                self._totals.total_cpu_seconds += snap.cpu_seconds
+                comp["cpu_seconds"] = round(comp["cpu_seconds"] + snap.cpu_seconds, 6)
+            if snap.peak_rss_mib is not None:
+                if self._totals.peak_rss_mib is None or snap.peak_rss_mib > self._totals.peak_rss_mib:
+                    self._totals.peak_rss_mib = snap.peak_rss_mib
+                if comp["peak_rss_mib"] is None or snap.peak_rss_mib > comp["peak_rss_mib"]:
+                    comp["peak_rss_mib"] = snap.peak_rss_mib
+            if snap.peak_commit_mib is not None:
+                if self._totals.peak_commit_mib is None or snap.peak_commit_mib > self._totals.peak_commit_mib:
+                    self._totals.peak_commit_mib = snap.peak_commit_mib
+                if comp["peak_commit_mib"] is None or snap.peak_commit_mib > comp["peak_commit_mib"]:
+                    comp["peak_commit_mib"] = snap.peak_commit_mib
+            for free_val in (snap.free_ram_gib_before, snap.free_ram_gib_after):
+                if free_val is not None:
+                    if self._totals.min_free_ram_gib is None or free_val < self._totals.min_free_ram_gib:
+                        self._totals.min_free_ram_gib = free_val
+            if snap.gpu_vram_mib is not None:
+                self._totals.total_gpu_vram_mib = (self._totals.total_gpu_vram_mib or 0.0) + snap.gpu_vram_mib
+
+    def check_compliance(
+        self,
+        snap: ResourceSnapshot,
+        *,
+        require_job_object_on_windows: bool = True,
+        require_measured_memory: bool = True,
+        cgroup_dir_override: Path | None = None,
+        allow_test_override: bool = False,
+    ) -> tuple[bool, tuple[str, ...]]:
+        """Check snapshot compliance AND enforce verified cgroup v2 when required by profile."""
+        violations: list[str] = []
+        if require_measured_memory:
+            if snap.peak_rss_mib is None:
+                violations.append("peak_rss_mib unavailable")
+            if snap.wall_seconds is None:
+                violations.append("wall_seconds unavailable")
+        if snap.peak_rss_mib is not None and snap.peak_rss_mib > self.budget.max_rss_mib:
+            violations.append(f"peak_rss_mib={snap.peak_rss_mib:.2f} > {self.budget.max_rss_mib:.2f}")
+        if snap.peak_commit_mib is not None and snap.peak_commit_mib > self.budget.max_commit_mib:
+            violations.append(f"peak_commit_mib={snap.peak_commit_mib:.2f} > {self.budget.max_commit_mib:.2f}")
+        if snap.wall_seconds is not None and snap.wall_seconds > self.budget.max_wall_seconds:
+            violations.append(f"wall_seconds={snap.wall_seconds:.3f} > {self.budget.max_wall_seconds:.3f}")
+        if snap.cpu_seconds is not None and snap.cpu_seconds > self.budget.max_cpu_seconds:
+            violations.append(f"cpu_seconds={snap.cpu_seconds:.3f} > {self.budget.max_cpu_seconds:.3f}")
+        if snap.disk_written_mib is not None and snap.disk_written_mib > self.budget.max_disk_mib:
+            violations.append(f"disk_written_mib={snap.disk_written_mib:.2f} > {self.budget.max_disk_mib:.2f}")
+        if snap.peak_process_count is not None and snap.peak_process_count > self.budget.max_processes:
+            violations.append(f"peak_process_count={snap.peak_process_count} > {self.budget.max_processes}")
+        if snap.gpu_vram_mib is not None and snap.gpu_vram_mib > self.budget.max_vram_mib:
+            violations.append(f"gpu_vram_mib={snap.gpu_vram_mib:.2f} > {self.budget.max_vram_mib:.2f}")
+        if snap.api_tokens_used > self.budget.max_api_tokens:
+            violations.append(f"api_tokens_used={snap.api_tokens_used} > {self.budget.max_api_tokens}")
+        if snap.cost_usd > self.budget.max_cost_usd + 1e-12:
+            violations.append(f"cost_usd={snap.cost_usd:.6f} > {self.budget.max_cost_usd:.6f}")
+        if os.name == "nt" and require_job_object_on_windows:
+            if snap.job_object_assigned is not True:
+                violations.append("Windows Job Object was not assigned to isolated worker")
+            if snap.metric_status.get("peak_commit_mib") != MetricStatus.MEASURED.value:
+                violations.append("Windows peak_commit_mib was not measured")
+        if self.profile.require_cgroup_v2:
+            try:
+                self.verify_enforcement(
+                    cgroup_dir_override=cgroup_dir_override,
+                    allow_test_override=allow_test_override,
+                )
+            except ResourceLimitError as exc:
+                violations.append(str(exc))
+        return (len(violations) == 0, tuple(violations))
+
+    def snapshot_totals(self) -> dict[str, Any]:
+        with self._lock:
+            out = self._totals.to_dict()
+            out["profile_id"] = self.profile.profile_id
+            out["thread_enforcement_level"] = "SOFTWARE_RESERVATION_ONLY"
+            out["active_vram_by_device_mib"] = {
+                f"gpu_{k}": round(v, 3) for k, v in sorted(self._active_vram_mib.items())
+            }
+            return out
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {
                 "profile_id": self.profile.profile_id,
-                "active_threads": self._active_threads,
-                "max_logical_threads": self.profile.max_logical_threads,
+                "active_threads": self._totals.active_threads,
+                "active_processes": self._totals.active_processes,
+                "reserved_disk_mib": round(self._totals.reserved_disk_mib, 3),
+                "max_logical_threads": min(self.profile.max_logical_threads, self.budget.max_logical_threads),
                 "thread_enforcement_level": "SOFTWARE_RESERVATION_ONLY",
-                "active_vram_by_device_mib": {f"gpu_{k}": round(v, 3) for k, v in sorted(self._active_vram_mib.items())},
-                "leases_granted": self._leases_granted,
-                "leases_rejected": self._leases_rejected,
+                "active_vram_by_device_mib": {
+                    f"gpu_{k}": round(v, 3) for k, v in sorted(self._active_vram_mib.items())
+                },
+                "leases_granted": self._totals.leases_granted,
+                "leases_rejected": self._totals.leases_rejected,
             }

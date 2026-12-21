@@ -38,6 +38,7 @@ from .ir import (
     validate_program,
 )
 from .isolation import run_isolated_candidate_worker
+from .resource_v2 import ResourceControllerV2
 from .resources import CentralResourceController
 
 _IND_EPS = 1e-8
@@ -352,13 +353,15 @@ class IndependentVerificationAuthority:
         self,
         policy: VerificationPolicy | None = None,
         *,
-        resource_controller: CentralResourceController | None = None,
+        resource_controller: ResourceControllerV2 | CentralResourceController | None = None,
         artifact_store: ArtifactStore | None = None,
         ledger: AppendOnlyEventLedger | None = None,
     ) -> None:
         self._policy = policy or VerificationPolicy()
         self._policy_hash = self._policy.content_hash()
-        self.resource_controller = resource_controller or CentralResourceController()
+        self.resource_controller: ResourceControllerV2 | CentralResourceController = (
+            resource_controller if resource_controller is not None else ResourceControllerV2.from_budget()
+        )
         self.artifact_store = artifact_store
         self.ledger = ledger
 

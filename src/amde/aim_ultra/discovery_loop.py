@@ -9,8 +9,8 @@ into one real, reproducible, fail-closed vertical slice:
     -> TypedDseEngine (AlgIR candidates + strict validate_dse_change gating)
     -> EmpiricalDiscoveryWorldModel (Bayesian/ridge surrogate; advisory ranking ONLY;
        forced eval for high uncertainty, promotion candidates & audit sample; holdout-isolated)
-    -> Controlled Execution (ResourceControllerV2 + CentralResourceController +
-       isolated subprocess worker + fail-closed ContentAddressedCache)
+    -> Controlled Execution (single canonical ResourceControllerV2 +
+     isolated subprocess worker + fail-closed ContentAddressedCache)
     -> IndependentVerificationAuthority (scalar ref + differential + determinism +
        property + metamorphic + replay)
     -> All-Outcome Persistence (single canonical WalEventLedger [synchronous=FULL] +
@@ -108,7 +108,6 @@ from .isolation import run_isolated_candidate_worker
 from .ledger_wal import WalEventLedger
 from .memory import ContinualKnowledgeStore, KnowledgeEntry
 from .resource_v2 import ResourceControllerV2, ResourceProfile, profile_dev_workstation
-from .resources import CentralResourceController
 from .verification import IndependentVerificationAuthority
 
 _FORBIDDEN_WORLD_MODEL_SPLITS: frozenset[SplitRole] = frozenset(
@@ -732,13 +731,18 @@ class UnifiedDiscoveryEngine:
         self.root = Path(work_dir)
         self.root.mkdir(parents=True, exist_ok=True)
         self.resource_profile = resource_profile or profile_dev_workstation()
-        self.resource_v2 = ResourceControllerV2(self.resource_profile)
         self.budget = budget or ResourceBudget(
-            max_logical_threads=self.resource_profile.max_logical_threads,
+            max_logical_threads=min(4, self.resource_profile.max_logical_threads),
             worker_threads=1,
             max_wall_seconds=30.0,
         )
-        self.resource_ctrl = CentralResourceController(self.budget, disk_root=self.root)
+        # ONE canonical resource-control authority across orchestrator, worker & verifier.
+        self.resource_controller = ResourceControllerV2(
+            self.resource_profile,
+            budget=self.budget,
+            disk_root=self.root,
+        )
+        self.resource_v2 = self.resource_controller  # Back-compat alias (same object, zero duplicate state).
         # ONE canonical WAL ledger for verifier, failure atlas, continual memory & orchestrator.
         self.ledger = WalEventLedger(self.root / "ledger" / "aim_ultra_events.sqlite")
         self.artifact_store = ArtifactStore(self.root / "artifacts")
@@ -752,7 +756,7 @@ class UnifiedDiscoveryEngine:
         )
         self.verifier = IndependentVerificationAuthority(
             self.policy,
-            resource_controller=self.resource_ctrl,
+            resource_controller=self.resource_controller,
             artifact_store=self.artifact_store,
             ledger=self.ledger,
         )
@@ -875,22 +879,21 @@ class UnifiedDiscoveryEngine:
                 final_loss = lookup.value.get("final_loss")
                 wall_s = float(lookup.value.get("wall_seconds", 0.0))
             else:
-                with self.resource_v2.reserve_threads("unified_worker", threads=1):
-                    with self.resource_ctrl.reserve("unified_worker", threads=1, processes=1):
-                        wres = run_isolated_candidate_worker(
-                            {
-                                "action": "eval_quad",
-                                "program": program.to_dict(include_metadata=False),
-                                "backend": requested_backend,
-                                "weights": weights.tolist(),
-                                "target": target.tolist(),
-                                "x0": x0.tolist(),
-                                "steps": steps,
-                                "lr": lr,
-                            },
-                            budget=self.budget,
-                            resource_controller=self.resource_ctrl,
-                        )
+                with self.resource_controller.reserve("unified_worker", threads=1, processes=1):
+                    wres = run_isolated_candidate_worker(
+                        {
+                            "action": "eval_quad",
+                            "program": program.to_dict(include_metadata=False),
+                            "backend": requested_backend,
+                            "weights": weights.tolist(),
+                            "target": target.tolist(),
+                            "x0": x0.tolist(),
+                            "steps": steps,
+                            "lr": lr,
+                        },
+                        budget=self.budget,
+                        resource_controller=self.resource_controller,
+                    )
                 wall_s = float(wres.resource_snapshot.wall_seconds)
                 worker_ok = bool(wres.ok and wres.response is not None)
                 worker_error = wres.error

@@ -29,6 +29,7 @@ from .contracts import (
     strict_canonical_json,
     strict_json_loads,
 )
+from .resource_v2 import ResourceControllerV2
 from .resources import CentralResourceController, probe_host_resources, scrub_environment
 
 # Win32 Job Object extended limit flags (wrapping V7.1.1 amde.runtime.job.WindowsJobObject structs)
@@ -441,7 +442,7 @@ def run_isolated_candidate_worker(
     request_payload: Mapping[str, Any],
     *,
     budget: ResourceBudget | None = None,
-    resource_controller: CentralResourceController | None = None,
+    resource_controller: ResourceControllerV2 | CentralResourceController | None = None,
     timeout_s: float | None = None,
     work_base_dir: str | Path | None = None,
     extra_pythonpath: str | None = None,
