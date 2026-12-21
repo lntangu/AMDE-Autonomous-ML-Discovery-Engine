@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, field
+import inspect
 import math
 from typing import Any, Mapping, Protocol, Sequence
 
@@ -17,11 +18,13 @@ from .contracts import (
     EvidencePointer,
     ExperimentProtocolError,
     SCHEMA_VERSION,
+    TamperDetectedError,
     require_finite_float,
     require_int_not_bool,
     require_non_empty_str,
     require_sha256,
     sha256_canonical,
+    strict_canonical_json,
     utc_now_iso,
 )
 
@@ -292,18 +295,26 @@ class ControlledSelfEvolutionController:
         hypothesis_registry: HypothesisRegistry | None = None,
         require_registered_hypothesis: bool = True,
         alpha: float = 0.05,
+        ledger: Any | None = None,
+        controller_id: str = "default",
+        auto_reload: bool = True,
     ) -> None:
-        from .contracts import strict_canonical_json
-
         require_finite_float(alpha, "alpha", min_value=1e-6, max_value=0.25)
+        cid = require_non_empty_str(controller_id, "controller_id", max_len=128)
         cfg_copy = copy.deepcopy(dict(initial_config))
         strict_canonical_json(cfg_copy)  # Validates finiteness & forbidden keys before storing.
+        self._initial_config = copy.deepcopy(cfg_copy)
         self._config = cfg_copy
         self._config_history: list[tuple[str, dict[str, Any]]] = []
         self._decisions: list[SelfEvolutionDecision] = []
         self._registry = hypothesis_registry
         self.require_registered_hypothesis = require_registered_hypothesis
         self.alpha = alpha
+        self.ledger = ledger
+        self.controller_id = cid
+        self.auto_reload = bool(auto_reload)
+        if self.ledger is not None and self.auto_reload:
+            self.reload_from_ledger()
 
     @property
     def current_config(self) -> dict[str, Any]:
@@ -316,30 +327,246 @@ class ControlledSelfEvolutionController:
     def decisions(self) -> tuple[SelfEvolutionDecision, ...]:
         return tuple(self._decisions)
 
-    def evaluate_proposal(self, prop: SelfEvolutionProposal, *, role: AuthorityRole) -> SelfEvolutionDecision:
-        from .contracts import strict_canonical_json
+    def _append_ledger(
+        self,
+        event_type: str,
+        payload: Mapping[str, Any],
+        *,
+        actor_role: AuthorityRole,
+        event_id: str,
+    ) -> dict[str, Any] | None:
+        if self.ledger is None:
+            return None
+        accepts_event_id = False
+        try:
+            params = inspect.signature(self.ledger.append).parameters
+            accepts_event_id = (
+                "event_id" in params
+                or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+            )
+        except (TypeError, ValueError):
+            accepts_event_id = False
+        if accepts_event_id:
+            return self.ledger.append(event_type, dict(payload), actor_role=actor_role, event_id=event_id)
+        return self.ledger.append(event_type, dict(payload), actor_role=actor_role)
 
-        if role not in (AuthorityRole.PROMOTION_GATE, AuthorityRole.VERIFIER):
-            dec = SelfEvolutionDecision(prop.proposal_id, False, f"unauthorized_role:{role.value}", None)
-            self._decisions.append(dec)
-            return dec
+    def reload_from_ledger(self) -> int:
+        """Verify ledger chain and deterministically reconstruct controller state for `self.controller_id`."""
+        if self.ledger is None:
+            return 0
+        if hasattr(self.ledger, "verify_chain"):
+            try:
+                params = inspect.signature(self.ledger.verify_chain).parameters
+                if "require_anchor" in params:
+                    self.ledger.verify_chain(require_anchor=False)
+                else:
+                    self.ledger.verify_chain()
+            except (TypeError, ValueError):
+                self.ledger.verify_chain()
+
+        if hasattr(self.ledger, "iter_events"):
+            raw_events = self.ledger.iter_events()
+        elif hasattr(self.ledger, "read_all"):
+            raw_events = self.ledger.read_all()
+        else:
+            raise ExperimentProtocolError("Attached ledger does not support iter_events() or read_all()")
+
+        cfg = copy.deepcopy(self._initial_config)
+        history: list[tuple[str, dict[str, Any]]] = []
+        decisions: list[SelfEvolutionDecision] = []
+        replayed = 0
+
+        for ev in raw_events:
+            if not isinstance(ev, Mapping):
+                continue
+            etype = ev.get("event_type")
+            if etype not in ("SELF_EVOLUTION_DECISION", "SELF_EVOLUTION_ROLLBACK"):
+                continue
+            payload = ev.get("payload")
+            if not isinstance(payload, Mapping):
+                raise TamperDetectedError(f"Invalid payload in {etype} ledger event")
+            ev_cid = payload.get("controller_id")
+            if ev_cid is None:
+                if self.controller_id != "default":
+                    continue
+            elif ev_cid != self.controller_id:
+                continue
+
+            if etype == "SELF_EVOLUTION_DECISION":
+                proposal_id = require_non_empty_str(payload.get("proposal_id"), "proposal_id")
+                raw_accepted = payload.get("accepted")
+                if not isinstance(raw_accepted, bool):
+                    raise TamperDetectedError(f"SELF_EVOLUTION_DECISION {proposal_id!r} accepted must be bool")
+                accepted = raw_accepted
+                reason = require_non_empty_str(payload.get("reason"), "reason")
+                applied_hash = payload.get("applied_config_sha256")
+                if applied_hash is not None:
+                    require_sha256(applied_hash, "applied_config_sha256")
+                recorded_at = str(payload.get("recorded_at") or ev.get("ts") or utc_now_iso())
+
+                if accepted:
+                    new_cfg_raw = payload.get("new_config")
+                    if not isinstance(new_cfg_raw, Mapping):
+                        raise TamperDetectedError(
+                            f"Accepted SELF_EVOLUTION_DECISION {proposal_id!r} missing new_config"
+                        )
+                    new_cfg = copy.deepcopy(dict(new_cfg_raw))
+                    strict_canonical_json(new_cfg)
+                    new_hash = sha256_canonical(new_cfg)
+                    if applied_hash is not None and new_hash != applied_hash:
+                        raise TamperDetectedError(
+                            f"SELF_EVOLUTION_DECISION {proposal_id!r} applied_config_sha256 mismatch"
+                        )
+                    base_hash = payload.get("base_config_sha256")
+                    if base_hash is not None and base_hash != sha256_canonical(cfg):
+                        raise TamperDetectedError(
+                            f"SELF_EVOLUTION_DECISION {proposal_id!r} base_config_sha256 mismatch"
+                        )
+                    prev_cfg_raw = payload.get("previous_config")
+                    if prev_cfg_raw is not None:
+                        if not isinstance(prev_cfg_raw, Mapping):
+                            raise TamperDetectedError(
+                                f"SELF_EVOLUTION_DECISION {proposal_id!r} invalid previous_config"
+                            )
+                        prev_cfg = copy.deepcopy(dict(prev_cfg_raw))
+                        strict_canonical_json(prev_cfg)
+                        if sha256_canonical(prev_cfg) != sha256_canonical(cfg):
+                            raise TamperDetectedError(
+                                f"SELF_EVOLUTION_DECISION {proposal_id!r} previous_config mismatch"
+                            )
+                    else:
+                        prev_cfg = copy.deepcopy(cfg)
+                    snap_id = str(payload.get("rollback_snapshot_id") or f"snap:{proposal_id}")
+                    history.append((snap_id, prev_cfg))
+                    cfg = new_cfg
+
+                decisions.append(
+                    SelfEvolutionDecision(
+                        proposal_id=proposal_id,
+                        accepted=accepted,
+                        reason=reason,
+                        applied_config_sha256=applied_hash,
+                        recorded_at=recorded_at,
+                    )
+                )
+                replayed += 1
+
+            elif etype == "SELF_EVOLUTION_ROLLBACK":
+                if not history:
+                    raise TamperDetectedError("SELF_EVOLUTION_ROLLBACK event encountered with empty config history")
+                snap_id, prev_cfg = history.pop()
+                expected_snap = payload.get("expected_snapshot_id")
+                if expected_snap is not None and expected_snap != snap_id:
+                    raise TamperDetectedError(
+                        f"SELF_EVOLUTION_ROLLBACK snapshot mismatch: {expected_snap!r} != {snap_id!r}"
+                    )
+                restored_raw = payload.get("restored_config")
+                if restored_raw is not None:
+                    if not isinstance(restored_raw, Mapping):
+                        raise TamperDetectedError("SELF_EVOLUTION_ROLLBACK invalid restored_config")
+                    restored_cfg = copy.deepcopy(dict(restored_raw))
+                    strict_canonical_json(restored_cfg)
+                    if sha256_canonical(restored_cfg) != sha256_canonical(prev_cfg):
+                        raise TamperDetectedError("SELF_EVOLUTION_ROLLBACK restored_config != history snapshot")
+                else:
+                    restored_cfg = copy.deepcopy(prev_cfg)
+                    strict_canonical_json(restored_cfg)
+                restored_hash = sha256_canonical(restored_cfg)
+                rec_hash = payload.get("restored_config_sha256")
+                if rec_hash is not None and rec_hash != restored_hash:
+                    raise TamperDetectedError("SELF_EVOLUTION_ROLLBACK restored_config_sha256 mismatch")
+
+                cfg = restored_cfg
+                recorded_at = str(payload.get("recorded_at") or ev.get("ts") or utc_now_iso())
+                reason = str(payload.get("reason") or f"rolled_back_to:{snap_id}")
+                proposal_id = str(payload.get("proposal_id") or f"rollback:{snap_id}")
+                decisions.append(
+                    SelfEvolutionDecision(
+                        proposal_id=proposal_id,
+                        accepted=True,
+                        reason=reason,
+                        applied_config_sha256=restored_hash,
+                        recorded_at=recorded_at,
+                    )
+                )
+                replayed += 1
+
+        strict_canonical_json(cfg)
+        self._config = cfg
+        self._config_history = history
+        self._decisions = decisions
+        return replayed
+
+    def _persist_decision(
+        self,
+        dec: SelfEvolutionDecision,
+        prop: SelfEvolutionProposal,
+        *,
+        role: AuthorityRole,
+        accepted_cfg: dict[str, Any] | None = None,
+    ) -> SelfEvolutionDecision:
+        if self.ledger is not None:
+            decision_idx = len(self._decisions)
+            req_role = role.value if isinstance(role, AuthorityRole) else str(role)
+            payload: dict[str, Any] = {
+                "controller_id": self.controller_id,
+                "decision_index": decision_idx,
+                "proposal_id": dec.proposal_id,
+                "accepted": dec.accepted,
+                "reason": dec.reason,
+                "applied_config_sha256": dec.applied_config_sha256,
+                "recorded_at": dec.recorded_at,
+                "base_config_sha256": prop.base_config_sha256,
+                "rollback_snapshot_id": prop.rollback_snapshot_id,
+                "requested_role": req_role,
+            }
+            if dec.accepted and accepted_cfg is not None:
+                payload["previous_config"] = copy.deepcopy(self._config)
+                payload["new_config"] = copy.deepcopy(accepted_cfg)
+
+            ev_digest = sha256_canonical(
+                {
+                    "controller_id": self.controller_id,
+                    "decision_index": decision_idx,
+                    "proposal_id": dec.proposal_id,
+                    "accepted": dec.accepted,
+                    "reason": dec.reason,
+                    "applied_config_sha256": dec.applied_config_sha256,
+                    "base_config_sha256": prop.base_config_sha256,
+                    "rollback_snapshot_id": prop.rollback_snapshot_id,
+                    "requested_role": req_role,
+                }
+            )[:16]
+            event_id = f"secs:{self.controller_id[:24]}:dec:{decision_idx}:{ev_digest}"
+            ledger_role = (
+                role if role in (AuthorityRole.PROMOTION_GATE, AuthorityRole.VERIFIER) else AuthorityRole.VERIFIER
+            )
+            self._append_ledger("SELF_EVOLUTION_DECISION", payload, actor_role=ledger_role, event_id=event_id)
+
+        if dec.accepted and accepted_cfg is not None:
+            self._config_history.append((prop.rollback_snapshot_id, copy.deepcopy(self._config)))
+            self._config = accepted_cfg
+        self._decisions.append(dec)
+        return dec
+
+    def evaluate_proposal(self, prop: SelfEvolutionProposal, *, role: AuthorityRole) -> SelfEvolutionDecision:
+        if not isinstance(role, AuthorityRole) or role not in (AuthorityRole.PROMOTION_GATE, AuthorityRole.VERIFIER):
+            role_label = role.value if isinstance(role, AuthorityRole) else repr(role)
+            dec = SelfEvolutionDecision(prop.proposal_id, False, f"unauthorized_role:{role_label}", None)
+            return self._persist_decision(dec, prop, role=role)
         if prop.touches_source_tree:
             dec = SelfEvolutionDecision(prop.proposal_id, False, "source_tree_edits_forbidden", None)
-            self._decisions.append(dec)
-            return dec
+            return self._persist_decision(dec, prop, role=role)
         if prop.base_config_sha256 != self.current_config_hash:
             dec = SelfEvolutionDecision(prop.proposal_id, False, "stale_base_config_hash", None)
-            self._decisions.append(dec)
-            return dec
+            return self._persist_decision(dec, prop, role=role)
         if not prop.resource_compliant:
             dec = SelfEvolutionDecision(prop.proposal_id, False, "resource_non_compliant", None)
-            self._decisions.append(dec)
-            return dec
+            return self._persist_decision(dec, prop, role=role)
         if self.require_registered_hypothesis:
             if self._registry is None or self._registry.get(prop.hypothesis_id) is None:
                 dec = SelfEvolutionDecision(prop.proposal_id, False, f"unregistered_hypothesis:{prop.hypothesis_id}", None)
-                self._decisions.append(dec)
-                return dec
+                return self._persist_decision(dec, prop, role=role)
         # Validate candidate config serialization + forbidden keys BEFORE mutating live state!
         try:
             candidate_cfg = copy.deepcopy(dict(prop.new_config))
@@ -347,8 +574,7 @@ class ControlledSelfEvolutionController:
             new_hash = sha256_canonical(candidate_cfg)
         except Exception as exc:
             dec = SelfEvolutionDecision(prop.proposal_id, False, f"invalid_new_config:{type(exc).__name__}", None)
-            self._decisions.append(dec)
-            return dec
+            return self._persist_decision(dec, prop, role=role)
         if (
             not math.isfinite(prop.heldout_improvement)
             or not math.isfinite(prop.ci_low)
@@ -358,28 +584,58 @@ class ControlledSelfEvolutionController:
             or prop.adjusted_p_value > self.alpha
         ):
             dec = SelfEvolutionDecision(prop.proposal_id, False, "insufficient_statistical_evidence", None)
-            self._decisions.append(dec)
-            return dec
+            return self._persist_decision(dec, prop, role=role)
 
-        self._config_history.append((prop.rollback_snapshot_id, copy.deepcopy(self._config)))
-        self._config = candidate_cfg
         dec = SelfEvolutionDecision(prop.proposal_id, True, "accepted_bounded_config_evolution", new_hash)
-        self._decisions.append(dec)
-        return dec
+        return self._persist_decision(dec, prop, role=role, accepted_cfg=candidate_cfg)
 
     def rollback(self, *, role: AuthorityRole = AuthorityRole.PROMOTION_GATE, expected_snapshot_id: str | None = None) -> dict[str, Any]:
-        if role not in (AuthorityRole.PROMOTION_GATE, AuthorityRole.VERIFIER):
-            raise ExperimentProtocolError(f"Role {role.value} not authorized to roll back controller config")
+        if not isinstance(role, AuthorityRole) or role not in (AuthorityRole.PROMOTION_GATE, AuthorityRole.VERIFIER):
+            role_label = role.value if isinstance(role, AuthorityRole) else repr(role)
+            raise ExperimentProtocolError(f"Role {role_label} not authorized to roll back controller config")
         if not self._config_history:
             raise ExperimentProtocolError("No prior config snapshot available for rollback")
         snap_id, prev_cfg = self._config_history[-1]
         if expected_snapshot_id is not None and snap_id != expected_snapshot_id:
             raise ExperimentProtocolError(f"Rollback snapshot mismatch: expected {expected_snapshot_id!r}, top={snap_id!r}")
+
+        restored_cfg = copy.deepcopy(prev_cfg)
+        strict_canonical_json(restored_cfg)
+        restored_hash = sha256_canonical(restored_cfg)
+        dec = SelfEvolutionDecision(f"rollback:{snap_id}", True, f"rolled_back_to:{snap_id}", restored_hash)
+
+        if self.ledger is not None:
+            decision_idx = len(self._decisions)
+            payload = {
+                "controller_id": self.controller_id,
+                "decision_index": decision_idx,
+                "proposal_id": dec.proposal_id,
+                "accepted": True,
+                "reason": dec.reason,
+                "applied_config_sha256": restored_hash,
+                "recorded_at": dec.recorded_at,
+                "rollback_snapshot_id": snap_id,
+                "expected_snapshot_id": expected_snapshot_id,
+                "restored_config": restored_cfg,
+                "restored_config_sha256": restored_hash,
+                "requested_role": role.value,
+            }
+            rb_digest = sha256_canonical(
+                {
+                    "controller_id": self.controller_id,
+                    "decision_index": decision_idx,
+                    "snapshot_id": snap_id,
+                    "expected_snapshot_id": expected_snapshot_id,
+                    "restored_config_sha256": restored_hash,
+                    "requested_role": role.value,
+                }
+            )[:16]
+            event_id = f"secs:{self.controller_id[:24]}:rb:{decision_idx}:{rb_digest}"
+            self._append_ledger("SELF_EVOLUTION_ROLLBACK", payload, actor_role=role, event_id=event_id)
+
         self._config_history.pop()
-        self._config = prev_cfg
-        self._decisions.append(
-            SelfEvolutionDecision(f"rollback:{snap_id}", True, f"rolled_back_to:{snap_id}", self.current_config_hash)
-        )
+        self._config = restored_cfg
+        self._decisions.append(dec)
         return self.current_config
 
 

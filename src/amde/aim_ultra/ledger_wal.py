@@ -516,6 +516,84 @@ class WalEventLedger:
         """Cross-check membership against snapshot-verified row digest."""
         return self.get_verified_event(seq, event_sha256) is not None
 
+    def iter_events(
+        self,
+        *,
+        event_type: str | None = None,
+        from_seq: int = 1,
+    ) -> list[dict[str, Any]]:
+        """Read and digest-verify ordered events inside a consistent WAL snapshot."""
+        require_int_not_bool(from_seq, "from_seq", min_value=1)
+        etype_filter: str | None = None
+        if event_type is not None:
+            etype_filter = require_non_empty_str(event_type, "event_type", max_len=128)
+
+        rows: list[tuple[Any, ...]]
+        with self._connection() as conn:
+            conn.execute("BEGIN;")
+            try:
+                if etype_filter is not None:
+                    rows = conn.execute(
+                        "SELECT seq, event_id, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256 "
+                        "FROM events WHERE seq >= ? AND event_type = ? ORDER BY seq ASC;",
+                        (from_seq, etype_filter),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT seq, event_id, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256 "
+                        "FROM events WHERE seq >= ? ORDER BY seq ASC;",
+                        (from_seq,),
+                    ).fetchall()
+                conn.execute("COMMIT;")
+            except Exception:
+                conn.execute("ROLLBACK;")
+                raise
+
+        events: list[dict[str, Any]] = []
+        check_full_chain = (etype_filter is None and from_seq == 1)
+        expected_prev = GENESIS_HASH
+        for idx, row in enumerate(rows, start=1):
+            seq, eid, sv, prev_sha, ts, etype, arole, pjson, rec_sha = row
+            if isinstance(seq, bool):
+                raise BrokenChainError(f"Invalid boolean seq in WAL events: {seq!r}")
+            seq_int = int(seq)
+            if seq_int < from_seq:
+                raise BrokenChainError(f"Unexpected seq {seq_int} < from_seq {from_seq}")
+            if check_full_chain:
+                if seq_int != idx:
+                    raise BrokenChainError(f"Non-monotonic seq at position {idx}: got {seq!r}")
+                if str(prev_sha) != expected_prev:
+                    raise BrokenChainError(f"Chain break at seq {seq_int}: prev_sha256 mismatch")
+            elif seq_int == 1 and str(prev_sha) != GENESIS_HASH:
+                raise BrokenChainError("Chain break at seq 1: prev_sha256 != GENESIS_HASH")
+
+            try:
+                payload_obj = strict_json_loads(pjson)
+            except Exception as exc:
+                raise BrokenChainError(f"Invalid payload_json at seq {seq_int}: {exc}") from exc
+
+            body = {
+                "schema_version": sv,
+                "seq": seq_int,
+                "prev_sha256": str(prev_sha),
+                "ts": str(ts),
+                "event_type": str(etype),
+                "actor_role": str(arole),
+                "payload": payload_obj,
+            }
+            recomputed = self._event_digest(body)
+            if str(rec_sha) != recomputed:
+                raise BrokenChainError(f"Event tampered at seq {seq_int}: {rec_sha} != {recomputed}")
+            expected_prev = recomputed
+            events.append(
+                {
+                    **body,
+                    "event_id": str(eid),
+                    "event_sha256": recomputed,
+                }
+            )
+        return events
+
     def export_anchor(self, target_path: str | Path | None = None) -> dict[str, Any]:
         """Write atomic head anchor sidecar matching `AppendOnlyEventLedger` fields."""
         head = self.fast_head()

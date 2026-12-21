@@ -62,6 +62,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "m4_secs_wal_strategic_cli",
+      "timestamp_utc": "2026-12-21T15:44:00Z",
+      "workload_id": "M4-secs-wal-mem-amf-str-scheduler-alg002-cli",
+      "tier": "B",
+      "model_or_tool": "Teamwork (implementer + test_writer + reviewer + challenger)",
+      "worker_count": 6,
+      "context_strategy": "SPEC.md Section 6 M4 + disjoint files + Gate 2 Reviewer/Challenger repair loop",
+      "status": "PASS",
+      "verification_evidence": "14/14 test_secs_wal_strategic_cli.py + 6/6 test_alg_portfolio.py + 50/50 regression & manifest tests PASS (70 passed, 2 skipped Windows symlink); validate-ledger PASS; verify_research_manifest.py PASS (1274 release + 4884 research); SHA256SUMS.txt byte-identical (aedc09d1...).",
+      "defects_found": 7,
+      "rework_count": 1,
+      "elapsed_seconds": 85.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

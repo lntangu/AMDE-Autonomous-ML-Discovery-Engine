@@ -42,6 +42,7 @@ import numpy as np
 
 from amde.research.hypotheses import HypothesisRegistry
 
+from .alg_portfolio import MultiDomainAlgorithmPortfolio
 from .cas_cache import (
     CacheKey,
     CacheStatus,
@@ -123,12 +124,14 @@ from .memory import ContinualKnowledgeStore, KnowledgeEntry
 from .portfolio_tracks import (
     CeOceArchiveTrack,
     MetaSearchEvolutionTrack,
-    MultiDomainAlgorithmPortfolio,
     SgNnePortfolioTrack,
     TestTimeAdaptationTrack,
     WsCpsTrack,
 )
+from .providers.kaggle import KaggleProviderAdapter
 from .resource_v2 import ResourceControllerV2, ResourceProfile, profile_dev_workstation
+from .scheduler import UnifiedJobScheduler
+from .strategic import MultiRoleStrategicReasoner, VALID_STRATEGIC_ROLES
 from .verification import IndependentVerificationAuthority
 from .world_model import (
     CalibratedDiscoveryWorldModel,
@@ -454,6 +457,8 @@ class UnifiedDiscoveryEngine:
         dse: CompositionalDseEngine | TypedDseEngine | None = None,
         portfolio_tracks: Mapping[str, Any] | None = None,
         algorithm_portfolio: MultiDomainAlgorithmPortfolio | None = None,
+        scheduler: UnifiedJobScheduler | None = None,
+        kaggle_adapter: KaggleProviderAdapter | None = None,
         initial_config: Mapping[str, Any] | None = None,
         hypothesis_registry: HypothesisRegistry | None = None,
     ) -> None:
@@ -518,10 +523,20 @@ class UnifiedDiscoveryEngine:
         self._covered_families: set[str] = set()
 
         self.hypothesis_registry = hypothesis_registry or HypothesisRegistry(self.root / "hypotheses" / "registry.sqlite")
+        self.kaggle_adapter = kaggle_adapter
+        self.scheduler = scheduler or UnifiedJobScheduler(
+            self.resource_controller,
+            kaggle_adapter=kaggle_adapter,
+            ledger=self.ledger,
+            failure_atlas=self.failure_atlas,
+            state_path=self.root / "scheduler" / "state.json",
+        )
         self.evolution = ControlledSelfEvolutionController(
             initial_config or {"default_lr": 0.05, "default_steps": 12, "world_model_enabled": True},
             hypothesis_registry=self.hypothesis_registry,
             require_registered_hypothesis=True,
+            ledger=self.ledger,
+            controller_id="unified_engine",
         )
         self._deps_sha = sha256_canonical({"ir_version": IR_VERSION, "op_contract": OPERATOR_CONTRACT_VERSION})
         self._runtime_sha = sha256_canonical({"protocol": _PROTOCOL_VERSION, "schema": SCHEMA_VERSION})
@@ -881,6 +896,7 @@ class UnifiedDiscoveryEngine:
         update_world_model: bool = True,
         use_portfolio_tracks: bool = True,
         max_evals: int | None = None,
+        strategic_max_tokens: int | None = None,
         mode: ExecutionMode = ExecutionMode.RESEARCH,
     ) -> dict[str, Any]:
         """Run one complete closed-loop discovery cycle with real verification & persistence."""
@@ -896,10 +912,29 @@ class UnifiedDiscoveryEngine:
                     "run_cycle refuses SplitRole.VALIDATION task_override to prevent leakage into TRAIN memory/world_model"
                 )
         mem_report = self.resource_v2.verify_enforcement()
+        strategic_ctx = {
+            "round_id": round_id,
+            "seed": seed,
+            "space_sha256": self.dse.current_space_sha256,
+            "covered_families": sorted(self._covered_families),
+        }
+        if strategic_max_tokens is not None:
+            s_max_tokens = require_int_not_bool(strategic_max_tokens, "strategic_max_tokens", min_value=0)
+            s_roles: tuple[str, ...] = (
+                ("PLANNER", "PROPOSER", "CRITIC")
+                if isinstance(self.strategic_reasoner, MultiRoleStrategicReasoner)
+                else ("PROPOSER",)
+            )
+        elif isinstance(self.strategic_reasoner, MultiRoleStrategicReasoner):
+            s_max_tokens = 256
+            s_roles = ("PLANNER", "PROPOSER", "CRITIC")
+        else:
+            s_max_tokens = 0
+            s_roles = ("PROPOSER",)
         advice = self.strategic_reasoner.propose(
-            {"round_id": round_id, "seed": seed, "space_sha256": self.dse.current_space_sha256},
-            allowed_roles=("PROPOSER",),
-            max_tokens=0,
+            strategic_ctx,
+            allowed_roles=s_roles,
+            max_tokens=s_max_tokens,
         )
         if task_override is not None:
             eff_steps = int(steps if steps is not None else getattr(task_override, "steps", 12))
@@ -1133,6 +1168,8 @@ class UnifiedDiscoveryEngine:
             "task": chal_spec.to_dict(),
             "split_role": task.split_role.value,
             "strategic_mode": advice.get("mode", "unknown"),
+            "strategic_tokens_used": int(advice.get("tokens_used", 0)),
+            "strategic_op_hints": list(advice.get("op_hints", ())),
             "consensus_is_proof": False,
             "candidates_total": len(bundles),
             "candidates_executed": sum(1 for o in outcomes if o.executed),
@@ -1226,15 +1263,7 @@ class UnifiedDiscoveryEngine:
         *,
         role: AuthorityRole = AuthorityRole.PROMOTION_GATE,
     ) -> SelfEvolutionDecision:
-        dec = self.evolution.evaluate_proposal(proposal, role=role)
-        dec_hash = sha256_canonical(dec.to_dict())[:12]
-        self.ledger.append(
-            "SELF_EVOLUTION_DECISION",
-            {**dec.to_dict(), "requested_role": role.value},
-            actor_role=role if role in (AuthorityRole.PROMOTION_GATE, AuthorityRole.VERIFIER) else AuthorityRole.VERIFIER,
-            event_id=f"self_evo:{proposal.proposal_id}:{role.value}:{dec_hash}",
-        )
-        return dec
+        return self.evolution.evaluate_proposal(proposal, role=role)
 
     def rollback_config_evolution(
         self,
@@ -1242,13 +1271,7 @@ class UnifiedDiscoveryEngine:
         expected_snapshot_id: str | None = None,
         role: AuthorityRole = AuthorityRole.PROMOTION_GATE,
     ) -> dict[str, Any]:
-        restored = self.evolution.rollback(role=role, expected_snapshot_id=expected_snapshot_id)
-        self.ledger.append(
-            "SELF_EVOLUTION_ROLLBACK",
-            {"restored_config_sha256": self.evolution.current_config_hash, "expected_snapshot_id": expected_snapshot_id},
-            actor_role=role,
-        )
-        return restored
+        return self.evolution.rollback(role=role, expected_snapshot_id=expected_snapshot_id)
 
     def verify_and_export(self, export_jsonl_path: str | Path) -> dict[str, Any]:
         """Run full O(N) WAL chain verification + deterministic JSONL export + replay parity check."""
@@ -1288,6 +1311,12 @@ class UnifiedDiscoveryEngine:
             "challenger_holdout_families": sorted(self.challenger.holdout_families),
             "resource_v2": self.resource_v2.snapshot(),
             "memory_report": self.resource_v2.verify_enforcement().to_dict(),
+            "scheduler": self.scheduler.metrics(),
+            "strategic": (
+                self.strategic_reasoner.budget_status()
+                if hasattr(self.strategic_reasoner, "budget_status")
+                else {"mode": type(self.strategic_reasoner).__name__}
+            ),
             "active_config_sha256": self.evolution.current_config_hash,
             "dse_space_sha256": self.dse.current_space_sha256,
         }

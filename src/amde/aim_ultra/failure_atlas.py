@@ -138,6 +138,14 @@ class FailureAtlas:
                 conn.execute("ROLLBACK;")
                 raise
 
+    @staticmethod
+    def _ledger_event_id(failure_id: str) -> str:
+        raw = f"failure_atlas:{failure_id}"
+        if len(raw) <= 128:
+            return raw
+        fid_hash = sha256_canonical({"failure_id": failure_id})[:16]
+        return f"failure_atlas:{failure_id[:96]}:{fid_hash}"
+
     def _link_to_ledger(
         self,
         failure_id: str,
@@ -148,7 +156,7 @@ class FailureAtlas:
         actor_role: AuthorityRole,
     ) -> int:
         assert self.ledger is not None
-        event_id = f"failure_atlas:{failure_id}"
+        event_id = self._ledger_event_id(failure_id)
         ev = self.ledger.append(
             "FAILURE_ATLAS_RECORDED",
             {
@@ -182,11 +190,11 @@ class FailureAtlas:
         - If Atlas write succeeds and WAL append fails, the row remains explicitly
           `PENDING_LEDGER` and the exception propagates (never hides split-commit).
         - Retrying an identical `failure_id` reconciles the missing WAL event using
-          stable idempotency key `failure_atlas:<failure_id>`.
+          stable bounded idempotency key `self._ledger_event_id(rec.failure_id)`.
         """
         rec_json = strict_canonical_json(rec.to_dict())
         rec_sha = sha256_canonical(rec.to_dict())
-        event_id = f"failure_atlas:{rec.failure_id}"
+        event_id = self._ledger_event_id(rec.failure_id)
         initial_status = "PENDING_LEDGER" if self.ledger is not None else "NO_LEDGER"
         was_existing = False
         existing_status = initial_status
