@@ -1,0 +1,279 @@
+{
+  "campaign_id": "AMDE-GC2-ULTIMATE-001",
+  "entrants": [
+    {
+      "entrant_id": "amde_v7_1_automl",
+      "registry_pinned_version": "7.1.1",
+      "qualification_package_version": "7.1.1",
+      "python_base": "3.12-slim-bookworm",
+      "image_digest": "sha256:227deab3ab55e65c14015ddd4a7ef8262793ed12097fd6744b4af84c6c647913",
+      "requires_jvm": false,
+      "verified_pins": [
+        "amde-automl==7.1.1",
+        "amde-v7-native==7.1.1",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "amde-automl": "7.1.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "catboost": "1.2.10",
+        "scikit-learn": "1.8.0",
+        "numpy": "2.5.5",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1"
+      },
+      "uses_x_val": false,
+      "cohort_position_fixed_gc2": 10,
+      "fairness_notes": [
+        "Pinned amde-automl==7.1.1; adapter passed holdout_size=0.0 and X_train only (did NOT pass X_val/y_val, unlike AutoGluon/LightAutoML/FLAML/MLJAR/H2O/PyCaret)."
+      ]
+    },
+    {
+      "entrant_id": "autogluon_tabular",
+      "registry_pinned_version": "1.6.3",
+      "qualification_package_version": "1.6.3",
+      "python_base": "3.11-slim-bookworm",
+      "image_digest": "sha256:1ed53d96cf62c819625f973670c14d56d3d3ee16f70ea530c41e20d7066233cc",
+      "requires_jvm": false,
+      "verified_pins": [
+        "autogluon.tabular==1.6.3",
+        "torch==2.6.0+cpu",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "autogluon.tabular": "1.6.3",
+        "autogluon.core": "1.6.3",
+        "scikit-learn": "1.7.2",
+        "torch": "2.6.0+cpu",
+        "numpy": "2.4.6",
+        "pandas": "2.3.3",
+        "scipy": "1.17.1"
+      },
+      "uses_x_val": true,
+      "cohort_position_fixed_gc2": 1,
+      "fairness_notes": [
+        "CRITICAL: Dockerfile omitted [lightgbm,xgboost,catboost,fastai] extras; LightGBMLarge/XGBoost/FastAI raised ImportError at runtime; adapter also disabled bagging/stacking (num_bag_folds=0, num_stack_levels=0, presets=medium_quality)."
+      ]
+    },
+    {
+      "entrant_id": "bluecast_automl",
+      "registry_pinned_version": "1.6.4",
+      "qualification_package_version": "1.6.4",
+      "python_base": "3.12-slim-bookworm",
+      "image_digest": "sha256:ea3b2745838867aaad5d3c6f9ec9e9b1397d65e533d800cc29f55740df6d45bb",
+      "requires_jvm": false,
+      "verified_pins": [
+        "bluecast==1.6.4",
+        "MPLBACKEND=Agg",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "bluecast": "1.6.4",
+        "xgboost": "2.1.4",
+        "scikit-learn": "1.6.1",
+        "numpy": "1.26.4",
+        "pandas": "2.3.3",
+        "scipy": "1.17.1",
+        "optuna": "5.1.0"
+      },
+      "uses_x_val": false,
+      "cohort_position_fixed_gc2": 9,
+      "fairness_notes": [
+        "BlueCast 1.6.4 crashed on 16/16 binary+multiclass XGBoost label encoding runs and 2/2 credit_g feature-name bracket errors."
+      ]
+    },
+    {
+      "entrant_id": "fedot_automl",
+      "registry_pinned_version": "0.7.5",
+      "qualification_package_version": "0.7.5",
+      "python_base": "3.11-slim-bookworm",
+      "image_digest": "sha256:169acd455bc138cfa5e67de16310b1960f5fe2d350cc128243070be9c7ba511d",
+      "requires_jvm": false,
+      "verified_pins": [
+        "fedot==0.7.5",
+        "pandas>=2.0,<3.0",
+        "setuptools>=68,<82",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "fedot": "0.7.5",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.2.0",
+        "catboost": "1.2.10",
+        "scikit-learn": "1.5.2",
+        "numpy": "1.26.4",
+        "pandas": "2.3.3",
+        "scipy": "1.12.0",
+        "optuna": "5.1.0"
+      },
+      "uses_x_val": false,
+      "cohort_position_fixed_gc2": 6,
+      "fairness_notes": []
+    },
+    {
+      "entrant_id": "flaml_automl",
+      "registry_pinned_version": "2.8.0",
+      "qualification_package_version": "2.8.0",
+      "python_base": "3.12-slim-bookworm",
+      "image_digest": "sha256:b968720339eb047524a7794fcd697877f4901936e5c49075c412f3c9ec261bb4",
+      "requires_jvm": false,
+      "verified_pins": [
+        "flaml[automl]==2.8.0",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "flaml": "2.8.0",
+        "lightgbm": "4.7.0",
+        "xgboost": "2.1.4",
+        "scikit-learn": "1.8.0",
+        "numpy": "2.5.5",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1"
+      },
+      "uses_x_val": true,
+      "cohort_position_fixed_gc2": 2,
+      "fairness_notes": [
+        "1 Stage A run (oml_bike_sharing_temporal s202) hit Docker exit code 125 (daemon restart gRPC cancel) and was misclassified as MODEL_FAILURE."
+      ]
+    },
+    {
+      "entrant_id": "h2o_automl_oss",
+      "registry_pinned_version": "3.46.0.12",
+      "qualification_package_version": "3.46.0.12",
+      "python_base": "3.11-slim-bookworm",
+      "image_digest": "sha256:0d6c09f142770311b2fcae111a9407f7ead06511d84882b2a027179b278e0060",
+      "requires_jvm": true,
+      "verified_pins": [
+        "h2o==3.46.0.12",
+        "openjdk-17-jre-headless",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "h2o": "3.46.0.12",
+        "scikit-learn": "1.8.0",
+        "numpy": "2.4.6",
+        "pandas": "3.0.6",
+        "scipy": "1.17.1"
+      },
+      "uses_x_val": true,
+      "cohort_position_fixed_gc2": 5,
+      "fairness_notes": [
+        "Dockerfile hardcoded JAVA_TOOL_OPTIONS=-Xmx1536m and adapter capped max_mem_size=1536M even on 8 GiB medium/large tiers; 37 Stage A+B valid outputs rejected by Referee label-type mismatch."
+      ]
+    },
+    {
+      "entrant_id": "lightautoml",
+      "registry_pinned_version": "0.4.2",
+      "qualification_package_version": "0.4.2",
+      "python_base": "3.11-slim-bookworm",
+      "image_digest": "sha256:3604f6a5acd5fae07b649c3cabdd8dbf57bf4faac8ff2121a4949ece32480cfe",
+      "requires_jvm": false,
+      "verified_pins": [
+        "lightautoml==0.4.2",
+        "torch==2.6.0+cpu",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "lightautoml": "0.4.2",
+        "lightgbm": "4.7.0",
+        "xgboost": "2.1.4",
+        "catboost": "1.2.10",
+        "scikit-learn": "1.8.0",
+        "torch": "2.6.0+cpu",
+        "numpy": "2.4.6",
+        "pandas": "2.3.3",
+        "scipy": "1.17.1",
+        "optuna": "5.1.0"
+      },
+      "uses_x_val": true,
+      "cohort_position_fixed_gc2": 3,
+      "fairness_notes": [
+        "Adapter restricted use_algos to [['linear_l2', 'lgb', 'lgb_tuned']], omitting installed CatBoost and PyTorch NN."
+      ]
+    },
+    {
+      "entrant_id": "mljar_supervised",
+      "registry_pinned_version": "1.4.1",
+      "qualification_package_version": "1.4.1",
+      "python_base": "3.12-slim-bookworm",
+      "image_digest": "sha256:7d4a12ed285eb426d16081725fb354b564a5099026d48a64e8971eff03180b6c",
+      "requires_jvm": false,
+      "verified_pins": [
+        "mljar-supervised==1.4.1",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "mljar-supervised": "1.4.1",
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "scikit-learn": "1.8.0",
+        "numpy": "2.5.5",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "optuna": "5.1.0"
+      },
+      "uses_x_val": true,
+      "cohort_position_fixed_gc2": 4,
+      "fairness_notes": [
+        "18 Stage A+B valid outputs rejected by Referee label-type mismatch."
+      ]
+    },
+    {
+      "entrant_id": "pycaret_core",
+      "registry_pinned_version": "3.5.0",
+      "qualification_package_version": "3.5.0",
+      "python_base": "3.12-slim-bookworm",
+      "image_digest": "sha256:de4cfed5d094345929a5bb6443c87bb62ae6591c0ca9a4cd815de2bd85a0299f",
+      "requires_jvm": false,
+      "verified_pins": [
+        "pycaret-core==3.5.0",
+        "six>=1.16",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "pycaret-core": "3.5.0",
+        "lightgbm": "4.6.0",
+        "scikit-learn": "1.4.2",
+        "numpy": "1.26.4",
+        "pandas": "2.1.4",
+        "scipy": "1.11.4"
+      },
+      "uses_x_val": true,
+      "cohort_position_fixed_gc2": 8,
+      "fairness_notes": [
+        "Image lacked XGBoost/CatBoost; read-only root caused pycaret FileHandler warning; 30 Stage A+B outputs hit Referee label-type mismatch; 2 wind_temporal runs lacked probabilities."
+      ]
+    },
+    {
+      "entrant_id": "tpot2_automl",
+      "registry_pinned_version": "1.1.0",
+      "qualification_package_version": "1.1.0",
+      "python_base": "3.12-slim-bookworm",
+      "image_digest": "sha256:22cc589de84d8445a78feb8955d7eefbe6dc31f1e200a05a52f404617fff60f4",
+      "requires_jvm": false,
+      "verified_pins": [
+        "tpot==1.1.0",
+        "scikit-learn>=1.5,<1.7",
+        "setuptools>=68,<82",
+        "libgomp1"
+      ],
+      "core_sbom": {
+        "tpot": "1.1.0",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "scikit-learn": "1.6.1",
+        "numpy": "2.5.5",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "optuna": "5.1.0",
+        "dask": "2026.11.0"
+      },
+      "uses_x_val": false,
+      "cohort_position_fixed_gc2": 7,
+      "fairness_notes": [
+        "Adapter forced processes=False to avoid Dask subprocess pressure under gVisor; 80 Stage A+B timeouts + 31 Referee label-type rejections."
+      ]
+    }
+  ]
+}

@@ -392,18 +392,21 @@
     rows.forEach((r) => {
       const tr = document.createElement("tr");
       const scoreVal = r.composite_score !== undefined ? r.composite_score : r.mean_score;
+      const skillVal = typeof r.mean_score === "number" ? r.mean_score : null;
       const cRank = el("td", r.rank); cRank.dataset.value = String(r.rank);
       const cEnt = el("td", r.entrant_id); cEnt.dataset.value = r.entrant_id;
       const cMR = el("td", typeof r.mean_rank === "number" ? r.mean_rank.toFixed(3) : "—"); cMR.dataset.value = String(r.mean_rank ?? 99);
       const provContribText = typeof r.provisional_weighted_contribution === "number"
-        ? `common contrib ${r.provisional_weighted_contribution.toFixed(4)} @ ${Math.round((r.available_weight_coverage || 0) * 100)}% · `
+        ? `partial composite ${r.provisional_weighted_contribution.toFixed(4)} @ ${Math.round((r.available_weight_coverage || 0) * 100)}% · `
         : "";
       const scoreText = typeof scoreVal === "number"
-        ? (typeof r.viz_cohort_percentile === "number" ? `${scoreVal.toFixed(4)} (p${Math.round(r.viz_cohort_percentile * 100)})` : scoreVal.toFixed(4))
-        : `— (${provContribText}${r.composite_status || r.status || "INCOMPLETE"})`;
+        ? (typeof r.viz_cohort_percentile === "number" ? `${scoreVal.toFixed(4)} (viz p${Math.round(r.viz_cohort_percentile * 100)})` : scoreVal.toFixed(4))
+        : (skillVal !== null
+          ? `Composite N/A (skill ${skillVal.toFixed(4)} · ${provContribText}${r.composite_status || "INCOMPLETE_COMPONENTS"})`
+          : `— (${provContribText}${r.composite_status || r.status || "INCOMPLETE"})`);
       const sortScore = typeof scoreVal === "number"
         ? scoreVal
-        : (typeof r.provisional_weighted_contribution === "number" ? r.provisional_weighted_contribution : -999);
+        : (skillVal !== null ? skillVal : (typeof r.provisional_weighted_contribution === "number" ? r.provisional_weighted_contribution : -999));
       const cSc = el("td", scoreText); cSc.dataset.value = String(sortScore);
       const ciText = typeof r.ci_low === "number" ? `[${r.ci_low.toFixed(3)}, ${r.ci_high.toFixed(3)}]` : "—";
       const cCi = el("td", ciText);
@@ -412,9 +415,13 @@
       const compPct = ((r.completion_rate ?? 0) * 100).toFixed(1);
       const pendText = r.pending_executions !== undefined ? `, ${r.pending_executions} pend` : "";
       const cComp = el("td", `${compPct}% (${r.failures ?? 0} fail${pendText})`); cComp.dataset.value = String(r.completion_rate ?? 0);
-      const covVal = typeof r.coverage_pct === "number" ? r.coverage_pct : ((r.dataset_coverage ?? 0) * 100);
+      const covVal = typeof r.all_stage_coverage_pct === "number"
+        ? r.all_stage_coverage_pct
+        : (typeof r.coverage_pct === "number" ? r.coverage_pct : ((r.dataset_coverage ?? 0) * 100));
       const partMean = typeof r.partial_coverage_mean_score === "number" ? r.partial_coverage_mean_score.toFixed(3) : "—";
-      const covText = `${covVal.toFixed(1)}% (${r.valid_completed_runs ?? r.valid_runs ?? 0} valid / ${r.partial_coverage_datasets ?? r.valid_datasets ?? 0}d, partial ${partMean})`;
+      const allStageValid = r.valid_completed_runs ?? r.valid_runs ?? 0;
+      const stageBDatasets = r.partial_coverage_datasets ?? r.valid_datasets ?? 0;
+      const covText = `${covVal.toFixed(1)}% (${allStageValid} all-stage valid; Stage B ${stageBDatasets}d, mean ${partMean})`;
       const cCov = el("td", covText); cCov.dataset.value = String(covVal);
       const tMean = r.mean_train_time_s ?? 0;
       const cTime = el("td", Number(tMean).toFixed(2)); cTime.dataset.value = String(tMean);

@@ -97,7 +97,8 @@ def compute_campaign_leaderboard_doc(
         "protocol_version": "2.0.0",
         "ranking_implementation_version": analysis.get("ranking_implementation_version", "2.1.0-common-cohort"),
         "provisional_ranking_mode": bool(analysis.get("provisional_ranking_mode", True)),
-        "provisional": bool(provisional or analysis.get("verdict") == "INCOMPLETE"),
+        "provisional": bool(provisional or analysis.get("verdict") == "INCOMPLETE" or analysis.get("provisional_ranking_mode", False)),
+        "composite_all_complete": bool(analysis.get("composite_all_complete", False)),
         "exploratory_only": bool(analysis.get("exploratory_only", True)),
         "verdict": analysis.get("verdict"),
         "reason": analysis.get("reason"),
@@ -143,15 +144,38 @@ def generate_final_bundle(
 
     with lb_csv.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
-        writer.writerow(["rank", "entrant_id", "mean_score", "completion_rate", "verdict", "deployment_profile"])
+        writer.writerow([
+            "rank",
+            "entrant_id",
+            "mean_rank",
+            "mean_score",
+            "composite_score",
+            "composite_status",
+            "bradley_terry_rating",
+            "stage_b_completion_rate",
+            "all_stage_coverage_pct",
+            "mean_train_time_s",
+            "mean_wall_time_all_attempts_s",
+            "verdict",
+            "provisional",
+            "deployment_profile",
+        ])
         for row in overall:
             writer.writerow(
                 [
                     row.get("rank", ""),
                     row.get("entrant_id", ""),
+                    row.get("mean_rank", ""),
                     row.get("mean_score", ""),
-                    row.get("completion_rate", ""),
+                    row.get("composite_score", ""),
+                    row.get("composite_status", ""),
+                    row.get("bradley_terry_rating", ""),
+                    row.get("stage_b_completion_rate", row.get("completion_rate", "")),
+                    row.get("all_stage_coverage_pct", row.get("coverage_pct", "")),
+                    row.get("mean_train_time_s", ""),
+                    row.get("mean_wall_time_all_attempts_s", ""),
                     analysis.get("verdict"),
+                    lb_doc["provisional"],
                     lb_doc["deployment_profile"],
                 ]
             )

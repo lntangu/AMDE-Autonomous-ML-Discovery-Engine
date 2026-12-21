@@ -21,6 +21,21 @@ def _dataset_tier(ds: Mapping[str, Any]) -> str:
     return str(ds.get("tier") or ds.get("budget_tier") or "medium")
 
 
+def derive_split_kind(ds: Mapping[str, Any]) -> str:
+    """Derive canonical split_kind from explicit field or dataset category."""
+    explicit = str(ds.get("split_kind") or "").strip().lower()
+    if explicit:
+        return explicit
+    cat = str(ds.get("category") or "").strip().lower()
+    if "temporal" in cat:
+        return "temporal"
+    if "grouped" in cat:
+        return "grouped"
+    if "shift" in cat:
+        return "shift"
+    return "iid"
+
+
 def _canonical_hash_permutation(campaign_id: str, scope: str, canonical_entrant_ids: Sequence[str]) -> list[int]:
     """Return a deterministic SHA-256 bijection over 0..N-1 independent of caller list order."""
     ordered = sorted(str(eid) for eid in canonical_entrant_ids)
@@ -189,7 +204,7 @@ class AdaptiveBenchmarkController:
                         cohort_index=cohort_start_index + local_c,
                         cohort_position=pos_zero + 1,
                         primary_metric=str(ds.get("primary_metric", "")),
-                        split_kind=str(ds.get("split_kind", "iid")),
+                        split_kind=derive_split_kind(ds),
                     )
                 )
 
@@ -260,7 +275,7 @@ class AdaptiveBenchmarkController:
                         condition_id=str(coh.get("condition_id", "")),
                         replay_case_id=str(coh.get("replay_case_id", "")),
                         primary_metric=str(ds.get("primary_metric", "")),
-                        split_kind=str(ds.get("split_kind", "iid")),
+                        split_kind=derive_split_kind(ds),
                     )
                 )
 

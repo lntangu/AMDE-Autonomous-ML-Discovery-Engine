@@ -1,0 +1,64 @@
+{
+  "campaign_id": "AMDE-GC2-ULTIMATE-001",
+  "audit_date_utc": "2026-12-21",
+  "overall_publication_decision": "NO-GO",
+  "headline_summary": {
+    "campaign_evidence_integrity": "PASS",
+    "execution_provenance": "CONDITIONAL",
+    "benchmark_fairness": "FAIL",
+    "ranking_correctness": "FAIL",
+    "statistical_qualification": "CONDITIONAL",
+    "reproducibility": "PASS",
+    "publication_qualification": "NO-GO"
+  },
+  "gates": [
+    {
+      "gate": "G0",
+      "name": "Data integrity",
+      "status": "PASS",
+      "evidence": "All 4,055 events verified cryptographically (0 broken links, 0 bad SHA-256 hashes, head=e61ce2548e19ec02452efc53c91b13ca64d2854c0503d5a939bffc7a9172a2f7). All 1,351/1,351 R2 blobs verified byte-for-byte against D1 artifact_sha256 and size. All 949/949 referee_evidence bundles verified. All 62/62 staged OpenML datasets verified content_sha256. 1,351 run attempts reconcile cleanly to 1,350 scheduled tasks + 1 authorized contingency retry (bluecast oml_credit_g s101 a1 HARDWARE_INTERRUPT -> a2 MODEL_FAILURE). Minor note: supervisor_checkpoints has 1,349/1,350 (missing flaml bike_sharing s202 Dec 19 restart)."
+    },
+    {
+      "gate": "G1",
+      "name": "Execution authenticity",
+      "status": "CONDITIONAL PASS",
+      "evidence": "All 1,351 runs executed on single worker w_local_wsl2_1 under REAL_GVISOR_CONTAINER / runsc with verified image digests, 0 duplicate prediction_artifact_sha256 hashes, and y_test_absent_verified=True. Conditional because: (a) cpu_pct=0.0 across 100% of runs; (b) Stage C never perturbed inputs; (c) OFFICIAL_SANDBOXED is a project-defined SELF_HOSTED_LOCAL label, NOT third-party certification."
+    },
+    {
+      "gate": "G2",
+      "name": "Fairness",
+      "status": "FAIL",
+      "evidence": "Material fairness defects invalidate the published ranking: (1) AutoGluon ran without LightGBM/XGBoost/CatBoost/FastAI extras and with bagging/stacking disabled; (2) LightAutoML restricted to linear+lgb only; (3) H2O JVM capped at -Xmx1536m on 8 GiB tiers; (4) AMDE did not use X_val/y_val unlike 6 competitors; (5) LEGACY_FIXED_ORDER fixed all 135 cohorts with AMDE always P10 and AutoGluon always P1; (6) Referee label-type bug asymmetrically wiped out 116 runs across 4 competitors (H2O 37, TPOT2 31, PyCaret 30, MLJAR 18) while leaving AMDE/AutoGluon/LightAutoML/FLAML untouched."
+    },
+    {
+      "gate": "G3",
+      "name": "Metric correctness",
+      "status": "FAIL",
+      "evidence": "Displayed standings reproduce arithmetically from D1, BUT: (1) 116 valid Stage A+B predictions wrongly rejected as INVALID_ARTIFACT; (2) 110/110 Stage C+D runs wrongly rejected as LEAKAGE_VIOLATION (and leaked into reliability); (3) split_kind defaulted to 'iid' erasing 20%-weighted generalization component; (4) composite_score is null for all 10 entrants; (5) reference table labeled mean_score as Composite and showed predictive_quality (AMDE #3) instead of overall_complete_automl (FLAML #3 vs AMDE #4); (6) runs.payload_json omitted leakage_audit_passed bypassing fail-closed INVALIDATED check."
+    },
+    {
+      "gate": "G4",
+      "name": "Statistical validity",
+      "status": "CONDITIONAL PASS",
+      "evidence": "Paired dataset-clustered inference (30 independent dataset families x 2 seeds averaged per dataset) with Holm-Bonferroni correction and bootstrap CIs is mathematically sound on complete pairs, and honestly returned INCONCLUSIVE (lightautoml vs autogluon p_adj=0.8075). Conditional because diagnostic rescoring reverses rank #1 (mljar #5->#1, P(#1)=50.0%) and drops AMDE #3->#4 (P(<=3) 39.4%->4.4%), showing displayed standings are unstable and sensitive to Referee defects and single-dataset outliers (oml_eucalyptus_temporal)."
+    },
+    {
+      "gate": "G5",
+      "name": "Transparency",
+      "status": "PASS",
+      "evidence": "All 10 entrants, negative-skill failures (e.g., AMDE oml_eucalyptus_temporal -0.763, oml_pendigits 0.588 vs competitors 0.984+), Stage A screening results, conflict-of-interest disclosure, self-hosted scope, and exact defect register are transparently reported with zero cherry-picking."
+    },
+    {
+      "gate": "G6",
+      "name": "Reproducibility",
+      "status": "PASS",
+      "evidence": "Standalone clean-room reproduction package (reproduce_gc2_audit.py + sanitized CSV/JSON exports + SHA-256 checksums + unit regression tests) deterministically regenerates every table and diagnostic sensitivity result without D1/R2/network access. Note: internal clean-room replay is NOT independent third-party external replication."
+    },
+    {
+      "gate": "G7",
+      "name": "Publication integrity",
+      "status": "PASS (FOR NO-GO AUDIT REPORT) / BLOCKED (FOR LEADERBOARD RELEASE)",
+      "evidence": "All claims strictly match verified evidence. Championship leaderboard publication as a valid ranking is BLOCKED (NO-GO). Only this transparent forensic audit report and defect remediation PR are authorized pending AMDE-GC2-ULTIMATE-002 (Protocol 2.1.0)."
+    }
+  ]
+}

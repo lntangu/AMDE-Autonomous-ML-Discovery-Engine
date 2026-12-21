@@ -163,6 +163,44 @@ def compute_fixed_skill_score(
     return {"skill_score": round(float(np.clip(val, -1.0, 1.0)), 6), "baseline_score": baseline_value, "baseline_source": baseline_source}
 
 
+def _canonical_label_token(val: Any) -> str:
+    """Canonicalize exact numeric/string label representations without guessing permutations."""
+    s = str(val).strip()
+    try:
+        fv = float(s)
+        if math.isfinite(fv) and fv.is_integer():
+            return str(int(fv))
+    except ValueError:
+        pass
+    return s
+
+
+def _reconcile_classification_labels(
+    y_t: np.ndarray,
+    y_p: np.ndarray,
+    y_train: np.ndarray | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """Reconcile exact string-vs-number label representation mismatches (e.g. '0' vs 0, '1.' vs '1').
+
+    Does NOT guess arbitrary integer-to-class permutations; genuine domain mismatches remain errors.
+    """
+    ytr_arr = np.asarray(y_train) if y_train is not None and len(y_train) > 0 else None
+    raw_allowed = set(ytr_arr.tolist()) if ytr_arr is not None else set(y_t.tolist())
+    if y_t.dtype.kind == y_p.dtype.kind and set(y_p.tolist()).issubset(raw_allowed | set(y_t.tolist())):
+        return y_t, y_p, y_train
+    yt_canon = np.asarray([_canonical_label_token(x) for x in y_t.tolist()], dtype=object)
+    yp_canon = np.asarray([_canonical_label_token(x) for x in y_p.tolist()], dtype=object)
+    ytr_canon = (
+        np.asarray([_canonical_label_token(x) for x in ytr_arr.tolist()], dtype=object)
+        if ytr_arr is not None
+        else None
+    )
+    allowed = set(ytr_canon.tolist()) if ytr_canon is not None else set(yt_canon.tolist())
+    if set(yp_canon.tolist()).issubset(allowed) and set(yt_canon.tolist()).issubset(allowed | set(yt_canon.tolist())):
+        return yt_canon.astype(str), yp_canon.astype(str), (ytr_canon.astype(str) if ytr_canon is not None else None)
+    return y_t, y_p, y_train
+
+
 def evaluate_gc2_predictions(
     *,
     task_type: str,
@@ -306,9 +344,38 @@ def evaluate_gc2_predictions(
                 "baseline_score": None,
                 "baseline_source": None,
             }
-    acc = float(accuracy_score(y_t, y_p))
-    bal_acc = float(balanced_accuracy_score(y_t, y_p))
-    f1_mac = float(f1_score(y_t, y_p, average="macro", zero_division=0))
+    y_train_eff: np.ndarray | None = np.asarray(y_train) if y_train is not None else None
+    y_t, y_p, y_train_eff = _reconcile_classification_labels(y_t, y_p, y_train_eff)
+    y_train = y_train_eff
+    if y_train is not None and len(y_train) > 0:
+        allowed_labels = {_canonical_label_token(x) for x in y_train.tolist()}
+        pred_labels = {_canonical_label_token(x) for x in y_p.tolist()}
+        if not pred_labels.issubset(allowed_labels):
+            return {
+                "status": "invalid_artifact",
+                "failure_class": FailureClass.INVALID_ARTIFACT.value,
+                "error": f"Classification y_pred contains unknown class labels not present in y_train: {sorted(pred_labels - allowed_labels)[:6]}",
+                "primary_metric_name": eff_metric,
+                "primary_score": None,
+                "skill_score": None,
+                "baseline_score": None,
+                "baseline_source": None,
+            }
+    try:
+        acc = float(accuracy_score(y_t, y_p))
+        bal_acc = float(balanced_accuracy_score(y_t, y_p))
+        f1_mac = float(f1_score(y_t, y_p, average="macro", zero_division=0))
+    except (TypeError, ValueError) as exc:
+        return {
+            "status": "invalid_artifact",
+            "failure_class": FailureClass.INVALID_ARTIFACT.value,
+            "error": f"Classification label compatibility error: {exc}",
+            "primary_metric_name": eff_metric,
+            "primary_score": None,
+            "skill_score": None,
+            "baseline_score": None,
+            "baseline_source": None,
+        }
 
     classes_test = np.unique(y_t)
     classes_ref = np.unique(y_train) if y_train is not None and len(y_train) > 0 else classes_test
@@ -623,6 +690,7 @@ def _rank_board(
     total_counts: dict[str, int] = defaultdict(int)
     failure_breakdown: dict[str, Counter[str]] = defaultdict(Counter)
     wall_times: dict[str, list[float]] = defaultdict(list)
+    wall_times_all: dict[str, list[float]] = defaultdict(list)
     peak_rss: dict[str, list[float]] = defaultdict(list)
     pending_ds_counts: dict[str, int] = defaultdict(int)
 
@@ -631,6 +699,8 @@ def _rank_board(
         ds = str(r["dataset_id"])
         outcome, fclass = classify_record_outcome(r)
         total_counts[ent] += 1
+        if isinstance(r.get("train_time_s"), (int, float)) and math.isfinite(float(r["train_time_s"])) and float(r["train_time_s"]) >= 0.0:
+            wall_times_all[ent].append(float(r["train_time_s"]))
 
         if outcome == RecordOutcomeKind.INFRA_INVALID:
             infra_invalid_counts[ent] += 1
@@ -794,6 +864,7 @@ def _rank_board(
                 "mean_train_time_s": round(mean(wt), 3) if wt else 0.0,
                 "median_train_time_s": round(median(wt), 3) if wt else 0.0,
                 "p95_train_time_s": round(p95_wt, 3),
+                "mean_wall_time_all_attempts_s": round(mean(wall_times_all[ent]), 3) if wall_times_all[ent] else 0.0,
                 "mean_peak_rss_mb": round(mean(peak_rss[ent]), 2) if peak_rss[ent] else 0.0,
                 "n_datasets": len(v_map),
             }
@@ -1027,6 +1098,7 @@ def compute_gc2_leaderboards_and_verdict(
     """Produce all 8 GC2 leaderboards with common-cohort provisional comparability, fixed skills, and Holm inference."""
     if any(
         r.get("leakage_audit_passed") is False
+        or str(r.get("error_class") or r.get("failure_class") or "").upper() == FailureClass.LEAKAGE_VIOLATION.value
         or r.get("invalidated") is True
         or str(r.get("execution_kind") or "") == "SYNTHETIC_CONNECTIVITY_PING"
         or r.get("synthetic_demo_only") is True
@@ -1347,7 +1419,9 @@ def compute_gc2_leaderboards_and_verdict(
             row["valid_completed_runs"] = valid_total
             row["failures"] = fail_total if is_incomplete_verdict else int(row.get("failures", 0))
             row["pending_executions"] = pending_ent
+            row["stage_b_completion_rate"] = row.get("completion_rate")
             row["coverage_pct"] = cov_pct
+            row["all_stage_coverage_pct"] = cov_pct
             row["in_common_cohort"] = in_cohort
             row["ranking_basis"] = ranking_basis
             row["partial_coverage_valid_runs"] = int(full_pq.get("valid_runs", valid_total))
@@ -1374,6 +1448,7 @@ def compute_gc2_leaderboards_and_verdict(
             "reason": reason_msg,
             "exploratory_only": True,
             "provisional_ranking_mode": True,
+            "composite_all_complete": False,
             "ranking_implementation_version": "2.1.0-common-cohort",
             "common_cohort": common_cohort_meta,
             "has_invalid_stage_records": has_invalid_stage,
@@ -1537,11 +1612,13 @@ def compute_gc2_leaderboards_and_verdict(
             f"Holm p_adj={p_adj:.4f}, 95% CI=[{ci_low:.4f}, {ci_high:.4f}])."
         )
 
+    all_composite_complete = bool(overall_rows) and all(bool(r.get("composite_complete")) for r in overall_rows)
     return {
         "verdict": verdict,
         "reason": reason,
         "exploratory_only": False,
-        "provisional_ranking_mode": False,
+        "provisional_ranking_mode": not all_composite_complete,
+        "composite_all_complete": all_composite_complete,
         "ranking_implementation_version": "2.1.0-common-cohort",
         "common_cohort": common_cohort_meta,
         "has_invalid_stage_records": has_invalid_stage,

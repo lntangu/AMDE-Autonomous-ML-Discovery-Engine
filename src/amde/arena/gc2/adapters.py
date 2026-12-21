@@ -99,6 +99,57 @@ def _validate_inputs(
     return y_tr, y_va
 
 
+def _restore_original_labels(
+    preds: Any,
+    *,
+    classes: np.ndarray,
+    estimator_classes: Any = None,
+) -> np.ndarray:
+    """Map integer-encoded or stringified predictions back to original `y_train` class labels."""
+    arr = np.asarray(preds)
+    if arr.ndim != 1 or len(arr) == 0:
+        return arr
+    target_list = list(classes)
+    target_str_map = {str(c).strip(): c for c in target_list}
+    # If every value already matches an original class directly, return unchanged dtype/values
+    if all(v in target_list for v in arr.tolist()):
+        return arr
+    # Exact string/numeric token match (e.g. '0'/'1' vs 0/1, '1.' vs '1')
+    def _tok(x: Any) -> str:
+        s = str(x).strip()
+        try:
+            fv = float(s)
+            if np.isfinite(fv) and fv.is_integer():
+                return str(int(fv))
+        except ValueError:
+            pass
+        return s
+    tok_map = {_tok(c): c for c in target_list}
+    if all(_tok(v) in tok_map for v in arr.tolist()):
+        return np.asarray([tok_map[_tok(v)] for v in arr.tolist()])
+    # Explicit estimator_classes index mapping (e.g. TPOT2/LabelEncoder returning 0..K-1)
+    if estimator_classes is not None and len(estimator_classes) == len(target_list):
+        est_list = list(estimator_classes)
+        est_str_map = {str(c).strip(): i for i, c in enumerate(est_list)}
+        if all(str(v).strip() in est_str_map for v in arr.tolist()):
+            sorted_targets = sorted(target_list, key=lambda x: str(x))
+            if set(str(e).strip() for e in est_list) == {str(i) for i in range(len(target_list))}:
+                return np.asarray([sorted_targets[int(float(v))] for v in arr.tolist()])
+    # Numeric 0..K-1 fallback when targets are non-numeric strings (e.g. ['bad','good'] vs [0,1])
+    if (
+        all(isinstance(v, (int, np.integer)) or (isinstance(v, float) and float(v).is_integer()) for v in arr.tolist())
+        and not all(str(c).strip().lstrip("-").isdigit() for c in target_list)
+    ):
+        yi = [int(v) for v in arr.tolist()]
+        if min(yi) >= 0 and max(yi) < len(target_list):
+            sorted_targets = sorted(target_list, key=lambda x: str(x))
+            return np.asarray([sorted_targets[i] for i in yi])
+    # Direct string map fallback
+    if all(str(v).strip() in target_str_map for v in arr.tolist()):
+        return np.asarray([target_str_map[str(v).strip()] for v in arr.tolist()])
+    return arr
+
+
 def _align_and_validate_proba(
     proba: Any,
     *,
@@ -492,7 +543,7 @@ class GC2H2OAutoMLAdapter:
                 sock.bind(("127.0.0.1", 0))
                 h2o_port = int(sock.getsockname()[1])
             ice_tmp = tempfile.TemporaryDirectory(prefix="gc2_h2o_")
-            mem_mb = max(512, min(1536, int(max_mem_mb)))
+            mem_mb = max(512, min(6144, int(max_mem_mb)))
             h2o.init(
                 ip="127.0.0.1",
                 port=h2o_port,
@@ -534,6 +585,8 @@ class GC2H2OAutoMLAdapter:
             if hf_va is not None:
                 vpdf = aml.leader.predict(hf_va).as_data_frame()
                 val_pred = np.asarray(vpdf.iloc[:, 0])
+                if task_type in ("binary", "multiclass"):
+                    val_pred = _restore_original_labels(val_pred, classes=classes)
                 if task_type in ("binary", "multiclass") and vpdf.shape[1] > 1:
                     v_prob_df = vpdf[prob_col_names] if all(col in vpdf.columns for col in prob_col_names) else vpdf.iloc[:, 1:]
                     val_proba = _align_and_validate_proba(v_prob_df.to_numpy(dtype=np.float64), n_samples=len(df_va), classes=classes)
@@ -546,6 +599,8 @@ class GC2H2OAutoMLAdapter:
             cpu_time_s = time.process_time() - cpu0
 
             test_pred = np.asarray(tpdf.iloc[:, 0])
+            if task_type in ("binary", "multiclass"):
+                test_pred = _restore_original_labels(test_pred, classes=classes)
             test_proba = None
             if task_type in ("binary", "multiclass") and tpdf.shape[1] > 1:
                 t_prob_df = tpdf[prob_col_names] if all(col in tpdf.columns for col in prob_col_names) else tpdf.iloc[:, 1:]
@@ -769,6 +824,8 @@ class MLJARSupervisedAdapter:
                     train_time_s = round(time.perf_counter() - t0, 4)
 
                     val_pred = np.asarray(automl.predict(df_va)) if len(df_va) else None
+                    if val_pred is not None and task_type in ("binary", "multiclass"):
+                        val_pred = _restore_original_labels(val_pred, classes=classes)
                     val_proba = (
                         _align_and_validate_proba(automl.predict_proba(df_va), n_samples=len(df_va), classes=classes)
                         if (len(df_va) and task_type in ("binary", "multiclass"))
@@ -777,6 +834,8 @@ class MLJARSupervisedAdapter:
                     t_inf0 = time.perf_counter()
                     df_te, _ = _to_dataframe(X_test, cols)
                     test_pred = np.asarray(automl.predict(df_te))
+                    if task_type in ("binary", "multiclass"):
+                        test_pred = _restore_original_labels(test_pred, classes=classes)
                     test_proba = (
                         _align_and_validate_proba(automl.predict_proba(df_te), n_samples=len(df_te), classes=classes)
                         if task_type in ("binary", "multiclass")
@@ -971,6 +1030,8 @@ class GC2TPOT2Adapter:
 
                 est_classes = getattr(est, "classes_", None)
                 val_pred = np.asarray(est.predict(X_va_arr)) if len(X_va_arr) else None
+                if val_pred is not None and task_type in ("binary", "multiclass"):
+                    val_pred = _restore_original_labels(val_pred, classes=classes, estimator_classes=est_classes)
                 val_proba = (
                     _align_and_validate_proba(est.predict_proba(X_va_arr), n_samples=len(X_va_arr), classes=classes, estimator_classes=est_classes)
                     if (len(X_va_arr) and task_type in ("binary", "multiclass") and hasattr(est, "predict_proba"))
@@ -979,6 +1040,8 @@ class GC2TPOT2Adapter:
                 t_inf0 = time.perf_counter()
                 X_te_arr, _ = _to_numeric_matrix(X_test, enc)
                 test_pred = np.asarray(est.predict(X_te_arr))
+                if task_type in ("binary", "multiclass"):
+                    test_pred = _restore_original_labels(test_pred, classes=classes, estimator_classes=est_classes)
                 test_proba = (
                     _align_and_validate_proba(est.predict_proba(X_te_arr), n_samples=len(X_te_arr), classes=classes, estimator_classes=est_classes)
                     if (task_type in ("binary", "multiclass") and hasattr(est, "predict_proba"))
@@ -1119,7 +1182,7 @@ class PyCaretCoreAdapter:
                         probs = _align_and_validate_proba(np.column_stack([1.0 - p1, p1]), n_samples=len(df_in), classes=classes)
                     else:
                         probs = None
-                    return np.asarray(out_df["prediction_label"]), probs
+                    return _restore_original_labels(np.asarray(out_df["prediction_label"]), classes=classes), probs
 
                 val_pred, val_proba = _predict_exp(df_va) if len(df_va) else (None, None)
                 t_inf0 = time.perf_counter()

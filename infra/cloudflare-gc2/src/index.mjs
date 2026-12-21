@@ -1990,6 +1990,7 @@ export default {
           cpu_pct: Number(body.cpu_pct ?? 0),
           error_class: body.error_class || null,
           error_summary: body.error_summary ? scrubSecrets(String(body.error_summary)) : null,
+          leakage_audit_passed: typeof safePayload?.leakage_audit_passed === "boolean" ? safePayload.leakage_audit_passed : null,
           referee_evaluated: isReferee,
           referee_subject: isReferee ? refereeClaims.identity_subject : null,
           referee_run_id: isReferee ? refereeClaims.run_id : null,
@@ -2171,8 +2172,12 @@ export default {
       const defaultStatus = demo ? "NO_CAMPAIGN" : "AWAITING_OFFICIAL_OPENING";
       const rawCampStatus = camps[0]?.status || "";
       const hasStartedRuns = totalRuns > 0 || counts.RUNNING > 0 || counts.INITIALIZING > 0 || counts.EVALUATING > 0;
+      const allScheduledTerminal = scheduledTaskTotal > 0
+        && effectiveQueued === 0
+        && effectiveRunning === 0
+        && (counts.COMPLETED + counts.FAILED + counts.CANCELLED) >= scheduledTaskTotal;
       const effectiveStatus = rawCampStatus === "OPEN"
-        ? (hasStartedRuns ? "RUNNING" : "OFFICIALLY_OPENED")
+        ? (allScheduledTerminal ? "COMPLETED_PENDING_FINALIZATION" : (hasStartedRuns ? "RUNNING" : "OFFICIALLY_OPENED"))
         : (rawCampStatus || defaultStatus);
       let parsedCampSpec = {};
       try {

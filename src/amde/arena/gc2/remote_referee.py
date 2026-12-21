@@ -1262,9 +1262,15 @@ class RemoteRefereeClient:
             raise RemoteLeakageViolationError(
                 f"Task primary_metric {task['primary_metric']!r} contradicts authoritative dataset manifest {auth_primary_metric!r}."
             )
-        if str(task["stage"]) != auth_stage:
+        task_stage = str(task["stage"])
+        if task_stage in ("stage_c_robustness", "stage_d_independent_replay"):
+            if auth_stage != "stage_a_screening":
+                raise RemoteLeakageViolationError(
+                    f"Task stage {task_stage!r} may only reuse stage_a_screening datasets, got authoritative manifest {auth_stage!r}."
+                )
+        elif task_stage != auth_stage:
             raise RemoteLeakageViolationError(
-                f"Task stage {task['stage']!r} contradicts authoritative dataset manifest {auth_stage!r}."
+                f"Task stage {task_stage!r} contradicts authoritative dataset manifest {auth_stage!r}."
             )
 
         ds_art_sha = str(artifact.get("dataset_content_sha256") or "").lower()
@@ -1289,7 +1295,7 @@ class RemoteRefereeClient:
                 expected_primary_metric=auth_primary_metric,
                 expected_dataset_id=str(task["dataset_id"]),
                 expected_campaign_id=str(task["campaign_id"]),
-                expected_stage=auth_stage,
+                expected_stage=task_stage,
                 expected_officiality=officiality,
                 expected_seed=int(task["seed"]),
                 expected_entrant_id=str(task["entrant_id"]),
