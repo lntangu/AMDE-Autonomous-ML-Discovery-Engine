@@ -9,12 +9,16 @@ on:
       - "src/amde/aim_ultra/**"
       - "tests/aim_ultra/**"
       - "docs/aim-ultra/**"
+      - "manifests/research/**"
+      - "scripts/aim_ultra/**"
       - ".github/workflows/aim-ultra-foundation.yml"
   pull_request:
     paths:
       - "src/amde/aim_ultra/**"
       - "tests/aim_ultra/**"
       - "docs/aim-ultra/**"
+      - "manifests/research/**"
+      - "scripts/aim_ultra/**"
       - ".github/workflows/aim-ultra-foundation.yml"
 
 permissions:
@@ -48,8 +52,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "numpy>=1.24" "psutil>=5.9" "pytest>=7"
       - name: Bytecode compile AIM ULTRA modules
-        run: python -m compileall -q src/amde/aim_ultra tests/aim_ultra
-      - name: Run AIM ULTRA foundation test suite
+        run: python -m compileall -q src/amde/aim_ultra tests/aim_ultra scripts/aim_ultra
+      - name: Verify dual-domain release + research manifest (M0.1)
+        run: python scripts/aim_ultra/verify_research_manifest.py --json
+      - name: Run AIM ULTRA test suite (incl. research-manifest negative tests)
         env:
           PYTHONPATH: src
         run: python -m pytest tests/aim_ultra -v --tb=short

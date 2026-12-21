@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0.0",
+  "policy_id": "amde-aim-ultra-research-manifest-v1",
+  "branch": "research/aim-ultra-completion",
+  "release_tag": "v7.1.1",
+  "release_commit_sha": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46",
+  "release_manifest": "SHA256SUMS.txt",
+  "release_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+  "release_manifest_entry_count": 1274,
+  "research_manifest": "manifests/research/SHA256SUMS_AIM_ULTRA.txt",
+  "permitted_self_referential_exclusions": [
+    "SHA256SUMS.txt",
+    "manifests/research/SHA256SUMS_AIM_ULTRA.txt"
+  ],
+  "rules": {
+    "disjoint_release_and_research": true,
+    "union_equals_all_git_tracked_excluding_self_manifests": true,
+    "fail_on_release_manifest_sha_mismatch": true,
+    "fail_on_symlink_or_traversal": true,
+    "fail_on_duplicate_or_malformed_entry": true,
+    "fail_on_missing_or_unexpected_tracked_file": true,
+    "fail_on_digest_mismatch": true,
+    "text_eol_normalization_fallback": "lf_crlf_only_logged_transparently",
+    "silent_directory_exclusions_permitted": false
+  },
+  "amde_ci_expected_conflict": {
+    "test_id": "tests.unit.test_manifest_completeness.ManifestCompletenessTests.test_manifest_covers_all_git_tracked_files",
+    "classification": "EXPECTED_CONTRACT_CONFLICT",
+    "reason": "Protected V7.1.1 SHA256SUMS.txt locks test_manifest_completeness.py, verify_manifest.py, generate_manifest.py, run_full_test_suite.py, and .github/workflows/ci.yml. Preserving V7.1.1 release immutability prevents root SHA256SUMS.txt from covering research-branch additions."
+  }
+}
