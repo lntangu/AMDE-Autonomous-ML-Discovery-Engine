@@ -839,7 +839,15 @@ class MlOpsAdversarialTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         data = json.loads(proc.stdout)
         self.assertTrue(data["ok"])
-        self.assertEqual(data["branch"], "aim-ultra/quota-ops-remediation")
+        expected_branch = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(data["branch"], expected_branch)
         self.assertEqual(data["host"]["source"], "amde.aim_ultra.resource_v2")
 
     def test_dataset_timestamp_normalization_pre1970_naive_mixed_and_bounded_errors(self) -> None:

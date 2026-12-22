@@ -1,0 +1,161 @@
+{
+  "schema_version": "aim_ultra_progress_dashboard.v2",
+  "generated_at_utc": "2026-12-22T08:48:00Z",
+  "repository": {
+    "branch": "aim-ultra/gemini-m6-recovery",
+    "baseline_head": "edcc83896cc93dcf67ee423bc4500cbbe020c9d0",
+    "protected_release_manifest": {
+      "path": "SHA256SUMS.txt",
+      "sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+      "entry_count": 1274,
+      "untouched": true
+    }
+  },
+  "reconciliation": {
+    "total_unique_aim_ultra_ids": 48,
+    "deprecated_excluded_from_active_denominator": 4,
+    "deprecated_ids": ["RES-001", "EVD-001", "VCFE-001", "VCFE-002"],
+    "active_aim_ultra_denominator": 44,
+    "total_active_weight": 114.5,
+    "separate_proposed_v8_only_count": 5,
+    "separate_proposed_v8_only_ids": [
+      "V8-MEM-SEMANTIC",
+      "V8-CHAL-REALWORLD",
+      "V8-AGENT-EXEC",
+      "V8-CPS-GENERAL",
+      "V8-OBS-WEB"
+    ],
+    "status_counts_active": {
+      "QUALIFIED": 0,
+      "VERIFIED": 32,
+      "TESTED": 6,
+      "INTEGRATED": 1,
+      "EXPERIMENTAL": 1,
+      "BLOCKED": 4,
+      "NOT_IMPLEMENTED": 0
+    },
+    "weights_by_status_active": {
+      "QUALIFIED": 0.0,
+      "VERIFIED": 82.0,
+      "TESTED": 15.5,
+      "INTEGRATED": 2.5,
+      "EXPERIMENTAL": 2.0,
+      "BLOCKED": 12.5,
+      "NOT_IMPLEMENTED": 0.0
+    },
+    "arithmetic_verified": true
+  },
+  "progress_metrics": {
+    "implementation_progress": {
+      "score_pct": 92.49,
+      "sensitivity_interval_pct": [90.87, 93.97],
+      "weighted_credit": 105.9,
+      "total_active_weight": 114.5,
+      "rubric": {
+        "VERIFIED": {"mid": 1.0, "low": 1.0, "high": 1.0},
+        "TESTED": {"mid": 1.0, "low": 0.95, "high": 1.0},
+        "INTEGRATED": {"mid": 0.8, "low": 0.7, "high": 0.9},
+        "EXPERIMENTAL": {"mid": 0.7, "low": 0.6, "high": 0.8},
+        "BLOCKED": {"mid": 0.4, "low": 0.35, "high": 0.5},
+        "NOT_IMPLEMENTED": {"mid": 0.1, "low": 0.05, "high": 0.15}
+      }
+    },
+    "verification_and_qualification_progress": {
+      "score_pct": 59.43,
+      "sensitivity_interval_pct": [54.98, 65.76],
+      "weighted_credit": 68.05,
+      "total_active_weight": 114.5,
+      "rubric": {
+        "QUALIFIED": {"mid": 1.0, "low": 1.0, "high": 1.0},
+        "VERIFIED": {"mid": 0.75, "low": 0.7, "high": 0.8},
+        "TESTED": {"mid": 0.35, "low": 0.3, "high": 0.45},
+        "INTEGRATED": {"mid": 0.25, "low": 0.2, "high": 0.35},
+        "EXPERIMENTAL": {"mid": 0.25, "low": 0.2, "high": 0.3},
+        "BLOCKED": {"mid": 0.0, "low": 0.0, "high": 0.1},
+        "NOT_IMPLEMENTED": {"mid": 0.0, "low": 0.0, "high": 0.0}
+      }
+    }
+  },
+  "completed_consolidations_and_hardening": {
+    "C1_contracts_consolidation": "COMPLETED_AND_VERIFIED",
+    "C2_resource_cycle_removal": "COMPLETED_AND_VERIFIED",
+    "C3_discovery_loop_deprecation_and_canonical_defaults": "COMPLETED_AND_VERIFIED",
+    "C4_canonical_artifacts_and_replay_extraction": "COMPLETED_AND_VERIFIED",
+    "H1_r2_evidence_driven_status": "COMPLETED_AND_VERIFIED",
+    "H2_track_b_oom_and_peak_validation": "COMPLETED_AND_VERIFIED",
+    "H3_path_sanitization_and_git_timeout": "COMPLETED_AND_VERIFIED",
+    "QUAL001_L_local_system_integration": "PASS_AWAITING_REAL_MODEL_ARTIFACT",
+    "QUAL001_K_kaggle_artifact_ingestion_gate": "IMPLEMENTED_AND_TESTED"
+  },
+  "legacy_test_investigations": {
+    "test_dynamic_stacking_ensemble": "PASS",
+    "test_core_automl_is_honestly_l0_cpu_only": "PASS",
+    "test_manifest_covers_all_git_tracked_files": "EXPECTED_CONTRACT_CONFLICT_FROZEN_V711_MANIFEST",
+    "test_artifact_store_blocks_traversal_symlinks_and_nul": {
+      "windows_non_elevated": "ERROR_WINERROR_1314_PRIVILEGE",
+      "linux_posix_verification": "PASS"
+    },
+    "test_scenario_b_unresponsive_worker_forced_termination": {
+      "status": "HANG_ROOT_CAUSE_IDENTIFIED",
+      "root_cause": "Protected V7.1.1 src/amde/runtime/job.py:338 invokes taskkill without timeout parameter under Windows sandbox",
+      "v8_disposition": "DEPRECATE"
+    }
+  },
+  "capabilities": [
+    {"id": "CORE-001", "domain": "Integrity & Contracts", "weight": 3.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "RES-002", "domain": "Resource Governance", "weight": 3.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "RES-001", "domain": "Resource Governance", "weight": 0.0, "status": "DEPRECATED", "scope": "AIM_ULTRA"},
+    {"id": "EVD-002", "domain": "Persistence & Ledger", "weight": 3.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "EVD-001", "domain": "Persistence & Ledger", "weight": 0.0, "status": "DEPRECATED", "scope": "AIM_ULTRA"},
+    {"id": "CAS-001", "domain": "Persistence & Ledger", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "FA-001", "domain": "Persistence & Ledger", "weight": 2.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "GOV-001", "domain": "Integrity & Contracts", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "ISO-001", "domain": "Security & Isolation", "weight": 3.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "SUB-001", "domain": "Discovery Substrate", "weight": 3.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "SUB-002", "domain": "Discovery Substrate", "weight": 2.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "SUB-003", "domain": "Discovery Substrate", "weight": 2.5, "status": "INTEGRATED", "scope": "AIM_ULTRA"},
+    {"id": "SUB-004", "domain": "Discovery Substrate", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "ALG-001", "domain": "AutoML Baseline", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "ALG-002", "domain": "Discovery Portfolio", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "PORT-001", "domain": "Discovery Portfolio", "weight": 2.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "PORT-002", "domain": "Discovery Portfolio", "weight": 2.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "PORT-003", "domain": "Discovery Portfolio", "weight": 2.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "PORT-004", "domain": "Discovery Portfolio", "weight": 1.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "PORT-005", "domain": "Discovery Portfolio", "weight": 1.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "DISC-001", "domain": "Discovery Orchestrator", "weight": 4.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "CHAL-001", "domain": "Discovery Orchestrator", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "DSE-001", "domain": "Discovery Orchestrator", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "WM-001", "domain": "World Model", "weight": 3.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "VER-001", "domain": "Verification & Rigor", "weight": 4.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "SECS-001", "domain": "Self-Evolution", "weight": 3.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "MEM-001", "domain": "Memory & Knowledge", "weight": 3.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "STR-001", "domain": "Agent Orchestration", "weight": 3.0, "status": "TESTED", "scope": "AIM_ULTRA"},
+    {"id": "EXP-001", "domain": "Verification & Rigor", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "DATA-001", "domain": "Data Governance", "weight": 2.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "DATA-002", "domain": "Data Governance", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "AMF-001", "domain": "Model Foundry (AMF)", "weight": 2.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "AMF-002", "domain": "Model Foundry (AMF)", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "AMF-003", "domain": "Model Foundry (AMF)", "weight": 2.0, "status": "TESTED", "scope": "AIM_ULTRA"},
+    {"id": "MM-001", "domain": "Model Foundry (AMF)", "weight": 2.5, "status": "TESTED", "scope": "AIM_ULTRA"},
+    {"id": "MM-002", "domain": "Model Foundry (AMF)", "weight": 3.5, "status": "TESTED", "scope": "AIM_ULTRA"},
+    {"id": "MM-003", "domain": "Model Foundry (AMF)", "weight": 2.5, "status": "TESTED", "scope": "AIM_ULTRA"},
+    {"id": "SCH-001", "domain": "Control & Scheduling", "weight": 2.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "UX-001", "domain": "Platform Interface", "weight": 2.0, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "OPS-001", "domain": "Engineering Ops", "weight": 1.5, "status": "VERIFIED", "scope": "AIM_ULTRA"},
+    {"id": "KAG-001", "domain": "External Providers", "weight": 2.5, "status": "BLOCKED", "scope": "AIM_ULTRA"},
+    {"id": "EXT-001", "domain": "External Providers", "weight": 2.0, "status": "TESTED", "scope": "AIM_ULTRA"},
+    {"id": "VCFE-003", "domain": "Causal Fault Engine", "weight": 2.0, "status": "EXPERIMENTAL", "scope": "AIM_ULTRA"},
+    {"id": "VCFE-002", "domain": "Causal Fault Engine", "weight": 0.0, "status": "DEPRECATED", "scope": "AIM_ULTRA"},
+    {"id": "VCFE-001", "domain": "Causal Fault Engine", "weight": 0.0, "status": "DEPRECATED", "scope": "AIM_ULTRA"},
+    {"id": "QUAL-001", "domain": "Qualification", "weight": 4.0, "status": "BLOCKED", "scope": "AIM_ULTRA"},
+    {"id": "QUAL-002", "domain": "Qualification", "weight": 3.5, "status": "BLOCKED", "scope": "AIM_ULTRA"},
+    {"id": "QUAL-003", "domain": "Qualification", "weight": 2.5, "status": "BLOCKED", "scope": "AIM_ULTRA"}
+  ],
+  "proposed_v8_only_capabilities": [
+    {"id": "V8-MEM-SEMANTIC", "status": "PROPOSED", "extends": "MEM-001"},
+    {"id": "V8-CHAL-REALWORLD", "status": "PROPOSED", "extends": "CHAL-001"},
+    {"id": "V8-AGENT-EXEC", "status": "PROPOSED", "extends": "STR-001"},
+    {"id": "V8-CPS-GENERAL", "status": "PROPOSED", "extends": "PORT-003"},
+    {"id": "V8-OBS-WEB", "status": "PROPOSED", "extends": "UX-001"}
+  ]
+}

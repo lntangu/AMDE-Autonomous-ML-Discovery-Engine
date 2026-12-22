@@ -32,7 +32,8 @@ from .contracts import (
     strict_json_loads,
     utc_now_iso,
 )
-from .evidence import AppendOnlyEventLedger, ArtifactStore
+from .artifacts import ArtifactStore
+from .evidence import AppendOnlyEventLedger
 
 if TYPE_CHECKING:
     from .ledger_wal import WalEventLedger

@@ -53,7 +53,7 @@ from ..contracts import (
 )
 if TYPE_CHECKING:
     from ..corpus import CorpusManifest, CorpusRecord
-from ..evidence import ArtifactStore
+from ..artifacts import ArtifactStore
 from ..ir import (
     canonicalize_program,
     make_adam_like_program,

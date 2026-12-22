@@ -25,7 +25,7 @@ from ..contracts import (
     utc_now_iso,
 )
 from ..ir import AlgIRProgram, validate_program
-from ..resources import sample_process_memory_mib
+from ..resource_v2 import sample_process_memory_mib
 
 AMDE_TASK_CATEGORIES: tuple[str, ...] = (
     "algorithm_reasoning",

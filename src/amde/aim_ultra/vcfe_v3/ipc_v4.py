@@ -28,7 +28,7 @@ import time
 from typing import Any, Mapping
 
 from ..contracts import ContractValidationError, strict_canonical_json, strict_json_loads
-from ..resources import scrub_environment
+from ..resource_v2 import scrub_environment
 from .benchmark import PUBLIC_BASELINE_FIELDS_V3, PUBLIC_INTERVENTION_FIELDS_V3
 from .benchmark_v4 import BlindCaseHandleV4, HiddenCaseSpecV4, VALID_PREDICTION_KINDS_V4
 

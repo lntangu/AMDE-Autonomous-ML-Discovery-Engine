@@ -1,0 +1,99 @@
+{
+  "schema_version": "aim_ultra.full_qualification_summary.v1",
+  "generated_at_utc": "2026-12-22T16:05:00Z",
+  "repository": {
+    "workspace": "AIM_ULTRA_GEMINI_WORKSPACE",
+    "branch": "aim-ultra/gemini-m6-recovery",
+    "baseline_head": "edcc83896cc93dcf67ee423bc4500cbbe020c9d0",
+    "workspace_disk_free_gib": 15.59
+  },
+  "release_readiness": {
+    "status": "NO_GO_EXTERNAL_QUALIFICATION_GATES_PENDING",
+    "honesty_policy": "No manufactured 100%; external hardware, Linux cgroup v2, and independent replay gates remain truthfully BLOCKED.",
+    "implementation_progress_pct": 92.49,
+    "implementation_sensitivity_interval_pct": [90.87, 93.97],
+    "verification_and_qualification_progress_pct": 59.43,
+    "verification_sensitivity_interval_pct": [54.98, 65.76],
+    "active_capability_counts": {
+      "total_active": 44,
+      "deprecated_excluded": 4,
+      "separate_v8_proposed": 5,
+      "QUALIFIED": 0,
+      "VERIFIED": 32,
+      "TESTED": 6,
+      "INTEGRATED": 1,
+      "EXPERIMENTAL": 1,
+      "BLOCKED": 4,
+      "NOT_IMPLEMENTED": 0
+    }
+  },
+  "test_verification": {
+    "pytest_aim_ultra": {
+      "command": "PYTHONPATH=src .venv-aim-ultra/Scripts/python.exe -m pytest tests/aim_ultra -q",
+      "passed": 235,
+      "failed": 0,
+      "skipped": 4,
+      "duration_seconds": 398.47,
+      "exit_code": 0
+    },
+    "unittest_quota_ops": {
+      "command": ".venv-aim-ultra/Scripts/python.exe -m unittest tests/unit/test_quota_ops.py",
+      "passed": 31,
+      "failed": 0,
+      "duration_seconds": 34.206,
+      "exit_code": 0
+    },
+    "quota_ops_validate_ledger": {
+      "command": ".venv-aim-ultra/Scripts/python.exe scripts/quota_ops/core.py validate-ledger docs/quota-ops/ENGINEERING_LEDGER.json",
+      "ok": true,
+      "entry_count": 5,
+      "errors": [],
+      "exit_code": 0
+    }
+  },
+  "manifest_integrity": {
+    "protected_v711_release_manifest": {
+      "path": "SHA256SUMS.txt",
+      "sha256": "AEDC09D15B3B90A8F16EF4BC43E396C3847F929AFA235C0566F67F8EE77BD986",
+      "entry_count": 1274,
+      "untouched": true
+    },
+    "research_manifest": {
+      "path": "manifests/research/SHA256SUMS_AIM_ULTRA.txt",
+      "sha256": "da440b9b483eb733ca4bcf325dd0d04e77deebe1f643c2310bbe65c5078740d7",
+      "entry_count": 4888
+    },
+    "reconciliation": {
+      "raw_tracked_count": 6164,
+      "self_excluded_count": 2,
+      "effective_tracked_count": 6162,
+      "overlap_count": 0,
+      "missing_from_union_count": 0,
+      "extra_in_union_count": 0,
+      "official_verifier_exit_code": 0,
+      "independent_reconciliation_exit_code": 0
+    }
+  },
+  "qualification_gates": {
+    "QUAL-001": {
+      "status": "BLOCKED",
+      "qual001_l_local_system_status": "LOCAL_SYSTEM_QUALIFIED_AWAITING_REAL_MODEL_ARTIFACT",
+      "qual001_l_torch_runtime": "2.16.0+cpu (cpu_only)",
+      "qual001_k_ingestion_ready": true,
+      "evidence_file": "docs/aim-ultra/QUAL001_LOCAL_HOST_EVIDENCE.json",
+      "blocker": "Awaiting real exported open-weight model artifact from user-managed Kaggle training (or 2x T4 sm_75 run)."
+    },
+    "QUAL-002": {
+      "status": "BLOCKED",
+      "code_hardened": true,
+      "package_file": "docs/aim-ultra/QUAL002_TRACK_B_PACKAGE.md",
+      "blocker": "WSL2 returns Wsl/E_ACCESSDENIED inside agent Windows sandbox; requires native Linux/WSL2 operator execution outside sandbox."
+    },
+    "QUAL-003": {
+      "status": "BLOCKED",
+      "author_host_replay_outcome": "VERIFIED_MATCH",
+      "package_file": "docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json",
+      "blocker": "Self-certification forbidden; requires independent external operator or second host replay."
+    }
+  }
+}

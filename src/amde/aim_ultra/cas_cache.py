@@ -37,8 +37,8 @@ from .contracts import (
     strict_canonical_json,
     strict_json_loads,
     utc_now_iso,
+    validate_safe_relpath,
 )
-from .evidence import _validate_safe_relpath
 
 _BUSY_TIMEOUT_MS = 30000
 _UNSET: Any = object()
@@ -117,7 +117,7 @@ class CacheKey(CanonicalRecord):
         if isinstance(self.seed, bool) or not isinstance(self.seed, int):
             raise ContractValidationError(f"seed must be int (not bool), got {self.seed!r}")
         # Validate namespace as safe path segment too.
-        _validate_safe_relpath(self.namespace)
+        validate_safe_relpath(self.namespace)
 
     def digest(self) -> str:
         return sha256_canonical(self.to_dict())

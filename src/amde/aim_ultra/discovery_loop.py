@@ -86,7 +86,8 @@ from .dse_engine import (
     classify_subtree_role,
     verify_state_dependency,
 )
-from .evidence import AppendOnlyEventLedger, ArtifactStore
+from .artifacts import ArtifactStore
+from .evidence import AppendOnlyEventLedger
 from .failure_atlas import FailureAtlas, FailureCategory, FailureRecord
 from .interfaces import (
     CapabilityGapCertificate,
@@ -165,7 +166,10 @@ _OOD_HOLDOUT_FAMILY_SPECS: tuple[tuple[str, int, float, float], ...] = (
 
 
 class ValidatedChallengerEnv:
-    """Implements `ChallengerEnvironmentContract` with solvability checks & split isolation."""
+    """DEPRECATED legacy quadratic-only challenger facade (C3); use canonical `DiverseChallengerEnv`."""
+
+    DEPRECATED: bool = True
+    CANONICAL_REPLACEMENT: str = "amde.aim_ultra.challenger.DiverseChallengerEnv"
 
     def __init__(self) -> None:
         self._train_families: set[str] = {s[0] for s in _TRAIN_FAMILY_SPECS}
@@ -275,7 +279,10 @@ class ValidatedChallengerEnv:
 
 
 class TypedDseEngine:
-    """Backward-compatible typed AlgIR portfolio proposer gated strictly by `validate_dse_change`."""
+    """DEPRECATED legacy 7-candidate classical DSE baseline facade (C3); use canonical `CompositionalDseEngine`."""
+
+    DEPRECATED: bool = True
+    CANONICAL_REPLACEMENT: str = "amde.aim_ultra.dse_engine.CompositionalDseEngine"
 
     def __init__(self) -> None:
         self._space_digest = operator_registry_digest()

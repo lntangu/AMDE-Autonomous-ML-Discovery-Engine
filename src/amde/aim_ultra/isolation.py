@@ -14,7 +14,7 @@ import sys
 import tempfile
 import threading
 import time
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 import psutil
 
@@ -29,8 +29,10 @@ from .contracts import (
     strict_canonical_json,
     strict_json_loads,
 )
-from .resource_v2 import ResourceControllerV2
-from .resources import CentralResourceController, probe_host_resources, scrub_environment
+from .resource_v2 import ResourceControllerV2, probe_host_resources, scrub_environment
+
+if TYPE_CHECKING:
+    from .resources import CentralResourceController
 
 # Win32 Job Object extended limit flags (wrapping V7.1.1 amde.runtime.job.WindowsJobObject structs)
 _JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 0x00000008

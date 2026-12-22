@@ -677,3 +677,37 @@ def assert_authority(role: AuthorityRole, allowed: Sequence[AuthorityRole], acti
 
 def dataclass_field_names(cls: type[Any]) -> tuple[str, ...]:
     return tuple(f.name for f in fields(cls))
+
+
+GENESIS_HASH: str = "0" * 64
+
+WINDOWS_RESERVED_NAMES: frozenset[str] = frozenset(
+    {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+)
+
+
+def validate_safe_relpath(rel_path: str) -> Path:
+    """Validate a relative artifact/bundle path against traversal, ADS, control chars, and Windows device names."""
+    if not isinstance(rel_path, str) or not rel_path.strip():
+        raise TamperDetectedError("Artifact relative path must be non-empty string")
+    if any(ord(ch) < 32 for ch in rel_path):
+        raise TamperDetectedError(f"Control character rejected in path: {rel_path!r}")
+    if rel_path.startswith(("/", "\\")) or ":" in rel_path:
+        raise TamperDetectedError(f"Absolute path or Windows ADS rejected: {rel_path!r}")
+    parts = rel_path.replace("\\", "/").split("/")
+    for part in parts:
+        if part in ("", ".", ".."):
+            raise TamperDetectedError(f"Traversal segment rejected in path: {rel_path!r}")
+        if part.endswith(".") or part.endswith(" "):
+            raise TamperDetectedError(f"Trailing dot/space rejected in path segment: {rel_path!r}")
+        stem = part.split(".", 1)[0].upper()
+        if stem in WINDOWS_RESERVED_NAMES:
+            raise TamperDetectedError(f"Reserved Windows device name rejected in path: {rel_path!r}")
+    return Path(*parts)

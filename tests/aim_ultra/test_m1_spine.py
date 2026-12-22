@@ -352,8 +352,26 @@ def test_resource_v2_honest_enforcement_and_budgets() -> None:
     # BF16 explicitly disabled on Turing sm_75 T4!
     assert all(not d.allow_bf16 for d in profile_kaggle_dual_t4().gpu_devices)
 
-    # Zero eager torch import check.
-    assert "torch" not in sys.modules
+    # Zero eager torch import check in an isolated fresh subprocess
+    # (torch may already be in sys.modules when later/earlier suites run in the same pytest process).
+    probe_code = (
+        "import sys; "
+        "import amde.aim_ultra.contracts; "
+        "import amde.aim_ultra.resource_v2; "
+        "import amde.aim_ultra.ledger_wal; "
+        "import amde.aim_ultra.discovery_loop; "
+        "assert 'torch' not in sys.modules, 'torch eagerly imported on core aim_ultra import'"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe_code],
+        cwd=str(REPO_ROOT),
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
 
 
 def test_resource_v2_thread_oversubscription_guard() -> None:

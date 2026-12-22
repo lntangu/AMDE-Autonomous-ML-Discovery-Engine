@@ -29,7 +29,8 @@ from .contracts import (
     VerificationPolicy,
     assert_authority,
 )
-from .evidence import AppendOnlyEventLedger, ArtifactStore
+from .artifacts import ArtifactStore
+from .evidence import AppendOnlyEventLedger
 from .ir import (
     AlgIRProgram,
     OptimizerState,

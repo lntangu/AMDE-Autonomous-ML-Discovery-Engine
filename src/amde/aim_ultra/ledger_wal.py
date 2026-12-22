@@ -36,6 +36,7 @@ from .contracts import (
     AimUltraError,
     AuthorityRole,
     BrokenChainError,
+    GENESIS_HASH,
     SCHEMA_VERSION,
     TamperDetectedError,
     require_int_not_bool,
@@ -47,7 +48,6 @@ from .contracts import (
     strict_json_loads,
     utc_now_iso,
 )
-from .evidence import GENESIS_HASH
 
 _BUSY_TIMEOUT_MS = 30000
 _SQLITE_CONNECT_TIMEOUT_S = 30.0

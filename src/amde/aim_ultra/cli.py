@@ -31,10 +31,12 @@ from .contracts import (
     AimUltraError,
     BrokenChainError,
     ContractValidationError,
+    GENESIS_HASH,
     ModelProvenanceKind,
     SCHEMA_VERSION,
     TamperDetectedError,
     VerificationPolicy,
+    WINDOWS_RESERVED_NAMES,
     require_int_not_bool,
     safe_json_dumps,
     scan_forbidden_keys,
@@ -43,24 +45,14 @@ from .contracts import (
     utc_now_iso,
 )
 from .discovery_loop import UnifiedDiscoveryEngine
-from .evidence import GENESIS_HASH
 from .failure_atlas import FailureAtlas, FailureCategory
+from .providers.connectors import create_default_provider_registry
 from .providers.kaggle import KaggleProviderAdapter
-from .resource_v2 import ResourceControllerV2, profile_dev_workstation
-from .resources import probe_host_resources
+from .resource_v2 import ResourceControllerV2, probe_host_resources, profile_dev_workstation
 from .workflows import run_amf_vertical_slice, run_discovery_vertical_slice
 
 _MAX_READ_BYTES = 32 * 1024 * 1024
-_WINDOWS_RESERVED: frozenset[str] = frozenset(
-    {
-        "CON",
-        "PRN",
-        "AUX",
-        "NUL",
-        *(f"COM{i}" for i in range(1, 10)),
-        *(f"LPT{i}" for i in range(1, 10)),
-    }
-)
+_WINDOWS_RESERVED: frozenset[str] = WINDOWS_RESERVED_NAMES
 
 
 def validate_cli_path(
@@ -218,6 +210,21 @@ def project_kaggle() -> dict[str, Any]:
         "captured_at": utc_now_iso(),
         "auth_status": auth.to_dict(),
         "live_execution_status": "READY_OPT_IN_ONLY" if ready else "BLOCKED_BY_ENVIRONMENT",
+        "secrets_exposed": False,
+    }
+    scan_forbidden_keys(payload)
+    return payload
+
+
+def project_providers() -> dict[str, Any]:
+    registry = create_default_provider_registry()
+    statuses = registry.inspect_all_auth_status()
+    payload = {
+        "schema_version": SCHEMA_VERSION,
+        "command": "providers",
+        "captured_at": utc_now_iso(),
+        "registered_providers": list(registry.list_providers()),
+        "providers": statuses,
         "secrets_exposed": False,
     }
     scan_forbidden_keys(payload)
@@ -744,6 +751,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_kag = sub.add_parser("kaggle", help="Inspect Kaggle auth/CLI availability (presence-only, zero secrets).")
     p_kag.add_argument("--json", action="store_true")
 
+    p_prov = sub.add_parser("providers", help="Inspect all registered external providers (presence-only, zero secrets).")
+    p_prov.add_argument("--json", action="store_true")
+
     p_slice = sub.add_parser("run-slice", help="Run bounded UnifiedDiscoveryEngine or vertical slice.")
     p_slice.add_argument("--work-dir", required=True)
     p_slice.add_argument("--rounds", type=int, default=1)
@@ -782,6 +792,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             payload = project_resources()
         elif args.cmd == "kaggle":
             payload = project_kaggle()
+        elif args.cmd == "providers":
+            payload = project_providers()
         elif args.cmd == "run-slice":
             payload = run_slice_command(
                 args.work_dir,
@@ -809,6 +821,7 @@ __all__ = [
     "project_failures",
     "project_kaggle",
     "project_ledger",
+    "project_providers",
     "project_resources",
     "project_status",
     "run_slice_command",

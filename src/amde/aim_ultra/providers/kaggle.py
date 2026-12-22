@@ -38,8 +38,8 @@ from ..contracts import (
     strict_canonical_json,
     strict_json_loads,
     utc_now_iso,
+    validate_safe_relpath,
 )
-from ..evidence import _validate_safe_relpath
 from ..failure_atlas import FailureAtlas, FailureCategory, FailureRecord
 from ..ledger_wal import WalEventLedger
 from .base import (
@@ -353,7 +353,7 @@ class KaggleProviderAdapter:
         if dest.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at bundle_dir: {dest}")
         dest.mkdir(parents=True, exist_ok=True)
-        code_name = _validate_safe_relpath(src.name)
+        code_name = validate_safe_relpath(src.name)
         target_code = dest / code_name
         if target_code.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at bundle code file: {target_code}")
@@ -623,7 +623,7 @@ class KaggleProviderAdapter:
         fn = kh.dataset_download if resource_kind == "dataset" else kh.model_download
         kwargs: dict[str, Any] = {}
         if path is not None:
-            kwargs["path"] = _validate_safe_relpath(path)
+            kwargs["path"] = validate_safe_relpath(path)
         if output_dir is not None:
             kwargs["output_dir"] = str(output_dir)
         local_path = fn(h_clean, **kwargs)

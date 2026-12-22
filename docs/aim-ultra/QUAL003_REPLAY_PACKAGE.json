@@ -1,0 +1,158 @@
+{
+  "baseline_replay_check_on_author_host": {
+    "checked_metrics": [],
+    "max_abs_diff": 0.0,
+    "outcome": "VERIFIED_MATCH"
+  },
+  "independent_verification_command": "PYTHONPATH=src python -m pytest tests/aim_ultra/test_c3_c4_and_qual001_ingestion.py -v",
+  "qualification_gate": "QUAL-003",
+  "replay_manifest": {
+    "backend": {
+      "backend_id": "aim_ultra.compiled_numpy.v2",
+      "backend_kind": "compiled_numpy",
+      "conformance_verified": true,
+      "fallback_from": null,
+      "fallback_reason": null,
+      "requested_backend": "compiled_numpy",
+      "schema_version": "4.0.0",
+      "version": "2.0.0"
+    },
+    "bundle_id": "discovery_slice_001",
+    "environment": {
+      "numpy_version": "2.5.4",
+      "os_name": "nt",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "python_version": "3.12.10"
+    },
+    "expected_final_loss": 1.7705939446673966,
+    "expected_final_x": [
+      -0.9688249619458664,
+      -1.191335354937027,
+      0.24684544491085375,
+      -0.35529231133260253,
+      -0.29728159151677414,
+      -0.3235474675914098,
+      1.0599592355837255,
+      0.5892868451264416
+    ],
+    "expected_result_sha256": "1b40dadb501109bb628832e781001ed0457469eea0889992a9f9eb26b2ecdb21",
+    "kind": "discovery_rollout",
+    "lr": 0.05,
+    "program_dict": {
+      "delta_expr": {
+        "args": [
+          {
+            "name": "m",
+            "op": "var",
+            "type": "vec"
+          },
+          {
+            "args": [
+              {
+                "name": "v",
+                "op": "var",
+                "type": "vec"
+              }
+            ],
+            "op": "sqrt_abs",
+            "type": "vec"
+          }
+        ],
+        "op": "div_pos",
+        "type": "vec"
+      },
+      "ir_version": "2.0.0",
+      "m_expr": {
+        "args": [
+          {
+            "name": "g",
+            "op": "var",
+            "type": "vec"
+          },
+          {
+            "name": "m",
+            "op": "var",
+            "type": "vec"
+          },
+          {
+            "op": "const",
+            "type": "scalar",
+            "value": 0.9
+          }
+        ],
+        "op": "lerp",
+        "type": "vec"
+      },
+      "name": "adam_like_0.90_0.999",
+      "operator_contract_version": "2.0.0",
+      "v_expr": {
+        "args": [
+          {
+            "args": [
+              {
+                "name": "g",
+                "op": "var",
+                "type": "vec"
+              }
+            ],
+            "op": "square",
+            "type": "vec"
+          },
+          {
+            "name": "v",
+            "op": "var",
+            "type": "vec"
+          },
+          {
+            "op": "const",
+            "type": "scalar",
+            "value": 0.999
+          }
+        ],
+        "op": "lerp",
+        "type": "vec"
+      }
+    },
+    "reproduction_command": "python -c \"from amde.aim_ultra.evidence import replay_and_verify_bundle; print(replay_and_verify_bundle(r'C:\\Users\\Admin\\AppData\\Local\\Temp\\aim_ultra_qual003_v4px9oab\\slice\\bundles\\discovery_slice_001').to_dict())\"",
+    "schema_version": "4.0.0",
+    "seed": 42,
+    "steps": 12,
+    "task_spec": {
+      "target": [
+        -0.3950762499815073,
+        -1.0173127409159364,
+        0.30165087346238234,
+        0.3721472649399559,
+        -0.15484339993313567,
+        0.18366068647277012,
+        0.8551971457388224,
+        0.5303989200329069
+      ],
+      "task_id": "T_quad_10",
+      "weights": [
+        1.0,
+        1.3894954943731377,
+        1.93069772888325,
+        2.6826957952797255,
+        3.72759372031494,
+        5.17947467923121,
+        7.196856730011519,
+        10.0
+      ],
+      "x0": [
+        1.8538195104030377,
+        1.8438746942527224,
+        1.06821627312382,
+        1.9820083658367809,
+        0.6757685921625649,
+        1.3339540936156689,
+        1.2813530795329438,
+        0.6357406470769947
+      ]
+    }
+  },
+  "schema_version": "aim_ultra.qual003_replay_package.v1",
+  "seed": 42,
+  "self_certification_forbidden": true,
+  "status": "BLOCKED_AWAITING_INDEPENDENT_OPERATOR_OR_HOST"
+}
