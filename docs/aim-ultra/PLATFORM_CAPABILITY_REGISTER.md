@@ -76,7 +76,7 @@
 
 | V8 Cap ID | Proposed Responsibility | Current Status | Notes |
 | :--- | :--- | :--- | :--- |
-| `V8-MEM-SEMANTIC` | Semantic vector retrieval & procedural algorithm/program library over `ContinualKnowledgeStore` | `PROPOSED` | Extends `MEM-001` in V8. |
+| `V8-MEM-SEMANTIC` | Semantic vector retrieval & procedural algorithm/program library over `ContinualKnowledgeStore` | `PROTOTYPE` (`deterministic_ngram_hash_v1`) | `src/amde/aim_ultra/memory_index.py` + `tests/aim_ultra/test_v8_memory_index.py` (`4/4` PASS Win Py3.14.7, `.venv` Py3.12.10, WSL2 Py3.14.4). Neural embedding hook deferred post-`QUAL-001`; excluded from AIM ULTRA `N=44` denominator. |
 | `V8-CHAL-REALWORLD` | Real software/ML engineering challenger environments (beyond synthetic numerical functions) | `PROPOSED` | Extends `CHAL-001` in V8. |
 | `V8-AGENT-EXEC` | Parallel read-only research agents + single authoritative repository-writing executor gated by `SECS-001` & `VER-001` | `PROPOSED` | Extends `STR-001` in V8. |
 | `V8-CPS-GENERAL` | General-purpose compositional program synthesis beyond AlgIR v2 23-op grammar | `PROPOSED` | Extends `PORT-003` / `SUB-004` in V8. |

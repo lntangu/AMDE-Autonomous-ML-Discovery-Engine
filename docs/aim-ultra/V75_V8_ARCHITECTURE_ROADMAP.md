@@ -53,7 +53,7 @@ Before opening V8 development, V7.5 must close the remaining software consolidat
 
 ## 3. V8 Target Platform Architecture (5 Proposed V8-Only Capabilities)
 
-1. **`V8-MEM-SEMANTIC`:** Hybrid SQLite WAL + vector/procedural program index over `MEM-001` with strict holdout exclusion.
+1. **`V8-MEM-SEMANTIC` (`FOUNDATION IMPLEMENTED` on `amde/v7.5-foundation`):** `src/amde/aim_ultra/memory_index.py` (`HybridSemanticMemoryIndex`) — holdout-safe hybrid lexical (BM25-like identifier-aware) + vector (`deterministic_ngram_hash_v1` SHA-256 feature hashing, zero eager `torch`, optional `embed_fn` hook) + procedural `op` index synced from `ContinualKnowledgeStore` & `ArchiveContract`, with retroactive holdout purge and byte-exact SHA-256 SQLite WAL snapshots. Neural embeddings remain deferred post-`QUAL-001`.
 2. **`V8-CHAL-REALWORLD`:** Real repository, benchmark, and ML-engineering challenger environments with deterministic container snapshots.
 3. **`V8-AGENT-EXEC`:** Parallel read-only research subagents feeding a single authoritative repository-writing executor strictly gated by `SECS-001` and `VER-001`.
 4. **`V8-CPS-GENERAL`:** Generalized compositional program synthesis extending beyond AlgIR v2's 23 numerical ops to typed Python/Rust algorithmic kernels.
