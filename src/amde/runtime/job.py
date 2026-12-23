@@ -357,7 +357,7 @@ def terminate_process_tree(
                 if default_pid_alive(p):
                     try:
                         psutil.Process(p).kill()
-                    except getattr(psutil, "NoSuchProcess", ProcessLookupError):
+                    except (getattr(psutil, "NoSuchProcess", ProcessLookupError), ProcessLookupError):
                         pass
                     except Exception as exc:
                         result["errors"].append(f"posix kill error for PID {p}: {exc}")

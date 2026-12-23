@@ -159,14 +159,20 @@ class _HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, safe_new)
 
 
-def _read_bounded_bytes(stream: Any, max_bytes: int, url: str) -> bytes:
-    data = stream.read(max_bytes + 1)
-    if len(data) > max_bytes:
-        raise ProviderError(
-            f"HTTP response from {url} exceeded bounded cap of {max_bytes} bytes",
-            retryable=False,
-        )
-    return bytes(data)
+def _read_bounded_bytes(stream: Any, max_bytes: int, url: str, *, chunk_size: int = 65536) -> bytes:
+    buf = bytearray()
+    while True:
+        remaining = max_bytes - len(buf) + 1
+        chunk = stream.read(min(chunk_size, remaining))
+        if not chunk:
+            break
+        buf.extend(chunk)
+        if len(buf) > max_bytes:
+            raise ProviderError(
+                f"HTTP response from {url} exceeded bounded cap of {max_bytes} bytes",
+                retryable=False,
+            )
+    return bytes(buf)
 
 
 def _default_https_transport(

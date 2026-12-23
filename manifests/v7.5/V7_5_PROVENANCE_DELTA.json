@@ -21,8 +21,8 @@
     {
       "path": "src/amde/runtime/job.py",
       "v7_1_1_sha256": "ac7560ca60c2808bd6f4d77901eadc589bd22d62c8c44a8fb33e0b5702b2f6c4",
-      "v7_5_sha256": "864a75fddf7d6270686633c26c2619fcbde8742176cd983a85e634a434e334a4",
-      "rationale": "Add bounded timeout and explicit TimeoutExpired/OSError reporting to Windows taskkill and explicit error logging on POSIX psutil kill fallback."
+      "v7_5_sha256": "1bfc2704e045cb8b16716912d8e09e0bf0a6c078b3dd45890a2567641a46cb1c",
+      "rationale": "Add bounded timeout and explicit TimeoutExpired/OSError reporting to Windows taskkill and explicit error logging on POSIX psutil kill fallback (catching NoSuchProcess and ProcessLookupError)."
     },
     {
       "path": "tests/unit/test_amde4_sota_upgrades.py",

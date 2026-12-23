@@ -176,6 +176,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "v75_c5_wheels_and_c7_archive",
+      "timestamp_utc": "2026-12-23T10:37:30Z",
+      "workload_id": "V7.5-C5-native-wheels-C7-archive-contract-and-minor-fixes",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Win Py3.14.7 / Win venv Py3.12.10 / WSL2 Ubuntu Py3.14.4",
+      "worker_count": 1,
+      "context_strategy": "Offloaded Cargo/maturin builds to %TEMP% (Windows) and ext4 /tmp (WSL2); reused canonical contracts, ArtifactStore, WalEventLedger, and ContinualKnowledgeStore",
+      "status": "PASS",
+      "verification_evidence": "C5 wheels (18 exports, avx2+fma, egraph_sound_single=true, egraph_sound_batch=true; docs/aim-ultra/C5_NATIVE_WHEEL_EVIDENCE.json sha256=5dc736821b6783c54c5962b3e80e619357786ffccebaf9904201832f54e2f658): Windows cp310-abi3-win_amd64 (amde_v7_native-7.1.1-cp310-abi3-win_amd64.whl sha256=bb93e91eb5dffd5832bda6c42e412528d73af5d252793b86dd84440d03ec6c68, log sha256=bd9db60e6fbfec93a9f34dded171772783052d0035dc0266beb028f4a57a13c6, 22/22 PASS in 44.27s); WSL2 Ubuntu cp310-abi3-linux_x86_64 (amde_v7_native-7.1.1-cp310-abi3-linux_x86_64.whl sha256=356470fb92f972c73854e3ee0687d016482dce9070a4d453bfcfada27199ceba, log sha256=1392590037216af2c60246ab2da88c0cb92b1c2d63f29b8faac2deb140fafdab, 22/22 PASS in 40.45s). C7 ArchiveEntry/ArchiveContract + QdParetoArchive/CeOceArchiveAdapter + a2288f2 minor fixes (chunked _read_bounded_bytes, lowercase release SHA + duplicate/escape delta rejection in verify_v7_5_provenance.py, job.py NoSuchProcess+ProcessLookupError tuple with delta updated to 1bfc2704e045cb8b16716912d8e09e0bf0a6c078b3dd45890a2567641a46cb1c). Tests: test_v7_5_archive_and_c5 6/6 PASS on Win Py3.14.7 (0.79s), .venv-aim-ultra Py3.12.10 (0.85s), and WSL2 Py3.14.4 (4.34s); remaining 23/23 targeted tests PASS on Win Py3.14.7 (91.26s run) and Py3.12.10 (89.12s run). External blockers QUAL-001/KAG-001 and QUAL-003 (Q-10) remain; overall gate stays NO_GO.",
+      "defects_found": 2,
+      "rework_count": 1,
+      "elapsed_seconds": 180.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

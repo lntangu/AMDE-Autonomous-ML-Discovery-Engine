@@ -647,3 +647,59 @@ def default_research_tracks() -> tuple[ResearchTrackContract, ...]:
         ResearchTrackContract("META-SEARCH", "Meta-search evolution improves matched-budget verified target-reaching rate", "fixed_policy", ("experience_ledger", "rollback_gate")),
         ResearchTrackContract("TTA", "Bounded test-time adaptation improves shifted tasks within fixed budget", "static_eval", ("adaptation_cap", "divergence_guard")),
     )
+
+
+# ---------------------------------------------------------------------------
+# 12. C7 — Unified ArchiveContract (V7.5 -> V8 QD/Pareto Memory Interface)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ArchiveEntry(CanonicalRecord):
+    """Immutable, provenance-bearing entry for unified QD/Pareto archives."""
+
+    entry_id: str
+    niche_key: tuple[int, ...]
+    descriptor: tuple[float, ...]
+    fitness: float
+    complexity: float
+    payload: Mapping[str, Any]
+    generator_family: str
+    split_role: str
+    source_role: AuthorityRole
+    verified: bool = False
+    dataset_materialized_sha256: str | None = None
+    evidence_pointer: EvidencePointer | None = None
+    parent_entry_id: str | None = None
+    generation: int = 0
+    created_at: str = field(default_factory=utc_now_iso)
+    schema_version: str = SCHEMA_VERSION
+
+    def __post_init__(self) -> None:
+        require_non_empty_str(self.entry_id, "entry_id", max_len=128)
+        require_non_empty_str(self.generator_family, "generator_family", max_len=128)
+        require_non_empty_str(self.split_role, "split_role", max_len=64)
+        if not isinstance(self.source_role, AuthorityRole):
+            object.__setattr__(self, "source_role", AuthorityRole(self.source_role))
+        if not isinstance(self.niche_key, tuple) or not self.niche_key or any(
+            isinstance(x, bool) or not isinstance(x, int) or x < 0 for x in self.niche_key
+        ):
+            raise ValueError(f"niche_key must be a non-empty tuple of non-negative ints, got {self.niche_key!r}")
+        if not isinstance(self.descriptor, tuple) or len(self.descriptor) != len(self.niche_key):
+            raise ValueError("descriptor must be a tuple matching niche_key length")
+        for idx, dval in enumerate(self.descriptor):
+            require_finite_float(dval, f"descriptor[{idx}]")
+        require_finite_float(self.fitness, "fitness")
+        require_finite_float(self.complexity, "complexity", min_value=0.0)
+        require_int_not_bool(self.generation, "generation", min_value=0)
+        if self.dataset_materialized_sha256 is not None:
+            require_sha256(self.dataset_materialized_sha256, "dataset_materialized_sha256")
+
+
+class ArchiveContract(Protocol):
+    """Canonical V7.5/V8 protocol over QD/Pareto discovery archives."""
+
+    def insert(self, entry: ArchiveEntry) -> tuple[bool, bool]: ...
+    def sample_elites(self, k: int) -> tuple[ArchiveEntry, ...]: ...
+    def best(self) -> ArchiveEntry | None: ...
+    def stats(self) -> dict[str, Any]: ...

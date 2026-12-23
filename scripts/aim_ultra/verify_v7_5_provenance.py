@@ -41,6 +41,10 @@ def verify_v7_5_provenance(root: Path = REPO_ROOT, delta_rel: str = DELTA_REL) -
     policy = load_policy(root_resolved)
     rel_manifest_path = root_resolved / str(policy["release_manifest"])
     res_manifest_path = root_resolved / str(policy["research_manifest"])
+    delta_parts = Path(delta_rel)
+    if delta_parts.is_absolute() or ".." in delta_parts.parts or "\\" in delta_rel:
+        err = f"unsafe_delta_relpath:{delta_rel}"
+        return {"passed": False, "error_count": 1, "errors": [err]}
     delta_path = root_resolved / Path(*delta_rel.split("/"))
     expected_rel_sha = str(policy["release_manifest_sha256"]).lower()
 
@@ -48,13 +52,15 @@ def verify_v7_5_provenance(root: Path = REPO_ROOT, delta_rel: str = DELTA_REL) -
     if actual_rel_sha != expected_rel_sha:
         errors.append(f"release_manifest_sha_mismatch: expected={expected_rel_sha}, actual={actual_rel_sha}")
 
-    if not delta_path.is_file() or delta_path.is_symlink():
-        return {"passed": False, "errors": [f"delta_manifest_missing_or_symlink:{delta_rel}"]}
+    if not delta_path.is_file() or delta_path.is_symlink() or not delta_path.resolve().is_relative_to(root_resolved):
+        err = f"delta_manifest_missing_or_symlink:{delta_rel}"
+        return {"passed": False, "error_count": 1, "errors": [err]}
 
     delta_doc = json.loads(delta_path.read_text(encoding="utf-8"))
     if delta_doc.get("unexpected_deltas"):
         errors.append(f"delta_manifest_lists_unexpected:{delta_doc['unexpected_deltas']}")
-    if delta_doc.get("v7_1_1_manifest_sha256") != expected_rel_sha:
+    delta_manifest_sha = str(delta_doc.get("v7_1_1_manifest_sha256", "")).lower()
+    if delta_manifest_sha != expected_rel_sha:
         errors.append("delta_manifest_release_sha_mismatch")
 
     allowed_deltas: dict[str, dict[str, str]] = {}
@@ -64,6 +70,9 @@ def verify_v7_5_provenance(root: Path = REPO_ROOT, delta_rel: str = DELTA_REL) -
         v75_sha = str(item.get("v7_5_sha256", "")).lower()
         if not path_s or len(v711_sha) != 64 or len(v75_sha) != 64:
             errors.append(f"malformed_delta_entry:{item!r}")
+            continue
+        if path_s in allowed_deltas:
+            errors.append(f"duplicate_delta_entry:{path_s}")
             continue
         allowed_deltas[path_s] = {"v7_1_1_sha256": v711_sha, "v7_5_sha256": v75_sha}
 
