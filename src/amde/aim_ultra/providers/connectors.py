@@ -529,11 +529,7 @@ class OpenMLProviderAdapter:
     def discover_datasets(self, query: str, *, limit: int = 20) -> list[dict[str, Any]]:
         q = _validate_query(query).lower()
         lim = _validate_limit(limit)
-        path = (
-            f"/data/list/data_name/{urllib.parse.quote(q, safe='')}/limit/{lim}"
-            if q
-            else f"/data/list/limit/{lim}"
-        )
+        path = f"/data/list/data_name/{urllib.parse.quote(q, safe='')}/limit/{lim}"
         try:
             raw = self._get_json(path)
         except ProviderError as exc:

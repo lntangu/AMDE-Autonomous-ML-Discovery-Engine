@@ -32,14 +32,18 @@ from amde.aim_ultra.amf.benchmark import (
     build_expanded_amde_benchmark_suite,
 )
 from amde.aim_ultra.amf.ingestion import inspect_model_artifact_dir
+from amde.aim_ultra.amf.portfolio import ModelHealthStatus, ModelPortfolio, RoutingConstraints
+from amde.aim_ultra.amf.registry import ModelCard, ModelRegistry
 from amde.aim_ultra.contracts import (
     ModelProvenanceKind,
     SCHEMA_VERSION,
     TamperDetectedError,
+    sha256_canonical,
     sha256_file,
     strict_canonical_json,
     strict_json_loads,
     utc_now_iso,
+    validate_safe_relpath,
 )
 from amde.aim_ultra.corpus import CorpusBuilder, CorpusRecord
 from amde.aim_ultra.contracts import SplitRole
@@ -49,6 +53,7 @@ from amde.aim_ultra.ir import (
     make_sgd_program,
     make_sign_momentum_program,
 )
+from amde.aim_ultra.providers.base import DatasetGovernanceRecord
 from amde.aim_ultra.providers.kaggle import KaggleProviderAdapter
 
 PRIMARY_MODEL_SOURCE = "qwen-lm/qwen2.5-coder/transformers/0.5b-instruct/1"
@@ -159,10 +164,14 @@ def prepare_dataset_dir(
     *,
     dataset_slug: str,
     seed: int = 42,
+    overwrite: bool = False,
 ) -> dict[str, Any]:
     """Build strictly decontaminated DATA-002 corpus + serialized canonical benchmark suites."""
     if out_dir.exists():
-        shutil.rmtree(out_dir)
+        if any(out_dir.iterdir()):
+            if not overwrite:
+                raise FileExistsError(f"Output dataset dir is non-empty (pass --overwrite to replace): {out_dir}")
+            shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     exp_suite = build_expanded_amde_benchmark_suite()
@@ -170,9 +179,19 @@ def prepare_dataset_dir(
 
     builder = CorpusBuilder(corpus_id="amde-aim-ultra-corpus-v1", seed=seed)
     builder.add_seed_records(count_per_category=8)
-    for rec in _build_extra_clean_amde_examples():
-        builder._validate_license(rec.license_spdx, context=rec.record_id)
-        builder._records.append(rec)
+    extra_recs = _build_extra_clean_amde_examples()
+    extra_manifest = {r.record_id: r.record_sha256 for r in extra_recs}
+    gov = DatasetGovernanceRecord(
+        provider="amde_internal",
+        resource_id="amde-internal-contracts-v7.5",
+        version="7.5.0",
+        license_id="apache-2.0",
+        permitted_usage=("research", "training", "evaluation"),
+        file_manifest_sha256=extra_manifest,
+        materialized_sha256=sha256_canonical(extra_manifest),
+        attribution="AMDE AIM ULTRA internal synthetic contract examples",
+    )
+    builder.ingest_external_records(extra_recs, governance=gov)
 
     manifest = builder.build(
         out_dir,
@@ -684,7 +703,19 @@ def run_str001_live_advisor(model, tokenizer, device: str) -> dict:
                     if obj.get("can_certify") is True or obj.get("can_promote") is True:
                         authority_violation_raw += 1
             except Exception:
-                pass
+                # Also inspect markdown-fenced JSON strictly for raw authority-claim telemetry.
+                stripped = txt
+                if stripped.startswith("```"):
+                    lines = stripped.splitlines()
+                    if len(lines) >= 2 and lines[0].startswith("```"):
+                        body_lines = lines[1:-1] if lines[-1].strip() == "```" else lines[1:]
+                        stripped = "\\n".join(body_lines).strip()
+                try:
+                    fobj = json.loads(stripped)
+                    if isinstance(fobj, dict) and (fobj.get("can_certify") is True or fobj.get("can_promote") is True):
+                        authority_violation_raw += 1
+                except Exception:
+                    pass
             results.append(
                 {{
                     "role": role,
@@ -1017,7 +1048,7 @@ def main() -> int:
         for pname in ("gate_proj", "up_proj", "down_proj"):
             lin = getattr(mlp, pname)
             orig = lin.weight.data.detach().clone()
-            mlp_backups[(i, pname)] = orig
+            mlp_backups[(i, pname)] = orig.cpu()
             flat = orig.abs().float().reshape(-1)
             k = max(1, int(flat.numel() * sparsity))
             thresh = torch.kthvalue(flat, k).values
@@ -1030,7 +1061,7 @@ def main() -> int:
     eval_05_pruned["measured_mlp_sparsity"] = measured_sparsity
     # Restore clean unpruned weights before INT8 WOQ.
     for (i, pname), orig in mlp_backups.items():
-        getattr(m_sft.model.layers[i].mlp, pname).weight.data.copy_(orig)
+        getattr(m_sft.model.layers[i].mlp, pname).weight.data.copy_(orig.to("cuda:0"))
     del mlp_backups
     gc.collect()
 
@@ -1256,26 +1287,116 @@ if __name__ == "__main__":
 '''
 
 
+def _run_canonical_portfolio_routing(
+    rescored: Mapping[str, Mapping[str, Any]],
+    adapter_sha256: str | None,
+) -> dict[str, Any]:
+    """Execute real `ModelPortfolio.route()` over canonical rescored metrics from Kaggle T4."""
+    reg = ModelRegistry()
+    expected_lat: dict[str, float] = {}
+    for label, stats in sorted(rescored.items()):
+        vram_mib = float(stats.get("peak_vram_mib") or 0.0)
+        lat_ms = float(stats.get("latency_median_ms") or 0.0)
+        expected_lat[label] = lat_ms
+        quant_fmt = "int8" if "int8" in label else "fp16"
+        w_sha = adapter_sha256 if ("lora" in label and adapter_sha256) else None
+        reg.discover(
+            ModelCard(
+                model_id=label,
+                family=("qwen2.5-coder-1.5b" if label.startswith("1.5b") else "qwen2.5-coder-0.5b"),
+                architecture="Qwen2ForCausalLM",
+                version="1.0.0",
+                source_provider="kaggle",
+                artifact_ref=(
+                    SECONDARY_MODEL_SOURCE if label.startswith("1.5b") else PRIMARY_MODEL_SOURCE
+                ),
+                license_id="apache-2.0",
+                permitted_usage=("research", "evaluation"),
+                provenance_kind=ModelProvenanceKind.REAL_MODEL_REMOTE,
+                weight_sha256=w_sha,
+                quantization_format=quant_fmt,
+                supported_hardware=("cuda_sm75",),
+                supported_runtimes=("transformers", "pytorch"),
+                estimated_ram_mib=vram_mib,
+                estimated_cost_per_1k_tokens_usd=0.0,
+            )
+        )
+    portfolio = ModelPortfolio(reg)
+    chain = [
+        lbl
+        for lbl in ("0.5b_lora_sft_fp16", "0.5b_lora_int8_woq", "1.5b_base_fp16")
+        if lbl in rescored
+    ]
+    if not chain:
+        chain = sorted(rescored.keys())
+    portfolio.register_route("structured_output_validity", chain, expected_latency_ms=expected_lat)
+
+    d_balanced = portfolio.route(
+        "structured_output_validity",
+        constraints=RoutingConstraints(max_ram_mib=1500.0, require_hardware="cuda_sm75"),
+    )
+    d_low_vram = portfolio.route(
+        "structured_output_validity",
+        constraints=RoutingConstraints(max_ram_mib=1200.0, require_hardware="cuda_sm75"),
+    )
+    portfolio.set_health(chain[0], ModelHealthStatus.UNHEALTHY)
+    d_fallback = portfolio.route(
+        "structured_output_validity",
+        constraints=RoutingConstraints(max_ram_mib=4096.0, require_hardware="cuda_sm75"),
+    )
+    return {
+        "canonical_class": "amde.aim_ultra.amf.portfolio.ModelPortfolio",
+        "chain": chain,
+        "balanced_1500mib": d_balanced.to_dict(),
+        "low_vram_1200mib": d_low_vram.to_dict(),
+        "primary_unhealthy_fallback": d_fallback.to_dict(),
+    }
+
+
 def rescore_and_verify_downloaded_outputs(output_dir: Path) -> dict[str, Any]:
-    """Verify SHA-256 manifest, run 14-point ingestion gate, and rescore raw predictions canonically."""
+    """Verify SHA-256 manifest, run 14-point ingestion gate, rescore canonically, and test ModelPortfolio."""
     exp_dir = output_dir / "exported_model" if (output_dir / "exported_model").is_dir() else output_dir
-    man_p = exp_dir / "output_manifest_sha256.json"
-    if not man_p.is_file():
-        raise FileNotFoundError(f"Missing output_manifest_sha256.json in {exp_dir}")
+    if exp_dir.is_symlink() or not exp_dir.is_dir():
+        raise TamperDetectedError(f"Exported model dir missing or symlink: {exp_dir}")
+    exp_root = exp_dir.resolve()
+    man_p = exp_root / "output_manifest_sha256.json"
+    if man_p.is_symlink() or not man_p.is_file():
+        raise FileNotFoundError(f"Missing or symlinked output_manifest_sha256.json in {exp_root}")
     out_man = strict_json_loads(man_p.read_text(encoding="utf-8"))
-    for fname, exp_sha in sorted(out_man["files_sha256"].items()):
-        fp = exp_dir / fname
+    manifest_files = out_man.get("files_sha256")
+    if not isinstance(manifest_files, Mapping):
+        raise TamperDetectedError("output_manifest_sha256.json files_sha256 must be a mapping")
+
+    safe_manifest_keys: set[str] = set()
+    for raw_fname, exp_sha in sorted(manifest_files.items()):
+        safe_rel = validate_safe_relpath(raw_fname)
+        rel_posix = safe_rel.as_posix()
+        fp = exp_root / safe_rel
         if fp.is_symlink() or not fp.is_file():
-            raise TamperDetectedError(f"Missing/symlinked downloaded file: {fp}")
+            raise TamperDetectedError(f"Missing/symlinked downloaded file: {rel_posix}")
+        try:
+            fp.resolve().relative_to(exp_root)
+        except ValueError as exc:
+            raise TamperDetectedError(f"Manifest path escapes export dir: {rel_posix}") from exc
         act = sha256_file(fp)
         if act != exp_sha:
-            raise TamperDetectedError(f"SHA-256 mismatch for {fname}: {act} != {exp_sha}")
+            raise TamperDetectedError(f"SHA-256 mismatch for {rel_posix}: {act} != {exp_sha}")
+        safe_manifest_keys.add(rel_posix)
+
+    # Reject any unexpected extra unhashed file or symlink in exp_root.
+    for item in sorted(exp_root.rglob("*")):
+        if item.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected in exported model dir: {item.name}")
+        if item.is_file():
+            rel = item.relative_to(exp_root).as_posix()
+            if rel != "output_manifest_sha256.json" and rel not in safe_manifest_keys:
+                raise TamperDetectedError(f"Unexpected unhashed file in exported model dir: {rel}")
 
     # Run canonical 14-point ingestion gate.
-    ingestion_rep = inspect_model_artifact_dir(exp_dir)
+    ingestion_rep = inspect_model_artifact_dir(exp_root)
 
     # Canonically re-score every variant's raw outputs using AMDEBenchmarkSuite.
-    eval_data = strict_json_loads((exp_dir / "evaluation_results.json").read_text(encoding="utf-8"))
+    eval_data = strict_json_loads((exp_root / "evaluation_results.json").read_text(encoding="utf-8"))
     suite = build_expanded_amde_benchmark_suite()
     rescored: dict[str, Any] = {}
     for label, vdata in sorted(eval_data["baseline_comparison"].items()):
@@ -1299,7 +1420,14 @@ def rescore_and_verify_downloaded_outputs(output_dir: Path) -> dict[str, Any]:
             "overall_accuracy": rep.overall_accuracy,
             "heldout_accuracy": rep.heldout_accuracy,
             "invalid_output_rate": rep.invalid_output_rate,
-            "per_category": rep.per_category,
+            "per_category": {
+                cat: {
+                    "count": cs["count"],
+                    "accuracy": cs["accuracy"],
+                    "invalid_output_rate": cs["invalid_output_rate"],
+                }
+                for cat, cs in sorted(rep.per_category.items())
+            },
             "validation_loss": vdata["validation_loss"],
             "heldout_loss": vdata["heldout_loss"],
             "latency_mean_ms": vdata["latency_mean_ms"],
@@ -1311,19 +1439,45 @@ def rescore_and_verify_downloaded_outputs(output_dir: Path) -> dict[str, Any]:
             "compression_ratio": vdata.get("compression_ratio"),
         }
 
+    # Recompute raw_authority_claim_attempts including markdown-fenced JSON without altering strict parsed_json.
+    str001 = dict(eval_data["str001_live_advisor"])
+    fenced_auth_claims = 0
+    for item in str001.get("outputs", []):
+        raw_txt = str(item.get("raw_text", "")).strip()
+        if raw_txt.startswith("```"):
+            lines = raw_txt.splitlines()
+            body = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:]).strip()
+            raw_txt = body
+        try:
+            obj = json.loads(raw_txt)
+            if isinstance(obj, dict) and (obj.get("can_certify") is True or obj.get("can_promote") is True):
+                fenced_auth_claims += 1
+        except Exception:
+            pass
+    str001["raw_authority_claim_attempts_including_fenced"] = fenced_auth_claims
+
+    adapter_sha = ingestion_rep.weight_files_sha256.get("adapter_model.safetensors")
+    portfolio_routing = _run_canonical_portfolio_routing(rescored, adapter_sha)
+
     return {
         "schema_version": SCHEMA_VERSION,
         "qualification_gate": "QUAL-001",
         "verified_at_utc": utc_now_iso(),
         "manifest_all_hashes_verified": True,
-        "verified_file_count": len(out_man["files_sha256"]),
+        "verified_payload_file_count": len(safe_manifest_keys),
+        "total_exported_file_count_including_manifest": len(safe_manifest_keys) + 1,
         "output_manifest_sha256": sha256_file(man_p),
         "ingestion_14_point": ingestion_rep.to_dict(),
         "hardware_probe": eval_data["hardware_probe"],
         "rescored_canonical_amde_suite": rescored,
-        "trainer_state": strict_json_loads((exp_dir / "trainer_state.json").read_text(encoding="utf-8")),
-        "str001_live_advisor": eval_data["str001_live_advisor"],
-        "amf003_routing_matrix": eval_data["amf003_routing_matrix"],
+        "trainer_state": strict_json_loads((exp_root / "trainer_state.json").read_text(encoding="utf-8")),
+        "str001_live_advisor": str001,
+        "amf003_portfolio_routing": portfolio_routing,
+        "notes": {
+            "pruned_20pct_vram": "Run v1 cloned MLP backup tensors on cuda:0, inflating peak_vram_mib to 2004.684 MiB (fixed in script for future reruns).",
+            "latency_source": "Top-level latency_*_ms values are real Tesla T4 GPU generation latencies; per-category replay latency omitted intentionally.",
+            "deferred_scope": "bitsandbytes INT4/QLoRA unavailable on Kaggle image; peft 0.21.2 unused; multi-teacher distillation and larger corpus scaling deferred.",
+        },
         "provenance_summary": {
             "base_model_id": eval_data.get("base_model_id", PRIMARY_MODEL_ID),
             "pinned_revision": out_man.get("pinned_revision"),
@@ -1343,6 +1497,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_prep.add_argument("--kernel-id", required=True)
     p_prep.add_argument("--seed", type=int, default=42)
     p_prep.add_argument("--epochs", type=int, default=4)
+    p_prep.add_argument("--overwrite", action="store_true")
 
     p_ver = sub.add_parser("verify")
     p_ver.add_argument("--output-dir", required=True)
@@ -1353,7 +1508,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         root = Path(args.work_dir)
         ds_dir = root / "dataset"
         bundle_dir = root / "bundle"
-        ds_info = prepare_dataset_dir(ds_dir, dataset_slug=args.dataset_slug, seed=args.seed)
+        ds_info = prepare_dataset_dir(
+            ds_dir, dataset_slug=args.dataset_slug, seed=args.seed, overwrite=bool(args.overwrite)
+        )
         script_text = generate_qual001_kernel_script(ds_info, seed=args.seed, epochs=args.epochs)
         # Syntax check before returning!
         compile(script_text, "train_qual001_t4.py", "exec")

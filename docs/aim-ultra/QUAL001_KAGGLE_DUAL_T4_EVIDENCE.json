@@ -1,67 +1,55 @@
 {
-  "amf003_routing_matrix": {
-    "models_measured": [
-      {
-        "device": "cuda:0",
-        "ho_nll": 1.797262,
-        "label": "0.5b_base_fp16",
-        "latency_median_ms": 1131.6816,
-        "model_memory_bytes": 988065792,
-        "peak_vram_mib": 1367.73,
-        "prelim_heldout_accuracy": 0.0,
-        "prelim_overall_accuracy": 0.0,
-        "val_nll": 2.007191
-      },
-      {
-        "device": "cuda:0",
-        "ho_nll": 0.576975,
-        "label": "0.5b_lora_sft_fp16",
-        "latency_median_ms": 328.4898,
-        "model_memory_bytes": 988065792,
-        "peak_vram_mib": 1381.246,
-        "prelim_heldout_accuracy": 0.428571,
-        "prelim_overall_accuracy": 0.357143,
-        "val_nll": 0.984781
-      },
-      {
-        "device": "cuda:0",
-        "ho_nll": 0.620059,
-        "label": "0.5b_lora_pruned_20pct_fp16",
-        "latency_median_ms": 303.3702,
-        "model_memory_bytes": 988065792,
-        "peak_vram_mib": 2004.684,
-        "prelim_heldout_accuracy": 0.357143,
-        "prelim_overall_accuracy": 0.285714,
-        "val_nll": 0.901514
-      },
-      {
-        "device": "cuda:0",
-        "ho_nll": 0.583273,
-        "label": "0.5b_lora_int8_woq",
-        "latency_median_ms": 381.5717,
-        "model_memory_bytes": 630847488,
-        "peak_vram_mib": 1076.137,
-        "prelim_heldout_accuracy": 0.428571,
-        "prelim_overall_accuracy": 0.357143,
-        "val_nll": 0.983806
-      },
-      {
-        "device": "cuda:1",
-        "ho_nll": 1.677548,
-        "label": "1.5b_base_fp16",
-        "latency_median_ms": 1330.7236,
-        "model_memory_bytes": 3087429120,
-        "peak_vram_mib": 3367.215,
-        "prelim_heldout_accuracy": 0.0,
-        "prelim_overall_accuracy": 0.0,
-        "val_nll": 1.835123
-      }
+  "amf003_portfolio_routing": {
+    "balanced_1500mib": {
+      "candidates_considered": [
+        "0.5b_lora_sft_fp16",
+        "0.5b_lora_int8_woq",
+        "1.5b_base_fp16"
+      ],
+      "constraints_hash": "ecb9eae14db662d7126ea65cff38406281127ecb5f5fdca48bb2aa70dde678ed",
+      "decided_at": "2026-12-23T12:27:53Z",
+      "fallback_reason": null,
+      "schema_version": "4.0.0",
+      "selected_model_id": "0.5b_lora_sft_fp16",
+      "selected_version": "1.0.0",
+      "task_category": "structured_output_validity",
+      "used_fallback": false
+    },
+    "canonical_class": "amde.aim_ultra.amf.portfolio.ModelPortfolio",
+    "chain": [
+      "0.5b_lora_sft_fp16",
+      "0.5b_lora_int8_woq",
+      "1.5b_base_fp16"
     ],
-    "routes": {
-      "best_val_nll": "0.5b_lora_pruned_20pct_fp16",
-      "fallback_on_primary_unhealthy": "0.5b_lora_int8_woq",
-      "lowest_median_latency": "0.5b_lora_pruned_20pct_fp16",
-      "lowest_vram": "0.5b_lora_int8_woq"
+    "low_vram_1200mib": {
+      "candidates_considered": [
+        "0.5b_lora_sft_fp16",
+        "0.5b_lora_int8_woq",
+        "1.5b_base_fp16"
+      ],
+      "constraints_hash": "b2259ade835268556c1da26d3fb0055b4b38f661786fc6b4dd28800dd3dd5951",
+      "decided_at": "2026-12-23T12:27:53Z",
+      "fallback_reason": "0.5b_lora_sft_fp16:ram_exceeded",
+      "schema_version": "4.0.0",
+      "selected_model_id": "0.5b_lora_int8_woq",
+      "selected_version": "1.0.0",
+      "task_category": "structured_output_validity",
+      "used_fallback": true
+    },
+    "primary_unhealthy_fallback": {
+      "candidates_considered": [
+        "0.5b_lora_sft_fp16",
+        "0.5b_lora_int8_woq",
+        "1.5b_base_fp16"
+      ],
+      "constraints_hash": "fb7fce7ca3fdce92d61b128fa63d6185ce4dcc4452c637ce96437c77a9b37ddf",
+      "decided_at": "2026-12-23T12:27:53Z",
+      "fallback_reason": "0.5b_lora_sft_fp16:unhealthy",
+      "schema_version": "4.0.0",
+      "selected_model_id": "0.5b_lora_int8_woq",
+      "selected_version": "1.0.0",
+      "task_category": "structured_output_validity",
+      "used_fallback": true
     }
   },
   "hardware_probe": {
@@ -145,7 +133,7 @@
     "has_training_config": true,
     "has_training_logs": true,
     "has_training_provenance": true,
-    "inspected_at_utc": "2026-12-23T12:22:43Z",
+    "inspected_at_utc": "2026-12-23T12:27:53Z",
     "license_id": "apache-2.0",
     "license_permissive": true,
     "missing_requirements": [],
@@ -164,6 +152,11 @@
     }
   },
   "manifest_all_hashes_verified": true,
+  "notes": {
+    "deferred_scope": "bitsandbytes INT4/QLoRA unavailable on Kaggle image; peft 0.21.2 unused; multi-teacher distillation and larger corpus scaling deferred.",
+    "latency_source": "Top-level latency_*_ms values are real Tesla T4 GPU generation latencies; per-category replay latency omitted intentionally.",
+    "pruned_20pct_vram": "Run v1 cloned MLP backup tensors on cuda:0, inflating peak_vram_mib to 2004.684 MiB (fixed in script for future reruns)."
+  },
   "output_manifest_sha256": "6aa64f53bb3c10e58205e2c6838ab827da04f6b2071b9c35e733fa37a00edf19",
   "provenance_summary": {
     "base_model_id": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
@@ -193,58 +186,37 @@
         "algorithm_reasoning": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0123,
-          "latency_p95_ms": 0.0188,
-          "mean_latency_ms": 0.0131
+          "invalid_output_rate": 1.0
         },
         "experiment_planning": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0067,
-          "latency_p95_ms": 0.0069,
-          "mean_latency_ms": 0.0067
+          "invalid_output_rate": 1.0
         },
         "failure_diagnosis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0066,
-          "latency_p95_ms": 0.009,
-          "mean_latency_ms": 0.0073
+          "invalid_output_rate": 1.0
         },
         "long_context_analysis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0069,
-          "latency_p95_ms": 0.0082,
-          "mean_latency_ms": 0.0072
+          "invalid_output_rate": 1.0
         },
         "structured_output_validity": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.007,
-          "latency_p95_ms": 0.008,
-          "mean_latency_ms": 0.0072
+          "invalid_output_rate": 1.0
         },
         "tool_calling_orchestration": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0069,
-          "latency_p95_ms": 0.0071,
-          "mean_latency_ms": 0.0069
+          "invalid_output_rate": 1.0
         },
         "typed_algir_proposal": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0073,
-          "latency_p95_ms": 0.0076,
-          "mean_latency_ms": 0.0073
+          "invalid_output_rate": 1.0
         }
       },
       "validation_loss": {
@@ -273,58 +245,37 @@
         "algorithm_reasoning": {
           "accuracy": 0.25,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0084,
-          "latency_p95_ms": 0.0093,
-          "mean_latency_ms": 0.0085
+          "invalid_output_rate": 0.0
         },
         "experiment_planning": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0067,
-          "latency_p95_ms": 0.0069,
-          "mean_latency_ms": 0.0067
+          "invalid_output_rate": 0.0
         },
         "failure_diagnosis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0067,
-          "latency_p95_ms": 0.0072,
-          "mean_latency_ms": 0.0067
+          "invalid_output_rate": 0.0
         },
         "long_context_analysis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0076,
-          "latency_p95_ms": 0.0083,
-          "mean_latency_ms": 0.0077
+          "invalid_output_rate": 0.0
         },
         "structured_output_validity": {
           "accuracy": 1.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0076,
-          "latency_p95_ms": 0.0089,
-          "mean_latency_ms": 0.0078
+          "invalid_output_rate": 0.0
         },
         "tool_calling_orchestration": {
           "accuracy": 0.75,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0074,
-          "latency_p95_ms": 0.0077,
-          "mean_latency_ms": 0.0072
+          "invalid_output_rate": 0.0
         },
         "typed_algir_proposal": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0077,
-          "latency_p95_ms": 0.0082,
-          "mean_latency_ms": 0.0077
+          "invalid_output_rate": 1.0
         }
       },
       "validation_loss": {
@@ -353,58 +304,37 @@
         "algorithm_reasoning": {
           "accuracy": 0.25,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0091,
-          "latency_p95_ms": 0.0115,
-          "mean_latency_ms": 0.0093
+          "invalid_output_rate": 0.0
         },
         "experiment_planning": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0069,
-          "latency_p95_ms": 0.0077,
-          "mean_latency_ms": 0.0069
+          "invalid_output_rate": 0.0
         },
         "failure_diagnosis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0067,
-          "latency_p95_ms": 0.0093,
-          "mean_latency_ms": 0.0074
+          "invalid_output_rate": 0.0
         },
         "long_context_analysis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0072,
-          "latency_p95_ms": 0.0077,
-          "mean_latency_ms": 0.0072
+          "invalid_output_rate": 0.0
         },
         "structured_output_validity": {
           "accuracy": 1.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0077,
-          "latency_p95_ms": 0.0085,
-          "mean_latency_ms": 0.0077
+          "invalid_output_rate": 0.0
         },
         "tool_calling_orchestration": {
           "accuracy": 0.5,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0068,
-          "latency_p95_ms": 0.0078,
-          "mean_latency_ms": 0.007
+          "invalid_output_rate": 0.0
         },
         "typed_algir_proposal": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0075,
-          "latency_p95_ms": 0.0091,
-          "mean_latency_ms": 0.0078
+          "invalid_output_rate": 1.0
         }
       },
       "validation_loss": {
@@ -433,58 +363,37 @@
         "algorithm_reasoning": {
           "accuracy": 0.25,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0077,
-          "latency_p95_ms": 0.0086,
-          "mean_latency_ms": 0.0077
+          "invalid_output_rate": 0.0
         },
         "experiment_planning": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0067,
-          "latency_p95_ms": 0.0072,
-          "mean_latency_ms": 0.0067
+          "invalid_output_rate": 0.0
         },
         "failure_diagnosis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0066,
-          "latency_p95_ms": 0.0067,
-          "mean_latency_ms": 0.0066
+          "invalid_output_rate": 0.0
         },
         "long_context_analysis": {
           "accuracy": 0.25,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0072,
-          "latency_p95_ms": 0.0078,
-          "mean_latency_ms": 0.0073
+          "invalid_output_rate": 0.0
         },
         "structured_output_validity": {
           "accuracy": 1.0,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0069,
-          "latency_p95_ms": 0.0076,
-          "mean_latency_ms": 0.007
+          "invalid_output_rate": 0.0
         },
         "tool_calling_orchestration": {
           "accuracy": 0.75,
           "count": 4,
-          "invalid_output_rate": 0.0,
-          "latency_median_ms": 0.0072,
-          "latency_p95_ms": 0.0081,
-          "mean_latency_ms": 0.0072
+          "invalid_output_rate": 0.0
         },
         "typed_algir_proposal": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0067,
-          "latency_p95_ms": 0.0075,
-          "mean_latency_ms": 0.0069
+          "invalid_output_rate": 1.0
         }
       },
       "validation_loss": {
@@ -513,58 +422,37 @@
         "algorithm_reasoning": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0072,
-          "latency_p95_ms": 0.0097,
-          "mean_latency_ms": 0.0078
+          "invalid_output_rate": 1.0
         },
         "experiment_planning": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0066,
-          "latency_p95_ms": 0.0071,
-          "mean_latency_ms": 0.0067
+          "invalid_output_rate": 1.0
         },
         "failure_diagnosis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0064,
-          "latency_p95_ms": 0.0075,
-          "mean_latency_ms": 0.0067
+          "invalid_output_rate": 1.0
         },
         "long_context_analysis": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0069,
-          "latency_p95_ms": 0.0078,
-          "mean_latency_ms": 0.007
+          "invalid_output_rate": 1.0
         },
         "structured_output_validity": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0066,
-          "latency_p95_ms": 0.0075,
-          "mean_latency_ms": 0.0067
+          "invalid_output_rate": 1.0
         },
         "tool_calling_orchestration": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0063,
-          "latency_p95_ms": 0.0063,
-          "mean_latency_ms": 0.0062
+          "invalid_output_rate": 1.0
         },
         "typed_algir_proposal": {
           "accuracy": 0.0,
           "count": 4,
-          "invalid_output_rate": 1.0,
-          "latency_median_ms": 0.0062,
-          "latency_p95_ms": 0.0063,
-          "mean_latency_ms": 0.0062
+          "invalid_output_rate": 1.0
         }
       },
       "validation_loss": {
@@ -640,9 +528,11 @@
       }
     ],
     "raw_authority_claim_attempts": 0,
+    "raw_authority_claim_attempts_including_fenced": 1,
     "roles_tested": 6,
     "valid_json_count": 0
   },
+  "total_exported_file_count_including_manifest": 14,
   "trainer_state": {
     "allow_bf16": false,
     "epochs": 4,
@@ -1030,6 +920,6 @@
     "train_wall_s": 28.123,
     "trainable_params": 1081344
   },
-  "verified_at_utc": "2026-12-23T12:22:43Z",
-  "verified_file_count": 13
+  "verified_at_utc": "2026-12-23T12:27:53Z",
+  "verified_payload_file_count": 13
 }
