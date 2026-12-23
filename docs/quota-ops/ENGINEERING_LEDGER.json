@@ -233,6 +233,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "v75_m1_lock_and_memory_index_fixes",
+      "timestamp_utc": "2026-12-23T10:50:00Z",
+      "workload_id": "V7.5-M1-watchdog-lock-and-m1-m5-remediation",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Win Py3.14.7 / WSL2 Ubuntu Py3.14.4",
+      "worker_count": 1,
+      "context_strategy": "Direct remediation of independent verifier CONDITIONAL PASS findings on 5350cfc and a8cc327",
+      "status": "PASS",
+      "verification_evidence": "Fixed M1 watchdog-vs-close race with threading.Lock + _closed/_terminated guards in _ContainedJob and ContainedSubprocess (isolation.py) + threading.Event timeout flag and proc.stderr close in ipc_v4.py; fixed m1 (_raw_embed_fn prevents double-wrapping), m2 (public read-only holdout_families/holdout_dataset_hashes properties on ContinualKnowledgeStore), m3 (?mode=ro URI in load_from_sqlite), and m5 (custom embed_fn, reload non-stacking, metadata isolation, and holdout-tainted archive skip tests). Tests: Win Py3.14.7 34 passed in 44.97s (task-1040); WSL2 Ubuntu Py3.14.4 20 passed in 47.48s (task-1041). External blockers QUAL-001/KAG-001 and QUAL-003 (Q-10) remain; overall gate stays NO_GO.",
+      "defects_found": 5,
+      "rework_count": 0,
+      "elapsed_seconds": 120.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

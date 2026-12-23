@@ -79,6 +79,7 @@ class _ContainedJob:
     def __init__(self, *, commit_limit_bytes: int, max_processes: int) -> None:
         self.commit_limit_bytes = int(commit_limit_bytes)
         self.max_processes = max(1, int(max_processes))
+        self._lock = threading.Lock()
         self._job: Any = None
         self.assigned = False
 
@@ -127,59 +128,65 @@ class _ContainedJob:
         return self.assigned
 
     def query_peak_commit_mib(self) -> float | None:
-        if os.name != "nt" or self._job is None or not self._job.is_active():
-            return None
-        try:
-            from amde.runtime.job import JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-            from ctypes import wintypes
-
-            info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
-            ret_len = wintypes.DWORD(0)
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-            query_info = kernel32.QueryInformationJobObject
-            query_info.argtypes = (
-                wintypes.HANDLE,
-                ctypes.c_int,
-                ctypes.c_void_p,
-                wintypes.DWORD,
-                ctypes.POINTER(wintypes.DWORD),
-            )
-            query_info.restype = wintypes.BOOL
-            ok = bool(
-                query_info(
-                    self._job.handle,
-                    _JobObjectExtendedLimitInformation,
-                    ctypes.byref(info),
-                    ctypes.sizeof(info),
-                    ctypes.byref(ret_len),
-                )
-            )
-            if not ok:
+        with self._lock:
+            job = self._job
+            if os.name != "nt" or job is None or not job.is_active():
                 return None
-            return round(info.PeakJobMemoryUsed / (1024.0**2), 3)
-        except Exception:
-            return None
+            try:
+                from amde.runtime.job import JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+                from ctypes import wintypes
+
+                info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+                ret_len = wintypes.DWORD(0)
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                query_info = kernel32.QueryInformationJobObject
+                query_info.argtypes = (
+                    wintypes.HANDLE,
+                    ctypes.c_int,
+                    ctypes.c_void_p,
+                    wintypes.DWORD,
+                    ctypes.POINTER(wintypes.DWORD),
+                )
+                query_info.restype = wintypes.BOOL
+                ok = bool(
+                    query_info(
+                        job.handle,
+                        _JobObjectExtendedLimitInformation,
+                        ctypes.byref(info),
+                        ctypes.sizeof(info),
+                        ctypes.byref(ret_len),
+                    )
+                )
+                if not ok:
+                    return None
+                return round(info.PeakJobMemoryUsed / (1024.0**2), 3)
+            except Exception:
+                return None
 
     def active_pids(self) -> list[int]:
-        if self._job is None or not self._job.is_active():
-            return []
-        try:
-            return list(self._job.get_process_ids())
-        except Exception:
-            return []
+        with self._lock:
+            job = self._job
+            if job is None or not job.is_active():
+                return []
+            try:
+                return list(job.get_process_ids())
+            except Exception:
+                return []
 
     def terminate_and_close(self) -> None:
-        if self._job is None:
-            return
-        try:
-            self._job.terminate(exit_code=1)
-        except Exception:
-            pass
-        try:
-            self._job.close()
-        except Exception:
-            pass
-        self._job = None
+        with self._lock:
+            job = self._job
+            self._job = None
+            if job is None:
+                return
+            try:
+                job.terminate(exit_code=1)
+            except Exception:
+                pass
+            try:
+                job.close()
+            except Exception:
+                pass
 
 
 @dataclass(frozen=True)
@@ -482,6 +489,9 @@ class ContainedSubprocess:
         self.posix_preexec = posix_preexec
         self.fail_closed_job_object = bool(fail_closed_job_object)
         self.job = _ContainedJob(commit_limit_bytes=self.commit_limit_bytes, max_processes=self.max_processes)
+        self._lock = threading.Lock()
+        self._closed = False
+        self._terminated = False
         self.job_created = False
         self.proc: subprocess.Popen[bytes] | None = None
         self.tracked_pids: dict[int, float | None] = {}
@@ -518,7 +528,7 @@ class ContainedSubprocess:
             self.close()
             raise
 
-    def track_descendants(self) -> None:
+    def _track_descendants_unlocked(self) -> None:
         if self.job_created:
             for apid in self.job.active_pids():
                 _record_pid_identity(self.tracked_pids, apid)
@@ -529,36 +539,52 @@ class ContainedSubprocess:
             except (psutil.Error, OSError):
                 pass
 
+    def track_descendants(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._track_descendants_unlocked()
+
     def terminate(self) -> None:
-        self.track_descendants()
-        if self.job_created:
-            self.job.terminate_and_close()
-            self.job_created = False
-        elif os.name != "nt" and self.proc is not None:
-            try:
-                os.killpg(os.getpgid(self.proc.pid), signal.SIGKILL)
-            except OSError:
-                pass
-        if self.proc is not None:
-            _kill_process_tree(self.proc.pid)
-            try:
-                self.proc.wait(timeout=2.0)
-            except Exception:
-                pass
+        with self._lock:
+            if self._closed or self._terminated:
+                return
+            self._terminated = True
+            self._track_descendants_unlocked()
+            if self.job_created:
+                self.job.terminate_and_close()
+                self.job_created = False
+            elif os.name != "nt" and self.proc is not None and self.proc.poll() is None:
+                try:
+                    os.killpg(os.getpgid(self.proc.pid), signal.SIGKILL)
+                except OSError:
+                    pass
+            if self.proc is not None and self.proc.poll() is None:
+                _kill_process_tree(self.proc.pid)
+                try:
+                    self.proc.wait(timeout=2.0)
+                except Exception:
+                    pass
 
     def alive_pids_after(self) -> list[int]:
-        return _alive_tracked_pids(self.tracked_pids)
+        with self._lock:
+            snapshot = dict(self.tracked_pids)
+        return _alive_tracked_pids(snapshot)
 
     def close(self) -> None:
-        if self.job_created:
-            self.job.terminate_and_close()
-            self.job_created = False
-        if self.proc is not None and self.proc.poll() is None:
-            _kill_process_tree(self.proc.pid)
-            try:
-                self.proc.wait(timeout=2.0)
-            except Exception:
-                pass
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            if self.job_created:
+                self.job.terminate_and_close()
+                self.job_created = False
+            if self.proc is not None and self.proc.poll() is None:
+                _kill_process_tree(self.proc.pid)
+                try:
+                    self.proc.wait(timeout=2.0)
+                except Exception:
+                    pass
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self.close()

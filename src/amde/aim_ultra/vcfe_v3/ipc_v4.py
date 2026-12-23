@@ -296,10 +296,10 @@ def run_candidate_episode_ipc(
             assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
             stderr_buf = bytearray()
             t_err = start_bounded_drain_thread(proc.stderr, MAX_STDERR_BYTES_V4, stderr_buf)
-            timed_out = [False]
+            timed_out_evt = threading.Event()
 
             def _on_timeout() -> None:
-                timed_out[0] = True
+                timed_out_evt.set()
                 guard.terminate()
 
             watchdog = threading.Timer(timeout_s, _on_timeout)
@@ -318,7 +318,7 @@ def run_candidate_episode_ipc(
 
                 for _ in range(32):
                     line = proc.stdout.readline(MAX_IPC_MESSAGE_BYTES_V4 + 64)
-                    if timed_out[0]:
+                    if timed_out_evt.is_set():
                         raise TimeoutError(f"Isolated v4 worker timed out after {timeout_s}s for strategy={strategy!r}")
                     if not line:
                         break
@@ -347,10 +347,10 @@ def run_candidate_episode_ipc(
                 except Exception:
                     pass
                 rc = proc.wait(timeout=max(0.1, (t0 + timeout_s) - time.perf_counter()))
-                if timed_out[0]:
+                if timed_out_evt.is_set():
                     raise TimeoutError(f"Isolated v4 worker timed out after {timeout_s}s for strategy={strategy!r}")
             except subprocess.TimeoutExpired:
-                timed_out[0] = True
+                timed_out_evt.set()
                 guard.terminate()
                 raise TimeoutError(f"Isolated v4 worker timed out after {timeout_s}s for strategy={strategy!r}")
             finally:
@@ -363,6 +363,12 @@ def run_candidate_episode_ipc(
                     except Exception:
                         pass
                 t_err.join(timeout=2)
+                if not t_err.is_alive():
+                    try:
+                        if proc.stderr and not proc.stderr.closed:
+                            proc.stderr.close()
+                    except Exception:
+                        pass
 
             if rc != 0:
                 err_txt = bytes(stderr_buf).decode("utf-8", errors="replace")[:600]

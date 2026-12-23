@@ -194,6 +194,7 @@ class HybridSemanticMemoryIndex:
         self.index_id = require_non_empty_str(index_id, "index_id", max_len=128)
         self.embedding_dim = require_int_not_bool(embedding_dim, "embedding_dim", min_value=8, max_value=4096)
         self.embedding_backend = require_non_empty_str(embedding_backend, "embedding_backend", max_len=128)
+        self._raw_embed_fn = embed_fn
         self._embed_fn: Callable[[str], np.ndarray] = (
             (lambda text: deterministic_ngram_hash_vector(text, dim=self.embedding_dim))
             if embed_fn is None
@@ -297,9 +298,9 @@ class HybridSemanticMemoryIndex:
     def sync_from_knowledge_store(self, store: ContinualKnowledgeStore) -> dict[str, Any]:
         """Sync holdout barriers first (purging any taint), then index verified non-holdout entries."""
         purged = 0
-        for fam in list(store._holdout_families):
+        for fam in store.holdout_families:
             purged += self.register_holdout_family(fam)
-        for sha in list(store._holdout_dataset_hashes):
+        for sha in store.holdout_dataset_hashes:
             purged += self.register_holdout_dataset_hash(sha)
 
         indexed = 0
@@ -531,11 +532,10 @@ class HybridSemanticMemoryIndex:
         target = _validate_snapshot_path(db_path)
         if not target.exists() or not target.is_file():
             raise TamperDetectedError(f"Semantic index SQLite database not found: {target}")
-        conn = sqlite3.connect(str(target), timeout=30.0, isolation_level=None)
+        ro_uri = f"{target.resolve().as_uri()}?mode=ro"
+        conn = sqlite3.connect(ro_uri, uri=True, timeout=30.0, isolation_level=None)
         try:
             conn.execute("PRAGMA busy_timeout = 30000;")
-            conn.execute("PRAGMA journal_mode = WAL;")
-            conn.execute("PRAGMA synchronous = FULL;")
             conn.execute("BEGIN;")
             try:
                 tbl = conn.execute(
@@ -573,7 +573,7 @@ class HybridSemanticMemoryIndex:
         staged = HybridSemanticMemoryIndex(
             index_id=str(state["index_id"]),
             embedding_dim=self.embedding_dim,
-            embed_fn=self._embed_fn,
+            embed_fn=self._raw_embed_fn,
             embedding_backend=self.embedding_backend,
         )
         for fam in state.get("holdout_families", ()):

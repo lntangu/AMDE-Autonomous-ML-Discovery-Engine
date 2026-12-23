@@ -334,3 +334,20 @@ def test_iso001_contained_subprocess_and_drain_helper() -> None:
         t_err.join(timeout=2.0)
     assert rc == 0 and out == b"ok" and len(buf) == 65  # cap+1 overflow sentinel
     assert not guard.alive_pids_after()
+
+    # M1 regression: concurrent watchdog terminate() vs close() must be race-free & idempotent
+    import threading
+    with ContainedSubprocess([sys.executable, "-P", "-c", "import time; time.sleep(5.0)"]) as race_guard:
+        errors: list[Exception] = []
+        def _call(fn_name: str) -> None:
+            try:
+                getattr(race_guard, fn_name)()
+            except Exception as exc:  # pragma: no cover
+                errors.append(exc)
+        threads = [threading.Thread(target=_call, args=("terminate" if i % 2 == 0 else "close",)) for i in range(6)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=5.0)
+        assert not errors
+        assert not race_guard.alive_pids_after()

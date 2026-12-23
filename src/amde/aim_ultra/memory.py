@@ -204,6 +204,14 @@ class ContinualKnowledgeStore:
     def version(self) -> int:
         return self._version
 
+    @property
+    def holdout_families(self) -> frozenset[str]:
+        return frozenset(self._holdout_families)
+
+    @property
+    def holdout_dataset_hashes(self) -> frozenset[str]:
+        return frozenset(self._holdout_dataset_hashes)
+
     def _verify_evidence_backing(self, entry: KnowledgeEntry) -> None:
         ptr = entry.evidence_pointer
         if ptr is None:
