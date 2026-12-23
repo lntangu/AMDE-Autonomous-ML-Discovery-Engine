@@ -684,57 +684,68 @@ def check_native_program_compatibility(program: AlgIRProgram) -> tuple[bool, str
 
 
 _NATIVE_EGRAPH_SOUNDNESS_LOCK = threading.Lock()
-_NATIVE_EGRAPH_SOUNDNESS_CACHE: dict[int, bool] = {}
+_NATIVE_EGRAPH_SOUNDNESS_CACHE: dict[tuple[int, bool], tuple[Any, bool]] = {}
 
 
-def _native_egraph_is_sound(native_mod: Any) -> bool:
+def _native_egraph_is_sound(native_mod: Any, *, require_batch: bool = False) -> bool:
     """Verify once per loaded native module that it preserves IEEE-754 soundness invariants.
 
     Stale prebuilt `_amde_v7_native` wheels may contain the superseded `sub(a, a) -> 0`
     or `sqrt_abs(square(a)) -> abs(a)` rewrites that turn `Inf - Inf` NaNs into `0.0`
-    or drop `square`'s `[-1e6, 1e6]` clamp. When a module fails this probe, callers
-    transparently fall back to the sound `amde.v6.egraph` implementation.
+    or drop `square`'s `[-1e6, 1e6]` clamp. Stores the module reference alongside the
+    cached verdict so GC address reuse cannot return a stale result. When a module fails
+    this probe, callers transparently fall back to the sound `amde.v6.egraph` path.
     """
     if native_mod is None or not hasattr(native_mod, "egraph_canonicalize_program_json"):
         return False
-    mod_id = id(native_mod)
+    if require_batch and not hasattr(native_mod, "egraph_canonicalize_batch_json"):
+        return False
+    cache_key = (id(native_mod), require_batch)
     with _NATIVE_EGRAPH_SOUNDNESS_LOCK:
-        cached = _NATIVE_EGRAPH_SOUNDNESS_CACHE.get(mod_id)
-        if cached is not None:
-            return cached
+        cached = _NATIVE_EGRAPH_SOUNDNESS_CACHE.get(cache_key)
+        if cached is not None and cached[0] is native_mod:
+            return cached[1]
+    expected_m = {
+        "op": "sub",
+        "type": "scalar",
+        "args": [
+            {"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]},
+            {"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]},
+        ],
+    }
+    expected_v = {
+        "op": "sqrt_abs",
+        "type": "scalar",
+        "args": [{"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]}],
+    }
     probe_prog = {
         "name": "soundness_probe",
-        "m_expr": {
-            "op": "sub",
-            "type": "scalar",
-            "args": [
-                {"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]},
-                {"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]},
-            ],
-        },
-        "v_expr": {
-            "op": "sqrt_abs",
-            "type": "scalar",
-            "args": [{"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]}],
-        },
+        "m_expr": expected_m,
+        "v_expr": expected_v,
         "delta_expr": {"op": "var", "type": "vec", "name": "g"},
     }
     try:
-        canon_str, _ = native_mod.egraph_canonicalize_program_json(
-            json.dumps(probe_prog, separators=(",", ":")), 4, 64
-        )
+        if require_batch:
+            raw_pairs = native_mod.egraph_canonicalize_batch_json(
+                json.dumps([probe_prog], separators=(",", ":")), 4, 64
+            )
+            if not isinstance(raw_pairs, (list, tuple)) or len(raw_pairs) != 1:
+                raise ValueError("unexpected batch probe output length")
+            canon_str = raw_pairs[0][0]
+        else:
+            canon_str, _ = native_mod.egraph_canonicalize_program_json(
+                json.dumps(probe_prog, separators=(",", ":")), 4, 64
+            )
         canon_raw = json.loads(canon_str)
         sound = (
             isinstance(canon_raw, dict)
-            and isinstance(canon_raw.get("m_expr"), dict)
-            and canon_raw["m_expr"].get("op") == "sub"
-            and isinstance(canon_raw.get("v_expr"), dict)
-            and canon_raw["v_expr"].get("op") == "sqrt_abs"
+            and canon_raw.get("m_expr") == expected_m
+            and canon_raw.get("v_expr") == expected_v
         )
     except Exception:
         sound = False
     with _NATIVE_EGRAPH_SOUNDNESS_LOCK:
-        _NATIVE_EGRAPH_SOUNDNESS_CACHE[mod_id] = sound
+        _NATIVE_EGRAPH_SOUNDNESS_CACHE[cache_key] = (native_mod, sound)
     return sound
 
 
@@ -1578,8 +1589,7 @@ def canonicalize_batch_rayon(
         all_compat = all(check_native_program_compatibility(p)[0] for p in programs)
         if (
             all_compat
-            and _native_egraph_is_sound(native_mod)
-            and hasattr(native_mod, "egraph_canonicalize_batch_json")
+            and _native_egraph_is_sound(native_mod, require_batch=True)
         ):
             try:
                 _ = eff_workers

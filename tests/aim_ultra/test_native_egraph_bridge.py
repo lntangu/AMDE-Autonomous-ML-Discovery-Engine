@@ -435,11 +435,11 @@ def test_bounded_output_with_large_intermediate_parity_across_native_and_verifie
 
 
 def test_stale_unsound_native_egraph_falls_back_to_python(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A stale native e-graph folding sub(square(gn), square(gn)) -> 0 must be rejected."""
+    """Stale native e-graphs folding sub(square, square) -> 0 or sqrt_abs(square) -> abs must be rejected."""
     import json
     import amde.aim_ultra.ir as ir_mod
 
-    class _FakeStaleNative:
+    class _FakeStaleSub:
         def egraph_canonicalize_program_json(self, prog_json: str, max_iters: int, max_eclasses: int) -> tuple[str, str]:
             raw = json.loads(prog_json)
             raw["m_expr"] = {"op": "const", "type": "scalar", "value": 0.0}
@@ -453,9 +453,17 @@ def test_stale_unsound_native_egraph_falls_back_to_python(monkeypatch: pytest.Mo
                 out.append((json.dumps(raw), "0" * 64))
             return out
 
-    fake = _FakeStaleNative()
-    monkeypatch.setattr(ir_mod, "_get_rust_native_module", lambda: fake)
-    assert ir_mod._native_egraph_is_sound(fake) is False
+    class _FakeStaleSqrt:
+        def egraph_canonicalize_program_json(self, prog_json: str, max_iters: int, max_eclasses: int) -> tuple[str, str]:
+            raw = json.loads(prog_json)
+            raw["v_expr"] = {"op": "abs", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]}
+            return json.dumps(raw), "0" * 64
+
+    monkeypatch.setattr(ir_mod, "_NATIVE_EGRAPH_SOUNDNESS_CACHE", {})
+    fake_sub = _FakeStaleSub()
+    monkeypatch.setattr(ir_mod, "_get_rust_native_module", lambda: fake_sub)
+    assert ir_mod._native_egraph_is_sound(fake_sub) is False
+    assert ir_mod._native_egraph_is_sound(fake_sub, require_batch=True) is False
 
     sq_g = op_node("square", var_node("gn"))
     ov = AlgIRProgram(m_expr=op_node("sub", sq_g, sq_g), v_expr=var_node("v"), delta_expr=var_node("g"))
@@ -467,3 +475,11 @@ def test_stale_unsound_native_egraph_falls_back_to_python(monkeypatch: pytest.Mo
     assert len(batch_res) == 1
     assert batch_res[0].canonical_program.m_expr.op == "sub"
     assert "egraph_rust" not in batch_res[0].rules_applied
+
+    fake_sqrt = _FakeStaleSqrt()
+    monkeypatch.setattr(ir_mod, "_get_rust_native_module", lambda: fake_sqrt)
+    assert ir_mod._native_egraph_is_sound(fake_sqrt) is False
+    sq_ov = AlgIRProgram(m_expr=var_node("m"), v_expr=op_node("sqrt_abs", sq_g), delta_expr=var_node("g"))
+    res_sqrt = egraph_canonicalize_program(sq_ov, prefer_native=True)
+    assert res_sqrt.canonical_program.v_expr.op == "sqrt_abs"
+    assert "egraph_rust" not in res_sqrt.rules_applied
