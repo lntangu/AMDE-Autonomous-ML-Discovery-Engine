@@ -21,8 +21,8 @@
     {
       "path": "src/amde/runtime/job.py",
       "v7_1_1_sha256": "ac7560ca60c2808bd6f4d77901eadc589bd22d62c8c44a8fb33e0b5702b2f6c4",
-      "v7_5_sha256": "090717b2ad0c812c1224f5d8ce02b90e63f304838a9aa1c40e2d0baefcb3042a",
-      "rationale": "Add bounded timeout and explicit TimeoutExpired/OSError reporting to Windows taskkill call (fixes documented hang root cause)."
+      "v7_5_sha256": "864a75fddf7d6270686633c26c2619fcbde8742176cd983a85e634a434e334a4",
+      "rationale": "Add bounded timeout and explicit TimeoutExpired/OSError reporting to Windows taskkill and explicit error logging on POSIX psutil kill fallback."
     },
     {
       "path": "tests/unit/test_amde4_sota_upgrades.py",

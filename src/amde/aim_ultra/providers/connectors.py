@@ -140,23 +140,57 @@ def _classify_http_failure(provider: str, status_code: int, body: bytes) -> Prov
     return ProviderError(f"{provider} HTTP {status_code} request failed: {snippet}", retryable=False)
 
 
+_MAX_HTTP_RESPONSE_BYTES = 64 * 1024 * 1024
+
+
+class _HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject HTTP redirects that downgrade HTTPS to HTTP or omit a valid host."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        safe_new = _validate_https_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, safe_new)
+
+
+def _read_bounded_bytes(stream: Any, max_bytes: int, url: str) -> bytes:
+    data = stream.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ProviderError(
+            f"HTTP response from {url} exceeded bounded cap of {max_bytes} bytes",
+            retryable=False,
+        )
+    return bytes(data)
+
+
 def _default_https_transport(
     url: str,
     headers: Mapping[str, str],
     timeout_s: float,
+    *,
+    max_bytes: int = _MAX_HTTP_RESPONSE_BYTES,
 ) -> tuple[int, bytes, Mapping[str, str]]:
     safe_url = _validate_https_url(url)
     req = urllib.request.Request(safe_url, headers=dict(headers), method="GET")
+    opener = urllib.request.build_opener(_HttpsOnlyRedirectHandler())
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with opener.open(req, timeout=timeout_s) as resp:
             status = int(getattr(resp, "status", 200))
-            body = resp.read()
+            body = _read_bounded_bytes(resp, max_bytes, safe_url)
             resp_headers = {k.lower(): v for k, v in resp.headers.items()}
             return status, body, resp_headers
     except urllib.error.HTTPError as exc:
-        body = exc.read() if hasattr(exc, "read") else b""
+        body = _read_bounded_bytes(exc, min(max_bytes, 1024 * 1024), safe_url) if hasattr(exc, "read") else b""
         resp_headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else [])}
         return int(exc.code), body, resp_headers
+    except ContractValidationError:
+        raise
     except urllib.error.URLError as exc:
         raise ProviderUnavailableError(f"Network transport unavailable for {safe_url}: {exc.reason}", retryable=True) from exc
 

@@ -157,6 +157,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "v75_security_and_provenance_hardening",
+      "timestamp_utc": "2026-12-23T10:15:30Z",
+      "workload_id": "V7.5-https-redirect-cap-posix-kill-cli-amf-wal-and-provenance-verifier",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Windows Py3.14.7",
+      "worker_count": 1,
+      "context_strategy": "Targeted security hardening and additive dual-anchor V7.5 provenance verifier",
+      "status": "PASS",
+      "verification_evidence": "Hardened connectors.py with _HttpsOnlyRedirectHandler (blocks HTTPS->HTTP downgrade) and 64 MiB bounded HTTP body read; hardened job.py POSIX psutil kill fallback error recording; updated cli.py project_amf() to read canonical amf_ledger/amf_events.sqlite; added scripts/aim_ultra/verify_v7_5_provenance.py (dual-anchor V7.1.1 + delta + research verifier without weakening verify_research_manifest.py); expanded test_v7_5_foundation.py (upper clamp 30->10s, OSError, HTTPS downgrade, oversized body, CLI AMF WAL); 28/28 PASS in 52.86s (test_v7_5_foundation + test_external_providers + test_secs_wal_strategic_cli); verify_v7_5_provenance.py & secret scan verified post-commit.",
+      "defects_found": 2,
+      "rework_count": 0,
+      "elapsed_seconds": 95.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

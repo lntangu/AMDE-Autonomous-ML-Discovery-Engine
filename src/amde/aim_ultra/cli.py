@@ -534,7 +534,8 @@ def project_amf(
     if work_dir is not None:
         root = validate_cli_path(str(work_dir), field_name="work_dir", must_exist=False, expect_kind="dir")
         amf_events: list[dict[str, Any]] = []
-        wal_path = _locate_wal_db(root)
+        wal_candidates = [root / "amf_ledger" / "amf_events.sqlite", _locate_wal_db(root)]
+        wal_path = next((p for p in wal_candidates if p.exists() or p.is_symlink()), wal_candidates[0])
         if wal_path.exists() and not wal_path.is_symlink():
             validate_cli_path(str(wal_path), field_name="wal_ledger", must_exist=True, expect_kind="file")
             conn = sqlite3.connect(f"{wal_path.as_uri()}?mode=ro", uri=True)
