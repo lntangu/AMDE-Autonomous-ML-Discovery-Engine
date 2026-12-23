@@ -39,16 +39,18 @@ from .cli import (
 from .contracts import (
     ContractValidationError,
     SCHEMA_VERSION,
+    TamperDetectedError,
     scan_forbidden_keys,
     strict_canonical_json,
     utc_now_iso,
 )
 from .interfaces import ArchiveContract
 from .memory_index import HybridSemanticMemoryIndex
+import sqlite3
 
 _LOOPBACK_BIND_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "::1"})
 _ALLOWED_HOST_HEADER_RE = re.compile(
-    r"^(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{1,5})?$",
+    r"^(127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?$",
     re.IGNORECASE,
 )
 
@@ -341,6 +343,7 @@ def create_observability_server(
 
     class _ReadOnlyObsHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        timeout = 10.0
 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return  # Keep stderr clean and avoid logging request URLs/headers.
@@ -353,6 +356,7 @@ def create_observability_server(
             *,
             extra_headers: Mapping[str, str] | None = None,
             head_only: bool = False,
+            force_close: bool = False,
         ) -> None:
             self.send_response(int(status))
             self.send_header("Content-Type", content_type)
@@ -361,6 +365,9 @@ def create_observability_server(
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Cache-Control", "no-store")
+            if force_close or int(status) >= 400:
+                self.send_header("Connection", "close")
+                self.close_connection = True
             if extra_headers:
                 for hk, hv in extra_headers.items():
                     self.send_header(hk, hv)
@@ -375,6 +382,7 @@ def create_observability_server(
             *,
             extra_headers: Mapping[str, str] | None = None,
             head_only: bool = False,
+            force_close: bool = False,
         ) -> None:
             scan_forbidden_keys(obj)
             raw = (strict_canonical_json(dict(obj)) + "\n").encode("utf-8")
@@ -384,13 +392,24 @@ def create_observability_server(
                 "application/json; charset=utf-8",
                 extra_headers=extra_headers,
                 head_only=head_only,
+                force_close=force_close,
             )
 
         def _check_host(self) -> bool:
-            host_hdr = self.headers.get("Host", "")
-            if not host_hdr or not _ALLOWED_HOST_HEADER_RE.fullmatch(host_hdr.strip()):
-                self._send_json(HTTPStatus.FORBIDDEN, {"error": "forbidden_host_header"})
+            all_hosts = self.headers.get_all("Host") or []
+            if len(all_hosts) != 1:
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "forbidden_host_header"}, force_close=True)
                 return False
+            m = _ALLOWED_HOST_HEADER_RE.fullmatch(all_hosts[0].strip())
+            if m is None:
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "forbidden_host_header"}, force_close=True)
+                return False
+            port_str = m.group(2)
+            if port_str is not None:
+                hdr_port = int(port_str)
+                if hdr_port < 1 or hdr_port > 65535 or hdr_port != self.server.server_address[1]:
+                    self._send_json(HTTPStatus.FORBIDDEN, {"error": "forbidden_host_header"}, force_close=True)
+                    return False
             return True
 
         def _reject_method(self) -> None:
@@ -398,6 +417,7 @@ def create_observability_server(
                 HTTPStatus.METHOD_NOT_ALLOWED,
                 {"error": "read_only_server_method_not_allowed"},
                 extra_headers={"Allow": "GET, HEAD"},
+                force_close=True,
             )
 
         def _dispatch(self, *, head_only: bool) -> None:
@@ -405,7 +425,7 @@ def create_observability_server(
                 return
             parsed = urlparse(self.path)
             route = parsed.path
-            qs = parse_qs(parsed.query, keep_blank_values=False)
+            qs = parse_qs(parsed.query, keep_blank_values=True)
             try:
                 if route == "/api/health":
                     self._send_json(
@@ -450,7 +470,14 @@ def create_observability_server(
                     return
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"}, head_only=head_only)
             except ContractValidationError as exc:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)}, head_only=head_only)
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)}, head_only=head_only, force_close=True)
+            except (sqlite3.Error, OSError, TamperDetectedError) as exc:
+                self._send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                    {"error": f"projection_error:{type(exc).__name__}"},
+                    head_only=head_only,
+                    force_close=True,
+                )
 
         def do_GET(self) -> None:  # noqa: N802
             self._dispatch(head_only=False)
@@ -473,12 +500,18 @@ def create_observability_server(
         def do_OPTIONS(self) -> None:  # noqa: N802
             self._reject_method()
 
-    if host == "::1":
-        class _IPv6ThreadingHTTPServer(ThreadingHTTPServer):
-            address_family = socket.AF_INET6
+        def do_TRACE(self) -> None:  # noqa: N802
+            self._reject_method()
 
-        return _IPv6ThreadingHTTPServer((host, port), _ReadOnlyObsHandler)
-    return ThreadingHTTPServer((host, port), _ReadOnlyObsHandler)
+    class _ObsHTTPServer(ThreadingHTTPServer):
+        daemon_threads = True
+
+    class _ObsIPv6HTTPServer(_ObsHTTPServer):
+        address_family = socket.AF_INET6
+
+    if host == "::1":
+        return _ObsIPv6HTTPServer((host, port), _ReadOnlyObsHandler)
+    return _ObsHTTPServer((host, port), _ReadOnlyObsHandler)
 
 
 __all__ = [
