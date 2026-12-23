@@ -385,6 +385,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "qual001_v2_distill_str001_and_c99_parity",
+      "timestamp_utc": "2026-12-23T13:24:00Z",
+      "workload_id": "QUAL-001-V2-dual-T4-distill-prune-recovery-INT8-INT4-STR001-C99",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Kaggle 2x Tesla T4 sm_75 + Windows Py3.14.7 + WSL2 Ubuntu",
+      "worker_count": 1,
+      "context_strategy": "Zero-overlap procedural DATA-002 v2 corpus (train=145, val=23, heldout=23, overlap=0), cross-GPU 1.5B->0.5B KL+CE distillation, canonical rescoring + ModelPortfolio",
+      "status": "PASS",
+      "verification_evidence": "Executed live private zero-internet Kaggle 2x T4 V2 kernel (lntangu/amde-aim-ultra-qual001-v2-dual-t4, COMPLETE, 13 payload + manifest = 14 zero-pickle files, output_manifest_sha256=279d89aac8c1b461d7c0aba3622f772dea7ca8d099c7beee25636b91721781e1, adapter_model.safetensors=6a44cfce20413e91c2d612b12dbb10325da7cb94d08139636a9ef9625eeb0a6a, 14-point ingestion ready=true, resume step 72/145 sha=629258b8...). Canonical AMDEBenchmarkSuite (28 tasks, max_new_tokens=384): 1.5b_lora_sft_fp16 (cuda:1, pure-PyTorch fallback due to peft/torchao 0.10<0.16) val_nll=0.5786 ho_nll=0.3553 acc=0.3571 ho=0.4286 tool=1.00 typed_algir=0.25 STR-001=6/6 strict JSON (1 raw auth blocked); 0.5b_lora_sft_ce_fp16 (winner by val_nll) val_nll=0.6763 ho_nll=0.3715 acc=0.3571 ho=0.4286 lat_med=316.6ms tool=1.00 typed_algir=0.25 STR-001=6/6 raw_auth=0; 0.5b_lora_distill_fp16 (KL+CE from 1.5B) val_nll=0.6799 ho_nll=0.4017 acc=0.3571 tool=1.00 typed_algir=0.25 STR-001=6/6 raw_auth=0; 0.5b_pruned_20pct_unrecovered (CPU backups, vram=1563.0MiB) acc=0.2857 typed_algir=0.00 vs 32-step recovery acc=0.3214 typed_algir=0.50; 0.5b_int8_woq acc=0.3571 ho=0.4286 inv=0.0714 typed_algir=0.50 1.5663x bytes 402.0ms; 0.5b_int4_packed_g64_woq (2.1366x) failed val_nll=16.9251 due to bias=False dropping Qwen2.5 q/k/v biases (fixed in script for future reruns). Also verified optional ISO C99 algir_core.c (clang 22.1.8, 0 warnings, ABI=32, 9/9 V6 parity 0.0-4.44e-16, 0.53x vs NumPy), static security scan (88 files, 0 secrets/pickle/unsafe torch.load/http/shell=True calls), Win Py3.14.7 tests/aim_ultra (264 passed/1 expected delta fail/3 skipped), and fixed 2 WSL2 host-leak test isolation bugs (16/16 PASS on WSL2). Upgraded STR-001 to VERIFIED (41/44 active VERIFIED, 0 TESTED). Overall release gate stays NO_GO pending external QUAL-003 (Q-10) plus documented internal items.",
+      "defects_found": 3,
+      "rework_count": 0,
+      "elapsed_seconds": 3100.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

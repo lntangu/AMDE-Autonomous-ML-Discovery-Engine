@@ -2,7 +2,7 @@
 
 **Status:** Authoritative Engineering & Research Roadmap  
 **Baseline:** `amde/v7.5-foundation` (cut from `aim-ultra/m6-final-qualification` @ `350a08b53ddae4250a92d8a85852ce9d60ed340d`)  
-**Current AIM ULTRA Maturity:** `N=44` active capabilities (`4` deprecated excluded; `40 VERIFIED`, `1 TESTED` [`STR-001`], `1 INTEGRATED` [`SUB-003`], `1 EXPERIMENTAL` [`VCFE-003`], `1 BLOCKED` [`QUAL-003`], `0 NOT_IMPLEMENTED`; `5` V8-only `PROTOTYPE` foundations tracked separately).
+**Current AIM ULTRA Maturity:** `N=44` active capabilities (`4` deprecated excluded; **`41 VERIFIED`, `0 TESTED`**, `1 INTEGRATED` [`SUB-003`], `1 EXPERIMENTAL` [`VCFE-003`], `1 BLOCKED` [`QUAL-003`], `0 NOT_IMPLEMENTED`; `5` V8-only `PROTOTYPE` foundations tracked separately).
 
 ## 1. V7.5 Readiness & Remaining Consolidation Gates (Pre-V8 Stabilization)
 

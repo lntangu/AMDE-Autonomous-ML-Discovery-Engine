@@ -699,7 +699,11 @@ def test_scheduler_dag_priority_cycles_dupes_parallel_resource_and_kaggle(tmp_pa
         assert exec_order.index("j_a") < exec_order.index("j_c")
 
         # Parallel execution + 2-node cycle rejection + Kaggle DEFERRED when allow_external_mutation=False
-        kag_stub = KaggleProviderAdapter(env={"KAGGLE_API_TOKEN": "dummy_not_used"}, cli_executable="kaggle-mock")
+        kag_stub = KaggleProviderAdapter(
+            env={"KAGGLE_API_TOKEN": "dummy_not_used"},
+            kaggle_config_dir=tmp_path / "no_kaggle_cfg",
+            cli_executable="kaggle-mock",
+        )
         # Confirm inspect_auth_status reports configured=True & cli_available=True
         assert kag_stub.inspect_auth_status() == ProviderAuthStatus(
             provider="kaggle",

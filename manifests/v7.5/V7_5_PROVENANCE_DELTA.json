@@ -39,7 +39,6 @@
   ],
   "unexpected_deltas": [],
   "external_blockers_preserved": [
-    "QUAL-001/KAG-001",
     "QUAL-003 (Q-10)"
   ],
   "honest_gate_status": "NO_GO"

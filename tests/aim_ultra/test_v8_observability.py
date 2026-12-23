@@ -37,7 +37,13 @@ def test_observability_refuses_non_loopback_hosts(tmp_path: Path) -> None:
             create_observability_server(tmp_path, host=bad, port=0)
 
 
-def test_observability_snapshot_html_escaping_and_read_only_http(tmp_path: Path) -> None:
+def test_observability_snapshot_html_escaping_and_read_only_http(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    empty_home = tmp_path / "empty_home"
+    empty_home.mkdir()
+    monkeypatch.setenv("HOME", str(empty_home))
+    monkeypatch.setenv("USERPROFILE", str(empty_home))
+    for k in ("KAGGLE_API_TOKEN", "KAGGLE_USERNAME", "KAGGLE_KEY", "HF_TOKEN", "HUGGINGFACE_HUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "OPENML_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
     wal_dir = tmp_path / "ledger"
     wal_dir.mkdir(parents=True, exist_ok=True)
     wal = WalEventLedger(wal_dir / "aim_ultra_events.sqlite")

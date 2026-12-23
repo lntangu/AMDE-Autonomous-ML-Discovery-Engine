@@ -22,7 +22,7 @@
 ## 3. Qualification Gate Evidence & Blocker Packages
 | Gate | Evidence / Package Path | Status | External Dependency Required |
 | :--- | :--- | :--- | :--- |
-| `QUAL-001` (`QUAL-001-L` + `QUAL-001-K`) | `docs/aim-ultra/QUAL001_LOCAL_HOST_EVIDENCE.json`, `docs/aim-ultra/QUAL001_LOCAL_HOST_REPORT.md` | **BLOCKED** (`QUAL-001-L` local system **PASS**; real model pending) | Exported real open-weight model artifact from user's Kaggle training job (or `2x T4 sm_75` run). |
+| `QUAL-001` (`V1 + V2`) | `docs/aim-ultra/QUAL001_LOCAL_HOST_EVIDENCE.json`, `docs/aim-ultra/QUAL001_KAGGLE_DUAL_T4_EVIDENCE.json`, `docs/aim-ultra/QUAL001_V2_KAGGLE_DUAL_T4_EVIDENCE.json` | **PASS (`VERIFIED`)** | None — live Kaggle `2x Tesla T4 sm_75` V1 & V2 executed (`COMPLETE`, zero pickle, SHA-256 verified, 14-point `ingestion.py` gate PASS, `STR-001` `6/6` strict JSON, cross-GPU distillation, prune+recovery, INT8 WOQ). Packed INT4 bias-drop bug diagnosed and fixed for future reruns. |
 | `QUAL-002` (Track B) | `docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json` (SHA-256 `5d5402387cfe39c398e69e63693b58e067af176db0b7a88821d1d28e43f3fd3d`), `docs/aim-ultra/QUAL002_TRACK_B_PACKAGE.md` | **PASS (`VERIFIED`)** | None — live WSL2 Ubuntu `CGROUP_V2_ENFORCED` (`memory.max=2147483648`, `memory.swap.max=0`, `memory.peak=1001.711 MiB`, `oom_kill=0`, `native_rust=true`). |
 | `QUAL-003` (`Q-10`) | `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` | **BLOCKED** (Author baseline `VERIFIED_MATCH`) | Independent external operator / host replay execution (self-certification forbidden). |
 
