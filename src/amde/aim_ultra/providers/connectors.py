@@ -160,6 +160,10 @@ class _HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 def _read_bounded_bytes(stream: Any, max_bytes: int, url: str, *, chunk_size: int = 65536) -> bytes:
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 0:
+        raise ValueError(f"max_bytes must be a non-negative int, got {max_bytes!r}")
+    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:
+        raise ValueError(f"chunk_size must be a positive int, got {chunk_size!r}")
     buf = bytearray()
     while True:
         remaining = max_bytes - len(buf) + 1

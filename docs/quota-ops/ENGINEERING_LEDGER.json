@@ -195,6 +195,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "v75_iso001_merge_and_c7_hardening",
+      "timestamp_utc": "2026-12-23T10:44:00Z",
+      "workload_id": "V7.5-ISO001-contained-subprocess-merge-and-1605abe-7-minor-fixes",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Win Py3.14.7 / WSL2 Ubuntu Py3.14.4",
+      "worker_count": 1,
+      "context_strategy": "Unified sandbox lifecycle in isolation.py reused by vcfe_v3/ipc_v4.py; closed all 7 minor findings from verifier audit of 1605abe",
+      "status": "PASS",
+      "verification_evidence": "Closed all 7 1605abe minor findings (ArchiveEntry Mapping+deepcopy+SplitRole check, QdParetoArchive deep-copy snapshots + total-order _beats + reject-worse-without-self-eviction + CeOceArchiveAdapter docstring, chunk_size/max_bytes guards in connectors.py, cross-platform drive/root/colon delta_rel guard in verify_v7_5_provenance.py, roadmap C1-C7 headings). Merged ISO-001 via ContainedSubprocess + start_bounded_drain_thread in isolation.py, adopted by run_bounded_subprocess_command and vcfe_v3/ipc_v4.py (strict_allowlist=True, -P, Win32 JobObject / POSIX setsid + killpg). Tests: Win Py3.14.7 66 passed/1 skipped (Windows symlink) in 36.51s (task-974); post-colon-fix test_v7_5_archive_and_c5 7/7 PASS on Win Py3.14.7 (1.12s) and WSL2 Py3.14.4 (4.67s); WSL2 test_vcfe_v3_iter4 8/8 PASS (task-975). External blockers QUAL-001/KAG-001 and QUAL-003 (Q-10) remain; overall gate stays NO_GO.",
+      "defects_found": 1,
+      "rework_count": 1,
+      "elapsed_seconds": 120.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

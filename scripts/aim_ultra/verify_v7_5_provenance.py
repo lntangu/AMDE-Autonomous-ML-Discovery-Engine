@@ -42,7 +42,14 @@ def verify_v7_5_provenance(root: Path = REPO_ROOT, delta_rel: str = DELTA_REL) -
     rel_manifest_path = root_resolved / str(policy["release_manifest"])
     res_manifest_path = root_resolved / str(policy["research_manifest"])
     delta_parts = Path(delta_rel)
-    if delta_parts.is_absolute() or ".." in delta_parts.parts or "\\" in delta_rel:
+    if (
+        delta_parts.is_absolute()
+        or bool(delta_parts.drive)
+        or bool(delta_parts.root)
+        or ":" in delta_rel
+        or ".." in delta_parts.parts
+        or "\\" in delta_rel
+    ):
         err = f"unsafe_delta_relpath:{delta_rel}"
         return {"passed": False, "error_count": 1, "errors": [err]}
     delta_path = root_resolved / Path(*delta_rel.split("/"))

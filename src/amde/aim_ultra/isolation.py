@@ -440,6 +440,130 @@ def _read_stream_bounded(stream: Any, limit: int, out_buf: bytearray, overflow_e
             pass
 
 
+def start_bounded_drain_thread(
+    stream: Any,
+    limit_bytes: int,
+    out_buf: bytearray,
+    overflow_evt: threading.Event | None = None,
+) -> threading.Thread:
+    """Start a daemon thread draining a subprocess pipe up to `limit_bytes` bytes."""
+    evt = overflow_evt if overflow_evt is not None else threading.Event()
+    t = threading.Thread(target=_read_stream_bounded, args=(stream, limit_bytes, out_buf, evt), daemon=True)
+    t.start()
+    return t
+
+
+class ContainedSubprocess:
+    """Shared ISO-001 OS-process containment guard (Win32 JobObject / POSIX setsid + tree kill).
+
+    Declares honest OS-process scope only: NOT a VM, gVisor, seccomp-bpf, or AppContainer sandbox.
+    """
+
+    def __init__(
+        self,
+        cmd: list[str],
+        *,
+        cwd: str | Path | None = None,
+        env: Mapping[str, str] | None = None,
+        stdin_pipe: bool = False,
+        commit_limit_bytes: int = 1024 * 1024 * 1024,
+        max_processes: int = 8,
+        posix_preexec: Any = None,
+        fail_closed_job_object: bool = True,
+    ) -> None:
+        if not cmd or not all(isinstance(c, str) for c in cmd):
+            raise IsolationError("cmd must be non-empty list[str]")
+        self.cmd = list(cmd)
+        self.cwd = str(cwd) if cwd is not None else None
+        self.env = dict(env) if env is not None else None
+        self.stdin_pipe = bool(stdin_pipe)
+        self.commit_limit_bytes = int(commit_limit_bytes)
+        self.max_processes = max(1, int(max_processes))
+        self.posix_preexec = posix_preexec
+        self.fail_closed_job_object = bool(fail_closed_job_object)
+        self.job = _ContainedJob(commit_limit_bytes=self.commit_limit_bytes, max_processes=self.max_processes)
+        self.job_created = False
+        self.proc: subprocess.Popen[bytes] | None = None
+        self.tracked_pids: dict[int, float | None] = {}
+
+    def __enter__(self) -> "ContainedSubprocess":
+        self.job_created = self.job.create() if os.name == "nt" else False
+        if os.name == "nt" and self.fail_closed_job_object and not self.job_created:
+            raise IsolationError("Failed to create Windows Job Object for contained subprocess (fail-closed)")
+        kwargs: dict[str, Any] = {
+            "stdin": subprocess.PIPE if self.stdin_pipe else None,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "cwd": self.cwd,
+            "env": self.env,
+            "shell": False,
+            "close_fds": True,
+        }
+        if os.name == "nt":
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        else:
+            kwargs["preexec_fn"] = self.posix_preexec if self.posix_preexec is not None else os.setsid
+        try:
+            self.proc = subprocess.Popen(self.cmd, **kwargs)
+            if self.job_created:
+                assigned = self.job.assign(self.proc.pid)
+                if self.fail_closed_job_object and not assigned:
+                    _kill_process_tree(self.proc.pid)
+                    self.job.terminate_and_close()
+                    self.job_created = False
+                    raise IsolationError("Failed to assign contained subprocess PID to Windows Job Object (fail-closed)")
+            _record_pid_identity(self.tracked_pids, self.proc.pid)
+            return self
+        except Exception:
+            self.close()
+            raise
+
+    def track_descendants(self) -> None:
+        if self.job_created:
+            for apid in self.job.active_pids():
+                _record_pid_identity(self.tracked_pids, apid)
+        if self.proc is not None:
+            try:
+                for kid in psutil.Process(self.proc.pid).children(recursive=True):
+                    _record_pid_identity(self.tracked_pids, kid.pid)
+            except (psutil.Error, OSError):
+                pass
+
+    def terminate(self) -> None:
+        self.track_descendants()
+        if self.job_created:
+            self.job.terminate_and_close()
+            self.job_created = False
+        elif os.name != "nt" and self.proc is not None:
+            try:
+                os.killpg(os.getpgid(self.proc.pid), signal.SIGKILL)
+            except OSError:
+                pass
+        if self.proc is not None:
+            _kill_process_tree(self.proc.pid)
+            try:
+                self.proc.wait(timeout=2.0)
+            except Exception:
+                pass
+
+    def alive_pids_after(self) -> list[int]:
+        return _alive_tracked_pids(self.tracked_pids)
+
+    def close(self) -> None:
+        if self.job_created:
+            self.job.terminate_and_close()
+            self.job_created = False
+        if self.proc is not None and self.proc.poll() is None:
+            _kill_process_tree(self.proc.pid)
+            try:
+                self.proc.wait(timeout=2.0)
+            except Exception:
+                pass
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+
 def run_isolated_candidate_worker(
     request_payload: Mapping[str, Any],
     *,
@@ -709,50 +833,27 @@ def run_bounded_subprocess_command(
     fail_closed_job_object: bool = True,
 ) -> dict[str, Any]:
     """Safe bounded helper for cancellation/timeout/cleanup tests (bounded pipes + JobObject on Windows)."""
-    if not cmd or not all(isinstance(c, str) for c in cmd):
-        raise IsolationError("cmd must be non-empty list[str]")
-    job = _ContainedJob(commit_limit_bytes=1024 * 1024 * 1024, max_processes=8)
-    job_created = job.create() if os.name == "nt" else False
-    if os.name == "nt" and fail_closed_job_object and not job_created:
-        raise IsolationError("Failed to create Windows Job Object for bounded command (fail-closed)")
     t0 = time.perf_counter()
     timed_out = False
     overflowed = False
     stdout_buf = bytearray()
     stderr_buf = bytearray()
-    proc: subprocess.Popen[bytes] | None = None
-    try:
-        kwargs: dict[str, Any] = {
-            "stdout": subprocess.PIPE,
-            "stderr": subprocess.PIPE,
-            "cwd": str(cwd) if cwd else None,
-            "env": dict(env) if env else None,
-            "close_fds": True,
-        }
-        if os.name != "nt":
-            kwargs["preexec_fn"] = os.setsid
-        proc = subprocess.Popen(cmd, **kwargs)
-        if job_created:
-            assigned = job.assign(proc.pid)
-            if fail_closed_job_object and not assigned:
-                _kill_process_tree(proc.pid)
-                job.terminate_and_close()
-                job_created = False
-                raise IsolationError("Failed to assign bounded command PID to Windows Job Object (fail-closed)")
-        tracked_pids: dict[int, float | None] = {}
-        _record_pid_identity(tracked_pids, proc.pid)
+    with ContainedSubprocess(
+        cmd,
+        cwd=cwd,
+        env=env,
+        commit_limit_bytes=1024 * 1024 * 1024,
+        max_processes=8,
+        fail_closed_job_object=fail_closed_job_object,
+    ) as guard:
+        assert guard.proc is not None
+        proc = guard.proc
         overflow_evt = threading.Event()
-        t_out = threading.Thread(target=_read_stream_bounded, args=(proc.stdout, max_output_bytes, stdout_buf, overflow_evt), daemon=True)
-        t_err = threading.Thread(target=_read_stream_bounded, args=(proc.stderr, max_output_bytes, stderr_buf, overflow_evt), daemon=True)
-        t_out.start()
-        t_err.start()
+        t_out = start_bounded_drain_thread(proc.stdout, max_output_bytes, stdout_buf, overflow_evt)
+        t_err = start_bounded_drain_thread(proc.stderr, max_output_bytes, stderr_buf, overflow_evt)
         deadline = t0 + timeout_s
         while proc.poll() is None:
-            try:
-                for kid in psutil.Process(proc.pid).children(recursive=True):
-                    _record_pid_identity(tracked_pids, kid.pid)
-            except (psutil.Error, OSError):
-                pass
+            guard.track_descendants()
             if overflow_evt.is_set():
                 overflowed = True
                 break
@@ -761,36 +862,15 @@ def run_bounded_subprocess_command(
                 break
             time.sleep(0.02)
         if timed_out or overflowed:
-            if job_created:
-                for apid in job.active_pids():
-                    _record_pid_identity(tracked_pids, apid)
-                job.terminate_and_close()
-                job_created = False
-            elif os.name != "nt":
-                try:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-                except OSError:
-                    pass
-            _kill_process_tree(proc.pid)
-            try:
-                proc.wait(timeout=2.0)
-            except Exception:
-                pass
+            guard.terminate()
         else:
-            if job_created:
-                for apid in job.active_pids():
-                    _record_pid_identity(tracked_pids, apid)
-            try:
-                for kid in psutil.Process(proc.pid).children(recursive=True):
-                    _record_pid_identity(tracked_pids, kid.pid)
-            except (psutil.Error, OSError):
-                pass
+            guard.track_descendants()
         t_out.join(timeout=1.5)
         t_err.join(timeout=1.5)
         # Re-check after pipe readers finish so fast children cannot race past the poll loop.
         if overflow_evt.is_set():
             overflowed = True
-        alive_after = _alive_tracked_pids(tracked_pids)
+        alive_after = guard.alive_pids_after()
         return {
             "exit_code": proc.returncode,
             "timed_out": timed_out,
@@ -798,12 +878,7 @@ def run_bounded_subprocess_command(
             "wall_seconds": round(time.perf_counter() - t0, 6),
             "stdout": bytes(stdout_buf)[:max_output_bytes].decode("utf-8", errors="replace"),
             "stderr": bytes(stderr_buf)[:max_output_bytes].decode("utf-8", errors="replace"),
-            "job_object_assigned": job.assigned if os.name == "nt" else None,
+            "job_object_assigned": guard.job.assigned if os.name == "nt" else None,
             "pid_alive_after": len(alive_after) > 0,
             "alive_pids_after": alive_after,
         }
-    finally:
-        if job_created:
-            job.terminate_and_close()
-        if proc is not None and proc.poll() is None:
-            _kill_process_tree(proc.pid)

@@ -18,6 +18,7 @@ from .contracts import (
     EvidencePointer,
     ExperimentProtocolError,
     SCHEMA_VERSION,
+    SplitRole,
     TamperDetectedError,
     require_finite_float,
     require_int_not_bool,
@@ -678,7 +679,12 @@ class ArchiveEntry(CanonicalRecord):
     def __post_init__(self) -> None:
         require_non_empty_str(self.entry_id, "entry_id", max_len=128)
         require_non_empty_str(self.generator_family, "generator_family", max_len=128)
-        require_non_empty_str(self.split_role, "split_role", max_len=64)
+        split_val = self.split_role.value if isinstance(self.split_role, SplitRole) else require_non_empty_str(self.split_role, "split_role", max_len=64)
+        SplitRole(split_val)  # Fail closed on unknown split_role strings at construction time.
+        object.__setattr__(self, "split_role", split_val)
+        if not isinstance(self.payload, Mapping):
+            raise TypeError(f"payload must be a Mapping, got {type(self.payload).__name__}")
+        object.__setattr__(self, "payload", copy.deepcopy(dict(self.payload)))
         if not isinstance(self.source_role, AuthorityRole):
             object.__setattr__(self, "source_role", AuthorityRole(self.source_role))
         if not isinstance(self.niche_key, tuple) or not self.niche_key or any(

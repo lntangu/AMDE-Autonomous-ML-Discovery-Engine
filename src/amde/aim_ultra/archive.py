@@ -41,15 +41,14 @@ def _dominates(a: ArchiveEntry, b: ArchiveEntry, *, tol: float = 1e-12) -> bool:
     return better_or_eq_fit and better_or_eq_cplx and strictly_better
 
 
-def _beats(incoming: ArchiveEntry, existing: ArchiveEntry, *, tol: float = 1e-12) -> bool:
-    if incoming.fitness > existing.fitness + tol:
-        return True
-    if abs(incoming.fitness - existing.fitness) <= tol:
-        if incoming.complexity < existing.complexity - tol:
-            return True
-        if abs(incoming.complexity - existing.complexity) <= tol:
-            return incoming.entry_id < existing.entry_id
-    return False
+def _clone_entry(entry: ArchiveEntry) -> ArchiveEntry:
+    """Return an isolated copy so callers mutating `entry.payload` cannot corrupt archive state."""
+    return ArchiveEntry(**{**entry.__dict__, "payload": copy.deepcopy(dict(entry.payload))})
+
+
+def _beats(incoming: ArchiveEntry, existing: ArchiveEntry) -> bool:
+    """Strict total-order dominance aligned with `_entry_rank_key` (no tolerance asymmetry)."""
+    return _entry_rank_key(incoming) < _entry_rank_key(existing)
 
 
 def _entry_rank_key(entry: ArchiveEntry) -> tuple[float, float, str]:
@@ -72,11 +71,18 @@ class QdParetoArchive:
             raise HoldoutAccessError(
                 f"Archive {self.archive_id!r} refuses holdout split entry {entry.entry_id!r} ({entry.split_role})"
             )
-        safe_entry = ArchiveEntry(**{**entry.__dict__, "payload": copy.deepcopy(dict(entry.payload))})
-        prev_best = self.best()
+        safe_entry = _clone_entry(entry)
+        prev_best = self._best_ref()
         existing = self._niches.get(safe_entry.niche_key)
         inserted = False
         if existing is None:
+            if len(self._niches) >= self.max_entries:
+                worst_niche, worst_entry = max(self._niches.items(), key=lambda kv: _entry_rank_key(kv[1]))
+                # Do not admit & self-evict an incoming niche worse than every retained elite.
+                if not _beats(safe_entry, worst_entry):
+                    return False, False
+                del self._niches[worst_niche]
+                self.total_evictions += 1
             self._niches[safe_entry.niche_key] = safe_entry
             self.total_insertions += 1
             inserted = True
@@ -85,35 +91,33 @@ class QdParetoArchive:
             self.total_replacements += 1
             inserted = True
 
-        if len(self._niches) > self.max_entries:
-            # Evict the lowest-ranked niche deterministically while preserving best elite.
-            worst_niche, _ = max(self._niches.items(), key=lambda kv: _entry_rank_key(kv[1]))
-            del self._niches[worst_niche]
-            self.total_evictions += 1
-
-        new_best = self.best()
+        new_best = self._best_ref()
         improved_best = (
             new_best is not None
             and (prev_best is None or _beats(new_best, prev_best))
         )
         return inserted, improved_best
 
+    def _best_ref(self) -> ArchiveEntry | None:
+        if not self._niches:
+            return None
+        return min(self._niches.values(), key=_entry_rank_key)
+
     def sample_elites(self, k: int) -> tuple[ArchiveEntry, ...]:
         count = require_int_not_bool(k, "k", min_value=0, max_value=100_000)
         if count == 0 or not self._niches:
             return ()
         ranked = sorted(self._niches.values(), key=_entry_rank_key)
-        return tuple(ranked[:count])
+        return tuple(_clone_entry(e) for e in ranked[:count])
 
     def best(self) -> ArchiveEntry | None:
-        if not self._niches:
-            return None
-        return min(self._niches.values(), key=_entry_rank_key)
+        top = self._best_ref()
+        return _clone_entry(top) if top is not None else None
 
     def pareto_frontier(self) -> tuple[ArchiveEntry, ...]:
         entries = list(self._niches.values())
         frontier = [e for e in entries if not any(_dominates(other, e) for other in entries if other is not e)]
-        return tuple(sorted(frontier, key=_entry_rank_key))
+        return tuple(_clone_entry(e) for e in sorted(frontier, key=_entry_rank_key))
 
     def stats(self) -> dict[str, Any]:
         best_entry = self.best()
@@ -201,6 +205,7 @@ class CeOceArchiveAdapter:
         )
 
     def insert(self, entry: ArchiveEntry) -> tuple[bool, bool]:
+        """Insert candidate program; intentionally recomputes canonical hash/descriptor/niche from `prog` (anti-spoofing)."""
         if entry.split_role in _FORBIDDEN_ARCHIVE_SPLITS:
             raise HoldoutAccessError(f"CeOceArchiveAdapter refuses holdout entry {entry.entry_id!r}")
         from .ir import AlgIRProgram

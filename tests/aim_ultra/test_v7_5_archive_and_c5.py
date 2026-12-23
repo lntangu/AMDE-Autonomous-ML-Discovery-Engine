@@ -64,6 +64,20 @@ def test_c7_archive_entry_validation_rejects_bad_types() -> None:
         _make_entry("bad_bool_niche", niche=(True, 0))  # type: ignore[arg-type]
     with pytest.raises(ValueError):
         _make_entry("bad_len", niche=(0, 1), desc=(0.1,))
+    with pytest.raises(ValueError):
+        _make_entry("bad_split", split_role="bogus_split_name")
+    with pytest.raises(TypeError):
+        ArchiveEntry(
+            entry_id="bad_payload",
+            niche_key=(0,),
+            descriptor=(0.0,),
+            fitness=0.5,
+            complexity=1.0,
+            payload="not-a-mapping",  # type: ignore[arg-type]
+            generator_family="quad",
+            split_role=SplitRole.TRAIN.value,
+            source_role=AuthorityRole.PROPOSER,
+        )
     with pytest.raises(Exception):
         _make_entry("bad_inf", fitness=float("inf"))
     with pytest.raises(Exception):
@@ -89,10 +103,20 @@ def test_c7_qd_pareto_archive_selection_eviction_and_holdout_guard() -> None:
     # Second niche (lower fitness, lower complexity -> Pareto non-dominated!)
     assert arch.insert(_make_entry("b1", niche=(1, 0), fitness=0.6, complexity=2.0)) == (True, False)
     assert len(arch.pareto_frontier()) == 2
-    # Third niche triggers bounded eviction preserving top elites
-    assert arch.insert(_make_entry("c1", niche=(2, 0), fitness=0.1, complexity=20.0)) == (True, False)
+    # Mutating returned snapshots must NOT mutate stored archive state
+    top = arch.best()
+    assert top is not None
+    top.payload["name"] = "TAMPERED"
+    assert arch.best().payload["name"] == "a3"  # type: ignore[union-attr]
+    # Worse-than-all new niche rejected without self-eviction inflating counters
+    assert arch.insert(_make_entry("c_worse", niche=(2, 0), fitness=0.1, complexity=20.0)) == (False, False)
+    st0 = arch.stats()
+    assert st0["size"] == 2 and st0["total_evictions"] == 0 and st0["best_entry_id"] == "a3"
+    # Stronger new niche genuinely evicts worst retained elite (b1=0.6)
+    assert arch.insert(_make_entry("c_better", niche=(2, 0), fitness=0.7, complexity=4.0)) == (True, False)
     st = arch.stats()
     assert st["size"] == 2 and st["total_evictions"] == 1 and st["best_entry_id"] == "a3"
+    assert {e.entry_id for e in arch.sample_elites(10)} == {"a3", "c_better"}
 
 
 def test_c7_export_verified_only_to_continual_knowledge_store(tmp_path: Path) -> None:
@@ -219,6 +243,14 @@ def test_chunked_bounded_bytes_and_provenance_dup_rejection(tmp_path: Path) -> N
     with pytest.raises(ProviderError, match="exceeded bounded cap"):
         _read_bounded_bytes(_MultiChunk([b"abcd", b"efgh", b"ijkl"]), 10, "https://example.com/stream", chunk_size=4)
     assert _read_bounded_bytes(_MultiChunk([b"abc", b"de"]), 10, "https://example.com/ok", chunk_size=4) == b"abcde"
+    with pytest.raises(ValueError):
+        _read_bounded_bytes(_MultiChunk([b"ab"]), 10, "https://example.com/bad", chunk_size=0)
+    with pytest.raises(ValueError):
+        _read_bounded_bytes(_MultiChunk([b"ab"]), 10, "https://example.com/bad", chunk_size=-1)
+    with pytest.raises(ValueError):
+        _read_bounded_bytes(_MultiChunk([b"ab"]), -1, "https://example.com/bad", chunk_size=4)
+    with pytest.raises(ValueError):
+        _read_bounded_bytes(_MultiChunk([b"ab"]), 10, "https://example.com/bad", chunk_size=True)  # type: ignore[arg-type]
 
     # Duplicate delta paths & uppercase release SHA normalization in V7.5 provenance verifier
     import subprocess
@@ -279,3 +311,26 @@ def test_chunked_bounded_bytes_and_provenance_dup_rejection(tmp_path: Path) -> N
     assert rep_trav["passed"] is False
     assert rep_trav["error_count"] == 1
     assert any(e.startswith("unsafe_delta_relpath:") for e in rep_trav["errors"])
+    rep_drive = verify_v7_5_provenance(fake_root, delta_rel="C:dup.json")
+    assert rep_drive["passed"] is False
+    assert rep_drive["error_count"] == 1
+    assert any(e.startswith("unsafe_delta_relpath:") for e in rep_drive["errors"])
+
+
+def test_iso001_contained_subprocess_and_drain_helper() -> None:
+    import sys
+    from amde.aim_ultra.isolation import ContainedSubprocess, run_bounded_subprocess_command, start_bounded_drain_thread
+
+    res = run_bounded_subprocess_command([sys.executable, "-c", "print('iso_ok')"], timeout_s=5.0)
+    assert res["exit_code"] == 0 and "iso_ok" in res["stdout"] and res["pid_alive_after"] is False
+
+    # Direct ContainedSubprocess + bounded drain check
+    buf = bytearray()
+    with ContainedSubprocess([sys.executable, "-P", "-c", "import sys; sys.stderr.write('x'*500); sys.stdout.write('ok')"]) as guard:
+        assert guard.proc is not None
+        t_err = start_bounded_drain_thread(guard.proc.stderr, 64, buf)
+        out = guard.proc.stdout.read()  # type: ignore[union-attr]
+        rc = guard.proc.wait(timeout=5.0)
+        t_err.join(timeout=2.0)
+    assert rc == 0 and out == b"ok" and len(buf) == 65  # cap+1 overflow sentinel
+    assert not guard.alive_pids_after()

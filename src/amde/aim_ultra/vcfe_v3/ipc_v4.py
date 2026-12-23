@@ -25,9 +25,10 @@ import sys
 import tempfile
 import threading
 import time
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from ..contracts import ContractValidationError, strict_canonical_json, strict_json_loads
+from ..isolation import ContainedSubprocess, start_bounded_drain_thread
 from ..resource_v2 import scrub_environment
 from .benchmark import PUBLIC_BASELINE_FIELDS_V3, PUBLIC_INTERVENTION_FIELDS_V3
 from .benchmark_v4 import BlindCaseHandleV4, HiddenCaseSpecV4, VALID_PREDICTION_KINDS_V4
@@ -261,15 +262,7 @@ def run_candidate_episode_ipc(
     """Execute ANY untrusted candidate strategy inside a fresh isolated OS subprocess."""
     t0 = time.perf_counter()
     src_root = str(Path(__file__).resolve().parents[3])
-    clean_env = scrub_environment(dict(os.environ))
-    for k in extra_env_deny:
-        clean_env.pop(k, None)
-    clean_env["PYTHONPATH"] = os.pathsep.join([extra_pythonpath, src_root]) if extra_pythonpath else src_root
-    clean_env["PYTHONUTF8"] = "1"
-    clean_env["PYTHONIOENCODING"] = "utf-8"
-    clean_env["CUDA_VISIBLE_DEVICES"] = ""
-    for tv in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS", "RAYON_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
-        clean_env[tv] = "1"
+    py_path = os.pathsep.join([extra_pythonpath, src_root]) if extra_pythonpath else src_root
 
     sent = 0
     received = 0
@@ -277,118 +270,106 @@ def run_candidate_episode_ipc(
     submission: dict[str, Any] | None = None
 
     with tempfile.TemporaryDirectory(prefix="vcfe4_iso_") as tmp_cwd:
-        proc = subprocess.Popen(
-            [sys.executable, "-m", worker_module],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+        clean_env = scrub_environment(
+            os.environ,
+            worker_threads=1,
+            allow_gpu=False,
+            allow_network=False,
+            temp_dir=tmp_cwd,
+            pythonpath=py_path,
+            strict_allowlist=True,
+        )
+        for k in extra_env_deny:
+            clean_env.pop(k, None)
+
+        with ContainedSubprocess(
+            [sys.executable, "-P", "-m", worker_module],
             cwd=tmp_cwd,
             env=clean_env,
-            shell=False,
-        )
-        assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
-        stderr_buf: list[bytes] = []
+            stdin_pipe=True,
+            commit_limit_bytes=1024 * 1024 * 1024,
+            max_processes=8,
+            fail_closed_job_object=True,
+        ) as guard:
+            assert guard.proc is not None
+            proc = guard.proc
+            assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+            stderr_buf = bytearray()
+            t_err = start_bounded_drain_thread(proc.stderr, MAX_STDERR_BYTES_V4, stderr_buf)
+            timed_out = [False]
 
-        def _drain() -> None:
-            kept = 0
+            def _on_timeout() -> None:
+                timed_out[0] = True
+                guard.terminate()
+
+            watchdog = threading.Timer(timeout_s, _on_timeout)
+            watchdog.daemon = True
+            watchdog.start()
             try:
-                while True:
-                    chunk = proc.stderr.read(8192)
-                    if not chunk:
-                        break
-                    if kept < MAX_STDERR_BYTES_V4:
-                        keep = chunk[: MAX_STDERR_BYTES_V4 - kept]
-                        stderr_buf.append(keep)
-                        kept += len(keep)
-            except Exception:
-                pass
-
-        t_err = threading.Thread(target=_drain, daemon=True)
-        t_err.start()
-        timed_out = [False]
-
-        def _on_timeout() -> None:
-            timed_out[0] = True
-            try:
-                if proc.poll() is None:
-                    proc.kill()
-            except Exception:
-                pass
-
-        watchdog = threading.Timer(timeout_s, _on_timeout)
-        watchdog.daemon = True
-        watchdog.start()
-        try:
-            init_msg = authority.initial_candidate_message()
-            cfg = {"strategy": strategy}
-            if strategy_config:
-                _assert_no_forbidden_keys_v4(strategy_config)
-                cfg.update(dict(strategy_config))
-            init_msg["strategy_config"] = cfg
-            proc.stdin.write(_encode_line_v4(init_msg))
-            proc.stdin.flush()
-            sent += 1
-
-            for _ in range(32):
-                line = proc.stdout.readline(MAX_IPC_MESSAGE_BYTES_V4 + 64)
-                if timed_out[0]:
-                    raise TimeoutError(f"Isolated v4 worker timed out after {timeout_s}s for strategy={strategy!r}")
-                if not line:
-                    break
-                received += 1
-                try:
-                    req = _decode_line_v4(line)
-                except ContractValidationError:
-                    rejected += 1
-                    proc.stdin.write(_encode_line_v4({"protocol_version": IPC_PROTOCOL_VERSION_V4, "req_id": None, "ok": False, "error": "malformed_request"}))
-                    proc.stdin.flush()
-                    sent += 1
-                    continue
-
-                reply, final_sub = authority.handle_candidate_request(req)
-                if not reply.get("ok", False):
-                    rejected += 1
-                proc.stdin.write(_encode_line_v4(reply))
+                init_msg = authority.initial_candidate_message()
+                cfg = {"strategy": strategy}
+                if strategy_config:
+                    _assert_no_forbidden_keys_v4(strategy_config)
+                    cfg.update(dict(strategy_config))
+                init_msg["strategy_config"] = cfg
+                proc.stdin.write(_encode_line_v4(init_msg))
                 proc.stdin.flush()
                 sent += 1
-                if final_sub is not None:
-                    submission = final_sub
-                    break
 
-            try:
-                proc.stdin.close()
-            except Exception:
-                pass
-            rc = proc.wait(timeout=max(0.1, (t0 + timeout_s) - time.perf_counter()))
-            if timed_out[0]:
+                for _ in range(32):
+                    line = proc.stdout.readline(MAX_IPC_MESSAGE_BYTES_V4 + 64)
+                    if timed_out[0]:
+                        raise TimeoutError(f"Isolated v4 worker timed out after {timeout_s}s for strategy={strategy!r}")
+                    if not line:
+                        break
+                    received += 1
+                    try:
+                        req = _decode_line_v4(line)
+                    except ContractValidationError:
+                        rejected += 1
+                        proc.stdin.write(_encode_line_v4({"protocol_version": IPC_PROTOCOL_VERSION_V4, "req_id": None, "ok": False, "error": "malformed_request"}))
+                        proc.stdin.flush()
+                        sent += 1
+                        continue
+
+                    reply, final_sub = authority.handle_candidate_request(req)
+                    if not reply.get("ok", False):
+                        rejected += 1
+                    proc.stdin.write(_encode_line_v4(reply))
+                    proc.stdin.flush()
+                    sent += 1
+                    if final_sub is not None:
+                        submission = final_sub
+                        break
+
+                try:
+                    proc.stdin.close()
+                except Exception:
+                    pass
+                rc = proc.wait(timeout=max(0.1, (t0 + timeout_s) - time.perf_counter()))
+                if timed_out[0]:
+                    raise TimeoutError(f"Isolated v4 worker timed out after {timeout_s}s for strategy={strategy!r}")
+            except subprocess.TimeoutExpired:
+                timed_out[0] = True
+                guard.terminate()
                 raise TimeoutError(f"Isolated v4 worker timed out after {timeout_s}s for strategy={strategy!r}")
-        except subprocess.TimeoutExpired:
-            timed_out[0] = True
-            proc.kill()
-            proc.wait(timeout=5)
-            raise TimeoutError(f"Isolated v4 worker timed out after {timeout_s}s for strategy={strategy!r}")
-        finally:
-            watchdog.cancel()
-            if proc.poll() is None:
-                try:
-                    proc.kill()
-                    proc.wait(timeout=5)
-                except Exception:
-                    pass
-            for pipe in (proc.stdin, proc.stdout, proc.stderr):
-                try:
-                    if pipe and not pipe.closed:
-                        pipe.close()
-                except Exception:
-                    pass
-            t_err.join(timeout=2)
+            finally:
+                watchdog.cancel()
+                guard.close()
+                for pipe in (proc.stdin, proc.stdout):
+                    try:
+                        if pipe and not pipe.closed:
+                            pipe.close()
+                    except Exception:
+                        pass
+                t_err.join(timeout=2)
 
-        if rc != 0:
-            err_txt = b"".join(stderr_buf).decode("utf-8", errors="replace")[:600]
-            raise RuntimeError(f"Isolated v4 worker exited non-zero (rc={rc}): {err_txt}")
-        if submission is None:
-            err_txt = b"".join(stderr_buf).decode("utf-8", errors="replace")[:600]
-            raise RuntimeError(f"Isolated v4 worker exited without finish (rc={rc}): {err_txt}")
+            if rc != 0:
+                err_txt = bytes(stderr_buf).decode("utf-8", errors="replace")[:600]
+                raise RuntimeError(f"Isolated v4 worker exited non-zero (rc={rc}): {err_txt}")
+            if submission is None:
+                err_txt = bytes(stderr_buf).decode("utf-8", errors="replace")[:600]
+                raise RuntimeError(f"Isolated v4 worker exited without finish (rc={rc}): {err_txt}")
 
     # Recompute cost & unnecessary post-y2 probes STRICTLY in the trusted parent from its own transcript!
     transcript = authority.transcript()

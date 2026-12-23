@@ -6,9 +6,9 @@
 
 ## 1. V7.5 Readiness & Remaining Consolidation Gates (Pre-V8 Stabilization)
 
-Before opening V8 development, V7.5 must close the remaining software consolidations (C5–C6) and external qualification blockers:
+Before opening V8 development, V7.5 must close the remaining software consolidations (C5–C7) and external qualification blockers:
 
-1. **Software Consolidations (C1–C6 Status):**
+1. **Software Consolidations (C1–C7 Status):**
    - **C1–C4 (COMPLETE):** `contracts.py` consolidated primitives (C1), `resource_v2.py` zero-cycle consolidation (C2), `discovery_loop.py` canonical defaults & deprecation markers (C3), and `artifacts.py` canonical `ArtifactStore`/`ReplayManifest` extraction (C4) — plus `EXT-001` concrete stdlib-only HF/OpenML/GitHub/MCP connectors (`TESTED`).
    - **C5 (`SUB-003` Native Substrate — COMPLETE FOR LOCAL WINDOWS/WSL2 WHEELS ON `amde/v7.5-foundation`):** Built and verified fresh `cp310-abi3` `_amde_v7_native` wheels (`18` exports, `avx2+fma`, `egraph_sound_single=true`, `egraph_sound_batch=true`) for both Windows Py3.12 (`amde_v7_native-7.1.1-cp310-abi3-win_amd64.whl`, SHA-256 `bb93e91eb5dffd5832bda6c42e412528d73af5d252793b86dd84440d03ec6c68`, installed into `.venv-aim-ultra`, `22/22` targeted pass) and WSL2 Ubuntu Py3.14 (`amde_v7_native-7.1.1-cp310-abi3-linux_x86_64.whl`, SHA-256 `356470fb92f972c73854e3ee0687d016482dce9070a4d453bfcfada27199ceba`, isolated `--target`, `22/22` targeted pass; `docs/aim-ultra/C5_NATIVE_WHEEL_EVIDENCE.json`). `manylinux` auditwheel repair, optional C99 `native_c` binary, and PyPI publication remain deferred.
    - **C6 (`UX-001` CLI Packaging — COMPLETE ON `amde/v7.5-foundation`):** Registered both `amde-ultra` and `aim-ultra` console entrypoints pointing to `amde.aim_ultra.cli:main` in `pyproject.toml` (wheel build & `entry_points.txt` verified; `version` remains `"7.1.1"` until `RELEASE_GO`).
@@ -43,7 +43,7 @@ Before opening V8 development, V7.5 must close the remaining software consolidat
 | `ir.py`, `v6/egraph.py`, `rust/crates/*` | `SUB-001..004` | `INHERIT_AFTER_REFACTOR` | Ship prebuilt Rust PyO3 wheels (C5) and generalize grammar toward `V8-CPS-GENERAL`. |
 | `discovery_loop.py`, `alg_portfolio.py`, `portfolio_tracks.py`, `challenger.py`, `dse_engine.py`, `world_model.py` | `DISC-001`, `ALG-002`, `PORT-001..005`, `CHAL-001`, `DSE-001`, `WM-001` | `INHERIT_AFTER_REFACTOR` | C3 complete; extend challengers to real software/ML tasks (`V8-CHAL-REALWORLD`). |
 | `memory.py` (`ContinualKnowledgeStore`) | `MEM-001` | `INHERIT_AFTER_REFACTOR` | Add semantic vector & procedural program retrieval (`V8-MEM-SEMANTIC`). |
-| `isolation.py`, `vcfe_v3/ipc_v4.py` | `ISO-001` | `MERGE` | Unify subprocess isolation & HMAC IPC into one shared sandbox service; add container/microVM backend for untrusted V8 code execution. |
+| `isolation.py`, `vcfe_v3/ipc_v4.py` | `ISO-001` | `INHERIT_AFTER_REFACTOR` (Merged on `amde/v7.5-foundation`) | Shared `ContainedSubprocess` (Win32 JobObject / POSIX `setsid` + tree kill) & `start_bounded_drain_thread` in `isolation.py`, adopted by `run_bounded_subprocess_command` and `vcfe_v3/ipc_v4.py` (`strict_allowlist=True`, `-P`); container/microVM backend remains deferred for untrusted V8 code. |
 | `amf/*`, `data.py`, `corpus.py`, `strategic.py` | `AMF-001..003`, `MM-001..003`, `DATA-001..002`, `STR-001` | `BLOCKED` (for V8 promotion until `QUAL-001`) | Codebase ready; requires live `2x T4 sm_75` + `REAL_OPEN_WEIGHT` qualification before serving as V8 autonomous executor (`V8-AGENT-EXEC`). |
 | `providers/kaggle.py`, `providers/{base,connectors}.py` | `KAG-001`, `EXT-001` | `INHERIT_AFTER_REFACTOR` | Concrete HF, OpenML, GitHub, and MCP stdlib-only adapters (`EXT-001`) implemented & offline-tested; live remote API/Kaggle checks pending credentials. |
 | `cli.py` | `UX-001` | `INHERIT_AFTER_REFACTOR` | Package console entrypoint (C6) and back `V8-OBS-WEB` read-only observability UI. |
