@@ -8,16 +8,16 @@
 | :--- | :--- | :--- |
 | `src/amde/aim_ultra/artifacts.py` | **C4** (`EVD-002`, `QUAL-003`) Canonical `ArtifactStore` & `ReplayManifest` | `tests/aim_ultra/test_c3_c4_and_qual001_ingestion.py` (`5/5 PASS`) |
 | `src/amde/aim_ultra/discovery_loop.py` | **C3** (`DISC-001`, `CHAL-001`, `DSE-001`) Canonical defaults + legacy deprecation markers | `tests/aim_ultra/test_c3_c4_and_qual001_ingestion.py` (`5/5 PASS`) |
-| `src/amde/aim_ultra/providers/connectors.py` | **EXT-001** HF / OpenML / GitHub / MCP adapters + `ExternalProviderRegistry` | `tests/aim_ultra/test_external_providers.py` (included in `235 passed, 4 skipped`) |
-| `src/amde/aim_ultra/amf/ingestion.py` | **QUAL-001-L / QUAL-001-K** 14-point real model artifact inspection & local host probe | `tests/aim_ultra/test_c3_c4_and_qual001_ingestion.py` + `QUAL001_LOCAL_HOST_EVIDENCE.json` |
-| `src/amde/aim_ultra/contracts.py` & `resource_v2.py` | **C1 & C2** Zero-cycle contracts & resource consolidation | `tests/aim_ultra/test_architectural_consolidation.py` (`36/36 PASS`, included in `235 passed`) |
+| `src/amde/aim_ultra/providers/connectors.py` | **EXT-001** HF / OpenML / GitHub / MCP adapters + `ExternalProviderRegistry` | `tests/aim_ultra/test_external_providers.py` (included in Py3.14.7 `236 passed, 1 failed [H1 string reverted; 42/42 targeted PASS], 3 skipped`) |
+| `src/amde/aim_ultra/amf/ingestion.py` | **QUAL-001-L / QUAL-001-K** 14-point real model artifact inspection & local host probe | `tests/aim_ultra/test_c3_c4_and_qual001_ingestion.py` (`6/6 PASS`) + `QUAL001_LOCAL_HOST_EVIDENCE.json` |
+| `src/amde/aim_ultra/contracts.py` & `resource_v2.py` | **C1 & C2** Zero-cycle contracts & resource consolidation | `tests/aim_ultra/test_architectural_consolidation.py` (`36/36 PASS` after H1 contract revert, inside `42/42` targeted run) |
 
 ## 2. Manifest & Integrity Evidence
 | File | SHA-256 / Counts | Status |
 | :--- | :--- | :--- |
 | `SHA256SUMS.txt` (Protected V7.1.1) | `AEDC09D15B3B90A8F16EF4BC43E396C3847F929AFA235C0566F67F8EE77BD986` (`1,274` entries) | **UNTOUCHED / PASS** |
-| `manifests/research/SHA256SUMS_AIM_ULTRA.txt` | `da440b9b483eb733ca4bcf325dd0d04e77deebe1f643c2310bbe65c5078740d7` (`4,888` entries) | **REGENERATED & VERIFIED (exit `0`)** |
-| Independent Set Reconciliation | `6,164` raw − `2` self-excluded = `6,162` effective (`1,274 + 4,888`, `overlap=0`, `missing=0`, `extra=0`) | **PASS (exit `0`)** |
+| `manifests/research/SHA256SUMS_AIM_ULTRA.txt` | `4,919` entries (re-verified via `verify_research_manifest.py --json`; omitted self-hash to avoid cycle) | **REGENERATED & VERIFIED (exit `0`)** |
+| Dual-Domain Set Reconciliation | `6,195` raw − `2` self-excluded = `6,193` effective (`1,274 + 4,919`, `overlap=0`, `missing=0`, `extra=0`) | **PASS (exit `0`)** |
 
 ## 3. Qualification Gate Evidence & Blocker Packages
 | Gate | Evidence / Package Path | Status | External Dependency Required |

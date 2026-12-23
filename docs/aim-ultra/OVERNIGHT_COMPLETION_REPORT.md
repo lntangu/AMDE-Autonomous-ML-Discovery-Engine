@@ -7,7 +7,7 @@
 
 ## 1. Executive Status & Honest Progress Metrics
 
-Every locally achievable engineering, consolidation, ingestion, testing, and manifest-integrity objective in the master mission is **completed and verified with zero test failures**. Per strict engineering honesty rules, no capability status or qualification gate was manufactured or inflated:
+Every locally achievable AIM ULTRA engineering, consolidation, ingestion, live Track B `cgroup v2`, and manifest-integrity objective in the master mission is **completed**; release readiness honestly remains **`NO_GO`** pending protected V7.1.1 Windows Py3.14.7 suite items and external `QUAL-001`/`KAG-001`/`QUAL-003` gates (see table below; no capability status or gate was manufactured or inflated):
 
 | Metric | Verified Value | Status / Notes |
 | :--- | :--- | :--- |
@@ -32,7 +32,7 @@ Every locally achievable engineering, consolidation, ingestion, testing, and man
    - Live local run (`docs/aim-ultra/QUAL001_LOCAL_HOST_EVIDENCE.json`): `local_system_integration.passed = true` (`4/4` candidates verified, WAL chain valid, canonical `ArtifactStore` valid, `ReplayManifest` `VERIFIED_MATCH` with `max_abs_diff = 0.0`, `torch 2.16.0+cpu`, `cpu_only`).
    - User's independent Kaggle training job was never duplicated or interrupted; ingestion interface is ready for exported artifacts.
 4. **Dual-Domain Manifest Regeneration & Forensic Verification (`VERIFIED`):**
-   - Regenerated `manifests/research/SHA256SUMS_AIM_ULTRA.txt` (`da440b9b483eb733ca4bcf325dd0d04e77deebe1f643c2310bbe65c5078740d7`); both official `verify_research_manifest.py` and independent Python set reconciliation passed with `0` errors while keeping V7.1.1 `SHA256SUMS.txt` byte-identical.
+   - Regenerated `manifests/research/SHA256SUMS_AIM_ULTRA.txt` (`4,919` entries, `6,195` raw tracked − `2` self-excluded = `6,193` effective; `overlap=0`, `missing=0`, `extra=0`); `verify_research_manifest.py --json` passed with `0` errors while keeping V7.1.1 `SHA256SUMS.txt` byte-identical (`aedc09d1...`).
 
 ## 3. Capabilities Requiring External Dependencies or Non-Local Resources
 

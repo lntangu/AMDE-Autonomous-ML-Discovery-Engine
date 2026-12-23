@@ -98,7 +98,7 @@
       "entry_count": 1274,
       "untouched": true
     },
-    "research_manifest_pre_doc_sync": {
+    "research_manifest": {
       "path": "manifests/research/SHA256SUMS_AIM_ULTRA.txt",
       "entry_count": 4919,
       "tracked_count": 6195,

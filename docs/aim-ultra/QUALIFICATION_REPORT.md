@@ -91,7 +91,7 @@
 
 ## 6. Full 17-Domain R2 Subsystem Inventory (Authoritative M6 State)
 
-Uses strictly the 9 required taxonomy values: `IMPLEMENTED_AND_VERIFIED`, `IMPLEMENTED_BUT_PARTIALLY_VERIFIED`, `PARTIALLY_IMPLEMENTED`, `PROTOTYPE`, `INTERFACE_ONLY`, `BLOCKED_BY_ENVIRONMENT`, `NOT_IMPLEMENTED`, `DEPRECATED`, `REQUIRES_INVESTIGATION`.
+Uses strictly the 9 required taxonomy values: `IMPLEMENTED_AND_VERIFIED`, `IMPLEMENTED_BUT_PARTIALLY_VERIFIED`, `PARTIALLY_IMPLEMENTED`, `PROTOTYPE`, `INTERFACE_ONLY`, `BLOCKED_BY_ENVIRONMENT`, `NOT_IMPLEMENTED`, `DEPRECATED`, `REQUIRES_INVESTIGATION`, plus H1 fail-closed diagnostic overlays `IMPLEMENTED_BUT_UNVERIFIED` (regression suite omitted) and `FAILED_REGRESSION` (required regression suite failed).
 
 | Domain / Subsystem | Inventory ID(s) | Primary Source Files & Evidence | Status (Required Taxonomy) | Gap / Verification Evidence |
 |---|---|---|---|---|
@@ -133,5 +133,5 @@ Uses strictly the 9 required taxonomy values: `IMPLEMENTED_AND_VERIFIED`, `IMPLE
 | **13. Scheduling** | `SCH-001` | `src/amde/aim_ultra/scheduler.py`, `tests/aim_ultra/test_secs_wal_strategic_cli.py` | `FAILED_REGRESSION` | `UnifiedJobScheduler` priority + dependency-DAG scheduler wired to `ResourceControllerV2` & optional `KaggleProviderAdapter`. |
 | **14. Observability** | — | `resource_v2.py:MemoryReport`, `discovery_loop.py:status_snapshot()`, `cli.py`, `scheduler.py` | `FAILED_REGRESSION` | 6-metric `MemoryReport`, `status_snapshot()`, CLI JSON projections & M6 evidence verified; historical G24 33.94s gap & web dashboard remain deferred. |
 | **15. Performance & Scalability** | — | `scripts/aim_ultra/run_full_qualification.py`, `docs/aim-ultra/BENCHMARK_EVIDENCE_M6.json` | `IMPLEMENTED_AND_VERIFIED` | Repeated-trial (`N >= 5`) median/IQR/std/p95/min/max measured for WAL, `SUB-003`, `UnifiedDiscoveryEngine`, and AMF pipeline. |
-| **16. Reproducibility** | `QUAL-003` | `evidence.py:ReplayManifest`, `discovery_loop.py:verify_and_export()`, `verify_research_manifest.py` | `BLOCKED_BY_ENVIRONMENT` | Local offline replay & dual-domain SHA-256 `IMPLEMENTED_AND_VERIFIED`; `Q-10` external independent replication pending external host/operator. |
+| **16. Reproducibility** | `QUAL-003` | `artifacts.py:ReplayManifest`, `discovery_loop.py:verify_and_export()`, `verify_research_manifest.py` | `BLOCKED_BY_ENVIRONMENT` | Local offline replay & dual-domain SHA-256 `IMPLEMENTED_AND_VERIFIED`; `Q-10` external independent replication pending external host/operator. |
 | **17. End-to-End Integration & Qualification** | `QUAL-001`, `QUAL-002` | `scripts/aim_ultra/run_full_qualification.py`, `docs/aim-ultra/QUALIFICATION_REPORT.md` | `FAILED_REGRESSION` | Track B (`QUAL-002`) 2 GiB cgroup v2 PASS (peak 1001.711 MiB); Track A (`QUAL-001`) `2x T4 sm_75` + `REAL_OPEN_WEIGHT` remains `BLOCKED_BY_ENVIRONMENT`. |

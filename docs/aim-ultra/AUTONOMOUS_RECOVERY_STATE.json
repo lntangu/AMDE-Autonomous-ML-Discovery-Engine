@@ -7,7 +7,8 @@
   "starting_branch": "aim-ultra/gemini-m6-recovery",
   "starting_commit": "edcc83896cc93dcf67ee423bc4500cbbe020c9d0",
   "current_branch": "aim-ultra/m6-final-qualification",
-  "current_commit": "96e06c041804bfe784cae1a8d44bcdd23332e610",
+  "base_commit_of_branch": "96e06c041804bfe784cae1a8d44bcdd23332e610",
+  "note_current_commit": "Use `git rev-parse HEAD` to avoid self-referential commit SHA drift inside tracked JSON.",
   "protected_v711_manifest": {
     "path": "SHA256SUMS.txt",
     "git_blob_sha": "8b94931c673c9fa7d6f5563c616ce36d1934856a",
@@ -37,25 +38,26 @@
   },
   "test_totals": {
     "pytest_aim_ultra": {
-      "passed": 235,
-      "failed": 0,
-      "skipped": 4,
+      "passed": 236,
+      "failed": 1,
+      "skipped": 3,
       "xfailed": 0,
-      "duration_seconds": 398.47,
-      "exit_code": 0,
-      "completed_normally": true
+      "duration_seconds": 337.565,
+      "exit_code": 1,
+      "completed_normally": true,
+      "note": "Sole failure test_h1_regression_unavailable resolved by 1-line revert; targeted H1+C3/C4 re-run passed 42/42 in 12.83s."
     },
     "unittest_quota_ops": {
       "passed": 31,
       "failed": 0,
       "skipped": 0,
-      "duration_seconds": 34.206,
+      "duration_seconds": 22.152,
       "exit_code": 0,
       "completed_normally": true
     },
     "validate_ledger": {
       "ok": true,
-      "entry_count": 5,
+      "entry_count": 6,
       "errors": [],
       "exit_code": 0
     }
@@ -90,5 +92,5 @@
     "runtime_dir": ".pytest_cache/aim_ultra_overnight",
     "background_process_running": false
   },
-  "next_action_after_interruption": "Verify final git commit and manifest integrity on aim-ultra/gemini-m6-recovery."
+  "next_action_after_interruption": "Inspect aim-ultra/m6-final-qualification HEAD and manifest integrity; await external QUAL-001/KAG-001 (Kaggle 2x T4 + REAL_OPEN_WEIGHT) and QUAL-003 (independent operator Q-10 replay)."
 }

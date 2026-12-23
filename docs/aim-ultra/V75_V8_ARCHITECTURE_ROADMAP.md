@@ -6,7 +6,7 @@
 
 ## 1. V7.5 Readiness & Remaining Consolidation Gates (Pre-V8 Stabilization)
 
-Before opening V8 development, V7.5 must close the remaining software consolidations (C3–C6) and external qualification blockers:
+Before opening V8 development, V7.5 must close the remaining software consolidations (C5–C6) and external qualification blockers:
 
 1. **Software Consolidations (C1–C6 Status):**
    - **C1–C4 (COMPLETE):** `contracts.py` consolidated primitives (C1), `resource_v2.py` zero-cycle consolidation (C2), `discovery_loop.py` canonical defaults & deprecation markers (C3), and `artifacts.py` canonical `ArtifactStore`/`ReplayManifest` extraction (C4) — plus `EXT-001` concrete stdlib-only HF/OpenML/GitHub/MCP connectors (`TESTED`).
@@ -23,7 +23,7 @@ Before opening V8 development, V7.5 must close the remaining software consolidat
 
 | Dimension | Scenario A: Clean-Slate V8 Rebuild | Scenario B: Monolithic V7.1.1 + AIM ULTRA Carry-Over | Scenario C: Selective Canonical Inheritance (Recommended) |
 | :--- | :--- | :--- | :--- |
-| **Engineering Cost & Risk** | Very High — re-implements 32 locally verified safety/WAL/verification subsystems; high regression risk on crash-safety & holdout isolation. | Low upfront, High long-term drag — carries `amde.runtime.amde2` (`taskkill` hang), legacy facades (`resources.py`, `evidence.py`), and archived `vcfe`/`vcfe_v2` dead weight. | **Optimal** — inherits the 10 hardened canonical AIM ULTRA services directly while pruning legacy V7.1.1 runtime/facades. |
+| **Engineering Cost & Risk** | Very High — re-implements 33 locally verified safety/WAL/verification/cgroup subsystems; high regression risk on crash-safety & holdout isolation. | Low upfront, High long-term drag — carries `amde.runtime.amde2` (`taskkill` hang), legacy facades (`resources.py`, `evidence.py`), and archived `vcfe`/`vcfe_v2` dead weight. | **Optimal** — inherits the 10 hardened canonical AIM ULTRA services directly while pruning legacy V7.1.1 runtime/facades. |
 | **Runtime & Memory Overhead (Measured vs. Hypothesis)** | *Hypothesis:* Slightly lower import footprint initially, but loses proven `WalEventLedger` & `CompiledNumpyAlgIR` optimizations until rebuilt. | *Measured:* Zero-eager-`torch` spine holds, but legacy `amde2` subprocess teardown hangs on Windows sandbox (`>90s`) and duplicate legacy modules bloat maintenance. | **Measured baseline:** Zero-eager-`torch` import, sub-ms AlgIR compiled execution, durable WAL ledger; *Hypothesis:* `15–25%` lower maintenance surface & zero legacy hang paths after pruning deprecated layers. |
 | **Scientific & Trust Continuity** | Breaks hash-chain & `ReplayManifest` continuity with M1–M6 evidence. | Preserves continuity but mixes deprecated and canonical authorities. | **Preserves full cryptographic provenance** (`CORE-001`, `EVD-002`, `VER-001`, `SECS-001`) with a clean zero-cycle DAG. |
 
@@ -39,7 +39,7 @@ Before opening V8 development, V7.5 must close the remaining software consolidat
 | `verification.py`, `experiments.py` | `VER-001`, `EXP-001` | `INHERIT_AS_IS` | Independent verifier trust boundary & preregistered statistical rigor. |
 | `interfaces.py` (SECS), `scheduler.py` | `SECS-001`, `SCH-001` | `INHERIT_AS_IS` | Pre-mutation WAL commit + atomic rollback & DAG job scheduling. |
 | `ir.py`, `v6/egraph.py`, `rust/crates/*` | `SUB-001..004` | `INHERIT_AFTER_REFACTOR` | Ship prebuilt Rust PyO3 wheels (C5) and generalize grammar toward `V8-CPS-GENERAL`. |
-| `discovery_loop.py`, `alg_portfolio.py`, `portfolio_tracks.py`, `challenger.py`, `dse_engine.py`, `world_model.py` | `DISC-001`, `ALG-002`, `PORT-001..005`, `CHAL-001`, `DSE-001`, `WM-001` | `INHERIT_AFTER_REFACTOR` | Complete C3 cleanup; extend challengers to real software/ML tasks (`V8-CHAL-REALWORLD`). |
+| `discovery_loop.py`, `alg_portfolio.py`, `portfolio_tracks.py`, `challenger.py`, `dse_engine.py`, `world_model.py` | `DISC-001`, `ALG-002`, `PORT-001..005`, `CHAL-001`, `DSE-001`, `WM-001` | `INHERIT_AFTER_REFACTOR` | C3 complete; extend challengers to real software/ML tasks (`V8-CHAL-REALWORLD`). |
 | `memory.py` (`ContinualKnowledgeStore`) | `MEM-001` | `INHERIT_AFTER_REFACTOR` | Add semantic vector & procedural program retrieval (`V8-MEM-SEMANTIC`). |
 | `isolation.py`, `vcfe_v3/ipc_v4.py` | `ISO-001` | `MERGE` | Unify subprocess isolation & HMAC IPC into one shared sandbox service; add container/microVM backend for untrusted V8 code execution. |
 | `amf/*`, `data.py`, `corpus.py`, `strategic.py` | `AMF-001..003`, `MM-001..003`, `DATA-001..002`, `STR-001` | `BLOCKED` (for V8 promotion until `QUAL-001`) | Codebase ready; requires live `2x T4 sm_75` + `REAL_OPEN_WEIGHT` qualification before serving as V8 autonomous executor (`V8-AGENT-EXEC`). |
