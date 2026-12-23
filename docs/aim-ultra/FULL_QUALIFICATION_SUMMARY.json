@@ -89,6 +89,20 @@
       "outcome": "VERIFIED_MATCH",
       "max_abs_diff": 0.0,
       "canonical_module": "amde.aim_ultra.artifacts"
+    },
+    "wsl2_linux_parity_and_soundness_fix": {
+      "pre_fix_pytest_aim_ultra": "238 passed, 2 failed, 0 skipped (537.35s; real POSIX symlinks passed; failures were stale WSL2 _amde_v7_native.so sub(square,square)->0 soundness bug and unregenerated manifest/Windows gitdir path)",
+      "soundness_guard": "Added cached _native_egraph_is_sound() probe in src/amde/aim_ultra/ir.py for both egraph_canonicalize_program and canonicalize_batch_rayon + regression test in tests/aim_ultra/test_native_egraph_bridge.py",
+      "vcfe_v3_consolidation": "Moved src/amde/aim_ultra/vcfe_v3/isolation_ipc.py:37 scrub_environment import from deprecated ..resources to canonical ..resource_v2",
+      "post_fix_targeted_4files_win_py314": "60 passed in 68.21s (rc=0)",
+      "post_fix_targeted_4files_wsl2_py314": "60 passed in 63.21s (rc=0, stale .so automatically rejected to sound egraph_python)",
+      "v711_linux_spot_checks": {
+        "test_artifact_store_blocks_traversal_symlinks_and_nul": "PASS",
+        "test_dynamic_stacking_ensemble": "PASS",
+        "test_core_automl_is_honestly_l0_cpu_only_10s": "FAIL (L0: cold spawn+CUDA init timeout in 10s budget)",
+        "hybrid_30s_quadro_p2000_proof": "L4 (elapsed=22.09s, gpu=13, cpu=26, overlap_ms=3034.138)"
+      },
+      "host_site_packages_note": "WSL2 /home/lnta/.local/lib/python3.14/site-packages/_amde_v7_native is stale relative to fixed repo rust/crates/amde_egraph/src/lib.rs; left untouched and safely bypassed by _native_egraph_is_sound()."
     }
   },
   "manifest_integrity": {

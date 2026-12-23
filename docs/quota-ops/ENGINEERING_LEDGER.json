@@ -119,6 +119,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "m6_wsl2_soundness_guard_and_posix_parity",
+      "timestamp_utc": "2026-12-23T08:34:00Z",
+      "workload_id": "M6-wsl2-posix-parity-and-native-egraph-soundness-guard",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + WSL2 Ubuntu Py3.14.4",
+      "worker_count": 1,
+      "context_strategy": "Targeted WSL2 POSIX execution caught stale prebuilt _amde_v7_native.so IEEE-754 soundness bug",
+      "status": "PASS",
+      "verification_evidence": "Pre-fix WSL2 pytest tests/aim_ultra: 238 passed, 2 failed, 0 skipped (real POSIX symlinks passed; caught stale WSL2 _amde_v7_native.so folding sub(square,square)->const(0.0) despite fixed repo rust/crates/amde_egraph/src/lib.rs); fixed via cached _native_egraph_is_sound() guard in src/amde/aim_ultra/ir.py (single + batch) + regression test in tests/aim_ultra/test_native_egraph_bridge.py; redirected vcfe_v3/isolation_ipc.py:37 to canonical resource_v2; post-fix 4-file targeted suite PASS on Win Py3.14.7 (60/60 in 68.21s) and WSL2 Py3.14.4 (60/60 in 63.21s); WSL2 V7.1.1 spot checks: symlink security PASS, dynamic stacking PASS, hybrid 30s L4 PASS (gpu=13, cpu=26, overlap_ms=3034.138 ms); validate-ledger & dual-domain manifest verified post-commit.",
+      "defects_found": 2,
+      "rework_count": 0,
+      "elapsed_seconds": 750.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

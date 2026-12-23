@@ -683,6 +683,61 @@ def check_native_program_compatibility(program: AlgIRProgram) -> tuple[bool, str
     return True, None
 
 
+_NATIVE_EGRAPH_SOUNDNESS_LOCK = threading.Lock()
+_NATIVE_EGRAPH_SOUNDNESS_CACHE: dict[int, bool] = {}
+
+
+def _native_egraph_is_sound(native_mod: Any) -> bool:
+    """Verify once per loaded native module that it preserves IEEE-754 soundness invariants.
+
+    Stale prebuilt `_amde_v7_native` wheels may contain the superseded `sub(a, a) -> 0`
+    or `sqrt_abs(square(a)) -> abs(a)` rewrites that turn `Inf - Inf` NaNs into `0.0`
+    or drop `square`'s `[-1e6, 1e6]` clamp. When a module fails this probe, callers
+    transparently fall back to the sound `amde.v6.egraph` implementation.
+    """
+    if native_mod is None or not hasattr(native_mod, "egraph_canonicalize_program_json"):
+        return False
+    mod_id = id(native_mod)
+    with _NATIVE_EGRAPH_SOUNDNESS_LOCK:
+        cached = _NATIVE_EGRAPH_SOUNDNESS_CACHE.get(mod_id)
+        if cached is not None:
+            return cached
+    probe_prog = {
+        "name": "soundness_probe",
+        "m_expr": {
+            "op": "sub",
+            "type": "scalar",
+            "args": [
+                {"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]},
+                {"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]},
+            ],
+        },
+        "v_expr": {
+            "op": "sqrt_abs",
+            "type": "scalar",
+            "args": [{"op": "square", "type": "scalar", "args": [{"op": "var", "type": "scalar", "name": "gn"}]}],
+        },
+        "delta_expr": {"op": "var", "type": "vec", "name": "g"},
+    }
+    try:
+        canon_str, _ = native_mod.egraph_canonicalize_program_json(
+            json.dumps(probe_prog, separators=(",", ":")), 4, 64
+        )
+        canon_raw = json.loads(canon_str)
+        sound = (
+            isinstance(canon_raw, dict)
+            and isinstance(canon_raw.get("m_expr"), dict)
+            and canon_raw["m_expr"].get("op") == "sub"
+            and isinstance(canon_raw.get("v_expr"), dict)
+            and canon_raw["v_expr"].get("op") == "sqrt_abs"
+        )
+    except Exception:
+        sound = False
+    with _NATIVE_EGRAPH_SOUNDNESS_LOCK:
+        _NATIVE_EGRAPH_SOUNDNESS_CACHE[mod_id] = sound
+    return sound
+
+
 def egraph_canonicalize_program(
     program: AlgIRProgram,
     *,
@@ -708,7 +763,7 @@ def egraph_canonicalize_program(
 
     if prefer_native:
         native_mod = _get_rust_native_module()
-        if native_mod is not None and hasattr(native_mod, "egraph_canonicalize_program_json"):
+        if _native_egraph_is_sound(native_mod):
             try:
                 prog_json = json.dumps(program.to_v6_dict(), separators=(",", ":"))
                 canon_str, _ = native_mod.egraph_canonicalize_program_json(
@@ -1521,7 +1576,11 @@ def canonicalize_batch_rayon(
     with bounded_rayon_env(workers, resource_controller=resource_controller, budget=budget) as eff_workers:
         native_mod = _get_rust_native_module()
         all_compat = all(check_native_program_compatibility(p)[0] for p in programs)
-        if native_mod is not None and all_compat and hasattr(native_mod, "egraph_canonicalize_batch_json"):
+        if (
+            all_compat
+            and _native_egraph_is_sound(native_mod)
+            and hasattr(native_mod, "egraph_canonicalize_batch_json")
+        ):
             try:
                 _ = eff_workers
                 progs_json = json.dumps([p.to_v6_dict() for p in programs], separators=(",", ":"))

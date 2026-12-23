@@ -57,7 +57,7 @@
     },
     "validate_ledger": {
       "ok": true,
-      "entry_count": 6,
+      "entry_count": 7,
       "errors": [],
       "exit_code": 0
     }

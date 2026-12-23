@@ -432,3 +432,38 @@ def test_bounded_output_with_large_intermediate_parity_across_native_and_verifie
         cross_check_native=True,
     )
     assert report.decision == VerificationDecision.PASS, report.failures
+
+
+def test_stale_unsound_native_egraph_falls_back_to_python(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stale native e-graph folding sub(square(gn), square(gn)) -> 0 must be rejected."""
+    import json
+    import amde.aim_ultra.ir as ir_mod
+
+    class _FakeStaleNative:
+        def egraph_canonicalize_program_json(self, prog_json: str, max_iters: int, max_eclasses: int) -> tuple[str, str]:
+            raw = json.loads(prog_json)
+            raw["m_expr"] = {"op": "const", "type": "scalar", "value": 0.0}
+            return json.dumps(raw), "0" * 64
+
+        def egraph_canonicalize_batch_json(self, progs_json: str, max_iters: int, max_eclasses: int) -> list[tuple[str, str]]:
+            items = json.loads(progs_json)
+            out = []
+            for raw in items:
+                raw["m_expr"] = {"op": "const", "type": "scalar", "value": 0.0}
+                out.append((json.dumps(raw), "0" * 64))
+            return out
+
+    fake = _FakeStaleNative()
+    monkeypatch.setattr(ir_mod, "_get_rust_native_module", lambda: fake)
+    assert ir_mod._native_egraph_is_sound(fake) is False
+
+    sq_g = op_node("square", var_node("gn"))
+    ov = AlgIRProgram(m_expr=op_node("sub", sq_g, sq_g), v_expr=var_node("v"), delta_expr=var_node("g"))
+    res = egraph_canonicalize_program(ov, prefer_native=True)
+    assert res.canonical_program.m_expr.op == "sub"
+    assert "egraph_rust" not in res.rules_applied
+
+    batch_res = canonicalize_batch_rayon([ov], workers=1)
+    assert len(batch_res) == 1
+    assert batch_res[0].canonical_program.m_expr.op == "sub"
+    assert "egraph_rust" not in batch_res[0].rules_applied

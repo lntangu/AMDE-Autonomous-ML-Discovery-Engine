@@ -34,7 +34,7 @@ from ..contracts import (
     strict_canonical_json,
     strict_json_loads,
 )
-from ..resources import scrub_environment
+from ..resource_v2 import scrub_environment
 from .benchmark import (
     BlindCaseHandleV3,
     HiddenCaseSpecV3,
