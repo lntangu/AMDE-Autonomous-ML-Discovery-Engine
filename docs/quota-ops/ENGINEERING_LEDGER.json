@@ -252,6 +252,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "v8_obs_web_foundation",
+      "timestamp_utc": "2026-12-23T10:55:00Z",
+      "workload_id": "V8-OBS-WEB-read-only-loopback-observability-dashboard",
+      "tier": "B",
+      "model_or_tool": "Antigravity single orchestrator + Win Py3.14.7 / venv Py3.12.10 / WSL2 Py3.14.4",
+      "worker_count": 1,
+      "context_strategy": "Reused canonical cli.py read-only projections; consulted Modern Web Guidance responsive-table & dark-mode guides; zero external deps or JS",
+      "status": "PASS",
+      "verification_evidence": "Added src/amde/aim_ultra/observability.py (build_observability_snapshot, render_observability_html, create_observability_server: loopback-only 127.0.0.1/::1, Host header allowlist, GET/HEAD only with 405+Allow, strict CSP default-src 'none', HTML escaping, light/dark color-scheme, container-query responsive tables, real project_providers fields) and tests/aim_ultra/test_v8_observability.py. Tests: 2/2 PASS on Win Py3.14.7 (4.54s), .venv-aim-ultra Py3.12.10 (4.16s), and WSL2 Ubuntu Py3.14.4 (11.98s). External blockers QUAL-001/KAG-001 and QUAL-003 (Q-10) remain; overall gate stays NO_GO.",
+      "defects_found": 1,
+      "rework_count": 1,
+      "elapsed_seconds": 150.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

@@ -1,0 +1,125 @@
+"""Tests for V8-OBS-WEB read-only loopback observability snapshot and HTTP server."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import threading
+import urllib.error
+import urllib.request
+
+import pytest
+
+from amde.aim_ultra.archive import QdParetoArchive
+from amde.aim_ultra.contracts import AuthorityRole, ContractValidationError, SplitRole
+from amde.aim_ultra.interfaces import ArchiveEntry
+from amde.aim_ultra.ledger_wal import WalEventLedger
+from amde.aim_ultra.memory_index import HybridSemanticMemoryIndex, IndexedRecord
+from amde.aim_ultra.observability import (
+    build_observability_snapshot,
+    create_observability_server,
+    render_observability_html,
+)
+
+
+def _fetch(url: str, *, method: str = "GET", headers: dict[str, str] | None = None) -> tuple[int, dict[str, str], bytes]:
+    req = urllib.request.Request(url, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=5.0) as resp:
+            return resp.status, dict(resp.headers.items()), resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, dict(exc.headers.items()), exc.read()
+
+
+def test_observability_refuses_non_loopback_hosts(tmp_path: Path) -> None:
+    for bad in ("0.0.0.0", "192.168.1.1", "example.com", ""):
+        with pytest.raises(ContractValidationError, match="non-loopback"):
+            create_observability_server(tmp_path, host=bad, port=0)
+
+
+def test_observability_snapshot_html_escaping_and_read_only_http(tmp_path: Path) -> None:
+    wal_dir = tmp_path / "ledger"
+    wal_dir.mkdir(parents=True, exist_ok=True)
+    wal = WalEventLedger(wal_dir / "aim_ultra_events.sqlite")
+    try:
+        wal.append(
+            "<script>alert(1)</script>",
+            {"note": "safe"},
+            actor_role=AuthorityRole.VERIFIER,
+        )
+    finally:
+        wal.close()
+
+    arch = QdParetoArchive("obs_arch", max_entries=4)
+    arch.insert(
+        ArchiveEntry(
+            entry_id="e1",
+            niche_key=(0,),
+            descriptor=(0.1,),
+            fitness=0.9,
+            complexity=3.0,
+            payload={"op": "add"},
+            generator_family="quad",
+            split_role=SplitRole.TRAIN.value,
+            source_role=AuthorityRole.VERIFIER,
+        )
+    )
+    sem = HybridSemanticMemoryIndex("obs_idx", embedding_dim=16)
+    sem.index_record(
+        IndexedRecord(
+            record_id="r1",
+            source_kind="knowledge_entry",
+            kind="verified_fact",
+            text="test fact",
+            generator_family="quad",
+            split_role=SplitRole.TRAIN.value,
+            source_role=AuthorityRole.VERIFIER,
+            verified=True,
+        )
+    )
+
+    snap = build_observability_snapshot(tmp_path, archive=arch, semantic_index=sem)
+    assert snap["read_only"] is True
+    assert snap["archive"]["size"] == 1
+    assert snap["semantic_index"]["size"] == 1
+    page = render_observability_html(snap)
+    assert "<script>alert(1)</script>" not in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "No Kaggle credentials detected" in page
+    assert 'name="color-scheme" content="light dark"' in page
+    assert "@container (width < 600px)" in page
+
+    srv = create_observability_server(tmp_path, host="127.0.0.1", port=0, archive=arch, semantic_index=sem)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        st, hdrs, body = _fetch(f"{base}/")
+        assert st == 200
+        assert "default-src 'none'" in hdrs.get("Content-Security-Policy", "")
+        assert hdrs.get("X-Content-Type-Options") == "nosniff"
+        assert b"&lt;script&gt;alert(1)&lt;/script&gt;" in body
+
+        st_j, _, body_j = _fetch(f"{base}/api/snapshot")
+        assert st_j == 200
+        parsed = json.loads(body_j.decode("utf-8"))
+        assert parsed["read_only"] is True and parsed["archive"]["size"] == 1
+
+        st_l, _, _ = _fetch(f"{base}/api/ledger?limit=5")
+        assert st_l == 200
+        st_bad_lim, _, _ = _fetch(f"{base}/api/ledger?limit=99999")
+        assert st_bad_lim == 400
+        st_404, _, _ = _fetch(f"{base}/unknown")
+        assert st_404 == 404
+        st_head, _, body_h = _fetch(f"{base}/api/health", method="HEAD")
+        assert st_head == 200 and body_h == b""
+        st_post, hdrs_p, _ = _fetch(f"{base}/api/snapshot", method="POST")
+        assert st_post == 405 and "GET, HEAD" in hdrs_p.get("Allow", "")
+        # DNS rebinding Host header rejected
+        st_host, _, _ = _fetch(f"{base}/api/health", headers={"Host": "evil.example:80"})
+        assert st_host == 403
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        t.join(timeout=3.0)

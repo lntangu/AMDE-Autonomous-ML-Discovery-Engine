@@ -80,4 +80,4 @@
 | `V8-CHAL-REALWORLD` | Real software/ML engineering challenger environments (beyond synthetic numerical functions) | `PROPOSED` | Extends `CHAL-001` in V8. |
 | `V8-AGENT-EXEC` | Parallel read-only research agents + single authoritative repository-writing executor gated by `SECS-001` & `VER-001` | `PROPOSED` | Extends `STR-001` in V8. |
 | `V8-CPS-GENERAL` | General-purpose compositional program synthesis beyond AlgIR v2 23-op grammar | `PROPOSED` | Extends `PORT-003` / `SUB-004` in V8. |
-| `V8-OBS-WEB` | Live read-only web observability dashboard over WAL/CLI projections | `PROPOSED` | Extends `UX-001` in V8. |
+| `V8-OBS-WEB` | Live read-only web observability dashboard over WAL/CLI projections | `PROTOTYPE` (loopback-only stdlib) | `src/amde/aim_ultra/observability.py` + `tests/aim_ultra/test_v8_observability.py` (`2/2` PASS Win Py3.14.7, `.venv` Py3.12.10, WSL2 Py3.14.4). Zero JS, strict CSP, `GET`/`HEAD` only; excluded from AIM ULTRA `N=44` denominator. |
