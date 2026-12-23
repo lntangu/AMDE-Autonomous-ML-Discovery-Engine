@@ -290,6 +290,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "v8_agent_cps_chal_and_wheel_dryrun",
+      "timestamp_utc": "2026-12-23T11:18:00Z",
+      "workload_id": "V8-AGENT-EXEC-V8-CPS-GENERAL-V8-CHAL-REALWORLD-and-wheel-dryrun",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Win Py3.14.7 / venv Py3.12.10 / WSL2 Py3.14.4",
+      "worker_count": 1,
+      "context_strategy": "Compact zero-dependency PROTOTYPE foundations for remaining 3 V8 roadmap items reusing ContainedSubprocess, WalEventLedger, ArtifactStore, and validate_safe_relpath",
+      "status": "PASS",
+      "verification_evidence": "20e0481 dry-run wheel build PASS (amde_automl-7.1.1-cp314-cp314-win_amd64.whl, 1083459 bytes, sha256=ff8b80df46908553ec379a6415f112755b467104b57ccf461a474df7ec45458e, 280 files, 0 missing, aim-ultra/amde-ultra entrypoints verified; build dirs cleaned). Full WSL2 tests/aim_ultra sweep on 20e0481 (task-1144 + task-1154 with --cd): 261/262 effective pass (sole failure expected Windows .git worktree pointer + 4 V7.5 deltas in test_live_repository_dual_domain_manifest_passes). Added V8-AGENT-EXEC (agent_exec.py), V8-CPS-GENERAL (cps_kernels.py), and V8-CHAL-REALWORLD (realworld_challenger.py, tightened to allow only declared initial_files excluding verify_script_rel). Tests: 5/5 PASS on Win Py3.14.7 (1.07s), .venv-aim-ultra Py3.12.10 (0.90s), and WSL2 Ubuntu Py3.14.4 (2.30s). All 5/5 V8 roadmap proposals now have tested PROTOTYPE foundations; N=44 active AIM ULTRA has 0 NOT_IMPLEMENTED. External blockers QUAL-001/KAG-001 and QUAL-003 (Q-10) remain; overall gate stays NO_GO.",
+      "defects_found": 2,
+      "rework_count": 1,
+      "elapsed_seconds": 180.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []
