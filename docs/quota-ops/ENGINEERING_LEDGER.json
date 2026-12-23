@@ -328,6 +328,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "v75_final_637940d_qualification_and_cli_smoke",
+      "timestamp_utc": "2026-12-23T11:45:00Z",
+      "workload_id": "V7.5-final-637940d-full-windows-regression-and-installed-cli-smoke",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Windows Py3.14.7",
+      "worker_count": 1,
+      "context_strategy": "Full regression log offloaded to %TEMP%/amde_637940d_qual.log (SHA-256 recorded) plus isolated wheel install smoke test of aim-ultra.exe and amde-ultra.exe",
+      "status": "FAIL",
+      "verification_evidence": "Honest NO_GO external-gate run on 637940d2a206742d33c3d950d7a624e735e7658f (raw log sha256=094f8b505ebb88011f114d618b602707881dba658d25c6ab46cd44432abd104f): pytest tests/aim_ultra 263 passed/1 failed (exclusively 4 intentional V7.5 release deltas in test_live_repository_dual_domain_manifest_passes)/3 skipped (363.90s); test_quota_ops.py 31/31 PASS (20.73s); run_unit_tests.py 703 tests (3 frozen-V7.1.1 ManifestCompletenessTests diffs, 1 WinError 1314 symlink, 17 optional C99 skips; both V7.1.1 timing tests PASSED, 798.160s); verify_v7_5_provenance.py --json exit 0 (passed=true, error_count=0, SHA256SUMS.txt byte-identical aedc09d1...); wheel build+isolated install smoke PASS (amde_automl-7.1.1-cp314-cp314-win_amd64.whl sha256=f3935fdceaa575c06af4336400bfef80f27247e2df99a8dffc0e019ea1e107b8; aim-ultra.exe resources rc=0 host_cpus=12, amde-ultra.exe kaggle rc=0 BLOCKED_BY_ENVIRONMENT, aim-ultra.exe providers rc=0 count=5). External blockers QUAL-001/KAG-001 and QUAL-003 (Q-10) remain; overall gate stays NO_GO.",
+      "defects_found": 0,
+      "rework_count": 0,
+      "elapsed_seconds": 1269.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []
