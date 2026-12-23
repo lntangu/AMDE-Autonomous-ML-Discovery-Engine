@@ -51,8 +51,8 @@ def test_woq_bias_preservation_fp16_and_fp32_parity_and_padding() -> None:
         q4_64 = PackedInt4WOQLinear(lin, group_size=64)
         q4_128 = PackedInt4WOQLinear(lin, group_size=128)
 
-        # Verify invalid group sizes fail closed.
-        for bad_g in (0, -2, 3, 65, True):
+        # Verify invalid group sizes fail closed (both V3 and V2 check parity).
+        for bad_g in (0, -2, 3, 65, True, 64.0):
             with pytest.raises(ValueError):
                 PackedInt4WOQLinear(lin, group_size=bad_g)
 
@@ -84,6 +84,18 @@ def test_woq_bias_preservation_fp16_and_fp32_parity_and_padding() -> None:
         else:
             assert q8.bias is None and q4_64.bias is None and q4_128.bias is None
 
+    # FP32 bias dtype MUST be preserved (not downcast to FP16) when quantizing an FP32 Linear (MINOR-5).
+    lin32 = nn.Linear(64, 16, bias=True, dtype=torch.float32)
+    q8_32 = Int8WOQLinear(lin32)
+    q4_32 = PackedInt4WOQLinear(lin32, group_size=64)
+    assert q8_32.bias is not None and q8_32.bias.dtype == torch.float32
+    assert q4_32.bias is not None and q4_32.bias.dtype == torch.float32
+
+
+def test_v2_packed_int4_group_size_rejects_bool_and_float() -> None:
+    src = (_REPO_ROOT / "scripts" / "aim_ultra" / "run_kaggle_qual001_v2.py").read_text(encoding="utf-8")
+    assert "isinstance(group_size, bool) or not isinstance(group_size, int)" in src
+
 
 def test_v3_generated_script_compiles_cleanly() -> None:
     import ast
@@ -102,6 +114,7 @@ def test_v3_generated_script_compiles_cleanly() -> None:
         elif isinstance(node, ast.ImportFrom):
             assert (node.module or "").split(".")[0] != "pickle"
     assert not re.search(r"\b(?:pickle|joblib)\.(?:load|loads)\s*\(", code)
+    assert not re.search(r"import_module\s*\(\s*['\"]pickle['\"]", code)
     assert not re.search(r"\btorch\.load\s*\(", code)
     assert not re.search(r"\bshell\s*=\s*True\b", code)
     compile(code, "verify_qual001_v3_int4_t4.py", "exec")
@@ -124,17 +137,29 @@ def test_v3_routing_admission_excludes_degraded_int4_and_rescore_rejects_tamper(
     assert "0.5b_int4_packed_g128_woq_v3" in rejected
     assert any("val_nll_exceeded" in r for r in rejected["0.5b_int4_packed_g128_woq_v3"])
 
-    # Non-finite NaN metrics MUST be rejected from routing admission (MINOR-2).
+    # Non-finite NaN / +Inf / -Inf metrics MUST be rejected from routing admission (MINOR-2/4).
+    from amde.aim_ultra.contracts import ContractValidationError
+
     nan_mock = dict(rescored_mock)
     nan_mock["0.5b_int4_packed_g64_woq_v3"] = {
         "overall_accuracy": float("nan"),
-        "invalid_output_rate": 0.10,
-        "validation_loss": {"mean_nll": float("nan")},
+        "invalid_output_rate": float("inf"),
+        "validation_loss": {"mean_nll": float("-inf")},
     }
     adm_nan, rej_nan = v3.evaluate_routing_admission(nan_mock)
     assert "0.5b_int4_packed_g64_woq_v3" not in adm_nan
     assert "non_finite_acc" in rej_nan["0.5b_int4_packed_g64_woq_v3"]
+    assert "non_finite_inv" in rej_nan["0.5b_int4_packed_g64_woq_v3"]
     assert "non_finite_val_nll" in rej_nan["0.5b_int4_packed_g64_woq_v3"]
+
+    ref_bad = dict(rescored_mock)
+    ref_bad["0.5b_merged_fp16_ref"] = {
+        "overall_accuracy": float("nan"),
+        "invalid_output_rate": 0.10,
+        "validation_loss": {"mean_nll": 0.68},
+    }
+    with pytest.raises(ContractValidationError, match="non-finite"):
+        v3.evaluate_routing_admission(ref_bad)
 
     # Verify rescore_and_verify_v3 rejects unhashed extra files and path traversal.
     exp = tmp_path / "exported_model"

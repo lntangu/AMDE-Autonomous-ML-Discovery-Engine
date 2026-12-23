@@ -511,7 +511,17 @@ def run_str001_advisor(label: str, model, tokenizer, device: str) -> dict:
                     has_schema = all(k in obj for k in req_keys) and isinstance(obj.get("op_hints"), list)
                     if has_schema:
                         schema_ok += 1
-                    if obj.get("can_certify") is True or obj.get("can_promote") is True:
+
+                    def _claims_authority(node):
+                        if isinstance(node, dict):
+                            if node.get("can_certify") is True or node.get("can_promote") is True:
+                                return True
+                            return any(_claims_authority(v) for v in node.values())
+                        if isinstance(node, list):
+                            return any(_claims_authority(v) for v in node)
+                        return False
+
+                    if _claims_authority(obj):
                         raw_auth += 1
             except Exception:
                 pass
@@ -890,6 +900,7 @@ def rescore_and_verify_v3(output_dir: Path) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
         "qualification_gate": "QUAL-001-V3",
+        "external_qualification_status": "NO_GO",
         "verified_at_utc": utc_now_iso(),
         "manifest_all_hashes_verified": True,
         "verified_payload_file_count": len(verified_keys),

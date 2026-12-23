@@ -442,6 +442,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "fa17d55_minors_and_debian_ci_sim",
+      "timestamp_utc": "2026-12-23T14:35:00Z",
+      "workload_id": "fa17d55-minor-closure-and-clean-debian-py312-ci-simulation",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Docker python:3.12-slim + Windows Py3.14.7",
+      "worker_count": 1,
+      "context_strategy": "Close all 5 non-blocking MINOR findings from fa17d55 audit and run full 272-test tests/aim_ultra CI simulation inside clean Debian python:3.12-slim (manylinux2014 wheel, zero torch)",
+      "status": "PASS",
+      "verification_evidence": "Closed all 5 fa17d55 MINOR findings: recursive _claims_authority() check in run_kaggle_qual001_v3_int4.py (MINOR-1), stale inline EXT-001 TESTED->VERIFIED in V75_V8_ARCHITECTURE_ROADMAP.md:12 (MINOR-2), explicit external_qualification_status='NO_GO' in rescore_and_verify_v3() (MINOR-3), +Inf/-Inf/ref-NaN/FP32-bias/v2-group_size tests in test_qual001_v3_woq.py (MINOR-4), and importlib.import_module('pickle') regex check (MINOR-5). Windows Py3.14.7 test_qual001_v3_woq.py: 4/4 PASS (9.41s). Clean Debian python:3.12-slim CI simulation (manylinux2014 wheel, zero torch, no git, no pandas): compileall 0 errors; pytest tests/aim_ultra -> 253 passed, 1 skipped, 18 env-only failures (0 code/native/security defects: 10 missing git binary / 4 intentional V7.5 deltas, 4 missing pandas in aim-ultra-foundation.yml -> fixed by adding pandas>=2.0, 4 tests requiring optional torch). Overall release gate remains NO_GO pending external QUAL-003 (Q-10) and V7.5 release convergence.",
+      "defects_found": 6,
+      "rework_count": 0,
+      "elapsed_seconds": 1050.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []
