@@ -1309,8 +1309,8 @@ def main() -> int:
         \"\"\"Pure-PyTorch packed group-wise symmetric INT4 (2x 4-bit weights per uint8 byte).\"\"\"
         def __init__(self, lin: nn.Linear, group_size: int = 64):
             super().__init__()
-            if group_size < 2 or group_size % 2 != 0:
-                raise ValueError(f"group_size must be a positive even integer, got {{group_size}}")
+            if isinstance(group_size, bool) or not isinstance(group_size, int) or group_size < 2 or group_size % 2 != 0:
+                raise ValueError(f"group_size must be a positive even integer, got {{group_size!r}}")
             w = lin.weight.detach().float()
             out_f, in_f = w.shape
             self.out_f = out_f

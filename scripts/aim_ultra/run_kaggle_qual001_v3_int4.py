@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
 from typing import Any, Mapping, Sequence
@@ -69,7 +70,8 @@ def build_woq_classes(torch, nn, F):
             self.register_buffer("q_weight", q.contiguous())
             self.register_buffer("scale", sc.to(torch.float16).contiguous())
             if lin.bias is not None:
-                self.register_buffer("bias", lin.bias.detach().to(torch.float16).clone().contiguous())
+                bias_dtype = lin.bias.dtype if lin.bias.dtype in (torch.float16, torch.bfloat16, torch.float32) else torch.float16
+                self.register_buffer("bias", lin.bias.detach().to(bias_dtype).clone().contiguous())
             else:
                 self.register_buffer("bias", None)
 
@@ -103,7 +105,8 @@ def build_woq_classes(torch, nn, F):
             self.register_buffer("q_packed", packed.contiguous())
             self.register_buffer("scale", sc.squeeze(2).to(torch.float16).contiguous())
             if lin.bias is not None:
-                self.register_buffer("bias", lin.bias.detach().to(torch.float16).clone().contiguous())
+                bias_dtype = lin.bias.dtype if lin.bias.dtype in (torch.float16, torch.bfloat16, torch.float32) else torch.float16
+                self.register_buffer("bias", lin.bias.detach().to(bias_dtype).clone().contiguous())
             else:
                 self.register_buffer("bias", None)
 
@@ -142,6 +145,8 @@ def evaluate_routing_admission(
     if ref_nll_raw is None:
         raise ContractValidationError(f"Reference variant {ref_label!r} missing validation_loss.mean_nll")
     ref_nll = float(ref_nll_raw)
+    if not (math.isfinite(ref_acc) and math.isfinite(ref_inv) and math.isfinite(ref_nll)):
+        raise ContractValidationError(f"Reference variant {ref_label!r} has non-finite routing metrics")
 
     preferred_order = (
         ref_label,
@@ -164,11 +169,19 @@ def evaluate_routing_admission(
         nll_raw = (stats.get("validation_loss") or {}).get("mean_nll")
         if nll_raw is None:
             reasons.append("missing_val_nll")
-        elif float(nll_raw) > ref_nll + max_val_nll_increase:
-            reasons.append(f"val_nll_exceeded:{float(nll_raw):.4f}>{ref_nll + max_val_nll_increase:.4f}")
-        if acc < ref_acc - max_acc_drop:
+        else:
+            nll = float(nll_raw)
+            if not math.isfinite(nll):
+                reasons.append("non_finite_val_nll")
+            elif nll > ref_nll + max_val_nll_increase:
+                reasons.append(f"val_nll_exceeded:{nll:.4f}>{ref_nll + max_val_nll_increase:.4f}")
+        if not math.isfinite(acc):
+            reasons.append("non_finite_acc")
+        elif acc < ref_acc - max_acc_drop:
             reasons.append(f"acc_drop:{acc:.4f}<{ref_acc - max_acc_drop:.4f}")
-        if inv > ref_inv + max_inv_increase:
+        if not math.isfinite(inv):
+            reasons.append("non_finite_inv")
+        elif inv > ref_inv + max_inv_increase:
             reasons.append(f"inv_increase:{inv:.4f}>{ref_inv + max_inv_increase:.4f}")
         if reasons:
             rejected[label] = reasons
@@ -769,6 +782,12 @@ def rescore_and_verify_v3(output_dir: Path) -> dict[str, Any]:
     if man_p.is_symlink() or not man_p.is_file():
         raise FileNotFoundError(f"Missing/symlinked output_manifest_sha256.json in {exp_root}")
     out_man = strict_json_loads(man_p.read_text(encoding="utf-8"))
+    if out_man.get("allow_bf16") is not False:
+        raise TamperDetectedError(f"Output manifest must enforce allow_bf16=False, got {out_man.get('allow_bf16')!r}")
+    if out_man.get("reused_v2_adapter_sha256") != EXPECTED_V2_ADAPTER_SHA256:
+        raise TamperDetectedError(
+            f"Unexpected reused_v2_adapter_sha256: {out_man.get('reused_v2_adapter_sha256')!r}"
+        )
     manifest_files = out_man.get("files_sha256")
     if not isinstance(manifest_files, Mapping):
         raise TamperDetectedError("files_sha256 must be a mapping")
@@ -913,9 +932,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             if p.is_file() and p.name != "dataset-metadata.json"
         }
         exp_suite = strict_json_loads((cdir / "eval_suite_expanded.json").read_text(encoding="utf-8"))
+        suite_sha = str(exp_suite["suite_sha256"])
+        if not suite_sha.startswith(EXPECTED_EVAL_SUITE_SHA256):
+            raise ContractValidationError(
+                f"eval_suite_expanded.json suite_sha256 {suite_sha!r} does not match expected prefix {EXPECTED_EVAL_SUITE_SHA256!r}"
+            )
         code = generate_qual001_v3_kernel_script(
             dataset_files_sha256=files_sha,
-            eval_suite_expanded_sha256=str(exp_suite["suite_sha256"]),
+            eval_suite_expanded_sha256=suite_sha,
             seed=args.seed,
         )
         compile(code, "verify_qual001_v3_int4_t4.py", "exec")

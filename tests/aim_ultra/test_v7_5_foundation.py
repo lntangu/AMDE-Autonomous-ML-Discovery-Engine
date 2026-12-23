@@ -34,7 +34,15 @@ def test_c6_pyproject_registers_ultra_cli_entrypoints() -> None:
 
 
 def test_v75_runtime_job_taskkill_has_bounded_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runtime_job.os, "name", "nt")
+    real_os = runtime_job.os
+
+    class _FakeNtOs:
+        name = "nt"
+
+        def __getattr__(self, attr: str) -> object:
+            return getattr(real_os, attr)
+
+    monkeypatch.setattr(runtime_job, "os", _FakeNtOs())
     monkeypatch.setattr(runtime_job, "default_pid_alive", lambda pid: True)
     monkeypatch.setattr(runtime_job, "validate_process_identity", lambda *a, **kw: (True, "ok"))
 

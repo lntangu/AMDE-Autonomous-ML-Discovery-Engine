@@ -1,6 +1,6 @@
 {
   "schema_version": "aim_ultra_progress_dashboard.v2",
-  "generated_at_utc": "2026-12-23T13:24:00Z",
+  "generated_at_utc": "2026-12-23T14:15:00Z",
   "repository": {
     "branch": "amde/v7.5-foundation",
     "baseline_head": "350a08b53ddae4250a92d8a85852ce9d60ed340d",
@@ -32,18 +32,18 @@
     ],
     "status_counts_active": {
       "QUALIFIED": 0,
-      "VERIFIED": 41,
+      "VERIFIED": 42,
       "TESTED": 0,
-      "INTEGRATED": 1,
+      "INTEGRATED": 0,
       "EXPERIMENTAL": 1,
       "BLOCKED": 1,
       "NOT_IMPLEMENTED": 0
     },
     "weights_by_status_active": {
       "QUALIFIED": 0.0,
-      "VERIFIED": 107.5,
+      "VERIFIED": 110.0,
       "TESTED": 0.0,
-      "INTEGRATED": 2.5,
+      "INTEGRATED": 0.0,
       "EXPERIMENTAL": 2.0,
       "BLOCKED": 2.5,
       "NOT_IMPLEMENTED": 0.0
@@ -52,12 +52,12 @@
   },
   "progress_metrics": {
     "implementation_progress": {
-      "score_pct": 97.73,
+      "score_pct": 98.17,
       "sensitivity_interval_pct": [
-        97.23,
-        98.34
+        97.88,
+        98.56
       ],
-      "weighted_credit": 111.9,
+      "weighted_credit": 112.4,
       "total_active_weight": 114.5,
       "rubric": {
         "VERIFIED": {
@@ -93,12 +93,12 @@
       }
     },
     "verification_and_qualification_progress": {
-      "score_pct": 71.4,
+      "score_pct": 72.49,
       "sensitivity_interval_pct": [
-        66.51,
-        76.62
+        67.6,
+        77.6
       ],
-      "weighted_credit": 81.75,
+      "weighted_credit": 83.0,
       "total_active_weight": 114.5,
       "rubric": {
         "QUALIFIED": {
@@ -157,7 +157,9 @@
     "C6_cli_entrypoints_pyproject": "COMPLETED_AND_VERIFIED",
     "C7_unified_archive_contract": "COMPLETED_AND_VERIFIED",
     "QUAL001_V2_dual_t4_distill_prune_recovery_int8": "PASS_STR001_6_OF_6_INT4_BIAS_BUG_FIXED_FOR_RERUN",
-    "SUB003_optional_c99_wsl2_parity": "VERIFIED_9_OF_9_PARITY_0_53X_VS_NUMPY"
+    "SUB003_optional_c99_wsl2_parity": "VERIFIED_9_OF_9_PARITY_0_53X_VS_NUMPY",
+    "SUB003_manylinux2014_portable_wheel": "VERIFIED_PY311_AND_PY312_SLIM_22_OF_22_GLIBC_2_16",
+    "QUAL001_V3_bias_fixed_int4_and_routing_gate": "COMPLETE_INT8_39_97DB_INT4_G64_ADMITTED_G128_REJECTED"
   },
   "legacy_test_investigations": {
     "test_dynamic_stacking_ensemble": {
@@ -261,7 +263,7 @@
       "id": "SUB-003",
       "domain": "Discovery Substrate",
       "weight": 2.5,
-      "status": "INTEGRATED",
+      "status": "VERIFIED",
       "scope": "AIM_ULTRA"
     },
     {

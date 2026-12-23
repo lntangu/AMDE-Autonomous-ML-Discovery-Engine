@@ -86,16 +86,25 @@ def test_woq_bias_preservation_fp16_and_fp32_parity_and_padding() -> None:
 
 
 def test_v3_generated_script_compiles_cleanly() -> None:
+    import ast
+    import re
+
     v3 = _load_v3()
     code = v3.generate_qual001_v3_kernel_script(
         dataset_files_sha256={"validation.jsonl": "a" * 64},
         eval_suite_expanded_sha256="b" * 64,
         seed=42,
     )
+    tree = ast.parse(code, filename="verify_qual001_v3_int4_t4.py")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            assert all(alias.name.split(".")[0] != "pickle" for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            assert (node.module or "").split(".")[0] != "pickle"
+    assert not re.search(r"\b(?:pickle|joblib)\.(?:load|loads)\s*\(", code)
+    assert not re.search(r"\btorch\.load\s*\(", code)
+    assert not re.search(r"\bshell\s*=\s*True\b", code)
     compile(code, "verify_qual001_v3_int4_t4.py", "exec")
-    assert "pickle" not in code.lower() or "zero_pickle" in code
-    assert "torch.load" not in code
-    assert "shell=True" not in code
 
 
 def test_v3_routing_admission_excludes_degraded_int4_and_rescore_rejects_tamper(tmp_path: Path) -> None:
@@ -114,6 +123,18 @@ def test_v3_routing_admission_excludes_degraded_int4_and_rescore_rejects_tamper(
     assert admitted == ["0.5b_merged_fp16_ref", "0.5b_int8_woq_v3", "0.5b_int4_packed_g64_woq_v3"]
     assert "0.5b_int4_packed_g128_woq_v3" in rejected
     assert any("val_nll_exceeded" in r for r in rejected["0.5b_int4_packed_g128_woq_v3"])
+
+    # Non-finite NaN metrics MUST be rejected from routing admission (MINOR-2).
+    nan_mock = dict(rescored_mock)
+    nan_mock["0.5b_int4_packed_g64_woq_v3"] = {
+        "overall_accuracy": float("nan"),
+        "invalid_output_rate": 0.10,
+        "validation_loss": {"mean_nll": float("nan")},
+    }
+    adm_nan, rej_nan = v3.evaluate_routing_admission(nan_mock)
+    assert "0.5b_int4_packed_g64_woq_v3" not in adm_nan
+    assert "non_finite_acc" in rej_nan["0.5b_int4_packed_g64_woq_v3"]
+    assert "non_finite_val_nll" in rej_nan["0.5b_int4_packed_g64_woq_v3"]
 
     # Verify rescore_and_verify_v3 rejects unhashed extra files and path traversal.
     exp = tmp_path / "exported_model"
@@ -156,16 +177,29 @@ def test_v3_routing_admission_excludes_degraded_int4_and_rescore_rejects_tamper(
     (exp / "evaluation_results.json").write_text(strict_canonical_json(eval_obj) + "\n", encoding="utf-8")
     (exp / "provenance.json").write_text(strict_canonical_json({"qualification_gate": "QUAL-001-V3"}) + "\n", encoding="utf-8")
     manifest = {
+        "allow_bf16": False,
+        "reused_v2_adapter_sha256": v3.EXPECTED_V2_ADAPTER_SHA256,
         "files_sha256": {
             "evaluation_results.json": sha256_file(exp / "evaluation_results.json"),
             "provenance.json": sha256_file(exp / "provenance.json"),
-        }
+        },
     }
     (exp / "output_manifest_sha256.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     rep = v3.rescore_and_verify_v3(tmp_path)
     assert rep["amf003_portfolio_routing"]["quality_gate_admitted_chain"] == ["0.5b_merged_fp16_ref"]
     assert "0.5b_int4_packed_g64_woq_v3" in rep["amf003_portfolio_routing"]["rejected_from_routing"]
+
+    # Bad allow_bf16 or adapter SHA in manifest MUST fail closed (MINOR-4).
+    bad_bf16 = dict(manifest, allow_bf16=True)
+    (exp / "output_manifest_sha256.json").write_text(json.dumps(bad_bf16), encoding="utf-8")
+    with pytest.raises(TamperDetectedError, match="allow_bf16"):
+        v3.rescore_and_verify_v3(tmp_path)
+    bad_ad = dict(manifest, reused_v2_adapter_sha256="0" * 64)
+    (exp / "output_manifest_sha256.json").write_text(json.dumps(bad_ad), encoding="utf-8")
+    with pytest.raises(TamperDetectedError, match="reused_v2_adapter_sha256"):
+        v3.rescore_and_verify_v3(tmp_path)
+    (exp / "output_manifest_sha256.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     # Extra unhashed file MUST fail closed.
     (exp / "rogue.bin").write_bytes(b"evil")
