@@ -152,7 +152,7 @@ def run_discovery_vertical_slice(
         expected_final_x=final_x,
         expected_result_sha256=expected_result_sha,
         reproduction_command=(
-            f"python -c \"from amde.aim_ultra.evidence import replay_and_verify_bundle; "
+            f"python -c \"from amde.aim_ultra.artifacts import replay_and_verify_bundle; "
             f"print(replay_and_verify_bundle(r'{bundle_dir}').to_dict())\""
         ),
         environment=capture_minimal_environment(),

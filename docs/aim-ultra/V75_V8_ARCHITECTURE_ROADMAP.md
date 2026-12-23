@@ -1,22 +1,21 @@
 # AMDE AIM ULTRA — V7.5 & V8 Architecture Roadmap and Inheritance Analysis
 
 **Status:** Authoritative Engineering & Research Roadmap  
-**Baseline:** `aim-ultra/gemini-m6-recovery` (`HEAD` `edcc83896cc93dcf67ee423bc4500cbbe020c9d0`)  
-**Current AIM ULTRA Maturity:** Implementation `90.92%` (`[89.30%, 92.49%]`), Verification & Qualification `58.82%` (`[54.45%, 64.98%]`) across `N=44` active capabilities (`4` deprecated excluded; `5` V8-only proposals tracked separately).
+**Baseline:** `aim-ultra/m6-final-qualification` (branched from `aim-ultra/gemini-m6-recovery` @ `96e06c041804bfe784cae1a8d44bcdd23332e610`)  
+**Current AIM ULTRA Maturity:** Implementation `94.32%` (`[92.86%, 95.50%]`), Verification & Qualification `61.72%` (`[57.12%, 67.90%]`) across `N=44` active capabilities (`4` deprecated excluded; `33 VERIFIED`, `6 TESTED`, `1 INTEGRATED`, `1 EXPERIMENTAL`, `3 BLOCKED`, `0 NOT_IMPLEMENTED`; `5` V8-only proposals tracked separately).
 
 ## 1. V7.5 Readiness & Remaining Consolidation Gates (Pre-V8 Stabilization)
 
 Before opening V8 development, V7.5 must close the remaining software consolidations (C3–C6) and external qualification blockers:
 
-1. **Software Consolidations (C3–C6):**
-   - **C3 (`discovery_loop.py`):** Retire legacy pre-unified discovery wrappers so `UnifiedDiscoveryEngine` is the sole loop orchestrator.
-   - **C4 (`evidence.py`):** Extract `ArtifactStore` and `ReplayManifest` out of deprecated `evidence.py` into dedicated persistence modules and deprecate `AppendOnlyEventLedger` writes cleanly.
-   - **C5 (`SUB-003` Native Substrate):** Build and ship prebuilt `_amde_v7_native` (`amde_algir`, `amde_acr`, `amde_egraph`) wheels for Windows/Linux Python 3.12 so `SUB-003` upgrades from `INTEGRATED` (fallback) to `VERIFIED` (`rust_native`).
-   - **C6 (`UX-001` CLI Packaging):** Register `aim-ultra` console entrypoint in `pyproject.toml` during M7 release convergence.
-2. **External Qualification Gates (`QUAL-001`..`QUAL-003`):**
-   - **Track B (`QUAL-002`):** Execute `run_full_qualification.py --track-b-worker` inside an unrestricted Linux/WSL2 `2 GiB cgroup v2` (`memory.swap.max=0`) shell to unlock `SOFTWARE_GO`.
-   - **Track A (`QUAL-001`):** Execute `kaggle_train_pipeline.py` on live `2x NVIDIA T4 (sm_75)` with `REAL_OPEN_WEIGHT` models (strictly never substituting local Quadro P2000 `sm_61`) to upgrade `STR-001`, `AMF-003`, `MM-001..003` from `TESTED (FIXTURE_SIMULATED)` to `VERIFIED`/`QUALIFIED`.
-   - **Independent Replication (`QUAL-003` / `Q-10`):** Run external host/operator replay against `ReplayManifest` to unlock `QUALIFICATION_GO`.
+1. **Software Consolidations (C1–C6 Status):**
+   - **C1–C4 (COMPLETE):** `contracts.py` consolidated primitives (C1), `resource_v2.py` zero-cycle consolidation (C2), `discovery_loop.py` canonical defaults & deprecation markers (C3), and `artifacts.py` canonical `ArtifactStore`/`ReplayManifest` extraction (C4) — plus `EXT-001` concrete stdlib-only HF/OpenML/GitHub/MCP connectors (`TESTED`).
+   - **C5 (`SUB-003` Native Substrate — PARTIAL):** `_amde_v7_native` (`rust_native`, AVX2+FMA) is built and verified live on Windows Python `3.14.7` (`1.0394 ms` median, `8.70x` vs NumPy, `67.62x` vs scalar, `max_abs_err=8.88e-16`) and WSL2 Ubuntu Python `3.14.4`; prebuilt Python `3.12` wheel for `.venv-aim-ultra` and optional C99 `native_c` binary remain pending.
+   - **C6 (`UX-001` CLI Packaging):** Register `aim-ultra` console entrypoint in `pyproject.toml` during a future V7.5/V8 release branch cut (protected V7.1.1 `pyproject.toml` stays untouched here).
+2. **Qualification Gates (`QUAL-001`..`QUAL-003`):**
+   - **Track B (`QUAL-002` — `PASS` / `VERIFIED`):** Passed live on WSL2 Ubuntu `2 GiB cgroup v2` (`memory.max=2147483648`, `memory.swap.max=0`, `memory.peak=1001.711 MiB`, `oom_kill=0`, `native_rust=true`; `docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json`).
+   - **Track A (`QUAL-001` / `KAG-001` — `BLOCKED`):** Execute `kaggle_train_pipeline.py` on live `2x NVIDIA T4 (sm_75)` with `REAL_OPEN_WEIGHT` models (strictly never substituting local Quadro P2000 `sm_61`) to upgrade `STR-001`, `AMF-003`, `MM-001..003` from `TESTED (FIXTURE_SIMULATED)` to `VERIFIED`/`QUALIFIED`.
+   - **Independent Replication (`QUAL-003` / `Q-10` — `BLOCKED`):** Run external host/operator replay against canonical `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` (`amde.aim_ultra.artifacts.replay_and_verify_bundle`) to unlock `QUALIFICATION_GO`.
 
 ## 2. Mandatory V8 Inheritance & Performance Analysis (Scenarios A vs. B vs. C)
 
@@ -44,7 +43,7 @@ Before opening V8 development, V7.5 must close the remaining software consolidat
 | `memory.py` (`ContinualKnowledgeStore`) | `MEM-001` | `INHERIT_AFTER_REFACTOR` | Add semantic vector & procedural program retrieval (`V8-MEM-SEMANTIC`). |
 | `isolation.py`, `vcfe_v3/ipc_v4.py` | `ISO-001` | `MERGE` | Unify subprocess isolation & HMAC IPC into one shared sandbox service; add container/microVM backend for untrusted V8 code execution. |
 | `amf/*`, `data.py`, `corpus.py`, `strategic.py` | `AMF-001..003`, `MM-001..003`, `DATA-001..002`, `STR-001` | `BLOCKED` (for V8 promotion until `QUAL-001`) | Codebase ready; requires live `2x T4 sm_75` + `REAL_OPEN_WEIGHT` qualification before serving as V8 autonomous executor (`V8-AGENT-EXEC`). |
-| `providers/kaggle.py`, `providers/base.py` | `KAG-001`, `EXT-001` | `INHERIT_AFTER_REFACTOR` | Add concrete HF, OpenML, GitHub, and MCP connectors behind `ExternalProviderAdapter`. |
+| `providers/kaggle.py`, `providers/{base,connectors}.py` | `KAG-001`, `EXT-001` | `INHERIT_AFTER_REFACTOR` | Concrete HF, OpenML, GitHub, and MCP stdlib-only adapters (`EXT-001`) implemented & offline-tested; live remote API/Kaggle checks pending credentials. |
 | `cli.py` | `UX-001` | `INHERIT_AFTER_REFACTOR` | Package console entrypoint (C6) and back `V8-OBS-WEB` read-only observability UI. |
 | `vcfe_v3/*_v4.py` | `VCFE-003` | `RESEARCH_FIRST` | Experimental Iter #4 (`fc_ni=0/36`, `ECA 0.6111–0.6736`); requires VM-level isolation & `Q-10` before platform promotion. |
 | `src/amde/{engine,wrapper,strategy,search}` | `ALG-001` | `INHERIT_AS_IS` (Optional Tabular Plugin) | Keep V7.1.1 Tabular AutoML as a clean, isolated domain plugin rather than core runtime. |

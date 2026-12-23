@@ -1,38 +1,26 @@
-# AMDE AIM ULTRA — QUAL-002 Track B Linux cgroup v2 Blocker & Execution Package
+# AMDE AIM ULTRA — QUAL-002 Track B Linux cgroup v2 Qualification Package
 
 **Qualification Gate:** `QUAL-002` (Track B — Linux `2 GiB cgroup v2` zero-swap hard-cap qualification)  
-**Current Status:** `BLOCKED` (External OS/Sandbox Privilege Boundary — `Wsl/E_ACCESSDENIED` inside agent sandbox)  
-**Code Readiness:** `100%` hardened and unit-tested (`H2` complete: OOM + peak-memory validation in `scripts/aim_ultra/run_full_qualification.py` and `scripts/aim_ultra/probe_cgroup_v2.py`).
+**Current Status:** **`PASS` (`VERIFIED` 2026-12-23 on WSL2 Ubuntu `Linux-6.18.33.2-microsoft-standard-WSL2`)**  
+**Evidence Artifact:** `docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json` (SHA-256: `5d5402387cfe39c398e69e63693b58e067af176db0b7a88821d1d28e43f3fd3d`)
 
-## 1. Verified Blocker & Live Probe Evidence
-- **Host OS in Agent Sandbox:** `Windows-11-10.0.26300-SP0` (`cgroup_source = NOT_LINUX`, `enforcement_level = SOFTWARE_SELF_CAP_ONLY`).
-- **WSL2 Invocation Inside Sandbox:** Running `wsl -l -q` returns `Wsl/E_ACCESSDENIED` because the sandboxed Windows shell does not have privilege to launch WSL2 distributions.
-- **Reproducible Live Probe Output (`PYTHONPATH=src python scripts/aim_ultra/probe_cgroup_v2.py`, exit code `0`):**
+## 1. Live Kernel-Enforced cgroup v2 Verification Result (2026-12-23)
+- **Previous Sandbox Note:** An earlier Windows sandbox shell returned `Wsl/E_ACCESSDENIED`; the 2026-12-23 session executed WSL2 Ubuntu directly with kernel-enforced `systemd-run --user --scope` cgroup v2 limits.
+- **OS / Python:** `Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43` (`Python 3.14.4`)
+- **cgroup v2 Path:** `/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope`
+- **Enforcement Level:** `CGROUP_V2_ENFORCED` (`cgroup_v2_enforced_2gib_zero_swap = true`)
+- **`memory.max`:** `2147483648` bytes (exact `2 GiB`)
+- **`memory.swap.max`:** `0` bytes
+- **`memory.peak`:** `1050370048` bytes (`1001.711 MiB` — `48.91%` of `2 GiB` cap)
+- **`rss_mib`:** `527.43 MiB`
+- **`memory.events`:** `oom=0`, `oom_kill=0`, `oom_group_kill=0`
+- **Native Substrate Inside WSL2:** `_amde_v7_native` (`native_rust = true`, `active_simd_isa = avx2+fma`, `gpu_feature_compiled = true`)
+- **Workload:** `UnifiedDiscoveryEngine` (`verified_pass=4/4`, `strategic=offline_heuristic`, `wal_jsonl_parity_verified=true`) + `DATA-002`/`AMF` (`passed=true`, `provenance_kind=FIXTURE_SIMULATED`, `rolled_back_to=micro-lm-lora-sft`, `ledger_valid=true`) in `22.061s` (`rc=0`).
+- **M6 Evaluator Verification:** `verified_by_m6_evaluator = true`, `status = PASS`.
 
-```json
-{
-  "cgroup_v2_available": false,
-  "is_linux": false,
-  "kernel": "11",
-  "platform": "Windows-11-10.0.26300-SP0",
-  "python": "3.12.10",
-  "status": "NOT_LINUX_HOST",
-  "target_memory_max_bytes": 2147483648,
-  "tools": {
-    "bwrap": null,
-    "cgcreate": null,
-    "docker": "C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.EXE",
-    "systemd-run": null,
-    "unshare": null
-  }
-}
-```
+## 2. Exact Reproducible Operator Command
 
-- **Honesty Rule:** Windows `SOFTWARE_SELF_CAP_ONLY` is **never** accepted as a substitute for Linux `cgroup v2` kernel hard-cap enforcement.
-
-## 2. Exact Operator Execution Command (Run Outside Sandbox in WSL2 / Native Linux)
-
-From a Linux shell (or WSL2 terminal on this workstation with systemd enabled) at the repository root:
+From a Linux / WSL2 shell with systemd user scope support:
 
 ```bash
 # 1. Verify cgroup v2 mount and probe
@@ -44,11 +32,11 @@ systemd-run --user --scope \
   -p MemorySwapMax=0 \
   env PYTHONPATH=src python3 scripts/aim_ultra/run_full_qualification.py \
     --track-b-worker \
-    --output docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json
+    --out docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json
 ```
 
-## 3. Acceptance Criteria for Closing `QUAL-002`
-1. `cgroup_source` reports Linux `cgroup v2` (not `NOT_LINUX`).
-2. `cgroup_max_bytes == 2147483648` (`2 GiB`) and `cgroup_swap_max_bytes == 0`.
-3. `cgroup_oom_kill_count == 0` during the bounded discovery + verification workload.
-4. `cgroup_peak_bytes < 2147483648` recorded in the output JSON with exit code `0`.
+## 3. Acceptance Criteria Status
+1. `cgroup_source == KERNEL_PROC_SELF_CGROUP` (`CGROUP_V2_ENFORCED`): **PASS**
+2. `memory.max == 2147483648` and `memory.swap.max == 0`: **PASS**
+3. `oom_count == 0`, `oom_kill_count == 0`, `oom_group_kill_count == 0`: **PASS**
+4. `memory.peak (1050370048) < 2147483648` and `workload_passed == true` (`rc=0`): **PASS**

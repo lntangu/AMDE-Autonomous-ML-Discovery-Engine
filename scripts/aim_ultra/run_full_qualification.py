@@ -1531,7 +1531,7 @@ def _r2_inventory_rows(report: Mapping[str, Any]) -> list[tuple[str, str, str, s
             "`UX-001`",
             "`src/amde/aim_ultra/cli.py`, `tests/aim_ultra/test_secs_wal_strategic_cli.py`",
             _ev_status(),
-            "Read-only control-plane CLI (`status`, `ledger`, `failures`, `amf`, `resources`, `kaggle`, `run-slice`) with strict JSON & path-safety guards.",
+            "Read-only control-plane CLI (`status`, `ledger`, `failures`, `amf`, `resources`, `kaggle`, `providers`, `run-slice`) with strict JSON & path-safety guards.",
         ),
         (
             "**4. Candidate Gen / Eval / Verification**",
@@ -1662,9 +1662,9 @@ def _r2_inventory_rows(report: Mapping[str, Any]) -> list[tuple[str, str, str, s
         (
             "**11. Data & Artifact Integrity**",
             "`DATA-001`, `EVD-001..002`, `CAS-001`, `FA-001`, `GOV-001`, `CORE-001`",
-            "`contracts.py`, `data.py`, `evidence.py`, `ledger_wal.py`, `cas_cache.py`, `failure_atlas.py`, `verify_research_manifest.py`",
+            "`contracts.py`, `artifacts.py`, `resource_v2.py`, `data.py`, `evidence.py`, `ledger_wal.py`, `cas_cache.py`, `failure_atlas.py`, `verify_research_manifest.py`",
             _ev_status(),
-            "Full M0–M6 integrity verified (`1,274/1,274` release SHA-256 preserved, dual-domain manifest passing).",
+            "Full M0–M6 integrity verified with C1–C4 canonical consolidations (`1,274/1,274` release SHA-256 preserved, dual-domain manifest passing).",
         ),
         (
             "Corpus Governance & Decontamination",
@@ -1690,9 +1690,9 @@ def _r2_inventory_rows(report: Mapping[str, Any]) -> list[tuple[str, str, str, s
         (
             "Extensible Connectors (HF/OpenML/GitHub/MCP)",
             "`EXT-001`",
-            "`src/amde/aim_ultra/providers/base.py`",
-            "INTERFACE_ONLY",
-            "`ExternalProviderAdapter` contract only; concrete HF/OpenML/GitHub adapters not required for M6.",
+            "`src/amde/aim_ultra/providers/{base,connectors}.py`, `src/amde/aim_ultra/cli.py`, `tests/aim_ultra/test_external_providers.py`",
+            _ev_status(partial_reason=True),
+            "Concrete stdlib-only HF/OpenML/GitHub/MCP adapters, `ExternalProviderRegistry`, and read-only `cli.py providers` offline-tested; live remote API verification pending.",
         ),
         (
             "**13. Scheduling**",
@@ -1718,7 +1718,7 @@ def _r2_inventory_rows(report: Mapping[str, Any]) -> list[tuple[str, str, str, s
         (
             "**16. Reproducibility**",
             "`QUAL-003`",
-            "`evidence.py:ReplayManifest`, `discovery_loop.py:verify_and_export()`, `verify_research_manifest.py`",
+            "`artifacts.py:ReplayManifest`, `discovery_loop.py:verify_and_export()`, `verify_research_manifest.py`",
             "BLOCKED_BY_ENVIRONMENT",
             "Local offline replay & dual-domain SHA-256 `IMPLEMENTED_AND_VERIFIED`; `Q-10` external independent replication pending external host/operator.",
         ),
@@ -1727,7 +1727,7 @@ def _r2_inventory_rows(report: Mapping[str, Any]) -> list[tuple[str, str, str, s
             "`QUAL-001`, `QUAL-002`",
             "`scripts/aim_ultra/run_full_qualification.py`, `docs/aim-ultra/QUALIFICATION_REPORT.md`",
             _ev_status(domain_ok=tb_ok, partial_reason=True),
-            f"Track B (`QUAL-002`) 2 GiB cgroup v2 {'PASS' if tb_ok else 'PENDING'}; Track A (`QUAL-001`) `2x T4 sm_75` + `REAL_OPEN_WEIGHT` remains `BLOCKED_BY_ENVIRONMENT`.",
+            f"Track B (`QUAL-002`) 2 GiB cgroup v2 {'PASS (peak ' + str(tb_peak) + ' MiB)' if tb_ok else 'PENDING'}; Track A (`QUAL-001`) `2x T4 sm_75` + `REAL_OPEN_WEIGHT` remains `BLOCKED_BY_ENVIRONMENT`.",
         ),
     ]
 
@@ -1954,7 +1954,7 @@ def render_qualification_markdown(report: Mapping[str, Any]) -> str:
             "",
             "## 6. Full 17-Domain R2 Subsystem Inventory (Authoritative M6 State)",
             "",
-            "Uses strictly the 9 required taxonomy values: `IMPLEMENTED_AND_VERIFIED`, `IMPLEMENTED_BUT_PARTIALLY_VERIFIED`, `PARTIALLY_IMPLEMENTED`, `PROTOTYPE`, `INTERFACE_ONLY`, `BLOCKED_BY_ENVIRONMENT`, `NOT_IMPLEMENTED`, `DEPRECATED`, `REQUIRES_INVESTIGATION`.",
+            "Uses strictly the 9 required taxonomy values: `IMPLEMENTED_AND_VERIFIED`, `IMPLEMENTED_BUT_PARTIALLY_VERIFIED`, `PARTIALLY_IMPLEMENTED`, `PROTOTYPE`, `INTERFACE_ONLY`, `BLOCKED_BY_ENVIRONMENT`, `NOT_IMPLEMENTED`, `DEPRECATED`, `REQUIRES_INVESTIGATION`, plus H1 fail-closed diagnostic overlays `IMPLEMENTED_BUT_UNVERIFIED` (regression suite omitted) and `FAILED_REGRESSION` (required regression suite failed).",
             "",
             "| Domain / Subsystem | Inventory ID(s) | Primary Source Files & Evidence | Status (Required Taxonomy) | Gap / Verification Evidence |",
             "|---|---|---|---|---|",

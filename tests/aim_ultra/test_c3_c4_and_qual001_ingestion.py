@@ -151,3 +151,17 @@ def test_qual001_l_local_host_qualification_runs_honestly(tmp_path: Path) -> Non
     assert report["local_system_integration"]["replay_outcome"] == "VERIFIED_MATCH"
     assert report["real_model_qualification"]["status"] == "AWAITING_USER_KAGGLE_MODEL_ARTIFACT"
     assert report["overall_qual001_l_status"] == "LOCAL_SYSTEM_QUALIFIED_AWAITING_REAL_MODEL_ARTIFACT"
+
+
+def test_qual003_replay_package_and_workflows_use_canonical_artifacts() -> None:
+    workflows_src = Path("src/amde/aim_ultra/workflows.py").read_text(encoding="utf-8")
+    assert "from amde.aim_ultra.artifacts import replay_and_verify_bundle" in workflows_src
+    assert "from amde.aim_ultra.evidence import replay_and_verify_bundle" not in workflows_src
+
+    pkg = json.loads(Path("docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json").read_text(encoding="utf-8"))
+    cmd = pkg["replay_manifest"]["reproduction_command"]
+    assert "amde.aim_ultra.artifacts" in cmd
+    assert "amde.aim_ultra.evidence" not in cmd
+    assert "AppData\\Local\\Temp" not in cmd
+    assert "AppData/Local/Temp" not in cmd
+    assert "aim_ultra_qual003_" not in cmd

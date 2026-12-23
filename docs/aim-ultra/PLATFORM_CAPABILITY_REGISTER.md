@@ -1,22 +1,22 @@
 # AMDE AIM ULTRA — Platform Capability Register
 
-**Status:** Reconciled Authoritative Census (M1–M6 + Consolidations C1–C4 + H1–H3 Hardening + QUAL-001-L Local System Check)  
-**Repository Baseline:** Branch `aim-ultra/gemini-m6-recovery` (`HEAD` `edcc83896cc93dcf67ee423bc4500cbbe020c9d0`)  
+**Status:** Reconciled Authoritative Census (M1–M6 + C1–C4 + H1–H3 + QUAL-001-L + Live WSL2 Track B `QUAL-002` PASS)  
+**Repository Baseline:** Branch `aim-ultra/m6-final-qualification` (branched from `aim-ultra/gemini-m6-recovery` @ `96e06c041804bfe784cae1a8d44bcdd23332e610`)  
 **Protected Release Baseline:** `SHA256SUMS.txt` (`AEDC09D15B3B90A8F16EF4BC43E396C3847F929AFA235C0566F67F8EE77BD986`, 1,274/1,274 V7.1.1 entries untouched)  
-**Verification Environment:** `.venv-aim-ultra` (Python `3.12.10`, CPU-first) + Linux POSIX symlink verification for `ArtifactStore`.
+**Verification Environments:** Windows system Python `3.14.7` (`_amde_v7_native` AVX2+FMA, `Quadro P2000 sm_61`, `catboost 1.2.10`), WSL2 Ubuntu Python `3.14.4` (`_amde_v7_native` AVX2+FMA, kernel `cgroup v2` `2 GiB`), `.venv-aim-ultra` Python `3.12.10` (CPU-only baseline).
 
 ## Reconciled Denominator & Status Summary (Zero Discrepancy)
 - **Total Unique AIM ULTRA Capability IDs:** `48`
 - **Deprecated Capabilities (Excluded from Active Denominator):** `4` (`RES-001`, `EVD-001`, `VCFE-001`, `VCFE-002`)
 - **Active AIM ULTRA Capability Denominator:** `44` (Total Active Weight = `114.5`)
-  - `VERIFIED`: `32`
+  - `VERIFIED`: `33`
   - `TESTED` (mocked or `FIXTURE_SIMULATED`): `6` (`STR-001`, `AMF-003`, `MM-001`, `MM-002`, `MM-003`, `EXT-001`)
-  - `INTEGRATED` (fallback active): `1` (`SUB-003`)
+  - `INTEGRATED` (fallback / partial platform wheel): `1` (`SUB-003`)
   - `EXPERIMENTAL`: `1` (`VCFE-003`)
-  - `BLOCKED` (external OS/HW/service/operator): `4` (`KAG-001`, `QUAL-001`, `QUAL-002`, `QUAL-003`)
+  - `BLOCKED` (external OS/HW/service/operator): `3` (`KAG-001`, `QUAL-001`, `QUAL-003`)
   - `NOT_IMPLEMENTED` (AIM ULTRA scope): `0`
   - `QUALIFIED` (full multi-environment release gate): `0`
-- **Arithmetic Check:** `32 + 6 + 1 + 1 + 4 + 0 = 44` active + `4` deprecated = `48` total unique IDs.
+- **Arithmetic Check:** `33 + 6 + 1 + 1 + 3 + 0 = 44` active + `4` deprecated = `48` total unique IDs.
 - **Separate Proposed V8-Only Capabilities (Excluded from AIM ULTRA Denominator):** `5` (`V8-MEM-SEMANTIC`, `V8-CHAL-REALWORLD`, `V8-AGENT-EXEC`, `V8-CPS-GENERAL`, `V8-OBS-WEB`).
 
 ## 1. Authoritative AIM ULTRA Capability Register (48 Unique IDs)
@@ -34,9 +34,9 @@
 | `ISO-001` | Security & Isolation | Least-privilege OS subprocess isolation (`shell=False`, scrubbed env, Win32 JobObject / POSIX rlimit, HMAC IPC) | `src/amde/aim_ultra/isolation.py`, `vcfe_v3/ipc_v4.py` | 3.5 | **VERIFIED** | Honest scope: `SEPARATE_OS_PROCESS` only (`syscall_isolation = NOT_AVAILABLE_SUBPROCESS_ONLY`). |
 | `SUB-001` | Discovery Substrate | Typed AlgIR v2 23-op AST, canonicalizer, static bounds, `CompiledNumpyAlgIR` | `src/amde/aim_ultra/ir.py` | 3.0 | **VERIFIED** | Fully operational CPU-first vectorized execution (`test_contracts_ir_data.py`). |
 | `SUB-002` | Discovery Substrate | E-Graph equality saturation (`egraph_canonicalize_program`) with equivalence & bounds checks | `src/amde/v6/egraph.py`, `aim_ultra/ir.py` | 2.0 | **VERIFIED** | Python reference e-graph verified (`test_native_egraph_bridge.py`); Rust `amde_egraph` bridge planned for C5. |
-| `SUB-003` | Discovery Substrate | Rust / PyO3 / Rayon & C99 Native Substrate Bridge (`amde_algir`, `amde_acr`, `amde_egraph`, `amde_py`) | `rust/crates/*`, `src/amde/v7/native.py`, `aim_ultra/ir.py` | 2.5 | **INTEGRATED** | `8,961` LOC Rust crates exist; `_amde_v7_native` wheel not installed in `.venv-aim-ultra` (falls back cleanly to `compiled_numpy`); C99 binary absent. |
+| `SUB-003` | Discovery Substrate | Rust / PyO3 / Rayon & C99 Native Substrate Bridge (`amde_algir`, `amde_acr`, `amde_egraph`, `amde_py`) | `rust/crates/*`, `src/amde/v7/native.py`, `aim_ultra/ir.py` | 2.5 | **INTEGRATED** | `_amde_v7_native` (`rust_native`, AVX2+FMA) verified live on Windows Py3.14.7 (`1.0394 ms` median, `8.70x` vs NumPy, `67.62x` vs scalar, `max_abs_err=8.88e-16`) & WSL2 Py3.14.4; `.venv-aim-ultra` Py3.12 wheel & optional C99 binary remain absent. |
 | `SUB-004` | Discovery Substrate | Compositional program synthesis & `TypedMotif` abstraction | `src/amde/aim_ultra/dse_engine.py`, `v7/compositional.py` | 2.5 | **VERIFIED** | Verified with old-space witness proofs (`test_discovery_completion.py`). |
-| `ALG-001` | AutoML Baseline | Protected V7.1.1 Tabular AutoML core (`AMDEClassifier`, `AMDERegressor`, `AMDE4Engine`, dynamic stacking) | `src/amde/{engine,wrapper}.py`, `strategy/`, `search/` | 2.5 | **VERIFIED** | `test_dynamic_stacking_ensemble` & `test_core_automl_is_honestly_l0_cpu_only` PASS in `.venv-aim-ultra`; `ArtifactStore` symlink security verified on Linux POSIX. |
+| `ALG-001` | AutoML Baseline | Protected V7.1.1 Tabular AutoML core (`AMDEClassifier`, `AMDERegressor`, `AMDE4Engine`, dynamic stacking) | `src/amde/{engine,wrapper}.py`, `strategy/`, `search/` | 2.5 | **VERIFIED** | Py3.12 CPU-only `.venv` passed (no `catboost`/CUDA); Py3.14.7 (`catboost 1.2.10` + `Quadro P2000`) hit protected V7.1.1 wall-clock budgets (`eval_3` catboost `20.95s` in `30s` stacking test; `0` candidates in `10s` hybrid test); `ArtifactStore` symlink test hits `WinError 1314` on non-elevated Windows (passes on Linux POSIX). |
 | `ALG-002` | Discovery Portfolio | 4-domain algorithm portfolio (`optimizer_ir`, `search_policy`, `numerical_solver`, `constraint_solver`) + ablation gates | `src/amde/aim_ultra/alg_portfolio.py` | 2.5 | **VERIFIED** | Holm-Bonferroni & bootstrap CI entry/removal gates verified (`test_alg_portfolio.py`). |
 | `PORT-001` | Discovery Portfolio | SG-NNE (Surrogate-Guided Native Neuro-Evolution) track | `src/amde/aim_ultra/portfolio_tracks.py` | 2.0 | **VERIFIED** | Verified behind `ResearchTrackContract` on synthetic OOD families (`test_discovery_completion.py`). |
 | `PORT-002` | Discovery Portfolio | CE-OCE (Co-Evolutionary Optimizer–Environment Co-Evolution) archive track | `src/amde/aim_ultra/portfolio_tracks.py` | 2.0 | **VERIFIED** | Verified behind `ResearchTrackContract` with anti-exploitation splits (`test_discovery_completion.py`). |
@@ -61,7 +61,7 @@
 | `MM-002` | Model Foundry (AMF) | LoRA SFT & multi-teacher distillation pipeline (`train_lora_sft`, atomic `safetensors` checkpoints) | `src/amde/aim_ultra/amf/training.py` | 3.5 | **TESTED** | Verified offline on `MicroCausalLM` (`FIXTURE_SIMULATED`); `peft`/`bitsandbytes` QLoRA on `2x T4` pending `QUAL-001`. |
 | `MM-003` | Model Foundry (AMF) | Weight pruning, quantization (`int8`/`fp16`/`int4`) & interaction-risk evaluation | `src/amde/aim_ultra/amf/{training,optimization}.py` | 2.5 | **TESTED** | Verified on `MicroCausalLM` (`FIXTURE_SIMULATED`); real LLM retention pending `QUAL-001`. |
 | `SCH-001` | Control & Scheduling | `UnifiedJobScheduler` (priority + dependency DAG, cycle rejection, `ResourceControllerV2` leases) | `src/amde/aim_ultra/scheduler.py` | 2.5 | **VERIFIED** | Verified locally (`test_secs_wal_strategic_cli.py`). |
-| `UX-001` | Platform Interface | Read-only control-plane CLI (`status`, `ledger`, `failures`, `amf`, `resources`, `kaggle`, `run-slice`) | `src/amde/aim_ultra/cli.py` | 2.0 | **VERIFIED** | Verified (`test_secs_wal_strategic_cli.py`, `test_architectural_consolidation.py`); `pyproject.toml` registration deferred to V7.5 (C6). |
+| `UX-001` | Platform Interface | Read-only control-plane CLI (`status`, `ledger`, `failures`, `amf`, `resources`, `kaggle`, `providers`, `run-slice`) | `src/amde/aim_ultra/cli.py` | 2.0 | **VERIFIED** | Verified (`test_secs_wal_strategic_cli.py`, `test_architectural_consolidation.py`, `test_external_providers.py`); `pyproject.toml` registration deferred to V7.5 (C6). |
 | `OPS-001` | Engineering Ops | Frozen M1 Quota Ops workflows (`scripts/quota_ops/`) | `scripts/quota_ops/`, `tests/unit/test_quota_ops.py` | 1.5 | **VERIFIED** | 31/31 tests PASS (including branch-portability fix at line 842); 0 post-M1 source diffs. |
 | `KAG-001` | External Providers | `KaggleProviderAdapter` & training bundle pipeline | `src/amde/aim_ultra/providers/kaggle.py`, `scripts/aim_ultra/kaggle_train_pipeline.py` | 2.5 | **BLOCKED** | Offline mocked suite 8/8 PASS; live Kaggle CLI/auth & `2x T4` unavailable on host. |
 | `EXT-001` | External Providers | Concrete HF / OpenML / GitHub / MCP provider connectors + `ExternalProviderRegistry` | `src/amde/aim_ultra/providers/{base,connectors}.py`, `cli.py` | 2.0 | **TESTED** | Concrete stdlib-only adapters + canonical registry + read-only `providers` CLI projection implemented and offline-tested (`test_external_providers.py`); live remote API verification pending. |
@@ -69,7 +69,7 @@
 | `VCFE-002` | Causal Fault Engine | Frozen G20–G25 causal evaluation (`448/448` valid, `4,480/4,480` replay) | `src/amde/aim_ultra/vcfe_v2/` | 0.0 | **DEPRECATED** | Frozen read-only provenance (`CONDITIONAL PASS`). Excluded from active denominator. |
 | `VCFE-001` | Causal Fault Engine | Archived VCFE v1 pilot (`G17 = FAIL`) | `src/amde/aim_ultra/vcfe/` | 0.0 | **DEPRECATED** | Immutable historical provenance. Excluded from active denominator. |
 | `QUAL-001` | Qualification | External `2x T4 sm_75` / `QUAL-001-L` local + `REAL_OPEN_WEIGHT` model qualification (Track A) | `scripts/aim_ultra/run_full_qualification.py`, `src/amde/aim_ultra/amf/ingestion.py` | 4.0 | **BLOCKED** | `QUAL-001-L` local system integration PASS (`QUAL001_LOCAL_HOST_EVIDENCE.json`, `torch 2.16.0+cpu`), 14-point ingestion ready (`QUAL-001-K`); real exported Kaggle model artifact pending. |
-| `QUAL-002` | Qualification | Linux `2 GiB cgroup v2` zero-swap hard-cap qualification (Track B) | `scripts/aim_ultra/probe_cgroup_v2.py`, `run_full_qualification.py --track-b-worker` | 3.5 | **BLOCKED** | Runner hardened (`H2`); WSL2 returns `Wsl/E_ACCESSDENIED` inside sandbox; operator package written (`QUAL002_TRACK_B_PACKAGE.md`). |
+| `QUAL-002` | Qualification | Linux `2 GiB cgroup v2` zero-swap hard-cap qualification (Track B) | `scripts/aim_ultra/probe_cgroup_v2.py`, `run_full_qualification.py --track-b-worker`, `docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json` | 3.5 | **VERIFIED** | Live WSL2 Ubuntu `2 GiB cgroup v2` PASS (`memory.max=2147483648`, `memory.swap.max=0`, `memory.peak=1050370048` [`1001.711 MiB`, `48.91%`], `oom_kill=0`, `native_rust=true`, `workload_passed=true`, SHA-256 `5d540238...`); verified by M6 evaluator. |
 | `QUAL-003` | Qualification | External independent host/operator replication (`Q-10`) | `src/amde/aim_ultra/artifacts.py:ReplayManifest` | 2.5 | **BLOCKED** | Author-host baseline `VERIFIED_MATCH`; self-contained package emitted (`QUAL003_REPLAY_PACKAGE.json`); independent operator/host run pending. |
 
 ## 2. Separate Proposed V8-Only Capabilities (Excluded from AIM ULTRA Denominator)

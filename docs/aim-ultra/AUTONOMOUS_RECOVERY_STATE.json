@@ -2,12 +2,12 @@
   "schema_version": "aim_ultra.autonomous_recovery_state.v1",
   "mission_id": "aim-ultra-autonomous-overnight-completion-20261222",
   "started_at_utc": "2026-12-22T08:30:00Z",
-  "last_successful_checkpoint_utc": "2026-12-22T16:22:00Z",
+  "last_successful_checkpoint_utc": "2026-12-23T08:11:00Z",
   "repository_root": "C:/Users/Admin/.gemini/tasks/user1/c_4559bcbdf7617b78/workspace/AIM_ULTRA_GEMINI_WORKSPACE",
   "starting_branch": "aim-ultra/gemini-m6-recovery",
   "starting_commit": "edcc83896cc93dcf67ee423bc4500cbbe020c9d0",
-  "current_branch": "aim-ultra/gemini-m6-recovery",
-  "current_commit": "edcc83896cc93dcf67ee423bc4500cbbe020c9d0",
+  "current_branch": "aim-ultra/m6-final-qualification",
+  "current_commit": "96e06c041804bfe784cae1a8d44bcdd23332e610",
   "protected_v711_manifest": {
     "path": "SHA256SUMS.txt",
     "git_blob_sha": "8b94931c673c9fa7d6f5563c616ce36d1934856a",
@@ -71,17 +71,17 @@
     {
       "gate": "QUAL-001",
       "classification": "EXTERNAL_ARTIFACT_REQUIRED",
-      "detail": "QUAL-001-L local system checks PASS (torch 2.16.0+cpu, cpu_only); real open-weight model artifact from user Kaggle training not yet exported locally."
-    },
-    {
-      "gate": "QUAL-002",
-      "classification": "EXTERNAL_OS_PRIVILEGE_BOUNDARY",
-      "detail": "Host is Windows 11 (NOT_LINUX_HOST) and WSL2 returns Wsl/E_ACCESSDENIED inside agent sandbox; requires out-of-sandbox Linux/WSL2 systemd-run execution."
+      "detail": "QUAL-001-L local system checks PASS; no kaggle CLI/credentials or exported REAL_OPEN_WEIGHT model artifact (2x T4 sm_75)."
     },
     {
       "gate": "QUAL-003",
       "classification": "EXTERNAL_INDEPENDENT_OPERATOR_REQUIRED",
-      "detail": "self_certification_forbidden=true; author-host replay is VERIFIED_MATCH, independent operator/host run pending."
+      "detail": "self_certification_forbidden=true; author-host replay via canonical amde.aim_ultra.artifacts is VERIFIED_MATCH; independent operator/host run pending."
+    },
+    {
+      "gate": "V711_UNIT_PY314",
+      "classification": "PROTECTED_BASELINE_WALL_CLOCK_AND_WIN_PRIVILEGE",
+      "detail": "run_unit_tests.py on Python 3.14.7: 703 tests, 1274/1274 release digests, 3 failures + 1 error (catboost 20.95s/30s stacking timeout, 0 hybrid candidates in 10s on Quadro P2000, WinError 1314 symlink privilege, dual-domain manifest contract conflict)."
     }
   ],
   "persistent_runner": {

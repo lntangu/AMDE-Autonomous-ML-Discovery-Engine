@@ -113,7 +113,7 @@
         "type": "vec"
       }
     },
-    "reproduction_command": "python -c \"from amde.aim_ultra.evidence import replay_and_verify_bundle; print(replay_and_verify_bundle(r'C:\\Users\\Admin\\AppData\\Local\\Temp\\aim_ultra_qual003_v4px9oab\\slice\\bundles\\discovery_slice_001').to_dict())\"",
+    "reproduction_command": "PYTHONPATH=src python -c \"import json, pathlib, tempfile; from amde.aim_ultra.artifacts import write_evidence_bundle, replay_and_verify_bundle; pkg = json.loads(pathlib.Path('docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json').read_text(encoding='utf-8')); rm = pkg['replay_manifest']; td = tempfile.TemporaryDirectory(); write_evidence_bundle(pathlib.Path(td.name) / rm['bundle_id'], bundle_id=rm['bundle_id'], manifest={'package': pkg['schema_version'], 'qualification_gate': pkg['qualification_gate']}, replay_manifest=rm); print(replay_and_verify_bundle(pathlib.Path(td.name) / rm['bundle_id']).to_dict()); td.cleanup()\"",
     "schema_version": "4.0.0",
     "seed": 42,
     "steps": 12,

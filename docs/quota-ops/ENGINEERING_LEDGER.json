@@ -100,6 +100,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "m6_final_qualification_py314",
+      "timestamp_utc": "2026-12-23T08:09:36Z",
+      "workload_id": "M6-final-qualification-py314-rust-native-and-wsl2-track-b",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + deterministic qualification runner",
+      "worker_count": 1,
+      "context_strategy": "Continue from verified recovery checkpoint 96e06c0; targeted reads + full qualification log offloaded to %TEMP% (log SHA-256 recorded)",
+      "status": "FAIL",
+      "verification_evidence": "run_full_qualification.py exited 1 (NO_GO): QUAL-002 Track B WSL2 2 GiB cgroup v2 PASS (memory.max=2147483648, swap=0, peak=1001.711 MiB, oom_kill=0, evidence sha256=5d5402387cfe39c398e69e63693b58e067af176db0b7a88821d1d28e43f3fd3d); SUB-003 rust_native AVX2+FMA verified on Py3.14.7 (1.0394 ms median, 8.70x vs NumPy, err=8.88e-16); security/license/secret/freeze audit PASS (141 files, 0 secrets); test_quota_ops 31/31 PASS; validate-ledger PASS; QUAL-003 canonical artifacts command VERIFIED_MATCH; pytest tests/aim_ultra 236 passed/1 failed (H1 string reverted post-run, targeted 42/42 PASS in 12.83s)/3 skipped; run_unit_tests.py 703 tests, 1274/1274 release digests, 3 fail + 1 err (2 protected V7.1.1 timing timeouts under catboost/Quadro P2000, WinError 1314, dual-domain manifest conflict); raw log sha256=68ac76acb2803a606fb674e183b2d0adda605eeea7bc89c120145175eda0240f; SHA256SUMS.txt byte-identical (aedc09d1...); external blockers QUAL-001/KAG-001/QUAL-003 remain.",
+      "defects_found": 3,
+      "rework_count": 1,
+      "elapsed_seconds": 1230.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []
