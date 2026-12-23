@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
+import secrets
+import subprocess
 import sys
 import tempfile
 import threading
@@ -144,11 +146,27 @@ def evaluate_snapshot_patch(
     *,
     timeout_s: float = 5.0,
 ) -> dict[str, Any]:
-    """Materialize snapshot + candidate edits (never overwriting verify script) and run verifier subprocess."""
+    """Materialize snapshot + candidate edits (never writing verify script to disk) and run verifier subprocess.
+
+    Anti-reward-hacking measure (PROTOTYPE): executes the verifier script from memory via `-c`
+    with a per-run CSPRNG nonce (`{nonce}:{expected_token}`) rather than writing `verify_task.py`
+    into candidate-readable `tmp_dir`. Honest scope note: same-process Python execution is NOT
+    a VM/container security boundary against deliberately hostile runtime introspection.
+    """
     snap_sha = task.snapshot_sha256()
+    nonce = secrets.token_hex(16)
+    verify_src = task.initial_files[task.verify_script_rel]
+    harness_src = (
+        verify_src
+        + f"\nprint({f'{nonce}:' + task.expected_token!r})\n"
+    )
+    expected_final_line = f"{nonce}:{task.expected_token}"
+    proc_err: str | None = None
     with tempfile.TemporaryDirectory(prefix="amde_rw_chal_") as tmp_dir:
         root = Path(tmp_dir)
         for rel, content in task.initial_files.items():
+            if rel == task.verify_script_rel:
+                continue  # Never expose verifier source on candidate disk.
             dest = root / Path(*rel.split("/"))
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(content, encoding="utf-8", newline="\n")
@@ -177,7 +195,7 @@ def evaluate_snapshot_patch(
         stdout_buf = bytearray()
         stderr_buf = bytearray()
         with ContainedSubprocess(
-            [sys.executable, "-P", str(root / Path(*task.verify_script_rel.split("/")))],
+            [sys.executable, "-P", "-c", harness_src],
             cwd=tmp_dir,
             env=env,
             commit_limit_bytes=512 * 1024 * 1024,
@@ -198,8 +216,12 @@ def evaluate_snapshot_patch(
             timer.start()
             try:
                 rc = guard.proc.wait(timeout=timeout_s)
-            except Exception:
+            except subprocess.TimeoutExpired:
                 timed_out_evt.set()
+                guard.terminate()
+                rc = guard.proc.returncode
+            except OSError as exc:
+                proc_err = f"wait_error:{type(exc).__name__}"
                 guard.terminate()
                 rc = guard.proc.returncode
             finally:
@@ -207,15 +229,29 @@ def evaluate_snapshot_patch(
                 guard.close()
                 t_out.join(timeout=1.5)
                 t_err.join(timeout=1.5)
+                for pipe, alive in ((guard.proc.stdout, t_out.is_alive()), (guard.proc.stderr, t_err.is_alive())):
+                    if not alive:
+                        try:
+                            if pipe and not pipe.closed:
+                                pipe.close()
+                        except Exception:
+                            pass
 
-    out_txt = bytes(stdout_buf).decode("utf-8", errors="replace")
-    passed = (not timed_out_evt.is_set()) and (rc == 0) and (task.expected_token in out_txt.splitlines())
+    lines = [ln.strip() for ln in bytes(stdout_buf).decode("utf-8", errors="replace").splitlines() if ln.strip()]
+    passed = (
+        (not timed_out_evt.is_set())
+        and (proc_err is None)
+        and (rc == 0)
+        and bool(lines)
+        and (lines[-1] == expected_final_line)
+    )
     return {
         "task_id": task.task_id,
         "snapshot_sha256": snap_sha,
         "split_role": task.split_role.value,
         "isolation_mode": ISOLATION_MODE_REALWORLD,
         "timed_out": timed_out_evt.is_set(),
+        "process_error": proc_err,
         "exit_code": rc,
         "passed": passed,
         "stderr_excerpt": bytes(stderr_buf).decode("utf-8", errors="replace")[:300],

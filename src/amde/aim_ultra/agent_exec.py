@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 import threading
+import uuid
 from typing import Any, Callable, Mapping, Sequence
 
 from .artifacts import ArtifactStore
@@ -102,9 +103,16 @@ class VerifierAttestation(CanonicalRecord):
             raise ValueError(f"Unsupported verdict: {self.verdict!r}")
 
 
+def _paths_conflict(path_a: str, path_b: str) -> bool:
+    """Detect exact, Windows case-insensitive, and parent/child directory prefix collisions."""
+    a = path_a.lower().rstrip("/")
+    b = path_b.lower().rstrip("/")
+    return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+
+
 def plan_disjoint_proposals(proposals: Sequence[ResearchProposal]) -> dict[str, Any]:
     """Partition parallel read-only proposals into conflict-free disjoint owners vs conflicts."""
-    claimed: dict[str, str] = {}
+    claimed: list[tuple[str, str]] = []  # (path, proposal_id)
     accepted: list[str] = []
     conflicts: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
@@ -113,19 +121,25 @@ def plan_disjoint_proposals(proposals: Sequence[ResearchProposal]) -> dict[str, 
             conflicts.append({"proposal_id": prop.proposal_id, "reason": "duplicate_proposal_id", "paths": list(prop.owned_paths)})
             continue
         seen_ids.add(prop.proposal_id)
-        overlap = sorted(p for p in prop.owned_paths if p in claimed)
-        if overlap:
+        overlap_paths: set[str] = set()
+        conflict_owners: set[str] = set()
+        for p in prop.owned_paths:
+            for cp, owner in claimed:
+                if _paths_conflict(p, cp):
+                    overlap_paths.add(p)
+                    conflict_owners.add(owner)
+        if overlap_paths:
             conflicts.append(
                 {
                     "proposal_id": prop.proposal_id,
                     "reason": "overlapping_owned_paths",
-                    "paths": overlap,
-                    "conflicts_with": sorted({claimed[p] for p in overlap}),
+                    "paths": sorted(overlap_paths),
+                    "conflicts_with": sorted(conflict_owners),
                 }
             )
             continue
         for p in prop.owned_paths:
-            claimed[p] = prop.proposal_id
+            claimed.append((p, prop.proposal_id))
         accepted.append(prop.proposal_id)
     return {
         "accepted_ids": accepted,
@@ -183,6 +197,12 @@ class SingleWriterExecutionGate:
             payload.get("sha256"),
         }:
             raise TamperDetectedError("Attestation artifact_sha256 is not bound to verified ledger event")
+        # M1: Bind the verified ledger event directly to THIS proposal_id and proposal_sha256 (anti-replay).
+        if payload.get("proposal_id") != proposal.proposal_id or payload.get("proposal_sha256") != expected_sha:
+            raise TamperDetectedError(
+                f"Attestation ledger event seq={ptr.ledger_seq} is not bound to proposal "
+                f"{proposal.proposal_id!r} ({expected_sha})"
+            )
 
     def execute_verified_proposal(
         self,
@@ -195,10 +215,16 @@ class SingleWriterExecutionGate:
         p_sha = proposal.proposal_sha256()
 
         with self._lock:
-            busy = sorted(p for p in proposal.owned_paths if p in self._in_flight_paths)
+            busy = sorted(
+                p for p in proposal.owned_paths if any(_paths_conflict(p, active) for active in self._in_flight_paths)
+            )
             if busy:
                 raise ContractValidationError(f"Owned paths currently locked by active writer: {busy}")
             self._in_flight_paths.update(proposal.owned_paths)
+
+        attempt_id = uuid.uuid4().hex[:16]
+        pending_eid = f"agent_exec_pending:{sha256_canonical({'pid': proposal.proposal_id, 'psha': p_sha, 'attempt': attempt_id})[:32]}"
+        committed_eid = f"agent_exec_committed:{sha256_canonical({'pid': proposal.proposal_id, 'psha': p_sha, 'attempt': attempt_id})[:32]}"
 
         try:
             # Pre-mutation WAL intent commit BEFORE executing apply_fn.
@@ -208,11 +234,12 @@ class SingleWriterExecutionGate:
                     "gate_id": self.gate_id,
                     "proposal_id": proposal.proposal_id,
                     "proposal_sha256": p_sha,
+                    "attempt_id": attempt_id,
                     "owned_paths": list(proposal.owned_paths),
                     "verifier_seq": attestation.evidence_pointer.ledger_seq,
                 },
                 actor_role=AuthorityRole.PROMOTION_GATE,
-                event_id=f"agent_exec_pending:{proposal.proposal_id}:{p_sha[:16]}",
+                event_id=pending_eid,
             )
             try:
                 result = apply_fn(proposal)
@@ -225,19 +252,23 @@ class SingleWriterExecutionGate:
                         rollback_ok = True
                     except Exception as rb_exc:
                         rollback_err = type(rb_exc).__name__
-                self.ledger.append(
-                    "AGENT_EXEC_ROLLED_BACK",
-                    {
-                        "gate_id": self.gate_id,
-                        "proposal_id": proposal.proposal_id,
-                        "proposal_sha256": p_sha,
-                        "pending_seq": pending_ev["seq"],
-                        "rollback_executed": rollback_ok,
-                        "rollback_error": rollback_err,
-                        "error_type": type(exc).__name__,
-                    },
-                    actor_role=AuthorityRole.PROMOTION_GATE,
-                )
+                try:
+                    self.ledger.append(
+                        "AGENT_EXEC_ROLLED_BACK",
+                        {
+                            "gate_id": self.gate_id,
+                            "proposal_id": proposal.proposal_id,
+                            "proposal_sha256": p_sha,
+                            "attempt_id": attempt_id,
+                            "pending_seq": pending_ev["seq"],
+                            "rollback_executed": rollback_ok,
+                            "rollback_error": rollback_err,
+                            "error_type": type(exc).__name__,
+                        },
+                        actor_role=AuthorityRole.PROMOTION_GATE,
+                    )
+                except Exception as wal_exc:
+                    exc.add_note(f"Failed to append AGENT_EXEC_ROLLED_BACK to WAL: {type(wal_exc).__name__}: {wal_exc}")
                 raise
             committed_ev = self.ledger.append(
                 "AGENT_EXEC_COMMITTED",
@@ -245,11 +276,12 @@ class SingleWriterExecutionGate:
                     "gate_id": self.gate_id,
                     "proposal_id": proposal.proposal_id,
                     "proposal_sha256": p_sha,
+                    "attempt_id": attempt_id,
                     "pending_seq": pending_ev["seq"],
                     "owned_paths": list(proposal.owned_paths),
                 },
                 actor_role=AuthorityRole.PROMOTION_GATE,
-                event_id=f"agent_exec_committed:{proposal.proposal_id}:{p_sha[:16]}",
+                event_id=committed_eid,
             )
             return {
                 "status": "COMMITTED",

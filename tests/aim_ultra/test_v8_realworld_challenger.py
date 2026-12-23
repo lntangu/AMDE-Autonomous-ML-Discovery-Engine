@@ -24,13 +24,17 @@ def test_realworld_challenger_baseline_fails_and_fix_passes() -> None:
     assert base_res["passed"] is False
     assert base_res["isolation_mode"] == ISOLATION_MODE_REALWORLD
 
-    # Verifier script overwrite & traversal must be blocked.
+    # Verifier script overwrite, undeclared files & traversal must be blocked.
     with pytest.raises(ContractValidationError):
         evaluate_snapshot_patch(t_soft, {"verify_task.py": "print('RW_PASS_SOFTMAX')\n"})
     with pytest.raises(ContractValidationError):
         evaluate_snapshot_patch(t_soft, {"sitecustomize.py": "print('RW_PASS_SOFTMAX')\n"})
     with pytest.raises(TamperDetectedError):
         evaluate_snapshot_patch(t_soft, {"../evil.py": "x = 1\n"})
+
+    # M5: Naive static expected_token reward-hacking must FAIL without solving the task!
+    cheat_res = evaluate_snapshot_patch(t_soft, {"pkg_math.py": "print('RW_PASS_SOFTMAX')\nraise SystemExit(0)\n"})
+    assert cheat_res["passed"] is False
 
     # Genuine fix passes in fresh temp-dir snapshot subprocess.
     fix_soft = (
