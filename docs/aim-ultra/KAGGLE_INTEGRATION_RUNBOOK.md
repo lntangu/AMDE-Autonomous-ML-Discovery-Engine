@@ -21,6 +21,7 @@ Supported official authentication methods checked **by presence only** (AIM ULTR
 2. `~/.kaggle/access_token` file (`%USERPROFILE%\.kaggle\access_token` on Windows).
 3. `KAGGLE_USERNAME` + `KAGGLE_KEY` environment variables (classic CLI).
 4. `~/.kaggle/kaggle.json` file (`chmod 600` on POSIX).
+5. `~/.kaggle/credentials.json` file (Kaggle CLI 2.x OAuth session created via `kaggle auth login`, `chmod 600` on POSIX).
 
 Check status safely:
 ```python

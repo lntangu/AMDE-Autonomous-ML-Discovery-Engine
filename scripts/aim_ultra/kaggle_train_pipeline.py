@@ -95,9 +95,9 @@ def preflight_kaggle_environment(
     remediation_steps: list[str] = []
 
     if not auth.configured:
-        missing_items.append("KAGGLE_API_TOKEN or ~/.kaggle/kaggle.json (or ~/.kaggle/access_token)")
+        missing_items.append("KAGGLE_API_TOKEN or ~/.kaggle/credentials.json (or ~/.kaggle/kaggle.json / ~/.kaggle/access_token)")
         remediation_steps.append(
-            "Configure Kaggle credentials via `KAGGLE_API_TOKEN` env var or `~/.kaggle/kaggle.json` (never commit secrets)."
+            "Configure Kaggle credentials via `kaggle auth login` (~/.kaggle/credentials.json), `KAGGLE_API_TOKEN` env var, or `~/.kaggle/kaggle.json` (never commit secrets)."
         )
     if not auth.cli_available:
         missing_items.append("kaggle CLI (`pip install kaggle`)")
@@ -471,6 +471,7 @@ def build_kaggle_training_bundle(
     kernel_id: str,
     title: str = "AMDE AIM ULTRA Training",
     dataset_sources: Sequence[str] = (),
+    model_sources: Sequence[str] = (),
     base_model_id: str = "Qwen/Qwen2.5-Coder-0.5B-Instruct",
     corpus_manifest_sha256: str | None = None,
     corpus_files_sha256: Mapping[str, str] | None = None,
@@ -506,6 +507,7 @@ def build_kaggle_training_bundle(
             kernel_type="script",
             language="python",
             dataset_sources=dataset_sources,
+            model_sources=model_sources,
             is_private=True,
             enable_gpu=True,
             enable_internet=False,
@@ -885,6 +887,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_bld.add_argument("--base-model-id", default="Qwen/Qwen2.5-Coder-0.5B-Instruct")
     p_bld.add_argument("--corpus-manifest", default="")
     p_bld.add_argument("--dataset-source", action="append", default=[])
+    p_bld.add_argument("--model-source", action="append", default=[])
     p_bld.add_argument("--seed", type=int, default=42)
     p_bld.add_argument("--max-steps", type=int, default=20)
     p_bld.add_argument("--json", action="store_true")
@@ -933,6 +936,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 kernel_id=args.kernel_id,
                 title=args.title,
                 dataset_sources=args.dataset_source,
+                model_sources=args.model_source,
                 base_model_id=args.base_model_id,
                 corpus_manifest_sha256=corpus_sha,
                 corpus_files_sha256=corpus_files_sha,

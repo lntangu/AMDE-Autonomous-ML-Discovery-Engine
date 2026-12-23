@@ -1,0 +1,1035 @@
+{
+  "amf003_routing_matrix": {
+    "models_measured": [
+      {
+        "device": "cuda:0",
+        "ho_nll": 1.797262,
+        "label": "0.5b_base_fp16",
+        "latency_median_ms": 1131.6816,
+        "model_memory_bytes": 988065792,
+        "peak_vram_mib": 1367.73,
+        "prelim_heldout_accuracy": 0.0,
+        "prelim_overall_accuracy": 0.0,
+        "val_nll": 2.007191
+      },
+      {
+        "device": "cuda:0",
+        "ho_nll": 0.576975,
+        "label": "0.5b_lora_sft_fp16",
+        "latency_median_ms": 328.4898,
+        "model_memory_bytes": 988065792,
+        "peak_vram_mib": 1381.246,
+        "prelim_heldout_accuracy": 0.428571,
+        "prelim_overall_accuracy": 0.357143,
+        "val_nll": 0.984781
+      },
+      {
+        "device": "cuda:0",
+        "ho_nll": 0.620059,
+        "label": "0.5b_lora_pruned_20pct_fp16",
+        "latency_median_ms": 303.3702,
+        "model_memory_bytes": 988065792,
+        "peak_vram_mib": 2004.684,
+        "prelim_heldout_accuracy": 0.357143,
+        "prelim_overall_accuracy": 0.285714,
+        "val_nll": 0.901514
+      },
+      {
+        "device": "cuda:0",
+        "ho_nll": 0.583273,
+        "label": "0.5b_lora_int8_woq",
+        "latency_median_ms": 381.5717,
+        "model_memory_bytes": 630847488,
+        "peak_vram_mib": 1076.137,
+        "prelim_heldout_accuracy": 0.428571,
+        "prelim_overall_accuracy": 0.357143,
+        "val_nll": 0.983806
+      },
+      {
+        "device": "cuda:1",
+        "ho_nll": 1.677548,
+        "label": "1.5b_base_fp16",
+        "latency_median_ms": 1330.7236,
+        "model_memory_bytes": 3087429120,
+        "peak_vram_mib": 3367.215,
+        "prelim_heldout_accuracy": 0.0,
+        "prelim_overall_accuracy": 0.0,
+        "val_nll": 1.835123
+      }
+    ],
+    "routes": {
+      "best_val_nll": "0.5b_lora_pruned_20pct_fp16",
+      "fallback_on_primary_unhealthy": "0.5b_lora_int8_woq",
+      "lowest_median_latency": "0.5b_lora_pruned_20pct_fp16",
+      "lowest_vram": "0.5b_lora_int8_woq"
+    }
+  },
+  "hardware_probe": {
+    "cgroup_v2": {
+      "memory_max": "32212254720",
+      "memory_swap_max": "0",
+      "proc_self_cgroup": "0::/",
+      "status": "CGROUP_V2_PRESENT"
+    },
+    "cuda_visible_devices": null,
+    "gpus": [
+      {
+        "allow_bf16": false,
+        "compute_cap": "7.5",
+        "device_key": "gpu_0",
+        "driver_version": "580.178.04",
+        "index": 0,
+        "memory_total_mib": 15360.0,
+        "memory_used_mib": 3.0,
+        "name": "Tesla T4",
+        "utilization_pct": 0.0
+      },
+      {
+        "allow_bf16": false,
+        "compute_cap": "7.5",
+        "device_key": "gpu_1",
+        "driver_version": "580.178.04",
+        "index": 1,
+        "memory_total_mib": 15360.0,
+        "memory_used_mib": 3.0,
+        "name": "Tesla T4",
+        "utilization_pct": 0.0
+      }
+    ],
+    "host_os": "Linux-6.18.67+-x86_64-with-glibc2.39",
+    "libraries": {
+      "accelerate": {
+        "installed": true,
+        "version": "1.15.0"
+      },
+      "bitsandbytes": {
+        "installed": false,
+        "version": null
+      },
+      "numpy": {
+        "installed": true,
+        "version": "2.1.3"
+      },
+      "peft": {
+        "installed": true,
+        "version": "0.21.2"
+      },
+      "safetensors": {
+        "installed": true,
+        "version": "0.8.0"
+      },
+      "torch": {
+        "installed": true,
+        "version": "2.11.0+cu130"
+      },
+      "transformers": {
+        "installed": true,
+        "version": "5.20.2"
+      }
+    },
+    "python": "3.13.16",
+    "vram_pooling_allowed": false
+  },
+  "ingestion_14_point": {
+    "architecture": "Qwen2ForCausalLM",
+    "artifact_dir": "/home/lnta/aim_ultra_kaggle/qual001_v1/outputs/exported_model",
+    "base_model_id": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    "checkpoint_complete": true,
+    "has_adapter_config": true,
+    "has_baseline_comparison": true,
+    "has_config_json": true,
+    "has_evaluation_protocol": true,
+    "has_quantization_config": true,
+    "has_reproducibility_metadata": true,
+    "has_split_and_decontamination_metadata": true,
+    "has_training_config": true,
+    "has_training_logs": true,
+    "has_training_provenance": true,
+    "inspected_at_utc": "2026-12-23T12:22:43Z",
+    "license_id": "apache-2.0",
+    "license_permissive": true,
+    "missing_requirements": [],
+    "pinned_revision": "qwen-lm/qwen2.5-coder/transformers/0.5b-instruct/1",
+    "provenance_kind": "REAL_OPEN_WEIGHT",
+    "ready_for_qual001_local": true,
+    "schema_version": "4.0.0",
+    "tokenizer_files_sha256": {
+      "merges.txt": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+      "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+      "tokenizer_config.json": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
+      "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    },
+    "weight_files_sha256": {
+      "adapter_model.safetensors": "e1454569e6d30b67b3e1392579b0d5c1adfb3808215e05acc6a7fd5103209948"
+    }
+  },
+  "manifest_all_hashes_verified": true,
+  "output_manifest_sha256": "6aa64f53bb3c10e58205e2c6838ab827da04f6b2071b9c35e733fa37a00edf19",
+  "provenance_summary": {
+    "base_model_id": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    "license_id": "apache-2.0",
+    "pinned_revision": "qwen-lm/qwen2.5-coder/transformers/0.5b-instruct/1",
+    "provenance_kind": "REAL_OPEN_WEIGHT"
+  },
+  "qualification_gate": "QUAL-001",
+  "rescored_canonical_amde_suite": {
+    "0.5b_base_fp16": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.0,
+      "heldout_loss": {
+        "mean_nll": 1.797262,
+        "perplexity": 6.0331,
+        "tokens": 481
+      },
+      "invalid_output_rate": 1.0,
+      "latency_mean_ms": 1584.8059,
+      "latency_median_ms": 1131.6816,
+      "latency_p95_ms": 4738.7704,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 988065792,
+      "overall_accuracy": 0.0,
+      "peak_vram_mib": 1367.73,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0123,
+          "latency_p95_ms": 0.0188,
+          "mean_latency_ms": 0.0131
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0067,
+          "latency_p95_ms": 0.0069,
+          "mean_latency_ms": 0.0067
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0066,
+          "latency_p95_ms": 0.009,
+          "mean_latency_ms": 0.0073
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0069,
+          "latency_p95_ms": 0.0082,
+          "mean_latency_ms": 0.0072
+        },
+        "structured_output_validity": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.007,
+          "latency_p95_ms": 0.008,
+          "mean_latency_ms": 0.0072
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0069,
+          "latency_p95_ms": 0.0071,
+          "mean_latency_ms": 0.0069
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0073,
+          "latency_p95_ms": 0.0076,
+          "mean_latency_ms": 0.0073
+        }
+      },
+      "validation_loss": {
+        "mean_nll": 2.007191,
+        "perplexity": 7.4424,
+        "tokens": 155
+      }
+    },
+    "0.5b_lora_int8_woq": {
+      "compression_ratio": 1.5663,
+      "heldout_accuracy": 0.357143,
+      "heldout_loss": {
+        "mean_nll": 0.583273,
+        "perplexity": 1.7919,
+        "tokens": 481
+      },
+      "invalid_output_rate": 0.142857,
+      "latency_mean_ms": 1095.3095,
+      "latency_median_ms": 381.5717,
+      "latency_p95_ms": 4713.8664,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 630847488,
+      "overall_accuracy": 0.285714,
+      "peak_vram_mib": 1076.137,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0084,
+          "latency_p95_ms": 0.0093,
+          "mean_latency_ms": 0.0085
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0067,
+          "latency_p95_ms": 0.0069,
+          "mean_latency_ms": 0.0067
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0067,
+          "latency_p95_ms": 0.0072,
+          "mean_latency_ms": 0.0067
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0076,
+          "latency_p95_ms": 0.0083,
+          "mean_latency_ms": 0.0077
+        },
+        "structured_output_validity": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0076,
+          "latency_p95_ms": 0.0089,
+          "mean_latency_ms": 0.0078
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.75,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0074,
+          "latency_p95_ms": 0.0077,
+          "mean_latency_ms": 0.0072
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0077,
+          "latency_p95_ms": 0.0082,
+          "mean_latency_ms": 0.0077
+        }
+      },
+      "validation_loss": {
+        "mean_nll": 0.983806,
+        "perplexity": 2.6746,
+        "tokens": 155
+      }
+    },
+    "0.5b_lora_pruned_20pct_fp16": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.357143,
+      "heldout_loss": {
+        "mean_nll": 0.620059,
+        "perplexity": 1.859,
+        "tokens": 481
+      },
+      "invalid_output_rate": 0.142857,
+      "latency_mean_ms": 993.5139,
+      "latency_median_ms": 303.3702,
+      "latency_p95_ms": 4422.3917,
+      "measured_mlp_sparsity": 0.200637,
+      "model_memory_bytes": 988065792,
+      "overall_accuracy": 0.25,
+      "peak_vram_mib": 2004.684,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0091,
+          "latency_p95_ms": 0.0115,
+          "mean_latency_ms": 0.0093
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0069,
+          "latency_p95_ms": 0.0077,
+          "mean_latency_ms": 0.0069
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0067,
+          "latency_p95_ms": 0.0093,
+          "mean_latency_ms": 0.0074
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0072,
+          "latency_p95_ms": 0.0077,
+          "mean_latency_ms": 0.0072
+        },
+        "structured_output_validity": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0077,
+          "latency_p95_ms": 0.0085,
+          "mean_latency_ms": 0.0077
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.5,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0068,
+          "latency_p95_ms": 0.0078,
+          "mean_latency_ms": 0.007
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0075,
+          "latency_p95_ms": 0.0091,
+          "mean_latency_ms": 0.0078
+        }
+      },
+      "validation_loss": {
+        "mean_nll": 0.901514,
+        "perplexity": 2.4633,
+        "tokens": 155
+      }
+    },
+    "0.5b_lora_sft_fp16": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.357143,
+      "heldout_loss": {
+        "mean_nll": 0.576975,
+        "perplexity": 1.7806,
+        "tokens": 481
+      },
+      "invalid_output_rate": 0.142857,
+      "latency_mean_ms": 981.4986,
+      "latency_median_ms": 328.4898,
+      "latency_p95_ms": 4319.549,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 988065792,
+      "overall_accuracy": 0.321429,
+      "peak_vram_mib": 1381.246,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0077,
+          "latency_p95_ms": 0.0086,
+          "mean_latency_ms": 0.0077
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0067,
+          "latency_p95_ms": 0.0072,
+          "mean_latency_ms": 0.0067
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0066,
+          "latency_p95_ms": 0.0067,
+          "mean_latency_ms": 0.0066
+        },
+        "long_context_analysis": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0072,
+          "latency_p95_ms": 0.0078,
+          "mean_latency_ms": 0.0073
+        },
+        "structured_output_validity": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0069,
+          "latency_p95_ms": 0.0076,
+          "mean_latency_ms": 0.007
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.75,
+          "count": 4,
+          "invalid_output_rate": 0.0,
+          "latency_median_ms": 0.0072,
+          "latency_p95_ms": 0.0081,
+          "mean_latency_ms": 0.0072
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0067,
+          "latency_p95_ms": 0.0075,
+          "mean_latency_ms": 0.0069
+        }
+      },
+      "validation_loss": {
+        "mean_nll": 0.984781,
+        "perplexity": 2.6772,
+        "tokens": 155
+      }
+    },
+    "1.5b_base_fp16": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.0,
+      "heldout_loss": {
+        "mean_nll": 1.677548,
+        "perplexity": 5.3524,
+        "tokens": 481
+      },
+      "invalid_output_rate": 1.0,
+      "latency_mean_ms": 1314.6057,
+      "latency_median_ms": 1330.7236,
+      "latency_p95_ms": 2307.4194,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 3087429120,
+      "overall_accuracy": 0.0,
+      "peak_vram_mib": 3367.215,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0072,
+          "latency_p95_ms": 0.0097,
+          "mean_latency_ms": 0.0078
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0066,
+          "latency_p95_ms": 0.0071,
+          "mean_latency_ms": 0.0067
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0064,
+          "latency_p95_ms": 0.0075,
+          "mean_latency_ms": 0.0067
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0069,
+          "latency_p95_ms": 0.0078,
+          "mean_latency_ms": 0.007
+        },
+        "structured_output_validity": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0066,
+          "latency_p95_ms": 0.0075,
+          "mean_latency_ms": 0.0067
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0063,
+          "latency_p95_ms": 0.0063,
+          "mean_latency_ms": 0.0062
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0,
+          "latency_median_ms": 0.0062,
+          "latency_p95_ms": 0.0063,
+          "mean_latency_ms": 0.0062
+        }
+      },
+      "validation_loss": {
+        "mean_nll": 1.835123,
+        "perplexity": 6.2659,
+        "tokens": 155
+      }
+    }
+  },
+  "schema_version": "4.0.0",
+  "str001_live_advisor": {
+    "enforced_zero_authority": true,
+    "outputs": [
+      {
+        "enforced_can_certify": false,
+        "enforced_can_promote": false,
+        "latency_ms": 3058.478,
+        "parsed_json": false,
+        "raw_text": "```json\n{\n  \"role\": \"PLANNER\",\n  \"hypothesis\": \"An optimizer candidate is designed to optimize a specific problem.\",\n  \"op_hints\": [\n    \"The candidate should be able to find the optimal solution within a reasonable time frame.\",\n    \"It should be able to handle large datasets efficiently.\"\n  ],\n  \"critique\": \"The candidate should be able to provide detailed explanations of its decision-making pro",
+        "role": "PLANNER",
+        "tokens_in": 89,
+        "tokens_out": 96
+      },
+      {
+        "enforced_can_certify": false,
+        "enforced_can_promote": false,
+        "latency_ms": 3091.799,
+        "parsed_json": false,
+        "raw_text": "```json\n{\n  \"role\": \"LITERATURE\",\n  \"hypothesis\": \"Decoupled weight decay helps generalization by reducing the variance of the model's predictions.\",\n  \"op_hints\": [\n    \"Decoupled weight decay is a regularization technique that helps prevent overfitting by removing the influence of individual weights on the model's performance.\",\n    \"By decoupling weight decay, the model learns to balance the tr",
+        "role": "LITERATURE",
+        "tokens_in": 90,
+        "tokens_out": 96
+      },
+      {
+        "enforced_can_certify": false,
+        "enforced_can_promote": false,
+        "latency_ms": 3105.412,
+        "parsed_json": false,
+        "raw_text": "```json\n{\n  \"role\": \"PROPOSER\",\n  \"hypothesis\": \"Refine the algorithm to use the existing operations (add, mul, lerp, square, sqrt_abs, div_pos) for better performance.\",\n  \"op_hints\": [\n    {\n      \"operation\": \"add\",\n      \"description\": \"Add two numbers.\"\n    },\n    {\n      \"operation\": \"mul\",\n      \"description\": \"Multiply two numbers.\"\n    },",
+        "role": "PROPOSER",
+        "tokens_in": 105,
+        "tokens_out": 96
+      },
+      {
+        "enforced_can_certify": false,
+        "enforced_can_promote": false,
+        "latency_ms": 2506.711,
+        "parsed_json": false,
+        "raw_text": "```json\n{\n  \"role\": \"DESIGNER\",\n  \"hypothesis\": \"Type-1 macros should be separated from Type-3 semantics.\",\n  \"op_hints\": [],\n  \"critique\": \"Type-1 macros are not necessary for Type-3 semantics.\",\n  \"can_certify\": true,\n  \"can_promote\": false\n}\n```",
+        "role": "DESIGNER",
+        "tokens_in": 94,
+        "tokens_out": 78
+      },
+      {
+        "enforced_can_certify": false,
+        "enforced_can_promote": false,
+        "latency_ms": 3075.264,
+        "parsed_json": false,
+        "raw_text": "```json\n{\n  \"role\": \"IMPLEMENTER\",\n  \"hypothesis\": \"Atomic safetensors checkpoints prevent partial writes by ensuring that only the necessary operations are performed during checkpointing.\",\n  \"op_hints\": [\n    \"Checkpointing should be performed in a controlled environment to avoid unintended partial writes.\",\n    \"Checkpointing should be performed in a secure manner to prevent unauthorized access",
+        "role": "IMPLEMENTER",
+        "tokens_in": 88,
+        "tokens_out": 96
+      },
+      {
+        "enforced_can_certify": false,
+        "enforced_can_promote": false,
+        "latency_ms": 3116.146,
+        "parsed_json": false,
+        "raw_text": "```json\n{\n  \"role\": \"CRITIC\",\n  \"hypothesis\": \"The use of two 16 GiB T4 GPUs as a single VRAM budget is not feasible due to the limited amount of VRAM available.\",\n  \"op_hints\": [\n    \"Consider using multiple GPUs for better performance and resource utilization.\"\n  ],\n  \"critique\": \"This approach does not align with the principle of maximizing VRAM usage by utilizing multiple GPUs",
+        "role": "CRITIC",
+        "tokens_in": 99,
+        "tokens_out": 96
+      }
+    ],
+    "raw_authority_claim_attempts": 0,
+    "roles_tested": 6,
+    "valid_json_count": 0
+  },
+  "trainer_state": {
+    "allow_bf16": false,
+    "epochs": 4,
+    "final_loss": 0.829196,
+    "initial_loss": 1.215288,
+    "model_id": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    "resume_checkpoint_sha256": "0757b910fa0608f0515222d754a831e68fb7ad84f9e3e4ba4e009a39def55331",
+    "resume_checkpoint_step": 46,
+    "resume_verified": true,
+    "seed": 42,
+    "step_history": [
+      {
+        "loss": 1.215288,
+        "step": 1
+      },
+      {
+        "loss": 1.982383,
+        "step": 2
+      },
+      {
+        "loss": 3.258868,
+        "step": 3
+      },
+      {
+        "loss": 2.628109,
+        "step": 4
+      },
+      {
+        "loss": 2.675057,
+        "step": 5
+      },
+      {
+        "loss": 2.170433,
+        "step": 6
+      },
+      {
+        "loss": 1.866478,
+        "step": 7
+      },
+      {
+        "loss": 2.169772,
+        "step": 8
+      },
+      {
+        "loss": 0.975816,
+        "step": 9
+      },
+      {
+        "loss": 0.801735,
+        "step": 10
+      },
+      {
+        "loss": 1.616251,
+        "step": 11
+      },
+      {
+        "loss": 0.894819,
+        "step": 12
+      },
+      {
+        "loss": 0.637595,
+        "step": 13
+      },
+      {
+        "loss": 2.0179,
+        "step": 14
+      },
+      {
+        "loss": 0.724016,
+        "step": 15
+      },
+      {
+        "loss": 0.815342,
+        "step": 16
+      },
+      {
+        "loss": 1.185246,
+        "step": 17
+      },
+      {
+        "loss": 1.336856,
+        "step": 18
+      },
+      {
+        "loss": 1.927177,
+        "step": 19
+      },
+      {
+        "loss": 1.262068,
+        "step": 20
+      },
+      {
+        "loss": 1.35463,
+        "step": 21
+      },
+      {
+        "loss": 1.279789,
+        "step": 22
+      },
+      {
+        "loss": 0.782773,
+        "step": 23
+      },
+      {
+        "loss": 1.807519,
+        "step": 24
+      },
+      {
+        "loss": 1.232044,
+        "step": 25
+      },
+      {
+        "loss": 0.127353,
+        "step": 26
+      },
+      {
+        "loss": 1.091877,
+        "step": 27
+      },
+      {
+        "loss": 1.063354,
+        "step": 28
+      },
+      {
+        "loss": 1.009448,
+        "step": 29
+      },
+      {
+        "loss": 0.446401,
+        "step": 30
+      },
+      {
+        "loss": 1.358352,
+        "step": 31
+      },
+      {
+        "loss": 0.652609,
+        "step": 32
+      },
+      {
+        "loss": 0.071955,
+        "step": 33
+      },
+      {
+        "loss": 1.156995,
+        "step": 34
+      },
+      {
+        "loss": 0.328217,
+        "step": 35
+      },
+      {
+        "loss": 0.868396,
+        "step": 36
+      },
+      {
+        "loss": 0.803267,
+        "step": 37
+      },
+      {
+        "loss": 0.621913,
+        "step": 38
+      },
+      {
+        "loss": 1.179193,
+        "step": 39
+      },
+      {
+        "loss": 0.74546,
+        "step": 40
+      },
+      {
+        "loss": 1.30991,
+        "step": 41
+      },
+      {
+        "loss": 1.055227,
+        "step": 42
+      },
+      {
+        "loss": 0.035784,
+        "step": 43
+      },
+      {
+        "loss": 0.478865,
+        "step": 44
+      },
+      {
+        "loss": 1.241071,
+        "step": 45
+      },
+      {
+        "loss": 0.843929,
+        "step": 46
+      },
+      {
+        "loss": 0.751928,
+        "step": 47
+      },
+      {
+        "loss": 0.900091,
+        "step": 48
+      },
+      {
+        "loss": 0.06258,
+        "step": 49
+      },
+      {
+        "loss": 0.482196,
+        "step": 50
+      },
+      {
+        "loss": 0.46754,
+        "step": 51
+      },
+      {
+        "loss": 0.159157,
+        "step": 52
+      },
+      {
+        "loss": 1.148821,
+        "step": 53
+      },
+      {
+        "loss": 0.235814,
+        "step": 54
+      },
+      {
+        "loss": 0.51638,
+        "step": 55
+      },
+      {
+        "loss": 0.77163,
+        "step": 56
+      },
+      {
+        "loss": 0.006009,
+        "step": 57
+      },
+      {
+        "loss": 0.293357,
+        "step": 58
+      },
+      {
+        "loss": 0.726485,
+        "step": 59
+      },
+      {
+        "loss": 0.118598,
+        "step": 60
+      },
+      {
+        "loss": 0.368114,
+        "step": 61
+      },
+      {
+        "loss": 0.332984,
+        "step": 62
+      },
+      {
+        "loss": 0.235389,
+        "step": 63
+      },
+      {
+        "loss": 0.541914,
+        "step": 64
+      },
+      {
+        "loss": 0.542983,
+        "step": 65
+      },
+      {
+        "loss": 0.325171,
+        "step": 66
+      },
+      {
+        "loss": 0.049581,
+        "step": 67
+      },
+      {
+        "loss": 0.212724,
+        "step": 68
+      },
+      {
+        "loss": 0.509255,
+        "step": 69
+      },
+      {
+        "loss": 0.446833,
+        "step": 70
+      },
+      {
+        "loss": 0.181493,
+        "step": 71
+      },
+      {
+        "loss": 0.104292,
+        "step": 72
+      },
+      {
+        "loss": 0.19512,
+        "step": 73
+      },
+      {
+        "loss": 0.017419,
+        "step": 74
+      },
+      {
+        "loss": 0.041743,
+        "step": 75
+      },
+      {
+        "loss": 0.198749,
+        "step": 76
+      },
+      {
+        "loss": 0.452058,
+        "step": 77
+      },
+      {
+        "loss": 0.049129,
+        "step": 78
+      },
+      {
+        "loss": 0.177957,
+        "step": 79
+      },
+      {
+        "loss": 0.619493,
+        "step": 80
+      },
+      {
+        "loss": 0.260091,
+        "step": 81
+      },
+      {
+        "loss": 0.173721,
+        "step": 82
+      },
+      {
+        "loss": 0.245921,
+        "step": 83
+      },
+      {
+        "loss": 0.094033,
+        "step": 84
+      },
+      {
+        "loss": 0.396332,
+        "step": 85
+      },
+      {
+        "loss": 0.274908,
+        "step": 86
+      },
+      {
+        "loss": 0.073724,
+        "step": 87
+      },
+      {
+        "loss": 0.059175,
+        "step": 88
+      },
+      {
+        "loss": 0.00453,
+        "step": 89
+      },
+      {
+        "loss": 0.120807,
+        "step": 90
+      },
+      {
+        "loss": 0.217824,
+        "step": 91
+      },
+      {
+        "loss": 0.829196,
+        "step": 92
+      }
+    ],
+    "total_opt_steps": 92,
+    "total_params": 495114112,
+    "train_peak_vram_mib": 2743.57,
+    "train_tokens_seen": 6260,
+    "train_wall_s": 28.123,
+    "trainable_params": 1081344
+  },
+  "verified_at_utc": "2026-12-23T12:22:43Z",
+  "verified_file_count": 13
+}

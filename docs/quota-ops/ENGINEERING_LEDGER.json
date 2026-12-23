@@ -347,6 +347,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "qual001_kaggle_dual_t4_and_ext001_live",
+      "timestamp_utc": "2026-12-23T12:24:00Z",
+      "workload_id": "QUAL-001-KAG-001-live-dual-T4-and-EXT-001-live-public-REST",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Kaggle 2x Tesla T4 sm_75 + Windows Py3.14.7 + WSL2 Ubuntu",
+      "worker_count": 1,
+      "context_strategy": "Zero-internet private Kaggle kernel (lntangu/amde-aim-ultra-qual-001-dual-t4), local canonical AMDEBenchmarkSuite rescoring, 14-point ingestion gate",
+      "status": "PASS",
+      "verification_evidence": "Discovered live WSL2 Kaggle CLI 2.2.5 + ~/.kaggle/credentials.json auth (fixed presence-only detection + validated model_sources in src/amde/aim_ultra/providers/kaggle.py; mocked suite 11/11 PASS). Executed live private zero-internet 2x Tesla T4 sm_75 kernel (gpu_0/gpu_1 15360 MiB separate, allow_bf16=False, NvidiaTeslaT4, Apache-2.0 Qwen2.5-Coder-{0.5B,1.5B}-Instruct, decontaminated DATA-002 corpus overlap=0): KernelWorkerStatus.COMPLETE (~8.5m, ~0.10h GPU quota, 15.94h remaining). All 14 zero-pickle files downloaded & SHA-256 verified (output_manifest_sha256=6aa64f53bb3c10e58205e2c6838ab827da04f6b2071b9c35e733fa37a00edf19, adapter_model.safetensors=e1454569e6d30b67b3e1392579b0d5c1adfb3808215e05acc6a7fd5103209948, 192 F32 tensors, 4347216B, unsafe_pickle=false); 14-point ingestion.py gate ready_for_qual001_local=true (missing=[]). Canonical local AMDEBenchmarkSuite (28 tasks, e2ceea45...) rescore: 0.5b_base=0.0000 (val_nll=2.0072, ho_nll=1.7973, inv=1.0000), 1.5b_base=0.0000 (val_nll=1.8351, ho_nll=1.6775, inv=1.0000, cuda:1 3367.2MiB), 0.5b_lora_sft=0.3214 (ho=0.3571, inv=0.1429, val_nll=0.9848, ho_nll=0.5770, lat_med=328.5ms, zero-pickle resume verified at step 46/92 sha=0757b910...), 0.5b_lora_pruned_20pct=0.2500 (sparsity=0.200637, ho_nll=0.6201), 0.5b_lora_int8_woq=0.2857 (ho=0.3571, val_nll=0.9838, ho_nll=0.5833, peak_vram=1076.1MiB -22.1%, 1.5663x bytes). STR-001 live base 0.5B: enforced_zero_authority=true (DESIGNER raw can_certify=true blocked), valid_json=0/6 unfenced. EXT-001 live public REST verified across HuggingFace, GitHub Actions, and OpenML (fixed /data/list/data_name/ server-side query bug; 7/7 unit tests PASS). Upgraded KAG-001, QUAL-001, AMF-003, MM-001..003, EXT-001 to VERIFIED (40/44 active VERIFIED); sole remaining external release blocker is QUAL-003 (Q-10) so overall release gate stays NO_GO.",
+      "defects_found": 2,
+      "rework_count": 0,
+      "elapsed_seconds": 2100.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

@@ -56,6 +56,9 @@ from .base import (
 
 # Strict allowlist: no leading `-` (prevents CLI flag injection), no `..`, whitespace, or shell chars.
 _SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*$")
+_MODEL_INSTANCE_VERSION_RE = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*/[0-9]+$"
+)
 _ACCELERATOR_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _CLI_RESULT = tuple[int, str, str]
 CommandRunner = Callable[[Sequence[str], float], _CLI_RESULT]
@@ -80,6 +83,17 @@ def _validate_slug(slug: str, field_name: str, *, require_slash: bool = True) ->
         raise ContractValidationError(f"Unsafe Kaggle {field_name}: {s!r}")
     if require_slash and "/" not in s:
         raise ContractValidationError(f"Kaggle {field_name} must be 'owner/slug', got {s!r}")
+    return s
+
+
+def _validate_model_source(model_ref: str) -> str:
+    """Validate Kaggle CLI 2.x model_sources entry: owner/model/framework/variation/version."""
+    s = require_non_empty_str(model_ref, "model_source", max_len=256)
+    if ".." in s or not _MODEL_INSTANCE_VERSION_RE.match(s):
+        raise ContractValidationError(
+            "Kaggle model_source must be 'owner/model-slug/framework/instance-slug/version-number', "
+            f"got {s!r}"
+        )
     return s
 
 
@@ -283,6 +297,8 @@ class KaggleProviderAdapter:
             methods.append("file:access_token")
         if (self._config_dir / "kaggle.json").is_file():
             methods.append("file:kaggle.json")
+        if (self._config_dir / "credentials.json").is_file():
+            methods.append("file:credentials.json")
         cli_ok = (self._cli_override is not None) or bool(shutil.which("kaggle"))
         sdk_ok = bool(importlib.util.find_spec("kagglehub"))
         configured = len(methods) > 0
@@ -331,6 +347,7 @@ class KaggleProviderAdapter:
         dataset_sources: Sequence[str] = (),
         competition_sources: Sequence[str] = (),
         kernel_sources: Sequence[str] = (),
+        model_sources: Sequence[str] = (),
         is_private: bool = True,
         enable_gpu: bool = False,
         enable_internet: bool = False,
@@ -362,8 +379,9 @@ class KaggleProviderAdapter:
         ds_clean = [_validate_slug(s, "dataset_source", require_slash=True) for s in dataset_sources]
         comp_clean = [_validate_slug(s, "competition_source", require_slash=False) for s in competition_sources]
         kern_clean = [_validate_slug(s, "kernel_source", require_slash=True) for s in kernel_sources]
+        model_clean = [_validate_model_source(s) for s in model_sources]
 
-        metadata = {
+        metadata: dict[str, Any] = {
             "id": kid,
             "title": title_s,
             "code_file": code_name,
@@ -376,6 +394,8 @@ class KaggleProviderAdapter:
             "competition_sources": comp_clean,
             "kernel_sources": kern_clean,
         }
+        if model_clean:
+            metadata["model_sources"] = model_clean
         meta_path = dest / "kernel-metadata.json"
         if meta_path.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at metadata file: {meta_path}")

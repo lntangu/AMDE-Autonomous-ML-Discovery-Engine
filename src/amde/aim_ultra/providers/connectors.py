@@ -529,7 +529,18 @@ class OpenMLProviderAdapter:
     def discover_datasets(self, query: str, *, limit: int = 20) -> list[dict[str, Any]]:
         q = _validate_query(query).lower()
         lim = _validate_limit(limit)
-        raw = self._get_json(f"/data/list/limit/{lim}")
+        path = (
+            f"/data/list/data_name/{urllib.parse.quote(q, safe='')}/limit/{lim}"
+            if q
+            else f"/data/list/limit/{lim}"
+        )
+        try:
+            raw = self._get_json(path)
+        except ProviderError as exc:
+            # OpenML returns HTTP 412 with error code 372 when a data_name query matches zero datasets.
+            if "HTTP 412" in str(exc) and '"code":"372"' in str(exc).replace(" ", ""):
+                return []
+            raise
         datasets = raw.get("data", {}).get("dataset", []) if isinstance(raw, Mapping) else []
         if not isinstance(datasets, list):
             raise ProviderError("OpenML data list payload missing data.dataset list")

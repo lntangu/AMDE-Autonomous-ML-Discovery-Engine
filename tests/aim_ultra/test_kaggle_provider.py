@@ -39,6 +39,10 @@ def test_auth_status_presence_only_never_reads_secrets(tmp_path: Path) -> None:
         json.dumps({"username": "u", "key": secret_sentinel}), encoding="utf-8"
     )
     (cfg / "access_token").write_text(secret_sentinel, encoding="utf-8")
+    (cfg / "credentials.json").write_text(
+        json.dumps({"access_token": secret_sentinel, "refresh_token": secret_sentinel}),
+        encoding="utf-8",
+    )
 
     adapter = KaggleProviderAdapter(
         env={"KAGGLE_API_TOKEN": secret_sentinel, "KAGGLE_USERNAME": "u", "KAGGLE_KEY": secret_sentinel},
@@ -52,6 +56,7 @@ def test_auth_status_presence_only_never_reads_secrets(tmp_path: Path) -> None:
     assert "env:KAGGLE_USERNAME+KAGGLE_KEY" in status.methods_detected
     assert "file:access_token" in status.methods_detected
     assert "file:kaggle.json" in status.methods_detected
+    assert "file:credentials.json" in status.methods_detected
     # Verify ZERO secret string appears anywhere in serialized status!
     serialized = json.dumps(status.to_dict())
     assert secret_sentinel not in serialized
@@ -249,3 +254,34 @@ def test_kagglehub_optional_pinned_download(monkeypatch: pytest.MonkeyPatch, tmp
     assert res_d["handle"] == "owner/ds/versions/1"
     res_m = adapter.download_via_kagglehub("model", "google/bert/tensorFlow2/bem")
     assert res_m["resource_kind"] == "model"
+
+
+def test_model_sources_validation_in_bundle(tmp_path: Path) -> None:
+    src = tmp_path / "exp.py"
+    src.write_text("print('ok')\n", encoding="utf-8")
+    adapter = KaggleProviderAdapter(cli_executable="kaggle-mock")
+    bundle = adapter.build_kernel_bundle(
+        tmp_path / "bundle_ms",
+        kernel_id="alice/aim-ultra-model",
+        title="Model Source Bundle",
+        code_source_path=src,
+        kernel_type="script",
+        model_sources=["qwen-lm/qwen2.5-coder/transformers/0.5b-instruct/1"],
+        accelerator_id="NvidiaTeslaT4",
+    )
+    meta = json.loads((tmp_path / "bundle_ms" / "kernel-metadata.json").read_text(encoding="utf-8"))
+    assert meta["model_sources"] == ["qwen-lm/qwen2.5-coder/transformers/0.5b-instruct/1"]
+    assert meta["enable_internet"] is False
+    assert meta["is_private"] is True
+    assert bundle.bundle_sha256
+
+    for bad in ("owner/model", "owner/m/fw/var/notint", "../a/b/c/1", "-evil/m/fw/v/1"):
+        with pytest.raises(ContractValidationError):
+            adapter.build_kernel_bundle(
+                tmp_path / "bundle_bad",
+                kernel_id="alice/aim-ultra-model",
+                title="Bad",
+                code_source_path=src,
+                kernel_type="script",
+                model_sources=[bad],
+            )

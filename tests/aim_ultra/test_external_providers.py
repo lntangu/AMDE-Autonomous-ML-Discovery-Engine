@@ -169,7 +169,12 @@ def test_openml_and_github_adapters_offline(tmp_path: Path) -> None:
     openml_run = {"run": {"run_id": 1001, "error_message": ""}}
     openml_meta = b'{"data_set_description": {"id": 31}}'
 
+    oml_seen_urls: list[str] = []
+
     def oml_transport(url: str, headers: dict, timeout_s: float):
+        oml_seen_urls.append(url)
+        if "/data/list/data_name/no_such_ds/" in url:
+            return 412, b'{"error":{"code":"372","message":"No results"}}', {}
         if "/data/list/" in url:
             return 200, json.dumps(openml_list).encode("utf-8"), {}
         if "/run/1001" in url:
@@ -180,7 +185,9 @@ def test_openml_and_github_adapters_offline(tmp_path: Path) -> None:
 
     oml = OpenMLProviderAdapter(transport=oml_transport, home_dir=tmp_path)
     ds = oml.discover_datasets("credit", limit=10)
+    assert any("/data/list/data_name/credit/limit/10" in u for u in oml_seen_urls)
     assert len(ds) == 1 and ds[0]["did"] == 31 and ds[0]["permissive_license"] is True
+    assert oml.discover_datasets("no_such_ds", limit=5) == []
     assert oml.get_job_status("1001").state == "complete"
     dl = oml.download_job_outputs(
         "31", tmp_path / "oml", expected_sha256_map={"openml_31_metadata.json": _sha256_bytes(openml_meta)}
