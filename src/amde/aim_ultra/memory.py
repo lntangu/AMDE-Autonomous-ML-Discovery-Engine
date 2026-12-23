@@ -33,9 +33,9 @@ from .contracts import (
     utc_now_iso,
 )
 from .artifacts import ArtifactStore
-from .evidence import AppendOnlyEventLedger
 
 if TYPE_CHECKING:
+    from .evidence import AppendOnlyEventLedger
     from .ledger_wal import WalEventLedger
 
 _FORBIDDEN_TRAINING_SPLITS: frozenset[SplitRole] = frozenset(

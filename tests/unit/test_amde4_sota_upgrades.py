@@ -220,8 +220,8 @@ print("LIGHTGBM_PIPELINE_OK")
         from sklearn.datasets import load_breast_cancer
 
         X, y = load_breast_cancer(return_X_y=True)
-        # 10s wall-clock budget was timing-dependent on slower Windows CI runners; deterministic stacking tests live in test_v5_1_1_ci_repair.py.
-        clf = AMDEClassifier(time_budget=30, max_evaluations=12, seed=42, use_stacking=True, stacking_k=3)
+        # Allow ample wall-clock budget so slow CatBoost trials do not starve stacking; assertions stay strict.
+        clf = AMDEClassifier(time_budget=90, max_evaluations=12, seed=42, use_stacking=True, stacking_k=3)
         clf.fit(X, y)
         self.assertTrue(clf.is_fitted_)
         self.assertTrue(clf.is_stacking_active_)

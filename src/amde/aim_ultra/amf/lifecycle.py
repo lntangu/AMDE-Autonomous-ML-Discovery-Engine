@@ -25,11 +25,11 @@ from ..contracts import (
     sha256_canonical,
     utc_now_iso,
 )
-from ..evidence import AppendOnlyEventLedger
 from .benchmark import ModelBenchmarkReport
 from .registry import ModelRegistry
 
 if TYPE_CHECKING:
+    from ..evidence import AppendOnlyEventLedger
     from ..ledger_wal import WalEventLedger
 
 _ALLOWED_TRANSITIONS: dict[ModelLifecycleState, frozenset[ModelLifecycleState]] = {

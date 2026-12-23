@@ -87,7 +87,6 @@ from .dse_engine import (
     verify_state_dependency,
 )
 from .artifacts import ArtifactStore
-from .evidence import AppendOnlyEventLedger
 from .failure_atlas import FailureAtlas, FailureCategory, FailureRecord
 from .interfaces import (
     CapabilityGapCertificate,
@@ -1282,6 +1281,8 @@ class UnifiedDiscoveryEngine:
 
     def verify_and_export(self, export_jsonl_path: str | Path) -> dict[str, Any]:
         """Run full O(N) WAL chain verification + deterministic JSONL export + replay parity check."""
+        from .evidence import AppendOnlyEventLedger
+
         wal_audit = self.ledger.verify_chain(require_anchor=False)
         exp = self.ledger.export_jsonl(export_jsonl_path)
         replay = AppendOnlyEventLedger(export_jsonl_path).verify_chain(require_anchor=True)

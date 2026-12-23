@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import math
 import random
-from typing import Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 import numpy as np
 
@@ -30,7 +30,6 @@ from .contracts import (
     assert_authority,
 )
 from .artifacts import ArtifactStore
-from .evidence import AppendOnlyEventLedger
 from .ir import (
     AlgIRProgram,
     OptimizerState,
@@ -41,7 +40,11 @@ from .ir import (
 )
 from .isolation import run_isolated_candidate_worker
 from .resource_v2 import ResourceControllerV2
-from .resources import CentralResourceController
+
+if TYPE_CHECKING:
+    from .evidence import AppendOnlyEventLedger
+    from .ledger_wal import WalEventLedger
+    from .resources import CentralResourceController
 
 _IND_EPS = 1e-8
 _IND_MAX_ABS = 1e12
@@ -538,7 +541,7 @@ class IndependentVerificationAuthority:
         *,
         resource_controller: ResourceControllerV2 | CentralResourceController | None = None,
         artifact_store: ArtifactStore | None = None,
-        ledger: AppendOnlyEventLedger | None = None,
+        ledger: AppendOnlyEventLedger | WalEventLedger | None = None,
     ) -> None:
         self._policy = policy or VerificationPolicy()
         self._policy_hash = self._policy.content_hash()

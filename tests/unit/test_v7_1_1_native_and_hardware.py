@@ -132,8 +132,9 @@ class V711NativeAndHardwareTests(unittest.TestCase):
 
         probe = probe_cuda_gpu_backends(refresh=True)
         if probe.get("cuda_available"):
+            # Allow ample budget for cold spawn + CUDA context init on Quadro P2000; L4/overlap assertions stay strict.
             clf_hyb = AMDEClassifier(
-                time_budget=10,
+                time_budget=45,
                 seed=5,
                 n_jobs=3,
                 device="hybrid",

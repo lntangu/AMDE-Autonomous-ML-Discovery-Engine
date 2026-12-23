@@ -138,6 +138,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "v75_foundation_branch_init",
+      "timestamp_utc": "2026-12-23T10:11:00Z",
+      "workload_id": "V7.5-foundation-C6-taskkill-timeout-timing-and-wal-slices",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Windows Py3.14.7",
+      "worker_count": 1,
+      "context_strategy": "Branched amde/v7.5-foundation from preserved 350a08b; exact 4 V7.1.1-hashed deltas tracked in manifests/v7.5/V7_5_PROVENANCE_DELTA.json",
+      "status": "FAIL",
+      "verification_evidence": "Parent preservation commit 350a08b & v7.1.1 tag & SHA256SUMS.txt (aedc09d1...) untouched; 1270/1274 V7.1.1 files unchanged, 4 intentional V7.5 deltas (pyproject.toml C6 amde-ultra/aim-ultra, src/amde/runtime/job.py taskkill timeout, test_amde4_sota_upgrades.py 30->90s, test_v7_1_1_native_and_hardware.py 10->45s); wheel build PASS (sha256=cd7887c804887f7b9866194a0583c5b1ebfea7ecf5ff2bf3f2acadc201b1277a, entry_points.txt verified); test_v7_5_foundation 5/5 PASS; timing tests 2/2 PASS (94.884s); test_quota_ops 31/31 PASS (16.919s); pytest tests/aim_ultra 242 passed/1 failed (pre-regen manifest + 4 V7.5 release deltas)/3 skipped (334.05s); run_unit_tests.py 703 tests, 3 fail (3 ManifestCompletenessTests vs frozen V7.1.1 SHA256SUMS.txt) + 1 err (WinError 1314 symlink); raw log sha256=52e5ee1d50f7aa3d6a0388aade6295000739703874b31b6c0239afb1a8541807; external blockers QUAL-001/KAG-001 and QUAL-003 (Q-10) remain; honest gate stays NO_GO.",
+      "defects_found": 0,
+      "rework_count": 0,
+      "elapsed_seconds": 1171.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []

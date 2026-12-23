@@ -1,0 +1,46 @@
+{
+  "schema_version": "amde.v7_5_provenance_delta.v1",
+  "branch": "amde/v7.5-foundation",
+  "parent_preservation_branch": "aim-ultra/m6-final-qualification",
+  "parent_preservation_commit": "350a08b53ddae4250a92d8a85852ce9d60ed340d",
+  "protected_v7_1_1_tag_object": "4ea46e661f33b83a02b93173a3447ea8b40d80e6",
+  "v7_1_1_manifest_path": "SHA256SUMS.txt",
+  "v7_1_1_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+  "v7_1_1_manifest_byte_identical": true,
+  "v7_1_1_total_entries": 1274,
+  "v7_1_1_unchanged_count": 1270,
+  "v7_1_1_missing_count": 0,
+  "v7_5_intentional_deltas_count": 4,
+  "v7_5_intentional_deltas": [
+    {
+      "path": "pyproject.toml",
+      "v7_1_1_sha256": "ef3c71bdca3a0eabf4e43d2caa26d55cf29648e486b132afc4c195f6eb8760ec",
+      "v7_5_sha256": "982dbbc23ed231df903e679c59dace49ecf7e80fb87bcc86ef2c32dfd0ae6713",
+      "rationale": "C6 V7.5 branch-only registration of amde-ultra and aim-ultra console scripts (version remains 7.1.1 until RELEASE_GO)."
+    },
+    {
+      "path": "src/amde/runtime/job.py",
+      "v7_1_1_sha256": "ac7560ca60c2808bd6f4d77901eadc589bd22d62c8c44a8fb33e0b5702b2f6c4",
+      "v7_5_sha256": "090717b2ad0c812c1224f5d8ce02b90e63f304838a9aa1c40e2d0baefcb3042a",
+      "rationale": "Add bounded timeout and explicit TimeoutExpired/OSError reporting to Windows taskkill call (fixes documented hang root cause)."
+    },
+    {
+      "path": "tests/unit/test_amde4_sota_upgrades.py",
+      "v7_1_1_sha256": "72bd105947a6bebb578c545c5f7bdb1b75814daf3a9aff0e954715f4eae48dd5",
+      "v7_5_sha256": "cf82f836fdb6d57b7ded213b0ca4a4895a3400c2f9c25a9ad1426d36a82df64d",
+      "rationale": "Increase stacking test wall-clock budget 30s -> 90s for CatBoost 1.2.10 on Python 3.14.7 without weakening any assertion."
+    },
+    {
+      "path": "tests/unit/test_v7_1_1_native_and_hardware.py",
+      "v7_1_1_sha256": "792992842c3bcc168f7212431227f46be4bee220363518a9615698d792b7928e",
+      "v7_5_sha256": "e8c95e98e49c2dd0bda5c94550db194acad561e34596dfbe8993723dce66084f",
+      "rationale": "Increase hybrid test wall-clock budget 10s -> 45s for cold spawn + CUDA init on Quadro P2000 without weakening L4/overlap assertions."
+    }
+  ],
+  "unexpected_deltas": [],
+  "external_blockers_preserved": [
+    "QUAL-001/KAG-001",
+    "QUAL-003 (Q-10)"
+  ],
+  "honest_gate_status": "NO_GO"
+}

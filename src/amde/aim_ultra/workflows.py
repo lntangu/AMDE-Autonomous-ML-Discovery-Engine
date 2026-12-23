@@ -43,7 +43,7 @@ from .artifacts import (
     replay_and_verify_bundle,
     write_evidence_bundle,
 )
-from .evidence import AppendOnlyEventLedger
+from .ledger_wal import WalEventLedger
 from .experiments import AllOutcomeLedger, PreregisteredExperimentPlan, RunOutcomeRecord
 from .ir import (
     canonicalize_program,
@@ -73,7 +73,31 @@ def run_discovery_vertical_slice(
     budget = ResourceBudget(max_logical_threads=4, worker_threads=1, max_wall_seconds=30.0)
     ctrl = ResourceControllerV2.from_budget(budget, disk_root=root, profile_id="DISCOVERY_SLICE")
     store = ArtifactStore(root / "artifacts")
-    ledger = AppendOnlyEventLedger(root / "ledger" / "events.jsonl")
+    ledger_db = root / "ledger" / "aim_ultra_events.sqlite"
+    ledger_jsonl = root / "ledger" / "events.jsonl"
+    ledger = WalEventLedger(ledger_db)
+    try:
+        return _run_discovery_vertical_slice_inner(
+            root, ledger=ledger, ledger_jsonl=ledger_jsonl, budget=budget, ctrl=ctrl, store=store,
+            requested_backend=requested_backend, steps=steps, lr=lr, seed=seed,
+        )
+    finally:
+        ledger.close()
+
+
+def _run_discovery_vertical_slice_inner(
+    root: Path,
+    *,
+    ledger: WalEventLedger,
+    ledger_jsonl: Path,
+    budget: ResourceBudget,
+    ctrl: ResourceControllerV2,
+    store: ArtifactStore,
+    requested_backend: str,
+    steps: int,
+    lr: float,
+    seed: int,
+) -> dict[str, Any]:
     policy = VerificationPolicy(property_test_trials=12, property_test_seed=seed, require_formal_bounds=False)
     verifier = IndependentVerificationAuthority(
         policy, resource_controller=ctrl, artifact_store=store, ledger=ledger
@@ -128,7 +152,7 @@ def run_discovery_vertical_slice(
     if v_report.decision != VerificationDecision.PASS:
         raise RuntimeError(f"Candidate failed independent verification: {v_report.failures}")
 
-    # 5. EvidenceBundle + ReplayManifest + AppendOnlyEventLedger
+    # 5. EvidenceBundle + ReplayManifest + WalEventLedger (+ JSONL export parity)
     final_loss = float(worker_res.response["final_loss"])
     final_x = tuple(float(v) for v in worker_res.response["final_x"])
     expected_result_sha = sha256_canonical(
@@ -233,7 +257,17 @@ def run_discovery_vertical_slice(
         )
     )
 
-    chain_status = ledger.verify_chain(require_anchor=True)
+    from .evidence import AppendOnlyEventLedger
+
+    chain_status = ledger.verify_chain(require_anchor=False)
+    export_info = ledger.export_jsonl(ledger_jsonl)
+    jsonl_check = AppendOnlyEventLedger(ledger_jsonl).verify_chain(require_anchor=True)
+    chain_status["jsonl_parity_verified"] = bool(
+        chain_status["valid"]
+        and jsonl_check["valid"]
+        and chain_status["count"] == jsonl_check["count"] == export_info["count"]
+        and chain_status["head_sha256"] == jsonl_check["head_sha256"] == export_info["head_sha256"]
+    )
     store_ok, store_bad = store.verify_all()
     return {
         "slice": "discovery",
@@ -241,6 +275,7 @@ def run_discovery_vertical_slice(
             v_report.decision == VerificationDecision.PASS
             and replay_res.outcome.value == "VERIFIED_MATCH"
             and chain_status["valid"]
+            and chain_status["jsonl_parity_verified"]
             and store_ok
             and mem_res["status"] == "INGESTED"
         ),
@@ -311,7 +346,24 @@ def run_amf_vertical_slice(work_dir: str | Path) -> dict[str, Any]:
     root = Path(work_dir)
     root.mkdir(parents=True, exist_ok=True)
     store = ArtifactStore(root / "amf_artifacts")
-    ledger = AppendOnlyEventLedger(root / "amf_ledger" / "events.jsonl")
+    ledger_db = root / "amf_ledger" / "amf_events.sqlite"
+    ledger_jsonl = root / "amf_ledger" / "events.jsonl"
+    ledger = WalEventLedger(ledger_db)
+    try:
+        return _run_amf_vertical_slice_inner(
+            root, ledger=ledger, ledger_jsonl=ledger_jsonl, store=store,
+        )
+    finally:
+        ledger.close()
+
+
+def _run_amf_vertical_slice_inner(
+    root: Path,
+    *,
+    ledger: WalEventLedger,
+    ledger_jsonl: Path,
+    store: ArtifactStore,
+) -> dict[str, Any]:
     registry = ModelRegistry(license_policy=LicensePolicy())
     lifecycle = ModelLifecycleController(registry, ledger=ledger)
     lab = OptimizationLab()
@@ -507,7 +559,17 @@ def run_amf_vertical_slice(work_dir: str | Path) -> dict[str, Any]:
             "restored_after_rollback": restored_id,
         },
     )
-    chain_status = ledger.verify_chain(require_anchor=True)
+    from .evidence import AppendOnlyEventLedger
+
+    chain_status = ledger.verify_chain(require_anchor=False)
+    export_info = ledger.export_jsonl(ledger_jsonl)
+    jsonl_check = AppendOnlyEventLedger(ledger_jsonl).verify_chain(require_anchor=True)
+    chain_status["jsonl_parity_verified"] = bool(
+        chain_status["valid"]
+        and jsonl_check["valid"]
+        and chain_status["count"] == jsonl_check["count"] == export_info["count"]
+        and chain_status["head_sha256"] == jsonl_check["head_sha256"] == export_info["head_sha256"]
+    )
     store_ok, store_bad = store.verify_all()
     return {
         "slice": "amf",
@@ -521,6 +583,7 @@ def run_amf_vertical_slice(work_dir: str | Path) -> dict[str, Any]:
             and route_fallback.selected_model_id == parent_card.model_id
             and restored_id == parent_card.model_id
             and chain_status["valid"]
+            and chain_status["jsonl_parity_verified"]
             and store_ok
         ),
         "denied_eligibility": denied_elig.to_dict(),
