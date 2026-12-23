@@ -1302,12 +1302,15 @@ def main() -> int:
             self.register_buffer("bias", lin.bias.detach().to(torch.float16).clone()) if lin.bias is not None else setattr(self, "bias", None)
 
         def forward(self, x):
-            return F.linear(x, self.q_weight.to(x.dtype) * self.scale.to(x.dtype), self.bias)
+            bias = None if self.bias is None else self.bias.to(x.dtype)
+            return F.linear(x, self.q_weight.to(x.dtype) * self.scale.to(x.dtype), bias)
 
     class PackedInt4WOQLinear(nn.Module):
         \"\"\"Pure-PyTorch packed group-wise symmetric INT4 (2x 4-bit weights per uint8 byte).\"\"\"
         def __init__(self, lin: nn.Linear, group_size: int = 64):
             super().__init__()
+            if group_size < 2 or group_size % 2 != 0:
+                raise ValueError(f"group_size must be a positive even integer, got {{group_size}}")
             w = lin.weight.detach().float()
             out_f, in_f = w.shape
             self.out_f = out_f
@@ -1331,7 +1334,8 @@ def main() -> int:
             q_full = torch.stack((hi, lo), dim=2).reshape(self.out_f, -1)
             qg = q_full.reshape(self.out_f, -1, self.group_size)
             w_deq = (qg.to(x.dtype) * self.scale.unsqueeze(2).to(x.dtype)).reshape(self.out_f, -1)[:, : self.in_f]
-            return F.linear(x, w_deq, self.bias)
+            bias = None if self.bias is None else self.bias.to(x.dtype)
+            return F.linear(x, w_deq, bias)
 
     fp16_bytes = model_param_bytes(m_win)
     # Clone layer weights to CPU once for clean INT4 pass after INT8.

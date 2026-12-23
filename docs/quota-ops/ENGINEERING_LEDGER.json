@@ -404,6 +404,25 @@
       "quota_after": null,
       "log_path": null,
       "log_sha256": null
+    },
+    {
+      "entry_id": "qual001_v3_woq_fixes_and_doc_reconciliation",
+      "timestamp_utc": "2026-12-23T13:48:00Z",
+      "workload_id": "QUAL-001-V3-WOQ-bias-dtype-fixes-routing-gate-and-doc-reconciliation",
+      "tier": "A",
+      "model_or_tool": "Antigravity single orchestrator + Windows Py3.14.7 + WSL2 Kaggle CLI 2.2.5",
+      "worker_count": 1,
+      "context_strategy": "Bounded remediation of 75c2675 audit minor notes m1/m3/m4 plus stale V7.5 doc references and local+prepared QUAL-001 V3 INT4 verification harness",
+      "status": "PASS",
+      "verification_evidence": "Closed 75c2675 verifier minor notes m1 (QUAL-001 Register row cites V1+V2+V3), m3 (self.bias.to(x.dtype) in Int8WOQLinear/PackedInt4WOQLinear in run_kaggle_qual001_v2.py and new canonical shared WOQ_CLASSES_SOURCE in run_kaggle_qual001_v3_int4.py plus positive-even group_size check), m4 (evaluate_routing_admission in run_kaggle_qual001_v3_int4.py excludes degraded INT4 candidates from ModelPortfolio.route() chain while preserving historical V2 JSON untouched), and stale doc lines in V75_V8_ARCHITECTURE_ROADMAP.md and QUALIFICATION_EVIDENCE_INDEX.md. Local pytest tests/aim_ultra/test_qual001_v3_woq.py passed 3/3 (real PyTorch FP16 & FP32 bias-preservation/padding parity, generated script compile/security check, quality-gated routing exclusion + tamper/traversal rejection). Pushed private zero-internet Kaggle kernel lntangu/amde-aim-ultra-qual001-v3-int4-woq (bundle_sha256=1977bf524857cc3898e1e6bbdebfc73dde5c51e8ee52f6fefd54a017aef2e347, dataset_sources=corpus-v2, kernel_sources=qual001-v2, model_sources=0.5b-instruct/1, NvidiaTeslaT4, allow_bf16=False); kernel remained QUEUED for 17m38s (external Kaggle quota moved 15.58h->15.70h used / 14.30h remaining, indicating concurrent active GPU session — not interrupted, no duplicate submitted). Overall release gate remains NO_GO pending external QUAL-003 (Q-10) plus Kaggle V3 completion and V7.5 release convergence.",
+      "defects_found": 4,
+      "rework_count": 0,
+      "elapsed_seconds": 1150.0,
+      "quota_source": "unavailable",
+      "quota_before": null,
+      "quota_after": null,
+      "log_path": null,
+      "log_sha256": null
     }
   ],
   "comparisons": []
