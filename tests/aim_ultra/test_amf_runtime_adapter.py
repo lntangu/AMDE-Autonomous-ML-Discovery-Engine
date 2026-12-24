@@ -310,10 +310,12 @@ def test_adapter_propose_authority_stripping_abstention_timeout_and_rollback(tmp
         assert FailureCategory.INVALID_TASK.value in cats or FailureCategory.INVALID_TASK in cats
         assert FailureCategory.FAILED.value in cats or FailureCategory.FAILED in cats
 
-        # MODERATE-1: FailureAtlas WAL events must carry LLM_ADAPTER, never VERIFIER!
-        atlas_events = [e for e in ledger.iter_events() if str(e.get("event_id", "")).startswith("fa:")]
-        if atlas_events:
-            assert all(e["actor_role"] == AuthorityRole.LLM_ADAPTER.value for e in atlas_events)
+        # MODERATE-1: FailureAtlas WAL events must exist and carry LLM_ADAPTER, never VERIFIER!
+        atlas_events = [
+            e for e in ledger.iter_events() if e.get("event_type") == "FAILURE_ATLAS_RECORDED"
+        ]
+        assert atlas_events, "Expected FAILURE_ATLAS_RECORDED events in WAL"
+        assert all(e["actor_role"] == AuthorityRole.LLM_ADAPTER.value for e in atlas_events)
         assert all(
             e["actor_role"] == AuthorityRole.LLM_ADAPTER.value
             for e in ledger.iter_events()
