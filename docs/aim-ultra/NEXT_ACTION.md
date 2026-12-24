@@ -10,14 +10,13 @@
   2. Ingest the signed external evidence receipt without modifying historical evidence files.
   3. Re-run `scripts/aim_ultra/verify_v7_5_provenance.py --json` and the release candidate gate.
 
-## 2. Repository Consolidation (Draft PR `#44` Open; Merge/Tag/Release Pending Approval)
+## 2. Repository Consolidation (All Engineering Blockers Closed; Awaiting `Q-10` & Final Approval)
 
-- Draft PR `#44` (`amde/v7.5-foundation` -> `release-amde-automl`) is open; `push` CI `51562389564` passed `8/8`.
-- Before merging PR `#44`, reconcile the dual-manifest conflict exposed by `pull_request` merge-commit CI `51562401105` (`origin/release-amde-automl` `SHA256SUMS.txt` `808a3e84...`, `1,278` entries including `4` PR #37/#38 files + `README.md` hash vs `amde/v7.5-foundation`'s `v7.1.1` anchor `aedc09d1...`, `1,274` entries).
-- Also reconcile `pyproject.toml` (`7.1.1`), `publish-pypi.yml` (`v6.*`), `release-candidate-gate.cjs` (`v7.1.1`), enable branch protection on `release-amde-automl`, and obtain explicit owner approval.
-- Only after `QUAL-003` third-party `Q-10` passes and the owner authorizes merge/tag/publish:
-  1. Merge PR `#44` cleanly (never force-push protected refs or `v7.1.1`).
-  2. Tag and publish PyPI / GitHub release from CI only after `AIM_ULTRA_GO`.
+- Draft PR `#44` (`amde/v7.5-foundation` -> `release-amde-automl`) is `MERGEABLE`; verified commit `1b0b03a` passes `AMDE CI` `12/12` (push & PR merge), `AIM ULTRA Foundation` `8/8` (push & PR merge), `QUAL-003` PR `1/1`, `Cloudflare Pages`, and `Rust ACR` `11/16` (`0` fail, 5 `macos-latest` queued). GitHub Rulesets `30416979` & `30416981` are active.
+- Only remaining actions before merging PR `#44` and creating the GitHub Release:
+  1. Execute [QUAL003_EXTERNAL_OPERATOR_PACKET.md](QUAL003_EXTERNAL_OPERATOR_PACKET.md) with an independent third-party human operator and validate via `python3 scripts/aim_ultra/validate_qual003_receipt.py --receipt <file> --mode external-operator` (`valid=true, error_count=0, clears_full_q10=true`).
+  2. Confirm `AMDE V7 Rust & CUDA-Free ACR CI` (`macos-latest` cells) completes cleanly.
+  3. Decide final GitHub release tag (`v7.5.x`), mark PR `#44` ready, merge (never force-push protected refs or `v7.1.1`), and publish GitHub Release only (PyPI remains opt-in `publish_to_pypi: false`).
 
 ## 3. Do NOT Do
 
