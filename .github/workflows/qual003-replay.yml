@@ -1,0 +1,100 @@
+name: QUAL-003 Cloud Host Replay
+
+on:
+  push:
+    branches:
+      - amde/v7.5-foundation
+    paths:
+      - "docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json"
+      - "docs/aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md"
+      - "scripts/aim_ultra/validate_qual003_receipt.py"
+      - "src/amde/aim_ultra/artifacts.py"
+      - "src/amde/aim_ultra/ir.py"
+      - ".github/workflows/qual003-replay.yml"
+  pull_request:
+    paths:
+      - "docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json"
+      - "scripts/aim_ultra/validate_qual003_receipt.py"
+      - "src/amde/aim_ultra/artifacts.py"
+      - ".github/workflows/qual003-replay.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qual003-github-hosted-replay:
+    name: QUAL-003 Fresh GitHub-Hosted Replay (Host-Independent; NOT Third-Party Operator)
+    runs-on: ubuntu-22.04
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      CUDA_VISIBLE_DEVICES: ""
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install minimal CPU-only dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=1.24" "psutil>=5.9" "pytest>=7"
+      - name: Verify replay package SHA-256 and execute deterministic replay
+        run: |
+          python - <<'EOF'
+          import datetime, hashlib, json, os, pathlib, platform, sys, tempfile
+          sys.path.insert(0, "src")
+          from amde.aim_ultra.artifacts import write_evidence_bundle, replay_and_verify_bundle
+
+          pkg_path = pathlib.Path("docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json")
+          pkg_bytes = pkg_path.read_bytes()
+          pkg_sha = hashlib.sha256(pkg_bytes).hexdigest()
+          expected_sha = "71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f"
+          assert pkg_sha == expected_sha, f"Package SHA mismatch: {pkg_sha} != {expected_sha}"
+
+          pkg = json.loads(pkg_bytes.decode("utf-8"))
+          rm = pkg["replay_manifest"]
+          with tempfile.TemporaryDirectory() as td:
+              bundle_dir = pathlib.Path(td) / rm["bundle_id"]
+              write_evidence_bundle(
+                  bundle_dir,
+                  bundle_id=rm["bundle_id"],
+                  manifest={"package": pkg["schema_version"], "qualification_gate": pkg["qualification_gate"]},
+                  replay_manifest=rm,
+              )
+              res = replay_and_verify_bundle(bundle_dir).to_dict()
+
+          run_id = os.environ["GITHUB_RUN_ID"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          receipt = {
+              "schema_version": "aim_ultra.qual003_external_receipt.v1",
+              "qualification_gate": "QUAL-003",
+              "package_sha256": pkg_sha,
+              "commit_sha": os.environ["GITHUB_SHA"],
+              "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "operator_host_fingerprint_non_pii": platform.platform(),
+              "python_version": sys.version.split()[0],
+              "execution_kind": "github_hosted_runner",
+              "github_run_id": run_id,
+              "github_run_url": f"https://github.com/{repo}/actions/runs/{run_id}",
+              "note": "Independent cloud-VM host replay only; does NOT satisfy third-party human operator attestation required for full Q-10.",
+              "replay_result": res,
+          }
+          out = pathlib.Path("qual003-github-hosted-receipt.json")
+          out.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(out.read_text(encoding="utf-8"))
+          EOF
+      - name: Validate receipt under host-replay mode (never clears external-operator gate)
+        run: python scripts/aim_ultra/validate_qual003_receipt.py --receipt qual003-github-hosted-receipt.json --mode host-replay
+      - name: Run QUAL-003 contract & validator tests
+        env:
+          PYTHONPATH: ".:src"
+        run: python -m pytest tests/aim_ultra/test_c3_c4_and_qual001_ingestion.py tests/aim_ultra/test_qual003_receipt_validator.py -v
+      - name: Upload GitHub-hosted replay receipt artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qual003-github-hosted-receipt
+          path: qual003-github-hosted-receipt.json
+          retention-days: 30

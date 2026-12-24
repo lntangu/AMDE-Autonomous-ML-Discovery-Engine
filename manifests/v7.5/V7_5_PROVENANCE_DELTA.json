@@ -15,8 +15,8 @@
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "c6218f3593b979fb9d8002ce271a7402f23f818b41b477c7d53a94218141de64",
-      "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2) and public archive/technical-overview/GC2-001 links (origin/release-amde-automl, PR #37/#38) while keeping V7.1.1 SHA256SUMS.txt byte-identical."
+      "v7_5_sha256": "453e07a5eb4f6d64898d5c9697f2c18f15531b5833a5bea3719f15a10be6fa8b",
+      "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38), and V7.5/AIM ULTRA status callout & governance links while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
       "path": "pyproject.toml",

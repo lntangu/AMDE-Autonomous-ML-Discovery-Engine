@@ -4,7 +4,8 @@
 
 # AMDE — Autonomous Machine Learning Discovery Engine
 
-**Current release: AMDE V7.1 Stable (`7.1.1`)**
+- **Current release: AMDE V7.1 Stable (`7.1.1`)**
+- **V7.5 / AIM ULTRA integration branch (`amde/v7.5-foundation`):** `SOFTWARE_READY / RELEASE_BLOCKED_EXTERNAL` — AIM ULTRA is the neuro-symbolic discovery & research subsystem within AMDE V8 (dedicated SLM permanently `DEPRECATED_BY_PRODUCT_DECISION`; CPU-first offline core with zero mandatory GPU/LLM/weights). See [`docs/README.md`](docs/README.md), [`docs/aim-ultra/STATUS.md`](docs/aim-ultra/STATUS.md), [`docs/aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md`](docs/aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md), [`docs/development/BRANCH_STRATEGY.md`](docs/development/BRANCH_STRATEGY.md), and [`SECURITY.md`](SECURITY.md).
 
 **Distribution:** `amde-automl==7.1.1` (optional native runtime: `amde-v7-native==7.1.1`) — Python `3.10`–`3.14` on Windows AMD64 & Linux x86_64
 
