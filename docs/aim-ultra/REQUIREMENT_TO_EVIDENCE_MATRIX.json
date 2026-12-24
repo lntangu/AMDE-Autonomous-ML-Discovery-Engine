@@ -1,6 +1,6 @@
 {
   "schema_version": "amde.requirement_to_evidence_matrix.v1",
-  "generated_at_utc": "2026-12-24T06:50:00Z",
+  "generated_at_utc": "2026-12-24T08:25:00Z",
   "requirements": [
     {
       "id": "REQ-PROTECT-V711",
@@ -46,9 +46,9 @@
     },
     {
       "id": "REQ-SLM-R9-PREP",
-      "requirement": "Prepare hash-verified HEAD archive + decontaminated population-separated corpus + R9 DataParallel/bs=1 fixes locally",
-      "status": "PASS_LOCAL_PENDING_COMMIT_REBUILD",
-      "evidence": "scripts/aim_ultra/prepare_slm_v4_bundle.py + tests/aim_ultra/test_slm_v4_bundle.py + /home/lnta/aim_ultra_kaggle/slm_v4_bundle (23M, 322 clean AST + 9 empirical, 0 overlaps)"
+      "requirement": "Dedicated SLM bundle preparation (former R8->R9)",
+      "status": "DEPRECATED_BY_PRODUCT_DECISION",
+      "evidence": "ADR-2026-12-24 removed dedicated SLM from AIM ULTRA product scope; scripts/tests/report isolated under research/slm_deprecated/ with SHA256SUMS_DEPRECATED_SLM.txt."
     },
     {
       "id": "REQ-CGROUP-TRACK-B",
@@ -59,8 +59,8 @@
     {
       "id": "REQ-KAGGLE-R9-EXEC",
       "requirement": "Execute R9 Qwen3-1.7B training/eval on Kaggle dual-T4",
-      "status": "DEFERRED_QUOTA_AND_ACTIVE_R8",
-      "evidence": "Live api.quota_view() 2026-12-24T07:08Z reported timeUsed=71766.96s (19.94h), quotaRefreshTime=2026-12-26T00:00:00.000Z; R8 draft API status/output return 404"
+      "status": "DEPRECATED_BY_PRODUCT_DECISION",
+      "evidence": "Cancelled per ADR-2026-12-24 (do NOT resume R9 training). Preserved historical artifacts remain intact on WSL2 ext4 & Drive."
     },
     {
       "id": "REQ-QUAL003-EXTERNAL",

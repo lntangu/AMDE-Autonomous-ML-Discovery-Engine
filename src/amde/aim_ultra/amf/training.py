@@ -276,82 +276,24 @@ class BaseModelCandidate(CanonicalRecord):
         )
 
 
-BASE_MODEL_CANDIDATES: tuple[BaseModelCandidate, ...] = (
-    BaseModelCandidate(
-        model_id="HuggingFaceTB/SmolLM2-360M-Instruct",
-        family="smollm2",
-        architecture="llama_causal_lm",
-        version="1.0.0",
-        source_provider="huggingface_open_weight",
-        artifact_ref="hf://HuggingFaceTB/SmolLM2-360M-Instruct",
-        license_id="apache-2.0",
-        parameter_count=360_000_000,
-        context_length=8192,
-        estimated_fp16_vram_mib=960.0,
-        estimated_int4_vram_mib=420.0,
-        estimated_ram_mib=1100.0,
-        target_profiles=("dev_p2000_smoke", "kaggle_t4"),
-        notes="Fits 4 GiB P2000 sm_61 FP16 smoke and 16 GiB T4 sm_75 fast iteration; allow_bf16=False.",
-    ),
-    BaseModelCandidate(
-        model_id="Qwen/Qwen2.5-Coder-0.5B-Instruct",
-        family="qwen2.5_coder",
-        architecture="qwen2_causal_lm",
-        version="2.5.0",
-        source_provider="huggingface_open_weight",
-        artifact_ref="hf://Qwen/Qwen2.5-Coder-0.5B-Instruct",
-        license_id="apache-2.0",
-        parameter_count=494_000_000,
-        context_length=32768,
-        estimated_fp16_vram_mib=1350.0,
-        estimated_int4_vram_mib=620.0,
-        estimated_ram_mib=1536.0,
-        target_profiles=("dev_p2000_smoke", "kaggle_t4"),
-        notes="Code/JSON-oriented 0.5B Apache-2.0 candidate for P2000 smoke & T4 baselines; allow_bf16=False.",
-    ),
-    BaseModelCandidate(
-        model_id="Qwen/Qwen2.5-Coder-1.5B-Instruct",
-        family="qwen2.5_coder",
-        architecture="qwen2_causal_lm",
-        version="2.5.0",
-        source_provider="huggingface_open_weight",
-        artifact_ref="hf://Qwen/Qwen2.5-Coder-1.5B-Instruct",
-        license_id="apache-2.0",
-        parameter_count=1_540_000_000,
-        context_length=32768,
-        estimated_fp16_vram_mib=3600.0,
-        estimated_int4_vram_mib=1550.0,
-        estimated_ram_mib=3840.0,
-        target_profiles=("kaggle_t4",),
-        notes="Primary single-T4 (16 GiB sm_75, <=14 GiB budget) LoRA/QLoRA candidate; allow_bf16=False.",
-    ),
-    BaseModelCandidate(
-        model_id="HuggingFaceTB/SmolLM2-1.7B-Instruct",
-        family="smollm2",
-        architecture="llama_causal_lm",
-        version="1.0.0",
-        source_provider="huggingface_open_weight",
-        artifact_ref="hf://HuggingFaceTB/SmolLM2-1.7B-Instruct",
-        license_id="apache-2.0",
-        parameter_count=1_710_000_000,
-        context_length=8192,
-        estimated_fp16_vram_mib=3900.0,
-        estimated_int4_vram_mib=1700.0,
-        estimated_ram_mib=4096.0,
-        target_profiles=("kaggle_t4",),
-        notes="Compact 1.7B Apache-2.0 candidate for single-T4 sm_75 FP16/QLoRA; allow_bf16=False.",
-    ),
-)
+BASE_MODEL_CANDIDATES: tuple[BaseModelCandidate, ...] = ()
+"""Empty default catalog after ADR: Remove dedicated SLM from AIM ULTRA product scope.
+
+Callers using AMF for optional external open-weight models supply explicit
+`BaseModelCandidate` entries via `recommend_base_models(..., candidates=...)` or
+register verified `ModelCard` objects in `ModelRegistry`.
+"""
 
 
 def recommend_base_models(
     *,
+    candidates: Sequence[BaseModelCandidate] | None = None,
     target_profile: str = "kaggle_t4",
     max_vram_mib: float | None = None,
     license_policy: LicensePolicy | None = None,
     include_quantized_fit: bool = True,
 ) -> list[BaseModelCandidate]:
-    """Filter open-weight candidates by permissive license and single-GPU VRAM budget."""
+    """Filter caller-supplied open-weight candidates by permissive license and single-GPU VRAM budget."""
     pol = license_policy or LicensePolicy()
     allowed_lic = {lic.strip().lower() for lic in pol.allowed_licenses}
     if max_vram_mib is None:
@@ -359,8 +301,9 @@ def recommend_base_models(
     else:
         vram_cap = require_finite_float(max_vram_mib, "max_vram_mib", min_value=64.0)
 
+    pool = BASE_MODEL_CANDIDATES if candidates is None else candidates
     matches: list[BaseModelCandidate] = []
-    for cand in BASE_MODEL_CANDIDATES:
+    for cand in pool:
         if cand.license_id.strip().lower() not in allowed_lic:
             continue
         if any(tag not in cand.permitted_usage for tag in pol.required_usage_tags):

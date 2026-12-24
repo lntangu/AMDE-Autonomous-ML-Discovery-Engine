@@ -733,6 +733,8 @@ def _audit_licenses_and_model_provenance() -> dict[str, Any]:
 
     return {
         "passed": all_permissive and zero_fabricated_digests and corpus_rejects_disallowed,
+        "default_catalog_slm_free": len(BASE_MODEL_CANDIDATES) == 0,
+        "dedicated_slm_candidates": len(BASE_MODEL_CANDIDATES),
         "all_candidates_permissive_spdx": all_permissive,
         "zero_fabricated_weight_or_tokenizer_digests": zero_fabricated_digests,
         "corpus_builder_rejects_disallowed_license": corpus_rejects_disallowed,

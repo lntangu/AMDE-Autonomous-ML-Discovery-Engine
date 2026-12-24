@@ -156,7 +156,7 @@ def preflight_kaggle_environment(
 
 def generate_kaggle_training_script(
     *,
-    base_model_id: str = "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    base_model_id: str = "external-model-unspecified",
     corpus_manifest_sha256: str | None = None,
     corpus_files_sha256: Mapping[str, str] | None = None,
     seed: int = 42,
@@ -472,7 +472,7 @@ def build_kaggle_training_bundle(
     title: str = "AMDE AIM ULTRA Training",
     dataset_sources: Sequence[str] = (),
     model_sources: Sequence[str] = (),
-    base_model_id: str = "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    base_model_id: str = "external-model-unspecified",
     corpus_manifest_sha256: str | None = None,
     corpus_files_sha256: Mapping[str, str] | None = None,
     seed: int = 42,

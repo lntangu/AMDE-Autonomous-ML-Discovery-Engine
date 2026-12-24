@@ -205,6 +205,11 @@ class HybridSemanticMemoryIndex:
         self._term_freqs: dict[str, Counter[str]] = {}
         self._vectors: dict[str, np.ndarray] = {}
         self._doc_freq: Counter[str] = Counter()
+        self._total_token_count: int = 0
+        self._vec_matrix_dirty: bool = True
+        self._vec_ids: list[str] = []
+        self._vec_row_by_id: dict[str, int] = {}
+        self._vec_matrix: np.ndarray | None = None
         self._holdout_families: set[str] = set()
         self._holdout_dataset_hashes: set[str] = set()
 
@@ -243,8 +248,10 @@ class HybridSemanticMemoryIndex:
             if self._doc_freq[tok] <= 0:
                 del self._doc_freq[tok]
         self._records.pop(record_id, None)
-        self._tokens.pop(record_id, None)
+        removed_tokens = self._tokens.pop(record_id, ())
+        self._total_token_count = max(0, self._total_token_count - len(removed_tokens))
         self._vectors.pop(record_id, None)
+        self._vec_matrix_dirty = True
 
     def register_holdout_family(self, family: str) -> int:
         fam = require_non_empty_str(family, "family", max_len=128)
@@ -291,8 +298,10 @@ class HybridSemanticMemoryIndex:
             self._doc_freq[tok] += 1
         self._records[safe_rec.record_id] = safe_rec
         self._tokens[safe_rec.record_id] = tokens
+        self._total_token_count += len(tokens)
         self._term_freqs[safe_rec.record_id] = tf
         self._vectors[safe_rec.record_id] = vec
+        self._vec_matrix_dirty = True
         return {"status": "INDEXED", "record_id": safe_rec.record_id}
 
     def sync_from_knowledge_store(self, store: ContinualKnowledgeStore) -> dict[str, Any]:
@@ -397,14 +406,35 @@ class HybridSemanticMemoryIndex:
 
         q_tokens = tokenize_identifier_aware(query)
         q_vec = self._embed_fn(query)
+        q_norm = float(np.linalg.norm(q_vec))
         n_docs = len(self._records)
-        avgdl = sum(len(t) for t in self._tokens.values()) / max(1, n_docs)
+        avgdl = self._total_token_count / max(1, n_docs)
         k1 = 1.2
         b = 0.75
 
-        scored: list[tuple[float, str, dict[str, Any]]] = []
+        if self._vec_matrix_dirty:
+            ids = list(self._vectors.keys())
+            self._vec_ids = ids
+            self._vec_row_by_id = {rid: idx for idx, rid in enumerate(ids)}
+            if ids:
+                mat = np.stack([self._vectors[rid] for rid in ids], axis=0).astype(np.float32, copy=False)
+                norms = np.linalg.norm(mat, axis=1, keepdims=True)
+                safe_norms = np.where(norms > 0.0, norms, np.float32(1.0))
+                self._vec_matrix = np.where(norms > 0.0, mat / safe_norms, np.float32(0.0))
+            else:
+                self._vec_matrix = None
+            self._vec_matrix_dirty = False
+
+        if self._vec_matrix is not None and q_norm > 0.0:
+            q_unit = (q_vec / np.float32(q_norm)).astype(np.float32, copy=False)
+            cos_all = self._vec_matrix @ q_unit
+        else:
+            cos_all = None
+
+        scored: list[tuple[float, str, IndexedRecord, float, float]] = []
         raw_lex: dict[str, float] = {}
         raw_vec: dict[str, float] = {}
+        unique_q_tokens = set(q_tokens)
 
         candidates: list[IndexedRecord] = []
         for rid, rec in self._records.items():
@@ -436,7 +466,7 @@ class HybridSemanticMemoryIndex:
             tf = self._term_freqs[rid]
             dl = max(1, len(self._tokens[rid]))
             bm25 = 0.0
-            for qt in set(q_tokens):
+            for qt in unique_q_tokens:
                 f = tf.get(qt, 0)
                 if f <= 0:
                     continue
@@ -445,9 +475,11 @@ class HybridSemanticMemoryIndex:
                 bm25 += idf * (f * (k1 + 1.0)) / (f + k1 * (1.0 - b + b * dl / max(1e-9, avgdl)))
             raw_lex[rid] = bm25
 
-            d_vec = self._vectors[rid]
-            cos = float(np.dot(q_vec, d_vec)) if (float(np.linalg.norm(q_vec)) > 0.0 and float(np.linalg.norm(d_vec)) > 0.0) else 0.0
-            raw_vec[rid] = max(0.0, cos)
+            if cos_all is not None:
+                row_idx = self._vec_row_by_id[rid]
+                raw_vec[rid] = max(0.0, float(cos_all[row_idx]))
+            else:
+                raw_vec[rid] = 0.0
 
         max_lex = max(raw_lex.values(), default=0.0)
         w_sum = lw + vw
@@ -456,21 +488,18 @@ class HybridSemanticMemoryIndex:
             lex_norm = (raw_lex[rid] / max_lex) if max_lex > 0.0 else 0.0
             vec_score = raw_vec[rid]
             combined = (lw * lex_norm + vw * vec_score) / w_sum
-            scored.append(
-                (
-                    combined,
-                    rid,
-                    {
-                        "record": _clone_indexed_record(rec).to_dict(),
-                        "combined_score": round(combined, 6),
-                        "lexical_score": round(lex_norm, 6),
-                        "vector_score": round(vec_score, 6),
-                        "embedding_backend": self.embedding_backend,
-                    },
-                )
-            )
+            scored.append((combined, rid, rec, lex_norm, vec_score))
         scored.sort(key=lambda item: (-item[0], item[1]))
-        return [item[2] for item in scored[:k]]
+        return [
+            {
+                "record": _clone_indexed_record(rec).to_dict(),
+                "combined_score": round(combined, 6),
+                "lexical_score": round(lex_norm, 6),
+                "vector_score": round(vec_score, 6),
+                "embedding_backend": self.embedding_backend,
+            }
+            for combined, _, rec, lex_norm, vec_score in scored[:k]
+        ]
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -609,6 +638,11 @@ class HybridSemanticMemoryIndex:
         self._term_freqs = staged._term_freqs
         self._vectors = staged._vectors
         self._doc_freq = staged._doc_freq
+        self._total_token_count = staged._total_token_count
+        self._vec_matrix_dirty = True
+        self._vec_ids = []
+        self._vec_row_by_id = {}
+        self._vec_matrix = None
         self._holdout_families = staged._holdout_families
         self._holdout_dataset_hashes = staged._holdout_dataset_hashes
         return {"snapshot_id": sid, "state_sha256": expected_sha, "record_count": len(self._records)}

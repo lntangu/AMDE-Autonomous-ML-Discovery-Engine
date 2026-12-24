@@ -1,11 +1,13 @@
 {
   "schema_version": "amde.capability_completeness_matrix.v1",
-  "generated_at_utc": "2026-12-24T06:50:00Z",
+  "generated_at_utc": "2026-12-24T08:25:00Z",
   "authoritative_source": "docs/aim-ultra/PLATFORM_CAPABILITY_REGISTER.md",
   "summary": {
     "total_unique_aim_ultra_ids": 48,
     "deprecated_excluded": 4,
     "deprecated_ids": ["RES-001", "EVD-001", "VCFE-001", "VCFE-002"],
+    "slm_product_scope_status": "DEPRECATED_BY_PRODUCT_DECISION",
+    "slm_product_scope_adr": "ADR-2026-12-24: Remove dedicated SLM from AIM ULTRA product scope.",
     "active_denominator": 44,
     "active_total_weight": 114.5,
     "status_counts": {
@@ -18,7 +20,7 @@
       "QUALIFIED_FULL_RELEASE": 0
     },
     "arithmetic_check": "42 + 0 + 0 + 1 + 1 + 0 = 44 active; 44 + 4 deprecated = 48 total",
-    "note_honest_scope": "NO_GO for public stable release pending QUAL-003 (Q-10) external replay and owner approval. New AMF runtime adapter strengthens AMF-001/002/003 without inflating the denominator."
+    "note_honest_scope": "Dedicated SLM permanently removed from AIM ULTRA product scope (DEPRECATED_BY_PRODUCT_DECISION; isolated under research/slm_deprecated/). Generic provider-neutral AMF remains active. NO_GO for public stable release pending QUAL-003 (Q-10) external replay and owner approval."
   },
   "active_exceptions": [
     {
@@ -65,9 +67,14 @@
       "status": "IMPLEMENTED_AND_VERIFIED_LOCAL_AND_WSL2_REAL_V2_SAFETENSORS"
     },
     {
-      "path": "scripts/aim_ultra/prepare_slm_v4_bundle.py",
+      "path": "research/slm_deprecated/",
       "maps_to_caps": ["DATA-002", "MM-002", "KAG-001"],
-      "status": "IMPLEMENTED_AND_VERIFIED_LOCAL_NO_REMOTE_PUSH"
+      "status": "DEPRECATED_BY_PRODUCT_DECISION_ISOLATED_RESEARCH_ARCHIVE"
+    },
+    {
+      "path": "tests/aim_ultra/test_slm_removal_and_core_independence.py",
+      "maps_to_caps": ["AMF-001", "AMF-002", "AMF-003", "CORE-001"],
+      "status": "ACTIVE_SLM_REMOVAL_AND_OFFLINE_CORE_GATE"
     }
   ]
 }

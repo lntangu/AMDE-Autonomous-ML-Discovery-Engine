@@ -175,12 +175,45 @@ def test_fixture_symlink_rejected(tmp_path: Path) -> None:
 
 
 def test_live_repository_dual_domain_manifest_passes() -> None:
+    """Verify V7.5 dual-anchor provenance passes without weakening strict V7.1.1 detection."""
+    v75_path = REPO_ROOT / "scripts" / "aim_ultra" / "verify_v7_5_provenance.py"
+    spec = importlib.util.spec_from_file_location("verify_v7_5_provenance", str(v75_path))
+    assert spec is not None and spec.loader is not None
+    v75_mod = importlib.util.module_from_spec(spec)
+    sys.modules["verify_v7_5_provenance"] = v75_mod
+    spec.loader.exec_module(v75_mod)
+
+    v75_rep = v75_mod.verify_v7_5_provenance(root=REPO_ROOT)
+    assert v75_rep["passed"] is True, json.dumps(v75_rep, indent=2)
+    assert v75_rep["release_manifest_byte_identical"] is True
+    assert v75_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
+    assert v75_rep["v7_1_1_total_entries"] == 1274
+    assert v75_rep["v7_1_1_unchanged_count"] == 1269
+    assert len(v75_rep["v7_5_verified_deltas"]) == 5
+    assert v75_rep["overlap_count"] == 0
+    assert v75_rep["missing_count"] == 0
+    assert v75_rep["extra_count"] == 0
+    assert v75_rep["error_count"] == 0
+
+    # Defense-in-depth: strict V7.1.1 release-entry verifier MUST still detect all 5 intentional V7.5 deltas.
     mod = _load_mod()
-    rep = mod.verify_research_manifest(root=REPO_ROOT, verify_release_entries=True)
-    assert rep["passed"] is True, json.dumps(rep, indent=2)
-    assert rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
-    assert rep["release_entry_count"] == 1274
-    assert rep["release_checked_count"] == 1274
-    assert rep["overlap_count"] == 0
-    assert rep["missing_from_union_count"] == 0
-    assert rep["extra_in_union_count"] == 0
+    strict_rep = mod.verify_research_manifest(root=REPO_ROOT, verify_release_entries=True)
+    assert strict_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
+    assert strict_rep["overlap_count"] == 0
+    assert strict_rep["missing_from_union_count"] == 0
+    assert strict_rep["extra_in_union_count"] == 0
+    assert strict_rep["passed"] is False
+    assert sorted(
+        e.split("release sha256 mismatch: ", 1)[1].split(" ", 1)[0]
+        for e in strict_rep["errors"]
+        if "release sha256 mismatch: " in e
+    ) == sorted(v75_rep["v7_5_verified_deltas"])
+
+
+def test_cross_os_windows_gitdir_translation_safety(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _load_mod()
+    monkeypatch.setattr(mod.os, "name", "posix")
+    # Invalid traversal / missing drive paths must fail closed (return None).
+    for bad in ("gitdir: C:/../../etc/passwd\n", "gitdir: /not/windows/path\n", "not a gitdir file\n"):
+        (tmp_path / ".git").write_text(bad, encoding="utf-8")
+        assert mod._translate_windows_gitdir_for_posix(tmp_path) is None

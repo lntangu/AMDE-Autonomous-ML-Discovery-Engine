@@ -15,6 +15,7 @@ import pytest
 
 from amde.aim_ultra.amf import (
     BASE_MODEL_CANDIDATES,
+    BaseModelCandidate,
     LicensePolicy,
     LocalTransformersPredictor,
     MicroCausalLM,
@@ -101,12 +102,45 @@ def test_lazy_ml_imports_and_base_model_catalog_honesty() -> None:
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
-    assert len(BASE_MODEL_CANDIDATES) >= 4
-    t4_models = recommend_base_models(target_profile="kaggle_t4")
-    p2000_models = recommend_base_models(target_profile="dev_p2000_smoke")
-    assert len(t4_models) >= 3
-    assert len(p2000_models) >= 2
-    for cand in BASE_MODEL_CANDIDATES:
+    assert BASE_MODEL_CANDIDATES == ()
+    fixture_cands = (
+        BaseModelCandidate(
+            model_id="fixture/open-small-0.3b",
+            family="fixture_open",
+            architecture="causal_lm",
+            version="1.0.0",
+            source_provider="fixture_registry",
+            artifact_ref="fixture://open-small-0.3b",
+            license_id="apache-2.0",
+            parameter_count=300_000_000,
+            context_length=4096,
+            estimated_fp16_vram_mib=900.0,
+            estimated_int4_vram_mib=400.0,
+            estimated_ram_mib=1024.0,
+            target_profiles=("dev_p2000_smoke", "kaggle_t4"),
+        ),
+        BaseModelCandidate(
+            model_id="fixture/open-medium-1.5b",
+            family="fixture_open",
+            architecture="causal_lm",
+            version="1.0.0",
+            source_provider="fixture_registry",
+            artifact_ref="fixture://open-medium-1.5b",
+            license_id="apache-2.0",
+            parameter_count=1_500_000_000,
+            context_length=8192,
+            estimated_fp16_vram_mib=3600.0,
+            estimated_int4_vram_mib=1550.0,
+            estimated_ram_mib=3840.0,
+            target_profiles=("kaggle_t4",),
+        ),
+    )
+    t4_models = recommend_base_models(candidates=fixture_cands, target_profile="kaggle_t4")
+    p2000_models = recommend_base_models(candidates=fixture_cands, target_profile="dev_p2000_smoke")
+    assert len(t4_models) == 2
+    assert len(p2000_models) == 1
+    assert recommend_base_models(target_profile="kaggle_t4") == []
+    for cand in fixture_cands:
         assert cand.license_id.lower() == "apache-2.0"
         assert cand.allow_bf16_on_t4 is False
         assert cand.weight_sha256 is None

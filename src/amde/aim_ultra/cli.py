@@ -26,7 +26,6 @@ import sqlite3
 import sys
 from typing import Any, Mapping, Sequence
 
-from .amf import LicensePolicy, ModelCard, ModelRegistry
 from .contracts import (
     AimUltraError,
     BrokenChainError,
@@ -44,12 +43,10 @@ from .contracts import (
     strict_json_loads,
     utc_now_iso,
 )
-from .discovery_loop import UnifiedDiscoveryEngine
 from .failure_atlas import FailureAtlas, FailureCategory
 from .providers.connectors import create_default_provider_registry
 from .providers.kaggle import KaggleProviderAdapter
 from .resource_v2 import ResourceControllerV2, probe_host_resources, profile_dev_workstation
-from .workflows import run_amf_vertical_slice, run_discovery_vertical_slice
 
 _MAX_READ_BYTES = 32 * 1024 * 1024
 _WINDOWS_RESERVED: frozenset[str] = WINDOWS_RESERVED_NAMES
@@ -468,6 +465,8 @@ def project_amf(
     catalog_path: str | Path | None = None,
     work_dir: str | Path | None = None,
 ) -> dict[str, Any]:
+    from .amf import LicensePolicy, ModelCard, ModelRegistry  # Lazy import: avoid eager NumPy on CLI startup
+
     policy = LicensePolicy()
     catalog_summary: dict[str, Any] | None = None
     if catalog_path is not None:
@@ -651,6 +650,8 @@ def run_slice_command(
     eval_cap = require_int_not_bool(max_evals, "max_evals", min_value=1, max_value=32)
 
     if slice_kind == "discovery":
+        from .workflows import run_discovery_vertical_slice  # Lazy import: avoid eager sklearn via amde.v6
+
         res = run_discovery_vertical_slice(root, seed=seed_val)
         payload = {
             "schema_version": SCHEMA_VERSION,
@@ -663,6 +664,8 @@ def run_slice_command(
         return payload
 
     if slice_kind == "amf":
+        from .workflows import run_amf_vertical_slice  # Lazy import
+
         res = run_amf_vertical_slice(root)
         payload = {
             "schema_version": SCHEMA_VERSION,
@@ -676,6 +679,8 @@ def run_slice_command(
 
     if slice_kind != "unified":
         raise ContractValidationError(f"Unsupported slice kind: {slice_kind!r}")
+
+    from .discovery_loop import UnifiedDiscoveryEngine  # Lazy import: avoid ~2.8s sklearn import on --help/status
 
     policy = VerificationPolicy(property_test_trials=4, property_test_seed=seed_val, require_formal_bounds=False)
     cycles: list[dict[str, Any]] = []

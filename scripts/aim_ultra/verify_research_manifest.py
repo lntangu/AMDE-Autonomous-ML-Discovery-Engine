@@ -113,8 +113,40 @@ def _is_safe_relpath(rel: str, root_resolved: Path, _checked_dirs: dict[str, boo
     return True, "ok"
 
 
+def _translate_windows_gitdir_for_posix(root: Path) -> Path | None:
+    """Translate a Windows worktree `.git` file (`gitdir: C:/...`) read-only on WSL/POSIX."""
+    if os.name != "posix":
+        return None
+    dot_git = root / ".git"
+    if not dot_git.is_file() or dot_git.is_symlink():
+        return None
+    try:
+        raw = dot_git.read_text(encoding="utf-8", errors="strict").strip()
+    except OSError:
+        return None
+    if not raw.startswith("gitdir:"):
+        return None
+    win_target = raw.split(":", 1)[1].strip().replace("\\", "/")
+    if "\x00" in win_target or len(win_target) < 4 or win_target[1] != ":" or not win_target[0].isalpha():
+        return None
+    drive = win_target[0].lower()
+    rest = win_target[2:].lstrip("/")
+    if not rest or ".." in rest.split("/"):
+        return None
+    mnt_root = Path("/mnt") / drive
+    candidate = mnt_root / Path(*rest.split("/"))
+    if candidate.is_symlink() or not candidate.is_dir():
+        return None
+    try:
+        resolved = candidate.resolve()
+        resolved.relative_to(mnt_root.resolve())
+    except (OSError, ValueError):
+        return None
+    return resolved
+
+
 def git_ls_files_z(root: Path, git_executable: str | None = None) -> list[str]:
-    """List Git-tracked files safely using NUL-delimited `git ls-files -z`."""
+    """List Git-tracked files safely using NUL-delimited `git ls-files -z` (supports cross-OS WSL `.git` pointers)."""
     exe = git_executable or shutil.which("git")
     if exe is None:
         raise FileNotFoundError("git executable not found")
@@ -126,6 +158,16 @@ def git_ls_files_z(root: Path, git_executable: str | None = None) -> list[str]:
         capture_output=True,
         check=False,
     )
+    if proc.returncode != 0:
+        translated_gitdir = _translate_windows_gitdir_for_posix(root)
+        if translated_gitdir is not None:
+            proc = subprocess.run(
+                [exe, f"--git-dir={translated_gitdir}", f"--work-tree={root}", "ls-files", "-z"],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                check=False,
+            )
     if proc.returncode != 0:
         err = proc.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"git ls-files -z failed (rc={proc.returncode}): {err}")
