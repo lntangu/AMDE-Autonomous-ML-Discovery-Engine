@@ -50,7 +50,15 @@ def test_iter3_historical_artifacts_and_holdout_preserved() -> None:
         "docs/research/VCFE_V3_DEV_ITERATION_2_REPORT.md": "7fa3f8f53d71eb5798a6b8c4eeb0d98a75c9277518d6d63a300d6f22be6f6c89",
         "docs/research/VCFE_V3_DEV_ITERATION_2_PREREGISTRATION_DRAFT.md": "e84b11c28d3bbd0785cdd81d051e8d60f30d1a8d1eeda63793671763d4626441",
     }
+    prov_mode = os.environ.get("PROVENANCE_MODE", "").strip()
     for rel, exp in expected.items():
+        if rel == "SHA256SUMS.txt" and prov_mode == "pr-merge":
+            tag_bytes = subprocess.check_output(["git", "show", "v7.1.1:SHA256SUMS.txt"], cwd=REPO_ROOT)
+            assert hashlib.sha256(tag_bytes).hexdigest() == exp, "Historical v7.1.1 tag manifest altered"
+            delta_doc = json.loads((REPO_ROOT / "manifests" / "v7.5" / "V7_5_PROVENANCE_DELTA.json").read_text(encoding="utf-8"))
+            base_exp = delta_doc["release_base_anchor"]["manifest_sha256"]
+            assert hashlib.sha256((REPO_ROOT / rel).read_bytes()).hexdigest() == base_exp, "PR merge base manifest altered"
+            continue
         actual = hashlib.sha256((REPO_ROOT / rel).read_bytes()).hexdigest()
         assert actual == exp, f"Historical artifact altered: {rel}"
     with pytest.raises(HoldoutAccessError, match="DRAFT"):

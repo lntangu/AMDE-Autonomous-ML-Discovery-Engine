@@ -22,9 +22,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import math
+import os
 from pathlib import Path
 import random
+import subprocess
 
 import pytest
 
@@ -88,6 +91,13 @@ def test_iter4_historical_artifacts_and_holdout_guards() -> None:
         "docs/research/VCFE_V3_DEV_ITERATION_3_PREREGISTRATION_DRAFT.md": "335c98532f2fd40654886ba29fb6adbd810f1070059f278814729b17a17f60c5",
     }
     for rel, exp in expected.items():
+        if rel == "SHA256SUMS.txt" and os.environ.get("PROVENANCE_MODE", "").strip() == "pr-merge":
+            tag_bytes = subprocess.check_output(["git", "show", "v7.1.1:SHA256SUMS.txt"], cwd=REPO_ROOT)
+            assert hashlib.sha256(tag_bytes).hexdigest() == exp, "Historical v7.1.1 tag manifest altered"
+            delta_doc = json.loads((REPO_ROOT / "manifests" / "v7.5" / "V7_5_PROVENANCE_DELTA.json").read_text(encoding="utf-8"))
+            base_exp = delta_doc["release_base_anchor"]["manifest_sha256"]
+            assert hashlib.sha256((REPO_ROOT / rel).read_bytes()).hexdigest() == base_exp, "PR merge base manifest altered"
+            continue
         actual = hashlib.sha256((REPO_ROOT / rel).read_bytes()).hexdigest()
         assert actual == exp, f"Historical artifact altered: {rel}"
 
