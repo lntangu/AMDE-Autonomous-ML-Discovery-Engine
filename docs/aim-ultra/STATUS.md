@@ -46,6 +46,6 @@
 
 ## 5. Active Blockers
 
-- **`QUAL-003` (`Q-10`):** `BLOCKED_EXTERNAL` (independent external host/operator replay pending).
-- **Publication gate:** Owner has not authorized push/merge/tag/publish; `origin/release-amde-automl` (`1c7b138`) still precedes PR `#43` branding and V7.5/AIM ULTRA commits.
+- **`QUAL-003` (`Q-10`):** Cloud-VM host replay **PASS** (`51562389605`, receipt `c060f06e...`, `VERIFIED_MATCH`, `clears_full_q10=false`), but independent **third-party human operator attestation** remains **`BLOCKED_EXTERNAL`**.
+- **Publication gate (Draft PR `#44` open):** `amde/v7.5-foundation` (`b8c7433`) passes `AIM ULTRA Foundation` `8/8` (`51562389564`), while PR merge-commit CI (`51562401105`) exposes a real dual-manifest reconciliation conflict against `origin/release-amde-automl` (`1c7b138`, `SHA256SUMS.txt` `808a3e84...` `1,278` entries vs `v7.1.1` `aedc09d1...` `1,274` entries + `README.md` hash). Release version/CI pins, branch protection, and owner sign-off also remain pending — see [FINAL_GO_AND_GITHUB_RELEASE_REPORT.md](FINAL_GO_AND_GITHUB_RELEASE_REPORT.md).
 - **Capability census:** `N=44` active (`42` verified, `1` `EXPERIMENTAL` [`VCFE-003`], `1` `BLOCKED` [`QUAL-003`]); no fabricated completion percentages reported.

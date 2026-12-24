@@ -17,6 +17,7 @@
 - [Architectural Decisions (ADR)](aim-ultra/DECISIONS.md) — includes `ADR: Remove dedicated SLM from AIM ULTRA product scope.`
 - [Verified Test & Benchmark Evidence](aim-ultra/TEST_EVIDENCE.md)
 - [Release Readiness Report](aim-ultra/RELEASE_READINESS_REPORT.md)
+- [Final GO & GitHub Publication Report](aim-ultra/FINAL_GO_AND_GITHUB_RELEASE_REPORT.md) — `SOFTWARE_READY`, Draft PR `#44`, live CI, `QUAL-003` cloud replay vs pending `Q-10`
 - [QUAL-003 (`Q-10`) External Replay Runbook](aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md)
 - [File Map](aim-ultra/FILE_MAP.md) · [Execution Log](aim-ultra/EXECUTION_LOG.md) · [Next Action](aim-ultra/NEXT_ACTION.md) · [Handoff](aim-ultra/HANDOFF.md)
 - [Deprecated SLM Research Archive](../research/slm_deprecated/README.md) (`DEPRECATED_BY_PRODUCT_DECISION`)

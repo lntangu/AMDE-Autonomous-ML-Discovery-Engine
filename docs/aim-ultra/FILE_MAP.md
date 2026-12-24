@@ -54,6 +54,7 @@
 
 - `verify_research_manifest.py` — dual-domain manifest verifier (cross-OS WSL `.git` read-only translation supported)
 - `verify_v7_5_provenance.py` — strict dual-anchor V7.5 provenance verifier
+- `validate_qual003_receipt.py` — strict `QUAL-003` receipt validator (`--mode host-replay` vs `--mode external-operator`)
 - `rclone_safe_transfer.py` — atomic SHA-256-verified rclone helper (`copyto` + `hashsum`, `--immutable`, non-fatal timeout/OSError)
 - `kaggle_train_pipeline.py` — generic optional `KAG-001` Kaggle packaging/preflight/smoke pipeline (default `"external-model-unspecified"`)
 - `run_full_qualification.py` — repeated-trial benchmarks, security/integrity audit & 5-stage gate evaluator
@@ -78,4 +79,5 @@ Marked `DEPRECATED_BY_PRODUCT_DECISION` and verified via `research/slm_deprecate
 - `scripts/quota_ops/` (frozen vs `45374f6`)
 - `docs/aim-ultra/{QUAL001_*,QUAL002_*,BENCHMARK_EVIDENCE_M6*,QUALIFICATION_REPORT*}` (immutable historical evidence)
 - `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` (`42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5`) + `docs/aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md`
+- `docs/aim-ultra/FINAL_GO_AND_GITHUB_RELEASE_REPORT.md` — authoritative GitHub publication, CI, `QUAL-003` cloud receipt & blocker summary
 - `docs/quota-ops/ENGINEERING_LEDGER.json`

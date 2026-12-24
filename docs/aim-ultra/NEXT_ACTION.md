@@ -10,12 +10,14 @@
   2. Ingest the signed external evidence receipt without modifying historical evidence files.
   3. Re-run `scripts/aim_ultra/verify_v7_5_provenance.py --json` and the release candidate gate.
 
-## 2. Repository Consolidation (Requires Explicit Owner Authorization)
+## 2. Repository Consolidation (Draft PR `#44` Open; Merge/Tag/Release Pending Approval)
 
-- Default remote branch `origin/release-amde-automl` (`1c7b138`) does not yet contain PR `#43` branding emblem (`assets/branding/amde-symbol.png`) or the `amde/v7.5-foundation` AIM ULTRA changes.
-- Only after `QUAL-003` passes and the owner authorizes push/merge/tag/publish:
-  1. Prepare clean PR / integration commit on top of the approved base branch (never force-push protected refs or `v7.1.1`).
-  2. Publish PyPI / GitHub release from CI only after `RELEASE_GO`.
+- Draft PR `#44` (`amde/v7.5-foundation` -> `release-amde-automl`) is open; `push` CI `51562389564` passed `8/8`.
+- Before merging PR `#44`, reconcile the dual-manifest conflict exposed by `pull_request` merge-commit CI `51562401105` (`origin/release-amde-automl` `SHA256SUMS.txt` `808a3e84...`, `1,278` entries including `4` PR #37/#38 files + `README.md` hash vs `amde/v7.5-foundation`'s `v7.1.1` anchor `aedc09d1...`, `1,274` entries).
+- Also reconcile `pyproject.toml` (`7.1.1`), `publish-pypi.yml` (`v6.*`), `release-candidate-gate.cjs` (`v7.1.1`), enable branch protection on `release-amde-automl`, and obtain explicit owner approval.
+- Only after `QUAL-003` third-party `Q-10` passes and the owner authorizes merge/tag/publish:
+  1. Merge PR `#44` cleanly (never force-push protected refs or `v7.1.1`).
+  2. Tag and publish PyPI / GitHub release from CI only after `AIM_ULTRA_GO`.
 
 ## 3. Do NOT Do
 
