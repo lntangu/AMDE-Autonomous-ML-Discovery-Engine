@@ -32,8 +32,11 @@ def test_extract_repo_ast_and_empirical_separation(tmp_path: Path) -> None:
     assert any(r.metadata.get("source_bytes", 0) > 10_000 for r in ast_recs)
 
     emp_recs, emp_stats = mod.extract_empirical_verified_records(REPO_ROOT)
-    assert emp_stats["records_extracted"] >= 5
+    assert emp_stats["records_extracted"] >= 9  # 5 summaries + 4 V3 rescored variants!
     assert all(r.source_id == "empirical_verified" for r in emp_recs)
+    # MINOR-4: Every emitted completion must parse cleanly as valid JSON (never mid-JSON sliced!)
+    for rec in ast_recs + emp_recs:
+        json.loads(rec.completion)
 
     # Full bundle (skip archive to stay fast here; separate test checks archive!)
     manifest = mod.build_slm_v4_bundle(REPO_ROOT, tmp_path / "bundle", export_source=False)
@@ -65,6 +68,12 @@ def test_extract_repo_ast_and_empirical_separation(tmp_path: Path) -> None:
     assert p_ddp.use_data_parallel is False
     assert p_ddp.mode == "ddp_torchrun"
     assert p_ddp.effective_global_batch == 16
+    assert p_ddp.dtype == "fp16"
+
+    # MINOR-1: Pascal sm_61 (Quadro P2000) must use fp16, Ampere+ sm_80 uses bf16!
+    assert hmod.choose_training_topology(device_count=1, compute_capability="6.1").dtype == "fp16"
+    assert hmod.choose_training_topology(device_count=1, compute_capability="8.0").dtype == "bf16"
+    assert hmod.choose_training_topology(device_count=0, compute_capability="8.0").dtype == "fp32"
 
     batches = hmod.iter_prompt_batches([f"p{i}" for i in range(19)], batch_size=8)
     assert [len(b) for b in batches] == [8, 8, 3]
@@ -74,7 +83,14 @@ def test_secret_scanner_and_source_archive_provenance(tmp_path: Path) -> None:
     mod = _load_module()
     assert mod._contains_secret("token = '" + "ghp_" + "1234567890abcdefghij1234'") is not None
     assert mod._contains_secret("KGAT_" + "0123456789abcdef0123") is not None
+    assert mod._contains_secret("sk-" + "1234567890abcdefghij1234") is not None
     assert mod._contains_secret("clean code without credentials") is None
+
+    try:
+        mod.export_verified_source_archive(REPO_ROOT, tmp_path / "bad_ref", ref="--option-injection")
+        raise AssertionError("Expected ValueError on leading-hyphen git ref")
+    except ValueError:
+        pass
 
     prov = mod.export_verified_source_archive(REPO_ROOT, tmp_path / "src_out", ref="HEAD")
     assert len(prov["resolved_commit_sha"]) == 40

@@ -52,6 +52,7 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"AIza[0-9A-Za-z\-_]{20,}"),
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"KGAT_[A-Za-z0-9]{16,}"),
+    re.compile(r"sk-[A-Za-z0-9]{20,}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"(?i)(api[_-]?key|access[_-]?token|kaggle[_-]?key)\s*[:=]\s*['\"][A-Za-z0-9_\-]{16,}['\"]"),
 )
@@ -77,10 +78,29 @@ def _git_output(repo_root: Path, args: Sequence[str]) -> str:
     return proc.stdout.strip()
 
 
+def _bounded_canonical_json(obj: Mapping[str, Any], max_chars: int) -> str:
+    """Serialize `obj` as valid canonical JSON within `max_chars` (never slices mid-JSON)."""
+    text = strict_canonical_json(dict(obj))
+    if len(text) <= max_chars:
+        return text
+    shrunk = {
+        k: v
+        for k, v in obj.items()
+        if isinstance(v, (str, int, float, bool)) or v is None
+    }
+    shrunk["truncated_fields"] = True
+    shrunk_text = strict_canonical_json(shrunk)
+    if len(shrunk_text) > max_chars:
+        raise ValueError(f"Canonical JSON still exceeds max_chars={max_chars} after shrinking ({len(shrunk_text)})")
+    return shrunk_text
+
+
 def export_verified_source_archive(repo_root: Path, output_dir: Path, *, ref: str = "HEAD") -> dict[str, Any]:
     """Create a deterministic tar.gz archive of `ref` with exact SHA-256 and provenance metadata."""
+    if not ref or ref.startswith("-") or not re.fullmatch(r"[A-Za-z0-9._/\-\^~@{}]+", ref):
+        raise ValueError(f"Invalid or unsafe git ref: {ref!r}")
     output_dir.mkdir(parents=True, exist_ok=True)
-    commit_sha = _git_output(repo_root, ["rev-parse", ref])
+    commit_sha = _git_output(repo_root, ["rev-parse", "--verify", f"{ref}^{{commit}}"])
     branch = _git_output(repo_root, ["rev-parse", "--abbrev-ref", "HEAD"])
     status_porcelain = _git_output(repo_root, ["status", "--porcelain", "--untracked-files=no"])
     archive_path = output_dir / f"amde_source_{commit_sha[:12]}.tar.gz"
@@ -204,7 +224,7 @@ def extract_repo_ast_contract_records(
                 summary_obj["public_functions"] = [
                     {"name": f["name"], "args": f["args"][:8]} for f in functions[:16]
                 ]
-                comp = strict_canonical_json(summary_obj)[:max_completion_chars]
+                comp = _bounded_canonical_json(summary_obj, max_completion_chars)
             prompt = (
                 f"Describe the public architecture contract, classes, and functions of AMDE module "
                 f"`{rel}` as canonical JSON."
@@ -236,16 +256,13 @@ def extract_repo_ast_contract_records(
 
         # Also emit focused per-class contract rows so large modules contribute full coverage
         for cls in classes:
-            cls_payload = strict_canonical_json(
-                {
-                    "module_path": rel,
-                    "class_name": cls["name"],
-                    "summary": cls["doc"],
-                    "methods": cls["methods"],
-                }
-            )
-            if len(cls_payload) > max_completion_chars:
-                cls_payload = cls_payload[:max_completion_chars]
+            cls_obj = {
+                "module_path": rel,
+                "class_name": cls["name"],
+                "summary": cls["doc"],
+                "methods": cls["methods"],
+            }
+            cls_payload = _bounded_canonical_json(cls_obj, max_completion_chars)
             cls_prompt = (
                 f"Summarize the contract and method signatures of class `{cls['name']}` "
                 f"defined in `{rel}` as JSON."
@@ -317,9 +334,7 @@ def extract_empirical_verified_records(
                 compact[k] = val
             elif isinstance(val, Mapping) and len(strict_canonical_json(dict(val))) <= 1200:
                 compact[k] = dict(val)
-        comp = strict_canonical_json(compact)
-        if len(comp) > 6000:
-            comp = comp[:6000]
+        comp = _bounded_canonical_json(compact, 6000)
         records.append(
             CorpusRecord.create(
                 record_id=f"emp_{tag}_summary",
@@ -342,37 +357,41 @@ def extract_empirical_verified_records(
             )
         )
 
-    # Also mine verified FailureAtlas/quantization trade-off diagnostics from V3 if present
+    # Also mine verified V3 rescored model metrics (`rescored_canonical_amde_suite` dict)
     v3_path = repo_root / "docs" / "aim-ultra" / "QUAL001_V3_INT4_WOQ_EVIDENCE.json"
     if v3_path.is_file():
         v3 = strict_json_loads(v3_path.read_text(encoding="utf-8"))
         if isinstance(v3, Mapping):
-            for k in ("variants", "results", "candidates", "quantization_results"):
-                seq = v3.get(k)
-                if isinstance(seq, list):
-                    for idx, item in enumerate(seq[:20]):
-                        if isinstance(item, Mapping):
-                            icomp = strict_canonical_json(dict(item))[:4000]
-                            records.append(
-                                CorpusRecord.create(
-                                    record_id=f"emp_v3_{k}_{idx}",
-                                    source_id="empirical_verified",
-                                    license_spdx=license_spdx,
-                                    split_role=SplitRole.TRAIN,
-                                    task_category="failure_diagnosis",
-                                    generator_family=f"empirical:qual001_v3_{idx}",
-                                    prompt=(
-                                        f"Analyze empirical quantization experiment entry #{idx} from "
-                                        f"QUAL001 V3 (`{k}`) and output its canonical JSON metrics and status."
-                                    ),
-                                    completion=icomp,
-                                    metadata={
-                                        "population": "empirical_verified",
-                                        "evidence_tag": "qual001_v3",
-                                        "entry_index": idx,
-                                    },
-                                )
-                            )
+            rescored = v3.get("rescored_canonical_amde_suite")
+            if isinstance(rescored, Mapping):
+                for variant_name in sorted(rescored.keys()):
+                    item = rescored[variant_name]
+                    if not isinstance(item, Mapping):
+                        continue
+                    icomp = _bounded_canonical_json(
+                        {"variant": variant_name, "metrics": {k: v for k, v in item.items() if k != "results"}},
+                        4000,
+                    )
+                    records.append(
+                        CorpusRecord.create(
+                            record_id=f"emp_v3_rescored_{variant_name}"[:200],
+                            source_id="empirical_verified",
+                            license_spdx=license_spdx,
+                            split_role=SplitRole.TRAIN,
+                            task_category="failure_diagnosis",
+                            generator_family=f"empirical:qual001_v3_{variant_name}",
+                            prompt=(
+                                f"Analyze verified QUAL001 V3 quantization variant `{variant_name}` "
+                                f"from `rescored_canonical_amde_suite` and output its canonical JSON metrics."
+                            ),
+                            completion=icomp,
+                            metadata={
+                                "population": "empirical_verified",
+                                "evidence_tag": "qual001_v3",
+                                "variant": variant_name,
+                            },
+                        )
+                    )
 
     return records, {"sources_used": sources_used, "records_extracted": len(records)}
 
@@ -417,8 +436,13 @@ def choose_training_topology(
         raise ValueError("device_count must be >= 0")
     if micro_batch_size < 1 or target_global_batch < 1:
         raise ValueError("batch sizes must be >= 1")
-    is_turing = compute_capability.startswith("7.")
-    dtype = "fp16" if (device_count > 0 and is_turing) else ("bf16" if device_count > 0 else "fp32")
+    major_str = compute_capability.split(".", 1)[0].strip()
+    try:
+        major_cc = int(major_str)
+    except ValueError as exc:
+        raise ValueError(f"Invalid compute_capability: {compute_capability!r}") from exc
+    # Enable BF16 strictly on Ampere+ (sm_80+); use FP16 on Pascal (sm_61), Volta (sm_70), Turing (sm_75).
+    dtype = "bf16" if (device_count > 0 and major_cc >= 8) else ("fp16" if device_count > 0 else "fp32")
     if prefer_ddp and device_count >= 2:
         eff_micro = micro_batch_size * device_count
         accum = max(1, (target_global_batch + eff_micro - 1) // eff_micro)
@@ -469,8 +493,13 @@ def evaluate_generation_batched(
     old_pad_token_id = getattr(tokenizer, "pad_token_id", None)
     if old_padding_side is not None:
         tokenizer.padding_side = "left"
-    if old_pad_token_id is None and getattr(tokenizer, "eos_token_id", None) is not None:
-        tokenizer.pad_token_id = tokenizer.eos_token_id
+    if old_pad_token_id is None:
+        eos_id = getattr(tokenizer, "eos_token_id", None)
+        if eos_id is None:
+            raise ValueError("tokenizer requires pad_token_id or eos_token_id for batched generation")
+        tokenizer.pad_token_id = eos_id
+    mmax = getattr(tokenizer, "model_max_length", None)
+    eff_max_len = min(int(mmax), 2048) if isinstance(mmax, int) and mmax > 0 else 2048
     outputs: list[str] = []
     batches = iter_prompt_batches(prompts, batch_size=batch_size)
     try:
@@ -484,6 +513,7 @@ def evaluate_generation_batched(
                     return_tensors="pt",
                     padding=True,
                     truncation=True,
+                    max_length=eff_max_len,
                 )
                 enc = {k: v.to(device) for k, v in enc.items()}
                 prompt_len = int(enc["input_ids"].shape[1])

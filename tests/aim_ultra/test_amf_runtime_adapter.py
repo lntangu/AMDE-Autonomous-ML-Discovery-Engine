@@ -310,6 +310,39 @@ def test_adapter_propose_authority_stripping_abstention_timeout_and_rollback(tmp
         assert FailureCategory.INVALID_TASK.value in cats or FailureCategory.INVALID_TASK in cats
         assert FailureCategory.FAILED.value in cats or FailureCategory.FAILED in cats
 
+        # MODERATE-1: FailureAtlas WAL events must carry LLM_ADAPTER, never VERIFIER!
+        atlas_events = [e for e in ledger.iter_events() if str(e.get("event_id", "")).startswith("fa:")]
+        if atlas_events:
+            assert all(e["actor_role"] == AuthorityRole.LLM_ADAPTER.value for e in atlas_events)
+        assert all(
+            e["actor_role"] == AuthorityRole.LLM_ADAPTER.value
+            for e in ledger.iter_events()
+            if e.get("event_type") in ("AMF_ADVISORY_PROPOSAL", "AMF_ADVISORY_AUTHORITY_CLAIM_BLOCKED")
+        )
+
+        # MODERATE-2: Deleting bound artifact_ref fails closed on propose()!
+        import shutil
+        shutil.rmtree(dir_b)
+        with pytest.raises(TamperDetectedError):
+            adapter.propose("should fail closed after deletion")
+        # Restore dir_b so rollback check continues cleanly
+        _create_real_artifact_dir(dir_b)
+
+        # MINOR-2: Binding provenance_kind / license_id mismatch rejected
+        bad_bind = AdvisoryModelBinding(
+            model_id="m_b",
+            artifact_ref=reg.get("m_b").artifact_ref,
+            weight_sha256=reg.get("m_b").weight_sha256 or "",
+            tokenizer_sha256=reg.get("m_b").tokenizer_sha256,
+            license_id="mit",  # card has apache-2.0
+            provenance_kind=ModelProvenanceKind.REAL_MODEL_LOCAL,
+            policy_hash=reg.license_policy.content_hash(),
+            slot="advisory_primary",
+            lifecycle_state=ModelLifecycleState.ACTIVE,
+        )
+        with pytest.raises(LicenseViolationError):
+            AdvisoryModelAdapter(registry=reg, lifecycle=lc, binding=bad_bind, predictor=_StubPredictor())
+
         # 4. Rollback bound slot m_b -> m_a
         rb_ev = ledger.append(
             "ROLLBACK_AUTH",

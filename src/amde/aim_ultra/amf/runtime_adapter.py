@@ -15,9 +15,10 @@ Security & authority invariants (Part IX §10 & Part X §11.4):
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from dataclasses import dataclass, field
 from pathlib import Path
+import queue
+import threading
 import time
 from typing import Any, Callable, Mapping, Sequence
 
@@ -309,7 +310,7 @@ class AdvisoryModelAdapter:
         self.verify_artifact_dir = bool(verify_artifact_dir)
         self._verify_binding(binding)
 
-    def _verify_binding(self, binding: AdvisoryModelBinding) -> None:
+    def _verify_binding(self, binding: AdvisoryModelBinding, *, check_disk: bool = True) -> None:
         card = self.registry.get(binding.model_id)
         if card.artifact_ref != binding.artifact_ref:
             raise TamperDetectedError(
@@ -319,6 +320,15 @@ class AdvisoryModelAdapter:
             raise TamperDetectedError(f"Binding weight_sha256 mismatch for {binding.model_id!r}")
         if card.tokenizer_sha256 != binding.tokenizer_sha256:
             raise TamperDetectedError(f"Binding tokenizer_sha256 mismatch for {binding.model_id!r}")
+        if card.provenance_kind != binding.provenance_kind:
+            raise ProvenanceError(
+                f"Binding provenance_kind mismatch for {binding.model_id!r}: "
+                f"{binding.provenance_kind.value} != {card.provenance_kind.value}"
+            )
+        if card.license_id.strip().lower() != binding.license_id.strip().lower():
+            raise LicenseViolationError(
+                f"Binding license_id mismatch for {binding.model_id!r}: {binding.license_id!r} != {card.license_id!r}"
+            )
         elig = self.registry.eligibility_report(binding.model_id)
         active_pol_hash = self.registry.license_policy.content_hash()
         if elig is None or not elig.eligible or elig.policy_hash != active_pol_hash or binding.policy_hash != active_pol_hash:
@@ -336,7 +346,11 @@ class AdvisoryModelAdapter:
             )
         if self.verify_artifact_dir:
             art_path = Path(binding.artifact_ref)
-            if art_path.is_dir() or art_path.is_symlink():
+            if art_path.is_symlink() or not art_path.is_dir():
+                raise TamperDetectedError(
+                    f"Bound artifact directory missing, symlink, or non-directory: {art_path}"
+                )
+            if check_disk:
                 report = inspect_model_artifact_dir(
                     art_path,
                     allowed_licenses=frozenset(lic.strip().lower() for lic in self.registry.license_policy.allowed_licenses),
@@ -408,7 +422,9 @@ class AdvisoryModelAdapter:
     ) -> None:
         if self.failure_atlas is None:
             return
-        fid = f"amf_adv_{sha256_canonical({'m': self.binding.model_id, 'c': category.value, 's': summary, 'meta': dict(metadata)})[:16]}"
+        fid = (
+            f"amf_adv_{sha256_canonical({'m': self.binding.model_id, 'r': self.role.value, 'c': category.value, 's': summary, 'meta': dict(metadata)})[:16]}"
+        )
         self.failure_atlas.record(
             FailureRecord(
                 failure_id=fid,
@@ -417,7 +433,8 @@ class AdvisoryModelAdapter:
                 error_type=error_type,
                 summary=summary[:1024],
                 metadata=dict(metadata),
-            )
+            ),
+            actor_role=self.role,
         )
 
     def _emit_ledger(self, event_type: str, payload: Mapping[str, Any], *, event_id: str) -> dict[str, Any] | None:
@@ -427,21 +444,26 @@ class AdvisoryModelAdapter:
         return ledger.append(event_type, dict(payload), actor_role=self.role, event_id=event_id)
 
     def _run_predictor_bounded(self, prompt: str) -> ModelOutput:
-        pool = ThreadPoolExecutor(max_workers=1)
-        fut = pool.submit(self.predictor.predict, prompt)
+        """Run predictor in a daemon thread so a hung call never blocks interpreter shutdown."""
+        result_q: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)
+
+        def _invoke() -> None:
+            try:
+                result_q.put((True, self.predictor.predict(prompt)))
+            except Exception as exc:  # pragma: no cover - surfaced to caller queue
+                result_q.put((False, exc))
+
+        worker = threading.Thread(target=_invoke, name="amf-advisory-predict", daemon=True)
+        worker.start()
         try:
-            res = fut.result(timeout=self.timeout_s)
-        except FutureTimeoutError:
-            fut.cancel()
-            pool.shutdown(wait=False, cancel_futures=True)
-            raise
-        except Exception:
-            pool.shutdown(wait=False, cancel_futures=True)
-            raise
-        pool.shutdown(wait=True)
-        if not isinstance(res, ModelOutput):
-            raise ContractValidationError(f"Predictor returned {type(res).__name__}, expected ModelOutput")
-        return res
+            ok, payload = result_q.get(timeout=self.timeout_s)
+        except queue.Empty as exc:
+            raise TimeoutError(f"predictor_timeout_after_{self.timeout_s:.3f}s") from exc
+        if not ok:
+            raise payload
+        if not isinstance(payload, ModelOutput):
+            raise ContractValidationError(f"Predictor returned {type(payload).__name__}, expected ModelOutput")
+        return payload
 
     def _abstain_result(
         self,
@@ -499,6 +521,8 @@ class AdvisoryModelAdapter:
         """Invoke the bound model and return a validated, strictly advisory proposal or abstain."""
         if not isinstance(prompt, str):
             raise ContractValidationError("prompt must be a string")
+        # Re-verify active policy, provenance, lifecycle state, slot ownership, and directory existence before invoking!
+        self._verify_binding(self.binding, check_disk=False)
         prompt_sha = sha256_text(prompt)
         t0 = time.perf_counter()
 
@@ -523,7 +547,7 @@ class AdvisoryModelAdapter:
 
         try:
             out = self._run_predictor_bounded(prompt)
-        except FutureTimeoutError:
+        except TimeoutError:
             return self._abstain_result(
                 status="TIMEOUT",
                 reason=f"predictor_timeout_after_{self.timeout_s:.3f}s",
@@ -613,7 +637,7 @@ class AdvisoryModelAdapter:
                 },
             )
             ev_sec_id = (
-                f"amf_sec:{sha256_canonical({'m': self.binding.model_id, 'p': prompt_sha, 'r': raw_sha, 'rej': bool(reject_on_authority_claim)})[:16]}"
+                f"amf_sec:{sha256_canonical({'m': self.binding.model_id, 'w': self.binding.weight_sha256, 't': self.binding.tokenizer_sha256, 'a': self.binding.artifact_ref, 'role': self.role.value, 'p': prompt_sha, 'r': raw_sha, 'b': blocked_claims, 'rej': bool(reject_on_authority_claim)})[:16]}"
             )
             self._emit_ledger(
                 "AMF_ADVISORY_AUTHORITY_CLAIM_BLOCKED",
@@ -699,7 +723,7 @@ class AdvisoryModelAdapter:
         ev = self._emit_ledger(
             "AMF_ADVISORY_PROPOSAL",
             handoff,
-            event_id=f"amf_prop:{sha256_canonical({'m': self.binding.model_id, 'p': prompt_sha, 'o': proposal_sha, 'b': blocked_claims})[:16]}",
+            event_id=f"amf_prop:{sha256_canonical({'m': self.binding.model_id, 'w': self.binding.weight_sha256, 't': self.binding.tokenizer_sha256, 'a': self.binding.artifact_ref, 'role': self.role.value, 'p': prompt_sha, 'o': proposal_sha, 'b': blocked_claims})[:16]}",
         )
         if isinstance(ev, Mapping):
             handoff["ledger_seq"] = ev.get("seq")

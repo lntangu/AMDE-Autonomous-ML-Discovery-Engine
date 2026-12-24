@@ -27,5 +27,5 @@ Built locally via `scripts/aim_ultra/prepare_slm_v4_bundle.py` onto WSL2 ext4 (`
 
 ## 3. Honest Limitations
 - Exact-row + 8/13-gram + Jaccard + feature-group duplicate checks do **not** mathematically guarantee zero semantic paraphrased leakage across external pretrained weights (`Qwen2.5` / `Qwen3` pretraining corpora are opaque).
-- `empirical_verified` currently holds `5` artifact-level summary rows (`3/1/1`); richer verified trace rows should be extracted after R8 finishes and future discovery campaigns emit additional WAL-attested traces.
-- The `repo_ast_contract` split hashes **pre-commit `63095b7`** — rebuild the bundle cleanly on the final committed HEAD prior to any R9 upload.
+- `empirical_verified` holds **`9` rows** (`5` artifact-level summaries + `4` verified V3 `rescored_canonical_amde_suite` variants); richer verified trace rows should be extracted after R8 finishes and future discovery campaigns emit additional WAL-attested traces.
+- Rebuild the WSL2 bundle cleanly on the final committed `HEAD` after every source change prior to any R9 upload.

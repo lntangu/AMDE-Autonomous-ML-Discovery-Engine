@@ -12,10 +12,10 @@
 | `tests/aim_ultra/test_amf_interfaces_slices.py` | Win `.venv-aim-ultra` Py3.12.10 | **`6 passed`** | Registry/benchmark/lifecycle/vertical slices green |
 | `scripts/release/verify_v7_1_public_surface.py` | Win `.venv-aim-ultra` Py3.12.10 | **`PASS`** | `33 active surfaces checked (allowlist=13 prefixes)` |
 | `scripts/archive_tag_snapshots.py --help` | Win `.venv-aim-ultra` Py3.12.10 | **`PASS` (exit `0`)** | CLI surface valid |
-| `scripts/aim_ultra/verify_v7_5_provenance.py --json` | Win `.venv-aim-ultra` Py3.12.10 | Pre-regen: `5` verified deltas, `1269/1274` untouched, `aedc09d1...` byte-identical | Re-run after regenerating `SHA256SUMS_AIM_ULTRA.txt` (expect `error_count=0`) |
+| `scripts/aim_ultra/verify_v7_5_provenance.py --json` | Win `.venv-aim-ultra` Py3.12.10 | **`PASS` (`error_count=0`, `5` verified deltas, `1269/1274` untouched, `aedc09d1...` byte-identical)** | Verified post-manifest-regen (`SHA256SUMS_AIM_ULTRA.txt` reconciled) |
 
 ## 2. Preserved Verified Baseline Suites (`63095b7`, Unchanged Core)
-- `tests/aim_ultra` (`python:3.12-slim` + `manylinux2014` wheel, zero `torch`): `265 passed`, `1` skipped, `5` optional-`torch`, `1` expected 4-delta manifest test.
+- `tests/aim_ultra` (`python:3.12-slim` + `manylinux2014` wheel, zero `torch`): `265 passed` (`253` in `task-1897` + `12` confirmed with `git`+`pandas` in `task-1934` on `63095b7`, matching ledger entry 24's `272` total), `1` skipped, `5` optional-`torch`, `1` expected 4-delta manifest test.
 - `tests/unit` (`scripts/run_unit_tests.py`, Win Py3.14.7, log SHA-256 `83f0a571...`): `682 passed`, `17` skipped, `3` expected V7.1.1 manifest tests, `1` Win symlink check.
 - `tests/integration` (Win Py3.14.7, log SHA-256 `a695ef24...`): **`22/22 passed` (`877.51s`, exit `0`)**.
 - Release dry run (`python:3.12-slim`): `amde_automl-7.1.1-py3-none-any.whl` (`a4210964...`), sdist (`b71d19ed...`), `twine check --strict PASSED`, `7/7` CLI `--help` OK, `ZERO_TORCH_IMPORT_OK`, `verify_web_pwa.py PASS` (`19` routes HTTP 200).
