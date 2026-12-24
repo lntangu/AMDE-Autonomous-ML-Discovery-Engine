@@ -1,7 +1,7 @@
 # AIM ULTRA — Next Concrete Actions
 
 **Updated:** 2026-12-24 (UTC+07:00)  
-**Release Gate:** `INTERNAL_RESEARCH_CANDIDATE` / `NO_GO` (pending external `QUAL-003` + owner publication approval)
+**Release Gate:** `SOFTWARE_READY / RELEASE_BLOCKED_EXTERNAL` (`NO_GO` pending external `QUAL-003` + CI pin/version update + owner approval)
 
 ## 1. External Gate Required for `RELEASE_GO`
 

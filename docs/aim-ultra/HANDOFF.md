@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-24 (UTC+07:00)  
 **Branch:** `amde/v7.5-foundation`  
-**Release State:** `INTERNAL_RESEARCH_CANDIDATE` / `NO_GO`  
+**Release State:** `SOFTWARE_READY / RELEASE_BLOCKED_EXTERNAL` (`NO_GO` for public release)  
 **Dedicated SLM State:** `DEPRECATED_BY_PRODUCT_DECISION` (`ADR-2026-12-24`)
 
 ## What Is Complete Locally
@@ -18,7 +18,7 @@
 ## Remaining External Blocker for `RELEASE_GO`
 
 - **`QUAL-003` (`Q-10`) — Independent External Host/Operator Replay (`BLOCKED_EXTERNAL`):**
-  - Execute `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` on an independent host/OS user outside the authoring machine.
+  - Execute `docs/aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md` against `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` (SHA-256 `71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f`) on an independent host/OS user outside the authoring machine.
   - Record signed replay receipt & verify SHA-256 chain parity.
 - **Explicit Owner Approval Required** before pushing, merging into `origin/release-amde-automl`, bumping `pyproject.toml` version (`7.1.1`), tagging, or publishing to PyPI / GitHub Releases.
 

@@ -3,7 +3,7 @@
 **Updated:** 2026-12-24 (UTC+07:00)  
 **Branch:** `amde/v7.5-foundation` (AMDE V7.5 -> V8 / AIM ULTRA)  
 **Prior Verified Base:** `be88eff15b4054d903270c3fa4e30d0840b0c079`  
-**Release Gate Status:** **`INTERNAL_RESEARCH_CANDIDATE` / `NO_GO`** (awaiting external `QUAL-003 / Q-10` replay and explicit owner approval)  
+**Release Gate Status:** **`SOFTWARE_READY / RELEASE_BLOCKED_EXTERNAL`** (`NO_GO` for public release; awaiting external `QUAL-003 / Q-10` replay, release-version/CI pin reconciliation, and explicit owner approval)  
 **Dedicated SLM Status:** **`DEPRECATED_BY_PRODUCT_DECISION`** (`ADR-2026-12-24: Remove dedicated SLM from AIM ULTRA product scope.`)
 
 ## 1. Protected Baselines & Invariants
@@ -30,17 +30,19 @@
 2. **`scripts/aim_ultra/verify_research_manifest.py`:** Added safe, read-only cross-OS Windows `.git` worktree pointer translation (`gitdir: C:/...` -> `/mnt/c/...`) for WSL2/POSIX without modifying `.git`.
 3. **`tests/aim_ultra/test_research_manifest.py`:** Reconciled live test with dual-anchor `verify_v7_5_provenance.py` while explicitly asserting strict `verify_research_manifest(verify_release_entries=True)` still catches all 5 modified V7.5 release files (zero weakening).
 
-## 4. Measured Performance & Footprint Improvements (Windows Py 3.12.10)
+## 4. Measured Performance & Footprint Improvements (Windows Py 3.12.10, `63b2a27`)
 
-| Metric | Before (`be88eff`) | After (SLM Removed + Opt) | Delta |
+| Metric | Before (`be88eff`) | After (`63b2a27`) | Delta |
 |---|---:|---:|---:|
-| `cli_import` median | `3,662.79 ms` (`122.96 MiB` RSS) | **`388.15 ms` (`27.31 MiB` RSS)** | **9.44x faster, -77.8% RSS** |
-| `cli_help_startup` median | `3,428.27 ms` (`123.07 MiB` RSS) | **`389.27 ms` (`27.06 MiB` RSS)** | **8.81x faster, -78.0% RSS** |
-| `core_import` median | `240.64 ms` (`21.85 MiB` RSS) | **`238.54 ms` (`21.74 MiB` RSS)** | parity (zero heavy ML imports) |
-| `HybridSemanticMemoryIndex` (`500` docs, `30` queries) | `41.24 ms` (`p95 50.60 ms`) | **`8.05 ms` (`p95 11.87 ms`)** | **5.12x faster** (bit-identical top-5) |
-| `UnifiedDiscoveryEngine` (`seed=42, max_evals=5`) | `3,941.38 ms` (`0.764153`, `5/5`) | `4,042.20 ms` (`0.764153`, `5/5`) | parity |
+| `cli_import` median | `3,662.79 ms` (`122.96 MiB` RSS) | **`382.01 ms` (`27.07 MiB` RSS)** | **9.59x faster, -78.0% RSS** |
+| `cli_help_startup` median | `3,428.27 ms` (`123.07 MiB` RSS) | **`385.73 ms` (`27.12 MiB` RSS)** | **8.89x faster, -78.0% RSS** |
+| `core_import` median | `240.64 ms` (`21.85 MiB` RSS) | **`242.39 ms` (`21.84 MiB` RSS)** | parity (zero heavy ML imports) |
+| `HybridSemanticMemoryIndex` (`500` docs, `30` queries) | `41.24 ms` (`p95 50.60 ms`) | **`5.22 ms` (`p95 9.73 ms`)** | **7.90x faster** (bit-identical top-5) |
+| `WalEventLedger` (`200` events, `synchronous=FULL`) | — | **`357.21 ms` append, `11.37 ms` verify** | `valid=True` (`1.79 ms/event`) |
+| `UnifiedDiscoveryEngine` (`seed=42, max_evals=5`) | `3,941.38 ms` (`0.764153`, `5/5`) | `4,422.9 ms` (`0.764153`, `5/5`) | parity (`peak_rss=131.35 MiB`) |
 | Core deps (`pyproject.toml`) | `9` | `9` | `0` SLM/GPU deps |
-| Wheel (`amde_automl-7.1.1-py3-none-any.whl`) | — | **`1,080,552 B`** (`282` entries, `0` SLM/weight hits) | `twine --strict PASS` |
+| Pure wheel (`amde_automl-7.1.1-py3-none-any.whl`) | — | **`1,080,148 B`** (`BAD=[]`, `psutil`-only OK) | `twine --strict PASS` |
+| Native Win wheel (`cp314-win_amd64.whl`) | — | **`1,106,260 B`** (SHA-256 `77a9a80d...`) | `twine --strict PASS` |
 
 ## 5. Active Blockers
 

@@ -21,30 +21,30 @@
 
 2. **Execute deterministic replay (`compiled_numpy`, `seed=42`, `steps=12`, `lr=0.05`):**
    ```bash
-   PYTHONPATH=src python3 -c "
-   import json, pathlib, platform, socket, sys, tempfile
-   from amde.aim_ultra.artifacts import write_evidence_bundle, replay_and_verify_bundle
-   pkg = json.loads(pathlib.Path('docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json').read_text(encoding='utf-8'))
-   rm = pkg['replay_manifest']
-   with tempfile.TemporaryDirectory() as td:
-       bundle_dir = pathlib.Path(td) / rm['bundle_id']
-       write_evidence_bundle(
-           bundle_dir,
-           bundle_id=rm['bundle_id'],
-           manifest={'package': pkg['schema_version'], 'qualification_gate': pkg['qualification_gate']},
-           replay_manifest=rm,
-       )
-       res = replay_and_verify_bundle(bundle_dir).to_dict()
-   receipt = {
-       'schema_version': 'aim_ultra.qual003_external_receipt.v1',
-       'qualification_gate': 'QUAL-003',
-       'package_sha256': '71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f',
-       'operator_host_fingerprint_non_pii': platform.platform(),
-       'python_version': sys.version.split()[0],
-       'replay_result': res,
-   }
-   print(json.dumps(receipt, indent=2, sort_keys=True))
-   "
+   PYTHONPATH=src python3 - <<'EOF'
+import json, pathlib, platform, sys, tempfile
+from amde.aim_ultra.artifacts import write_evidence_bundle, replay_and_verify_bundle
+pkg = json.loads(pathlib.Path('docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json').read_text(encoding='utf-8'))
+rm = pkg['replay_manifest']
+with tempfile.TemporaryDirectory() as td:
+    bundle_dir = pathlib.Path(td) / rm['bundle_id']
+    write_evidence_bundle(
+        bundle_dir,
+        bundle_id=rm['bundle_id'],
+        manifest={'package': pkg['schema_version'], 'qualification_gate': pkg['qualification_gate']},
+        replay_manifest=rm,
+    )
+    res = replay_and_verify_bundle(bundle_dir).to_dict()
+receipt = {
+    'schema_version': 'aim_ultra.qual003_external_receipt.v1',
+    'qualification_gate': 'QUAL-003',
+    'package_sha256': '71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f',
+    'operator_host_fingerprint_non_pii': platform.platform(),
+    'python_version': sys.version.split()[0],
+    'replay_result': res,
+}
+print(json.dumps(receipt, indent=2, sort_keys=True))
+EOF
    ```
 
 3. **Execute independent contract test suite:**
