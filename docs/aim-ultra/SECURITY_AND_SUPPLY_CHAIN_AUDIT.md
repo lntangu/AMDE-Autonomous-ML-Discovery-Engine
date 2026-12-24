@@ -16,8 +16,8 @@
 - **Authority & Privilege Separation (`amf/runtime_adapter.py`):**
   - Constructor forbids `AuthorityRole.VERIFIER`, `PROMOTION_GATE`, and `HOLDOUT_CUSTODIAN`.
   - `_strip_authority_claims` recursively strips/blocks nested `can_certify`, `can_promote`, `certified`, `promoted`, `verifier_approved`, `promotion_approved`, `bypass_verifier`, `override_gate`, `trust_level`, `actor_role`, `authority_role` and emits `AMF_ADVISORY_AUTHORITY_CLAIM_BLOCKED` + `FailureCategory.SECURITY_REJECTED`.
-  - Enforces bounded prompt/output lengths, `strict_json_loads` (rejects `NaN`/`Infinity`/duplicate keys), and bounded caller wait on timeout.
-  - Explicit caveat: `ThreadPoolExecutor` timeout bounds caller wait, not OS-level thread preemption; use `isolation.py` (`SEPARATE_OS_PROCESS`) for untrusted heavy code.
+  - Enforces bounded prompt/output lengths, `_strict_json_loads_no_dup_keys` (rejects `NaN`/`Infinity` and duplicate keys; note `contracts.py:strict_json_loads` itself does not enforce `object_pairs_hook`), and bounded caller wait on timeout.
+  - Explicit caveat: daemon `threading.Thread` + `queue.Queue` timeout bounds caller wait without blocking exit, not OS-level thread preemption; use `isolation.py` (`SEPARATE_OS_PROCESS`) for untrusted heavy code.
 
 ## 2. Supply-Chain & Manifest Integrity
 - **Portable Native Wheel (`C5_MANYLINUX_WHEEL_EVIDENCE.json`):** `amde_v7_native-7.1.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` (`2,168,383 B`, SHA-256 `43b173fd46026ca0f5fad15c0b2b4b63c9f58e098319ef5e7ff99e81c798c4f`), built with `ghcr.io/pyo3/maturin@sha256:6e723130...`, audited with `auditwheel 6.8.2` (`GLIBC_2.16` max), includes embedded CycloneDX SBOM (`amde_v7_native-7.1.1.dist-info/sboms/amde_py.cyclonedx.json`).

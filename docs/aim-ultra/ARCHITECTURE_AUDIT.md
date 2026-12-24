@@ -30,7 +30,7 @@
 
 ## 3. Known Remaining Architectural Debt (Honest Scope)
 - **`amde2.py`** contains `34` silent `except: pass` handlers; left untouched to preserve V7.1.1 `SHA256SUMS.txt` digest stability until a dedicated V8 major release branch.
-- **Python thread timeout caveat:** `AdvisoryModelAdapter._run_predictor_bounded` bounds caller wait via `ThreadPoolExecutor.shutdown(wait=False, cancel_futures=True)` because Python threads cannot be forcibly preempted; OS-level hard preemption requires `isolation.py` subprocess execution.
+- **Python thread timeout caveat:** `AdvisoryModelAdapter._run_predictor_bounded` bounds caller wait via a daemon `threading.Thread` + `queue.Queue` (never blocks exit), because Python threads cannot be forcibly preempted; OS-level hard preemption requires `isolation.py` subprocess execution.
 - **Per-step `_step_rust_native` trap:** Unbatched Python-loop calls into `_step_rust_native` incur 9 array copies/step (`3,042.73 ms`, `0.05x` vs `CompiledNumpyAlgIR`), whereas canonical `negotiate_backend` / compiled rollout achieves **`87.58 ms`** (`2.35x` faster than `compiled_numpy`). Callers must always route through `negotiate_backend()`.
 - **Release CI pinning:** `.github/workflows/publish-pypi.yml` still triggers only on `tags: ['v6.*']`, and `.github/scripts/release-candidate-gate.cjs` pins `v7.1.1`. Intentionally left unchanged while release status is `NO_GO`.
 - **Architecture B / V8 prototypes (`5` modules)** remain isolated `PROTOTYPE` implementations excluded from the `N=44` AIM ULTRA denominator.

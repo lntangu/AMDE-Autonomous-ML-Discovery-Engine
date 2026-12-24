@@ -14,7 +14,7 @@ Built locally via `scripts/aim_ultra/prepare_slm_v4_bundle.py` onto WSL2 ext4 (`
 | Population | Raw | Near-Dups Removed | Eval Overlaps Removed | Clean Kept | Split (`train` / `val` / `heldout`) | Leakage Audit | Manifest SHA-256 |
 |---|---:|---:|---:|---:|---|---|---|
 | `repo_ast_contract` | 325 | 2 | **1** (`ast_mod_src_amde_aim_ultra_verification_py`) | **322** | `204 / 62 / 56` | `PASS (overlap=0)` | `769f52abe3ea6b3ac03483b9a151477e6eef0816d336977c96e9f1baa85b0231` |
-| `empirical_verified` | 5 | 0 | 0 | **5** | `3 / 1 / 1` | `PASS (overlap=0)` | `e85735bfa3a18e729c4f57e8f76027bd7e097f4a490e6317a1246d3c826dd32a` |
+| `empirical_verified` | 9 | 0 | 0 | **9** | `7 / 1 / 1` | `PASS (overlap=0)` | updated on final HEAD bundle |
 
 - **Source Files Scanned:** `73` `.py` modules under `src/amde/aim_ultra/` (R8's `3,000`-char/file cap removed), `0` secret hits, `0` AST parse errors.
 - **Empirical Sources Ingested (Exact SHA-256):**

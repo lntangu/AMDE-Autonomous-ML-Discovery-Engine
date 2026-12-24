@@ -104,7 +104,7 @@
       "severity": "LOW",
       "status": "OPEN_DOCUMENTED",
       "area": "src/amde/aim_ultra/amf/runtime_adapter.py",
-      "summary": "ThreadPoolExecutor bounds caller wait but cannot forcibly preempt a hung Python C-extension/thread.",
+      "summary": "Daemon threading.Thread + queue.Queue bounds caller wait without blocking exit, but cannot forcibly preempt a hung Python C-extension thread.",
       "mitigation": "Documented explicitly in module docstring; use `isolation.py` subprocess execution for untrusted heavy inference."
     },
     {

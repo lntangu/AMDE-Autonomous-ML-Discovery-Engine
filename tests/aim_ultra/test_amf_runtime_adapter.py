@@ -194,7 +194,7 @@ def test_register_inspected_candidate_and_rejections(tmp_path: Path) -> None:
     assert card.weight_sha256 == sha256_file(good_dir / "adapter_model.safetensors")
 
     bad_lic_dir = _create_real_artifact_dir(tmp_path / "bad_lic", license_id="gpl-3.0")
-    with pytest.raises(ProvenanceError):
+    with pytest.raises(LicenseViolationError):
         register_inspected_candidate(bad_lic_dir, reg, model_id="qwen_bad", family="qwen2", version="1.0.0")
 
     incomp_dir = tmp_path / "incomplete"
@@ -321,6 +321,66 @@ def test_adapter_propose_authority_stripping_abstention_timeout_and_rollback(tmp
             for e in ledger.iter_events()
             if e.get("event_type") in ("AMF_ADVISORY_PROPOSAL", "AMF_ADVISORY_AUTHORITY_CLAIM_BLOCKED")
         )
+        auth_events = [
+            e for e in ledger.iter_events() if e.get("event_type") == "AMF_ADVISORY_AUTHORITY_CLAIM_BLOCKED"
+        ]
+        assert auth_events, "Expected AMF_ADVISORY_AUTHORITY_CLAIM_BLOCKED events in WAL"
+        assert r_strip.verifier_handoff["provenance_kind"] == ModelProvenanceKind.REAL_MODEL_LOCAL.value
+        assert r_strip.verifier_handoff["is_fixture_simulated"] is False
+
+        # MODERATE-1: Repeated identical failure >= 1.1s apart must abstain cleanly (no duplicate failure_id crash!)
+        time.sleep(1.15)
+        assert adapter.propose("   ").abstained is True
+        adapter.predictor = _StubPredictor("not json at all")
+        assert adapter.propose("p").abstained is True
+
+        # MODERATE-3: Duplicate JSON keys must be rejected safely!
+        adapter.predictor = _StubPredictor('{"proposal": 1, "proposal": 2}')
+        assert adapter.propose("p").abstained is True
+
+        # MINOR-5: Predictor-raised TimeoutError must classify FAILED, NOT TIMEOUT!
+        adapter.predictor = _StubPredictor(exc=TimeoutError("internal"))
+        assert adapter.propose("p").status == "FAILED"
+
+        # MINOR-3: Tokenizer drift on disk rejected at adapter init!
+        orig_tok = (dir_b / "tokenizer.json").read_text(encoding="utf-8")
+        (dir_b / "tokenizer.json").write_text('{"drifted": true}', encoding="utf-8")
+        with pytest.raises(TamperDetectedError):
+            AdvisoryModelAdapter.from_active_slot(
+                slot="advisory_primary",
+                registry=reg,
+                lifecycle=lc,
+                predictor_factory=lambda _c: _StubPredictor(),
+            )
+        (dir_b / "tokenizer.json").write_text(orig_tok, encoding="utf-8")
+
+        # MINOR-4: Binding provenance_kind mismatch & DISCOVERED lifecycle_state rejected
+        bad_prov_bind = AdvisoryModelBinding(
+            model_id="m_b",
+            artifact_ref=reg.get("m_b").artifact_ref,
+            weight_sha256=reg.get("m_b").weight_sha256 or "",
+            tokenizer_sha256=reg.get("m_b").tokenizer_sha256,
+            license_id=reg.get("m_b").license_id,
+            provenance_kind=ModelProvenanceKind.FIXTURE_SIMULATED,
+            policy_hash=reg.license_policy.content_hash(),
+            slot="advisory_primary",
+            lifecycle_state=ModelLifecycleState.ACTIVE,
+        )
+        with pytest.raises(ProvenanceError):
+            AdvisoryModelAdapter(registry=reg, lifecycle=lc, binding=bad_prov_bind, predictor=_StubPredictor())
+        bad_state_bind = AdvisoryModelBinding(
+            model_id="m_b",
+            artifact_ref=reg.get("m_b").artifact_ref,
+            weight_sha256=reg.get("m_b").weight_sha256 or "",
+            tokenizer_sha256=reg.get("m_b").tokenizer_sha256,
+            license_id=reg.get("m_b").license_id,
+            provenance_kind=ModelProvenanceKind.REAL_MODEL_LOCAL,
+            policy_hash=reg.license_policy.content_hash(),
+            slot="advisory_primary",
+            lifecycle_state=ModelLifecycleState.DISCOVERED,
+        )
+        with pytest.raises(ProvenanceError):
+            AdvisoryModelAdapter(registry=reg, lifecycle=lc, binding=bad_state_bind, predictor=_StubPredictor())
 
         # MODERATE-2: Deleting bound artifact_ref fails closed on propose()!
         import shutil
@@ -366,6 +426,30 @@ def test_adapter_propose_authority_stripping_abstention_timeout_and_rollback(tmp
             predictor_factory=lambda _c: _StubPredictor('{"proposal": "restored"}'),
         )
         assert restored.binding.model_id == "m_a"
+        # MODERATE-2: Stale adapter rollback must fail closed with ZERO WAL/lifecycle mutation!
+        stale_ev = ledger.append(
+            "ROLLBACK_AUTH",
+            {"artifact_sha256": sha256_text("rb_stale"), "reason": "stale_test"},
+            actor_role=AuthorityRole.PROMOTION_GATE,
+            event_id="rb:auth:stale",
+        )
+        stale_ep = EvidencePointer(
+            artifact_sha256=sha256_text("rb_stale"),
+            kind="rollback_authorization",
+            label="stale_test",
+            ledger_seq=int(stale_ev["seq"]),
+            ledger_event_sha256=str(stale_ev["event_sha256"]),
+        )
+        ev_count_before = sum(1 for _ in ledger.iter_events())
+        with pytest.raises(ProvenanceError):
+            adapter.rollback_bound_slot(
+                role=AuthorityRole.PROMOTION_GATE,
+                reason="stale_attempt",
+                evidence_pointer=stale_ep,
+                predictor_factory=lambda _c: _StubPredictor(),
+            )
+        assert lc.active_model("advisory_primary") == "m_a"
+        assert sum(1 for _ in ledger.iter_events()) == ev_count_before
         assert restored.propose("hello").status == "ACCEPTED_ADVISORY"
         vchain = ledger.verify_chain(require_anchor=False)
         assert vchain.get("valid", True) is True

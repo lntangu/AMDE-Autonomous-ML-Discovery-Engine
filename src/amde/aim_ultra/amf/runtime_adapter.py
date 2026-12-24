@@ -5,10 +5,12 @@ Security & authority invariants (Part IX §10 & Part X §11.4):
 - Rejects verifier/promotion roles (`VERIFIER`, `PROMOTION_GATE`, `HOLDOUT_CUSTODIAN`).
 - Binds immutable `model_id`, `artifact_ref`, `weight_sha256`, `tokenizer_sha256`, and
   active `LicensePolicy` hash; verifies local artifact files on disk without symlinks.
-- Enforces bounded prompt/output sizes, strict JSON parsing (`strict_json_loads`),
-  bounded caller timeout (note: Python threads cannot be forcibly preempted; caller
-  wait is bounded and timeouts record `FailureCategory.TIMEOUT` + abstain safely),
-  recursive stripping/blocking of embedded authority claims, and safe abstention.
+- Enforces bounded prompt/output sizes, strict RFC 8259 JSON parsing rejecting
+  `NaN`/`Infinity` and duplicate keys (`_strict_json_loads_no_dup_keys`), bounded
+  caller wait via daemon `threading.Thread` + `queue.Queue` (note: Python threads
+  cannot be forcibly preempted; caller wait is bounded and timeouts record
+  `FailureCategory.TIMEOUT` + abstain safely), recursive stripping/blocking of embedded
+  authority claims, and safe abstention.
 - Every accepted proposal emits an immutable `verifier_handoff` record bound to the
   active model SHA-256 and optional `WalEventLedger` event pointer.
 """
@@ -16,6 +18,7 @@ Security & authority invariants (Part IX §10 & Part X §11.4):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 import queue
 import threading
@@ -69,6 +72,40 @@ _FORBIDDEN_AUTHORITY_KEYS: frozenset[str] = frozenset(
         "authority_role",
     }
 )
+
+
+class _AdapterQueueTimeout(Exception):
+    """Internal sentinel distinguishing queue timeout from predictor-raised TimeoutError."""
+
+
+_FAILURE_SEQ_LOCK = threading.Lock()
+_FAILURE_SEQ = 0
+
+
+def _next_failure_nonce() -> str:
+    global _FAILURE_SEQ
+    with _FAILURE_SEQ_LOCK:
+        _FAILURE_SEQ += 1
+        seq = _FAILURE_SEQ
+    return f"{time.time_ns()}:{seq}"
+
+
+def _strict_json_loads_no_dup_keys(raw_text: str) -> Any:
+    """Parse strict RFC 8259 JSON rejecting NaN/Infinity AND duplicate object keys."""
+    def _reject_dup_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        obj: dict[str, Any] = {}
+        for k, v in pairs:
+            if k in obj:
+                raise ContractValidationError(f"Duplicate JSON object key rejected: {k!r}")
+            obj[k] = v
+        return obj
+
+    def _reject_const(tok: str) -> Any:
+        raise ContractValidationError(f"Non-standard JSON constant rejected: {tok!r}")
+
+    # Run canonical strict_json_loads first, then enforce duplicate-key rejection.
+    strict_json_loads(raw_text)
+    return json.loads(raw_text, object_pairs_hook=_reject_dup_pairs, parse_constant=_reject_const)
 
 
 def _strip_authority_claims(value: Any, *, path: str = "$") -> tuple[Any, list[str]]:
@@ -157,13 +194,18 @@ def register_inspected_candidate(
             lic.strip().lower() for lic in (license_policy or registry.license_policy).allowed_licenses
         ),
     )
-    if report.provenance_kind != "REAL_OPEN_WEIGHT" or not report.checkpoint_complete:
+    if not report.checkpoint_complete:
         raise ProvenanceError(
-            f"Artifact {artifact_dir!r} refused for AMF registration (provenance={report.provenance_kind}, "
+            f"Artifact {artifact_dir!r} refused for AMF registration (incomplete checkpoint, "
             f"missing={list(report.missing_requirements)})"
         )
     if not report.license_permissive:
         raise LicenseViolationError(f"Artifact {artifact_dir!r} license rejected: {report.license_id}")
+    if report.provenance_kind != "REAL_OPEN_WEIGHT":
+        raise ProvenanceError(
+            f"Artifact {artifact_dir!r} refused for AMF registration (provenance={report.provenance_kind}, "
+            f"missing={list(report.missing_requirements)})"
+        )
 
     weight_sha, weight_kind = _primary_digest(report.weight_files_sha256, primary_weight_relpath)
     tok_sha, tok_kind = _primary_digest(report.tokenizer_files_sha256, primary_tokenizer_relpath)
@@ -205,6 +247,11 @@ def register_inspected_candidate(
     elig = registry.check_eligibility(model_id, policy=license_policy, raise_on_failure=False)
     acq: WeightAcquisitionRecord | None = None
     if authorize_acquisition and elig.eligible:
+        if license_policy is not None and license_policy.content_hash() != registry.license_policy.content_hash():
+            raise LicenseViolationError(
+                "authorize_acquisition=True requires license_policy matching registry.license_policy "
+                "so cached eligibility matches acquisition enforcement"
+            )
         local_weight_path: str | None = None
         if weight_kind.startswith("file:"):
             local_weight_path = str(Path(report.artifact_dir) / weight_kind[5:])
@@ -335,6 +382,10 @@ class AdvisoryModelAdapter:
             raise LicenseViolationError(
                 f"Model {binding.model_id!r} lacks eligible status under active LicensePolicy ({active_pol_hash[:12]})"
             )
+        if binding.lifecycle_state not in (ModelLifecycleState.QUALIFIED, ModelLifecycleState.ACTIVE):
+            raise ProvenanceError(
+                f"Binding lifecycle_state must be QUALIFIED or ACTIVE for {binding.model_id!r} (got {binding.lifecycle_state.value})"
+            )
         cur_state = self.lifecycle.state_of(binding.model_id)
         if cur_state not in (ModelLifecycleState.QUALIFIED, ModelLifecycleState.ACTIVE):
             raise ProvenanceError(
@@ -365,6 +416,17 @@ class AdvisoryModelAdapter:
                     raise TamperDetectedError(
                         f"On-disk weights at {art_path} do not match bound weight_sha256 for {binding.model_id!r}"
                     )
+                if binding.tokenizer_sha256 is not None:
+                    all_tok_digests = set(report.tokenizer_files_sha256.values())
+                    canon_tok_digest = (
+                        sha256_canonical(dict(sorted(report.tokenizer_files_sha256.items())))
+                        if report.tokenizer_files_sha256
+                        else None
+                    )
+                    if binding.tokenizer_sha256 not in all_tok_digests and binding.tokenizer_sha256 != canon_tok_digest:
+                        raise TamperDetectedError(
+                            f"On-disk tokenizer at {art_path} does not match bound tokenizer_sha256 for {binding.model_id!r}"
+                        )
 
     @classmethod
     def from_active_slot(
@@ -422,8 +484,9 @@ class AdvisoryModelAdapter:
     ) -> None:
         if self.failure_atlas is None:
             return
+        nonce = _next_failure_nonce()
         fid = (
-            f"amf_adv_{sha256_canonical({'m': self.binding.model_id, 'r': self.role.value, 'c': category.value, 's': summary, 'meta': dict(metadata)})[:16]}"
+            f"amf_adv_{sha256_canonical({'m': self.binding.model_id, 'r': self.role.value, 'c': category.value, 's': summary, 'meta': dict(metadata), 'n': nonce})[:20]}"
         )
         self.failure_atlas.record(
             FailureRecord(
@@ -458,7 +521,7 @@ class AdvisoryModelAdapter:
         try:
             ok, payload = result_q.get(timeout=self.timeout_s)
         except queue.Empty as exc:
-            raise TimeoutError(f"predictor_timeout_after_{self.timeout_s:.3f}s") from exc
+            raise _AdapterQueueTimeout(f"predictor_timeout_after_{self.timeout_s:.3f}s") from exc
         if not ok:
             raise payload
         if not isinstance(payload, ModelOutput):
@@ -547,7 +610,7 @@ class AdvisoryModelAdapter:
 
         try:
             out = self._run_predictor_bounded(prompt)
-        except TimeoutError:
+        except _AdapterQueueTimeout:
             return self._abstain_result(
                 status="TIMEOUT",
                 reason=f"predictor_timeout_after_{self.timeout_s:.3f}s",
@@ -595,7 +658,7 @@ class AdvisoryModelAdapter:
             )
 
         try:
-            parsed = strict_json_loads(raw_text)
+            parsed = _strict_json_loads_no_dup_keys(raw_text)
         except Exception as exc:
             return self._abstain_result(
                 status="ABSTAINED",
@@ -711,6 +774,8 @@ class AdvisoryModelAdapter:
             "requires_independent_verification": True,
             "actor_role": self.role.value,
             "model_id": self.binding.model_id,
+            "provenance_kind": self.binding.provenance_kind.value,
+            "is_fixture_simulated": (self.binding.provenance_kind == ModelProvenanceKind.FIXTURE_SIMULATED),
             "artifact_ref": self.binding.artifact_ref,
             "weight_sha256": self.binding.weight_sha256,
             "tokenizer_sha256": self.binding.tokenizer_sha256,
@@ -759,6 +824,8 @@ class AdvisoryModelAdapter:
         """Roll back the bound active slot via `ModelLifecycleController` and return a refreshed adapter."""
         if self.binding.slot is None:
             raise ProvenanceError("Cannot roll back adapter without a bound lifecycle slot")
+        # Fail closed BEFORE mutating lifecycle state or WAL if this adapter binding is stale!
+        self._verify_binding(self.binding, check_disk=False)
         restored_id = self.lifecycle.rollback_slot(
             self.binding.slot,
             role=role,

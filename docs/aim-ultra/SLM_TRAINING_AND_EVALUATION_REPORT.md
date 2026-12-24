@@ -30,7 +30,7 @@ All runs executed on remote `2x Tesla T4 (sm_75, 15,360 MiB each, allow_bf16=fal
 - **`scripts/aim_ultra/prepare_slm_v4_bundle.py`** + WSL2 bundle `/home/lnta/aim_ultra_kaggle/slm_v4_bundle` (`23 MiB`):
   - Exact Git archive + `SOURCE_PROVENANCE.json` (`never_fallback_to_879f984: true`).
   - Scans ALL `73` `src/amde/aim_ultra/**/*.py` modules without 3 KB cap (`325` raw -> `322` clean `repo_ast_contract`, `0` secrets, `0` overlaps).
-  - Strictly separates `empirical_verified` (`5` verified artifact rows, `0` synthetic drills mixed in).
-  - Emits `r9_helpers/slm_r9_helpers.py` (`f9f98688...`): `choose_training_topology()` forbids `nn.DataParallel` (single-GPU grad-accum or explicit `ddp_torchrun`, `fp16` on `sm_75`) and `evaluate_generation_batched(batch_size=8)` uses deterministic greedy left-padded decoding.
-- **Note:** Rebuild bundle on committed `HEAD` after this commit so `contains_aim_ultra_amf_runtime_adapter` becomes `true` and `tracked_worktree_dirty_at_export` becomes `false`.
-- **Execution Gate:** Do **not** launch R9 until active R8 draft concludes and Kaggle weekly quota allows (`19.39h / 30.00h` used; resets `2026-12-26T00:00:00Z`).
+  - Strictly separates `empirical_verified` (`9` rows: `5` verified artifact summaries + `4` V3 `rescored_canonical_amde_suite` variants, `0` synthetic drills mixed in).
+  - Emits `r9_helpers/slm_r9_helpers.py`: `choose_training_topology()` forbids `nn.DataParallel` (single-GPU grad-accum or explicit `ddp_torchrun`, `bf16` strictly on `sm_80+`, `fp16` on Pascal/Turing) and `evaluate_generation_batched(batch_size=8)` uses deterministic greedy left-padded decoding with full tokenizer-state restoration.
+- **Note:** Rebuild `/home/lnta/aim_ultra_kaggle/slm_v4_bundle` on the exact final committed `HEAD` prior to any R9 upload.
+- **Execution Gate:** Do **not** launch R9 until active R8 draft concludes and Kaggle weekly quota allows (live `api.quota_view()` at 2026-12-24T07:08Z reported `timeUsed=71766.96s` / `19.94h`, `totalTimeAllowed=21600s` field, `quotaRefreshTime=2026-12-26T00:00:00.000Z`).

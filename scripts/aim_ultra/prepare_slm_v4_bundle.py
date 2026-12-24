@@ -52,9 +52,10 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"AIza[0-9A-Za-z\-_]{20,}"),
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"KGAT_[A-Za-z0-9]{16,}"),
-    re.compile(r"sk-[A-Za-z0-9]{20,}"),
+    re.compile(r"sk-[A-Za-z0-9_\-]{20,}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    re.compile(r"(?i)(api[_-]?key|access[_-]?token|kaggle[_-]?key)\s*[:=]\s*['\"][A-Za-z0-9_\-]{16,}['\"]"),
+    re.compile(r"(?i)(api[_-]?key|access[_-]?token|kaggle[_-]?key|secret[_-]?key|password)\s*[:=]\s*['\"][A-Za-z0-9_\-]{12,}['\"]"),
+    re.compile(r"(?i)Authorization\s*:\s*Bearer\s+[A-Za-z0-9\-._~+/]{16,}=*"),
 )
 
 
@@ -97,7 +98,7 @@ def _bounded_canonical_json(obj: Mapping[str, Any], max_chars: int) -> str:
 
 def export_verified_source_archive(repo_root: Path, output_dir: Path, *, ref: str = "HEAD") -> dict[str, Any]:
     """Create a deterministic tar.gz archive of `ref` with exact SHA-256 and provenance metadata."""
-    if not ref or ref.startswith("-") or not re.fullmatch(r"[A-Za-z0-9._/\-\^~@{}]+", ref):
+    if not ref or ref.startswith("-") or ".." in ref or not re.fullmatch(r"[A-Za-z0-9._/\-\^~@{}]+", ref):
         raise ValueError(f"Invalid or unsafe git ref: {ref!r}")
     output_dir.mkdir(parents=True, exist_ok=True)
     commit_sha = _git_output(repo_root, ["rev-parse", "--verify", f"{ref}^{{commit}}"])
@@ -408,6 +409,7 @@ R9_HELPERS_SOURCE = '''"""Reusable R9 Kaggle training/eval helpers fixing R8 (`n
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Any, Callable, Sequence
 
 
@@ -436,11 +438,10 @@ def choose_training_topology(
         raise ValueError("device_count must be >= 0")
     if micro_batch_size < 1 or target_global_batch < 1:
         raise ValueError("batch sizes must be >= 1")
-    major_str = compute_capability.split(".", 1)[0].strip()
-    try:
-        major_cc = int(major_str)
-    except ValueError as exc:
-        raise ValueError(f"Invalid compute_capability: {compute_capability!r}") from exc
+    cc_norm = compute_capability.strip()
+    if not re.fullmatch(r"\\d+\\.\\d+", cc_norm):
+        raise ValueError(f"Invalid compute_capability: {compute_capability!r}")
+    major_cc = int(cc_norm.split(".", 1)[0])
     # Enable BF16 strictly on Ampere+ (sm_80+); use FP16 on Pascal (sm_61), Volta (sm_70), Turing (sm_75).
     dtype = "bf16" if (device_count > 0 and major_cc >= 8) else ("fp16" if device_count > 0 else "fp32")
     if prefer_ddp and device_count >= 2:
@@ -489,17 +490,25 @@ def evaluate_generation_batched(
     """Deterministic greedy left-padded batched generation (fixes R8 batch_size=1 bottleneck)."""
     if not prompts:
         return []
+    has_padding_side = hasattr(tokenizer, "padding_side")
     old_padding_side = getattr(tokenizer, "padding_side", None)
+    has_pad_token_id = hasattr(tokenizer, "pad_token_id")
     old_pad_token_id = getattr(tokenizer, "pad_token_id", None)
-    if old_padding_side is not None:
+    if has_padding_side:
         tokenizer.padding_side = "left"
     if old_pad_token_id is None:
         eos_id = getattr(tokenizer, "eos_token_id", None)
         if eos_id is None:
+            if has_padding_side:
+                tokenizer.padding_side = old_padding_side
             raise ValueError("tokenizer requires pad_token_id or eos_token_id for batched generation")
         tokenizer.pad_token_id = eos_id
     mmax = getattr(tokenizer, "model_max_length", None)
-    eff_max_len = min(int(mmax), 2048) if isinstance(mmax, int) and mmax > 0 else 2048
+    eff_max_len = (
+        min(int(mmax), 2048)
+        if isinstance(mmax, int) and not isinstance(mmax, bool) and mmax > 0
+        else 2048
+    )
     outputs: list[str] = []
     batches = iter_prompt_batches(prompts, batch_size=batch_size)
     try:
@@ -529,9 +538,9 @@ def evaluate_generation_batched(
                 if progress_cb is not None:
                     progress_cb(len(outputs), len(prompts))
     finally:
-        if old_padding_side is not None:
+        if has_padding_side:
             tokenizer.padding_side = old_padding_side
-        if old_pad_token_id is not None:
+        if has_pad_token_id:
             tokenizer.pad_token_id = old_pad_token_id
     return outputs
 '''
