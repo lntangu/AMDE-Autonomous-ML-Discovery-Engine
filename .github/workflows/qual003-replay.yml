@@ -14,8 +14,10 @@ on:
   pull_request:
     paths:
       - "docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json"
+      - "docs/aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md"
       - "scripts/aim_ultra/validate_qual003_receipt.py"
       - "src/amde/aim_ultra/artifacts.py"
+      - "src/amde/aim_ultra/ir.py"
       - ".github/workflows/qual003-replay.yml"
   workflow_dispatch:
 

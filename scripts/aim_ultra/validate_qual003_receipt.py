@@ -14,6 +14,7 @@ Zero third-party dependencies.
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import math
@@ -28,8 +29,26 @@ DEFAULT_PACKAGE_PATH = REPO_ROOT / "docs" / "aim-ultra" / "QUAL003_REPLAY_PACKAG
 RECEIPT_SCHEMA = "aim_ultra.qual003_external_receipt.v1"
 EXPECTED_PACKAGE_SHA256 = "42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5"
 AUTHOR_HOST_FINGERPRINTS: frozenset[str] = frozenset({"windows-11-10.0.26300-sp0"})
+ALLOWED_TOP_LEVEL_KEYS: frozenset[str] = frozenset(
+    {
+        "schema_version",
+        "qualification_gate",
+        "package_sha256",
+        "commit_sha",
+        "timestamp_utc",
+        "operator_host_fingerprint_non_pii",
+        "python_version",
+        "execution_kind",
+        "github_run_id",
+        "github_run_url",
+        "operator_attestation",
+        "note",
+        "replay_result",
+    }
+)
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+_DIGITS_RE = re.compile(r"^[0-9]+$")
 _ISO_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
 _FORBIDDEN_KEY_SUBSTRS: tuple[str, ...] = (
     "api_key",
@@ -44,6 +63,42 @@ _FORBIDDEN_KEY_SUBSTRS: tuple[str, ...] = (
     "bearer",
     "cookie",
 )
+
+
+def _strict_json_loads(text: str) -> Any:
+    """Parse strict RFC 8259 JSON, rejecting duplicate keys and NaN/Infinity."""
+
+    def _no_dup_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(f"duplicate_json_key:{k}")
+            out[k] = v
+        return out
+
+    def _reject_constant(token: str) -> Any:
+        raise ValueError(f"non_rfc8259_constant:{token}")
+
+    return json.loads(text, object_pairs_hook=_no_dup_pairs, parse_constant=_reject_constant)
+
+
+def _is_symlink_or_ancestor_symlink(path: Path) -> bool:
+    """Return True if path itself or any ancestor directory is a symlink."""
+    cur = path if path.is_absolute() else path.absolute()
+    for p in (cur, *cur.parents):
+        if p.is_symlink():
+            return True
+    return False
+
+
+def _is_valid_utc_timestamp(ts: str) -> bool:
+    if not _ISO_UTC_RE.fullmatch(ts):
+        return False
+    try:
+        datetime.datetime.fromisoformat(ts[:-1] + "+00:00")
+    except ValueError:
+        return False
+    return True
 
 
 def _scan_forbidden_keys(obj: Any, path: str = "$") -> list[str]:
@@ -76,16 +131,23 @@ def validate_receipt(
     if not isinstance(receipt, Mapping):
         return {"valid": False, "mode": mode, "errors": ["receipt_must_be_object"]}
 
+    for k in receipt:
+        if k not in ALLOWED_TOP_LEVEL_KEYS:
+            errors.append(f"unexpected_top_level_key:{k}")
+
     errors.extend(_scan_forbidden_keys(receipt))
 
-    if not package_path.is_file() or package_path.is_symlink():
+    if not package_path.is_file() or _is_symlink_or_ancestor_symlink(package_path):
         return {"valid": False, "mode": mode, "errors": [f"package_missing_or_symlink:{package_path}"]}
     pkg_bytes = package_path.read_bytes()
     pkg_sha = hashlib.sha256(pkg_bytes).hexdigest()
     if pkg_sha != EXPECTED_PACKAGE_SHA256:
         errors.append(f"live_package_sha256_mismatch: expected={EXPECTED_PACKAGE_SHA256} actual={pkg_sha}")
-    pkg = json.loads(pkg_bytes.decode("utf-8"))
-    rm = pkg["replay_manifest"]
+    try:
+        pkg = _strict_json_loads(pkg_bytes.decode("utf-8"))
+        rm = pkg["replay_manifest"]
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, KeyError, TypeError) as exc:
+        return {"valid": False, "mode": mode, "errors": [f"invalid_package_json:{exc}"]}
 
     if receipt.get("schema_version") != RECEIPT_SCHEMA:
         errors.append(f"invalid_schema_version:{receipt.get('schema_version')!r}")
@@ -100,14 +162,16 @@ def validate_receipt(
         errors.append(f"invalid_commit_sha:{commit_sha!r}")
 
     ts = receipt.get("timestamp_utc")
-    if not isinstance(ts, str) or not _ISO_UTC_RE.fullmatch(ts):
+    if not isinstance(ts, str) or not _is_valid_utc_timestamp(ts):
         errors.append(f"invalid_timestamp_utc:{ts!r}")
 
     host_fp = receipt.get("operator_host_fingerprint_non_pii")
     if not isinstance(host_fp, str) or not host_fp.strip():
         errors.append("missing_operator_host_fingerprint_non_pii")
-    elif host_fp.strip().lower() in AUTHOR_HOST_FINGERPRINTS:
-        errors.append(f"author_host_self_certification_rejected:{host_fp!r}")
+    else:
+        host_low = host_fp.strip().lower()
+        if any(fp in host_low for fp in AUTHOR_HOST_FINGERPRINTS):
+            errors.append(f"author_host_self_certification_rejected:{host_fp!r}")
 
     py_ver = receipt.get("python_version")
     if not isinstance(py_ver, str) or not py_ver.strip():
@@ -124,10 +188,13 @@ def validate_receipt(
         if exec_kind not in ("github_hosted_runner", "independent_external_operator"):
             errors.append(f"invalid_execution_kind:{exec_kind!r}")
         elif exec_kind == "github_hosted_runner":
-            if not isinstance(receipt.get("github_run_id"), str) or not receipt["github_run_id"].strip():
-                errors.append("missing_github_run_id")
+            run_id = receipt.get("github_run_id")
+            if not isinstance(run_id, str) or not _DIGITS_RE.fullmatch(run_id.strip()):
+                errors.append("missing_or_invalid_github_run_id")
+                run_id = ""
             run_url = receipt.get("github_run_url")
-            if not isinstance(run_url, str) or not run_url.startswith("https://github.com/"):
+            url_pat = rf"https://github\.com/[^/\s]+/[^/\s]+/actions/runs/{re.escape(run_id.strip())}" if run_id else ""
+            if not url_pat or not isinstance(run_url, str) or not re.fullmatch(url_pat, run_url):
                 errors.append("invalid_github_run_url")
         else:
             att = receipt.get("operator_attestation")
@@ -153,8 +220,12 @@ def validate_receipt(
         if isinstance(max_diff, bool) or not isinstance(max_diff, (int, float)) or not math.isfinite(max_diff) or float(max_diff) != 0.0:
             errors.append(f"max_abs_diff_nonzero_or_invalid:{max_diff!r}")
 
-        act_loss = rr.get("actual_final_loss")
         exp_loss = float(rm["expected_final_loss"])
+        rec_exp_loss = rr.get("expected_final_loss")
+        if isinstance(rec_exp_loss, bool) or not isinstance(rec_exp_loss, (int, float)) or not math.isfinite(rec_exp_loss) or float(rec_exp_loss) != exp_loss:
+            errors.append(f"expected_final_loss_mismatch:{rec_exp_loss!r}!={exp_loss!r}")
+
+        act_loss = rr.get("actual_final_loss")
         if isinstance(act_loss, bool) or not isinstance(act_loss, (int, float)) or not math.isfinite(act_loss) or float(act_loss) != exp_loss:
             errors.append(f"actual_final_loss_mismatch:{act_loss!r}!={exp_loss!r}")
 
@@ -175,10 +246,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--package", type=Path, default=DEFAULT_PACKAGE_PATH)
     ap.add_argument("--mode", choices=("host-replay", "external-operator"), default="external-operator")
     args = ap.parse_args(argv)
-    if not args.receipt.is_file() or args.receipt.is_symlink():
-        print(json.dumps({"valid": False, "errors": [f"receipt_missing_or_symlink:{args.receipt}"]}, indent=2))
+    if not args.receipt.is_file() or _is_symlink_or_ancestor_symlink(args.receipt):
+        print(json.dumps({"valid": False, "mode": args.mode, "errors": [f"receipt_missing_or_symlink:{args.receipt}"]}, indent=2, sort_keys=True))
         return 1
-    receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
+    try:
+        receipt = _strict_json_loads(args.receipt.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        print(json.dumps({"valid": False, "mode": args.mode, "errors": [f"invalid_receipt_json:{exc}"]}, indent=2, sort_keys=True))
+        return 1
     rep = validate_receipt(receipt, package_path=args.package, mode=args.mode)
     print(json.dumps(rep, indent=2, sort_keys=True))
     return 0 if rep["valid"] else 1

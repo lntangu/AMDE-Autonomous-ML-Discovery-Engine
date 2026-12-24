@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
 import sys
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "aim_ultra" / "validate_qual003_receipt.py"
@@ -45,6 +48,16 @@ def _base_receipt() -> dict:
     }
 
 
+def _run_cli(receipt_path: Path, mode: str = "external-operator") -> tuple[int, dict]:
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT_PATH), "--receipt", str(receipt_path), "--mode", mode],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.returncode, json.loads(proc.stdout)
+
+
 def test_github_hosted_runner_passes_host_replay_but_never_clears_external_operator() -> None:
     mod = _load()
     r = _base_receipt()
@@ -68,9 +81,10 @@ def test_independent_external_operator_clears_full_q10() -> None:
 def test_rejects_author_host_tamper_bool_and_secrets() -> None:
     mod = _load()
 
-    r_author = _base_receipt()
-    r_author["operator_host_fingerprint_non_pii"] = "Windows-11-10.0.26300-SP0"
-    assert any("author_host_self_certification_rejected" in e for e in mod.validate_receipt(r_author, mode="host-replay")["errors"])
+    for fp in ("Windows-11-10.0.26300-SP0", "Windows-11-10.0.26300-SP0 (custom)"):
+        r_author = _base_receipt()
+        r_author["operator_host_fingerprint_non_pii"] = fp
+        assert any("author_host_self_certification_rejected" in e for e in mod.validate_receipt(r_author, mode="host-replay")["errors"])
 
     r_diff = copy.deepcopy(_base_receipt())
     r_diff["replay_result"]["max_abs_diff"] = 1e-12
@@ -80,6 +94,22 @@ def test_rejects_author_host_tamper_bool_and_secrets() -> None:
     r_bool["replay_result"]["max_abs_diff"] = False
     assert any("max_abs_diff_nonzero" in e for e in mod.validate_receipt(r_bool, mode="host-replay")["errors"])
 
+    r_exp = copy.deepcopy(_base_receipt())
+    r_exp["replay_result"]["expected_final_loss"] = 999.0
+    assert any("expected_final_loss_mismatch" in e for e in mod.validate_receipt(r_exp, mode="host-replay")["errors"])
+
+    r_ts = _base_receipt()
+    r_ts["timestamp_utc"] = "2026-99-99T99:99:99Z"
+    assert any("invalid_timestamp_utc" in e for e in mod.validate_receipt(r_ts, mode="host-replay")["errors"])
+
+    r_url = _base_receipt()
+    r_url["github_run_url"] = "https://github.com/"
+    assert any("invalid_github_run_url" in e for e in mod.validate_receipt(r_url, mode="host-replay")["errors"])
+
+    r_extra = _base_receipt()
+    r_extra["clears_full_q10"] = True
+    assert any("unexpected_top_level_key:clears_full_q10" in e for e in mod.validate_receipt(r_extra, mode="host-replay")["errors"])
+
     r_pkg = copy.deepcopy(_base_receipt())
     r_pkg["package_sha256"] = "0" * 64
     assert any("package_sha256_mismatch" in e for e in mod.validate_receipt(r_pkg, mode="host-replay")["errors"])
@@ -87,3 +117,66 @@ def test_rejects_author_host_tamper_bool_and_secrets() -> None:
     r_sec = copy.deepcopy(_base_receipt())
     r_sec["api_key"] = "should_never_exist"
     assert any("forbidden_key" in e for e in mod.validate_receipt(r_sec, mode="host-replay")["errors"])
+
+
+def test_cli_rejects_duplicate_keys_nan_infinity_and_malformed_json(tmp_path: Path) -> None:
+    ext_base = _base_receipt()
+    ext_base["execution_kind"] = "independent_external_operator"
+    ext_base["operator_attestation"] = "Verified independently on separate non-author Linux host and user account."
+
+    ok_path = tmp_path / "ok.json"
+    ok_path.write_text(json.dumps(ext_base), encoding="utf-8")
+    rc, rep = _run_cli(ok_path, mode="external-operator")
+    assert rc == 0 and rep["valid"] is True and rep["clears_full_q10"] is True
+
+    dup_raw = (
+        '{\n'
+        '  "execution_kind": "github_hosted_runner",\n'
+        '  "execution_kind": "independent_external_operator",\n'
+        + json.dumps({k: v for k, v in ext_base.items() if k != "execution_kind"})[1:]
+    )
+    dup_path = tmp_path / "dup.json"
+    dup_path.write_text(dup_raw, encoding="utf-8")
+    rc, rep = _run_cli(dup_path, mode="external-operator")
+    assert rc == 1 and rep["valid"] is False
+    assert any("duplicate_json_key:execution_kind" in e for e in rep["errors"])
+
+    for token in ("NaN", "Infinity", "-Infinity"):
+        bad_num = json.dumps(ext_base)[:-1] + f', "note": {token}}}'
+        p = tmp_path / f"bad_{token}.json"
+        p.write_text(bad_num, encoding="utf-8")
+        rc, rep = _run_cli(p, mode="external-operator")
+        assert rc == 1 and rep["valid"] is False
+        assert any("non_rfc8259_constant" in e for e in rep["errors"])
+
+    malformed = tmp_path / "malformed.json"
+    malformed.write_text("{not valid json", encoding="utf-8")
+    rc, rep = _run_cli(malformed, mode="external-operator")
+    assert rc == 1 and rep["valid"] is False
+    assert any("invalid_receipt_json" in e for e in rep["errors"])
+
+
+def test_cli_rejects_symlink_receipt_and_ancestor_symlink(tmp_path: Path) -> None:
+    ext_base = _base_receipt()
+    ext_base["execution_kind"] = "independent_external_operator"
+    ext_base["operator_attestation"] = "Verified independently on separate non-author Linux host and user account."
+    real_dir = tmp_path / "real"
+    real_dir.mkdir()
+    real_file = real_dir / "receipt.json"
+    real_file.write_text(json.dumps(ext_base), encoding="utf-8")
+
+    sym_file = tmp_path / "link.json"
+    sym_dir = tmp_path / "linkdir"
+    try:
+        sym_file.symlink_to(real_file)
+        sym_dir.symlink_to(real_dir, target_is_directory=True)
+    except OSError:
+        pytest.skip("Symlink creation requires elevated privileges on this Windows host.")
+
+    rc, rep = _run_cli(sym_file, mode="external-operator")
+    assert rc == 1 and rep["valid"] is False
+    assert any("receipt_missing_or_symlink" in e for e in rep["errors"])
+
+    rc, rep = _run_cli(sym_dir / "receipt.json", mode="external-operator")
+    assert rc == 1 and rep["valid"] is False
+    assert any("receipt_missing_or_symlink" in e for e in rep["errors"])
