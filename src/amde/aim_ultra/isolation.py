@@ -422,8 +422,17 @@ def _dir_size_mib(path: Path) -> float:
     return round(total / (1024.0**2), 6)
 
 
-def _read_stream_bounded(stream: Any, limit: int, out_buf: bytearray, overflow_evt: threading.Event) -> None:
-    """Incrementally read subprocess pipe up to `limit` bytes; signal overflow immediately."""
+def _read_stream_bounded(
+    stream: Any,
+    limit: int,
+    out_buf: bytearray,
+    overflow_evt: threading.Event,
+    *,
+    drain_after_limit: bool = False,
+    max_discard_bytes: int = 4 * 1024 * 1024,
+) -> None:
+    """Incrementally read subprocess pipe up to `limit` bytes; optionally drain excess without closing pipe."""
+    discarded = 0
     try:
         while True:
             chunk = stream.read(8192)
@@ -432,11 +441,17 @@ def _read_stream_bounded(stream: Any, limit: int, out_buf: bytearray, overflow_e
             remaining = (limit + 1) - len(out_buf)
             if remaining <= 0:
                 overflow_evt.set()
-                break
+                if not drain_after_limit or discarded >= max_discard_bytes:
+                    break
+                discarded += len(chunk)
+                continue
             if len(chunk) > remaining:
                 out_buf.extend(chunk[:remaining])
                 overflow_evt.set()
-                break
+                if not drain_after_limit or discarded >= max_discard_bytes:
+                    break
+                discarded += len(chunk) - remaining
+                continue
             out_buf.extend(chunk)
     except Exception:
         pass
@@ -452,10 +467,17 @@ def start_bounded_drain_thread(
     limit_bytes: int,
     out_buf: bytearray,
     overflow_evt: threading.Event | None = None,
+    *,
+    drain_after_limit: bool = False,
 ) -> threading.Thread:
     """Start a daemon thread draining a subprocess pipe up to `limit_bytes` bytes."""
     evt = overflow_evt if overflow_evt is not None else threading.Event()
-    t = threading.Thread(target=_read_stream_bounded, args=(stream, limit_bytes, out_buf, evt), daemon=True)
+    t = threading.Thread(
+        target=_read_stream_bounded,
+        args=(stream, limit_bytes, out_buf, evt),
+        kwargs={"drain_after_limit": drain_after_limit},
+        daemon=True,
+    )
     t.start()
     return t
 

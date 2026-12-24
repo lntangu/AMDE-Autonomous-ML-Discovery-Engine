@@ -295,7 +295,12 @@ def run_candidate_episode_ipc(
             proc = guard.proc
             assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
             stderr_buf = bytearray()
-            t_err = start_bounded_drain_thread(proc.stderr, MAX_STDERR_BYTES_V4, stderr_buf)
+            t_err = start_bounded_drain_thread(
+                proc.stderr,
+                MAX_STDERR_BYTES_V4,
+                stderr_buf,
+                drain_after_limit=True,
+            )
             timed_out_evt = threading.Event()
 
             def _on_timeout() -> None:
