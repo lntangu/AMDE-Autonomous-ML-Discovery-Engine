@@ -42,7 +42,7 @@ FROZEN_DYNAMIC_WORKFLOWS: dict[str, str] = {
     "scripts/quota_ops/workflows/repo_audit_workflow.py": "25bcfe25474eae310fa0ae17fcbb83360f7d2f0f94f21903131abb8dbeb02bc2",
 }
 _COMPILEALL_EXCLUDE_RE = (
-    r"scripts[\\/]quota_ops[\\/]workflows[\\/]"
+    r"^(?:\.[\\/])?scripts[\\/]quota_ops[\\/]workflows[\\/]"
     r"(?:benchmark_workflow|regression_workflow|repo_audit_workflow)\.py$"
 )
 

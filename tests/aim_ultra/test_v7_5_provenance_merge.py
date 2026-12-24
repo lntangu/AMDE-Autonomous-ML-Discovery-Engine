@@ -165,10 +165,19 @@ def _build_merge_fixture(tmp_path: Path, *, merge_readme_override: bytes | None 
 
     # 4. Perform synthetic PR merge (`base` + `head`)
     _git(tmp_path, "checkout", "-q", base_sha)
+    merge_env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    merge_env.update(
+        {
+            "GIT_AUTHOR_NAME": "Test",
+            "GIT_AUTHOR_EMAIL": "test@example.com",
+            "GIT_COMMITTER_NAME": "Test",
+            "GIT_COMMITTER_EMAIL": "test@example.com",
+        }
+    )
     merge_proc = subprocess.run(
         ["git", "merge", "--no-ff", "--no-commit", head_sha],
         cwd=tmp_path,
-        env={k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")},
+        env=merge_env,
         capture_output=True,
         text=True,
         check=False,
@@ -292,7 +301,8 @@ def test_pr_merge_adversarial_rejections(tmp_path: Path) -> None:
     # Duplicate entry + unauthorized overlap in research manifest
     rm_p = tmp_path / "manifests/research/SHA256SUMS_AIM_ULTRA.txt"
     orig_rm = rm_p.read_text(encoding="utf-8")
-    rm_p.write_text(orig_rm + f"{_sha(b'def core(): return 2\n')}  core.py\n", encoding="utf-8")
+    core_v75_sha = _sha(b"def core(): return 2\n")
+    rm_p.write_text(f"{orig_rm}{core_v75_sha}  core.py\n", encoding="utf-8")
     r_ov = mod.verify_v7_5_provenance(
         root=tmp_path, mode="pr-merge", base_sha=refs["base_sha"], head_sha=refs["head_sha"], merge_sha=refs["merge_sha"]
     )

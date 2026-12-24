@@ -35,7 +35,7 @@
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "1917c352fd79d65f565989c15169ac00ab7d1f50442ca6ee05e55dde6cb29629",
+      "v7_5_sha256": "e2e0aae00ae835571bd3e8492ee86b9add64802133446a6d6dc5a739767652dc",
       "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), and V7.5/AIM ULTRA release-state callout while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
@@ -59,7 +59,7 @@
     {
       "path": "scripts/run_full_test_suite.py",
       "v7_1_1_sha256": "ed555f4a0cec5f3b889ee6b137cf7c5bf72c7168b79cd93322d6d92a2ffba4ea",
-      "v7_5_sha256": "ceea8ae09805fd24c8bd1c7f181048576d2ad0cf04bceece5c30a0e419064a30",
+      "v7_5_sha256": "68b26581555a64f8356ef829a45ddba4e4a956fd8af7e7ded8354e2f618e1f8a",
       "rationale": "Add exact-path compileall exclusion + PyCF_ALLOW_TOP_LEVEL_AWAIT + SHA-256 verification for 3 frozen Antigravity run_workflow scripts under scripts/quota_ops/workflows/, and scope-separated dual-anchor manifest preflight on V7.5 branches (ADR-2026-12-24-COMPILEALL-QUOTA-OPS)."
     },
     {
@@ -95,7 +95,7 @@
     {
       "path": ".github/scripts/release-candidate-gate.cjs",
       "v7_1_1_sha256": "a62e707fe1df1d404a9195a964ba9f3c24406d110b593cf8ec73c2830e7516ca",
-      "v7_5_sha256": "4bc3620ea243fd5ce165e96dd667b8fa1dea95e2702265d7c216cc158f560293",
+      "v7_5_sha256": "a28143cb004502b94edaef58f89b72e27d46dc547f3730c2784e6a915c244148",
       "rationale": "Preserve V7.1.1 policy unchanged and add parameterized v7.5 policy requiring ci.yml, v7-rust-acr.yml, aim-ultra-foundation.yml, qual003-replay.yml, and qual003ExternalVerified === true."
     },
     {

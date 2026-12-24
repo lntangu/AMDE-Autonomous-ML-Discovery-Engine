@@ -21,6 +21,7 @@ const RELEASE_POLICIES = {
     featureBranches: ["amde/v7.5-foundation"],
     releaseBranch: RELEASE_BRANCH,
     releaseTag: null,
+    releaseTagPattern: /^v7\.5\.\d+(?:-[0-9A-Za-z.-]+)?$/,
     requiredWorkflows: [
       "ci.yml",
       "v7-rust-acr.yml",
@@ -60,6 +61,9 @@ function validateCandidate(evidence, policy = RELEASE_POLICIES["v7.1.1"]) {
   const releaseBranch = policy.releaseBranch || RELEASE_BRANCH;
   const requiredWorkflows = policy.requiredWorkflows || REQUIRED_WORKFLOWS;
   const expectedTag = policy.releaseTag || evidence.expectedTag;
+  if (!policy.releaseTag && policy.releaseTagPattern && expectedTag && !policy.releaseTagPattern.test(expectedTag)) {
+    fail(`Tag ${expectedTag} does not match allowed policy pattern ${policy.releaseTagPattern}.`);
+  }
 
   if (eventName !== "push") {
     fail(`Unsupported release event ${eventName}; only exact branch or release-tag pushes are accepted.`);

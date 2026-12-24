@@ -222,8 +222,9 @@ def verify_v7_5_provenance(
     delta_path = root_resolved / Path(*delta_rel.split("/"))
     expected_rel_sha = str(policy["release_manifest_sha256"]).lower()
 
-    if not delta_path.is_file() or delta_path.is_symlink() or not delta_path.resolve().is_relative_to(root_resolved):
-        return {"passed": False, "mode": mode, "error_count": 1, "errors": [f"delta_manifest_missing_or_symlink:{delta_rel}"]}
+    delta_safe, delta_reason = _is_safe_relpath(delta_rel, root_resolved)
+    if not delta_safe or not delta_path.is_file():
+        return {"passed": False, "mode": mode, "error_count": 1, "errors": [f"delta_manifest_missing_or_symlink:{delta_rel}:{delta_reason}"]}
 
     try:
         delta_doc = json.loads(delta_path.read_text(encoding="utf-8"))
@@ -435,7 +436,13 @@ def verify_v7_5_provenance(
                         continue
                     if rel in allowed_deltas and mb is not None:
                         p = root_resolved / Path(*rel.split("/"))
-                        if p.is_file() and not p.is_symlink() and _sha256_file(p) == allowed_deltas[rel]["v7_5_sha256"]:
+                        merge_blob_sha = _sha256_bytes(_git_show_blob(root_resolved, merge_sha, rel))
+                        if (
+                            merge_blob_sha == allowed_deltas[rel]["v7_5_sha256"]
+                            and p.is_file()
+                            and not p.is_symlink()
+                            and _sha256_file(p) == allowed_deltas[rel]["v7_5_sha256"]
+                        ):
                             continue
                     errors.append(f"unauthorized_merge_modification:{rel}")
             except RuntimeError as exc:
@@ -443,6 +450,19 @@ def verify_v7_5_provenance(
 
     # Verify target release manifest structure strictly against immutable V7.1.1 tag entries.
     if v711_tag_entries is not None:
+        if mode in ("post-merge", "release-tag"):
+            anc = subprocess.run(
+                _resolve_git_cmd(root_resolved, "merge-base", "--is-ancestor", historical_tag, "HEAD"),
+                cwd=root_resolved,
+                env=_clean_git_env(),
+                capture_output=True,
+                check=False,
+            )
+            if anc.returncode != 0:
+                errors.append(f"historical_tag_not_ancestor_of_head:{historical_tag}")
+        unknown_base_mod = sorted(set(declared_base_modified_raw) - set(v711_tag_entries))
+        if unknown_base_mod:
+            errors.append(f"unknown_base_modified_entries:{unknown_base_mod}")
         missing_from_base = sorted(set(v711_tag_entries) - set(base_entries))
         if missing_from_base:
             errors.append(f"v711_entries_dropped_from_base:{missing_from_base[:10]}")
