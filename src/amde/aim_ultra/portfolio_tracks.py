@@ -20,9 +20,12 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+import logging
 import math
 import random
 from typing import Any, Callable, Mapping, Sequence
+
+_logger = logging.getLogger(__name__)
 
 import numpy as np
 
@@ -333,8 +336,8 @@ class SgNnePortfolioTrack(_TrackAblationMixin):
                 if arr.shape == (14,):
                     pred = ext_surrogate.predict_from_features(arr)
                     return float(pred.predicted_score) + 0.5 * float(pred.uncertainty_std)
-            except Exception:
-                pass
+            except Exception as exc:
+                _logger.debug("External surrogate prediction failed; falling back to kNN ridge: %s", exc)
         if not self._obs_vectors:
             return 0.0
         v = np.asarray(vec, dtype=np.float64)

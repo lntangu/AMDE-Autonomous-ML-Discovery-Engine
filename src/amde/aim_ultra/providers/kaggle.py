@@ -18,12 +18,15 @@ from dataclasses import dataclass, field
 import importlib
 import importlib.util
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 from typing import Any, Callable, Mapping, Sequence
+
+_logger = logging.getLogger(__name__)
 
 from ..contracts import (
     AuthorityRole,
@@ -281,8 +284,8 @@ class KaggleProviderAdapter:
                             summary=str(exc)[:1000],
                         )
                     )
-                except Exception:
-                    pass
+                except Exception as atlas_exc:
+                    _logger.warning("Failed to record Kaggle CLI failure in FailureAtlas: %s", atlas_exc)
             raise exc
         return out, err
 

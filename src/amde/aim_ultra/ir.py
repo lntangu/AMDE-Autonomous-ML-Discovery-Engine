@@ -13,11 +13,14 @@ import functools
 import importlib
 import importlib.util
 import json
+import logging
 import math
 import os
 import sys
 import threading
 from typing import Any, Callable, Iterator, Mapping, Sequence
+
+_logger = logging.getLogger(__name__)
 
 import numpy as np
 
@@ -1628,8 +1631,8 @@ def canonicalize_batch_rayon(
                         )
                     )
                 return out
-            except Exception:
-                pass
+            except Exception as exc:
+                _logger.debug("Native Rust e-graph batch canonicalization failed; falling back to Python: %s", exc)
         return [
             canonicalize_program(
                 p,

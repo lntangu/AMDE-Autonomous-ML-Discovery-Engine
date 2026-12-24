@@ -1,0 +1,73 @@
+{
+  "schema_version": "amde.capability_completeness_matrix.v1",
+  "generated_at_utc": "2026-12-24T06:50:00Z",
+  "authoritative_source": "docs/aim-ultra/PLATFORM_CAPABILITY_REGISTER.md",
+  "summary": {
+    "total_unique_aim_ultra_ids": 48,
+    "deprecated_excluded": 4,
+    "deprecated_ids": ["RES-001", "EVD-001", "VCFE-001", "VCFE-002"],
+    "active_denominator": 44,
+    "active_total_weight": 114.5,
+    "status_counts": {
+      "VERIFIED": 42,
+      "TESTED": 0,
+      "INTEGRATED": 0,
+      "EXPERIMENTAL": 1,
+      "BLOCKED": 1,
+      "NOT_IMPLEMENTED": 0,
+      "QUALIFIED_FULL_RELEASE": 0
+    },
+    "arithmetic_check": "42 + 0 + 0 + 1 + 1 + 0 = 44 active; 44 + 4 deprecated = 48 total",
+    "note_honest_scope": "NO_GO for public stable release pending QUAL-003 (Q-10) external replay and owner approval. New AMF runtime adapter strengthens AMF-001/002/003 without inflating the denominator."
+  },
+  "active_exceptions": [
+    {
+      "cap_id": "VCFE-003",
+      "weight": 2.0,
+      "status": "EXPERIMENTAL",
+      "reason": "Iter #4 verified with honest limitations (fc_ni=0/36, ECA 0.6111-0.6736 vs 0.5000, non-VM OS-process IPC, G=6 CI width, not Q-10)."
+    },
+    {
+      "cap_id": "QUAL-003",
+      "weight": 2.5,
+      "status": "BLOCKED",
+      "reason": "Awaiting independent external host/operator replay of QUAL003_REPLAY_PACKAGE.json."
+    }
+  ],
+  "separate_v8_prototypes_excluded_from_n44": [
+    {"id": "V8-MEM-SEMANTIC", "status": "PROTOTYPE", "module": "src/amde/aim_ultra/memory_index.py"},
+    {"id": "V8-CHAL-REALWORLD", "status": "PROTOTYPE", "module": "src/amde/aim_ultra/realworld_challenger.py"},
+    {"id": "V8-AGENT-EXEC", "status": "PROTOTYPE", "module": "src/amde/aim_ultra/agent_exec.py"},
+    {"id": "V8-CPS-GENERAL", "status": "PROTOTYPE", "module": "src/amde/aim_ultra/cps_kernels.py"},
+    {"id": "V8-OBS-WEB", "status": "PROTOTYPE", "module": "src/amde/aim_ultra/observability.py"}
+  ],
+  "domain_coverage": {
+    "integrity_and_contracts": ["CORE-001", "GOV-001"],
+    "resource_governance": ["RES-002"],
+    "persistence_and_ledger": ["EVD-002", "CAS-001", "FA-001"],
+    "security_and_isolation": ["ISO-001"],
+    "discovery_substrate": ["SUB-001", "SUB-002", "SUB-003", "SUB-004"],
+    "automl_and_portfolio": ["ALG-001", "ALG-002", "PORT-001", "PORT-002", "PORT-003", "PORT-004", "PORT-005"],
+    "discovery_orchestrator_and_wm": ["DISC-001", "CHAL-001", "DSE-001", "WM-001"],
+    "verification_and_rigor": ["VER-001", "EXP-001"],
+    "self_evolution_memory_strategy": ["SECS-001", "MEM-001", "STR-001"],
+    "data_governance": ["DATA-001", "DATA-002"],
+    "amf_model_foundry": ["AMF-001", "AMF-002", "AMF-003", "MM-001", "MM-002", "MM-003"],
+    "control_ux_ops": ["SCH-001", "UX-001", "OPS-001"],
+    "external_providers": ["KAG-001", "EXT-001"],
+    "causal_fault_engine": ["VCFE-003"],
+    "qualification": ["QUAL-001", "QUAL-002", "QUAL-003"]
+  },
+  "additions_this_mission": [
+    {
+      "path": "src/amde/aim_ultra/amf/runtime_adapter.py",
+      "maps_to_caps": ["AMF-001", "AMF-002", "AMF-003", "VER-001"],
+      "status": "IMPLEMENTED_AND_VERIFIED_LOCAL_AND_WSL2_REAL_V2_SAFETENSORS"
+    },
+    {
+      "path": "scripts/aim_ultra/prepare_slm_v4_bundle.py",
+      "maps_to_caps": ["DATA-002", "MM-002", "KAG-001"],
+      "status": "IMPLEMENTED_AND_VERIFIED_LOCAL_NO_REMOTE_PUSH"
+    }
+  ]
+}

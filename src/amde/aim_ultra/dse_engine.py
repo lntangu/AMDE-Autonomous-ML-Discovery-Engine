@@ -11,9 +11,12 @@ combinator synthesis deduplicated by `program_sha256` and `canonical_program_has
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import logging
 import math
 import random
 from typing import Any, Mapping, Sequence
+
+_logger = logging.getLogger(__name__)
 
 from amde.v6.ir import AlgIRProgram as V6AlgIRProgram
 from amde.v7.compositional import (
@@ -108,8 +111,8 @@ def verify_state_dependency(program: AlgIRProgram) -> dict[str, Any]:
         try:
             v6_prog = V6AlgIRProgram.from_dict(program.to_v6_dict())
             return v7_verify_state_dependency(v6_prog)
-        except Exception:
-            pass
+        except Exception as exc:
+            _logger.debug("v6 verify_state_dependency delegation failed; using v2 live-flow check: %s", exc)
 
     m_vars = _collect_vars(program.m_expr)
     v_vars = _collect_vars(program.v_expr)
@@ -149,8 +152,8 @@ def classify_subtree_role(node: AlgIRNode) -> SemanticRole | None:
 
         v6_node = V6IRNode.from_dict(node.to_dict())
         return v7_classify_subtree_role(v6_node)
-    except Exception:
-        pass
+    except Exception as exc:
+        _logger.debug("v7 classify_subtree_role delegation failed; using v2 classifier: %s", exc)
 
     ops = _collect_ops(node)
     vrs = _collect_vars(node)

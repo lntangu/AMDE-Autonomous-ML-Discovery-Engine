@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import logging
 import os
 from pathlib import Path
 import platform
@@ -12,6 +13,8 @@ import sys
 import tempfile
 import time
 from typing import Any, Mapping
+
+_logger = logging.getLogger(__name__)
 
 import numpy as np
 
@@ -225,8 +228,8 @@ class AppendOnlyEventLedger:
                 parsed_last = strict_json_loads(last.decode("utf-8"))
                 if isinstance(parsed_last, dict) and {"seq", "prev_sha256", "event_sha256", "event_type"}.issubset(parsed_last.keys()):
                     return {"recovered": False, "reason": "tail_valid"}
-            except Exception:
-                pass
+            except Exception as exc:
+                _logger.debug("Trailing ledger line failed validation; proceeding to prefix quarantine recovery: %s", exc)
             # Validate prefix hash chain & anchor IN MEMORY BEFORE writing quarantine or replacing ledger_path!
             prefix_bytes = b"".join(lines[:-1])
             prefix_rows: list[dict[str, Any]] = []

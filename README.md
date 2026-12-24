@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/branding/amde-symbol.png" alt="AMDE Symbol" width="180"/>
+</p>
+
 # AMDE — Autonomous Machine Learning Discovery Engine
 
 **Current release: AMDE V7.1 Stable (`7.1.1`)**
@@ -9,13 +13,16 @@ AMDE is an open-source Python project for **automated machine learning on struct
 > **Scope & Scientific Integrity:** AMDE V7.1 (`7.1.1`) is a stabilization, reliability, scientific-hygiene, and packaging release. It is not a claim that AMDE is universally more accurate or faster than V6, Optuna, FLAML, AutoGluon, or other AutoML systems outside preregistered protocols. Research modules (`AlgIR` / `E-Graph` / optional `wgpu` ACR device discovery) retain clear capability boundaries, and CPU execution does not require CUDA.
 
 - **Official Website / Portal:** <https://amde-autonomous-ml-discovery-engine.pages.dev/>
+- **GC2-001 Historical Publication (2026-12-21):** [Forensic audit, historical/non-qualified standings, diagnostic sensitivity results, and limitations](docs/championship/GC2_ULTIMATE_001_HISTORICAL_PUBLICATION.md) — qualification verdict: `NO-GO`; not a validated championship ranking.
 - **PyPI Packages:** <https://pypi.org/project/amde-automl/> · <https://pypi.org/project/amde-v7-native/>
 - **GitHub repository:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine>
 - **Getting Started (EN / VI):** [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) · [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md)
 - **Installation & Extras:** [`docs/INSTALLATION.md`](docs/INSTALLATION.md)
 - **V7.1 Stable release notes:** [`docs/releases/AMDE_7.1.1_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md) (previous: [`AMDE_7.1.0_RELEASE_NOTES.md`](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md))
+- **V7.1.1 public technical overview:** [`docs/AMDE_V7_1_1_TECHNICAL_OVERVIEW.md`](docs/AMDE_V7_1_1_TECHNICAL_OVERVIEW.md) — architecture, capabilities, native runtime, GPU boundaries, evidence, and limitations.
 - **V7.1.0 OMEGA v3.0 benchmark & engineering audit:** [`benchmarks/OMEGA/v3.0/README.md`](benchmarks/OMEGA/v3.0/README.md)
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
+- **Historical source archives:** [archive/ARCHIVE_INDEX.md](archive/ARCHIVE_INDEX.md) — verified ZIP snapshots for every Git tag, with commit pins and SHA-256 download verification.
 - **V7.1 Stable product requirements:** [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
 - **Historical V7.0 Alpha reference (`7.0.0a1`):** [`docs/V7_ALPHA_COMPARISON.md`](docs/V7_ALPHA_COMPARISON.md), [`docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md`](docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md)
 - **Issues and bug reports:** <https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/issues>

@@ -8,10 +8,16 @@
   "v7_1_1_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
   "v7_1_1_manifest_byte_identical": true,
   "v7_1_1_total_entries": 1274,
-  "v7_1_1_unchanged_count": 1270,
+  "v7_1_1_unchanged_count": 1269,
   "v7_1_1_missing_count": 0,
-  "v7_5_intentional_deltas_count": 4,
+  "v7_5_intentional_deltas_count": 5,
   "v7_5_intentional_deltas": [
+    {
+      "path": "README.md",
+      "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
+      "v7_5_sha256": "c6218f3593b979fb9d8002ce271a7402f23f818b41b477c7d53a94218141de64",
+      "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2) and public archive/technical-overview/GC2-001 links (origin/release-amde-automl, PR #37/#38) while keeping V7.1.1 SHA256SUMS.txt byte-identical."
+    },
     {
       "path": "pyproject.toml",
       "v7_1_1_sha256": "ef3c71bdca3a0eabf4e43d2caa26d55cf29648e486b132afc4c195f6eb8760ec",

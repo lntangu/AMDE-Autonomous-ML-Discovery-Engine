@@ -34,6 +34,13 @@ from .registry import (
     ModelRegistry,
     WeightAcquisitionRecord,
 )
+from .runtime_adapter import (
+    AdvisoryInvocationResult,
+    AdvisoryModelAdapter,
+    AdvisoryModelBinding,
+    RegisteredCandidateResult,
+    register_inspected_candidate,
+)
 from .training import (
     BASE_MODEL_CANDIDATES,
     BaseModelCandidate,
@@ -63,6 +70,9 @@ from .training import (
 
 __all__ = [
     "AMDEBenchmarkSuite",
+    "AdvisoryInvocationResult",
+    "AdvisoryModelAdapter",
+    "AdvisoryModelBinding",
     "BASE_MODEL_CANDIDATES",
     "BaseModelCandidate",
     "BenchmarkTask",
@@ -88,6 +98,7 @@ __all__ = [
     "OptimizationMethod",
     "PhaseFReadinessReport",
     "PyTorchMicroPredictor",
+    "RegisteredCandidateResult",
     "RoutingConstraints",
     "RoutingDecision",
     "TaskEvalResult",
@@ -110,6 +121,7 @@ __all__ = [
     "quantize_torch_model_weights",
     "quantize_weights_numpy",
     "recommend_base_models",
+    "register_inspected_candidate",
     "resolve_cuda_dtype_policy",
     "run_local_specialization_and_compression",
     "save_safetensors_checkpoint",
