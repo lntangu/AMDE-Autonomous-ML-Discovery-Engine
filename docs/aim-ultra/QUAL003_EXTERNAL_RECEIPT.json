@@ -1,0 +1,24 @@
+{
+  "commit_sha": "05d790aecfe5a555b72823e226255928cacfa2fc",
+  "execution_kind": "independent_external_operator",
+  "note": "Independent third-party operator execution.",
+  "operator_attestation": "I confirm that I personally performed this replay on a separate machine and OS account that I independently control, and I am not the project author or a project co-developer.",
+  "operator_host_fingerprint_non_pii": "Windows-10-10.0.19045-SP0",
+  "package_sha256": "42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5",
+  "python_version": "3.14.5",
+  "qualification_gate": "QUAL-003",
+  "replay_result": {
+    "actual_final_loss": 1.7705939446673966,
+    "bundle_files_verified": true,
+    "bundle_id": "discovery_slice_001",
+    "digest_matched": true,
+    "expected_final_loss": 1.7705939446673966,
+    "max_abs_diff": 0.0,
+    "outcome": "VERIFIED_MATCH",
+    "reason": "Bundle integrity verified and deterministic replay matched expected values and digest",
+    "schema_version": "4.0.0",
+    "value_matched": true
+  },
+  "schema_version": "aim_ultra.qual003_external_receipt.v1",
+  "timestamp_utc": "2026-12-24T14:30:41Z"
+}

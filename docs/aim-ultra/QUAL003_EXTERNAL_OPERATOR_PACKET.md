@@ -1,6 +1,6 @@
 # QUAL-003 (`Q-10`) — Self-Contained External Operator Handoff Packet
 
-**Status:** `BLOCKED_EXTERNAL` (`QUAL003_HOST_REPLAY_VERIFIED=true`, `QUAL003_VERIFIED=false`)  
+**Status:** **`CLOSED / PASS`** (`QUAL003_HOST_REPLAY_VERIFIED=true`, `QUAL003_VERIFIED=true`, `QUAL003_EXTERNAL_OPERATOR_RECEIPT=VALID`, `AIM_ULTRA_GO=YES` — closed 2026-12-24 via [`QUAL003_EXTERNAL_RECEIPT.json`](QUAL003_EXTERNAL_RECEIPT.json), SHA-256 `b094f1472313d324c748ef823f0671d7dd8a4453a48fe47986f5b39d84042a0e`, validator exit `0`, `clears_full_q10=true`)  
 **Replay Package:** [`docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json`](QUAL003_REPLAY_PACKAGE.json)  
 **Canonical LF SHA-256:** `42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5`  
 **Prior Cloud-VM Replay (NOT third-party Q-10):**
@@ -112,4 +112,4 @@ Required output to clear `QUAL003_VERIFIED`:
 - `"error_count": 0`
 - `"clears_full_q10": true`
 
-Until this genuine external receipt is received and validated, keep `QUAL003_VERIFIED=false`, `AIM_ULTRA_GO=NO`, and `GITHUB_RELEASED=NO`.
+**Closed 2026-12-24:** Genuine external operator receipt received at `docs/aim-ultra/QUAL003_EXTERNAL_RECEIPT.json` (`b094f1472313d324c748ef823f0671d7dd8a4453a48fe47986f5b39d84042a0e`, `Windows-10-10.0.19045-SP0` / Py `3.14.5`, `commit_sha=05d790aecfe5a555b72823e226255928cacfa2fc`) and validated with exit `0`, `valid=true`, `error_count=0`, `clears_full_q10=true`. *(Validator confirms contract compliance with the supplied attestation; does not cryptographically authenticate the human operator.)*

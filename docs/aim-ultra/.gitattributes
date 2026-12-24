@@ -1,0 +1,3 @@
+# Preserve Trương Bảo Hân's original external QUAL-003 receipt byte-for-byte
+# (including original CRLF line endings) without altering root V7.1.1 .gitattributes.
+QUAL003_EXTERNAL_RECEIPT.json -text

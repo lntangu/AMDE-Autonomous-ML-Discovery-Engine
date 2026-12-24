@@ -13,7 +13,7 @@
 - [GC2-001 Historical Audit (`NO-GO`)](championship/GC2_ULTIMATE_001_HISTORICAL_PUBLICATION.md)
 
 ## AMDE V7.5 / AIM ULTRA (Integration Branch: `amde/v7.5-foundation`)
-- [Platform Status](aim-ultra/STATUS.md) — `SOFTWARE_READY / RELEASE_BLOCKED_EXTERNAL`
+- [Platform Status](aim-ultra/STATUS.md) — `AIM_ULTRA_GO=YES` (`QUAL003_VERIFIED=YES`; `aim-ultra-ga-20261224`)
 - [Architectural Decisions (ADR)](aim-ultra/DECISIONS.md) — includes `ADR: Remove dedicated SLM from AIM ULTRA product scope.`
 - [Verified Test & Benchmark Evidence](aim-ultra/TEST_EVIDENCE.md)
 - [Release Readiness Report](aim-ultra/RELEASE_READINESS_REPORT.md)

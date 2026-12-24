@@ -35,13 +35,13 @@
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "e2e0aae00ae835571bd3e8492ee86b9add64802133446a6d6dc5a739767652dc",
+      "v7_5_sha256": "9fad551b216e448e3ed92ff729ba4b76d4f0979251da38121cbb0b6ff6f0c7a3",
       "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), and V7.5/AIM ULTRA release-state callout while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
       "path": "CHANGELOG.md",
       "v7_1_1_sha256": "98db276799f147d496e03f7102f7684fbcd73610adf03384246f76ebf685da78",
-      "v7_5_sha256": "1e9a43ff61b1662f3c6923a9e6cf0f453ef0219c4806c2b0a4b4c99c42caeaed",
+      "v7_5_sha256": "62e0b78e00e016c95de6b90b156eece52a38ad2bda5e86822954adf023ceef71",
       "rationale": "Add Unreleased AMDE V7.5 / AIM ULTRA status & closure summary without altering V7.1.x history or bumping package version 7.1.1."
     },
     {
@@ -106,8 +106,6 @@
     }
   ],
   "unexpected_deltas": [],
-  "external_blockers_preserved": [
-    "QUAL-003 (Q-10)"
-  ],
-  "honest_gate_status": "NO_GO"
+  "external_blockers_preserved": [],
+  "honest_gate_status": "AIM_ULTRA_GO"
 }

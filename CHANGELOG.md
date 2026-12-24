@@ -1,6 +1,6 @@
 ## Unreleased — AMDE V7.5 / AIM ULTRA Integration Candidate (`amde/v7.5-foundation`, Draft PR #44)
 
-> **Status:** `SOFTWARE_READY=YES`, `QUAL003_HOST_REPLAY_VERIFIED=YES`, `QUAL003_VERIFIED=NO` (awaiting independent third-party human operator receipt), `AIM_ULTRA_GO=NO`, `GITHUB_RELEASED=NO`. Package distribution version intentionally remains `7.1.1` until `AIM_ULTRA_GO` and owner approval.
+> **Status:** `SOFTWARE_READY=YES`, `QUAL003_HOST_REPLAY_VERIFIED=YES`, `QUAL003_VERIFIED=YES`, `QUAL003_EXTERNAL_OPERATOR_RECEIPT=VALID` (receipt `b094f147...`, `clears_full_q10=true`), `AIM_ULTRA_GO=YES` (GitHub GA tag `aim-ultra-ga-20261224`, `make_latest=false`; `v7.1.1` remains Latest stable; PR `#44` remains unmerged; PyPI not published; separate V7.5 greenfield workstream not declared complete). Package distribution version intentionally remains `7.1.1`.
 
 - **AIM ULTRA subsystem & core independence:** CPU-first offline core with `WalEventLedger`, `ResourceControllerV2`, `IndependentVerificationAuthority`, compositional DSE/Challenger/World-Model/Portfolio tracks, and provider-neutral AMF; dedicated SLM permanently removed (`DEPRECATED_BY_PRODUCT_DECISION`, isolated in `research/slm_deprecated/` with `8/8` verified SHA-256 hashes).
 - **Startup & retrieval optimizations:** Lazy CLI imports (`cli_import` `3,662.79 -> 382.01 ms`, RSS `122.96 -> 27.07 MiB`) and vectorized BLAS matvec + top-k serialization (`41.24 -> 5.22 ms` median, bit-identical top-5).

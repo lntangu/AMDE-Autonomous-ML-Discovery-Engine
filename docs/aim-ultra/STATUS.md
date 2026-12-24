@@ -3,7 +3,7 @@
 **Updated:** 2026-12-24 (UTC+07:00)  
 **Branch:** `amde/v7.5-foundation` (AMDE V7.5 -> V8 / AIM ULTRA)  
 **Prior Verified Base:** `be88eff15b4054d903270c3fa4e30d0840b0c079`  
-**Release Gate Status:** **`SOFTWARE_READY / RELEASE_BLOCKED_EXTERNAL`** (`NO_GO` for public release; awaiting external `QUAL-003 / Q-10` replay, release-version/CI pin reconciliation, and explicit owner approval)  
+**Release Gate Status:** **`AIM_ULTRA_GO=YES`** (`QUAL003_VERIFIED=YES`, `QUAL003_EXTERNAL_OPERATOR_RECEIPT=VALID`; GitHub GA tag `aim-ultra-ga-20261224`, `make_latest=false`; `v7.1.1` remains Latest stable; PyPI not published; separate V7.5 greenfield workstream untouched)  
 **Dedicated SLM Status:** **`DEPRECATED_BY_PRODUCT_DECISION`** (`ADR-2026-12-24: Remove dedicated SLM from AIM ULTRA product scope.`)
 
 ## 1. Protected Baselines & Invariants
@@ -44,8 +44,10 @@
 | Pure wheel (`amde_automl-7.1.1-py3-none-any.whl`) | — | **`1,080,148 B`** (`BAD=[]`, `psutil`-only OK) | `twine --strict PASS` |
 | Native Win wheel (`cp314-win_amd64.whl`) | — | **`1,106,260 B`** (SHA-256 `77a9a80d...`) | `twine --strict PASS` |
 
-## 5. Active Blockers
+## 5. Qualification Closure (2026-12-24)
 
-- **`QUAL-003` (`Q-10`):** `QUAL003_HOST_REPLAY_VERIFIED=YES` (`51577174829` on `1b0b03a`, receipt `31dd45e3...`, `HOST_EXIT=0`, `clears_full_q10=false`), while independent **third-party human operator attestation** remains **`QUAL003_VERIFIED=NO` (`BLOCKED_EXTERNAL`)**. Packet: [QUAL003_EXTERNAL_OPERATOR_PACKET.md](QUAL003_EXTERNAL_OPERATOR_PACKET.md).
-- **CI & PR `#44` state (`1b0b03a`):** `ENGINEERING_FIXES_VERIFIED=YES`, `PROVENANCE_VERIFIED=YES`, `GITHUB_PUBLICATION_READY=YES (Draft PR #44)` — `AMDE CI` push `12/12` & PR merge `12/12`, `AIM ULTRA Foundation` push `8/8` & PR merge `8/8`, `QUAL-003` PR `1/1`, `Cloudflare Pages` PASS, `Rust ACR` PR `11/16 PASS, 0 FAIL` (5 `macos-latest` queued). Active GitHub Rulesets: `30416979` (`release-amde-automl`) & `30416981` (`amde/v7.5-foundation`). `AIM_ULTRA_GO=NO` / `GITHUB_RELEASED=NO` pending third-party `Q-10` and owner release sign-off — see [FINAL_GO_AND_GITHUB_RELEASE_REPORT.md](FINAL_GO_AND_GITHUB_RELEASE_REPORT.md).
-- **Capability census:** `N=44` active (`42` verified, `1` `EXPERIMENTAL` [`VCFE-003`], `1` `BLOCKED` [`QUAL-003`]); no fabricated completion percentages reported.
+- **`QUAL-003` (`Q-10`):** **`QUAL003_HOST_REPLAY_VERIFIED=YES`**, **`QUAL003_VERIFIED=YES`**, **`QUAL003_EXTERNAL_OPERATOR_RECEIPT=VALID`**, **`AIM_ULTRA_GO=YES`**.
+  - External independent operator receipt (`docs/aim-ultra/QUAL003_EXTERNAL_RECEIPT.json`, preserved byte-for-byte via `docs/aim-ultra/.gitattributes`): SHA-256 `b094f1472313d324c748ef823f0671d7dd8a4453a48fe47986f5b39d84042a0e`, replay package `42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5`, host `Windows-10-10.0.19045-SP0` / Python `3.14.5`, timestamp `2026-12-24T14:30:41Z`, `commit_sha=05d790aecfe5a555b72823e226255928cacfa2fc`.
+  - Official validator (`--mode external-operator`): exit `0`, `valid=true`, `error_count=0`, `errors=[]`, `execution_kind="independent_external_operator"`, `clears_full_q10=true`. *(Note: validates contract compliance with the supplied independent-operator attestation; does not cryptographically authenticate the human operator.)*
+- **CI & PR `#44` state:** Code anchor `1b0b03a` / pre-qualification HEAD `05d790a`: `58/58 PASS` (`AMDE CI` push `12/12` & PR `12/12`, `AIM ULTRA Foundation` push `8/8` & PR `8/8`, `Rust ACR` PR `16/16`, `QUAL-003` PR `1/1`, `Cloudflare Pages` PASS). PR `#44` remains OPEN & unmerged (mixed V7.5/AIM ULTRA scope). GitHub GA release tag: `aim-ultra-ga-20261224` (`make_latest=false`; preview `aim-ultra-preview-20261224` preserved). See [FINAL_GO_AND_GITHUB_RELEASE_REPORT.md](FINAL_GO_AND_GITHUB_RELEASE_REPORT.md).
+- **Capability census:** `N=44` active (`43` verified incl. `QUAL-003`, `1` `EXPERIMENTAL` [`VCFE-003`]); no fabricated completion percentages reported.

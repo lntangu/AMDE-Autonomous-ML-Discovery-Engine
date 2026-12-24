@@ -1,22 +1,18 @@
 # AIM ULTRA — Next Concrete Actions
 
 **Updated:** 2026-12-24 (UTC+07:00)  
-**Release Gate:** `SOFTWARE_READY / RELEASE_BLOCKED_EXTERNAL` (`NO_GO` pending external `QUAL-003` + CI pin/version update + owner approval)
+**Release Gate:** **`AIM_ULTRA_GO=YES`** (`QUAL003_VERIFIED=YES`, `QUAL003_EXTERNAL_OPERATOR_RECEIPT=VALID`; GitHub GA tag `aim-ultra-ga-20261224`, `make_latest=false`)
 
-## 1. External Gate Required for `RELEASE_GO`
+## 1. Qualification Closure Complete
 
-- **`QUAL-003` (`Q-10`) — Independent External Host/Operator Replay (`BLOCKED_EXTERNAL`):**
-  1. On a separate host / OS user outside the authoring environment, verify `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` and run an independent replay + hash verification.
-  2. Ingest the signed external evidence receipt without modifying historical evidence files.
-  3. Re-run `scripts/aim_ultra/verify_v7_5_provenance.py --json` and the release candidate gate.
+- **`QUAL-003` (`Q-10`) — CLOSED / `PASS`:** Original independent operator receipt preserved byte-for-byte at [`docs/aim-ultra/QUAL003_EXTERNAL_RECEIPT.json`](QUAL003_EXTERNAL_RECEIPT.json) (SHA-256 `b094f1472313d324c748ef823f0671d7dd8a4453a48fe47986f5b39d84042a0e`); validator `--mode external-operator` returned exit `0`, `valid=true`, `error_count=0`, `clears_full_q10=true`.
+- **GitHub GA Release:** Tag `aim-ultra-ga-20261224` (`draft=false`, `prerelease=false`, `make_latest=false`); Public Preview `aim-ultra-preview-20261224` and V7.1.1 Latest stable (`v7.1.1`) preserved intact.
 
-## 2. Repository Consolidation (All Engineering Blockers Closed; Awaiting `Q-10` & Final Approval)
+## 2. Preserved Governance Boundaries (Separate Future Decisions)
 
-- Draft PR `#44` (`amde/v7.5-foundation` -> `release-amde-automl`) is `MERGEABLE`; verified commit `1b0b03a` passes `AMDE CI` `12/12` (push & PR merge), `AIM ULTRA Foundation` `8/8` (push & PR merge), `QUAL-003` PR `1/1`, `Cloudflare Pages`, and `Rust ACR` `11/16` (`0` fail, 5 `macos-latest` queued). GitHub Rulesets `30416979` & `30416981` are active.
-- Only remaining actions before merging PR `#44` and creating the GitHub Release:
-  1. Execute [QUAL003_EXTERNAL_OPERATOR_PACKET.md](QUAL003_EXTERNAL_OPERATOR_PACKET.md) with an independent third-party human operator and validate via `python3 scripts/aim_ultra/validate_qual003_receipt.py --receipt <file> --mode external-operator` (`valid=true, error_count=0, clears_full_q10=true`).
-  2. Confirm `AMDE V7 Rust & CUDA-Free ACR CI` (`macos-latest` cells) completes cleanly.
-  3. Decide final GitHub release tag (`v7.5.x`), mark PR `#44` ready, merge (never force-push protected refs or `v7.1.1`), and publish GitHub Release only (PyPI remains opt-in `publish_to_pypi: false`).
+- **PR `#44`** remains OPEN & unmerged (mixed V7.5/AIM ULTRA scope; do not merge without separate scope review and owner approval).
+- **PyPI / TestPyPI** remain unpublished (`publish-pypi.yml` opt-in `publish_to_pypi: false`).
+- **AMDE V7.5 greenfield** remains a separate workstream and is not declared complete by AIM ULTRA GA.
 
 ## 3. Do NOT Do
 
