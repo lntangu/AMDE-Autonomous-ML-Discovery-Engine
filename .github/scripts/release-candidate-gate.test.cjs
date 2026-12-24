@@ -2,7 +2,9 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateCandidate } = require("./release-candidate-gate.cjs");
+const fs = require("node:fs");
+const path = require("node:path");
+const { RELEASE_POLICIES, validateCandidate } = require("./release-candidate-gate.cjs");
 
 const candidateSha = "c".repeat(40);
 const mergeSha = "a".repeat(40);
@@ -113,4 +115,60 @@ test("rejects an unapproved source branch PR on release tag", () => {
   assert.throws(() => validateCandidate(tagEvidence({
     pullRequest: { ...tagEvidence().pullRequest, headRef: "feature/random-branch" },
   })), /does not match the approved release branches/);
+});
+
+test("v7.5 policy enforces AIM ULTRA workflows and QUAL-003 external operator gate", () => {
+  const v75 = RELEASE_POLICIES["v7.5"];
+  const v75Branch = "amde/v7.5-foundation";
+  const v75Wfs = v75.requiredWorkflows;
+  const makeV75Runs = (sha, branch) => Object.fromEntries(v75Wfs.map((wf) => [wf, [{
+    workflow: wf,
+    head_sha: sha,
+    head_branch: branch,
+    event: "push",
+    status: "completed",
+    conclusion: "success",
+  }]]));
+  const baseEv = {
+    eventName: "push",
+    ref: "refs/tags/v7.5.0",
+    expectedTag: "v7.5.0",
+    sha: mergeSha,
+    pullRequest: {
+      number: 44,
+      merged: true,
+      headRef: v75Branch,
+      headSha: candidateSha,
+      baseRef: release,
+      mergeCommitSha: mergeSha,
+    },
+    mergeCommitParents: ["d".repeat(40), candidateSha],
+    releaseBranchReachable: true,
+    qual003ExternalVerified: true,
+    featureWorkflowRuns: makeV75Runs(candidateSha, v75Branch),
+    releaseWorkflowRuns: makeV75Runs(mergeSha, release),
+  };
+
+  assert.equal(validateCandidate(baseEv, v75).kind, "release-tag");
+  assert.throws(
+    () => validateCandidate({ ...baseEv, qual003ExternalVerified: false }, v75),
+    /QUAL-003 \(Q-10\) independent third-party operator receipt is not verified/
+  );
+  const missingQual = makeV75Runs(candidateSha, v75Branch);
+  missingQual["qual003-replay.yml"] = [];
+  assert.throws(
+    () => validateCandidate({ ...baseEv, featureWorkflowRuns: missingQual }, v75),
+    /Missing successful qual003-replay\.yml push CI/
+  );
+});
+
+test("publish-pypi.yml keeps default dispatch build-only and never triggers on v7.x/v8.x/aim-ultra tags", () => {
+  const wfPath = path.join(__dirname, "..", "workflows", "publish-pypi.yml");
+  const wf = fs.readFileSync(wfPath, "utf8");
+  assert.match(wf, /publish_to_pypi:/);
+  assert.match(wf, /default:\s*false/);
+  assert.match(wf, /inputs\.publish_to_pypi\s*==\s*true/);
+  assert.match(wf, /tags:\s*\n\s*-\s*'v6\.\*'/);
+  assert.doesNotMatch(wf, /refs\/tags\/v7|refs\/tags\/v8|refs\/tags\/aim-ultra/);
+  assert.match(wf, /environment:\s*\n\s*name:\s*pypi/);
 });

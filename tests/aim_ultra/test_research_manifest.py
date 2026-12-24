@@ -188,8 +188,8 @@ def test_live_repository_dual_domain_manifest_passes() -> None:
     assert v75_rep["release_manifest_byte_identical"] is True
     assert v75_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
     assert v75_rep["v7_1_1_total_entries"] == 1274
-    assert v75_rep["v7_1_1_unchanged_count"] == 1269
-    assert len(v75_rep["v7_5_verified_deltas"]) == 5
+    assert v75_rep["v7_1_1_unchanged_count"] == 1262
+    assert len(v75_rep["v7_5_verified_deltas"]) == 12
     assert v75_rep["overlap_count"] == 0
     assert v75_rep["missing_count"] == 0
     assert v75_rep["extra_count"] == 0

@@ -49,10 +49,16 @@ jobs:
       NUMEXPR_NUM_THREADS: "1"
       RAYON_NUM_THREADS: "1"
       VECLIB_MAXIMUM_THREADS: "1"
+      PROVENANCE_MODE: ${{ github.event_name == 'pull_request' && 'pr-merge' || 'branch' }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      MERGE_SHA: ${{ github.sha }}
     steps:
       - name: Configure Git line endings
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -63,10 +69,14 @@ jobs:
           python -m pip install --no-deps -e .
       - name: Bytecode compile AIM ULTRA modules
         run: python -m compileall -q src/amde/aim_ultra tests/aim_ultra scripts/aim_ultra
-      - name: Verify dual-domain provenance (V7.5 dual-anchor when present)
+      - name: Verify dual-domain provenance (PR-merge-aware V7.5 dual-anchor)
         run: |
           if [ -f manifests/v7.5/V7_5_PROVENANCE_DELTA.json ]; then
-            python scripts/aim_ultra/verify_v7_5_provenance.py --json
+            if [ "$PROVENANCE_MODE" = "pr-merge" ]; then
+              python scripts/aim_ultra/verify_v7_5_provenance.py --mode pr-merge --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --merge-sha "$MERGE_SHA" --historical-tag v7.1.1 --json
+            else
+              python scripts/aim_ultra/verify_v7_5_provenance.py --mode branch --historical-tag v7.1.1 --json
+            fi
           else
             python scripts/aim_ultra/verify_research_manifest.py --json
           fi

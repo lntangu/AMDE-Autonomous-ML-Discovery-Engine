@@ -69,3 +69,39 @@ AMF (`src/amde/aim_ultra/amf/`) remains a first-class, CPU-first, optional-exter
 - **Dual-Anchor Manifest Test Integrity:** `tests/aim_ultra/test_research_manifest.py` verifies `verify_v7_5_provenance()` passes AND simultaneously asserts strict `verify_research_manifest(verify_release_entries=True)` still flags exactly those 5 modified release files (zero weakening).
 - **Retain `amde.v6`:** `24` active external callers verified across `aim_ultra`, `arena`, `preprocessing`, and `v7`; retained intact.
 - **Canonical Authority Preservation:** `WalEventLedger` (`EVD-002`), `ResourceControllerV2` (`RES-002`), `IndependentVerificationAuthority` (`VER-001`), and `scripts/quota_ops/` (frozen at `45374f6`) remain unchanged in authority.
+
+---
+
+## ADR-2026-12-24-COMPILEALL-QUOTA-OPS: Exact-path `compileall` exclusion for 3 frozen Antigravity `run_workflow` scripts.
+
+**Status:** `ACCEPTED`  
+**Date:** 2026-12-24 (UTC+07:00)
+
+`AMDE CI` (`51564896861`) failed `compileall` on exactly 3 files under `scripts/quota_ops/workflows/` with `SyntaxError: 'await' outside function`:
+- `scripts/quota_ops/workflows/benchmark_workflow.py` (`d9d7d3b80d9bfdad3f5dac1197759410fb02ffe68b304631bf19860d774eae83`)
+- `scripts/quota_ops/workflows/regression_workflow.py` (`9b907802749e60a4a3127da9ba352689cb1f7b367937740290ef3eb74d57aa41`)
+- `scripts/quota_ops/workflows/repo_audit_workflow.py` (`25bcfe25474eae310fa0ae17fcbb83360f7d2f0f94f21903131abb8dbeb02bc2`)
+
+These are **not** accidental syntax errors in standalone Python modules: they are intentionally frozen (`45374f6`) Antigravity dynamic `run_workflow` scripts that use runtime-injected globals (`WORKSPACES`, `args`, `phase`, `log`, `agent`) and top-level `await agent(...)`, already compiled via `ast.PyCF_ALLOW_TOP_LEVEL_AWAIT` in `repo_audit_workflow.py:72`. Wrapping them in `async def main()` would break the `run_workflow` contract and mutate frozen `scripts/quota_ops/` bytes.
+
+**Decision:** Keep all 3 files 100% byte-identical; add an exact-path regex exclusion **solely** for those 3 files in `scripts/run_full_test_suite.py` (never excluding `scripts/quota_ops/` broadly); enforce a dedicated `dynamic_workflow_ast` preflight check plus unit test asserting both `ast.PyCF_ALLOW_TOP_LEVEL_AWAIT` compilation and exact pinned SHA-256 hashes; disclose exclusions in every `REPORT.md` / `report.json`.
+
+---
+
+## ADR-2026-12-24-DUAL-ANCHOR-MERGE: PR-merge-aware dual-anchor provenance & GitHub-only versioning policy.
+
+**Status:** `ACCEPTED`  
+**Date:** 2026-12-24 (UTC+07:00)
+
+1. **Dual-anchor PR merge verification (`scripts/aim_ultra/verify_v7_5_provenance.py`):**
+   - `v7.1.1` tag root `SHA256SUMS.txt` (`aedc09d1...`, `1,274` entries) remains immutable and verified directly from Git.
+   - `origin/release-amde-automl` target manifest (`808a3e84...`, `1,278` entries = V7.1.1 + 4 PR #37/#38 files + `README.md` `44ea4d42...`, actual base blob `9d9b78bf...` after PR #39 GC2 link) is pinned in `manifests/v7.5/V7_5_PROVENANCE_DELTA.json` under `release_base_anchor`.
+   - `README.md` on `amde/v7.5-foundation` is a lossless superset retaining all PR #37/#38/GC2 links plus PR #43 logo and V7.5 status callout.
+   - `pr-merge` mode validates exact merge parents `[base_sha, head_sha]`, 5-way byte identity of the 4 PR #37/#38 files, zero unauthorized overlap, zero missing/extra entries, and rejects any file modified in `merge_sha` that matches neither `base_sha` nor `head_sha` (unless explicitly pinned in `v7_5_intentional_deltas`).
+2. **Release-context separation:**
+   - Branches without `manifests/v7.5/V7_5_PROVENANCE_DELTA.json` retain strict single-manifest `scripts/verify_manifest.py` unchanged.
+   - V7.5 branches and PR #44 merge commits run `verify_v7_5_provenance.py` (in `ci.yml`, `aim-ultra-foundation.yml`, `publish-pypi.yml`, `run_full_test_suite.py`, and `tests/unit/test_manifest_completeness.py`).
+3. **Version & PyPI policy:**
+   - Foundation/distribution/PyPI version stays `7.1.1` (`pyproject.toml`, `amde-automl==7.1.1`, `amde-v7-native==7.1.1`) until `AIM_ULTRA_GO` and final release version selection.
+   - `publish-pypi.yml` defaults `workflow_dispatch` to `publish_to_pypi: false` (build/test only) and never triggers on `v7.*`/`v8.*`/`aim-ultra*` tags.
+   - `release-candidate-gate.cjs` preserves `v7.1.1` unchanged and adds `v7.5` policy requiring `ci.yml`, `v7-rust-acr.yml`, `aim-ultra-foundation.yml`, `qual003-replay.yml`, and `qual003ExternalVerified === true`.

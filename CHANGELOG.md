@@ -1,3 +1,12 @@
+## Unreleased — AMDE V7.5 / AIM ULTRA Integration Candidate (`amde/v7.5-foundation`, Draft PR #44)
+
+> **Status:** `SOFTWARE_READY=YES`, `QUAL003_HOST_REPLAY_VERIFIED=YES`, `QUAL003_VERIFIED=NO` (awaiting independent third-party human operator receipt), `AIM_ULTRA_GO=NO`, `GITHUB_RELEASED=NO`. Package distribution version intentionally remains `7.1.1` until `AIM_ULTRA_GO` and owner approval.
+
+- **AIM ULTRA subsystem & core independence:** CPU-first offline core with `WalEventLedger`, `ResourceControllerV2`, `IndependentVerificationAuthority`, compositional DSE/Challenger/World-Model/Portfolio tracks, and provider-neutral AMF; dedicated SLM permanently removed (`DEPRECATED_BY_PRODUCT_DECISION`, isolated in `research/slm_deprecated/` with `8/8` verified SHA-256 hashes).
+- **Startup & retrieval optimizations:** Lazy CLI imports (`cli_import` `3,662.79 -> 382.01 ms`, RSS `122.96 -> 27.07 MiB`) and vectorized BLAS matvec + top-k serialization (`41.24 -> 5.22 ms` median, bit-identical top-5).
+- **Dual-anchor PR-merge-aware provenance & CI:** Added `scripts/aim_ultra/verify_v7_5_provenance.py` (`branch`, `pr-merge`, `post-merge`, `release-tag` modes) preserving immutable `v7.1.1` root manifest (`aedc09d1...`) alongside `origin/release-amde-automl` target anchor (`808a3e84...`); exact-path `compileall` exception + `PyCF_ALLOW_TOP_LEVEL_AWAIT` + pinned SHA-256 gate for the 3 frozen Antigravity `run_workflow` scripts under `scripts/quota_ops/workflows/`; strict RFC 8259 `QUAL-003` receipt validator (`validate_qual003_receipt.py`) and cloud-VM host replay workflow.
+- **Release safety:** `publish-pypi.yml` requires explicit `publish_to_pypi: true` opt-in on `workflow_dispatch` (default build/test only) and never triggers on `v7.*`/`v8.*`/`aim-ultra*` tags; `release-candidate-gate.cjs` adds `v7.5` policy requiring AIM ULTRA workflows and `qual003ExternalVerified === true` without weakening `v7.1.1`.
+
 ## 7.1.0 — 2026-12-14 (Stable Release)
 
 ### Runtime Reliability, Scientific Integrity & Stable Packaging
