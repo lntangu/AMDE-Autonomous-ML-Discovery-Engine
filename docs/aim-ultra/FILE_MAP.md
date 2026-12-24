@@ -77,5 +77,5 @@ Marked `DEPRECATED_BY_PRODUCT_DECISION` and verified via `research/slm_deprecate
 - `manifests/v7.5/V7_5_PROVENANCE_DELTA.json` (`5` intentional deltas)
 - `scripts/quota_ops/` (frozen vs `45374f6`)
 - `docs/aim-ultra/{QUAL001_*,QUAL002_*,BENCHMARK_EVIDENCE_M6*,QUALIFICATION_REPORT*}` (immutable historical evidence)
-- `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` (`71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f`) + `docs/aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md`
+- `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` (`42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5`) + `docs/aim-ultra/QUAL003_EXTERNAL_REPLAY_RUNBOOK.md`
 - `docs/quota-ops/ENGINEERING_LEDGER.json`

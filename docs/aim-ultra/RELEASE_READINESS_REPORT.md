@@ -16,5 +16,5 @@
 | `PUBLICATION_COMPLETE` | **NO** | Zero push, merge, tag, PyPI publish, or GitHub release executed |
 
 ## Exact Blockers Remaining
-1. **External `QUAL-003 (Q-10)` replay:** Independent host/operator executes [QUAL003_EXTERNAL_REPLAY_RUNBOOK.md](QUAL003_EXTERNAL_REPLAY_RUNBOOK.md) against `QUAL003_REPLAY_PACKAGE.json` (SHA-256 `71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f`) and returns signed receipt.
+1. **External `QUAL-003 (Q-10)` replay:** Independent host/operator executes [QUAL003_EXTERNAL_REPLAY_RUNBOOK.md](QUAL003_EXTERNAL_REPLAY_RUNBOOK.md) against `QUAL003_REPLAY_PACKAGE.json` (SHA-256 `42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5`) and returns signed receipt.
 2. **Release-policy & CI pin reconciliation + owner authorization:** Reconcile `pyproject.toml` (`7.1.1`), `.github/workflows/publish-pypi.yml` (`v6.*`), `.github/scripts/release-candidate-gate.cjs` (`v7.1.1`), and `origin/release-amde-automl` divergence only when owner approves next release version.

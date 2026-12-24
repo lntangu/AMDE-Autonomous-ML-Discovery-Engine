@@ -2,7 +2,7 @@
 
 **Status:** `BLOCKED_EXTERNAL` (awaiting independent external host/operator execution)  
 **Replay Package:** `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json`  
-**Replay Package SHA-256:** `71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f`  
+**Replay Package SHA-256 (canonical Git LF blob):** `42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5` *(prior Windows CRLF working-copy digest `71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f`)*  
 **Bundle ID:** `discovery_slice_001`  
 **Self-Certification Forbidden:** `true` (must NOT be executed on the primary authoring machine, OS user, or model-subagent environment)
 
@@ -17,7 +17,7 @@
 1. **Verify package digest (fail closed on mismatch):**
    - Linux/macOS: `sha256sum docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json`
    - Windows PowerShell: `(Get-FileHash docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json -Algorithm SHA256).Hash.ToLower()`
-   - Must equal: `71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f`
+   - Must equal: `42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5`
 
 2. **Execute deterministic replay (`compiled_numpy`, `seed=42`, `steps=12`, `lr=0.05`):**
    ```bash
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as td:
 receipt = {
     'schema_version': 'aim_ultra.qual003_external_receipt.v1',
     'qualification_gate': 'QUAL-003',
-    'package_sha256': '71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f',
+    'package_sha256': '42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5',
     'operator_host_fingerprint_non_pii': platform.platform(),
     'python_version': sys.version.split()[0],
     'replay_result': res,

@@ -24,7 +24,7 @@ def _base_receipt() -> dict:
     return {
         "schema_version": "aim_ultra.qual003_external_receipt.v1",
         "qualification_gate": "QUAL-003",
-        "package_sha256": "71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f",
+        "package_sha256": "42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5",
         "commit_sha": "f683827ffc3c1eb542d512ba4c2f57b08b016a91",
         "timestamp_utc": "2026-12-24T10:00:00Z",
         "operator_host_fingerprint_non_pii": "Linux-6.8.0-ubuntu-22.04-x86_64",

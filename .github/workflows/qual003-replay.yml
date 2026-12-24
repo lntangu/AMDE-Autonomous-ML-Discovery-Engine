@@ -33,6 +33,8 @@ jobs:
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
     steps:
+      - name: Configure Git line endings
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -51,7 +53,7 @@ jobs:
           pkg_path = pathlib.Path("docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json")
           pkg_bytes = pkg_path.read_bytes()
           pkg_sha = hashlib.sha256(pkg_bytes).hexdigest()
-          expected_sha = "71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f"
+          expected_sha = "42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5"
           assert pkg_sha == expected_sha, f"Package SHA mismatch: {pkg_sha} != {expected_sha}"
 
           pkg = json.loads(pkg_bytes.decode("utf-8"))

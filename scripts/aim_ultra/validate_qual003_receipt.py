@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PACKAGE_PATH = REPO_ROOT / "docs" / "aim-ultra" / "QUAL003_REPLAY_PACKAGE.json"
 
 RECEIPT_SCHEMA = "aim_ultra.qual003_external_receipt.v1"
-EXPECTED_PACKAGE_SHA256 = "71609d84232aa5600d5bab681b4d5fecdbef1b39be71eb5bcd477f255fda267f"
+EXPECTED_PACKAGE_SHA256 = "42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5"
 AUTHOR_HOST_FINGERPRINTS: frozenset[str] = frozenset({"windows-11-10.0.26300-sp0"})
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
