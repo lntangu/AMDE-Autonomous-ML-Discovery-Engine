@@ -127,15 +127,22 @@ def _translate_windows_gitdir_for_posix(root: Path) -> Path | None:
     if not raw.startswith("gitdir:"):
         return None
     win_target = raw.split(":", 1)[1].strip().replace("\\", "/")
-    if "\x00" in win_target or len(win_target) < 4 or win_target[1] != ":" or not win_target[0].isalpha():
+    if "\x00" in win_target or len(win_target) < 4 or win_target[1] != ":" or not (win_target[0].isascii() and win_target[0].isalpha()):
         return None
     drive = win_target[0].lower()
     rest = win_target[2:].lstrip("/")
     if not rest or ".." in rest.split("/"):
         return None
     mnt_root = Path("/mnt") / drive
-    candidate = mnt_root / Path(*rest.split("/"))
-    if candidate.is_symlink() or not candidate.is_dir():
+    cur = mnt_root
+    for part in rest.split("/"):
+        if not part:
+            continue
+        cur = cur / part
+        if cur.is_symlink():
+            return None
+    candidate = cur
+    if not candidate.is_dir():
         return None
     try:
         resolved = candidate.resolve()

@@ -79,6 +79,8 @@ def test_upload_file_rejects_non_hex_64_char_hash_and_flag_injection(tmp_path: P
     assert bad_flag["ok"] is False and bad_flag["stage"] == "validate_args"
     bad_trav = mod.upload_and_verify_file(f, "gdrive:a/../b", rclone_bin="rclone")
     assert bad_trav["ok"] is False and bad_trav["stage"] == "validate_args"
+    bad_ws = mod.upload_and_verify_file(f, "gdrive:   ", rclone_bin="rclone")
+    assert bad_ws["ok"] is False and bad_ws["stage"] == "validate_args"
 
 
 def test_upload_timeout_and_oserror_non_fatal_and_dir_check(tmp_path: Path, monkeypatch) -> None:

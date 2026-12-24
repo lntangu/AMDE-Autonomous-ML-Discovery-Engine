@@ -778,7 +778,7 @@ def run_local_offline_smoke(work_dir: str | Path, *, seed: int = 42) -> dict[str
             bundle_dir,
             kernel_id="aim-ultra/smoke-trainer",
             title="AMDE AIM ULTRA Smoke Trainer",
-            base_model_id="Qwen/Qwen2.5-Coder-0.5B-Instruct",
+            base_model_id="external-model-unspecified",
             corpus_manifest_sha256=corpus_manifest.manifest_sha256,
             corpus_files_sha256=corpus_manifest.split_sha256,
             seed=seed,
@@ -884,7 +884,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_bld.add_argument("--bundle-dir", required=True)
     p_bld.add_argument("--kernel-id", required=True)
     p_bld.add_argument("--title", default="AMDE AIM ULTRA Training")
-    p_bld.add_argument("--base-model-id", default="Qwen/Qwen2.5-Coder-0.5B-Instruct")
+    p_bld.add_argument("--base-model-id", default="external-model-unspecified")
     p_bld.add_argument("--corpus-manifest", default="")
     p_bld.add_argument("--dataset-source", action="append", default=[])
     p_bld.add_argument("--model-source", action="append", default=[])

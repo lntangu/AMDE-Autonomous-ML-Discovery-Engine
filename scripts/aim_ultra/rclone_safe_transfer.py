@@ -43,6 +43,8 @@ def _validate_remote_arg(remote_path: str) -> str:
     if not _REMOTE_PATH_RE.fullmatch(remote_path):
         raise ValueError(f"Remote path must have '<remote>:<path>' form: {remote_path!r}")
     rel = remote_path.split(":", 1)[1]
+    if not rel.strip():
+        raise ValueError(f"Remote subpath must not be empty or whitespace: {remote_path!r}")
     if ".." in rel.replace("\\", "/").split("/"):
         raise ValueError(f"Path traversal rejected in remote path: {remote_path!r}")
     return remote_path

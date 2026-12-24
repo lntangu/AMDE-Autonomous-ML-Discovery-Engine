@@ -98,6 +98,9 @@ def test_slm_removed_from_active_source_scripts_and_packaging() -> None:
                     mod = node.module or ""
                     for bad in FORBIDDEN_ACTIVE_REFS:
                         assert bad not in mod, f"{p} imports from deprecated {bad}"
+                elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    for bad_lit in ("Qwen/Qwen2.5-Coder", "HuggingFaceTB/SmolLM2", "prepare_slm_v4_bundle", "slm_r9_helpers", "run_kaggle_qual001"):
+                        assert bad_lit not in node.value, f"{p} contains deprecated SLM literal {bad_lit!r}"
 
     # 4. pyproject.toml core dependencies contain zero SLM/GPU/LLM framework requirements.
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))

@@ -2,6 +2,8 @@
 
 ## ADR-2026-12-24: Remove dedicated SLM from AIM ULTRA product scope.
 
+`ADR: Remove dedicated SLM from AIM ULTRA product scope.`
+
 **Status:** `ACCEPTED`  
 **Date:** 2026-12-24 (UTC+07:00)  
 **Product Marker:** `DEPRECATED_BY_PRODUCT_DECISION`
