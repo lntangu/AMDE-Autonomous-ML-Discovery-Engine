@@ -8,7 +8,7 @@
   "v7_1_1_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
   "v7_1_1_manifest_byte_identical": true,
   "v7_1_1_total_entries": 1274,
-  "v7_1_1_unchanged_count": 1262,
+  "v7_1_1_unchanged_count": 1259,
   "v7_1_1_missing_count": 0,
   "release_base_anchor": {
     "branch": "release-amde-automl",
@@ -30,12 +30,12 @@
       }
     }
   },
-  "v7_5_intentional_deltas_count": 12,
+  "v7_5_intentional_deltas_count": 15,
   "v7_5_intentional_deltas": [
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "9fad551b216e448e3ed92ff729ba4b76d4f0979251da38121cbb0b6ff6f0c7a3",
+      "v7_5_sha256": "837b37110b28115b6219bed81b6ca32edbeed1458865d2489f739bf32b40f355",
       "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), and V7.5/AIM ULTRA release-state callout while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
@@ -47,7 +47,7 @@
     {
       "path": "pyproject.toml",
       "v7_1_1_sha256": "ef3c71bdca3a0eabf4e43d2caa26d55cf29648e486b132afc4c195f6eb8760ec",
-      "v7_5_sha256": "982dbbc23ed231df903e679c59dace49ecf7e80fb87bcc86ef2c32dfd0ae6713",
+      "v7_5_sha256": "80de1f4ef757db6d30bb63a235037f1a090b28604a9b2ebe083db94197a47b37",
       "rationale": "C6 V7.5 branch-only registration of amde-ultra and aim-ultra console scripts (version remains 7.1.1 until AIM_ULTRA_GO)."
     },
     {
@@ -103,6 +103,24 @@
       "v7_1_1_sha256": "88d61e9077e3e5b973a7658113408a2cc9a3c328a015302c891e51d57ab07cd7",
       "v7_5_sha256": "95202a982dc89abbfce4d10931bbb3ddee9839c18ad4a33224dba8e4f23c1227",
       "rationale": "Add regression tests for v7.5 release-candidate policy and publish-pypi.yml safe-default opt-in guard."
+    },
+    {
+      "path": "notebooks/AMDE_Colab_Quickstart.ipynb",
+      "v7_1_1_sha256": "f4f246824c5078653e12554ea9650282d56bdcd99e1aeadb56ad52f199bc6959",
+      "v7_5_sha256": "2f70c5de4d0c5f1a3e5e252804f7bf35983079fecb829f17aa8b93ec123e8692",
+      "rationale": "Unified main repository integration (V7.5 + V8 single-repository consolidation)."
+    },
+    {
+      "path": "notebooks/AMDE_Kaggle_Tabular_Quickstart.ipynb",
+      "v7_1_1_sha256": "48f0dafc3e107fd14acf336b5c80e15f4e076a4357d055282033fc1e1afff5a8",
+      "v7_5_sha256": "bd010a24ba00cb468eb2d68cf5619ba00f005272933ab31945a59b94a43f46d5",
+      "rationale": "Unified main repository integration (V7.5 + V8 single-repository consolidation)."
+    },
+    {
+      "path": "notebooks/AMDE_Real_World_Demo.ipynb",
+      "v7_1_1_sha256": "95c27e326247b74a671c681fcd859b276d517826ecdb50cc47337db9cf041049",
+      "v7_5_sha256": "12153f6aca325ccc28af26121a52db2d50f44036fb0b13cc39d41437db268822",
+      "rationale": "Unified main repository integration (V7.5 + V8 single-repository consolidation)."
     }
   ],
   "unexpected_deltas": [],

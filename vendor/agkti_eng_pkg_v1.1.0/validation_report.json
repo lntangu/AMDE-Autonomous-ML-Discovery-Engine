@@ -1,0 +1,324 @@
+{
+  "cas_corrupt_count": 0,
+  "cas_objects_checked": 52,
+  "db_integrity_ok": true,
+  "decisions_count": 17,
+  "event_chain_count": 109,
+  "event_chain_msg": "OK",
+  "event_chain_ok": true,
+  "failure_modes_count": 49,
+  "findings_by_status": {
+    "OBSERVED": 250,
+    "REJECTED": 3,
+    "REPRODUCED": 1,
+    "VERIFIED": 8
+  },
+  "findings_count": 262,
+  "fk_errors": [],
+  "generated_at": "2026-12-25T05:56:06+00:00",
+  "integrity_check": [
+    "ok"
+  ],
+  "prevention_rules_count": 29,
+  "probe_summary": {
+    "generated_at": "2026-12-24T15:33:25+00:00",
+    "matrix": {
+      "c5_540c6b7": [
+        {
+          "evidence": "Missing float_roundtrip in: rust/crates/amde_acr/Cargo.toml, rust/crates/amde_algir/Cargo.toml",
+          "probe_id": "PROBE-001",
+          "rule_id": "PR-024",
+          "status": "FAIL",
+          "target_paths": [
+            "rust/crates/amde_acr/Cargo.toml",
+            "rust/crates/amde_algir/Cargo.toml"
+          ],
+          "title": "serde_json float_roundtrip enabled in all Rust crates"
+        },
+        {
+          "evidence": "Neither Python nor Rust E-Graph marks max/min commutative",
+          "probe_id": "PROBE-002",
+          "rule_id": "PR-019",
+          "status": "PASS",
+          "target_paths": [
+            "src/amde/v6/egraph.py",
+            "rust/crates/amde_egraph/src/lib.rs"
+          ],
+          "title": "max/min excluded from E-Graph commutative ops"
+        },
+        {
+          "evidence": "Zero 'l2_norm' references in src/amde/v6/egraph.py",
+          "probe_id": "PROBE-003",
+          "rule_id": "PR-012",
+          "status": "PASS",
+          "target_paths": [
+            "src/amde/v6/egraph.py"
+          ],
+          "title": "No dead/unregistered l2_norm rewrite in egraph.py"
+        },
+        {
+          "evidence": "Missing timeout= at: src/amde/runtime/supervisor.py:128",
+          "probe_id": "PROBE-004",
+          "rule_id": "PR-016",
+          "status": "FAIL",
+          "target_paths": [
+            "src/amde/runtime/supervisor.py:128"
+          ],
+          "title": "All taskkill subprocess.run calls specify finite timeout="
+        },
+        {
+          "evidence": "Both Python guard and Rust egraph_contract_version export present",
+          "probe_id": "PROBE-005",
+          "rule_id": "PR-021",
+          "status": "PASS",
+          "target_paths": [
+            "src/amde/v7/native.py",
+            "rust/crates/amde_py/src/lib.rs"
+          ],
+          "title": "Native E-Graph contract-version guard present"
+        },
+        {
+          "evidence": "update_x(avx2,fma) vector loop uses fmadd_pd while scalar tail uses separate mul+sub; update_x(avx512f) vector loop uses fmadd_pd while scalar tail uses separate mul+sub",
+          "probe_id": "PROBE-006",
+          "rule_id": "PR-025",
+          "status": "FAIL",
+          "target_paths": [
+            "rust/crates/amde_algir/src/lib.rs"
+          ],
+          "title": "AVX2/AVX-512 update_x scalar tails match FMA rounding"
+        },
+        {
+          "evidence": "Zero false memory_limit_enforced=true claims found",
+          "probe_id": "PROBE-007",
+          "rule_id": "PR-022",
+          "status": "PASS",
+          "target_paths": [
+            "rust/crates/amde_acr/src/lib.rs",
+            "src/amde/v7/runtime.py"
+          ],
+          "title": "ACR/runtime report memory_limit_enforced=false truthfully"
+        },
+        {
+          "evidence": "Zero pickle.load/Unpickler/shell=True occurrences in src/amde/",
+          "probe_id": "PROBE-008",
+          "rule_id": "PR-026",
+          "status": "PASS",
+          "target_paths": [
+            "src/amde/"
+          ],
+          "title": "No pickle.load/Unpickler or shell=True in src/amde/"
+        },
+        {
+          "evidence": "assign_out for v_reg passes old 'm'",
+          "probe_id": "PROBE-009",
+          "rule_id": "PR-027",
+          "status": "PASS",
+          "target_paths": [
+            "rust/crates/amde_algir/src/lib.rs"
+          ],
+          "title": "amde_algir step_vm_into passes old m (not out_m) to v_expr assign_out"
+        }
+      ],
+      "pr016_7bc1a91": [
+        {
+          "evidence": "Missing float_roundtrip in: rust/crates/amde_acr/Cargo.toml, rust/crates/amde_algir/Cargo.toml, rust/crates/amde_egraph/Cargo.toml, rust/crates/amde_py/Cargo.toml",
+          "probe_id": "PROBE-001",
+          "rule_id": "PR-024",
+          "status": "FAIL",
+          "target_paths": [
+            "rust/crates/amde_acr/Cargo.toml",
+            "rust/crates/amde_algir/Cargo.toml",
+            "rust/crates/amde_egraph/Cargo.toml",
+            "rust/crates/amde_py/Cargo.toml"
+          ],
+          "title": "serde_json float_roundtrip enabled in all Rust crates"
+        },
+        {
+          "evidence": "src/amde/v6/egraph.py uses ir.py:COMMUTATIVE_OPS containing max/min; rust/crates/amde_egraph/src/lib.rs: is_commutative matches max/min",
+          "probe_id": "PROBE-002",
+          "rule_id": "PR-019",
+          "status": "FAIL",
+          "target_paths": [
+            "src/amde/v6/egraph.py",
+            "rust/crates/amde_egraph/src/lib.rs"
+          ],
+          "title": "max/min excluded from E-Graph commutative ops"
+        },
+        {
+          "evidence": "Dead 'l2_norm' reference present in src/amde/v6/egraph.py",
+          "probe_id": "PROBE-003",
+          "rule_id": "PR-012",
+          "status": "FAIL",
+          "target_paths": [
+            "src/amde/v6/egraph.py"
+          ],
+          "title": "No dead/unregistered l2_norm rewrite in egraph.py"
+        },
+        {
+          "evidence": "All 2 taskkill subprocess.run call sites specify timeout=",
+          "probe_id": "PROBE-004",
+          "rule_id": "PR-016",
+          "status": "PASS",
+          "target_paths": [
+            "src/amde/runtime/amde2.py",
+            "src/amde/runtime/job.py",
+            "src/amde/runtime/supervisor.py"
+          ],
+          "title": "All taskkill subprocess.run calls specify finite timeout="
+        },
+        {
+          "evidence": "src/amde/v7/native.py missing native_egraph_is_sound/egraph_contract_version guard; rust/crates/amde_py/src/lib.rs missing egraph_contract_version export",
+          "probe_id": "PROBE-005",
+          "rule_id": "PR-021",
+          "status": "FAIL",
+          "target_paths": [
+            "src/amde/v7/native.py",
+            "rust/crates/amde_py/src/lib.rs"
+          ],
+          "title": "Native E-Graph contract-version guard present"
+        },
+        {
+          "evidence": "update_x(avx2,fma) vector loop uses fmadd_pd while scalar tail uses separate mul+sub; update_x(avx512f) vector loop uses fmadd_pd while scalar tail uses separate mul+sub",
+          "probe_id": "PROBE-006",
+          "rule_id": "PR-025",
+          "status": "FAIL",
+          "target_paths": [
+            "rust/crates/amde_algir/src/lib.rs"
+          ],
+          "title": "AVX2/AVX-512 update_x scalar tails match FMA rounding"
+        },
+        {
+          "evidence": "Zero false memory_limit_enforced=true claims found",
+          "probe_id": "PROBE-007",
+          "rule_id": "PR-022",
+          "status": "PASS",
+          "target_paths": [
+            "rust/crates/amde_acr/src/lib.rs",
+            "src/amde/v7/runtime.py"
+          ],
+          "title": "ACR/runtime report memory_limit_enforced=false truthfully"
+        },
+        {
+          "evidence": "Zero pickle.load/Unpickler/shell=True occurrences in src/amde/",
+          "probe_id": "PROBE-008",
+          "rule_id": "PR-026",
+          "status": "PASS",
+          "target_paths": [
+            "src/amde/"
+          ],
+          "title": "No pickle.load/Unpickler or shell=True in src/amde/"
+        },
+        {
+          "evidence": "assign_out for v_reg passed 'out_m' instead of old 'm'",
+          "probe_id": "PROBE-009",
+          "rule_id": "PR-027",
+          "status": "FAIL",
+          "target_paths": [
+            "rust/crates/amde_algir/src/lib.rs"
+          ],
+          "title": "amde_algir step_vm_into passes old m (not out_m) to v_expr assign_out"
+        }
+      ],
+      "v75_base_9291d77": [
+        {
+          "evidence": "Missing float_roundtrip in: rust/crates/amde_acr/Cargo.toml, rust/crates/amde_algir/Cargo.toml, rust/crates/amde_egraph/Cargo.toml, rust/crates/amde_py/Cargo.toml",
+          "probe_id": "PROBE-001",
+          "rule_id": "PR-024",
+          "status": "FAIL",
+          "target_paths": [
+            "rust/crates/amde_acr/Cargo.toml",
+            "rust/crates/amde_algir/Cargo.toml",
+            "rust/crates/amde_egraph/Cargo.toml",
+            "rust/crates/amde_py/Cargo.toml"
+          ],
+          "title": "serde_json float_roundtrip enabled in all Rust crates"
+        },
+        {
+          "evidence": "src/amde/v6/egraph.py uses ir.py:COMMUTATIVE_OPS containing max/min; rust/crates/amde_egraph/src/lib.rs: is_commutative matches max/min",
+          "probe_id": "PROBE-002",
+          "rule_id": "PR-019",
+          "status": "FAIL",
+          "target_paths": [
+            "src/amde/v6/egraph.py",
+            "rust/crates/amde_egraph/src/lib.rs"
+          ],
+          "title": "max/min excluded from E-Graph commutative ops"
+        },
+        {
+          "evidence": "Dead 'l2_norm' reference present in src/amde/v6/egraph.py",
+          "probe_id": "PROBE-003",
+          "rule_id": "PR-012",
+          "status": "FAIL",
+          "target_paths": [
+            "src/amde/v6/egraph.py"
+          ],
+          "title": "No dead/unregistered l2_norm rewrite in egraph.py"
+        },
+        {
+          "evidence": "Missing timeout= at: src/amde/runtime/supervisor.py:128",
+          "probe_id": "PROBE-004",
+          "rule_id": "PR-016",
+          "status": "FAIL",
+          "target_paths": [
+            "src/amde/runtime/supervisor.py:128"
+          ],
+          "title": "All taskkill subprocess.run calls specify finite timeout="
+        },
+        {
+          "evidence": "src/amde/v7/native.py missing native_egraph_is_sound/egraph_contract_version guard; rust/crates/amde_py/src/lib.rs missing egraph_contract_version export",
+          "probe_id": "PROBE-005",
+          "rule_id": "PR-021",
+          "status": "FAIL",
+          "target_paths": [
+            "src/amde/v7/native.py",
+            "rust/crates/amde_py/src/lib.rs"
+          ],
+          "title": "Native E-Graph contract-version guard present"
+        },
+        {
+          "evidence": "update_x(avx2,fma) vector loop uses fmadd_pd while scalar tail uses separate mul+sub; update_x(avx512f) vector loop uses fmadd_pd while scalar tail uses separate mul+sub",
+          "probe_id": "PROBE-006",
+          "rule_id": "PR-025",
+          "status": "FAIL",
+          "target_paths": [
+            "rust/crates/amde_algir/src/lib.rs"
+          ],
+          "title": "AVX2/AVX-512 update_x scalar tails match FMA rounding"
+        },
+        {
+          "evidence": "Zero false memory_limit_enforced=true claims found",
+          "probe_id": "PROBE-007",
+          "rule_id": "PR-022",
+          "status": "PASS",
+          "target_paths": [
+            "rust/crates/amde_acr/src/lib.rs",
+            "src/amde/v7/runtime.py"
+          ],
+          "title": "ACR/runtime report memory_limit_enforced=false truthfully"
+        },
+        {
+          "evidence": "Zero pickle.load/Unpickler/shell=True occurrences in src/amde/",
+          "probe_id": "PROBE-008",
+          "rule_id": "PR-026",
+          "status": "PASS",
+          "target_paths": [
+            "src/amde/"
+          ],
+          "title": "No pickle.load/Unpickler or shell=True in src/amde/"
+        },
+        {
+          "evidence": "assign_out for v_reg passed 'out_m' instead of old 'm'",
+          "probe_id": "PROBE-009",
+          "rule_id": "PR-027",
+          "status": "FAIL",
+          "target_paths": [
+            "rust/crates/amde_algir/src/lib.rs"
+          ],
+          "title": "amde_algir step_vm_into passes old m (not out_m) to v_expr assign_out"
+        }
+      ]
+    }
+  },
+  "schema_version": "agkti-eng-pkg/1.1.0",
+  "valid": true
+}

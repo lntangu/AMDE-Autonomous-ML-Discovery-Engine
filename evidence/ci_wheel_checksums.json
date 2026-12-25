@@ -1,0 +1,132 @@
+{
+  "repository": "lntangu/amde-v75-foundation",
+  "visibility": "PRIVATE",
+  "ci_run_id": 51730851351,
+  "ci_run_url": "https://github.com/lntangu/amde-v75-foundation/actions/runs/51730851351",
+  "commit_sha": "6c8af595c98fdc5af7010201267a071c92a6820b",
+  "base_commit_sha": "b20b3ea43434499ae55f48b7895cf4b9971aaed0",
+  "previous_failed_run_id": 51730254258,
+  "ci_conclusion": "success",
+  "matrix_summary": "5/5 passed (ubuntu-latest py3.10/3.12/3.14, windows-latest py3.12, macos-latest py3.12)",
+  "rustc_ci": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+  "maturin_ci": "1.17.0",
+  "pytest_ci": "9.2.0",
+  "ruff_ci": "0.17.8",
+  "wheels": [
+    {
+      "artifact": "amde-v75-wheels-ubuntu-latest-py3.10",
+      "job_id": 159919292615,
+      "kind": "native",
+      "file": "amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl",
+      "platform_tag": "cp310-abi3-manylinux_2_34_x86_64",
+      "bytes": 355638,
+      "sha256": "60688f319dfd19a429015d3c91a9c6a8a027c006e7faf981ee6f56652d4f8ab6",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-ubuntu-latest-py3.10",
+      "job_id": 159919292615,
+      "kind": "pure_python",
+      "file": "amde_v75_foundation-7.5.0a1-py3-none-any.whl",
+      "platform_tag": "py3-none-any",
+      "bytes": 32078,
+      "sha256": "d68e6ebf893f43738244cc36f9b0e0fb78fbd9502909260e4287054bc49c599f",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-ubuntu-latest-py3.12",
+      "job_id": 159919292358,
+      "kind": "native",
+      "file": "amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl",
+      "platform_tag": "cp310-abi3-manylinux_2_34_x86_64",
+      "bytes": 355640,
+      "sha256": "64d235aee38e15f0a02a2cee67739dddcd3026b147fa6a59d39202a97fb439a5",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-ubuntu-latest-py3.12",
+      "job_id": 159919292358,
+      "kind": "pure_python",
+      "file": "amde_v75_foundation-7.5.0a1-py3-none-any.whl",
+      "platform_tag": "py3-none-any",
+      "bytes": 32078,
+      "sha256": "90310c01b3b15da5da39975f12844d9418ffecd1eac0d35a52edbd1f8ca3bc27",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-ubuntu-latest-py3.14",
+      "job_id": 159919292695,
+      "kind": "native",
+      "file": "amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl",
+      "platform_tag": "cp310-abi3-manylinux_2_34_x86_64",
+      "bytes": 355642,
+      "sha256": "235c460d2502e329ae824c46ff0a02c2eaf341c50c77ce9ced68d73c00657786",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-ubuntu-latest-py3.14",
+      "job_id": 159919292695,
+      "kind": "pure_python",
+      "file": "amde_v75_foundation-7.5.0a1-py3-none-any.whl",
+      "platform_tag": "py3-none-any",
+      "bytes": 32078,
+      "sha256": "84c49a1aec7e2298437ee8bcec31c04f79b354f7e5a617b97b6acbb106fb51a7",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-windows-latest-py3.12",
+      "job_id": 159919292628,
+      "kind": "native",
+      "file": "amde_v75_core-7.5.0a1-cp310-abi3-win_amd64.whl",
+      "platform_tag": "cp310-abi3-win_amd64",
+      "bytes": 215126,
+      "sha256": "2052b446dad253943c5b9d44dfa5ef3d797cf311ba88d04bffeba2cb178573ee",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-windows-latest-py3.12",
+      "job_id": 159919292628,
+      "kind": "pure_python",
+      "file": "amde_v75_foundation-7.5.0a1-py3-none-any.whl",
+      "platform_tag": "py3-none-any",
+      "bytes": 32088,
+      "sha256": "0c6bd0d049deb2757b3a70378616be2b8bfb4e2d2ff24725ab5d9a9b0b031355",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-macos-latest-py3.12",
+      "job_id": 159919292556,
+      "kind": "native",
+      "file": "amde_v75_core-7.5.0a1-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform_tag": "cp310-abi3-macosx_11_0_arm64",
+      "bytes": 313888,
+      "sha256": "d4293c7e250dacf64bd863649cb7e335d7751836851ed21b47cfc5744d3b7a05",
+      "checksum_verified": true
+    },
+    {
+      "artifact": "amde-v75-wheels-macos-latest-py3.12",
+      "job_id": 159919292556,
+      "kind": "pure_python",
+      "file": "amde_v75_foundation-7.5.0a1-py3-none-any.whl",
+      "platform_tag": "py3-none-any",
+      "bytes": 32078,
+      "sha256": "f0723d9466e051b020855a6cbe4f9096e2f44884f9d0e83d4e1d25d5f7e9a816",
+      "checksum_verified": true
+    }
+  ],
+  "local_wsl2_reference_wheels": {
+    "source_commit": "35921bf",
+    "toolchain": "rustc 1.99.1 / maturin 1.16.0 / Python 3.14.4",
+    "note": "Byte size differs from CI Linux wheel due to rustc/maturin versions and zip member timestamps.",
+    "amde_v75_core": {
+      "file": "amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl",
+      "bytes": 327745,
+      "sha256": "3ea69a92f86422e87d39cdb0502a39be711a61e908d1ed53cbfc1275ca4b95ec"
+    },
+    "amde_v75_foundation": {
+      "file": "amde_v75_foundation-7.5.0a1-py3-none-any.whl",
+      "bytes": 30984,
+      "sha256": "f089e98478cf194e36dc59911ee431c64e2225753d3892c83995fe629e82d479"
+    }
+  }
+}

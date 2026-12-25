@@ -1,0 +1,54 @@
+{
+  "generated_at_utc": "2026-12-25T09:58:33Z",
+  "records": [
+    {
+      "experiment_id": "EXP-SLICE2-OPT-DISCOVERY",
+      "state": "REJECTED",
+      "actual_result": "HYP-OPT-001 REFUTED (0/10 on heldout_shifted_quad; 4.58x geomean claim retracted). HYP-OPT-002 VERIFIED (+0.5523 mean paired gain, 95% CI [0.4869, 0.6022], 0/10 on heldout_shifted_quad noted).",
+      "evidence_path": "evidence/phase_s_benchmark.json",
+      "evidence_sha256": "b4275c2f162a2dee2f72a7a74cc5659b9758469ae06ea7b0cb98fb0774aa64fd"
+    },
+    {
+      "experiment_id": "EXP-PHASE-AA-INITIAL-5DS",
+      "state": "COMPLETED",
+      "actual_result": "VOI INSUFFICIENT_EVIDENCE_UNCALIBRATED; cross-domain transfer mixed/not established; budget_ms=45.0 allowed all 3 heuristics to tie on 2 easy targets.",
+      "evidence_path": "evidence/phase_aa_validation_results.json",
+      "evidence_sha256": "a3613adee346247b71087132c8ca99aac8ca74c8cf196c5b155637e560f753da"
+    },
+    {
+      "experiment_id": "EXP-PHASE-AB-CORPUS-VOI-1D",
+      "state": "REPRODUCIBLE",
+      "actual_result": "VOI brier=0.3000 (CI95 [0.27, 0.33]), ece_4bin=0.545455 -> INSUFFICIENT_EVIDENCE_UNCALIBRATED. Tight 35% budget VOI regret=0.0935 vs random mean 0.1111.",
+      "evidence_path": "evidence/phase_ab_results.json",
+      "evidence_sha256": "3070c99ca4c677f62a8de824cbfc70ecbd4e176bccb72e8c30d65394a84b8b08"
+    },
+    {
+      "experiment_id": "EXP-PHASE-AC-35FAM-VOI-SELECTOR",
+      "state": "REPRODUCIBLE",
+      "actual_result": "Blind meta-conditioned VOI brier=0.151492 (CI95 [0.048067, 0.270957]), ece_4bin=0.118372; combined 23-cluster LODO ece_4bin=0.190071 -> INSUFFICIENT_EVIDENCE_UNCALIBRATED.",
+      "evidence_path": "evidence/phase_ac_results.json",
+      "evidence_sha256": "1d3c097533b932eabdfe7096a0d8a5f888adb3ee8874b9126126c7139ef44b97"
+    },
+    {
+      "experiment_id": "EXP-PHASE-AD-ASYMMETRIC-RISK",
+      "state": "VALIDATED",
+      "actual_result": "Symmetric RMSE inflation 3.51x (skewness +2.376, 66.65x upside/downside ratio, 12/13 false abstentions). asym_mad reduced 27-task LODO mean regret to 0.00935 (median 0.00123); norm_mom_rms beat sgd_tuned/adam_tuned (0.00379 vs 0.01386/0.01240), lost to lbfgs_matched (0.00079).",
+      "evidence_path": "evidence/phase_ad_results.json",
+      "evidence_sha256": "1f1f3ba13842df74828116f4b196b55323248167f1b003393efe030273edf45a"
+    },
+    {
+      "experiment_id": "EXP-PHASE-AE-REGIME-ROUTER",
+      "state": "VALIDATED",
+      "actual_result": "Regime A router mean regret 0.00103 blind (14 tasks) / 0.00087 LODO (27 tasks). Regime B mini-batch (batch=32): norm_mom_rms & adam_mb each beat noisy L-BFGS-B 8/10 tasks; 10/10 refused Regime A. Regime C stress: 18/18 bitwise parity ok.",
+      "evidence_path": "evidence/phase_ae_results.json",
+      "evidence_sha256": "21ccdf7dfd08164338e48d62e25485dcc19a87ebdd21778de0f0ec347778037a"
+    },
+    {
+      "experiment_id": "EXP-V75-C6-EGRAPH-BATCH-BENCH",
+      "state": "COMPLETED",
+      "actual_result": "Batch size 1 e2e 1.44x speedup (excl py ser 2.74x); batch size 8 e2e 2.25x (excl py ser 4.44x).",
+      "evidence_path": "evidence/c6_egraph_batch_bench.json",
+      "evidence_sha256": "0cb33f251d10cb11ad4e7e42b20cbb594a6e7cf11058f65cb8ad49810e4ecc0a"
+    }
+  ]
+}

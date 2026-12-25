@@ -1,0 +1,30 @@
+{
+  "agkti_vendor_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e",
+  "bomFormat": "AMDE-Minimal-SBOM/1.0",
+  "cargo_lock_sha256": "f97b53fc2af334a3b6f5eba7928810560dfa7f1d1c3ec84747182e2381673676",
+  "components": [
+    {
+      "name": "amde-v8-foundation",
+      "version": "not_installed_as_dist_in_dev_env"
+    },
+    {
+      "name": "amde_v75_core",
+      "version": "7.5.0a1"
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.4"
+    },
+    {
+      "name": "scikit-learn",
+      "version": "1.9.1"
+    },
+    {
+      "name": "scipy",
+      "version": "1.18.1"
+    }
+  ],
+  "numeric_contract": "v75-fp64-exact-v1",
+  "python_version": "3.14.4",
+  "rust_source_revision": "v7.5.1 (37b0eb81465aa78a4232ce1b0615f2440d1a071c)"
+}

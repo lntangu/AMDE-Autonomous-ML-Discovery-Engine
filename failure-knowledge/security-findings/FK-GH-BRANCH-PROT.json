@@ -1,0 +1,33 @@
+{
+  "failure_id": "FK-GH-BRANCH-PROT",
+  "title": "GitHub branch protection unavailable (HTTP 403) on free-plan private repository",
+  "category": "security-findings",
+  "evidence_class": "INFRASTRUCTURE_FAILURE",
+  "affected_component": "GitHub repository settings (lntangu/amde-v8-foundation)",
+  "affected_version": "Repository governance baseline (2026-12-25)",
+  "first_known_commit_or_run": "API GET /repos/lntangu/amde-v8-foundation/branches/main/protection",
+  "environment": "GitHub private repo on free plan",
+  "preconditions": "Private visibility preserved (conversion to public prohibited).",
+  "expected_behavior": "Server-side branch protection preventing force-push, deletion, and unreviewed pushes on main/develop.",
+  "observed_behavior": "HTTP 403: 'Upgrade to GitHub Pro or make this repository public to enable this feature.'",
+  "reproduction_procedure": "gh api repos/lntangu/amde-v8-foundation/branches/main/protection",
+  "root_cause": "GitHub plan restriction for private repositories without GitHub Pro / Team / Enterprise.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Kept repository private; documented limitation truthfully and added repo-native safeguards (.github/CODEOWNERS, PR template, scripts/validate_governance.py in CI).",
+  "regression_test": null,
+  "regression_test_unavailable_reason": "External GitHub plan entitlement cannot be enforced by a local pytest unit test; manual settings checklist documented.",
+  "prevention_rule": null,
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "PR #4"
+  ],
+  "evidence_links": [
+    "docs/governance/BRANCH_PROTECTION_AND_REVIEW.md",
+    "docs/security/SECURITY_AND_SUPPLY_CHAIN_REPORT.md"
+  ],
+  "evidence_hashes": {
+    "docs/security/SECURITY_AND_SUPPLY_CHAIN_REPORT.md": "9eaa70c3477deaecb9c80789136a64d56f9f2de7934660922a4785c8c3e7c9cc"
+  },
+  "lifecycle_state": "DEFERRED",
+  "last_reviewed_date": "2026-12-25"
+}

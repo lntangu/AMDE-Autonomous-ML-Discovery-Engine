@@ -1,0 +1,25 @@
+{
+  "host_platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python_version": "3.14.4",
+  "core_import_ms": 45.26,
+  "egraph_500_py_ms": 46.33,
+  "egraph_500_rs_ms": 48.07,
+  "egraph_500_speedup_x": 0.96,
+  "step_200_py_ms": 68.73,
+  "step_200_rs_ms": 12.41,
+  "step_200_speedup_x": 5.54,
+  "wal_ledger_100_append_verify_ms": 23.88,
+  "cas_100_put_verify_ms": 26.84,
+  "classic_automl_120_rows_ms": 1955.56,
+  "classic_best_model": "logreg_l2",
+  "classic_cv_score": 0.9833,
+  "peak_rss_mib": 207.2,
+  "v75_static_self_audit": {
+    "float_roundtrip_declared": true,
+    "rust_forbid_unsafe": true,
+    "rust_no_max_min_commutative": true,
+    "rust_contract_version_exported": true,
+    "unsafe_pickle_or_shell_true": [],
+    "subprocess_run_missing_timeout": []
+  }
+}

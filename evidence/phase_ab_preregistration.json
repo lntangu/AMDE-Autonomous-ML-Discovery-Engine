@@ -1,0 +1,19 @@
+{
+  "schema": "amde-v8-ab3-preregistration/1.0.0",
+  "registered_before_ab4_computation": true,
+  "prediction_target": "Binary dataset-level/fold-level indicator: P(rf_dnone_n32 > logreg_c1.0) on held-out unseen classification dataset (LODO); secondary regression target: P(norm_mom_rms < sgd_base val_loss) across classification+regression objectives.",
+  "independent_statistical_unit": "dataset_task_cluster (folds and seeds within one dataset are clustered, NOT independent units)",
+  "calibration_estimand": "Dataset-cluster mean Brier score and equal-width 4-bin ECE (4 bins justified for ~11-12 classification dataset clusters)",
+  "uncertainty_estimator": "Cluster-level bootstrap (resampling whole datasets with replacement, 2000 resamples, fixed seed=2026)",
+  "sample_sufficiency_criteria": {
+    "min_independent_units_for_headline_calibration": 12,
+    "require_brier_ci95_upper_below_coinflip_0_25": true,
+    "note": "Even with >=12 public benchmark datasets, cross-domain production calibration remains limited unless external field logs are included."
+  },
+  "evaluation_split": "Strict nested Leave-One-Dataset-Out (LODO): threshold/model/calibration probability computed solely from the other N-1 datasets; held-out dataset never touched during fitting or threshold selection.",
+  "acceptance_thresholds": {
+    "voi_superiority_claim_requires": "Cluster-mean regret strictly lower than lowest_cost_first, highest_uncertainty_first, AND random under identical budget/pool",
+    "calibration_pass_requires": "n_clusters >= 12 AND brier_cluster_ci95_hi < 0.25 AND ece <= 0.12",
+    "selector_advantage_requires": "ObjectiveAwareSelector beats fixed sgd_base on mean rank/loss AND avoids negative transfer via abstention vs best fixed optimizer"
+  }
+}

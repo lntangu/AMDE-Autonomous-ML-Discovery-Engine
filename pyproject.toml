@@ -69,6 +69,11 @@ arena-automl = ["flaml>=2.1.0", "lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.
 arena-discovery = ["optuna>=3.6.0", "numpy>=1.24", "scipy>=1.10", "pyyaml>=6.0"]
 arena-statistics = ["scipy>=1.10", "numpy>=1.24", "pandas>=2.0"]
 arena-all = ["pyyaml>=6.0", "psutil>=5.9", "numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.3", "pandas>=2.0", "lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.2.0", "flaml>=2.1.0", "optuna>=3.6.0", "openml>=0.14.0"]
+v75 = []
+v8 = []
+v8-classic = ["numpy>=1.24", "scikit-learn>=1.3"]
+v8-aim = []
+v8-full = ["numpy>=1.24", "scikit-learn>=1.3", "scipy>=1.10"]
 all = ["openml>=0.14.0", "pyarrow>=14.0", "optuna>=3.6.0", "flaml>=2.1.0", "xgboost>=2.0.0", "catboost>=1.2.0", "matplotlib>=3.7", "pandas>=2.0", "pyyaml>=6.0"]
 dev = ["pytest>=7", "psutil>=5.9", "ruff>=0.5", "coverage>=7", "build>=1.0", "nbformat>=5.9", "tomli>=2; python_version < '3.11'"]
 
@@ -86,6 +91,8 @@ amde-v7 = "amde.v7.cli:main"
 amde-arena = "amde.arena.cli:main"
 amde-ultra = "amde.aim_ultra.cli:main"
 aim-ultra = "amde.aim_ultra.cli:main"
+amde-v75 = "amde_v75.cli:main"
+amde-v8 = "amde_v8.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

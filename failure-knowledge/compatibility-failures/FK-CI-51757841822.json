@@ -1,0 +1,34 @@
+{
+  "failure_id": "FK-CI-51757841822",
+  "title": "PR #3 Kaggle example imported POSIX-only resource module, failing on Windows CI",
+  "category": "compatibility-failures",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "examples/kaggle_tabular_example.py",
+  "affected_version": "PR #3 head a6a816f",
+  "first_known_commit_or_run": "CI run 51757841822",
+  "environment": "windows-latest / py3.12 (ubuntu & macos passed 4/4)",
+  "preconditions": "Executing examples/kaggle_tabular_example.py on Windows where stdlib 'resource' does not exist.",
+  "expected_behavior": "Cross-platform peak RSS reporting on Linux, macOS, and Windows.",
+  "observed_behavior": "windows-latest / py3.12 failed while all 4 POSIX cells passed.",
+  "reproduction_procedure": "Run pytest tests/test_kaggle_example_and_hard_limit.py on Windows at commit a6a816f.",
+  "root_cause": "Unconditional top-level/inline import of POSIX-only stdlib module 'resource' instead of using ResourceControllerV2.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Replaced direct 'resource' usage with ResourceControllerV2().verify_enforcement().to_dict()['peak_rss_mb'] in bf269728ee0a29b29a245b95cf572610eb028440; CI 51758327233 and post-merge 51758844000 passed 5/5.",
+  "regression_test": "tests/test_kaggle_example_and_hard_limit.py::test_offline_kaggle_tabular_example_runs_and_validates",
+  "prevention_rule": "RULE-NO-UNCONDITIONAL-POSIX-RESOURCE-IMPORT",
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "a6a816f8f1273d4ae2a00662e1bad59577572bc5",
+    "bf269728ee0a29b29a245b95cf572610eb028440",
+    "PR #3"
+  ],
+  "evidence_links": [
+    "https://github.com/lntangu/amde-v8-foundation/actions/runs/51757841822",
+    "https://github.com/lntangu/amde-v8-foundation/actions/runs/51758844000"
+  ],
+  "evidence_hashes": {
+    "evidence/v8_rc1_closeout_manifest.json": "44fad4b7724b0083d37731de112338a1b6af6e48277fadac418777b20255511b"
+  },
+  "lifecycle_state": "REGRESSION_VERIFIED",
+  "last_reviewed_date": "2026-12-25"
+}

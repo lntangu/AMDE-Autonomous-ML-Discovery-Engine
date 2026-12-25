@@ -1,0 +1,43 @@
+{
+  "schema": "amde-v8-phase-ac-artifact-identity/1.0.0",
+  "recorded_at_utc": "2026-12-25T06:37:00Z",
+  "phase_ab_freeze": {
+    "v8_head_sha": "74d51c0c6b3270825a8dd56fb7dff494d7e8f41a",
+    "branch": "main",
+    "working_tree_clean": true,
+    "preserved_file_sha256": {
+      "evidence/phase_ab_corpus_manifest.json": "eabacbb81f8334661d35fdbeeb21b5b0d94ecbed5ae335b759bcb5914870165f",
+      "evidence/phase_ab_preregistration.json": "2e8af5cda9711c129136759a9adfea3aa64de5f5424519621c3cb4f67e202519",
+      "evidence/phase_ab_results.json": "3070c99ca4c677f62a8de824cbfc70ecbd4e176bccb72e8c30d65394a84b8b08",
+      "evidence/phase_ab_acceptance_matrix.json": "ff2ab6b386e0fb7e75f14b8a0ec6ed2a6f676c4f2cc5b0ea93035eb06694773f",
+      "docs/v8/PHASE_AB_VALIDATION_AND_ACCEPTANCE_REPORT.md": "7603fddb8ee4b5c08eb2fef2d627efe5b169f57629275c2e5c4b10e0fb65496c"
+    }
+  },
+  "native_artifact_identity": {
+    "implementation_source_tag": "v7.5.1",
+    "implementation_source_commit": "37b0eb81465aa78a4232ce1b0615f2440d1a071c",
+    "frozen_base_tag": "v7.5.0-foundation-freeze",
+    "frozen_base_commit": "980b7d56767ee24c6c7190b6ef0b4a6e98805e7b",
+    "v8_rust_diff_vs_v751_lib_rs": "BYTE_IDENTICAL",
+    "v8_rust_diff_vs_v751_cargo_toml": "BYTE_IDENTICAL",
+    "v8_ir_py_diff_vs_v751": "COMMENT_DOCSTRING_ONLY_3_LINES",
+    "cargo_package_name": "amde_v75_core",
+    "cargo_package_version": "7.5.0-alpha.1",
+    "built_wheel_dist_version": "7.5.0a1",
+    "abi_tag": "cp310-abi3",
+    "runtime_contract_version": "v75-fp64-exact-v1",
+    "version_retention_explanation": "v7.5.1 patched DEF-V75-005 summation in lib.rs and ir.py without bumping Cargo.toml version (7.5.0-alpha.1 -> 7.5.0a1) or egraph_contract_version (v75-fp64-exact-v1), preserving ABI/wheel-loader compatibility. Package version (7.5.0a1) MUST NOT be conflated with implementation source revision (v7.5.1 / 37b0eb81).",
+    "local_v751_rebuild": {
+      "wheel_path": "/tmp/amde_ac_native_v751_Q69FXl/amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl",
+      "wheel_sha256": "45a422b0ef3033ae23183a659ccc5e6fa7311542142e8765698b4348af0fdc47",
+      "so_sha256": "f3d93cf3c8e707dcf56bac8d664e66ed0078516f52d92f33b307d1f7fc9e90e1",
+      "build_cmd": "maturin build --release --locked -m rust/amde_v75_core/Cargo.toml",
+      "stale_tmp_wheel_excluded": {
+        "stale_path": "/tmp/amde_v75_unpack_0xXl7p/_amde_v75_core/_amde_v75_core.abi3.so",
+        "stale_so_sha256": "fa41929000a2d26a46f9cc76359b60f468c7cc13b49b66800f1e18796109d334",
+        "status": "EXCLUDED_NOT_IMPORTED_IN_PHASE_AC"
+      },
+      "note": "Local WSL2 rebuild did not set SOURCE_DATE_EPOCH and used local rustc 1.99.1; authoritative CI manylinux wheel SHA-256 is df23b34b6c97385873a932612d4d7ecd9a233b3155d94cbb48431cb971cc46b7 (from CI run 51739672087)."
+    }
+  }
+}

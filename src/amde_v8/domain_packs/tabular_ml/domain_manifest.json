@@ -1,0 +1,22 @@
+{
+  "domain_id": "tabular_ml",
+  "schema_version": "amde-domain-pack/1.0.0",
+  "version": "1.0.0",
+  "lifecycle_state": "VALIDATED",
+  "title": "Tabular Machine Learning",
+  "description": "Classification and regression pipelines with duplicate-group CV, strict schema enforcement, metric-bound caching, and lazy sklearn imports.",
+  "supported_dataset_schemas": ["tabular_numeric_v1"],
+  "adapter_entrypoint": "amde_v8.pipeline:DiscoveryPipeline",
+  "algorithms": ["logistic_regression", "ridge", "random_forest"],
+  "operators": [],
+  "metrics": ["accuracy", "r2"],
+  "constraints": {"zero_duplicate_leakage": true, "strict_schema_columns": true, "lazy_heavy_ml_imports": true},
+  "experiment_templates": ["tabular_group_kfold_cv"],
+  "evaluation_protocols": ["GroupKFold", "DummyBaselineMarginChallenge", "DeterministicReplay"],
+  "agkti_rules": ["PR-003", "PR-004", "PR-010", "PR-013", "PR-026"],
+  "failure_modes": ["duplicate_row_leakage", "schema_column_drift", "cache_key_metric_collision"],
+  "resource_profile": {"max_threads": 2, "requested_memory_mb": 1024, "require_hard_limit": false},
+  "optional_dependencies": ["numpy>=1.24", "scikit-learn>=1.3"],
+  "compatibility": {"amde_v8": ">=8.0.0a1", "python": ">=3.10,<3.15"},
+  "provenance": {"source": "amde-v8-foundation", "based_on": "v7.5.0-foundation-freeze", "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e"}
+}

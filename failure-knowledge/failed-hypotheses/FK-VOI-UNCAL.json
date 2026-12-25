@@ -1,0 +1,37 @@
+{
+  "failure_id": "FK-VOI-UNCAL",
+  "title": "VOI probability calibration remains INSUFFICIENT_EVIDENCE_UNCALIBRATED across AB/AC/AE",
+  "category": "failed-hypotheses",
+  "evidence_class": "EXPECTED_LIMITATION",
+  "affected_component": "src/amde_v8/voi.py",
+  "affected_version": "v8.0.0rc1 (74933fd)",
+  "first_known_commit_or_run": "74d51c0c6b3270825a8dd56fb7dff494d7e8f41a",
+  "environment": "11 AB + 12 AC classification dataset clusters (23 total)",
+  "preconditions": "Insufficient independent dataset clusters to tighten cluster-bootstrap Brier CI and ECE.",
+  "expected_behavior": "Well-calibrated VOI probabilities justified by independent held-out clusters.",
+  "observed_behavior": "AB brier=0.3000 (ece=0.545455, n=11); AC blind meta-conditioned brier=0.151492 (CI95 [0.048067, 0.270957], ece=0.118372, n=12); combined 23-LODO brier=0.13853 (ece=0.190071).",
+  "reproduction_procedure": "Inspect evidence/phase_ab_results.json and evidence/phase_ac_results.json['ac4_voi_calibration'].",
+  "root_cause": "Sample-size limitation (n=23 independent classification clusters) and residual calibration error prevent claiming calibrated probabilities.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Retained explicit INSUFFICIENT_EVIDENCE_UNCALIBRATED status (blocks Public GA claim until independent larger corpus validates calibration).",
+  "regression_test": null,
+  "regression_test_unavailable_reason": "Empirical corpus sample-size limitation; requires additional independent dataset clusters rather than a unit test.",
+  "prevention_rule": null,
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "74d51c0c6b3270825a8dd56fb7dff494d7e8f41a",
+    "c7153a360c96bac2041c665f3725136e057f2c19",
+    "d9b65b79edd77a2dde434d3ef84dc89de89237b3"
+  ],
+  "evidence_links": [
+    "evidence/phase_ab_results.json",
+    "evidence/phase_ac_results.json",
+    "docs/releases/V8_FINAL_RC_CLOSEOUT_AND_GA_DECISION.md"
+  ],
+  "evidence_hashes": {
+    "evidence/phase_ab_results.json": "3070c99ca4c677f62a8de824cbfc70ecbd4e176bccb72e8c30d65394a84b8b08",
+    "evidence/phase_ac_results.json": "1d3c097533b932eabdfe7096a0d8a5f888adb3ee8874b9126126c7139ef44b97"
+  },
+  "lifecycle_state": "OPEN",
+  "last_reviewed_date": "2026-12-25"
+}

@@ -1,0 +1,32 @@
+{
+  "failure_id": "FK-CI-51755170791",
+  "title": "PR #2 clean-venv amde-v8 evidence failed looking for bundled AGKTI inside site-packages",
+  "category": "compatibility-failures",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "src/amde_v8/cli.py, .github/workflows/ci.yml",
+  "affected_version": "v8.0.0rc1 pre-merge (af429b2)",
+  "first_known_commit_or_run": "CI run 51755170791",
+  "environment": "All 5 CI cells (ubuntu py3.10/3.12/3.14, windows py3.12, macos py3.12) clean venv",
+  "preconditions": "Installing built wheel into a clean virtual environment without vendored AGKTI bundled inside site-packages.",
+  "expected_behavior": "amde-v8 evidence handles missing bundled AGKTI gracefully or uses explicit --agkti path.",
+  "observed_behavior": "All 5/5 matrix jobs failed in step 'Clean venv install, zero-heavy-ML check, Slice 1/2/3 CLI smoke, full pytest & uninstall' with FileNotFoundError.",
+  "reproduction_procedure": "Install wheel in isolated venv and invoke amde-v8 evidence without --agkti on commit af429b2.",
+  "root_cause": "Default AGKTI path resolved relative to installed package path inside site-packages instead of repo checkout or explicit CLI argument.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Updated CLI to handle missing bundled AGKTI gracefully and passed explicit --agkti / --evidence-dir in CI (commit a494f98c04c2ebc7001d2229a8a0a4265046480f).",
+  "regression_test": "tests/test_v8_three_profile_release.py::test_new_rc1_cli_commands_end_to_end",
+  "prevention_rule": "RULE-NO-SITEPACKAGES-VENDOR-ASSUMPTION",
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "af429b2034f19a5ad52479f9e2dddae8046e0a48",
+    "a494f98c04c2ebc7001d2229a8a0a4265046480f",
+    "PR #2"
+  ],
+  "evidence_links": [
+    "https://github.com/lntangu/amde-v8-foundation/actions/runs/51755170791",
+    "https://github.com/lntangu/amde-v8-foundation/actions/runs/51756201695"
+  ],
+  "evidence_hashes": {},
+  "lifecycle_state": "REGRESSION_VERIFIED",
+  "last_reviewed_date": "2026-12-25"
+}

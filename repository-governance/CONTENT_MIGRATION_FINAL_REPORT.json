@@ -1,0 +1,36 @@
+{
+  "schema": "amde-v8-content-migration-final-report/1.0.0",
+  "generated_at_utc": "2026-12-25T10:03:42Z",
+  "repository": "lntangu/amde-v8-foundation",
+  "overall_status": "PASS_WITH_PLAN_AND_ARTIFACT_LIMITATIONS",
+  "files_inspected_pre_reports": 252,
+  "docs_moved_via_git_mv": 25,
+  "portable_links_fixed": 25,
+  "fk_links_updated": 8,
+  "exact_duplicate_groups": 0,
+  "source_files_deleted": 0,
+  "experiments_indexed": 7,
+  "failure_records_total": 18,
+  "prevention_rules_linked": 9,
+  "failure_lifecycle_counts": {
+    "CLOSED": 5,
+    "REGRESSION_VERIFIED": 10,
+    "DEFERRED": 2,
+    "OPEN": 1
+  },
+  "merged_prs_into_develop": [
+    6,
+    7,
+    8
+  ],
+  "promotion_pr_to_main": 9,
+  "pytest_develop_summary": "78 passed, 1 skipped (Windows-only test on Linux)",
+  "remaining_limitations": [
+    "GOV-001 (DEFERRED): GitHub branch protection returns HTTP 403 on free private plan.",
+    "TAG-001 (RECONCILED): v7.5.0-foundation-freeze is remote on lntangu/amde-v75-foundation and local-only in V8.",
+    "ARC-001 (DEFERRED): Original v7.5.0-foundation-freeze CI 51732228488 wheels unavailable locally.",
+    "SEC-001 (DEFERRED): v8.0.0rc1* artifacts remain UNSIGNED_PRIVATE_RC_SHA256_VERIFIED_ONLY.",
+    "SCI-001 (OPEN): VOI calibration remains INSUFFICIENT_EVIDENCE_UNCALIBRATED (n=23 clusters).",
+    "MEM-001 (DEFERRED): memory_limit_enforced=false on unprivileged POSIX/Windows (require_hard_limit=True fails closed)."
+  ]
+}

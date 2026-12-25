@@ -1,0 +1,5 @@
+# Pinned CI build, lint, and test tooling (verified across Linux py3.10/3.12/3.14, Windows py3.12, macOS arm64 py3.12).
+build==1.6.1
+maturin==1.17.0
+pytest==9.2.0
+ruff==0.17.8

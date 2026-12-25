@@ -361,3 +361,17 @@ Do not upload private datasets, personal information, access tokens, passwords, 
 ## License
 
 AMDE is distributed under the MIT License. See [MIT License](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/release-amde-automl/LICENSE).
+
+---
+
+## Unified Platform (V7.5 + V8 Integration)
+
+`lntangu/AMDE-Autonomous-ML-Discovery-Engine` is the single official AMDE repository unifying V6/V7.1.1 (`amde-automl`), **AIM ULTRA GA** (`aim-ultra-ga-20261224`), **V7.5 Foundation** (`src/amde_v75`, `rust/amde_v75_core`), and **V8 Discovery & Profiles** (`src/amde_v8`, `packaging/profiles/{classic,aim,full}/`).
+
+- **Architecture:** [`docs/architecture/UNIFIED_PLATFORM_ARCHITECTURE.md`](docs/architecture/UNIFIED_PLATFORM_ARCHITECTURE.md)
+- **Docs Hub:** [`docs/README.md`](docs/README.md)
+- **Experiments & Negative Results:** [`experiments/README.md`](experiments/README.md)
+- **Failure Knowledge (18 verified records, 9 prevention rules):** [`failure-knowledge/README.md`](failure-knowledge/README.md)
+- **Governance & Unification Reports:** [`repository-governance/SINGLE_REPOSITORY_MASTER_REPORT.md`](repository-governance/SINGLE_REPOSITORY_MASTER_REPORT.md)
+- **CLIs:** `amde`, `amde2`, `amde-v6`, `amde-v7`, `amde-arena`, `amde-ultra`, `aim-ultra`, `amde-v75`, `amde-v8`
+- **Three Profiles (same product):** `classic` (lightweight AutoML), `aim` (World Model / Discovery / Verification boundaries), `full` (Classic + AIM + optional Domain Packs).

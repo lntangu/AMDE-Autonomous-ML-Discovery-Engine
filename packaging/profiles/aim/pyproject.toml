@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amde-v8-aim"
+version = "8.0.0rc1"
+description = "AMDE V8 AIM Profile — World Model, Scientific Discovery, Research Intelligence & read-only AIM ULTRA GA adapter."
+requires-python = ">=3.10,<3.15"
+license = "MIT"
+dependencies = ["amde-v8-foundation[aim]==8.0.0rc1"]

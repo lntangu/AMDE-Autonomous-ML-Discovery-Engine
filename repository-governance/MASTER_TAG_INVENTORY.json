@@ -1,0 +1,143 @@
+{
+  "generated_at_utc": "2026-12-25T10:51:54Z",
+  "primary_tags_preserved": [
+    {
+      "tag": "aim-ultra-ga-20261224",
+      "object_sha": "822c39ba903f8b6859cb597206dfdc719fecd4ba",
+      "peeled_commit": "8122a3351200aab06ead76271b856b61373308eb",
+      "repo": "primary"
+    },
+    {
+      "tag": "aim-ultra-preview-20261224",
+      "object_sha": "508b21c3cc707e0899e455eff6a3a712d6f2993f",
+      "peeled_commit": "05d790aecfe5a555b72823e226255928cacfa2fc",
+      "repo": "primary"
+    },
+    {
+      "tag": "testpypi-v6.0.0b1",
+      "object_sha": "a6e07909f04bfd9eb80207af5dfe2a8097105e03",
+      "peeled_commit": "cf7a6bca48e01f0461c687aa809dd5955647375a",
+      "repo": "primary"
+    },
+    {
+      "tag": "v2.0.3",
+      "object_sha": "c9a07fed4f0043aa7fe80bee8e832437a2a9004e",
+      "peeled_commit": "47f8a79d0039414ce72b0da865118a7df9b17118",
+      "repo": "primary"
+    },
+    {
+      "tag": "v4.0.1",
+      "object_sha": "21cd7e28cd51d76b1865387475b7f6eafb039b41",
+      "peeled_commit": "0a4176f1048cac69d0b150b16dad5ae9b1f6cefe",
+      "repo": "primary"
+    },
+    {
+      "tag": "v4.0.2",
+      "object_sha": "d4990da602d774c43a4bdd530d49b2c01182b5bc",
+      "peeled_commit": "837b399639e37dd012d206ee147360c7eb08a552",
+      "repo": "primary"
+    },
+    {
+      "tag": "v4.1.0",
+      "object_sha": "33cf4325fde4e5791243aff1581f6f29907cbf1b",
+      "peeled_commit": "33cf4325fde4e5791243aff1581f6f29907cbf1b",
+      "repo": "primary"
+    },
+    {
+      "tag": "v5.0.0",
+      "object_sha": "d007170ea4b39fcaa10b370bc82136f7c85aa477",
+      "peeled_commit": "d007170ea4b39fcaa10b370bc82136f7c85aa477",
+      "repo": "primary"
+    },
+    {
+      "tag": "v5.0.1",
+      "object_sha": "41d9f07ca5bc6135acc630d367618950fe5cbced",
+      "peeled_commit": "cae5aa0df55d932e2843c55b1b258bf7e2838426",
+      "repo": "primary"
+    },
+    {
+      "tag": "v5.1.0",
+      "object_sha": "bce02461311a32e5d7c9e0c7cd4b0e9031863d0f",
+      "peeled_commit": "33b3e4d0191954d4f652e8f4e4bab1ce38658bfa",
+      "repo": "primary"
+    },
+    {
+      "tag": "v6.0.0",
+      "object_sha": "5d399a3c6bc61dd8bf39c32b1c78862f74d2de0d",
+      "peeled_commit": "1d983e171d9c0ae370c55b45e099750871221e23",
+      "repo": "primary"
+    },
+    {
+      "tag": "v7.0.0a1",
+      "object_sha": "487df08bdc2d4f2d6de035a9a096e8ccd2a65f78",
+      "peeled_commit": "9340a38d588914171a86f7b437abdaae40192453",
+      "repo": "primary"
+    },
+    {
+      "tag": "v7.1.0",
+      "object_sha": "633225a9fb357c49ffd48a77a2c46f73031363f8",
+      "peeled_commit": "6289f3021ad5c7666b2d2522c030b33641661139",
+      "repo": "primary"
+    },
+    {
+      "tag": "v7.1.1",
+      "object_sha": "4ea46e661f33b83a02b93173a3447ea8b40d80e6",
+      "peeled_commit": "7b033ec7e48f44dcb48f5de8e227ae3a91621c46",
+      "repo": "primary"
+    },
+    {
+      "tag": "v7.5.0-foundation-freeze",
+      "object_sha": "13eac1992f811ae03350a6d30b84860d13e75855",
+      "peeled_commit": "980b7d56767ee24c6c7190b6ef0b4a6e98805e7b",
+      "repo": "primary"
+    },
+    {
+      "tag": "v8.0.0rc1",
+      "object_sha": "2426a53e48951ce8489e986878e6b8750e7b3afe",
+      "peeled_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9",
+      "repo": "primary"
+    },
+    {
+      "tag": "v8.0.0rc1-aim",
+      "object_sha": "45347c8385156b1b813d53fc2ddfd62628888548",
+      "peeled_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9",
+      "repo": "primary"
+    },
+    {
+      "tag": "v8.0.0rc1-classic",
+      "object_sha": "36c9e42527bb470a7cbe04f7e4fa8761f16ced9a",
+      "peeled_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9",
+      "repo": "primary"
+    },
+    {
+      "tag": "v8.0.0rc1-full",
+      "object_sha": "69ae17d3f58d07781d70631a12065de1c77b6130",
+      "peeled_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9",
+      "repo": "primary"
+    }
+  ],
+  "v8_rc_tags_archived_in_offline_bundle": {
+    "v8.0.0rc1": {
+      "object_sha": "2426a53e48951ce8489e986878e6b8750e7b3afe",
+      "peeled_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9"
+    },
+    "v8.0.0rc1-aim": {
+      "object_sha": "45347c8385156b1b813d53fc2ddfd62628888548",
+      "peeled_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9"
+    },
+    "v8.0.0rc1-classic": {
+      "object_sha": "36c9e42527bb470a7cbe04f7e4fa8761f16ced9a",
+      "peeled_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9"
+    },
+    "v8.0.0rc1-full": {
+      "object_sha": "69ae17d3f58d07781d70631a12065de1c77b6130",
+      "peeled_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9"
+    }
+  },
+  "v75_foundation_freeze_tag_external": {
+    "object_sha": "13eac1992f811ae03350a6d30b84860d13e75855",
+    "peeled_commit": "980b7d56767ee24c6c7190b6ef0b4a6e98805e7b",
+    "canonical_remote": "lntangu/amde-v75-foundation"
+  },
+  "note": "No existing primary tags moved or overwritten; no GA tags created."
+}

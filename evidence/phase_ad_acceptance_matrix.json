@@ -1,0 +1,61 @@
+{
+  "schema": "amde-v8-phase-ad-acceptance/1.0.0",
+  "base_commit": "c7153a360c96bac2041c665f3725136e057f2c19",
+  "overall_scope_note": "12 independent dimension verdicts; NOT collapsed into one positive label.",
+  "existing_private_rc_scope": "QUALIFIED_PRIVATE_RELEASE_CANDIDATE (private lntangu/amde-v8-foundation; no public release, no PyPI upload)",
+  "verdicts": {
+    "selector_correctness": {
+      "verdict": "PASS",
+      "evidence": "AD1 reproduced exact symmetric z*RMSE failure (skew=2.376, upside/downside extreme=66.65x, std/(1.4826*MAD)=3.09x, 12/13 false abstentions). AD2 added AsymmetricRiskSelector (LPM-2), AsymmetricMADSelector, AsymmetricCVaRSelector alongside untouched legacy ObjectiveAwareSelector and RevisedObjectiveAwareSelector. AD5 confirmed max_abs_diff=0.0 across 1e-3, 1.0, 1e3 feature scales."
+    },
+    "selector_coverage": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "In 27-task LODO vs sgd_fixed: asym_mad recovered useful coverage (23 SELECTED, 3 UNCERTAIN, 1 NO_SAFE_ADVANTAGE) vs revised_sym_rmse (14/13/0), asym_lpm2 (16/10/1), and asym_cvar10 (2/24/1 over-abstained). Limitation: linear Ridge underpredicted elevators (+0.00418), forcing UNCERTAIN in all 4 Ridge-based selectors."
+    },
+    "selector_regret": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "27-task LODO mean regret vs oracle: asym_mad=0.00935 (CI95 [0.00126, 0.02242], -56.3% vs revised_sym_rmse 0.02138, beating adam_tuned 0.01240, sgd_tuned 0.01386, simple_heuristic 0.01692, sgd_fixed 0.02824). Blind AB->AC: asym_mad/asym_lpm2/sym tied at 0.00178. Limitations: asym_mad trailed current_1d (0.00794), norm_mom_rms (0.00380), and lbfgs_matched (0.00079) in LODO mean regret due to elevators abstention (0.14734)."
+    },
+    "downside_risk": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "asym_mad cut worst-case LODO regret slightly vs revised_sym_rmse/asym_lpm2 (0.14734 vs 0.16258) by recovering banknote (0.00661). asym_cvar10 achieved 0/27 NT only by abstaining on 24/27 tasks (unacceptable coverage collapse)."
+    },
+    "negative_transfer": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "asym_mad achieved 2/27 NT vs sgd_fixed (vs 3/27 direct norm_mom_rms and current_1d), 1/14 blind AB->AC (vs 2/14 direct), and 4/27 NT vs adam_tuned (vs 7/27 direct). Both remaining mild NT cases (credit-g -0.00234, diabetes_efron2004 -0.00123) stem from Ridge model misspecification."
+    },
+    "strong_baseline_comparison": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Fair nested-tuned 40-step baselines (inner 80/20 split of X_tr): norm_mom_rms beat sgd_tuned 25/27 (+0.01007, CI95 [0.00552, 0.01554]) and beat adam_tuned 20/27 (+0.00861, CI95 [0.00194, 0.01810]), BUT LOST to matched quasi-Newton L-BFGS-B (6 wins / 8 ties / 13 losses, -0.00301, CI95 [-0.00810, -0.00018]; lbfgs_matched mean regret 0.00079 vs norm_mom_rms 0.00380). First-order IR primitives should NOT be claimed superior to L-BFGS-B on small full-batch smooth convex problems."
+    },
+    "cross_objective_transfer": {
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "evidence": "Strict AD6 gate required positive CI95 > 0 vs BOTH fixed SGD AND tuned Adam/L-BFGS across disjoint objective families. While norm_mom_rms beat adam_tuned cross-objectively (log->mse +0.01323; mse->log +0.00491), it LOST to lbfgs_matched in both directions (log->mse -0.00646; mse->log -0.00024). Transfer holds within first-order optimizers vs fixed/tuned SGD & Adam, NOT vs quasi-Newton L-BFGS-B."
+    },
+    "voi_decision_quality": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "6-cell AC_HELDOUT benchmark (15%/35%/60% x full_12/hard_8, pre-run cost proxy, zero leakage): domain_meta_conditioned_voi achieved 0.0000 best-single regret on ALL 6/6 cells (strikingly 0.0000 vs headroom_voi 0.2652, lowest_cost 0.2652, random200 mean 0.1817 at tightest full_12 15% budget). Limitation: single 12-dataset pool, random range reaches 0.0, 60% budget saturates."
+    },
+    "voi_calibration": {
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "evidence": "Calibration NOT forced; preserves INSUFFICIENT_EVIDENCE_UNCALIBRATED (Phase AC: blind CI95_hi=0.2710 >= 0.25; combined 23-LODO ECE=0.1901 > 0.12; n=104 needed for delta_Brier=0.05)."
+    },
+    "domain_pack_maturity": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "3/3 manifests valid; tabular_ml, numerical_optimization, and scientific_experimentation deliberately remain VALIDATED (no automatic promotion while VOI is uncalibrated and L-BFGS-B outperforms first-order IR primitives on full-batch smooth convex tasks)."
+    },
+    "performance": {
+      "verdict": "PASS",
+      "evidence": "Full 27-dataset tuned-baseline + 4-protocol + 3-seed + 6-cell VOI run finished in 52.06 s, peak RSS 313.87 MB, mean geometry 15.18 ms/task, cold/warm selector 6.453/6.877 ms, 6-cell VOI 264.448 ms, zero CUDA/LLM/Internet required, memory_limit_enforced=false truthfully reported."
+    },
+    "reproducibility": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "All Phase AB & AC SHA-256 hashes verified unchanged; AD pre-registered before execution; legacy selectors retained unchanged; rebuilt v7.5.1 native wheel used; external OpenML ARFFs cached under /tmp rather than redistributed."
+    }
+  },
+  "ad11_next_recommendations": [
+    "1. Add L-BFGS / quasi-Newton solver routing to the optimizer family (choose L-BFGS on small deterministic full-batch smooth convex objectives, retaining norm_mom_rms for large/stochastic/IR-native/online regimes).",
+    "2. Adopt AsymmetricMADSelector (robust median/MAD uncertainty) over symmetric RMSE and CVaR-on-residuals when upside gain distributions are heavy-tailed; investigate Huber/quantile regression for elevators-style nonlinearity underprediction.",
+    "3. Collect genuine field logs and expand independent classification clusters toward n>=42 (MDE=0.08) / n~104 (MDE=0.05) before promoting VOI calibration out of INSUFFICIENT_EVIDENCE_UNCALIBRATED."
+  ]
+}

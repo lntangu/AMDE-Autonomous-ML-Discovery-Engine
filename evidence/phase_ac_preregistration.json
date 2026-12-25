@@ -1,0 +1,53 @@
+{
+  "schema": "amde-v8-phase-ac-preregistration/1.0.0",
+  "registered_before_ac_dataset_download": true,
+  "ab_dev_corpus_ids": [
+    "sklearn_breast_cancer_wisconsin", "sklearn_wine_uci", "sklearn_iris_uci", "sklearn_digits_uci", "sklearn_diabetes_efron2004",
+    "openml_37", "openml_44", "openml_1464", "openml_1480", "openml_1489", "openml_1494", "openml_40982",
+    "openml_196", "openml_43918", "openml_507", "openml_227", "openml_189"
+  ],
+  "ac_heldout_clf_ids": [54, 181, 1462, 1471, 1487, 1497, 40984, 40994, 1063, 4534, 1461, 31],
+  "ac_heldout_reg_ids": [183, 216, 223, 547, 503, 44066],
+  "excluded_family_conflicts_and_synthetic": {
+    "openml_15_breast_w": "Same generating family as sklearn_breast_cancer_wisconsin",
+    "openml_1510_wdbc": "Same generating family as sklearn_breast_cancer_wisconsin",
+    "openml_1504_steel_plates": "Duplicate of openml_40982",
+    "openml_1467_climate": "Duplicate of openml_40994",
+    "openml_1067_kc1_1068_pc1_1049_pc4": "NASA MDP sibling family of openml_1063 kc2 (only 1 retained)",
+    "openml_197_cpu_act": "Same generating family as openml_227 cpu_small",
+    "openml_531_boston": "Deprecated/ethical concerns",
+    "openml_560_bodyfat": "Excluded due to classic Density->bodyfat formula leakage risk",
+    "openml_1485_madelon": "Synthetic dataset",
+    "openml_529_pollen": "Synthetic dataset",
+    "openml_1479_hill_valley": "Artificial mathematical terrain curves"
+  },
+  "statistical_power_analysis": {
+    "independent_unit": "dataset_generating_family_cluster",
+    "primary_estimand": "Dataset-cluster mean Brier score and 4-bin ECE for P(rf_dnone_n32 > logreg_c1.0) vs coin-flip 0.25",
+    "assumed_sigma_brier": 0.18,
+    "alpha_two_sided": 0.05,
+    "power_target": 0.80,
+    "mde_delta_brier_n11_ab": 0.152,
+    "mde_delta_brier_n12_ac_heldout": 0.145,
+    "mde_delta_brier_n23_combined": 0.105,
+    "required_n_for_delta_brier_0_05": 104,
+    "required_n_for_delta_brier_0_08": 42,
+    "multiplicity_strategy": "Pre-registered single primary calibration verdict (AC4) and single primary blind-transfer selector evaluation (AC5); per-task tables are descriptive, not multiplicity-claimed wins."
+  },
+  "ac4_voi_design": {
+    "decision_time_features_only": ["log1p_rows", "log1p_features", "is_multiclass", "logreg_c1_mean", "logreg_c1_fold_std", "logreg_ms_ratio"],
+    "cost_estimator": "Pre-run linear runtime proxy fit ONLY on training fold rows*features (NEVER test-fold measured rf_ms)",
+    "calibration_pass_threshold": "n_clusters >= 12 AND brier_ci95_hi < 0.25 AND ece_4bin <= 0.12 on untouched AC held-out clusters",
+    "superiority_claim_requires": "Lower regret than lowest_cost_first, highest_uncertainty_first, existing_headroom_voi, AND 200-seed random mean with non-overlapping cluster bootstrap evidence"
+  },
+  "ac5_revised_selector_design": {
+    "model": "Standardized L2-regularized Ridge regression (fixed alpha=5.0, NOT tuned) on 6 train-only geometry features predicting loss(sgd_base) - loss(norm_mom_rms)",
+    "features": ["nonlinearity_ratio", "log1p_feature_condition_ratio", "log1p_curvature_anisotropy_ratio", "log1p_gradient_coord_spread", "gradient_norm", "grad_variance_ratio"],
+    "abstention_z_crit": 0.5,
+    "decision_rule": "pred - z*inner_loocv_rmse > 0 -> SELECTED (norm_mom_rms); pred + z*inner_loocv_rmse < 0 -> NO_SAFE_ADVANTAGE (sgd_base); else UNCERTAIN (sgd_base)",
+    "primary_eval": "Fit strictly on AB dev tasks -> evaluate blind ONCE on AC untouched held-out tasks; secondary eval: full nested LODO"
+  },
+  "ac6_cross_domain_transfer_gate": {
+    "status_remains_not_established_unless": "Cross-objective transfer (logistic->mse AND mse->logistic) improves over target_only_sgd with cluster-bootstrap CI95 strictly > 0 on untouched target datasets"
+  }
+}

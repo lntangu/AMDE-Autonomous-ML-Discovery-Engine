@@ -1,0 +1,52 @@
+{
+  "evidence_classification": "BENCHMARK_SYNTHETIC_OPTIMIZATION_CORPUS_NOT_FIELD_PRODUCTION_LOGS",
+  "heldout_empirical_brier_and_ece": {
+    "brier_score": 0.245625,
+    "calibration_status": "DRIFT_DETECTED",
+    "drift_detected": true,
+    "ece": 0.025,
+    "reason": "brier_exceeded_drift_threshold",
+    "sample_count": 80
+  },
+  "leakage_audit": {
+    "calibration_seeds": "5000..5009 (disjoint)",
+    "duplicate_experiment_overlap": 0,
+    "evaluation_seeds": "6000..6009 (disjoint)",
+    "temporal_ordering_enforced": true
+  },
+  "overall_calibration_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED",
+  "reason": "Only 2 synthetic held-out optimization landscapes and 0 production ML logs exist; empirical calibration metrics computed on held-out seeds 6000..6009 cannot establish general cross-domain calibration.",
+  "voi_5_policy_replay_10_seeds": {
+    "highest_uncertainty_first": {
+      "max_regret": 0.1926,
+      "mean_regret": 0.1926,
+      "min_regret": 0.1926
+    },
+    "lowest_cost_first": {
+      "max_regret": 0.2507,
+      "mean_regret": 0.2507,
+      "min_regret": 0.2507
+    },
+    "no_additional_experiment": {
+      "max_regret": 0.4623,
+      "mean_regret": 0.4623,
+      "min_regret": 0.4623
+    },
+    "random": {
+      "max_regret": 0.2507,
+      "mean_regret": 0.1522,
+      "min_regret": 0.0
+    },
+    "voi_utility_per_cost": {
+      "max_regret": 0.0,
+      "mean_regret": 0.0,
+      "min_regret": 0.0
+    }
+  },
+  "world_model_temporal_prediction": {
+    "calibration_mean_pred": 3.3815,
+    "eval_rmse_vs_cal_mean": 0.1794,
+    "eval_rmse_vs_zero": 3.3939,
+    "target": "norm_mom_rms heldout reduction_log10"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "domain_id": "numerical_optimization",
+  "schema_version": "amde-domain-pack/1.0.0",
+  "version": "1.0.0",
+  "lifecycle_state": "VALIDATED",
+  "title": "Numerical Optimization and Algorithm Discovery",
+  "description": "Typed IR optimizer-update discovery with E-Graph canonical deduplication, separate search/held-out landscapes, 0-ULP Python/Rust parity, and primitive extraction.",
+  "supported_dataset_schemas": ["optimization_landscape_v1"],
+  "adapter_entrypoint": "amde_v8.algo_discovery:AlgorithmDiscoveryEngine",
+  "algorithms": ["sgd_base", "momentum_0.7", "rms_comm_a", "norm_mom_rms", "hybrid_blend_a"],
+  "operators": ["lerp", "rms_norm", "mean_abs", "softsign", "tanh", "clip_unit", "rsqrt_safe", "div_pos", "square"],
+  "metrics": ["reduction_log10", "final_loss", "per_landscape_win_rate", "bitwise_ulp_diff"],
+  "constraints": {"numeric_contract": "v75-fp64-exact-v1", "forbid_l2_norm": true, "non_commutative_min_max": true, "explicit_seq_sum": true},
+  "experiment_templates": ["multi_landscape_generalization_search"],
+  "evaluation_protocols": ["SearchVsHeldoutSplit", "MultiSeedPerturbation", "BitwisePythonRustParity"],
+  "agkti_rules": ["PR-012", "PR-019", "PR-021", "PR-024", "PR-025", "PR-027", "PR-029"],
+  "failure_modes": ["fma_tail_asymmetry", "neumaier_sum_drift", "geometric_mean_regression_masking", "overflow_divergence"],
+  "resource_profile": {"max_threads": 2, "requested_memory_mb": 512, "require_hard_limit": false},
+  "optional_dependencies": ["amde-v75-core"],
+  "compatibility": {"amde_v8": ">=8.0.0a1", "python": ">=3.10,<3.15"},
+  "provenance": {"source": "amde-v8-foundation", "based_on": "v7.5.1", "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e"}
+}

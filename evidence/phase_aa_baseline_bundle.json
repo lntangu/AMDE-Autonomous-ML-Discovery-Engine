@@ -1,0 +1,52 @@
+{
+  "agkti_pin": {
+    "agkti_commit": "ae12fa591c04bef4b782d700852fcec964a47ade",
+    "agkti_export_commit": "c90abbb",
+    "failure_modes_count": 49,
+    "findings_count": 262,
+    "package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e",
+    "prevention_rules_count": 29,
+    "schema_version": "agkti-eng-pkg/1.1.0",
+    "vendored_path": "vendor/agkti_eng_pkg_v1.1.0"
+  },
+  "bundle_schema": "amde-v8-phase-aa-baseline/1.0.0",
+  "domain_packs": {
+    "all_valid": true,
+    "count": 3,
+    "results": [
+      {
+        "domain_id": "numerical_optimization",
+        "errors": [],
+        "lifecycle_state": "VALIDATED",
+        "valid": true
+      },
+      {
+        "domain_id": "scientific_experimentation",
+        "errors": [],
+        "lifecycle_state": "VALIDATED",
+        "valid": true
+      },
+      {
+        "domain_id": "tabular_ml",
+        "errors": [],
+        "lifecycle_state": "VALIDATED",
+        "valid": true
+      }
+    ]
+  },
+  "machine": {
+    "cpu_count": 6,
+    "machine": "x86_64",
+    "numpy": "2.5.4",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "sklearn": "1.9.1",
+    "sqlite": "3.46.1"
+  },
+  "prior_audit_doc_commit": "e85975e56a0fb9bc2077e581b8d937e2f1c17266",
+  "prior_ci_run_id": 51736810198,
+  "prior_qualified_code_commit": "f93126e1e646d61d9f5f185cb5ef6164c18a16d0",
+  "tested_v8_commit": "e85975e56a0fb9bc2077e581b8d937e2f1c17266",
+  "v75_0_frozen": "980b7d56767ee24c6c7190b6ef0b4a6e98805e7b",
+  "v75_1_patch": "37b0eb81465aa78a4232ce1b0615f2440d1a071c"
+}

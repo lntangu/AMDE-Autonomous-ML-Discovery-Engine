@@ -1,0 +1,40 @@
+{
+  "repository": "lntangu/amde-v8-foundation",
+  "visibility": "PRIVATE",
+  "ci_run_id": 51735560742,
+  "ci_run_url": "https://github.com/lntangu/amde-v8-foundation/actions/runs/51735560742",
+  "code_commit_sha": "ef4a5d0ba7f9e4921d46e187db115630a4de145b",
+  "conclusion": "success",
+  "node20_warnings": 0,
+  "sklearn_c_future_warnings": 0,
+  "agkti_pin": {
+    "schema_version": "agkti-eng-pkg/1.1.0",
+    "agkti_commit": "ae12fa591c04bef4b782d700852fcec964a47ade",
+    "agkti_export_commit": "c90abbb",
+    "package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e",
+    "pr029_status": "ACTIVE",
+    "pr029_evidence_state": "VERIFIED",
+    "pr029_probe_id": "PROBE-010"
+  },
+  "matrix": [
+    {"cell": "ubuntu-latest / py3.10", "pytest": "49 passed, 1 skipped in 5.02s"},
+    {"cell": "ubuntu-latest / py3.12", "pytest": "49 passed, 1 skipped in 8.64s"},
+    {"cell": "ubuntu-latest / py3.14", "pytest": "49 passed, 1 skipped in 6.60s"},
+    {"cell": "macos-latest / py3.12", "pytest": "49 passed, 1 skipped in 4.95s"},
+    {"cell": "windows-latest / py3.12", "pytest": "47 passed, 3 skipped in 9.81s"}
+  ],
+  "wheels": [
+    {"target": "manylinux_2_34_x86_64 (py3.10/3.12/3.14)", "file": "amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl", "bytes": 355540, "sha256": "3d385a3db6282342fc9cc8ddcfd1478a05e8840feedb056a3ccbac8852be2f42"},
+    {"target": "win_amd64 (py3.12)", "file": "amde_v75_core-7.5.0a1-cp310-abi3-win_amd64.whl", "bytes": 215036, "sha256": "5124fa645f35c3385009909901d4a081e031f3ff4cb6b26a04ea74822b73bc74"},
+    {"target": "macosx_11_0_arm64 (py3.12)", "file": "amde_v75_core-7.5.0a1-cp310-abi3-macosx_11_0_arm64.whl", "bytes": 313834, "sha256": "c431fa4bd44586ee5dbc39c1b4ab0c46bf16422ced446c2e7eb2318915bcfc8a"},
+    {"target": "py3-none-any (POSIX x4)", "file": "amde_v8_foundation-8.0.0a1-py3-none-any.whl", "bytes": 74288, "sha256": "e6d3d4623446c7d1faeeee89a4d97d395baa0ae53879e5d05fbe8751a99c0fd4"},
+    {"target": "py3-none-any (Windows)", "file": "amde_v8_foundation-8.0.0a1-py3-none-any.whl", "bytes": 74295, "sha256": "ef68c8667de456e37df9ebebbc41b1af6a5779632e389c6f28df1385a811358f"}
+  ],
+  "limitations": [
+    "memory_limit_enforced remains false on unprivileged hosts/runners (MONITORED on Linux, UNSUPPORTED on Windows/macOS).",
+    "Intel macOS (x86_64) NOT_TESTED (Apple Silicon arm64 verified).",
+    "VOI engine reports UNCALIBRATED honestly when historical outcome sample count < 10.",
+    "Unexpanded acronyms VCFE/DSE/SGFTA/AACE/SG-NNE/CE-OCE/WS-CPS remain UNRESOLVED_SPECIFICATION.",
+    "No public release or PyPI upload performed."
+  ]
+}

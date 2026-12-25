@@ -1,0 +1,18 @@
+[package]
+name = "amde_v75_core"
+version = "7.5.0-alpha.1"
+edition = "2021"
+license = "MIT"
+description = "Safe Rust native core for AMDE V7.5 Foundation (exact IEEE-754 IR VM, E-Graph, float_roundtrip, SHA-256)"
+
+[lib]
+name = "_amde_v75_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[workspace]

@@ -1,0 +1,198 @@
+{
+  "schema": "amde-v8-failure-knowledge-index/1.1.0",
+  "generated_at_utc": "2026-12-25T09:58:37Z",
+  "base_main_commit": "b27e2555f2b353266145cf8c99c516255d548b15",
+  "canonical_agkti_ref": "c90abbb8b4ee5bcd8562746301da4b68d3d3a568",
+  "agkti_prevention_rules_sha256": "8db460bc9357932b8e3760818cf3fb36849239e3dff7c916202cfa73ae3c4744",
+  "counts": {
+    "total_records": 18,
+    "verified_root_causes": 18,
+    "unresolved_or_open": 3,
+    "regression_verified": 10,
+    "closed": 5,
+    "prevention_rules_linked": 9,
+    "excluded_unverified_candidates": 0
+  },
+  "records": [
+    {
+      "failure_id": "FK-LEAK-DUP-CORPUS",
+      "category": "anti-patterns",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "CLOSED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "RULE-AUDIT-DUPLICATE-ROWS-BEFORE-SPLIT",
+      "agkti_reference": "PR-003",
+      "path": "failure-knowledge/anti-patterns/FK-LEAK-DUP-CORPUS.json"
+    },
+    {
+      "failure_id": "DEF-V75-005",
+      "category": "bugs",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "AGKTI-PR-029",
+      "agkti_reference": "PR-029",
+      "path": "failure-knowledge/bugs/DEF-V75-005.json"
+    },
+    {
+      "failure_id": "FK-V75-MOD-CACHE-ID",
+      "category": "bugs",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": null,
+      "path": "failure-knowledge/bugs/FK-V75-MOD-CACHE-ID.json"
+    },
+    {
+      "failure_id": "FK-V75-POSIX-DRAIN",
+      "category": "bugs",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "RULE-BOUNDED-SUBPROCESS-DRAIN-AND-KILLPG",
+      "agkti_reference": "PR-016",
+      "path": "failure-knowledge/bugs/FK-V75-POSIX-DRAIN.json"
+    },
+    {
+      "failure_id": "FK-CI-51755170791",
+      "category": "compatibility-failures",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "RULE-NO-SITEPACKAGES-VENDOR-ASSUMPTION",
+      "agkti_reference": null,
+      "path": "failure-knowledge/compatibility-failures/FK-CI-51755170791.json"
+    },
+    {
+      "failure_id": "FK-CI-51757841822",
+      "category": "compatibility-failures",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "RULE-NO-UNCONDITIONAL-POSIX-RESOURCE-IMPORT",
+      "agkti_reference": null,
+      "path": "failure-knowledge/compatibility-failures/FK-CI-51757841822.json"
+    },
+    {
+      "failure_id": "FK-COMPAT-SKLEARN-C",
+      "category": "compatibility-failures",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": null,
+      "path": "failure-knowledge/compatibility-failures/FK-COMPAT-SKLEARN-C.json"
+    },
+    {
+      "failure_id": "FK-MEM-HARD-LIMIT",
+      "category": "compatibility-failures",
+      "evidence_class": "EXPECTED_LIMITATION",
+      "lifecycle_state": "DEFERRED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": null,
+      "path": "failure-knowledge/compatibility-failures/FK-MEM-HARD-LIMIT.json"
+    },
+    {
+      "failure_id": "FK-V75-AGKTI-LEGACY-PATHS",
+      "category": "compatibility-failures",
+      "evidence_class": "EXPECTED_LIMITATION",
+      "lifecycle_state": "CLOSED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": "agkti-eng-pkg/1.1.0",
+      "path": "failure-knowledge/compatibility-failures/FK-V75-AGKTI-LEGACY-PATHS.json"
+    },
+    {
+      "failure_id": "FK-OPT-LBFGS-NOISY",
+      "category": "failed-experiments",
+      "evidence_class": "EXPECTED_LIMITATION",
+      "lifecycle_state": "CLOSED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": null,
+      "path": "failure-knowledge/failed-experiments/FK-OPT-LBFGS-NOISY.json"
+    },
+    {
+      "failure_id": "FK-OPT-RMSE-SKEW",
+      "category": "failed-experiments",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "RULE-ASYMMETRIC-DOWNSIDE-UNCERTAINTY",
+      "agkti_reference": null,
+      "path": "failure-knowledge/failed-experiments/FK-OPT-RMSE-SKEW.json"
+    },
+    {
+      "failure_id": "FK-EXP-SLICE2-458X",
+      "category": "failed-hypotheses",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "CLOSED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "RULE-NO-GEOMEAN-ONLY-HEADLINE",
+      "agkti_reference": null,
+      "path": "failure-knowledge/failed-hypotheses/FK-EXP-SLICE2-458X.json"
+    },
+    {
+      "failure_id": "FK-VOI-UNCAL",
+      "category": "failed-hypotheses",
+      "evidence_class": "EXPECTED_LIMITATION",
+      "lifecycle_state": "OPEN",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": null,
+      "path": "failure-knowledge/failed-hypotheses/FK-VOI-UNCAL.json"
+    },
+    {
+      "failure_id": "FK-V75-EGRAPH-FFI",
+      "category": "performance-regressions",
+      "evidence_class": "EXPECTED_LIMITATION",
+      "lifecycle_state": "CLOSED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": null,
+      "path": "failure-knowledge/performance-regressions/FK-V75-EGRAPH-FFI.json"
+    },
+    {
+      "failure_id": "FK-CI-51755680040",
+      "category": "regression-cases",
+      "evidence_class": "TEST_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": null,
+      "path": "failure-knowledge/regression-cases/FK-CI-51755680040.json"
+    },
+    {
+      "failure_id": "FK-GH-BRANCH-PROT",
+      "category": "security-findings",
+      "evidence_class": "INFRASTRUCTURE_FAILURE",
+      "lifecycle_state": "DEFERRED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": null,
+      "agkti_reference": null,
+      "path": "failure-knowledge/security-findings/FK-GH-BRANCH-PROT.json"
+    },
+    {
+      "failure_id": "FK-SEC-SYMLINK-PACK",
+      "category": "security-findings",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "RULE-CHECK-SYMLINK-BEFORE-RESOLVE",
+      "agkti_reference": null,
+      "path": "failure-knowledge/security-findings/FK-SEC-SYMLINK-PACK.json"
+    },
+    {
+      "failure_id": "FK-V75-DNS-REBIND",
+      "category": "security-findings",
+      "evidence_class": "REAL_DEFECT",
+      "lifecycle_state": "REGRESSION_VERIFIED",
+      "root_cause_confidence": "VERIFIED",
+      "prevention_rule": "RULE-PIN-VALIDATED-IP-ANTI-DNS-REBINDING",
+      "agkti_reference": null,
+      "path": "failure-knowledge/security-findings/FK-V75-DNS-REBIND.json"
+    }
+  ]
+}

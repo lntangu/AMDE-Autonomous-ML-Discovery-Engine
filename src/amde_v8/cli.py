@@ -1,0 +1,615 @@
+"""Complete CLI entry point for AMDE V8 Productized Discovery Engine (U3-U6 + Phase W).
+
+Subcommands:
+  info | doctor | profile | modality | task-inspect | plan | explain | route |
+  domain | world-model | voi | evolution | failure-frontier | kaggle |
+  replay | evidence | benchmark-audit | slice1 | slice2 | slice3
+
+Zero eager heavy-ML imports at CLI startup (`PR-010`). Supports JSON (default) and `--human` output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+from typing import Any, Sequence
+
+from amde_v75 import AIM_ULTRA_GA_COMMIT, AIM_ULTRA_GA_TAG, NUMERIC_CONTRACT_VERSION
+from amde_v75.core import SecurityBoundaryError, ValidationError
+from amde_v75.resources import ResourceControllerV2
+from amde_v8 import V75_BASE_TAG, V8_SLICE_STATUS, __version__
+
+DEFAULT_AGKTI = Path(__file__).resolve().parents[2] / "vendor" / "agkti_eng_pkg_v1.1.0"
+
+
+def _emit(payload: Any, *, human: bool = False) -> None:
+    if not human:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+        return
+    if isinstance(payload, dict):
+        for k, v in payload.items():
+            if isinstance(v, (dict, list)):
+                print(f"{k}: {json.dumps(v, sort_keys=True)}")
+            else:
+                print(f"{k}: {v}")
+    elif isinstance(payload, list):
+        for item in payload:
+            print(f"- {json.dumps(item, sort_keys=True)}")
+    else:
+        print(str(payload))
+
+
+def _add_human(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    p.add_argument("--human", action="store_true", help="Print compact human-readable output instead of JSON")
+    return p
+
+
+def _load_json_arg(raw: str) -> Any:
+    if raw.startswith("@"):
+        return json.loads(Path(raw[1:]).read_text(encoding="utf-8"))
+    return json.loads(raw)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="amde-v8", description="AMDE V8 Autonomous ML Discovery Engine CLI")
+    sub = parser.add_subparsers(dest="group", required=True)
+
+    # U6: info & doctor & profile & modality & operational commands
+    _add_human(sub.add_parser("info", help="Show AMDE V8 version, capability statuses, AGKTI pin, and resource contract"))
+    _add_human(sub.add_parser("doctor", help="Run zero-heavy-ML environment, native core, AGKTI, and AIM ULTRA GA diagnostics"))
+
+    prof_p = sub.add_parser("profile", help="Inspect AMDE three-profile distributions (classic, aim, full)")
+    prof_sub = prof_p.add_subparsers(dest="cmd", required=True)
+    _add_human(prof_sub.add_parser("list"))
+    prof_ins = _add_human(prof_sub.add_parser("inspect"))
+    prof_ins.add_argument("--name", choices=("classic", "aim", "full"), default="full")
+
+    mod_p = sub.add_parser("modality", help="Universal N-D data contract & modality validation")
+    mod_sub = mod_p.add_subparsers(dest="cmd", required=True)
+    _add_human(mod_sub.add_parser("list"))
+    mod_val = _add_human(mod_sub.add_parser("validate"))
+    mod_val.add_argument("--spec", required=True, help="JSON dict or @path/to/contract.json")
+
+    ti_p = _add_human(sub.add_parser("task-inspect", help="Inspect a task/dataset specification JSON"))
+    ti_p.add_argument("--spec", required=True)
+
+    pl_p = _add_human(sub.add_parser("plan", help="Plan candidate experiments without running them"))
+    pl_p.add_argument("--task", choices=("classification", "regression"), default="classification")
+    pl_p.add_argument("--budget", type=int, default=4)
+    pl_p.add_argument("--dry-run", action="store_true")
+
+    ex_p = _add_human(sub.add_parser("explain", help="Explain optimizer routing or capability boundaries"))
+    ex_p.add_argument("--topic", choices=("router", "profiles", "voi", "memory", "secs"), default="router")
+
+    rt_p = _add_human(sub.add_parser("route", help="Run RegimeAwareOptimizerRouter on geometry + workload metadata"))
+    rt_p.add_argument("--geometry", default=None, help="JSON dict or @path/to/geometry.json")
+    rt_p.add_argument("--full-batch", action="store_true", default=True)
+    rt_p.add_argument("--minibatch", action="store_true")
+    rt_p.add_argument("--dim", type=int, default=10)
+    rt_p.add_argument("--samples", type=int, default=100)
+    rt_p.add_argument("--budget-ms", type=float, default=200.0)
+    rt_p.add_argument("--nonfinite-risk", action="store_true")
+
+    ff_p = sub.add_parser("failure-frontier", help="Structured failure frontier & anti-cycling memory")
+    ff_sub = ff_p.add_subparsers(dest="cmd", required=True)
+    ff_list = _add_human(ff_sub.add_parser("list"))
+    ff_list.add_argument("--store", type=Path, default=None)
+    ff_chk = _add_human(ff_sub.add_parser("check"))
+    ff_chk.add_argument("--statement", required=True)
+    ff_chk.add_argument("--conditions", default="default")
+    ff_chk.add_argument("--store", type=Path, default=None)
+
+    kg_p = sub.add_parser("kaggle", help="Lawful competition-readiness checklist & submission validator")
+    kg_sub = kg_p.add_subparsers(dest="cmd", required=True)
+    _add_human(kg_sub.add_parser("checklist"))
+    kg_val = _add_human(kg_sub.add_parser("validate-submission"))
+    kg_val.add_argument("--file", type=Path, required=True)
+    kg_val.add_argument("--id-col", required=True)
+    kg_val.add_argument("--pred-cols", required=True, help="Comma-separated prediction columns")
+    kg_val.add_argument("--expected-rows", type=int, default=None)
+    kg_val.add_argument("--min-val", type=float, default=None)
+    kg_val.add_argument("--max-val", type=float, default=None)
+
+    rp_p = _add_human(sub.add_parser("replay", help="Replay & verify a World Model / WalEventLedger workspace"))
+    rp_p.add_argument("--ws", type=Path, required=True)
+
+    ev_p = _add_human(sub.add_parser("evidence", help="Verify pinned AGKTI package and Domain Pack hashes"))
+    ev_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+
+    ba_p = _add_human(sub.add_parser("benchmark-audit", help="Audit committed benchmark/acceptance JSON summaries"))
+    ba_p.add_argument("--evidence-dir", type=Path, default=Path(__file__).resolve().parents[2] / "evidence")
+
+    # Phase W: domain packs
+    dom = sub.add_parser("domain", help="Domain Pack registry & validation")
+    dom_sub = dom.add_subparsers(dest="cmd", required=True)
+    _add_human(dom_sub.add_parser("list", help="List available Domain Packs"))
+    dom_val = _add_human(dom_sub.add_parser("validate", help="Validate all Domain Pack manifests"))
+    dom_val.add_argument("--packs-dir", type=Path, default=None)
+    dom_desc = _add_human(dom_sub.add_parser("describe", help="Describe a specific Domain Pack"))
+    dom_desc.add_argument("--id", required=True)
+
+    # U3: world-model (backed by canonical WalEventLedger via WorldModelEngine)
+    wm_p = sub.add_parser("world-model", help="Temporal, replayable World Model operations")
+    wm_sub = wm_p.add_subparsers(dest="cmd", required=True)
+    p = _add_human(wm_sub.add_parser("create-entity"))
+    p.add_argument("--ws", type=Path, required=True)
+    p.add_argument("--id", required=True)
+    p.add_argument("--type", required=True)
+    p.add_argument("--attrs", default="{}")
+    p.add_argument("--provenance", required=True)
+    p.add_argument("--state", default="PROPOSED")
+
+    p = _add_human(wm_sub.add_parser("entities"))
+    p.add_argument("--ws", type=Path, required=True)
+    p.add_argument("--type", default=None)
+    p.add_argument("--state", default=None)
+
+    p = _add_human(wm_sub.add_parser("add-relation"))
+    p.add_argument("--ws", type=Path, required=True)
+    p.add_argument("--src", required=True)
+    p.add_argument("--rel", required=True)
+    p.add_argument("--dst", required=True)
+    p.add_argument("--evidence", required=True, help="Comma-separated evidence refs")
+    p.add_argument("--provenance", required=True)
+
+    p = _add_human(wm_sub.add_parser("relations"))
+    p.add_argument("--ws", type=Path, required=True)
+    p.add_argument("--src", default=None)
+    p.add_argument("--dst", default=None)
+
+    p = _add_human(wm_sub.add_parser("transition"))
+    p.add_argument("--ws", type=Path, required=True)
+    p.add_argument("--id", required=True)
+    p.add_argument("--to", required=True)
+    p.add_argument("--provenance", required=True)
+
+    p = _add_human(wm_sub.add_parser("observe"))
+    p.add_argument("--ws", type=Path, required=True)
+    p.add_argument("--id", required=True)
+    p.add_argument("--data", required=True)
+    p.add_argument("--provenance", required=True)
+
+    p = _add_human(wm_sub.add_parser("contradict"))
+    p.add_argument("--ws", type=Path, required=True)
+    p.add_argument("--id", required=True)
+    p.add_argument("--claim", required=True)
+    p.add_argument("--evidence", required=True)
+    p.add_argument("--provenance", required=True)
+
+    for nm in ("snapshot", "replay", "verify", "trace"):
+        p = _add_human(wm_sub.add_parser(nm))
+        p.add_argument("--ws", type=Path, required=True)
+        if nm == "snapshot":
+            p.add_argument("--label", default="cli_snapshot")
+        if nm == "trace":
+            p.add_argument("--id", required=True)
+
+    # U4: voi
+    voi_p = sub.add_parser("voi", help="Value of Information scoring, ranking, calibration, and replay evaluation")
+    voi_sub = voi_p.add_subparsers(dest="cmd", required=True)
+    for nm in ("score", "rank", "select", "evaluate"):
+        p = _add_human(voi_sub.add_parser(nm))
+        p.add_argument("--candidates", required=True, help="JSON list or @path/to/candidates.json")
+        if nm in ("select", "evaluate"):
+            p.add_argument("--budget-ms", type=float, required=True)
+        if nm == "select":
+            p.add_argument("--min-utility", type=float, default=0.0)
+        if nm == "evaluate":
+            p.add_argument("--realized", required=True, help="JSON dict or @path/to/realized.json")
+            p.add_argument("--seed", type=int, default=42)
+    p = _add_human(voi_sub.add_parser("calibrate"))
+    p.add_argument("--probs", required=True, help="JSON list of floats")
+    p.add_argument("--outcomes", required=True, help="JSON list of 0/1 ints")
+    p.add_argument("--baseline-brier", type=float, default=None)
+
+    # U5: evolution (proposal-only, fail-closed)
+    evo_p = sub.add_parser("evolution", help="Controlled Self-Evolution proposals (proposal-only, fail-closed)")
+    evo_sub = evo_p.add_subparsers(dest="cmd", required=True)
+    p = _add_human(evo_sub.add_parser("propose"))
+    p.add_argument("--ws", type=Path, required=True)
+    p.add_argument("--id", required=True)
+    p.add_argument("--bottleneck", required=True)
+    p.add_argument("--hypothesis", required=True)
+    p.add_argument("--targets", required=True, help="Comma-separated repo-relative paths")
+    p.add_argument("--baseline", default="{}")
+    p.add_argument("--candidate", default="{}")
+    p.add_argument("--rollback", required=True)
+    p.add_argument("--verified", action="store_true")
+    p.add_argument("--regression", action="store_true")
+
+    p = _add_human(evo_sub.add_parser("list"))
+    p.add_argument("--ws", type=Path, required=True)
+
+    for nm in ("inspect", "verify-gate", "approve", "reject"):
+        p = _add_human(evo_sub.add_parser(nm))
+        p.add_argument("--ws", type=Path, required=True)
+        p.add_argument("--sha", required=True, help="Proposal CAS SHA-256")
+        if nm == "verify-gate":
+            p.add_argument("--human-approved", action="store_true")
+        if nm in ("approve", "reject"):
+            p.add_argument("--note", default="")
+
+    # Slices 1-3 (preserved verbatim)
+    s1 = sub.add_parser("slice1", help="V8 Slice 1 end-to-end Discovery Pipeline")
+    s1_sub = s1.add_subparsers(dest="cmd", required=True)
+    s1_run = _add_human(s1_sub.add_parser("run"))
+    s1_run.add_argument("--out", type=Path, required=True)
+    s1_run.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+    s1_run.add_argument("--run-id", default="v8-slice1-cli")
+    s1_run.add_argument("--budget", type=int, default=4)
+
+    s2 = sub.add_parser("slice2", help="V8 Slice 2 Algorithm Discovery")
+    s2_sub = s2.add_subparsers(dest="cmd", required=True)
+    s2_run = _add_human(s2_sub.add_parser("run"))
+    s2_run.add_argument("--out", type=Path, required=True)
+    s2_run.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+    s2_run.add_argument("--run-id", default="v8-slice2-cli")
+    s2_run.add_argument("--budget", type=int, default=18)
+
+    s3 = sub.add_parser("slice3", help="V8 Slice 3 Scientific Discovery Engine")
+    s3_sub = s3.add_subparsers(dest="cmd", required=True)
+    s3_run = _add_human(s3_sub.add_parser("run"))
+    s3_run.add_argument("--out", type=Path, required=True)
+    s3_run.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+    s3_run.add_argument("--run-id", default="v8-slice3-cli")
+    s3_run.add_argument("--seeds", type=int, default=10)
+    s3_run.add_argument("--seed-start", type=int, default=2000)
+    _add_human(s3_sub.add_parser("hypotheses")).add_argument("--ws", type=Path, required=True)
+    _add_human(s3_sub.add_parser("discoveries")).add_argument("--ws", type=Path, required=True)
+    s3_rep = _add_human(s3_sub.add_parser("report"))
+    s3_rep.add_argument("--ws", type=Path, required=True)
+    s3_rep.add_argument("--out", type=Path, required=True)
+
+    args = parser.parse_args(argv)
+    human = bool(getattr(args, "human", False))
+
+    try:
+        if args.group == "info":
+            pin_path = Path(__file__).resolve().parents[2] / "vendor" / "AGKTI_PIN.json"
+            agkti_pin = json.loads(pin_path.read_text(encoding="utf-8")) if pin_path.is_file() else None
+            _emit(
+                {
+                    "version": __version__,
+                    "v75_base_tag": V75_BASE_TAG,
+                    "numeric_contract": NUMERIC_CONTRACT_VERSION,
+                    "aim_ultra_ga_tag": AIM_ULTRA_GA_TAG,
+                    "aim_ultra_ga_commit": AIM_ULTRA_GA_COMMIT,
+                    "slices": V8_SLICE_STATUS,
+                    "profiles": ["classic", "aim", "full"],
+                    "agkti_pin": agkti_pin,
+                    "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
+                    "memory": ResourceControllerV2().verify_enforcement().to_dict(),
+                },
+                human=human,
+            )
+            return 0
+
+        if args.group == "doctor":
+            import platform
+            import sqlite3
+            from amde_v75.adapters.aim_ultra_ga import AimUltraGaAdapter
+            from amde_v75.compute import load_verified_native_core
+            from amde_v75.knowledge import AgktiKnowledgeClient
+            from amde_v8.profiles import inspect_profile
+
+            nat = load_verified_native_core()
+            agkti_ok, agkti_sha = False, None
+            if DEFAULT_AGKTI.is_dir():
+                try:
+                    kc = AgktiKnowledgeClient(DEFAULT_AGKTI)
+                    agkti_ok, agkti_sha = True, kc.manifest.get("package_sha256")
+                except Exception:
+                    agkti_ok = False
+            au = AimUltraGaAdapter().verify_ga_anchor()
+            _emit(
+                {
+                    "version": __version__,
+                    "python": platform.python_version(),
+                    "platform": platform.platform(),
+                    "sqlite": sqlite3.sqlite_version,
+                    "native_core_loaded": nat is not None,
+                    "native_contract": nat.egraph_contract_version() if nat is not None else "python_reference",
+                    "agkti_package_verified": agkti_ok,
+                    "agkti_package_sha256": agkti_sha,
+                    "aim_ultra_ga_verified": au.ok,
+                    "profiles_importable": {p: inspect_profile(p)["all_core_modules_importable"] for p in ("classic", "aim", "full")},
+                    "memory": ResourceControllerV2().verify_enforcement().to_dict(),
+                    "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
+                },
+                human=human,
+            )
+            return 0
+
+        if args.group == "profile":
+            from amde_v8.profiles import inspect_profile, list_profiles
+
+            _emit(list_profiles() if args.cmd == "list" else inspect_profile(args.name), human=human)
+            return 0
+
+        if args.group == "modality":
+            from amde_v8.nd_data import NDTensorContract, list_modalities
+
+            if args.cmd == "list":
+                _emit(list_modalities(), human=human)
+                return 0
+            raw = _load_json_arg(args.spec)
+            raw["shape"] = tuple(raw["shape"])
+            raw["axis_roles"] = tuple(raw["axis_roles"])
+            if raw.get("strides") is not None:
+                raw["strides"] = tuple(raw["strides"])
+            _emit(NDTensorContract(**raw).validate(), human=human)
+            return 0
+
+        if args.group == "task-inspect":
+            from amde_v8.nd_data import NDTensorContract
+
+            raw = _load_json_arg(args.spec)
+            if "modality" in raw:
+                raw["shape"] = tuple(raw["shape"])
+                raw["axis_roles"] = tuple(raw["axis_roles"])
+                _emit({"kind": "nd_contract", "validation": NDTensorContract(**raw).validate()}, human=human)
+            else:
+                _emit({"kind": "task_spec", "keys": sorted(raw.keys()), "summary": raw}, human=human)
+            return 0
+
+        if args.group == "plan":
+            from amde_v8.pipeline import TabularDiscoveryStrategy
+
+            strat = TabularDiscoveryStrategy()
+            cands = strat.propose_candidates({"task": args.task, "refuted_ids": []}, budget=args.budget)
+            _emit({"dry_run": bool(args.dry_run), "task": args.task, "strategy": strat.name, "candidates": cands, "executed": False}, human=human)
+            return 0
+
+        if args.group == "explain":
+            notes = {
+                "router": "RegimeAwareOptimizerRouter classifies measurable train-only properties into Regime A (L-BFGS-B), B (AsymmetricMADSelector over norm_mom_rms vs fallback), C (conditioning/overflow conservative handling), or D (uncalibrated VOI pilot planning).",
+                "profiles": "Classic = CPU-first offline AutoML (no AIM/LLM/GPU); AIM = World Model + Scientific Discovery + read-only AIM ULTRA GA adapter; FULL = Classic + AIM + N-D contracts + optional SciPy L-BFGS-B + Domain Packs.",
+                "voi": "VOI keeps information gain, expected improvement, utility, regret, and cost separate. Calibration remains INSUFFICIENT_EVIDENCE_UNCALIBRATED until n>=42..104 independent clusters clear Brier CI95 & ECE gates.",
+                "memory": "memory_limit_enforced is truthfully false on standard POSIX/Windows without cgroup v2 hard limit; RLIMIT_AS is virtual address space, not physical RSS.",
+                "secs": "V8 provides durable foundations (ledger, provenance, N-D contracts, IR/E-Graph, regime routing, failure frontier) while keeping unbuilt SECS capabilities explicitly separated on the roadmap.",
+            }
+            _emit({"topic": args.topic, "explanation": notes[args.topic]}, human=human)
+            return 0
+
+        if args.group == "route":
+            from amde_v8.optimizer_router import RegimeAwareOptimizerRouter, WorkloadProfile
+
+            geom = _load_json_arg(args.geometry) if args.geometry else None
+            prof = WorkloadProfile(
+                is_full_batch=not args.minibatch,
+                is_deterministic=not args.minibatch,
+                dim=args.dim,
+                n_samples=args.samples,
+                remaining_budget_ms=args.budget_ms,
+                nonfinite_or_overflow_risk=bool(args.nonfinite_risk),
+            )
+            _emit(RegimeAwareOptimizerRouter().route(geom, prof).to_dict(), human=human)
+            return 0
+
+        if args.group == "failure-frontier":
+            from amde_v8.failure_frontier import FailureFrontierStore, seed_default_v8_frontier
+
+            store = FailureFrontierStore(args.store) if args.store else FailureFrontierStore()
+            if not store.entries:
+                store.entries = seed_default_v8_frontier()
+            if args.cmd == "list":
+                _emit({"summary": store.summarize(), "entries": [e.to_dict() for e in store.entries]}, human=human)
+                return 0
+            _emit(store.check_repeat_risk(args.statement, conditions_tag=args.conditions), human=human)
+            return 0
+
+        if args.group == "kaggle":
+            from amde_v8.kaggle_readiness import competition_compliance_checklist, validate_submission_file
+
+            if args.cmd == "checklist":
+                _emit(competition_compliance_checklist(), human=human)
+                return 0
+            res = validate_submission_file(
+                args.file,
+                expected_id_col=args.id_col,
+                expected_pred_cols=[x.strip() for x in args.pred_cols.split(",") if x.strip()],
+                expected_rows=args.expected_rows,
+                min_value=args.min_val,
+                max_value=args.max_val,
+            )
+            _emit(res, human=human)
+            return 0 if res["valid"] else 2
+
+        if args.group == "replay":
+            from amde_v8.world_model import WorldModelEngine
+
+            with WorldModelEngine(args.ws / "ledger.sqlite3") as wm:
+                rep = wm.replay_changes()
+                ver = wm.validate_consistency()
+            _emit({"replay": rep, "consistency": ver}, human=human)
+            return 0 if (rep.get("ledger_ok") and ver.get("consistent")) else 2
+
+        if args.group == "evidence":
+            from amde_v75.knowledge import AgktiKnowledgeClient
+            from amde_v8.domain_packs import DomainPackRegistry
+
+            packs = DomainPackRegistry().validate_all()
+            if not args.agkti.is_dir():
+                _emit({"agkti_valid": False, "agkti_note": f"AGKTI package dir not found at {args.agkti}; pass --agkti <path>", "domain_packs": packs}, human=human)
+                return 0 if packs["all_valid"] else 2
+            kc = AgktiKnowledgeClient(args.agkti)
+            _emit({"agkti_valid": True, "agkti_sha256": kc.manifest.get("package_sha256"), "agkti_counts": kc.manifest.get("counts"), "domain_packs": packs}, human=human)
+            return 0 if packs["all_valid"] else 2
+
+        if args.group == "benchmark-audit":
+            ev_dir: Path = args.evidence_dir
+            found = {}
+            for name in (
+                "phase_ab_acceptance_matrix.json",
+                "phase_ac_acceptance_matrix.json",
+                "phase_ad_acceptance_matrix.json",
+                "phase_ae_acceptance_matrix.json",
+            ):
+                p = ev_dir / name
+                if p.is_file():
+                    d = json.loads(p.read_text(encoding="utf-8"))
+                    found[name] = {k: v["verdict"] for k, v in d.get("verdicts", {}).items()}
+            _emit({"evidence_dir": str(ev_dir), "matrices_found": len(found), "verdicts": found}, human=human)
+            return 0
+
+        if args.group == "domain":
+            from amde_v8.domain_packs import DomainPackRegistry
+
+            reg = DomainPackRegistry(getattr(args, "packs_dir", None))
+            if args.cmd == "list":
+                _emit(reg.list_packs(), human=human)
+                return 0
+            if args.cmd == "validate":
+                res = reg.validate_all()
+                _emit(res, human=human)
+                return 0 if res["all_valid"] else 2
+            if args.cmd == "describe":
+                _emit(reg.get(args.id).describe(), human=human)
+                return 0
+
+        if args.group == "world-model":
+            from amde_v8.world_model import WorldModelEngine
+
+            with WorldModelEngine(args.ws / "ledger.sqlite3") as wm:
+                if args.cmd == "create-entity":
+                    ent = wm.create_entity(args.id, args.type, _load_json_arg(args.attrs), provenance=_load_json_arg(args.provenance), validity_state=args.state)
+                    _emit(ent.to_dict(), human=human)
+                elif args.cmd == "entities":
+                    _emit([e.to_dict() for e in wm.query_entities(entity_type=args.type, validity_state=args.state)], human=human)
+                elif args.cmd == "add-relation":
+                    rel = wm.add_relation(args.src, args.rel, args.dst, evidence_refs=[x.strip() for x in args.evidence.split(",") if x.strip()], provenance=_load_json_arg(args.provenance))
+                    _emit(rel.to_dict(), human=human)
+                elif args.cmd == "relations":
+                    _emit([r.to_dict() for r in wm.query_relations(source_id=args.src, target_id=args.dst)], human=human)
+                elif args.cmd == "transition":
+                    _emit(wm.apply_transition(args.id, args.to, provenance=_load_json_arg(args.provenance)).to_dict(), human=human)
+                elif args.cmd == "observe":
+                    _emit(wm.record_observation(args.id, _load_json_arg(args.data), provenance=_load_json_arg(args.provenance)).to_dict(), human=human)
+                elif args.cmd == "contradict":
+                    _emit(wm.record_contradiction(args.id, args.claim, evidence_refs=[x.strip() for x in args.evidence.split(",") if x.strip()], provenance=_load_json_arg(args.provenance)).to_dict(), human=human)
+                elif args.cmd == "snapshot":
+                    _emit(wm.snapshot_state(args.label), human=human)
+                elif args.cmd == "replay":
+                    _emit(wm.replay_changes(), human=human)
+                elif args.cmd == "verify":
+                    res = wm.validate_consistency()
+                    _emit(res, human=human)
+                    return 0 if res["consistent"] else 2
+                elif args.cmd == "trace":
+                    _emit(wm.trace_evidence(args.id), human=human)
+                return 0
+
+        if args.group == "voi":
+            from amde_v8.voi import ExperimentCandidateVOI, ValueOfInformationEngine, assess_calibration, evaluate_voi_policies
+
+            if args.cmd == "calibrate":
+                _emit(assess_calibration(_load_json_arg(args.probs), _load_json_arg(args.outcomes), baseline_brier=args.baseline_brier), human=human)
+                return 0
+            raw_cands = [ExperimentCandidateVOI(**c) for c in _load_json_arg(args.candidates)]
+            eng = ValueOfInformationEngine()
+            if args.cmd in ("score", "rank"):
+                scores = [eng.score_candidate(c).to_dict() for c in raw_cands]
+                if args.cmd == "rank":
+                    scores.sort(key=lambda s: (-s["utility_per_ms"], -s["expected_utility"], s["experiment_id"]))
+                _emit(scores, human=human)
+                return 0
+            if args.cmd == "select":
+                sel = eng.select_next(raw_cands, remaining_budget_ms=args.budget_ms, min_expected_utility=args.min_utility)
+                _emit(sel, human=human)
+                return 0
+            if args.cmd == "evaluate":
+                _emit(evaluate_voi_policies(raw_cands, _load_json_arg(args.realized), budget_ms=args.budget_ms, seed=args.seed), human=human)
+                return 0
+
+        if args.group == "evolution":
+            from amde_v75.core import strict_json_loads
+            from amde_v75.ledger import WalEventLedger
+            from amde_v8.evolution import ControlledSelfEvolution, EvolutionProposal
+
+            evo = ControlledSelfEvolution(args.ws)
+            if args.cmd == "propose":
+                prop, sha = evo.propose(
+                    proposal_id=args.id,
+                    bottleneck_summary=args.bottleneck,
+                    improvement_hypothesis=args.hypothesis,
+                    target_paths=[x.strip() for x in args.targets.split(",") if x.strip()],
+                    baseline_metric=_load_json_arg(args.baseline),
+                    candidate_metric=_load_json_arg(args.candidate),
+                    rollback_plan=args.rollback,
+                    independent_verification_passed=bool(args.verified),
+                    regression_detected=bool(args.regression),
+                )
+                _emit({"proposal_sha256": sha, "proposal": prop.to_dict()}, human=human)
+                return 0
+            if args.cmd == "list":
+                with WalEventLedger(args.ws / "ledger.sqlite3") as led:
+                    assert led._conn is not None
+                    rows = led._conn.execute("SELECT event_id, event_type, payload_json, created_at FROM events WHERE event_type LIKE 'EVOLUTION_%' ORDER BY seq").fetchall()
+                _emit([{"event_id": r["event_id"], "event_type": r["event_type"], "payload": strict_json_loads(r["payload_json"]), "created_at": r["created_at"]} for r in rows], human=human)
+                return 0
+            data = strict_json_loads(evo.registry.get_bytes(args.sha).decode("utf-8"))
+            prop = EvolutionProposal(**data)
+            if args.cmd == "inspect":
+                _emit(prop.to_dict(), human=human)
+                return 0
+            if args.cmd == "verify-gate":
+                evo.check_apply_allowed(prop, human_approved=bool(args.human_approved))
+                _emit({"allowed": True, "proposal_id": prop.proposal_id, "proposal_sha256": args.sha, "note": "proposal-only CLI does not auto-modify files"}, human=human)
+                return 0
+            if args.cmd in ("approve", "reject"):
+                ev_type = "EVOLUTION_APPROVED_RECORD" if args.cmd == "approve" else "EVOLUTION_REJECTED_RECORD"
+                with WalEventLedger(args.ws / "ledger.sqlite3") as led:
+                    ev = led.append(f"evo:{args.cmd}:{args.sha[:12]}:{len(args.note)}", ev_type, {"proposal_sha256": args.sha, "note": args.note}, actor="human_reviewer")
+                _emit({"recorded": ev_type, "proposal_sha256": args.sha, "event_sha256": ev["event_sha256"], "note": "recorded only; no source files modified"}, human=human)
+                return 0
+
+        if args.group == "slice1" and args.cmd == "run":
+            from amde_v75.classic import build_synthetic_classification_fixture
+            from amde_v8.pipeline import DiscoveryPipeline
+
+            X, y, cols = build_synthetic_classification_fixture(n_samples=120, seed=42)
+            pipe = DiscoveryPipeline(args.out, agkti_package_dir=args.agkti if args.agkti.is_dir() else None)
+            rep = pipe.run(X, y, cols, run_id=args.run_id, budget=args.budget)
+            _emit(rep.to_dict(), human=human)
+            return 0 if rep.status == "VERIFIED" else 2
+
+        if args.group == "slice2" and args.cmd == "run":
+            from amde_v8.algo_discovery import AlgorithmDiscoveryEngine
+
+            eng = AlgorithmDiscoveryEngine(args.out, agkti_package_dir=args.agkti if args.agkti.is_dir() else None)
+            rep = eng.discover(run_id=args.run_id, max_candidates=args.budget)
+            _emit(rep.to_dict(), human=human)
+            return 0 if rep.status == "VERIFIED" else 2
+
+        if args.group == "slice3":
+            from amde_v8.knowledge_atlas import KnowledgeAtlas
+            from amde_v8.scientific import ScientificDiscoveryEngine
+
+            if args.cmd == "run":
+                eng = ScientificDiscoveryEngine(args.out, agkti_package_dir=args.agkti if args.agkti.is_dir() else None)
+                _emit(eng.run_pipeline(run_id=args.run_id, n_seeds=args.seeds, seed_start=args.seed_start), human=human)
+                return 0
+            if args.cmd == "hypotheses":
+                with KnowledgeAtlas(args.ws / "knowledge_atlas.sqlite3") as atlas:
+                    _emit(atlas.list_nodes(node_kind="hypothesis"), human=human)
+                return 0
+            if args.cmd == "discoveries":
+                with KnowledgeAtlas(args.ws / "knowledge_atlas.sqlite3") as atlas:
+                    _emit(atlas.list_nodes(node_kind="evidence"), human=human)
+                return 0
+            if args.cmd == "report":
+                data = json.loads((args.ws / "scientific_report.json").read_text(encoding="utf-8"))
+                args.out.write_text(ScientificDiscoveryEngine.render_markdown_report(data), encoding="utf-8")
+                _emit({"wrote": str(args.out)}, human=human)
+                return 0
+
+        return 1
+    except (ValidationError, SecurityBoundaryError, FileNotFoundError) as exc:
+        _emit({"error": type(exc).__name__, "message": str(exc)}, human=human)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

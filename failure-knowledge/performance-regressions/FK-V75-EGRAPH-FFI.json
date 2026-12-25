@@ -1,0 +1,34 @@
+{
+  "failure_id": "FK-V75-EGRAPH-FFI",
+  "title": "Single-program JSON E-Graph FFI overhead made Rust slower than Python (0.96x)",
+  "category": "performance-regressions",
+  "evidence_class": "EXPECTED_LIMITATION",
+  "affected_component": "rust/amde_v75_core, src/amde_v75/ir.py",
+  "affected_version": "v7.5.0-foundation-freeze (35921bf)",
+  "first_known_commit_or_run": "35921bf",
+  "environment": "Linux WSL2 x86_64 Python 3.14.4 + Rust core",
+  "preconditions": "500 single-program E-Graph calls serializing JSON individually across PyO3.",
+  "expected_behavior": "Rust native E-Graph outperforms Python evaluator.",
+  "observed_behavior": "egraph_500_rs_ms=48.07 ms vs egraph_500_py_ms=46.33 ms (0.96x).",
+  "reproduction_procedure": "Inspect evidence/v75_benchmark.json and evidence/c6_egraph_batch_bench.json.",
+  "root_cause": "Per-call JSON serialization across the PyO3 FFI boundary dominated small single-program AST evaluation.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Added batch benchmark/API in b20b3ea (batch size 1 e2e 1.44x, batch size 8 e2e 2.25x, excl py ser 4.44x).",
+  "regression_test": "tests/test_v75_foundation.py::test_python_vs_rust_bitwise_differential_and_233_floats",
+  "prevention_rule": null,
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "35921bf",
+    "b20b3ea"
+  ],
+  "evidence_links": [
+    "evidence/v75_benchmark.json",
+    "evidence/c6_egraph_batch_bench.json"
+  ],
+  "evidence_hashes": {
+    "evidence/v75_benchmark.json": "fbc1cd9d76e1bfb4547ef82e47fcf56d2cbf10829fc1181b4259afa7934db813",
+    "evidence/c6_egraph_batch_bench.json": "0cb33f251d10cb11ad4e7e42b20cbb594a6e7cf11058f65cb8ad49810e4ecc0a"
+  },
+  "lifecycle_state": "CLOSED",
+  "last_reviewed_date": "2026-12-25"
+}

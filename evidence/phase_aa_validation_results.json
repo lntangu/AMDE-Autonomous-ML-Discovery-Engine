@@ -1,0 +1,407 @@
+{
+  "aa2_aa3_real_datasets_and_leakage": [
+    {
+      "duplicate_feature_rows_isolated_by_group_kfold": 0,
+      "license": "BSD-3-Clause",
+      "missing_outcomes": 0,
+      "name": "breast_cancer_wisconsin",
+      "non_finite_values": 0,
+      "origin": "UCI / Street et al. 1993 via scikit-learn",
+      "pii_risk": "NONE_PUBLIC_BENCHMARK",
+      "sha256": "25e2eb7b7a8745b1bde5ba18bc4969983d2e2f403291ecd5bde4a29ef30c3859",
+      "shape": [
+        569,
+        30
+      ],
+      "task": "classification",
+      "zero_leakage_5fold_verified": true
+    },
+    {
+      "duplicate_feature_rows_isolated_by_group_kfold": 0,
+      "license": "BSD-3-Clause",
+      "missing_outcomes": 0,
+      "name": "wine_uci",
+      "non_finite_values": 0,
+      "origin": "UCI / Aeberhard et al. 1992 via scikit-learn",
+      "pii_risk": "NONE_PUBLIC_BENCHMARK",
+      "sha256": "3a28849ef2366c4b9d4e382b3fa5624a66f693c04d7fdcf43c529bbb0bb338d7",
+      "shape": [
+        178,
+        13
+      ],
+      "task": "classification",
+      "zero_leakage_5fold_verified": true
+    },
+    {
+      "duplicate_feature_rows_isolated_by_group_kfold": 1,
+      "license": "BSD-3-Clause",
+      "missing_outcomes": 0,
+      "name": "iris_uci",
+      "non_finite_values": 0,
+      "origin": "UCI / Fisher 1936 via scikit-learn",
+      "pii_risk": "NONE_PUBLIC_BENCHMARK",
+      "sha256": "aa06b8008ceba42efc654be0f83fdafc786239c9e8f13146044d078f5aab8f23",
+      "shape": [
+        150,
+        4
+      ],
+      "task": "classification",
+      "zero_leakage_5fold_verified": true
+    },
+    {
+      "duplicate_feature_rows_isolated_by_group_kfold": 0,
+      "license": "BSD-3-Clause",
+      "missing_outcomes": 0,
+      "name": "digits_uci",
+      "non_finite_values": 0,
+      "origin": "UCI / Kaynak 1995 via scikit-learn",
+      "pii_risk": "NONE_PUBLIC_BENCHMARK",
+      "sha256": "f6d9e39f37dc45d327f6db33428ee58970ccceabb2535a5c179de35886b70443",
+      "shape": [
+        1797,
+        64
+      ],
+      "task": "classification",
+      "zero_leakage_5fold_verified": true
+    },
+    {
+      "duplicate_feature_rows_isolated_by_group_kfold": 0,
+      "license": "BSD-3-Clause",
+      "missing_outcomes": 0,
+      "name": "diabetes_efron2004",
+      "non_finite_values": 0,
+      "origin": "Efron et al. 2004 via scikit-learn",
+      "pii_risk": "NONE_PUBLIC_BENCHMARK",
+      "sha256": "84ec38030d0ff6dfdc32f475c5633e39e7ada9dbc328d3deb29bb757eec6a331",
+      "shape": [
+        442,
+        10
+      ],
+      "task": "regression",
+      "zero_leakage_5fold_verified": true
+    }
+  ],
+  "aa4_world_model": {
+    "consistency": {
+      "consistent": true,
+      "entities": 8,
+      "errors": [],
+      "relations": 16
+    },
+    "deterministic_snapshot_sha256_match": true,
+    "diabetes_5fold_r2": {
+      "rf_reg_d4": 0.4342,
+      "ridge_a1.0": 0.4959
+    },
+    "real_dataset_mean_5fold_accuracy": {
+      "breast_cancer_wisconsin": {
+        "logreg_c0.2": 0.9737,
+        "logreg_c1.0": 0.9772,
+        "rf_d4_n24": 0.9508,
+        "rf_dnone_n32": 0.9649
+      },
+      "digits_uci": {
+        "logreg_c0.2": 0.9694,
+        "logreg_c1.0": 0.9683,
+        "rf_d4_n24": 0.8926,
+        "rf_dnone_n32": 0.9694
+      },
+      "iris_uci": {
+        "logreg_c0.2": 0.9333,
+        "logreg_c1.0": 0.96,
+        "rf_d4_n24": 0.96,
+        "rf_dnone_n32": 0.9533
+      },
+      "wine_uci": {
+        "logreg_c0.2": 0.9886,
+        "logreg_c1.0": 0.9829,
+        "rf_d4_n24": 0.9662,
+        "rf_dnone_n32": 0.9717
+      }
+    },
+    "replay": {
+      "entities": 8,
+      "ledger_ok": true,
+      "relations": 16,
+      "total_ledger_events": 105,
+      "world_events_replayed": 105
+    }
+  },
+  "aa5_voi_real_world_lodo_calibration": {
+    "brier_bootstrap_ci95": [
+      0.120444,
+      0.342444
+    ],
+    "brier_score": 0.224444,
+    "ece_5bin": 0.233333,
+    "lodo_target": "P(rf_dnone_n32 > logreg_c1.0 on held-out dataset fold)",
+    "overall_calibration_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED",
+    "reason": "4 classification UCI datasets (n=20 folds, n_domains=4 < 12 power floor) + 0 production field logs; LODO empirical metrics reported transparently without declaring general calibration.",
+    "reliability_bins": [
+      {
+        "bin": "[0.0,0.2]",
+        "count": 5,
+        "emp_freq": 0.6,
+        "mean_pred": 0.1333
+      },
+      {
+        "bin": "[0.2,0.4]",
+        "count": 15,
+        "emp_freq": 0.1333,
+        "mean_pred": 0.2889
+      }
+    ],
+    "voi_5_policy_replay_10_seeds": {
+      "highest_uncertainty_first": {
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "std": 0.0
+      },
+      "lowest_cost_first": {
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "std": 0.0
+      },
+      "no_additional_experiment": {
+        "max": 0.9727,
+        "mean": 0.9727,
+        "median": 0.9727,
+        "min": 0.9727,
+        "std": 0.0
+      },
+      "random": {
+        "max": 0.051,
+        "mean": 0.0153,
+        "median": 0.0,
+        "min": 0.0,
+        "std": 0.0246
+      },
+      "voi_utility_per_cost": {
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "std": 0.0
+      }
+    }
+  },
+  "aa6_cross_domain_transfer": {
+    "exp_6a_algorithm_transfer_breast_cancer_l2_logreg": {
+      "hybrid_blend_a": {
+        "loss_delta_vs_sgd_positive_is_better": 0.0264,
+        "transfer_direction": "POSITIVE_TRANSFER",
+        "val_acc": {
+          "max": 1.0,
+          "mean": 0.9825,
+          "median": 0.9825,
+          "min": 0.9561,
+          "std": 0.0164
+        },
+        "val_loss": {
+          "max": 0.1059,
+          "mean": 0.0883,
+          "median": 0.0926,
+          "min": 0.0614,
+          "std": 0.0184
+        }
+      },
+      "momentum_0.7": {
+        "loss_delta_vs_sgd_positive_is_better": 0.0041,
+        "transfer_direction": "POSITIVE_TRANSFER",
+        "val_acc": {
+          "max": 0.9825,
+          "mean": 0.9684,
+          "median": 0.9737,
+          "min": 0.9386,
+          "std": 0.0182
+        },
+        "val_loss": {
+          "max": 0.1279,
+          "mean": 0.1106,
+          "median": 0.1181,
+          "min": 0.0848,
+          "std": 0.0182
+        }
+      },
+      "norm_mom_rms": {
+        "loss_delta_vs_sgd_positive_is_better": 0.0334,
+        "transfer_direction": "POSITIVE_TRANSFER",
+        "val_acc": {
+          "max": 1.0,
+          "mean": 0.9807,
+          "median": 0.9825,
+          "min": 0.9561,
+          "std": 0.0157
+        },
+        "val_loss": {
+          "max": 0.0962,
+          "mean": 0.0813,
+          "median": 0.0862,
+          "min": 0.0581,
+          "std": 0.0165
+        }
+      },
+      "rms_comm_a": {
+        "loss_delta_vs_sgd_positive_is_better": 0.0334,
+        "transfer_direction": "POSITIVE_TRANSFER",
+        "val_acc": {
+          "max": 1.0,
+          "mean": 0.9807,
+          "median": 0.9825,
+          "min": 0.9561,
+          "std": 0.0157
+        },
+        "val_loss": {
+          "max": 0.0959,
+          "mean": 0.0813,
+          "median": 0.0866,
+          "min": 0.0583,
+          "std": 0.0163
+        }
+      },
+      "sgd_base": {
+        "val_acc": {
+          "max": 0.9825,
+          "mean": 0.9684,
+          "median": 0.9737,
+          "min": 0.9386,
+          "std": 0.0182
+        },
+        "val_loss": {
+          "max": 0.1313,
+          "mean": 0.1147,
+          "median": 0.1226,
+          "min": 0.0905,
+          "std": 0.0178
+        }
+      }
+    },
+    "exp_6a_algorithm_transfer_diabetes_l2_ridge": {
+      "hybrid_blend_a": {
+        "mse_delta_vs_sgd_positive_is_better": -0.0014,
+        "transfer_direction": "NEGATIVE_TRANSFER",
+        "val_std_mse": {
+          "max": 0.6485,
+          "mean": 0.5024,
+          "median": 0.4621,
+          "min": 0.388,
+          "std": 0.103
+        }
+      },
+      "momentum_0.7": {
+        "mse_delta_vs_sgd_positive_is_better": 0.0,
+        "transfer_direction": "NEGATIVE_TRANSFER",
+        "val_std_mse": {
+          "max": 0.6469,
+          "mean": 0.501,
+          "median": 0.461,
+          "min": 0.3924,
+          "std": 0.1007
+        }
+      },
+      "norm_mom_rms": {
+        "mse_delta_vs_sgd_positive_is_better": -0.0013,
+        "transfer_direction": "NEGATIVE_TRANSFER",
+        "val_std_mse": {
+          "max": 0.6475,
+          "mean": 0.5023,
+          "median": 0.4647,
+          "min": 0.386,
+          "std": 0.1027
+        }
+      },
+      "rms_comm_a": {
+        "mse_delta_vs_sgd_positive_is_better": -0.0018,
+        "transfer_direction": "NEGATIVE_TRANSFER",
+        "val_std_mse": {
+          "max": 0.6472,
+          "mean": 0.5028,
+          "median": 0.4643,
+          "min": 0.3883,
+          "std": 0.1019
+        }
+      },
+      "sgd_base": {
+        "val_std_mse": {
+          "max": 0.6459,
+          "mean": 0.501,
+          "median": 0.4615,
+          "min": 0.3935,
+          "std": 0.0999
+        }
+      }
+    },
+    "exp_6b_search_strategy_ranking_transfer": {
+      "source_datasets": [
+        "iris_uci",
+        "wine_uci"
+      ],
+      "source_full_ranking": [
+        "logreg_c1.0",
+        "rf_d4_n24",
+        "rf_dnone_n32",
+        "logreg_c0.2"
+      ],
+      "source_top_ranked": "logreg_c1.0",
+      "target_breast_cancer": {
+        "default_logreg_score": 0.9772,
+        "oracle_best": "logreg_c1.0",
+        "oracle_score": 0.9772,
+        "source_top_score": 0.9772
+      },
+      "target_digits": {
+        "default_logreg_score": 0.9683,
+        "oracle_best": "logreg_c0.2",
+        "oracle_score": 0.9694,
+        "source_top_score": 0.9683
+      }
+    }
+  },
+  "aa7_real_data_discovery_pipeline": {
+    "best_candidate": "logreg_c1.0",
+    "cv_accuracy": 0.977193,
+    "dataset": "breast_cancer_wisconsin",
+    "dummy_margin": 0.349775,
+    "replay_abs_diff": 0.0,
+    "status": "VERIFIED"
+  },
+  "aa9_repeated_perf_5_trials": {
+    "cas_50_verify_ms": 3.31,
+    "enforcement_level": "MONITORED",
+    "fresh_vmrss_mb_no_heavy_ml": 11.61,
+    "memory_limit_enforced": false,
+    "peak_rss_mb_after_real_datasets": 525.84,
+    "posix_cancel_latency_ms": {
+      "max": 172.7,
+      "mean": 172.28,
+      "median": 172.2,
+      "min": 171.8,
+      "std": 0.4087
+    },
+    "voi_500_select_ms": {
+      "max": 1.921,
+      "mean": 1.7635,
+      "median": 1.7264,
+      "min": 1.6217,
+      "std": 0.1484
+    },
+    "wm_250_replay_ms": {
+      "max": 7.4035,
+      "mean": 5.7156,
+      "median": 4.8749,
+      "min": 4.5209,
+      "std": 1.4005
+    },
+    "wm_250_write_ms": {
+      "max": 86.5173,
+      "mean": 80.2781,
+      "median": 80.4293,
+      "min": 74.5312,
+      "std": 4.347
+    }
+  }
+}

@@ -1,0 +1,399 @@
+"""Multi-Representation Intelligence IR (`v75-ir/1.0.0`) & Exact IEEE-754 Binary64 Reference Engine.
+
+Enforces AGKTI contract `v75-fp64-exact-v1`:
+- `COMMUTATIVE_OPS = {"add", "mul", "mean_dot"}` only (`max`/`min` strictly non-commutative).
+- Non-finite operands & outputs trap identically to `rust/amde_v75_core`.
+- `m_expr` and `v_expr` both observe OLD `(m, v)`; `delta_expr` observes NEW `(m, v)`.
+- Unfused `x - lr * delta` across all elements.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+import math
+from typing import Any, Mapping
+
+from amde_v75 import IR_SCHEMA_VERSION
+from amde_v75.core import DivergenceError, ValidationError, strict_json_dumps
+
+EPS = 1e-8
+MAX_ABS_CONST = 1e4
+MAX_ABS_VALUE = 1e12
+MAX_DEPTH = 16
+MAX_NODES = 256
+
+UNARY_OPS = frozenset({"neg", "abs", "sign", "sqrt_abs", "rsqrt_safe", "square", "tanh", "softsign", "log1p_abs", "clip_unit", "exp_neg"})
+BINARY_OPS = frozenset({"add", "sub", "mul", "div_pos", "max", "min", "clip_sym"})
+REDUCTION_OPS = frozenset({"rms_norm", "mean_abs", "max_abs"})
+TERNARY_OPS = frozenset({"lerp"})
+COMMUTATIVE_OPS = frozenset({"add", "mul", "mean_dot"})
+SCALAR_VARS = frozenset({"t", "lr", "gn", "xn"})
+VEC_VARS = frozenset({"g", "x", "m", "v", "prev_g", "prev_x"})
+ALL_OPS = UNARY_OPS | BINARY_OPS | REDUCTION_OPS | TERNARY_OPS | frozenset({"mean_dot", "const", "var"})
+
+
+@dataclass(frozen=True)
+class IRNode:
+    op: str
+    ir_type: str  # "scalar" | "vec"
+    args: tuple["IRNode", ...] = ()
+    value: float | None = None
+    name: str | None = None
+
+    def node_count(self) -> int:
+        return 1 + sum(a.node_count() for a in self.args)
+
+    def depth(self) -> int:
+        return 1 if not self.args else 1 + max(a.depth() for a in self.args)
+
+    def validate(self, cur_depth: int = 1) -> None:
+        if cur_depth > MAX_DEPTH:
+            raise ValidationError(f"IR depth exceeds {MAX_DEPTH}")
+        if self.ir_type not in ("scalar", "vec"):
+            raise ValidationError(f"Invalid IR type: {self.ir_type!r}")
+        if self.op == "const":
+            if self.ir_type != "scalar" or self.args or self.value is None:
+                raise ValidationError("const must be scalar with value and 0 args")
+            if not math.isfinite(self.value) or abs(self.value) > MAX_ABS_CONST:
+                raise ValidationError(f"const {self.value!r} outside +/-{MAX_ABS_CONST}")
+            return
+        if self.op == "var":
+            if self.args or not self.name:
+                raise ValidationError("var requires name and 0 args")
+            if self.name in SCALAR_VARS:
+                if self.ir_type != "scalar":
+                    raise ValidationError(f"var '{self.name}' must be scalar")
+            elif self.name in VEC_VARS:
+                if self.ir_type != "vec":
+                    raise ValidationError(f"var '{self.name}' must be vec")
+            else:
+                raise ValidationError(f"unknown var '{self.name}'")
+            return
+        if self.op in UNARY_OPS:
+            if len(self.args) != 1 or self.args[0].ir_type != self.ir_type:
+                raise ValidationError(f"unary op '{self.op}' arity/type mismatch")
+            self.args[0].validate(cur_depth + 1)
+            return
+        if self.op in REDUCTION_OPS:
+            if self.ir_type != "scalar" or len(self.args) != 1 or self.args[0].ir_type != "vec":
+                raise ValidationError(f"reduction op '{self.op}' must map vec->scalar")
+            self.args[0].validate(cur_depth + 1)
+            return
+        if self.op == "mean_dot":
+            if self.ir_type != "scalar" or len(self.args) != 2 or any(a.ir_type != "vec" for a in self.args):
+                raise ValidationError("mean_dot must map (vec,vec)->scalar")
+            for a in self.args:
+                a.validate(cur_depth + 1)
+            return
+        if self.op in BINARY_OPS:
+            if len(self.args) != 2:
+                raise ValidationError(f"binary op '{self.op}' requires 2 args")
+            expected = "vec" if any(a.ir_type == "vec" for a in self.args) else "scalar"
+            if self.ir_type != expected:
+                raise ValidationError(f"binary op '{self.op}' output type mismatch")
+            for a in self.args:
+                a.validate(cur_depth + 1)
+            return
+        if self.op == "lerp":
+            if len(self.args) != 3 or self.args[2].ir_type != "scalar":
+                raise ValidationError("lerp requires (a, b, scalar w)")
+            expected = "vec" if (self.args[0].ir_type == "vec" or self.args[1].ir_type == "vec") else "scalar"
+            if self.ir_type != expected:
+                raise ValidationError("lerp output type mismatch")
+            for a in self.args:
+                a.validate(cur_depth + 1)
+            return
+        raise ValidationError(f"Unknown or disallowed IR op: {self.op!r}")
+
+    def to_dict(self) -> dict[str, Any]:
+        if self.op == "const":
+            return {"op": "const", "type": "scalar", "value": float(self.value if self.value is not None else 0.0)}
+        if self.op == "var":
+            return {"name": self.name, "op": "var", "type": self.ir_type}
+        return {"args": [a.to_dict() for a in self.args], "op": self.op, "type": self.ir_type}
+
+    def canonical_json(self) -> str:
+        return json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+    @classmethod
+    def from_dict(cls, obj: Mapping[str, Any]) -> "IRNode":
+        args = tuple(cls.from_dict(a) for a in obj.get("args", ()))
+        val = float(obj["value"]) if "value" in obj and obj["value"] is not None else None
+        return cls(op=str(obj["op"]), ir_type=str(obj["type"]), args=args, value=val, name=obj.get("name"))
+
+
+@dataclass(frozen=True)
+class IRProgram:
+    name: str
+    m_expr: IRNode
+    v_expr: IRNode
+    delta_expr: IRNode
+
+    def validate(self) -> None:
+        for lbl, n in (("m_expr", self.m_expr), ("v_expr", self.v_expr), ("delta_expr", self.delta_expr)):
+            if n.node_count() > MAX_NODES:
+                raise ValidationError(f"{lbl} exceeds {MAX_NODES} nodes")
+            n.validate(1)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "m_expr": self.m_expr.to_dict(), "v_expr": self.v_expr.to_dict(), "delta_expr": self.delta_expr.to_dict()}
+
+    def canonical_json(self) -> str:
+        body = {"delta_expr": self.delta_expr.to_dict(), "m_expr": self.m_expr.to_dict(), "v_expr": self.v_expr.to_dict()}
+        return json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+    def structural_hash(self) -> str:
+        return hashlib.sha256(self.canonical_json().encode("utf-8")).hexdigest()
+
+    @classmethod
+    def from_dict(cls, obj: Mapping[str, Any]) -> "IRProgram":
+        return cls(
+            name=str(obj.get("name", "unnamed")),
+            m_expr=IRNode.from_dict(obj["m_expr"]),
+            v_expr=IRNode.from_dict(obj["v_expr"]),
+            delta_expr=IRNode.from_dict(obj["delta_expr"]),
+        )
+
+
+@dataclass(frozen=True)
+class IntelligencePlanIR:
+    """Multi-representation V7.5 plan envelope linking dataset, transform, pipeline, resources, and verification."""
+
+    plan_id: str
+    schema_version: str
+    dataset_ref: dict[str, Any]
+    transforms: list[dict[str, Any]]
+    algorithm: dict[str, Any]
+    execution_plan: dict[str, Any]
+    resource_constraints: dict[str, Any]
+    verification_constraints: dict[str, Any]
+    provenance: dict[str, Any]
+
+    def validate(self) -> None:
+        if self.schema_version != IR_SCHEMA_VERSION:
+            raise ValidationError(f"Unsupported IR schema_version {self.schema_version!r}, expected {IR_SCHEMA_VERSION!r}")
+        for req in ("plan_id",):
+            if not getattr(self, req):
+                raise ValidationError(f"Missing {req}")
+        if "dataset_id" not in self.dataset_ref or "content_sha256" not in self.dataset_ref:
+            raise ValidationError("dataset_ref requires dataset_id and content_sha256")
+        if "max_memory_mb" not in self.resource_constraints or "max_threads" not in self.resource_constraints:
+            raise ValidationError("resource_constraints requires max_memory_mb and max_threads")
+
+    def to_json(self) -> str:
+        self.validate()
+        return strict_json_dumps(self.__dict__, sort_keys=True)
+
+
+def _check_finite(val: float, label: str) -> float:
+    if not math.isfinite(val) or abs(val) > MAX_ABS_VALUE:
+        raise DivergenceError(f"non-finite/overflow {label}: {val!r}")
+    return val
+
+
+def _eval_unary_scalar(op: str, u: float) -> float:
+    _check_finite(u, op)
+    if op == "neg":
+        r = -u
+    elif op == "abs":
+        r = abs(u)
+    elif op == "sign":
+        r = 1.0 if u > 0.0 else (-1.0 if u < 0.0 else 0.0)
+    elif op == "sqrt_abs":
+        r = math.sqrt(abs(u))
+    elif op == "rsqrt_safe":
+        r = 1.0 / math.sqrt(abs(u) + EPS)
+    elif op == "square":
+        uc = max(-1e6, min(1e6, u))
+        r = uc * uc
+    elif op == "tanh":
+        r = math.tanh(u)
+    elif op == "softsign":
+        r = u / (1.0 + abs(u))
+    elif op == "log1p_abs":
+        r = math.log1p(abs(u))
+    elif op == "clip_unit":
+        r = max(-1.0, min(1.0, u))
+    elif op == "exp_neg":
+        r = math.exp(-min(abs(u), 80.0))
+    else:
+        raise ValidationError(f"unknown unary op {op!r}")
+    return _check_finite(r, op)
+
+
+def _eval_binary_scalar(op: str, a: float, b: float) -> float:
+    _check_finite(a, op)
+    _check_finite(b, op)
+    if op == "add":
+        r = a + b
+    elif op == "sub":
+        r = a - b
+    elif op == "mul":
+        r = a * b
+    elif op == "div_pos":
+        r = a / (abs(b) + EPS)
+    elif op == "max":
+        r = b if a < b else a
+    elif op == "min":
+        r = b if b < a else a
+    elif op == "clip_sym":
+        bnd = abs(b) + EPS
+        r = max(-bnd, min(bnd, a))
+    else:
+        raise ValidationError(f"unknown binary op {op!r}")
+    return _check_finite(r, op)
+
+
+def _eval_const_op(op: str, vals: list[float]) -> float | None:
+    try:
+        if op in UNARY_OPS:
+            return _eval_unary_scalar(op, vals[0])
+        if op in BINARY_OPS:
+            return _eval_binary_scalar(op, vals[0], vals[1])
+        if op == "lerp":
+            w = max(0.0, min(1.0, _check_finite(vals[2], "lerp.w")))
+            return _check_finite((1.0 - w) * _check_finite(vals[0], "lerp.a") + w * _check_finite(vals[1], "lerp.b"), "lerp")
+    except (DivergenceError, ValidationError):
+        return None
+    return None
+
+
+def canonicalize_node(node: IRNode) -> IRNode:
+    args = [canonicalize_node(a) for a in node.args]
+    if node.op == "neg" and len(args) == 1 and args[0].op == "neg" and len(args[0].args) == 1:
+        return args[0].args[0]
+    if node.op in COMMUTATIVE_OPS and len(args) == 2:
+        k0 = (args[0].node_count(), args[0].depth(), args[0].canonical_json())
+        k1 = (args[1].node_count(), args[1].depth(), args[1].canonical_json())
+        if k0 > k1:
+            args[0], args[1] = args[1], args[0]
+    if args and all(a.op == "const" for a in args):
+        folded = _eval_const_op(node.op, [float(a.value or 0.0) for a in args])
+        if folded is not None and math.isfinite(folded) and abs(folded) <= MAX_ABS_CONST:
+            return IRNode(op="const", ir_type="scalar", value=folded)
+    return IRNode(op=node.op, ir_type=node.ir_type, args=tuple(args), value=node.value, name=node.name)
+
+
+def canonicalize_program_ref(prog: IRProgram) -> tuple[IRProgram, str]:
+    prog.validate()
+    canon = IRProgram(
+        name=prog.name,
+        m_expr=canonicalize_node(prog.m_expr),
+        v_expr=canonicalize_node(prog.v_expr),
+        delta_expr=canonicalize_node(prog.delta_expr),
+    )
+    return canon, canon.structural_hash()
+
+
+def _as_vec(val: float | list[float], dim: int) -> list[float]:
+    return val if isinstance(val, list) else [val] * dim
+
+
+def _seq_sum(values: Any) -> float:
+    """Explicit left-to-right IEEE-754 summation matching Rust `Iterator::sum` & Python 3.10 (DEF-V75-005).
+
+    Avoids CPython 3.12+ Neumaier-compensated `sum()` drifting 1 ULP from Rust and Python 3.10.
+    """
+    acc = 0.0
+    for val in values:
+        acc += val
+    return acc
+
+
+def _eval_node(node: IRNode, env: Mapping[str, float | list[float]], dim: int) -> float | list[float]:
+    if node.op == "const":
+        return _check_finite(float(node.value or 0.0), "const")
+    if node.op == "var":
+        v = env[node.name]  # type: ignore[index]
+        if isinstance(v, list):
+            for x in v:
+                _check_finite(x, node.name or "var")
+            return list(v)
+        return _check_finite(v, node.name or "var")
+    if node.op in UNARY_OPS:
+        u = _eval_node(node.args[0], env, dim)
+        return [_eval_unary_scalar(node.op, x) for x in u] if isinstance(u, list) else _eval_unary_scalar(node.op, u)
+    if node.op in REDUCTION_OPS:
+        uv = _as_vec(_eval_node(node.args[0], env, dim), dim)
+        if not uv:
+            return 0.0
+        for x in uv:
+            _check_finite(x, node.op)
+        if node.op == "rms_norm":
+            return _check_finite(math.sqrt(_seq_sum(x * x for x in uv) / len(uv) + EPS), node.op)
+        if node.op == "mean_abs":
+            return _check_finite(_seq_sum(abs(x) for x in uv) / len(uv), node.op)
+        acc = 0.0
+        for x in uv:
+            ax = abs(x)
+            if acc < ax:
+                acc = ax
+        return _check_finite(acc, node.op)
+    if node.op == "mean_dot":
+        a = _as_vec(_eval_node(node.args[0], env, dim), dim)
+        b = _as_vec(_eval_node(node.args[1], env, dim), dim)
+        if not a:
+            return 0.0
+        s = 0.0
+        for av, bv in zip(a, b, strict=True):
+            s += _check_finite(av, "mean_dot") * _check_finite(bv, "mean_dot")
+        return _check_finite(s / len(a), "mean_dot")
+    if node.op in BINARY_OPS:
+        a = _eval_node(node.args[0], env, dim)
+        b = _eval_node(node.args[1], env, dim)
+        if isinstance(a, list) or isinstance(b, list):
+            av, bv = _as_vec(a, dim), _as_vec(b, dim)
+            return [_eval_binary_scalar(node.op, av[i], bv[i]) for i in range(dim)]
+        return _eval_binary_scalar(node.op, a, b)
+    if node.op == "lerp":
+        a = _eval_node(node.args[0], env, dim)
+        b = _eval_node(node.args[1], env, dim)
+        w = max(0.0, min(1.0, _check_finite(float(_eval_node(node.args[2], env, dim)), "lerp.w")))  # type: ignore[arg-type]
+        if isinstance(a, list) or isinstance(b, list):
+            av, bv = _as_vec(a, dim), _as_vec(b, dim)
+            return [_check_finite((1.0 - w) * _check_finite(av[i], "lerp.a") + w * _check_finite(bv[i], "lerp.b"), "lerp") for i in range(dim)]
+        return _check_finite((1.0 - w) * _check_finite(a, "lerp.a") + w * _check_finite(b, "lerp.b"), "lerp")
+    raise ValidationError(f"Unhandled op: {node.op!r}")
+
+
+def step_program_ref(
+    prog: IRProgram,
+    g: list[float],
+    x: list[float],
+    m: list[float],
+    v: list[float],
+    prev_g: list[float],
+    prev_x: list[float],
+    t: float,
+    lr: float,
+) -> tuple[list[float], list[float], list[float], list[float]]:
+    prog.validate()
+    dim = len(x)
+    if any(len(arr) != dim for arr in (g, m, v, prev_g, prev_x)):
+        raise ValidationError("input vector length mismatch")
+    for lbl, arr in (("g", g), ("x", x), ("m", m), ("v", v), ("prev_g", prev_g), ("prev_x", prev_x)):
+        for val in arr:
+            _check_finite(val, lbl)
+    _check_finite(t, "t")
+    _check_finite(lr, "lr")
+    gn = math.sqrt(EPS) if dim == 0 else math.sqrt(_seq_sum(u * u for u in g) / dim + EPS)
+    xn = math.sqrt(EPS) if dim == 0 else math.sqrt(_seq_sum(u * u for u in x) / dim + EPS)
+
+    env_old: dict[str, float | list[float]] = {"g": g, "x": x, "m": m, "v": v, "prev_g": prev_g, "prev_x": prev_x, "t": t, "lr": lr, "gn": gn, "xn": xn}
+    new_m = _as_vec(_eval_node(prog.m_expr, env_old, dim), dim)
+    new_v = _as_vec(_eval_node(prog.v_expr, env_old, dim), dim)
+    for val in new_m:
+        _check_finite(val, "new_m")
+    for val in new_v:
+        _check_finite(val, "new_v")
+
+    env_new = dict(env_old)
+    env_new["m"] = new_m
+    env_new["v"] = new_v
+    delta = _as_vec(_eval_node(prog.delta_expr, env_new, dim), dim)
+    for val in delta:
+        _check_finite(val, "delta")
+    new_x = [_check_finite(x[i] - lr * delta[i], "new_x") for i in range(dim)]
+    return new_x, new_m, new_v, delta

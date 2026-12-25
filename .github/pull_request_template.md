@@ -18,3 +18,9 @@
 
 ## Test Evidence
 <!-- Paste exact commands, environments, pass/fail/skip counts, and exit codes. -->
+
+## Unified Repository Governance Checklist
+- [ ] Target branch matches policy (`develop`, `main`, `experiment`, `docs`, `failure-knowledge`)
+- [ ] `python scripts/validate_governance.py --repo-root . --require-failure-records` passes
+- [ ] No secrets, tokens, private keys, or new archive binaries committed
+- [ ] Immutable tags (`v6.0.0`, `v7.1.1`, `aim-ultra-ga-20261224`) and protected artifacts untouched

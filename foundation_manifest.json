@@ -1,0 +1,83 @@
+{
+  "manifest_schema": "amde-v75-foundation-freeze/1.0.0",
+  "status": "FROZEN_PRIVATE_FOUNDATION",
+  "public_release": false,
+  "pypi_published": false,
+  "frozen_code_commit": "3c34c55520401c61682384a8c3299a93abc5f2ea",
+  "freeze_tag": "v7.5.0-foundation-freeze",
+  "private_repository": "https://github.com/lntangu/amde-v75-foundation",
+  "visibility": "PRIVATE",
+  "ci_run_id": 51732228488,
+  "ci_run_url": "https://github.com/lntangu/amde-v75-foundation/actions/runs/51732228488",
+  "ci_conclusion": "success",
+  "node20_deprecation_warnings": 0,
+  "agkti_baseline": {
+    "repo_commit": "fed02a48b19f39b51fc2ca0b643050d57e531b88",
+    "package_code_commit": "ee6462b610554029febb937672220e3600f558e5",
+    "source_dirty": false,
+    "schema_version": "agkti-eng-pkg/1.1.0",
+    "package_sha256": "05c6ba992f09c2d6989cefe3f68eb946af195ac1ad5c8969b2f1c1db55ba2a88",
+    "probes_v75": "9/9 PASS (0 failed)",
+    "provenance_verified": true
+  },
+  "aim_ultra_ga_anchor": {
+    "tag": "aim-ultra-ga-20261224",
+    "tag_object_sha": "822c39ba903f8b6859cb597206dfdc719fecd4ba",
+    "commit_sha": "8122a3351200aab06ead76271b856b61373308eb",
+    "integration_mode": "read_only_failure_isolated_adapter",
+    "replay_package_sha256_lf": "42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5"
+  },
+  "numeric_contract_version": "v75-fp64-exact-v1",
+  "toolchains": {
+    "ci_rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "local_wsl2_rustc": "rustc 1.99.1",
+    "ci_maturin": "1.17.0",
+    "ci_ruff": "0.17.8",
+    "ci_pytest": "9.2.0",
+    "ci_build": "1.6.1",
+    "github_actions_pins": {
+      "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+      "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+    }
+  },
+  "matrix": [
+    {"os": "ubuntu-latest", "arch": "x86_64", "python": "3.10", "rust_tests": "4/4", "pytest": "29 passed, 1 skipped", "memory_enforcement": "MONITORED (unprivileged cgroup v2)"},
+    {"os": "ubuntu-latest", "arch": "x86_64", "python": "3.12", "rust_tests": "4/4", "pytest": "29 passed, 1 skipped", "memory_enforcement": "MONITORED (unprivileged cgroup v2)"},
+    {"os": "ubuntu-latest", "arch": "x86_64", "python": "3.14", "rust_tests": "4/4", "pytest": "29 passed, 1 skipped", "memory_enforcement": "MONITORED (unprivileged cgroup v2)"},
+    {"os": "windows-latest", "arch": "x86_64", "python": "3.12", "rust_tests": "4/4", "pytest": "27 passed, 3 skipped (live taskkill PASS)", "memory_enforcement": "UNSUPPORTED (Win32 JobObject commit-only)"},
+    {"os": "macos-latest", "arch": "arm64", "python": "3.12", "rust_tests": "4/4", "pytest": "29 passed, 1 skipped", "memory_enforcement": "UNSUPPORTED (darwin rusage monitor)"}
+  ],
+  "reproducibility": {
+    "source_date_epoch_enabled": true,
+    "py_payload_sha256_all_5_builds": "c2e6a390c0d93a53196ebebf5d10d10ca4062d12f9c2d74eb5cf32d525bbc49e",
+    "posix_pure_python_wheel_bit_identical": true,
+    "linux_native_wheel_bit_identical_across_py310_312_314": true,
+    "windows_pure_python_metadata_note": "+10 bytes strictly from CRLF in dist-info/METADATA"
+  },
+  "wheels": [
+    {"target": "manylinux_2_34_x86_64", "python_ci": "3.10/3.12/3.14", "file": "amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl", "bytes": 355595, "sha256": "dcb28e6d651bb6b23dee8f46f87b8e784dcdf86406ed63448840b30fb996b387", "sbom_included": "amde_v75_core.cyclonedx.json"},
+    {"target": "win_amd64", "python_ci": "3.12", "file": "amde_v75_core-7.5.0a1-cp310-abi3-win_amd64.whl", "bytes": 215083, "sha256": "c2e87ebac6ee6dee44e7471f51aff75b4a18a13e00b4a7a0509f54e21e267136", "sbom_included": "amde_v75_core.cyclonedx.json"},
+    {"target": "macosx_11_0_arm64", "python_ci": "3.12", "file": "amde_v75_core-7.5.0a1-cp310-abi3-macosx_11_0_arm64.whl", "bytes": 313844, "sha256": "b57943183366ddd21d0a7857c51ccd911d672ffac6f667940de25f43deda9a75", "sbom_included": "amde_v75_core.cyclonedx.json"},
+    {"target": "py3-none-any (POSIX)", "python_ci": "Linux 3.10/3.12/3.14 + macOS 3.12", "file": "amde_v75_foundation-7.5.0a1-py3-none-any.whl", "bytes": 34933, "sha256": "a8f39cf79a76bb6e7bf11f34f81922be39573a174d8c38b102cc0abeb937439c"},
+    {"target": "py3-none-any (Windows)", "python_ci": "Windows 3.12", "file": "amde_v75_foundation-7.5.0a1-py3-none-any.whl", "bytes": 34943, "sha256": "0834feaea8e419171a0fdb292e7871b6aaff22ec2760d7c61a4a64ad12707736"}
+  ],
+  "hardening_reclassification_and_closure": [
+    {"id": "D2.C", "title": "DNS rebinding / SSRF TOCTOU & proxy bypass", "reclassified_severity": "P1_HIGH", "status": "FIXED_AND_TESTED", "evidence": "safe_https_fetch() IP-pinned TLS + IPv4-mapped/CGNAT/RFC2544/mixed-DNS fail-closed + proxy immunity + per-hop redirect validation"},
+    {"id": "D2.B", "title": "POSIX timeout post-kill read() hang & unbounded stdout OOM", "reclassified_severity": "P1_MEDIUM_HIGH", "status": "FIXED_AND_TESTED", "evidence": "selectors non-blocking bounded drain + SIGTERM->SIGKILL + cancel_event + bounded post-kill drain + FD hygiene"},
+    {"id": "D2.A", "title": "AGKTI package manifest agkti_commit lag (96657d3)", "reclassified_severity": "P2_MEDIUM", "status": "FIXED_AND_VERIFIED", "evidence": "AGKTI ee6462b auto-resolves clean HEAD + agkti_source_dirty=false; re-exported 05c6ba99... at fed02a4"},
+    {"id": "D2.D", "title": "Native core compatibility cache keyed by id(mod)", "reclassified_severity": "P2_LOW_MEDIUM", "status": "FIXED_AND_TESTED", "evidence": "weakref.WeakKeyDictionary + reset_native_core_cache()"},
+    {"id": "D2.E", "title": "Unpinned CI Python deps & Node 20 Actions warnings", "reclassified_severity": "P2_MEDIUM", "status": "FIXED_AND_VERIFIED", "evidence": "requirements-ci.txt + requirements-classic-ci.txt + SHA-pinned checkout@v7.0.1 / setup-python@v7.1.0 / upload-artifact@v7.0.2; 0 deprecation warnings"},
+    {"id": "D2.F", "title": "Pure-Python wheel size diff (32,078 vs 32,088 B)", "reclassified_severity": "P3_INFO_LOW", "status": "VERIFIED_AND_IMPROVED", "evidence": "SOURCE_DATE_EPOCH made all 4 POSIX wheels bit-identical (a8f39cf7...) & all 3 Linux native wheels bit-identical (dcb28e6d...); all 5 builds share PY_PAYLOAD_SHA256 c2e6a390..."}
+  ],
+  "benchmarks_ref": {
+    "egraph_batch_bench": "evidence/c6_egraph_batch_bench.json",
+    "foundation_bench": "evidence/v75_benchmark.json"
+  },
+  "limitations": [
+    "No OS-level hard physical RAM cap (ENFORCED) on unprivileged runners/hosts (truthfully reports MONITORED/UNSUPPORTED; require_hard_limit=True fails closed).",
+    "Intel macOS (x86_64) not in CI matrix (Apple Silicon arm64 verified).",
+    "Live host-path integration tests (real AGKTI package & AIM ULTRA GA git dir) run locally on WSL2; CI uses synthetic AGKTI fixtures.",
+    "V8 extension protocols in src/amde_v75/extensions.py remain DESIGNED only inside frozen V7.5; V8 implementation lives strictly in separate workspace <UNIFIED_REPO_ROOT>."
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "amde-single-repository-master-report/1.0.0",
+  "generated_at_utc": "2026-12-25T10:51:54Z",
+  "official_repository": "lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+  "visibility": "public",
+  "overall_verdict": "PASS_WITH_LIMITATIONS",
+  "decommission_v8_repo_delete": "BLOCKED_MISSING_DELETE_REPO_SCOPE",
+  "primary_bundle_sha256": "d2bb8985c786a7873599e513e882e3345197f6b9baa23757a067645dee5f09cf",
+  "v8_bundle_sha256": "c04182c01dace9376f644a1fae9f9e1c6abeefec00ec4ae78625a5cc67336f82",
+  "failure_records_total": 18,
+  "prevention_rules_linked": 9,
+  "v8_files_sanitized_imported": 254,
+  "immutable_external_refs_unchanged": true,
+  "limitations": [
+    "V8 GitHub repository permanent deletion BLOCKED: gh token lacks delete_repo scope (archive to read-only recommended until owner deletes in UI or refreshes token with delete_repo).",
+    "Protected branches release-amde-automl (Ruleset 30416979) and amde/v7.5-foundation (Ruleset 30416981) intentionally preserved untouched alongside 5-branch architecture.",
+    "Open PR branches (PRs #27-#44) retained rather than silently deleted/closed.",
+    "VOI calibration remains INSUFFICIENT_EVIDENCE_UNCALIBRATED; memory_limit_enforced=false on unprivileged hosts.",
+    "vendor/agkti_eng_pkg_v1.1.0 retains 2 benign local path strings to preserve cryptographic package_sha256 pin.",
+    "GC2 NO-GO branches (f2bec68, 3a090bd) intentionally excluded from production main and preserved offline."
+  ]
+}

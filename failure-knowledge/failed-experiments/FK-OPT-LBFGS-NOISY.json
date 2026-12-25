@@ -1,0 +1,34 @@
+{
+  "failure_id": "FK-OPT-LBFGS-NOISY",
+  "title": "L-BFGS-B degraded vs norm_mom_rms and adam_mb on 8/10 noisy mini-batch tasks (batch=32)",
+  "category": "failed-experiments",
+  "evidence_class": "EXPECTED_LIMITATION",
+  "affected_component": "src/amde_v8/optimizer_router.py",
+  "affected_version": "Phase AE (fbbca20 / d9b65b7)",
+  "first_known_commit_or_run": "fbbca20ffb060b52409a9fac10ca3ca341ba9e8f",
+  "environment": "Regime B mini-batch benchmark (batch_size=32, 10 tasks x 3 seeds x 40 steps)",
+  "preconditions": "Stochastic/noisy gradient evaluations violating deterministic quasi-Newton line-search assumptions.",
+  "expected_behavior": "Router refuses Regime A L-BFGS-B routing when gradients are stochastic/noisy.",
+  "observed_behavior": "Noisy L-BFGS-B lost to norm_mom_rms on 8/10 tasks and lost to adam_mb on 8/10 tasks; router refused Regime A on 10/10 tasks.",
+  "reproduction_procedure": "Inspect evidence/phase_ae_results.json['ae7_regime_b_minibatch_10_tasks'] and run pytest tests/test_phase_ae_router.py.",
+  "root_cause": "Quasi-Newton curvature estimates and line search in L-BFGS-B assume smooth deterministic full-batch gradients.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Kept L-BFGS-B scoped strictly to Regime A smooth deterministic full-batch tasks via RegimeAwareOptimizerRouter.",
+  "regression_test": "tests/test_phase_ae_router.py::test_regime_classification_routes_all_four_regimes",
+  "prevention_rule": null,
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "fbbca20ffb060b52409a9fac10ca3ca341ba9e8f",
+    "d9b65b79edd77a2dde434d3ef84dc89de89237b3",
+    "PR #1"
+  ],
+  "evidence_links": [
+    "evidence/phase_ae_results.json",
+    "docs/research/PHASE_AE_VALIDATION_AND_ACCEPTANCE_REPORT.md"
+  ],
+  "evidence_hashes": {
+    "evidence/phase_ae_results.json": "21ccdf7dfd08164338e48d62e25485dcc19a87ebdd21778de0f0ec347778037a"
+  },
+  "lifecycle_state": "CLOSED",
+  "last_reviewed_date": "2026-12-25"
+}

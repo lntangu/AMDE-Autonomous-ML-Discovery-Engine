@@ -1,0 +1,9 @@
+{
+  "generated_at_utc": "2026-12-25T10:51:54Z",
+  "official_repository": "lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+  "package_authority": "amde-automl 7.1.1",
+  "v7_1_1_sha256sums_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+  "new_ga_release_created": false,
+  "pypi_upload_performed": false,
+  "v8_rc_artifacts_status": "UNSIGNED_PRIVATE_RC_SHA256_VERIFIED_ONLY (offline archive)"
+}

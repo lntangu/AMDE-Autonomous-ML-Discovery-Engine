@@ -1,0 +1,8 @@
+# Pinned optional Classic AutoML test dependencies by Python minor compatibility.
+numpy==2.2.6; python_version < "3.11"
+scipy==1.15.3; python_version < "3.11"
+scikit-learn==1.7.2; python_version < "3.11"
+numpy==2.5.5; python_version >= "3.11"
+scipy==1.18.1; python_version >= "3.11"
+scikit-learn==1.10.0; python_version >= "3.11"
+pytest==9.2.0

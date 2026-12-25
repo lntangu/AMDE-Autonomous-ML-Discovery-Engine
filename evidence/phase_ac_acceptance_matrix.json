@@ -1,0 +1,63 @@
+{
+  "schema": "amde-v8-phase-ac-acceptance/1.0.0",
+  "base_commit": "74d51c0c6b3270825a8dd56fb7dff494d7e8f41a",
+  "overall_scope_note": "12 independent dimension verdicts; NOT collapsed into one positive label.",
+  "existing_private_rc_scope": "QUALIFIED_PRIVATE_RELEASE_CANDIDATE (private lntangu/amde-v8-foundation; no public release, no PyPI upload)",
+  "verdicts": {
+    "artifact_identity": {
+      "verdict": "PASS",
+      "evidence": "Verified V8 rust/amde_v75_core (lib.rs & Cargo.toml) is byte-identical to v7.5.1 (37b0eb8); Cargo/wheel dist version intentionally retained 7.5.0a1 & contract v75-fp64-exact-v1 for ABI compatibility. Locally rebuilt fresh v7.5.1 wheel (SHA-256 45a422b0..., .so f3d93cf3...); stale /tmp/amde_v75_unpack_0xXl7p (.so fa419290...) strictly excluded."
+    },
+    "dataset_licensing_and_provenance": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "All 35 datasets (17 AB dev + 18 AC held-out, 0 excluded) audited individually with SPDX vs platform tag separation: 5 BSD-3-Clause, 1 CC-BY-4.0, 1 CC0-1.0, 28 OpenML 'Public' (UNSPECIFIED_NOT_SPDX, RESEARCH_REFERENCE_ONLY_DO_NOT_REDISTRIBUTE). Citations recovered for 31/35 (4 missing upstream: openml_181, openml_1462, openml_216, openml_44066)."
+    },
+    "statistical_power_and_clusters": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "35 unique generating-family clusters verified (0 duplicates; NASA MDP/breast/steel/climate/cpu_act siblings & synthetic madelon/pollen excluded). Analytical power audit: n=23 clf clusters yields MDE~0.105 Brier (80% power, alpha=0.05, sigma=0.18); n~104 independent clusters needed for delta_Brier=0.05."
+    },
+    "voi_calibration": {
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "evidence": "Strict pre-registered AC4 gate NOT met on either split simultaneously: blind AB->AC (n=12) meta-conditioned Brier=0.1515 (vs 0.2748 constant) and ECE=0.1184 (<=0.12) BUT CI95=[0.0481, 0.2710] (upper>=0.25). Combined 23-cluster LODO meta-conditioned Brier=0.1385 CI95=[0.0696, 0.2213] (<0.25) BUT ECE=0.1901 (>0.12). Preserves INSUFFICIENT_EVIDENCE_UNCALIBRATED."
+    },
+    "voi_policy_decision_value": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Blind AC held-out tight budget (35%, pre-run linear rows*features cost estimator, 0.75 ms overhead): domain_meta_conditioned_voi achieved regret=0.0 (realized=0.6683, IG=2.7307 bits) vs existing_headroom_voi regret=0.0 (realized=0.6552), lowest_cost=0.0387, 200-seed random mean=0.0419 [0.0, 0.2859], highest_uncertainty=0.2859, no_exp=0.3279. Limitation: single 12-dataset pool, tie at 0.0 regret with headroom VOI, overlapping random range."
+    },
+    "optimizer_selector_generalization": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Blind AB->AC (14 untouched tasks, zero tuning): RevisedObjectiveAwareSelector achieved mean regret=0.00061 (CI95 [0.00011, 0.00117], median=0.0, worst=0.00241; 12 SELECTED, 1 UNCERTAIN, 1 NO_SAFE_ADVANTAGE) vs fixed_sgd=0.03527, current_selector=0.03448, simple_heuristic=0.02104, norm_mom_rms=0.00051. Limitation: in 27-task LODO, heavy-tailed gains (banknote +0.156, elevators +0.147) inflated homoscedastic z*RMSE, causing 13/27 UNCERTAIN abstentions (mean regret=0.01792 vs current_selector=0.00448)."
+    },
+    "negative_transfer_avoidance": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Revised selector reduced negative transfer vs norm_mom_rms in BOTH evaluations: blind AB->AC 1/14 (credit-g) vs 2/14 (climate + credit-g); combined 27-task LODO 2/27 (credit-g + diabetes_efron2004) vs 3/27 (avoided climate)."
+    },
+    "cross_domain_transfer": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Pre-registered AC6 gate passed strictly for norm_mom_rms vs fixed-LR sgd_base across logistic<->Ridge (cross log->mse: +0.0479 CI95 [0.0144, 0.0912], 0/6 NT; cross mse->log: +0.0249 CI95 [0.0007, 0.0635], 2/8 NT). Limitations: NOT tested vs tuned Adam/L-BFGS/tuned-LR SGD; single-family revised selector behaved as direct transfer (6/6 and 8/8 selected); mse->log CI lower bound +0.00066 is marginal."
+    },
+    "domain_pack_maturity": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "3/3 manifests valid (tabular_ml, numerical_optimization, scientific_experimentation); all deliberately retained at VALIDATED pending field-log validation and calibrated VOI."
+    },
+    "numerical_parity_and_performance": {
+      "verdict": "PASS",
+      "evidence": "Fresh rebuilt v7.5.1 native wheel: 18/18 candidate programs achieved 0-ULP bitwise Python/Rust parity + 1/1 overflow guard parity. Mean geometry 9.416 ms/task, blind selector 2.237 ms, LODO selector 70.429 ms, VOI policy 0.75 ms, full 35-dataset run 176.58 s, peak RSS 298.75 MB. Rust tests 4/4, pytest 58 passed/1 skipped."
+    },
+    "security_and_agkti_probes": {
+      "verdict": "PASS",
+      "evidence": "10/10 AGKTI read-only probes PASS (including PROBE-010/PR-029), ruff F/B/E9 clean, zero stale wheel import, zero pickle/shell=True, zero OpenML ARFFs redistributed in Git."
+    },
+    "reproducibility": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "All 5 Phase AB SHA-256 hashes verified unchanged; AC pre-registration written before downloading AC ARFFs; raw+derived SHA-256 recorded for all 35 datasets. Limitations: OpenML raw ARFFs cached under /tmp/amde_ac_datasets; local WSL2 tests python3.14 only (3-OS CI verifies 3.10/3.12/3.14 + Windows + macOS ARM64)."
+    }
+  },
+  "ac10_next_priorities": [
+    "1. Replace homoscedastic z*inner_loocv_rmse abstention with asymmetric/downside-risk gating (e.g., quantile/conformal P(gain < 0)) so rare large-win outliers (banknote, elevators) do not trigger false abstentions.",
+    "2. Benchmark optimizer transfer against tuned-LR SGD, Adam, and L-BFGS rather than fixed-LR sgd_base before generalizing transfer claims beyond fixed-LR baselines.",
+    "3. Expand independent classification dataset clusters (especially genuine field logs and non-OpenML domains) toward n>=42 (MDE=0.08) / n~104 (MDE=0.05) to tighten meta-conditioned VOI Brier CI95 and reduce ECE<=0.12 simultaneously.",
+    "4. Recover missing upstream citations for openml_181 (yeast), openml_1462 (banknote), openml_216 (elevators), and openml_44066 (house_sales).",
+    "5. Optionally bump amde_v75_core package version when next ABI or Rust source change occurs, preserving explicit source-revision provenance in manifests."
+  ]
+}

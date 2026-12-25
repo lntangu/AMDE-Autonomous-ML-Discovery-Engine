@@ -1,0 +1,40 @@
+{
+  "schema": "amde-v8-phase-ad-failure-reproduction/1.0.0",
+  "source_evidence": "evidence/phase_ac_results.json",
+  "source_commit": "c7153a360c96bac2041c665f3725136e057f2c19",
+  "distribution_diagnostics_27_tasks": {
+    "ab_13_gains": {"min": -0.00123, "median": 0.00641, "mean": 0.01334, "max": 0.04328, "stdev": 0.01498},
+    "ac_14_gains": {"min": -0.00234, "median": 0.01308, "mean": 0.03477, "max": 0.15597, "stdev": 0.05369},
+    "all_27_gains": {"min": -0.00234, "median": 0.00925, "mean": 0.02445, "max": 0.15597, "stdev": 0.04079},
+    "positive_count": 24,
+    "negative_count": 3,
+    "upside_to_downside_extreme_ratio": 66.65,
+    "skewness": 2.376,
+    "mad": 0.00874,
+    "scaled_mad_1_4826": 0.01296,
+    "pstdev": 0.04003,
+    "pstdev_over_scaled_mad_ratio": 3.09
+  },
+  "rmse_inflation_mechanism": {
+    "blind_ab_to_ac_inner_loocv_rmse": 0.01333,
+    "lodo_27_inner_loocv_rmse_min": 0.03417,
+    "lodo_27_inner_loocv_rmse_median": 0.04681,
+    "lodo_27_inner_loocv_rmse_max": 0.04794,
+    "inflation_factor_median_vs_blind": 3.51,
+    "false_abstentions_count": 12,
+    "false_abstentions": [
+      "breast_cancer_wisconsin", "blood-transfusion-service-center", "ilpd", "phoneme",
+      "qsar-biodeg", "banknote-authentication", "ozone-level-8hr", "kc2", "bank-marketing",
+      "space_ga", "abalone", "elevators"
+    ],
+    "protective_abstentions_count": 1,
+    "protective_abstentions": ["climate-model-simulation-crashes"]
+  },
+  "focus_cases": {
+    "banknote-authentication": {"lodo_gain": 0.15597, "lodo_pred": 0.0124, "lodo_lcb": -0.00552, "lodo_rmse": 0.03585, "lodo_status": "UNCERTAIN", "lodo_regret": 0.1574, "blind_status": "SELECTED", "blind_regret": 0.00143, "root_cause": "Large positive outlier elevators (+0.14734) inflated inner_loocv_rmse to 0.03585, pushing lcb below zero."},
+    "elevators": {"lodo_gain": 0.14734, "lodo_pred": 0.00418, "lodo_lcb": -0.0129, "lodo_rmse": 0.03417, "lodo_status": "UNCERTAIN", "lodo_regret": 0.14734, "blind_status": "SELECTED", "blind_regret": 0.0, "root_cause": "Large positive outlier banknote (+0.15597) inflated inner_loocv_rmse to 0.03417, pushing lcb below zero."},
+    "climate-model-simulation-crashes": {"lodo_gain": -0.00102, "lodo_pred": -0.00292, "lodo_status": "UNCERTAIN", "lodo_regret": 0.0, "blind_pred": -0.01743, "blind_status": "NO_SAFE_ADVANTAGE", "blind_regret": 0.0, "root_cause": "Genuine negative-gain case where expected prediction was already negative."},
+    "diabetes_efron2004": {"lodo_gain": -0.00123, "lodo_pred": 0.02588, "lodo_lcb": 0.00257, "lodo_status": "SELECTED", "lodo_regret": 0.00126, "root_cause": "Genuine model misspecification / mild irreducible negative outcome despite inflated RMSE."},
+    "credit-g": {"lodo_gain": -0.00234, "lodo_pred": 0.03434, "lodo_lcb": 0.01115, "lodo_status": "SELECTED", "lodo_regret": 0.00234, "blind_pred": 0.01723, "blind_status": "SELECTED", "blind_regret": 0.00234, "root_cause": "Genuine model misspecification / mild negative outcome (largest downside across 27 tasks)."}
+  }
+}

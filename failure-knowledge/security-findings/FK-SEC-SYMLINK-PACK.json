@@ -1,0 +1,29 @@
+{
+  "failure_id": "FK-SEC-SYMLINK-PACK",
+  "title": "domain_packs.py called .resolve() before .is_symlink(), weakening symlink rejection check",
+  "category": "security-findings",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "src/amde_v8/domain_packs.py",
+  "affected_version": "pre-f93126e",
+  "first_known_commit_or_run": "f93126e1e646d61d9f5f185cb5ef6164c18a16d0",
+  "environment": "POSIX/Windows domain pack loader",
+  "preconditions": "Loading a domain pack containing a symlinked manifest or module path.",
+  "expected_behavior": "Reject symlinked paths before canonicalizing them.",
+  "observed_behavior": "Calling Path.resolve() prior to is_symlink() dereferenced the link, hiding the symlink from the subsequent guard.",
+  "reproduction_procedure": "pytest tests/test_v8_domain_packs.py::test_domain_pack_rejects_disallowed_op_untrusted_entrypoint_and_symlink",
+  "root_cause": "Check-order inversion between path canonicalization (.resolve()) and symlink detection (.is_symlink()).",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Checked raw path.is_symlink() before resolve() in f93126e1e646d61d9f5f185cb5ef6164c18a16d0 with regression test.",
+  "regression_test": "tests/test_v8_domain_packs.py::test_domain_pack_rejects_disallowed_op_untrusted_entrypoint_and_symlink",
+  "prevention_rule": "RULE-CHECK-SYMLINK-BEFORE-RESOLVE",
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "f93126e1e646d61d9f5f185cb5ef6164c18a16d0"
+  ],
+  "evidence_links": [
+    "tests/test_v8_domain_packs.py"
+  ],
+  "evidence_hashes": {},
+  "lifecycle_state": "REGRESSION_VERIFIED",
+  "last_reviewed_date": "2026-12-25"
+}

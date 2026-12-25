@@ -1,0 +1,55 @@
+{
+  "schema": "amde-v8-rc1-acceptance-matrix/1.0.0",
+  "version": "8.0.0rc1",
+  "release_channel": "PRIVATE_RELEASE_CANDIDATE_ONLY",
+  "public_release": false,
+  "pypi_upload": false,
+  "base_main_commit": "d9b65b79edd77a2dde434d3ef84dc89de89237b3",
+  "branch": "release/v8.0.0-rc1-three-profile",
+  "profiles": {
+    "classic": {
+      "distribution": "amde-v8-classic==8.0.0rc1",
+      "decision": "GO_WITH_LIMITATIONS_PRIVATE_RC",
+      "requires_aim": false,
+      "requires_llm": false,
+      "requires_gpu": false,
+      "limitations": ["optional scipy for L-BFGS-B", "shadow router observational only in DiscoveryPipeline", "memory_limit_enforced=false", "no production field logs"]
+    },
+    "aim": {
+      "distribution": "amde-v8-aim==8.0.0rc1",
+      "decision": "GO_WITH_LIMITATIONS_PRIVATE_RC",
+      "requires_aim": true,
+      "requires_llm": false,
+      "requires_gpu": false,
+      "limitations": ["VOI calibration remains INSUFFICIENT_EVIDENCE_UNCALIBRATED", "World Model empirical prediction uncalibrated", "no autonomous self-modification"]
+    },
+    "full": {
+      "distribution": "amde-v8-full==8.0.0rc1",
+      "decision": "GO_WITH_LIMITATIONS_PRIVATE_RC",
+      "requires_aim": true,
+      "requires_llm": false,
+      "requires_gpu": false,
+      "limitations": ["video/audio/image/text/3D/4D neural understanding models DEFERRED", "causal/counterfactual discovery DEFERRED", "multi-GPU/distributed DEFERRED", "Domain Packs remain VALIDATED"]
+    }
+  },
+  "verdicts": {
+    "architecture_and_reuse": {"verdict": "PASS", "evidence": "Single codebase reusing canonical WalEventLedger, ResourceControllerV2, ArtifactRegistry, ExperimentStore, and read-only AimUltraGaAdapter."},
+    "three_profile_isolation": {"verdict": "PASS", "evidence": "Classic/AIM/FULL meta-wheels built cleanly; Classic independent of AIM/LLM/SciPy/GPU; zero eager heavy-ML imports."},
+    "cli_surface": {"verdict": "PASS", "evidence": "amde/amde-v8/amde-v75 expose info, doctor, profile, modality, task-inspect, plan --dry-run, explain, route, domain, world-model, voi, evolution, failure-frontier, kaggle, replay, evidence, benchmark-audit, slice1-3."},
+    "nd_data_and_streaming": {"verdict": "PASS_WITH_LIMITATIONS", "evidence": "10 modality contracts separating rank from semantics + checkpointable Welford StreamingMeanVariance verified; neural understanding backbones DEFERRED."},
+    "shadow_router_integration": {"verdict": "PASS_WITH_LIMITATIONS", "evidence": "DiscoveryPipeline records observational shadow_route_summary without altering verified winning candidate."},
+    "kaggle_readiness": {"verdict": "PASS_WITH_LIMITATIONS", "evidence": "Tabular clf/reg CSV writer, validator & compliance checklist verified; non-tabular neural pipelines DEFERRED."},
+    "voi_calibration": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence": "Strictly preserves INSUFFICIENT_EVIDENCE_UNCALIBRATED (n~104 independent clusters needed for delta_Brier=0.05)."},
+    "security_and_agkti": {"verdict": "PASS", "evidence": "10/10 AGKTI probes PASS (incl. PR-029), zero pickle/shell=True, CAS & symlink boundaries enforced, zero OpenML ARFFs redistributed."},
+    "numerical_parity": {"verdict": "PASS", "evidence": "v75-fp64-exact-v1: 18/18 candidate programs 0-ULP bitwise parity + special-value DivergenceError parity."},
+    "secs_foundation_readiness": {"verdict": "PASS_WITH_LIMITATIONS", "evidence": "Explicit SECS compatibility map separating verified V8 foundations from unbuilt SECS research components."}
+  },
+  "immutable_baselines": {
+    "v75_foundation_freeze": "980b7d56767ee24c6c7190b6ef0b4a6e98805e7b",
+    "v75_1_patch": "37b0eb81465aa78a4232ce1b0615f2440d1a071c",
+    "agkti_workspace": "c90abbb8b4ee5bcd8562746301da4b68d3d3a568",
+    "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e",
+    "aim_ultra_ga": "8122a3351200aab06ead76271b856b61373308eb",
+    "protected_upstream": "05cda2582ca30300db63b6abd3bb2dc3739e3219"
+  }
+}

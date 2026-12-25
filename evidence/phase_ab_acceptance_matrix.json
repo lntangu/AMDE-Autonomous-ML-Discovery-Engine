@@ -1,0 +1,67 @@
+{
+  "schema": "amde-v8-phase-ab-acceptance/1.0.0",
+  "base_commit": "18fcb0eb8a1ac883f123bfbbc7a23356a4f6fe44",
+  "overall_scope_note": "13 independent dimension verdicts; NOT collapsed into one positive label.",
+  "existing_private_rc_scope": "QUALIFIED_PRIVATE_RELEASE_CANDIDATE (private lntangu/amde-v8-foundation; no public release, no PyPI upload)",
+  "verdicts": {
+    "dataset_corpus_quality": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "17 real datasets (11 clf + 6 reg, 0 synthetic), GroupKFold duplicate isolation enforced (caught 394 dups in spambase, 246 in blood-transfusion, 13 in ilpd, 9 in phoneme, 3 in qsar-biodeg, 1 in iris); missingness handled inside CV (autoMpg: 6 NaNs). Limitation: 0 production field logs; 4 multiclass clf excluded from binary logistic objective suite."
+    },
+    "licensing_and_provenance": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Every dataset license verified individually (5 BSD-3-Clause via sklearn, 11 OpenML Public, 1 OpenML CC BY 4.0) with URL, version, upload date, and SHA-256 in phase_ab_corpus_manifest.json. Limitation: OpenML metadata citation field is blank on 8/12 OpenML datasets."
+    },
+    "statistical_sufficiency": {
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "evidence": "Pre-registered AB3 gate required >=12 independent classification dataset clusters for headline VOI calibration; AB4 has n_clusters=11 (<12). Nested-LODO optimizer selection has n_tasks=13 (>=12), which still reflects public benchmarks only."
+    },
+    "voi_calibration": {
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "evidence": "Pre-registered LODO dataset-cluster calibration FAILED AB3 thresholds: brier=0.3000, cluster-bootstrap CI95=[0.2700, 0.3300] (>0.25 coin-flip), 4-bin ECE=0.5455 (>0.12). Classic LODO anti-correlation on near-50/50 split (5 RF wins / 6 LR wins). Preserves INSUFFICIENT_EVIDENCE_UNCALIBRATED."
+    },
+    "voi_incremental_decision_value": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Phase AA 0.0-regret tie diagnosed (45ms budget fit both cheap logreg candidates). Under tight 35% budget (2789.18ms) with zero-leakage cheap-baseline headroom prior: VOI regret=0.0935 vs highest_uncertainty=0.1226, lowest_cost=0.1558, no_exp=0.1558, random 20-seed mean=0.1111 (range [0.0, 0.1558]). Limitation: single 11-dataset pool, uncalibrated heuristic prior, measured rf_ms used as cost, random min-max overlaps VOI."
+    },
+    "objective_diagnostic_reliability": {
+      "verdict": "PASS",
+      "evidence": "Train-only src/amde_v8/geometry.py (uses_heldout=False) computes exact-centered/power-iter feature conditioning, FD power-iter Hessian lambda_max, anisotropy, gradient norm/spread, and step-0.5 nonlinearity_ratio (<1e-4 on quadratic MSE, 0.055-0.563 on logistic). Verified by unit tests."
+    },
+    "optimizer_selection_quality": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Nested-LODO 1D-nonlinearity ObjectiveAwareSelector (5 SELECTED, 8 NO_SAFE_ADVANTAGE, 0 UNCERTAIN) achieved mean regret 0.00562 vs fixed_sgd 0.01350 (-58.4%) and fixed_momentum 0.01302 (<= sgd on 13/13 tasks). Limitation: trailed best_fixed_inner (norm_mom_rms: 0.00016) and simple_heuristic (0.00531) because nonlinearity=0.0 cannot separate quadratic MSE tasks."
+    },
+    "negative_transfer_avoidance": {
+      "verdict": "PASS",
+      "evidence": "ObjectiveAwareSelector achieved 0/13 negative-transfer events vs sgd_base (loss > sgd + 1e-4), avoiding norm_mom_rms's lone negative transfer on diabetes_efron2004 (+0.00123 MSE vs sgd_base)."
+    },
+    "cross_domain_generalization": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Reported per-task across 13 real datasets (7 logistic, 6 Ridge MSE), NOT collapsed. norm_mom_rms was within 0.00049 of oracle on 12/13 tasks (oracle best: norm_mom_rms 6, rms_comm_a 5, hybrid_blend_a 1, momentum_0.7 1), showing adaptive normalization generalizes broadly while still exhibiting 1 negative-transfer case (diabetes_efron2004)."
+    },
+    "domain_pack_maturity": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "tabular_ml, numerical_optimization, and scientific_experimentation remain VALIDATED (NOT promoted to VERIFIED/QUALIFIED): AB exercised real corpora and pre-registered LODO, but calibration remains UNCALIBRATED and packs lack production field-log validation."
+    },
+    "performance": {
+      "verdict": "PASS",
+      "evidence": "Full 17-dataset AB run (native Rust core active) completed in 86.81s with peak RSS 241.63 MB (down from 525.84 MB in AA standalone runner); pytest suite 56 passed, 1 skipped in 7.80s."
+    },
+    "resource_truthfulness": {
+      "verdict": "PASS",
+      "evidence": "Platform enforcement remains truthfully reported (memory_limit_enforced: false on standard POSIX/Windows without cgroup v2 hard limit; timeouts bounded)."
+    },
+    "reproducibility": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Pre-registered AB3 thresholds frozen before AB4 run; deterministic seeds (seed=42, bootstrap seed=2026); raw SHA-256 hashes recorded for all 17 datasets; Phase AA artifacts untouched. Limitation: OpenML raw ARFFs cached under /tmp/amde_ab_datasets rather than vendored into Git (external URL availability risk); local pytest used unpacked v7.5.0 native wheel while CI rebuilds from pinned v7.5.1/V8."
+    }
+  },
+  "ab11_next_priorities": [
+    "1. Add >=1 more license-verified binary/multiclass public dataset (and ideally external field logs) to exceed n_clusters>=12 for classification VOI calibration.",
+    "2. Replace constant LODO base rate in VOI calibration with informative dataset meta-features evaluated strictly via nested LODO to eliminate the 50/50 anti-correlation artifact.",
+    "3. Extend ObjectiveAwareSelector beyond 1D nonlinearity_ratio to include conditioning/gradient-spread features so quadratic MSE tasks are separated without losing the 0/13 negative-transfer guarantee (fit strictly via nested LODO).",
+    "4. Incorporate pre-run runtime cost estimation (e.g., rows x features regression) instead of measured rf_ms inside VOI knapsack scheduling.",
+    "5. Expand bibliographic citation metadata for the 8 OpenML datasets with blank upstream citation fields."
+  ]
+}

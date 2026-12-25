@@ -1,0 +1,9 @@
+branch_name,original_classification,original_sha,ahead_of_main_before,unique_commits_outside_main,integrated_pr,merge_commit_sha,destination,final_disposition,deletion_safety,recovery_reference
+main,ACTIVE_DEVELOPMENT,74933fd25f64fddb0edff8623c5aa5cbb0abfd9d,0,0,,,main,RETAINED_DEFAULT,NOT_DELETABLE,live refs/heads/main + bundle
+phase-ae/regime-aware-router,INTEGRATED,fbbca20ffb060b52409a9fac10ca3ca341ba9e8f,0,0,1,d9b65b79edd77a2dde434d3ef84dc89de89237b3,main (via PR #1) + experiment + failure-knowledge,DELETED_LOCAL_AND_REMOTE,SAFE_VERIFIED,bundle refs/heads/phase-ae/regime-aware-router + backups/branch_tips/phase-ae__regime-aware-router/
+release/v8.0.0-rc1-three-profile,RELEASE_HISTORY,4de8ee39293bbbd4f7f0c4a396a427df15a1684e,0,0,2,22183207b6da69b47bd3dd03ffa891f30f4e7dc9,main (via PR #2) + 4 RC tags + 4 version ZIPs,DELETED_LOCAL_AND_REMOTE,SAFE_VERIFIED,bundle refs/heads/release/v8.0.0-rc1-three-profile + 4 RC tags + backups/branch_tips/release__v8.0.0-rc1-three-profile/
+chore/v8-rc1-closeout,INTEGRATED,bf269728ee0a29b29a245b95cf572610eb028440,0,0,3,74933fd25f64fddb0edff8623c5aa5cbb0abfd9d,main (via PR #3) + failure-knowledge,DELETED_LOCAL_AND_REMOTE,SAFE_VERIFIED,bundle refs/heads/chore/v8-rc1-closeout + backups/branch_tips/chore__v8-rc1-closeout/
+develop,NEW_LONG_LIVED,35cb499f76fb1d10ff48a12d47ab45a4f5fc194f,N/A,0,4,35cb499f76fb1d10ff48a12d47ab45a4f5fc194f,develop,CREATED_RETAINED,NOT_DELETABLE,live refs/heads/develop
+experiment,NEW_LONG_LIVED,90d1d2f8be34730411fc57cad2e44d98f3a9d6b8,N/A,1,,,experiment,CREATED_RETAINED,NOT_DELETABLE,live refs/heads/experiment
+docs,NEW_LONG_LIVED,06c577bad704c1568531aa484e1d5076dfe7127e,N/A,1,,,docs,CREATED_RETAINED,NOT_DELETABLE,live refs/heads/docs
+failure-knowledge,NEW_LONG_LIVED,06ddb793c6c912e0d929ab0a6a4b5d22b8b2b867,N/A,1,,,failure-knowledge,CREATED_RETAINED,NOT_DELETABLE,live refs/heads/failure-knowledge

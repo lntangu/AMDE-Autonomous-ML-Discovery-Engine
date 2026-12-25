@@ -1,0 +1,24 @@
+repo,branch,sha,vs_release_amde_automl,destination,disposition,safe_to_delete_now
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,origin,1c7b138f55ba0ff1ad39670966c6f999b5e6f06b,+0/-0,pending review,UNRESOLVED_RETAINED,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,amde/v7.5-foundation,8122a3351200aab06ead76271b856b61373308eb,+73/-16,"main (merged, 0 conflicts)",RETAINED_RULESET_PROTECTED_AIM_ULTRA_GA,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,audit/gc2-forensic-qualification-20261221,f2bec6812d977fc0863c0f96fb1de1e27e3f5c58,+59/-16,experiments/historical/GC2_NO_GO_ARCHIVE.md + offline bundle,NO_GO_RESEARCH_EXCLUDED_FROM_PROD_ARCHIVED,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,branding/add-approved-amde-logo,690d6e2fcdd658fbfd37057ab12ebb58c5f77533,+2/-0,"main (merged, 0 conflicts)",MERGED_INTO_MAIN_RETAINED_OPEN_PR,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,branding/amde-official-identity,5c0ddb9a8dfdab92ceb60e4f5b18e10cfc277717,+1/-3,offline bundle,SUPERSEDED_BY_APPROVED_PR43_ARCHIVED_IN_BUNDLE,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,docs/omega-v3-public-audit,04f2b6aeb136e28f1c8f23d598dbd8090dcbbf11,+3/-34,main (benchmarks/OMEGA/v3.0/*),CONTENT_IMPORTED_TO_MAIN_ARCHIVED_IN_BUNDLE,True
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,gc2/neutral-interleaved-scheduler,e0ae1ecbc63a9d2dc043b6dd88701b7e738e4e51,+57/-16,experiments/historical/GC2_NO_GO_ARCHIVE.md + offline bundle,NO_GO_RESEARCH_EXCLUDED_FROM_PROD_ARCHIVED,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,gc2/self-hosted-official-launch,2d864729fa7bfd078df200f326031757cb1ed689,+54/-16,experiments/historical/GC2_NO_GO_ARCHIVE.md + offline bundle,NO_GO_RESEARCH_EXCLUDED_FROM_PROD_ARCHIVED,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,release-amde-automl,1c7b138f55ba0ff1ad39670966c6f999b5e6f06b,+0/-0,main (history preserved),RETAINED_RULESET_PROTECTED_HISTORICAL_BASE,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/aim-ultra-completion,eeda039140c222030b77bc8c1f5f169db0e443a2,+22/-16,main (via amde/v7.5-foundation),CONTAINED_IN_AIM_ULTRA_GA_MERGED_TO_MAIN,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/aim-ultra-foundation,879f98456914bb691ff4028d29f43d28d5db3e2c,+7/-16,main (via amde/v7.5-foundation),CONTAINED_IN_AIM_ULTRA_GA_MERGED_TO_MAIN,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/amde-gc2-one-day,3a090bdf76e5ff114d6eb60c3a3e4724893ae345,+26/-34,experiments/historical/GC2_NO_GO_ARCHIVE.md + offline bundle,NO_GO_RESEARCH_EXCLUDED_FROM_PROD_ARCHIVED,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/amde-global-championship-ii,3e3275546c6ddf63eccfd1aaa91424d73a7a7574,+32/-16,experiments/historical/GC2_NO_GO_ARCHIVE.md + offline bundle,NO_GO_RESEARCH_EXCLUDED_FROM_PROD_ARCHIVED,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/v7.1.1-independent-comprehensive-benchmark,d47ead3157f4a965caac78eba40aedc06a9d56b9,+3/-16,"main (merged, 0 conflicts)",MERGED_INTO_MAIN_RETAINED_OPEN_PR,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/vcfe-blind-v2,b9c30ffe08c2a2ffa49c4a95a053f97ce132a011,+16/-16,main (via amde/v7.5-foundation),CONTAINED_IN_AIM_ULTRA_GA_MERGED_TO_MAIN,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/vcfe-v3-dev-iteration-2,1283a17ef70d05793742065e60107fd6d07eea12,+23/-16,main (via amde/v7.5-foundation),CONTAINED_IN_AIM_ULTRA_GA_MERGED_TO_MAIN,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/vcfe-v3-dev-iteration-3,41086eef2c56cf29e1eeba93a86e289de5bd3780,+25/-16,main (via amde/v7.5-foundation),CONTAINED_IN_AIM_ULTRA_GA_MERGED_TO_MAIN,False
+lntangu/AMDE-Autonomous-ML-Discovery-Engine,research/vcfe-v3-dev-iteration-4,41086eef2c56cf29e1eeba93a86e289de5bd3780,+25/-16,main (via amde/v7.5-foundation),CONTAINED_IN_AIM_ULTRA_GA_MERGED_TO_MAIN,False
+lntangu/amde-v8-foundation,main,e46a7fb0bdc3fec96b74905df188b63385016d1c,unrelated,Unified main (sanitized public import),SANITIZED_CONTENT_IMPORTED_REPO_DECOMMISSION_PENDING_DELETE_SCOPE,False
+lntangu/amde-v8-foundation,develop,e46a7fb0bdc3fec96b74905df188b63385016d1c,unrelated,Unified develop (sanitized public import),SANITIZED_CONTENT_IMPORTED_REPO_DECOMMISSION_PENDING_DELETE_SCOPE,False
+lntangu/amde-v8-foundation,experiment,e46a7fb0bdc3fec96b74905df188b63385016d1c,unrelated,Unified experiment (sanitized public import),SANITIZED_CONTENT_IMPORTED_REPO_DECOMMISSION_PENDING_DELETE_SCOPE,False
+lntangu/amde-v8-foundation,docs,e46a7fb0bdc3fec96b74905df188b63385016d1c,unrelated,Unified docs (sanitized public import),SANITIZED_CONTENT_IMPORTED_REPO_DECOMMISSION_PENDING_DELETE_SCOPE,False
+lntangu/amde-v8-foundation,failure-knowledge,e46a7fb0bdc3fec96b74905df188b63385016d1c,unrelated,Unified failure-knowledge (sanitized public import),SANITIZED_CONTENT_IMPORTED_REPO_DECOMMISSION_PENDING_DELETE_SCOPE,False

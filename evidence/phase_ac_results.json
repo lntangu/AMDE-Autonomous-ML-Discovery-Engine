@@ -1,0 +1,2308 @@
+{
+  "ac4_voi_calibration": {
+    "ac_heldout_constant_ab_prior": {
+      "brier": 0.274793,
+      "brier_ci95": [
+        0.252066,
+        0.297521
+      ],
+      "ece_4bin": 0.295455,
+      "n_clusters": 12,
+      "prior_p": 0.4545,
+      "reliability_bins": [
+        {
+          "bin": "[0.25,0.50]",
+          "count": 12,
+          "emp_freq": 0.75,
+          "mean_pred": 0.4545
+        }
+      ]
+    },
+    "ac_heldout_meta_conditioned_blind": {
+      "brier": 0.151492,
+      "brier_ci95": [
+        0.048067,
+        0.270957
+      ],
+      "ece_4bin": 0.118372,
+      "n_clusters": 12,
+      "reliability_bins": [
+        {
+          "bin": "[0.00,0.25]",
+          "count": 2,
+          "emp_freq": 0.5,
+          "mean_pred": 0.1011
+        },
+        {
+          "bin": "[0.25,0.50]",
+          "count": 2,
+          "emp_freq": 0.5,
+          "mean_pred": 0.4574
+        },
+        {
+          "bin": "[0.50,0.75]",
+          "count": 2,
+          "emp_freq": 0.5,
+          "mean_pred": 0.5137
+        },
+        {
+          "bin": "[0.75,1.00]",
+          "count": 6,
+          "emp_freq": 1.0,
+          "mean_pred": 0.915
+        }
+      ]
+    },
+    "ac_heldout_prerun_cost_voi_policy_benchmark": {
+      "best_possible_single_value": 0.3279,
+      "budget_ms_est": 8288.58,
+      "domain_meta_conditioned_voi": {
+        "best_single_regret": 0.0,
+        "chosen": [
+          "rf_vs_lr:yeast",
+          "rf_vs_lr:vehicle",
+          "rf_vs_lr:wall-robot-navigation",
+          "rf_vs_lr:climate-model-simulation-crashes",
+          "rf_vs_lr:credit-g",
+          "rf_vs_lr:eeg-eye-state",
+          "rf_vs_lr:banknote-authentication"
+        ],
+        "total_cost_ms": 8161.98,
+        "total_ig_bits": 2.7307,
+        "total_realized_value": 0.6683
+      },
+      "existing_headroom_voi": {
+        "best_single_regret": 0.0,
+        "chosen": [
+          "rf_vs_lr:yeast",
+          "rf_vs_lr:credit-g",
+          "rf_vs_lr:vehicle",
+          "rf_vs_lr:kc2",
+          "rf_vs_lr:wall-robot-navigation",
+          "rf_vs_lr:climate-model-simulation-crashes",
+          "rf_vs_lr:eeg-eye-state"
+        ],
+        "total_cost_ms": 7971.4,
+        "total_ig_bits": 1.903,
+        "total_realized_value": 0.6552
+      },
+      "highest_uncertainty_first": {
+        "best_single_regret": 0.2859,
+        "chosen": [
+          "rf_vs_lr:PhishingWebsites",
+          "rf_vs_lr:segment",
+          "rf_vs_lr:ozone-level-8hr",
+          "rf_vs_lr:climate-model-simulation-crashes",
+          "rf_vs_lr:kc2",
+          "rf_vs_lr:banknote-authentication",
+          "rf_vs_lr:vehicle",
+          "rf_vs_lr:credit-g",
+          "rf_vs_lr:yeast"
+        ],
+        "total_cost_ms": 7948.28,
+        "total_ig_bits": 3.5245,
+        "total_realized_value": 0.124
+      },
+      "lowest_cost_first": {
+        "best_single_regret": 0.0387,
+        "chosen": [
+          "rf_vs_lr:kc2",
+          "rf_vs_lr:climate-model-simulation-crashes",
+          "rf_vs_lr:vehicle",
+          "rf_vs_lr:credit-g",
+          "rf_vs_lr:banknote-authentication",
+          "rf_vs_lr:yeast",
+          "rf_vs_lr:segment",
+          "rf_vs_lr:ozone-level-8hr",
+          "rf_vs_lr:wall-robot-navigation"
+        ],
+        "total_cost_ms": 6695.98,
+        "total_ig_bits": 3.1741,
+        "total_realized_value": 0.3844
+      },
+      "no_additional_experiment": {
+        "best_single_regret": 0.3279,
+        "chosen": [],
+        "total_cost_ms": 0.0,
+        "total_ig_bits": 0.0,
+        "total_realized_value": 0.0
+      },
+      "random_200seed_ci_range": [
+        0.0,
+        0.2859
+      ],
+      "random_200seed_mean_regret": 0.0419,
+      "voi_overhead_ms": 0.75
+    },
+    "ac_heldout_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED",
+    "combined_23_lodo_constant": {
+      "brier": 0.260331,
+      "brier_ci95": [
+        0.219008,
+        0.301653
+      ],
+      "ece_4bin": 0.0,
+      "n_clusters": 23
+    },
+    "combined_23_lodo_meta_conditioned": {
+      "brier": 0.13853,
+      "brier_ci95": [
+        0.069582,
+        0.22134
+      ],
+      "ece_4bin": 0.190071,
+      "n_clusters": 23
+    },
+    "per_dataset_clf": [
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "sklearn_breast_cancer_wisconsin",
+        "domain_tag": "medical_imaging",
+        "features": 30,
+        "logreg_c1_mean": 0.9772,
+        "logreg_c1_std": 0.0189,
+        "logreg_ms": 76.73,
+        "n_classes": 2,
+        "name": "breast_cancer_wisconsin",
+        "rf_dnone_mean": 0.9649,
+        "rf_ms": 439.15,
+        "rf_wins_dataset": 0,
+        "rows": 569
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "sklearn_wine_uci",
+        "domain_tag": "chemistry",
+        "features": 13,
+        "logreg_c1_mean": 0.9829,
+        "logreg_c1_std": 0.0229,
+        "logreg_ms": 76.48,
+        "n_classes": 3,
+        "name": "wine_uci",
+        "rf_dnone_mean": 0.9717,
+        "rf_ms": 392.73,
+        "rf_wins_dataset": 0,
+        "rows": 178
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "sklearn_iris_uci",
+        "domain_tag": "botany",
+        "features": 4,
+        "logreg_c1_mean": 0.96,
+        "logreg_c1_std": 0.0327,
+        "logreg_ms": 68.53,
+        "n_classes": 3,
+        "name": "iris_uci",
+        "rf_dnone_mean": 0.9533,
+        "rf_ms": 354.69,
+        "rf_wins_dataset": 0,
+        "rows": 150
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "sklearn_digits_uci",
+        "domain_tag": "handwriting_vision",
+        "features": 64,
+        "logreg_c1_mean": 0.9683,
+        "logreg_c1_std": 0.0057,
+        "logreg_ms": 1527.63,
+        "n_classes": 10,
+        "name": "digits_uci",
+        "rf_dnone_mean": 0.9694,
+        "rf_ms": 836.58,
+        "rf_wins_dataset": 1,
+        "rows": 1797
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "openml_37",
+        "domain_tag": "clinical_screening",
+        "features": 8,
+        "logreg_c1_mean": 0.772,
+        "logreg_c1_std": 0.0307,
+        "logreg_ms": 59.93,
+        "n_classes": 2,
+        "name": "diabetes_oml37",
+        "rf_dnone_mean": 0.7643,
+        "rf_ms": 432.31,
+        "rf_wins_dataset": 0,
+        "rows": 768
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "openml_44",
+        "domain_tag": "email_nlp",
+        "features": 57,
+        "logreg_c1_mean": 0.9155,
+        "logreg_c1_std": 0.0172,
+        "logreg_ms": 252.73,
+        "n_classes": 2,
+        "name": "spambase",
+        "rf_dnone_mean": 0.9487,
+        "rf_ms": 1287.18,
+        "rf_wins_dataset": 1,
+        "rows": 4601
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "openml_1464",
+        "domain_tag": "clinical_donor",
+        "features": 4,
+        "logreg_c1_mean": 0.77,
+        "logreg_c1_std": 0.0268,
+        "logreg_ms": 59.86,
+        "n_classes": 2,
+        "name": "blood-transfusion-service-center",
+        "rf_dnone_mean": 0.758,
+        "rf_ms": 402.42,
+        "rf_wins_dataset": 0,
+        "rows": 748
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "openml_1480",
+        "domain_tag": "clinical_hepatology",
+        "features": 10,
+        "logreg_c1_mean": 0.7153,
+        "logreg_c1_std": 0.0203,
+        "logreg_ms": 83.06,
+        "n_classes": 2,
+        "name": "ilpd",
+        "rf_dnone_mean": 0.7101,
+        "rf_ms": 467.04,
+        "rf_wins_dataset": 0,
+        "rows": 583
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "openml_1489",
+        "domain_tag": "speech_acoustics",
+        "features": 5,
+        "logreg_c1_mean": 0.75,
+        "logreg_c1_std": 0.0104,
+        "logreg_ms": 79.47,
+        "n_classes": 2,
+        "name": "phoneme",
+        "rf_dnone_mean": 0.9058,
+        "rf_ms": 1534.17,
+        "rf_wins_dataset": 1,
+        "rows": 5404
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "openml_1494",
+        "domain_tag": "chemoinformatics",
+        "features": 41,
+        "logreg_c1_mean": 0.8739,
+        "logreg_c1_std": 0.0106,
+        "logreg_ms": 127.85,
+        "n_classes": 2,
+        "name": "qsar-biodeg",
+        "rf_dnone_mean": 0.8758,
+        "rf_ms": 580.37,
+        "rf_wins_dataset": 1,
+        "rows": 1055
+      },
+      {
+        "cohort": "AB_DEV",
+        "dataset_id": "openml_40982",
+        "domain_tag": "industrial_vision",
+        "features": 27,
+        "logreg_c1_mean": 0.7213,
+        "logreg_c1_std": 0.0116,
+        "logreg_ms": 603.61,
+        "n_classes": 7,
+        "name": "steel-plates-fault",
+        "rf_dnone_mean": 0.7836,
+        "rf_ms": 1044.88,
+        "rf_wins_dataset": 1,
+        "rows": 1941
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_54",
+        "domain_tag": "computer_vision",
+        "features": 18,
+        "logreg_c1_mean": 0.792,
+        "logreg_c1_std": 0.0173,
+        "logreg_ms": 190.38,
+        "n_classes": 4,
+        "name": "vehicle",
+        "rf_dnone_mean": 0.7411,
+        "rf_ms": 536.9,
+        "rf_wins_dataset": 0,
+        "rows": 846
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_181",
+        "domain_tag": "molecular_biology",
+        "features": 8,
+        "logreg_c1_mean": 0.5836,
+        "logreg_c1_std": 0.0256,
+        "logreg_ms": 372.26,
+        "n_classes": 10,
+        "name": "yeast",
+        "rf_dnone_mean": 0.5977,
+        "rf_ms": 642.1,
+        "rf_wins_dataset": 1,
+        "rows": 1484
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_1462",
+        "domain_tag": "forensics_imaging",
+        "features": 4,
+        "logreg_c1_mean": 0.9811,
+        "logreg_c1_std": 0.0099,
+        "logreg_ms": 59.35,
+        "n_classes": 2,
+        "name": "banknote-authentication",
+        "rf_dnone_mean": 0.9942,
+        "rf_ms": 638.41,
+        "rf_wins_dataset": 1,
+        "rows": 1372
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_1471",
+        "domain_tag": "neurophysiology",
+        "features": 14,
+        "logreg_c1_mean": 0.6001,
+        "logreg_c1_std": 0.0164,
+        "logreg_ms": 412.43,
+        "n_classes": 2,
+        "name": "eeg-eye-state",
+        "rf_dnone_mean": 0.928,
+        "rf_ms": 4387.19,
+        "rf_wins_dataset": 1,
+        "rows": 14980
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_1487",
+        "domain_tag": "atmospheric_chemistry",
+        "features": 72,
+        "logreg_c1_mean": 0.9408,
+        "logreg_c1_std": 0.0076,
+        "logreg_ms": 281.4,
+        "n_classes": 2,
+        "name": "ozone-level-8hr",
+        "rf_dnone_mean": 0.9428,
+        "rf_ms": 1309.06,
+        "rf_wins_dataset": 1,
+        "rows": 2534
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_1497",
+        "domain_tag": "robotics_sensors",
+        "features": 24,
+        "logreg_c1_mean": 0.7044,
+        "logreg_c1_std": 0.009,
+        "logreg_ms": 517.54,
+        "n_classes": 4,
+        "name": "wall-robot-navigation",
+        "rf_dnone_mean": 0.9936,
+        "rf_ms": 1841.5,
+        "rf_wins_dataset": 1,
+        "rows": 5456
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_40984",
+        "domain_tag": "computer_vision",
+        "features": 19,
+        "logreg_c1_mean": 0.9325,
+        "logreg_c1_std": 0.0081,
+        "logreg_ms": 407.69,
+        "n_classes": 7,
+        "name": "segment",
+        "rf_dnone_mean": 0.9745,
+        "rf_ms": 816.08,
+        "rf_wins_dataset": 1,
+        "rows": 2310
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_40994",
+        "domain_tag": "climate_simulation",
+        "features": 20,
+        "logreg_c1_mean": 0.9519,
+        "logreg_c1_std": 0.0069,
+        "logreg_ms": 69.85,
+        "n_classes": 2,
+        "name": "climate-model-simulation-crashes",
+        "rf_dnone_mean": 0.9204,
+        "rf_ms": 430.19,
+        "rf_wins_dataset": 0,
+        "rows": 540
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_1063",
+        "domain_tag": "software_engineering",
+        "features": 21,
+        "logreg_c1_mean": 0.8389,
+        "logreg_c1_std": 0.0564,
+        "logreg_ms": 71.44,
+        "n_classes": 2,
+        "name": "kc2",
+        "rf_dnone_mean": 0.8178,
+        "rf_ms": 398.42,
+        "rf_wins_dataset": 0,
+        "rows": 522
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_4534",
+        "domain_tag": "cybersecurity",
+        "features": 30,
+        "logreg_c1_mean": 0.9267,
+        "logreg_c1_std": 0.0067,
+        "logreg_ms": 269.8,
+        "n_classes": 2,
+        "name": "PhishingWebsites",
+        "rf_dnone_mean": 0.9555,
+        "rf_ms": 1170.37,
+        "rf_wins_dataset": 1,
+        "rows": 11055
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_1461",
+        "domain_tag": "finance_telemarketing",
+        "features": 16,
+        "logreg_c1_mean": 0.8909,
+        "logreg_c1_std": 0.0034,
+        "logreg_ms": 1223.01,
+        "n_classes": 2,
+        "name": "bank-marketing",
+        "rf_dnone_mean": 0.9041,
+        "rf_ms": 8537.81,
+        "rf_wins_dataset": 1,
+        "rows": 45211
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "dataset_id": "openml_31",
+        "domain_tag": "credit_risk",
+        "features": 20,
+        "logreg_c1_mean": 0.716,
+        "logreg_c1_std": 0.0328,
+        "logreg_ms": 64.41,
+        "n_classes": 2,
+        "name": "credit-g",
+        "rf_dnone_mean": 0.74,
+        "rf_ms": 454.8,
+        "rf_wins_dataset": 1,
+        "rows": 1000
+      }
+    ]
+  },
+  "ac5_blind_ab_to_ac_selector": {
+    "arms": {
+      "best_fixed_inner": {
+        "mean_regret": 0.00051,
+        "mean_regret_cluster_ci95": [
+          8.3e-05,
+          0.000989
+        ],
+        "median_regret": 0.0,
+        "worst_case_regret": 0.00234
+      },
+      "current_selector": {
+        "mean_regret": 0.03448,
+        "mean_regret_cluster_ci95": [
+          0.010135,
+          0.06293
+        ],
+        "median_regret": 0.01022,
+        "worst_case_regret": 0.1574
+      },
+      "fixed_momentum": {
+        "mean_regret": 0.03537,
+        "mean_regret_cluster_ci95": [
+          0.010766,
+          0.064152
+        ],
+        "median_regret": 0.01295,
+        "worst_case_regret": 0.15803
+      },
+      "fixed_norm_mom_rms": {
+        "mean_regret": 0.00051,
+        "mean_regret_cluster_ci95": [
+          8.3e-05,
+          0.000989
+        ],
+        "median_regret": 0.0,
+        "worst_case_regret": 0.00234
+      },
+      "fixed_sgd": {
+        "mean_regret": 0.03527,
+        "mean_regret_cluster_ci95": [
+          0.011111,
+          0.063536
+        ],
+        "median_regret": 0.01311,
+        "worst_case_regret": 0.1574
+      },
+      "oracle_upper_bound": {
+        "mean_regret": 0.0,
+        "mean_regret_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "median_regret": 0.0,
+        "worst_case_regret": 0.0
+      },
+      "revised_selector": {
+        "mean_regret": 0.00061,
+        "mean_regret_cluster_ci95": [
+          0.000114,
+          0.001171
+        ],
+        "median_regret": 0.0,
+        "worst_case_regret": 0.00241
+      },
+      "simple_heuristic": {
+        "mean_regret": 0.02104,
+        "mean_regret_cluster_ci95": [
+          0.003616,
+          0.044927
+        ],
+        "median_regret": 0.00229,
+        "worst_case_regret": 0.14734
+      }
+    },
+    "current_status_counts": {
+      "NO_SAFE_ADVANTAGE": 11,
+      "SELECTED": 3,
+      "UNCERTAIN": 0
+    },
+    "n_targets": 14,
+    "negative_transfer_vs_sgd": {
+      "current_selector": 0,
+      "norm_mom_rms": 2,
+      "revised_selector": 1
+    },
+    "per_task_results": [
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "forensics_imaging",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.15597,
+          "revised_selector": 0.15597
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.085669,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00143,
+          "current_selector": 0.1574,
+          "fixed_momentum": 0.15803,
+          "fixed_norm_mom_rms": 0.00143,
+          "fixed_sgd": 0.1574,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00143,
+          "simple_heuristic": 0.00143
+        },
+        "revised_lcb": 0.011814,
+        "revised_pred_gain": 0.018479,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.025145,
+        "task_name": "banknote-authentication"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "neurophysiology",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00925,
+          "revised_selector": 0.00925
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.93401,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 4e-05,
+          "current_selector": 4e-05,
+          "fixed_momentum": 0.00939,
+          "fixed_norm_mom_rms": 4e-05,
+          "fixed_sgd": 0.00929,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 4e-05,
+          "simple_heuristic": 4e-05
+        },
+        "revised_lcb": 0.058949,
+        "revised_pred_gain": 0.065615,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.07228,
+        "task_name": "eeg-eye-state"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "atmospheric_chemistry",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00123,
+          "revised_selector": 0.00123
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.87858,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.00124,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00123,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.0
+        },
+        "revised_lcb": 0.017247,
+        "revised_pred_gain": 0.023912,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.030578,
+        "task_name": "ozone-level-8hr"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "climate_simulation",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": -0.00102,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": true,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.052887,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "sgd_base",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00102,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.0001,
+          "fixed_norm_mom_rms": 0.00102,
+          "fixed_sgd": 0.0,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.00102
+        },
+        "revised_lcb": -0.024097,
+        "revised_pred_gain": -0.017431,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "NO_SAFE_ADVANTAGE",
+        "revised_ucb": -0.010766,
+        "task_name": "climate-model-simulation-crashes"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "software_engineering",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00066,
+          "revised_selector": 0.00066
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 2.317371,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "hybrid_blend_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00224,
+          "current_selector": 0.00224,
+          "fixed_momentum": 0.00256,
+          "fixed_norm_mom_rms": 0.00224,
+          "fixed_sgd": 0.0029,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00224,
+          "simple_heuristic": 0.00224
+        },
+        "revised_lcb": 0.072108,
+        "revised_pred_gain": 0.078773,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.085439,
+        "task_name": "kc2"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "cybersecurity",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.03314,
+          "revised_selector": 0.03314
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.093811,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 2e-05,
+          "current_selector": 0.03316,
+          "fixed_momentum": 0.02974,
+          "fixed_norm_mom_rms": 2e-05,
+          "fixed_sgd": 0.03316,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 2e-05,
+          "simple_heuristic": 2e-05
+        },
+        "revised_lcb": 0.03074,
+        "revised_pred_gain": 0.037406,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.044071,
+        "task_name": "PhishingWebsites"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "finance_telemarketing",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00241,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.129415,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.00241,
+          "fixed_momentum": 0.00215,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00241,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00241,
+          "simple_heuristic": 0.0
+        },
+        "revised_lcb": -0.001242,
+        "revised_pred_gain": 0.005424,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.012089,
+        "task_name": "bank-marketing"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "credit_risk",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": -0.00234,
+          "revised_selector": -0.00234
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": true,
+          "revised_selector": true
+        },
+        "nonlinearity_ratio": 0.086449,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "sgd_base",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00234,
+          "current_selector": 0.0,
+          "fixed_momentum": 6e-05,
+          "fixed_norm_mom_rms": 0.00234,
+          "fixed_sgd": 0.0,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00234,
+          "simple_heuristic": 0.00234
+        },
+        "revised_lcb": 0.010559,
+        "revised_pred_gain": 0.017225,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.02389,
+        "task_name": "credit-g"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "marine_biology",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.07716,
+          "revised_selector": 0.07716
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.07716,
+          "fixed_momentum": 0.07913,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.07716,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.07716
+        },
+        "revised_lcb": 0.003422,
+        "revised_pred_gain": 0.010087,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.016753,
+        "task_name": "abalone"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "aerospace_control",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.14734,
+          "revised_selector": 0.14734
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.14734,
+          "fixed_momentum": 0.15158,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.14734,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.14734
+        },
+        "revised_lcb": 0.003503,
+        "revised_pred_gain": 0.010168,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.016834,
+        "task_name": "elevators"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "finance_equities",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.02076,
+          "revised_selector": 0.02076
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.02076,
+          "fixed_momentum": 0.01958,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.02076,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.02076
+        },
+        "revised_lcb": 0.005709,
+        "revised_pred_gain": 0.012374,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.01904,
+        "task_name": "stock"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "air_pollution",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.01692,
+          "revised_selector": 0.01692
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.01692,
+          "fixed_momentum": 0.01651,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.01692,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.01692
+        },
+        "revised_lcb": 0.00743,
+        "revised_pred_gain": 0.014096,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.020761,
+        "task_name": "no2"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "meteorology",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.02172,
+          "revised_selector": 0.02172
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.02172,
+          "fixed_momentum": 0.02175,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.02172,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.02172
+        },
+        "revised_lcb": 0.010778,
+        "revised_pred_gain": 0.017443,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.024109,
+        "task_name": "wind"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "real_estate",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00352,
+          "revised_selector": 0.00352
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.00352,
+          "fixed_momentum": 0.00337,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00352,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.00352
+        },
+        "revised_lcb": 0.005818,
+        "revised_pred_gain": 0.012483,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.019149,
+        "task_name": "house_sales"
+      }
+    ],
+    "revised_status_counts": {
+      "NO_SAFE_ADVANTAGE": 1,
+      "SELECTED": 12,
+      "UNCERTAIN": 1
+    }
+  },
+  "ac5_combined_nested_lodo_selector": {
+    "arms": {
+      "best_fixed_inner": {
+        "mean_regret": 0.00034,
+        "mean_regret_cluster_ci95": [
+          0.000108,
+          0.000625
+        ],
+        "median_regret": 0.0,
+        "worst_case_regret": 0.00234
+      },
+      "current_selector": {
+        "mean_regret": 0.00448,
+        "mean_regret_cluster_ci95": [
+          0.000755,
+          0.008866
+        ],
+        "median_regret": 2e-05,
+        "worst_case_regret": 0.04354
+      },
+      "fixed_momentum": {
+        "mean_regret": 0.02461,
+        "mean_regret_cluster_ci95": [
+          0.011523,
+          0.04095
+        ],
+        "median_regret": 0.00939,
+        "worst_case_regret": 0.15803
+      },
+      "fixed_norm_mom_rms": {
+        "mean_regret": 0.00034,
+        "mean_regret_cluster_ci95": [
+          0.000108,
+          0.000625
+        ],
+        "median_regret": 0.0,
+        "worst_case_regret": 0.00234
+      },
+      "fixed_sgd": {
+        "mean_regret": 0.02479,
+        "mean_regret_cluster_ci95": [
+          0.011931,
+          0.040744
+        ],
+        "median_regret": 0.00929,
+        "worst_case_regret": 0.1574
+      },
+      "oracle_upper_bound": {
+        "mean_regret": 0.0,
+        "mean_regret_cluster_ci95": [
+          0.0,
+          0.0
+        ],
+        "median_regret": 0.0,
+        "worst_case_regret": 0.0
+      },
+      "revised_selector": {
+        "mean_regret": 0.01792,
+        "mean_regret_cluster_ci95": [
+          0.004363,
+          0.034147
+        ],
+        "median_regret": 0.00051,
+        "worst_case_regret": 0.1574
+      },
+      "simple_heuristic": {
+        "mean_regret": 0.01347,
+        "mean_regret_cluster_ci95": [
+          0.00407,
+          0.026183
+        ],
+        "median_regret": 0.00102,
+        "worst_case_regret": 0.14734
+      }
+    },
+    "current_status_counts": {
+      "NO_SAFE_ADVANTAGE": 6,
+      "SELECTED": 20,
+      "UNCERTAIN": 1
+    },
+    "n_tasks": 27,
+    "negative_transfer_vs_sgd": {
+      "current_selector": 3,
+      "norm_mom_rms": 3,
+      "revised_selector": 2
+    },
+    "per_task_results": [
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "medical_imaging",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.03345,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.563113,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.03345,
+          "fixed_momentum": 0.02932,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.03345,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.03345,
+          "simple_heuristic": 0.0
+        },
+        "revised_lcb": -0.000672,
+        "revised_pred_gain": 0.022706,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.046085,
+        "task_name": "breast_cancer_wisconsin"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "clinical_screening",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00293,
+          "revised_selector": 0.00293
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.106273,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "hybrid_blend_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00049,
+          "current_selector": 0.00049,
+          "fixed_momentum": 0.00291,
+          "fixed_norm_mom_rms": 0.00049,
+          "fixed_sgd": 0.00342,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00049,
+          "simple_heuristic": 0.00049
+        },
+        "revised_lcb": 0.002392,
+        "revised_pred_gain": 0.025752,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.049113,
+        "task_name": "diabetes_oml37"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "email_nlp",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.04328,
+          "revised_selector": 0.04328
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.43373,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00026,
+          "current_selector": 0.04354,
+          "fixed_momentum": 0.04227,
+          "fixed_norm_mom_rms": 0.00026,
+          "fixed_sgd": 0.04354,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00026,
+          "simple_heuristic": 0.00026
+        },
+        "revised_lcb": 0.00067,
+        "revised_pred_gain": 0.023962,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.047254,
+        "task_name": "spambase"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "clinical_donor",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00174,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.26814,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 4e-05,
+          "current_selector": 4e-05,
+          "fixed_momentum": 0.00171,
+          "fixed_norm_mom_rms": 4e-05,
+          "fixed_sgd": 0.00178,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00178,
+          "simple_heuristic": 4e-05
+        },
+        "revised_lcb": -0.000755,
+        "revised_pred_gain": 0.022889,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.046533,
+        "task_name": "blood-transfusion-service-center"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "clinical_hepatology",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00051,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.275441,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "UNCERTAIN",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.00051,
+          "fixed_momentum": 0.00057,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00051,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00051,
+          "simple_heuristic": 0.0
+        },
+        "revised_lcb": -0.010016,
+        "revised_pred_gain": 0.013467,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.03695,
+        "task_name": "ilpd"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "speech_acoustics",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00114,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.05455,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 2e-05,
+          "current_selector": 2e-05,
+          "fixed_momentum": 0.0008,
+          "fixed_norm_mom_rms": 2e-05,
+          "fixed_sgd": 0.00116,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00116,
+          "simple_heuristic": 2e-05
+        },
+        "revised_lcb": -0.003731,
+        "revised_pred_gain": 0.01981,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.04335,
+        "task_name": "phoneme"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "chemoinformatics",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.0234,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.409697,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 6e-05,
+          "current_selector": 0.02346,
+          "fixed_momentum": 0.02375,
+          "fixed_norm_mom_rms": 6e-05,
+          "fixed_sgd": 0.02346,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.02346,
+          "simple_heuristic": 6e-05
+        },
+        "revised_lcb": -0.002532,
+        "revised_pred_gain": 0.020874,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.04428,
+        "task_name": "qsar-biodeg"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "forensics_imaging",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.15597,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.085669,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00143,
+          "current_selector": 0.00143,
+          "fixed_momentum": 0.15803,
+          "fixed_norm_mom_rms": 0.00143,
+          "fixed_sgd": 0.1574,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.1574,
+          "simple_heuristic": 0.00143
+        },
+        "revised_lcb": -0.005523,
+        "revised_pred_gain": 0.012403,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.030328,
+        "task_name": "banknote-authentication"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "neurophysiology",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00925,
+          "revised_selector": 0.00925
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.93401,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 4e-05,
+          "current_selector": 0.00929,
+          "fixed_momentum": 0.00939,
+          "fixed_norm_mom_rms": 4e-05,
+          "fixed_sgd": 0.00929,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 4e-05,
+          "simple_heuristic": 4e-05
+        },
+        "revised_lcb": 0.004815,
+        "revised_pred_gain": 0.028783,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.052751,
+        "task_name": "eeg-eye-state"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "atmospheric_chemistry",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00123,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.87858,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.00123,
+          "fixed_momentum": 0.00124,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00123,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00123,
+          "simple_heuristic": 0.0
+        },
+        "revised_lcb": -0.02136,
+        "revised_pred_gain": 0.002063,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.025486,
+        "task_name": "ozone-level-8hr"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "climate_simulation",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": -0.00102,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": true,
+          "norm_mom_rms": true,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.052887,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "sgd_base",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00102,
+          "current_selector": 0.00102,
+          "fixed_momentum": 0.0001,
+          "fixed_norm_mom_rms": 0.00102,
+          "fixed_sgd": 0.0,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.00102
+        },
+        "revised_lcb": -0.026475,
+        "revised_pred_gain": -0.002917,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.020641,
+        "task_name": "climate-model-simulation-crashes"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "software_engineering",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00066,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 2.317371,
+        "objective_kind": "logistic",
+        "old_selector_pick": "sgd_base",
+        "old_selector_status": "NO_SAFE_ADVANTAGE",
+        "oracle_best": "hybrid_blend_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00224,
+          "current_selector": 0.0029,
+          "fixed_momentum": 0.00256,
+          "fixed_norm_mom_rms": 0.00224,
+          "fixed_sgd": 0.0029,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0029,
+          "simple_heuristic": 0.00224
+        },
+        "revised_lcb": -0.013485,
+        "revised_pred_gain": 0.009995,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.033475,
+        "task_name": "kc2"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "cybersecurity",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.03314,
+          "revised_selector": 0.03314
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.093811,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 2e-05,
+          "current_selector": 2e-05,
+          "fixed_momentum": 0.02974,
+          "fixed_norm_mom_rms": 2e-05,
+          "fixed_sgd": 0.03316,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 2e-05,
+          "simple_heuristic": 2e-05
+        },
+        "revised_lcb": 0.038504,
+        "revised_pred_gain": 0.062226,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.085947,
+        "task_name": "PhishingWebsites"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "finance_telemarketing",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00241,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.129415,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.00215,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00241,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00241,
+          "simple_heuristic": 0.0
+        },
+        "revised_lcb": -0.020864,
+        "revised_pred_gain": 0.002583,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.02603,
+        "task_name": "bank-marketing"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "credit_risk",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": -0.00234,
+          "revised_selector": -0.00234
+        },
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "current_selector": true,
+          "norm_mom_rms": true,
+          "revised_selector": true
+        },
+        "nonlinearity_ratio": 0.086449,
+        "objective_kind": "logistic",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "sgd_base",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00234,
+          "current_selector": 0.00234,
+          "fixed_momentum": 6e-05,
+          "fixed_norm_mom_rms": 0.00234,
+          "fixed_sgd": 0.0,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00234,
+          "simple_heuristic": 0.00234
+        },
+        "revised_lcb": 0.011154,
+        "revised_pred_gain": 0.034343,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.057532,
+        "task_name": "credit-g"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "clinical_regression",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": -0.00123,
+          "revised_selector": -0.00123
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": true,
+          "norm_mom_rms": true,
+          "revised_selector": true
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "momentum_0.7",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00126,
+          "current_selector": 0.00126,
+          "fixed_momentum": 0.0,
+          "fixed_norm_mom_rms": 0.00126,
+          "fixed_sgd": 3e-05,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.00126,
+          "simple_heuristic": 3e-05
+        },
+        "revised_lcb": 0.002565,
+        "revised_pred_gain": 0.025876,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.049187,
+        "task_name": "diabetes_efron2004"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "automotive",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.01681,
+          "revised_selector": 0.01681
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.01693,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.01681,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.01681
+        },
+        "revised_lcb": 0.002636,
+        "revised_pred_gain": 0.026093,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.04955,
+        "task_name": "autoMpg"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "building_physics",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.01342,
+          "revised_selector": 0.01342
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.01377,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.01342,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.01342
+        },
+        "revised_lcb": 0.025573,
+        "revised_pred_gain": 0.049397,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.073222,
+        "task_name": "energy_efficiency"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "spatial_econometrics",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.03075,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.03079,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.03075,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.03075,
+          "simple_heuristic": 0.03075
+        },
+        "revised_lcb": -0.002935,
+        "revised_pred_gain": 0.020471,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.043877,
+        "task_name": "space_ga"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "computer_systems",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00641,
+          "revised_selector": 0.00641
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 1e-05,
+          "current_selector": 1e-05,
+          "fixed_momentum": 0.00623,
+          "fixed_norm_mom_rms": 1e-05,
+          "fixed_sgd": 0.00642,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 1e-05,
+          "simple_heuristic": 0.00642
+        },
+        "revised_lcb": 0.008068,
+        "revised_pred_gain": 0.031348,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.054627,
+        "task_name": "cpu_small"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AB_DEV",
+        "domain_tag": "robotics_kinematics",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00075,
+          "revised_selector": 0.00075
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.0002,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00075,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.00075
+        },
+        "revised_lcb": 0.016644,
+        "revised_pred_gain": 0.039644,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.062644,
+        "task_name": "kin8nm"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "marine_biology",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.07716,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.07913,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.07716,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.07716,
+          "simple_heuristic": 0.07716
+        },
+        "revised_lcb": -0.004739,
+        "revised_pred_gain": 0.017779,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.040297,
+        "task_name": "abalone"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "aerospace_control",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.14734,
+          "revised_selector": 0.0
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.15158,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.14734,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.14734,
+          "simple_heuristic": 0.14734
+        },
+        "revised_lcb": -0.012902,
+        "revised_pred_gain": 0.004184,
+        "revised_selector_pick": "sgd_base",
+        "revised_selector_status": "UNCERTAIN",
+        "revised_ucb": 0.021269,
+        "task_name": "elevators"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "finance_equities",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.02076,
+          "revised_selector": 0.02076
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.01958,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.02076,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.02076
+        },
+        "revised_lcb": 0.000769,
+        "revised_pred_gain": 0.024162,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.047554,
+        "task_name": "stock"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "air_pollution",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.01692,
+          "revised_selector": 0.01692
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.01651,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.01692,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.01692
+        },
+        "revised_lcb": 0.00643,
+        "revised_pred_gain": 0.029836,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.053243,
+        "task_name": "no2"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "meteorology",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.02172,
+          "revised_selector": 0.02172
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.02175,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.02172,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.02172
+        },
+        "revised_lcb": 0.009367,
+        "revised_pred_gain": 0.032824,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.056281,
+        "task_name": "wind"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "real_estate",
+        "gain_vs_sgd": {
+          "direct_norm_mom_rms": 0.00352,
+          "revised_selector": 0.00352
+        },
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "current_selector": false,
+          "norm_mom_rms": false,
+          "revised_selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "old_selector_pick": "norm_mom_rms",
+        "old_selector_status": "SELECTED",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "current_selector": 0.0,
+          "fixed_momentum": 0.00337,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00352,
+          "oracle_upper_bound": 0.0,
+          "revised_selector": 0.0,
+          "simple_heuristic": 0.00352
+        },
+        "revised_lcb": 0.045626,
+        "revised_pred_gain": 0.06873,
+        "revised_selector_pick": "norm_mom_rms",
+        "revised_selector_status": "SELECTED",
+        "revised_ucb": 0.091835,
+        "task_name": "house_sales"
+      }
+    ],
+    "revised_status_counts": {
+      "NO_SAFE_ADVANTAGE": 0,
+      "SELECTED": 14,
+      "UNCERTAIN": 13
+    }
+  },
+  "ac6_cross_domain_transfer": {
+    "cross_logistic_to_mse": {
+      "direct_ci95": [
+        0.014373,
+        0.091153
+      ],
+      "direct_mean_gain_vs_sgd": 0.0479,
+      "direct_nt_count": 0,
+      "n_targets": 6,
+      "revised_ci95": [
+        0.014373,
+        0.091153
+      ],
+      "revised_coverage_selected": 6,
+      "revised_mean_gain_vs_sgd": 0.0479,
+      "revised_nt_count": 0
+    },
+    "cross_mse_to_logistic": {
+      "direct_ci95": [
+        0.000655,
+        0.06345
+      ],
+      "direct_mean_gain_vs_sgd": 0.02491,
+      "direct_nt_count": 2,
+      "n_targets": 8,
+      "revised_ci95": [
+        0.000655,
+        0.06345
+      ],
+      "revised_coverage_selected": 8,
+      "revised_mean_gain_vs_sgd": 0.02491,
+      "revised_nt_count": 2
+    },
+    "status": "ESTABLISHED",
+    "within_logistic_ab_to_ac": {
+      "direct_ci95": [
+        0.000655,
+        0.06345
+      ],
+      "direct_mean_gain_vs_sgd": 0.02491,
+      "direct_nt_count": 2,
+      "n_targets": 8,
+      "revised_ci95": [
+        0.000782,
+        0.063541
+      ],
+      "revised_coverage_selected": 7,
+      "revised_mean_gain_vs_sgd": 0.02504,
+      "revised_nt_count": 1
+    },
+    "within_mse_ab_to_ac": {
+      "direct_ci95": [
+        0.014373,
+        0.091153
+      ],
+      "direct_mean_gain_vs_sgd": 0.0479,
+      "direct_nt_count": 0,
+      "n_targets": 6,
+      "revised_ci95": [
+        0.00628,
+        0.0455
+      ],
+      "revised_coverage_selected": 4,
+      "revised_mean_gain_vs_sgd": 0.02276,
+      "revised_nt_count": 0
+    }
+  },
+  "ac7_domain_packs": {
+    "packs": [
+      {
+        "domain_id": "numerical_optimization",
+        "lifecycle_state": "VALIDATED",
+        "manifest_sha256": "7f4ee889a277f4b76a44fed6a203e7fbd6dab0e16c5d82957b0ec092c29823d5",
+        "version": "1.0.0"
+      },
+      {
+        "domain_id": "scientific_experimentation",
+        "lifecycle_state": "VALIDATED",
+        "manifest_sha256": "fa8016b063143d462f78b8b071a404f37f17be0ea4d3ab17a4ce4afab53e204e",
+        "version": "1.0.0"
+      },
+      {
+        "domain_id": "tabular_ml",
+        "lifecycle_state": "VALIDATED",
+        "manifest_sha256": "54ba441db3b68fcae4c586c11816eb889288636bc5e4dbc698a88ad2e6028012",
+        "version": "1.0.0"
+      }
+    ],
+    "validation": {
+      "all_valid": true,
+      "count": 3,
+      "results": [
+        {
+          "domain_id": "numerical_optimization",
+          "errors": [],
+          "lifecycle_state": "VALIDATED",
+          "valid": true
+        },
+        {
+          "domain_id": "scientific_experimentation",
+          "errors": [],
+          "lifecycle_state": "VALIDATED",
+          "valid": true
+        },
+        {
+          "domain_id": "tabular_ml",
+          "errors": [],
+          "lifecycle_state": "VALIDATED",
+          "valid": true
+        }
+      ]
+    }
+  },
+  "ac8_native_parity": {
+    "is_stale_tmp_wheel": false,
+    "native_contract": "v75-fp64-exact-v1",
+    "native_file": "/tmp/amde_ac_unpack_jbq483/_amde_v75_core/__init__.py",
+    "native_loaded": true,
+    "overflow_guard_parity_programs": 1,
+    "programs_bitwise_parity_passed": 18
+  },
+  "ac8_performance": {
+    "mean_geometry_ms_per_task": 9.416,
+    "peak_rss_mb": 298.75,
+    "selector_blind_ms_total": 2.237,
+    "selector_lodo_ms_total": 70.429,
+    "total_script_runtime_s": 176.58,
+    "voi_policy_eval_ms": 0.75
+  },
+  "corpus_summary": {
+    "clf_ab_dev": 11,
+    "clf_ac_heldout": 12,
+    "clf_total": 23,
+    "opt_ab_dev": 13,
+    "opt_ac_heldout": 14,
+    "opt_tasks_total": 27,
+    "reg_total": 12,
+    "total_datasets": 35
+  },
+  "schema": "amde-v8-phase-ac-results/1.0.0"
+}

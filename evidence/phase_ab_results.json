@@ -1,0 +1,632 @@
+{
+  "ab4_cluster_voi_calibration": {
+    "brier_cluster_bootstrap_ci95": [
+      0.27,
+      0.33
+    ],
+    "brier_score": 0.3,
+    "ece_4bin": 0.545455,
+    "n_clusters": 11,
+    "phase_aa_tie_diagnosis": "In Phase AA, budget_ms=45.0 allowed all 3 heuristics (VOI, lowest-cost, highest-uncertainty) to select cheap logreg_c0.2 (10ms) + logreg_c1.0 (25ms), giving identical 0.0 regret on the 2 easy target datasets.",
+    "pre_registered_pass": false,
+    "reliability_bins": [
+      {
+        "bin": "[0.25,0.50]",
+        "count": 5,
+        "emp_freq": 1.0,
+        "mean_pred": 0.4
+      },
+      {
+        "bin": "[0.50,0.75]",
+        "count": 6,
+        "emp_freq": 0.0,
+        "mean_pred": 0.5
+      }
+    ],
+    "status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED",
+    "target": "P(rf_dnone_n32 > logreg_c1.0) at dataset level (LODO)",
+    "tight_budget_35pct_voi_comparison": {
+      "best_possible_single_value": 0.1558,
+      "budget_ms": 2789.18,
+      "leakage_audit": "voi_candidates use ONLY cheap baseline headroom (1 - logreg_c1_mean); rf_dnone_mean is withheld until post-selection realized_gain scoring; rf_ms is measured compute cost.",
+      "policies": {
+        "highest_uncertainty_first": {
+          "best_single_regret": 0.1226,
+          "chosen": [
+            "rf_vs_lr:spambase",
+            "rf_vs_lr:qsar-biodeg",
+            "rf_vs_lr:iris_uci",
+            "rf_vs_lr:wine_uci"
+          ],
+          "total_cost_ms": 2697.7,
+          "total_ig_bits": 1.8949,
+          "total_realized_value": 0.0351
+        },
+        "lowest_cost_first": {
+          "best_single_regret": 0.1558,
+          "chosen": [
+            "rf_vs_lr:wine_uci",
+            "rf_vs_lr:iris_uci",
+            "rf_vs_lr:blood-transfusion-service-center",
+            "rf_vs_lr:diabetes_oml37",
+            "rf_vs_lr:ilpd",
+            "rf_vs_lr:breast_cancer_wisconsin"
+          ],
+          "total_cost_ms": 2593.24,
+          "total_ig_bits": 2.1658,
+          "total_realized_value": 0.0
+        },
+        "no_additional_experiment": {
+          "best_single_regret": 0.1558,
+          "chosen": [],
+          "total_cost_ms": 0.0,
+          "total_ig_bits": 0.0,
+          "total_realized_value": 0.0
+        },
+        "random": {
+          "best_single_regret": 0.1539,
+          "chosen": [
+            "rf_vs_lr:ilpd",
+            "rf_vs_lr:digits_uci",
+            "rf_vs_lr:iris_uci",
+            "rf_vs_lr:blood-transfusion-service-center",
+            "rf_vs_lr:qsar-biodeg"
+          ],
+          "total_cost_ms": 2686.62,
+          "total_ig_bits": 1.8956,
+          "total_realized_value": 0.003
+        },
+        "voi_utility_per_cost": {
+          "best_single_regret": 0.0935,
+          "chosen": [
+            "rf_vs_lr:ilpd",
+            "rf_vs_lr:blood-transfusion-service-center",
+            "rf_vs_lr:diabetes_oml37",
+            "rf_vs_lr:steel-plates-fault"
+          ],
+          "total_cost_ms": 2449.37,
+          "total_ig_bits": 0.9679,
+          "total_realized_value": 0.0623
+        }
+      },
+      "random_20seed_mean_best_single_regret": 0.1111,
+      "random_20seed_min_max_regret": [
+        0.0,
+        0.1558
+      ]
+    }
+  },
+  "ab4_per_dataset_clf_scores": [
+    {
+      "features": 30,
+      "fold_rf_wins": [
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "logreg_c1_mean": 0.9772,
+      "logreg_ms": 94.43,
+      "n_classes": 2,
+      "name": "breast_cancer_wisconsin",
+      "rf_dnone_mean": 0.9649,
+      "rf_ms": 483.32,
+      "rf_wins_dataset": 0,
+      "rows": 569
+    },
+    {
+      "features": 13,
+      "fold_rf_wins": [
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "logreg_c1_mean": 0.9829,
+      "logreg_ms": 84.05,
+      "n_classes": 3,
+      "name": "wine_uci",
+      "rf_dnone_mean": 0.9717,
+      "rf_ms": 372.55,
+      "rf_wins_dataset": 0,
+      "rows": 178
+    },
+    {
+      "features": 4,
+      "fold_rf_wins": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "logreg_c1_mean": 0.96,
+      "logreg_ms": 77.88,
+      "n_classes": 3,
+      "name": "iris_uci",
+      "rf_dnone_mean": 0.9533,
+      "rf_ms": 377.07,
+      "rf_wins_dataset": 0,
+      "rows": 150
+    },
+    {
+      "features": 64,
+      "fold_rf_wins": [
+        0,
+        1,
+        1,
+        0,
+        1
+      ],
+      "logreg_c1_mean": 0.9683,
+      "logreg_ms": 1568.66,
+      "n_classes": 10,
+      "name": "digits_uci",
+      "rf_dnone_mean": 0.9694,
+      "rf_ms": 817.16,
+      "rf_wins_dataset": 1,
+      "rows": 1797
+    },
+    {
+      "features": 8,
+      "fold_rf_wins": [
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "logreg_c1_mean": 0.772,
+      "logreg_ms": 65.61,
+      "n_classes": 2,
+      "name": "diabetes_oml37",
+      "rf_dnone_mean": 0.7643,
+      "rf_ms": 457.64,
+      "rf_wins_dataset": 0,
+      "rows": 768
+    },
+    {
+      "features": 57,
+      "fold_rf_wins": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "logreg_c1_mean": 0.9155,
+      "logreg_ms": 347.35,
+      "n_classes": 2,
+      "name": "spambase",
+      "rf_dnone_mean": 0.9487,
+      "rf_ms": 1358.35,
+      "rf_wins_dataset": 1,
+      "rows": 4601
+    },
+    {
+      "features": 4,
+      "fold_rf_wins": [
+        0,
+        0,
+        1,
+        0,
+        1
+      ],
+      "logreg_c1_mean": 0.77,
+      "logreg_ms": 68.09,
+      "n_classes": 2,
+      "name": "blood-transfusion-service-center",
+      "rf_dnone_mean": 0.758,
+      "rf_ms": 442.03,
+      "rf_wins_dataset": 0,
+      "rows": 748
+    },
+    {
+      "features": 10,
+      "fold_rf_wins": [
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "logreg_c1_mean": 0.7153,
+      "logreg_ms": 93.39,
+      "n_classes": 2,
+      "name": "ilpd",
+      "rf_dnone_mean": 0.7101,
+      "rf_ms": 460.63,
+      "rf_wins_dataset": 0,
+      "rows": 583
+    },
+    {
+      "features": 5,
+      "fold_rf_wins": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "logreg_c1_mean": 0.75,
+      "logreg_ms": 100.78,
+      "n_classes": 2,
+      "name": "phoneme",
+      "rf_dnone_mean": 0.9058,
+      "rf_ms": 1521.55,
+      "rf_wins_dataset": 1,
+      "rows": 5404
+    },
+    {
+      "features": 41,
+      "fold_rf_wins": [
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "logreg_c1_mean": 0.8739,
+      "logreg_ms": 139.49,
+      "n_classes": 2,
+      "name": "qsar-biodeg",
+      "rf_dnone_mean": 0.8758,
+      "rf_ms": 589.73,
+      "rf_wins_dataset": 1,
+      "rows": 1055
+    },
+    {
+      "features": 27,
+      "fold_rf_wins": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "logreg_c1_mean": 0.7213,
+      "logreg_ms": 698.39,
+      "n_classes": 7,
+      "name": "steel-plates-fault",
+      "rf_dnone_mean": 0.7836,
+      "rf_ms": 1089.07,
+      "rf_wins_dataset": 1,
+      "rows": 1941
+    }
+  ],
+  "ab5_ab6_ab7_nested_lodo_optimizer_selection": {
+    "mean_regret_vs_oracle_across_tasks": {
+      "best_fixed_inner": 0.00016,
+      "fixed_momentum": 0.01302,
+      "fixed_norm_mom_rms": 0.00016,
+      "fixed_sgd": 0.0135,
+      "objective_aware_selector": 0.00562,
+      "oracle_upper_bound": 0.0,
+      "simple_heuristic": 0.00531
+    },
+    "n_tasks": 13,
+    "negative_transfer_count_vs_sgd": {
+      "always_norm_mom_rms": 1,
+      "objective_aware_selector": 0
+    },
+    "per_task_results": [
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.563113,
+        "objective_kind": "logistic",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "fixed_momentum": 0.02932,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.03345,
+          "objective_aware_selector": 0.0,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.0
+        },
+        "selector_pick": "norm_mom_rms",
+        "selector_status": "SELECTED",
+        "task_name": "breast_cancer_wisconsin"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.106273,
+        "objective_kind": "logistic",
+        "oracle_best": "hybrid_blend_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00049,
+          "fixed_momentum": 0.00291,
+          "fixed_norm_mom_rms": 0.00049,
+          "fixed_sgd": 0.00342,
+          "objective_aware_selector": 0.00342,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.00049
+        },
+        "selector_pick": "sgd_base",
+        "selector_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "diabetes_oml37"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.43373,
+        "objective_kind": "logistic",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00026,
+          "fixed_momentum": 0.04227,
+          "fixed_norm_mom_rms": 0.00026,
+          "fixed_sgd": 0.04354,
+          "objective_aware_selector": 0.00026,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.00026
+        },
+        "selector_pick": "norm_mom_rms",
+        "selector_status": "SELECTED",
+        "task_name": "spambase"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.26814,
+        "objective_kind": "logistic",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 4e-05,
+          "fixed_momentum": 0.00171,
+          "fixed_norm_mom_rms": 4e-05,
+          "fixed_sgd": 0.00178,
+          "objective_aware_selector": 4e-05,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 4e-05
+        },
+        "selector_pick": "norm_mom_rms",
+        "selector_status": "SELECTED",
+        "task_name": "blood-transfusion-service-center"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.275441,
+        "objective_kind": "logistic",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "fixed_momentum": 0.00057,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00051,
+          "objective_aware_selector": 0.0,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.0
+        },
+        "selector_pick": "norm_mom_rms",
+        "selector_status": "SELECTED",
+        "task_name": "ilpd"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.05455,
+        "objective_kind": "logistic",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 2e-05,
+          "fixed_momentum": 0.0008,
+          "fixed_norm_mom_rms": 2e-05,
+          "fixed_sgd": 0.00116,
+          "objective_aware_selector": 0.00116,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 2e-05
+        },
+        "selector_pick": "sgd_base",
+        "selector_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "phoneme"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "norm_mom_rms",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.409697,
+        "objective_kind": "logistic",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 6e-05,
+          "fixed_momentum": 0.02375,
+          "fixed_norm_mom_rms": 6e-05,
+          "fixed_sgd": 0.02346,
+          "objective_aware_selector": 6e-05,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 6e-05
+        },
+        "selector_pick": "norm_mom_rms",
+        "selector_status": "SELECTED",
+        "task_name": "qsar-biodeg"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": true,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "oracle_best": "momentum_0.7",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.00126,
+          "fixed_momentum": 0.0,
+          "fixed_norm_mom_rms": 0.00126,
+          "fixed_sgd": 3e-05,
+          "objective_aware_selector": 3e-05,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 3e-05
+        },
+        "selector_pick": "sgd_base",
+        "selector_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "diabetes_efron2004"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "fixed_momentum": 0.01693,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.01681,
+          "objective_aware_selector": 0.01681,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.01681
+        },
+        "selector_pick": "sgd_base",
+        "selector_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "autoMpg"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "fixed_momentum": 0.01377,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.01342,
+          "objective_aware_selector": 0.01342,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.01342
+        },
+        "selector_pick": "sgd_base",
+        "selector_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "energy_efficiency"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "fixed_momentum": 0.03079,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.03075,
+          "objective_aware_selector": 0.03075,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.03075
+        },
+        "selector_pick": "sgd_base",
+        "selector_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "space_ga"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "oracle_best": "rms_comm_a",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 1e-05,
+          "fixed_momentum": 0.00623,
+          "fixed_norm_mom_rms": 1e-05,
+          "fixed_sgd": 0.00642,
+          "objective_aware_selector": 0.00642,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.00642
+        },
+        "selector_pick": "sgd_base",
+        "selector_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "cpu_small"
+      },
+      {
+        "best_fixed_inner": "norm_mom_rms",
+        "heuristic_pick": "sgd_base",
+        "negative_transfer_vs_sgd": {
+          "norm_mom_rms": false,
+          "selector": false
+        },
+        "nonlinearity_ratio": 0.0,
+        "objective_kind": "mse",
+        "oracle_best": "norm_mom_rms",
+        "regret_vs_oracle": {
+          "best_fixed_inner": 0.0,
+          "fixed_momentum": 0.0002,
+          "fixed_norm_mom_rms": 0.0,
+          "fixed_sgd": 0.00075,
+          "objective_aware_selector": 0.00075,
+          "oracle_upper_bound": 0.0,
+          "simple_heuristic": 0.00075
+        },
+        "selector_pick": "sgd_base",
+        "selector_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "kin8nm"
+      }
+    ],
+    "selector_status_counts": {
+      "NO_SAFE_ADVANTAGE": 8,
+      "SELECTED": 5,
+      "UNCERTAIN": 0
+    }
+  },
+  "ab9_perf": {
+    "native_rust_core_used": true,
+    "peak_rss_mb": 241.63,
+    "total_script_runtime_s": 86.81
+  },
+  "corpus_summary": {
+    "clf_clusters": 11,
+    "obj_selector_tasks": 13,
+    "reg_clusters": 6,
+    "total_included": 17
+  }
+}

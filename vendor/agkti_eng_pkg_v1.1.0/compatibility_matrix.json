@@ -1,0 +1,61 @@
+{
+  "agkti_host_verified": {
+    "architecture": "x86_64",
+    "os": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "sqlite": "3.46.1"
+  },
+  "generated_at": "2026-12-25T05:56:06+00:00",
+  "schema_version": "agkti-eng-pkg/1.1.0",
+  "targets": [
+    {
+      "component": "AGKTI core",
+      "linux_wsl2": "VERIFIED",
+      "macos": "NOT_TESTED_IN_WSL2",
+      "runtime": "Python >=3.10 (stdlib + pytest/jsonschema dev)",
+      "windows": "NOT_TESTED_IN_WSL2"
+    },
+    {
+      "component": "AMDE V7.5 Rust native core",
+      "linux_wsl2": "VERIFIED (540c6b7 wheel 64efdaf2...)",
+      "macos": "CI_ONLY_AIM_ULTRA_05d790a",
+      "runtime": "Rust 1.99.1 / PyO3 abi3-py310 / maturin 1.16.0",
+      "windows": "CI_ONLY_AIM_ULTRA_05d790a"
+    },
+    {
+      "component": "serde_json float roundtrip",
+      "linux_wsl2": "VERIFIED (233/233 in amde_egraph+amde_py)",
+      "macos": "UNVERIFIED",
+      "runtime": "serde_json 1.0.157 features=['float_roundtrip']",
+      "windows": "UNVERIFIED"
+    },
+    {
+      "component": "SIMD AVX2/AVX-512 update_x",
+      "linux_wsl2": "1_ULP_FMA_TAIL_ASYMMETRY_DOCUMENTED",
+      "macos": "NEON_UNVERIFIED",
+      "runtime": "x86_64 AVX2+FMA / AVX-512F",
+      "windows": "UNVERIFIED"
+    },
+    {
+      "component": "Subprocess cleanup (taskkill)",
+      "linux_wsl2": "POSIX_LIVE_VERIFIED_WIN_MOCKED",
+      "macos": "NOT_TESTED",
+      "runtime": "Windows taskkill / POSIX wait_procs",
+      "windows": "UNVERIFIED_NATIVE_TIMEOUT"
+    },
+    {
+      "component": "Memory limit enforcement",
+      "linux_wsl2": "NOT_ENFORCED_UNPRIVILEGED (memory_limit_enforced=false)",
+      "macos": "UNVERIFIED",
+      "runtime": "cgroup v2 / RLIMIT_AS / Win32 JobObject",
+      "windows": "COMMIT_LIMIT_ONLY_NOT_RSS"
+    },
+    {
+      "component": "AIM ULTRA GA subsystem",
+      "linux_wsl2": "VERIFIED_58_58_CI_ON_05d790a",
+      "macos": "CI_58_58_ON_05d790a",
+      "runtime": "tag aim-ultra-ga-20261224 @ 8122a33 (read-only)",
+      "windows": "Q10_EXT_RECEIPT_VERIFIED_WIN10_PY3145"
+    }
+  ]
+}

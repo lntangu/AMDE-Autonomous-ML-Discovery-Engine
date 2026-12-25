@@ -1,0 +1,25 @@
+{
+  "schema": "amde-v8-phase-aa-acceptance/1.0.0",
+  "overall_scope_note": "Separate dimension verdicts; NOT collapsed into one positive label.",
+  "existing_private_rc_scope": "QUALIFIED_PRIVATE_RELEASE_CANDIDATE (no GA, no PyPI, no public release)",
+  "verdicts": {
+    "engineering_correctness": {"verdict": "PASS", "evidence": "53/53 POSIX, 51/53 Windows (3 POSIX-skipped), 0 warnings, 0-ULP parity on v7.5.1/V8"},
+    "real_data_validity": {"verdict": "PASS_WITH_LIMITATIONS", "evidence": "5 genuine BSD-3-Clause public benchmark datasets (3,136 rows; iris duplicate row caught by PR-003); 0 production field logs"},
+    "voi_calibration": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence": "LODO across 4 UCI clf datasets: brier=0.2244 CI95=[0.1204,0.3424], ece=0.2333; preserves INSUFFICIENT_EVIDENCE_UNCALIBRATED"},
+    "world_model_predictive_performance": {"verdict": "PASS_WITH_LIMITATIONS", "evidence": "Structural/temporal replay deterministic (105/105 events, SHA-256 match); empirical prediction remains UNCALIBRATED (<5 independent domains)"},
+    "cross_domain_transfer": {"verdict": "PASS_WITH_LIMITATIONS", "evidence": "Mixed/task-dependent: POSITIVE transfer on Breast Cancer L2 logreg (norm_mom_rms/rms_comm_a val_loss 0.0813 vs SGD 0.1147, acc 0.9807 vs 0.9684); slight NEGATIVE transfer on Diabetes Ridge (-0.0013 to -0.0018 MSE). NOT universally established."},
+    "domain_pack_maturity": {"verdict": "PASS_WITH_LIMITATIONS", "evidence": "tabular_ml, numerical_optimization, scientific_experimentation remain VALIDATED (verified end-to-end on real UCI/optimization workloads; promote to VERIFIED/QUALIFIED only after broader external corpora)"},
+    "product_usability": {"verdict": "PASS", "evidence": "12-step clean-install CLI workflow verified on Ubuntu/Windows/macOS CI without editing Python source"},
+    "security": {"verdict": "PASS", "evidence": "IP-pinned anti-DNS-rebinding HTTPS, non-blocking bounded POSIX drain, symlink-before-resolve Domain Pack check, fail-closed Evolution gate, zero pickle/shell=True"},
+    "reproducibility": {"verdict": "PASS", "evidence": "Bit-identical POSIX wheels & Linux native abi3 wheels, exact SHA-256 dataset & AGKTI pins, 0.0 replay diffs"},
+    "performance": {"verdict": "PASS", "evidence": "Fresh VmRSS 11.61 MB, cold startup 48.26 ms, 250-ent WM write 80.43 ms / replay 4.87 ms, 500-cand VOI 1.73 ms, POSIX cancel overhead ~22 ms above 150 ms timer"}
+  },
+  "aa11_next_roadmap_priorities": [
+    "1. Acquire >=12 independent real-world tabular & regression datasets (e.g. OpenML-CC18 subset with explicit licenses) to reach statistical power floor for VOI LODO calibration (Brier/ECE CI narrowing).",
+    "2. Add condition-number / curvature gating so Algorithm Discovery chooses adaptive normalized optimizers (norm_mom_rms) on logistic/non-quadratic losses while retaining SGD/momentum on well-conditioned Ridge.",
+    "3. Upgrade WorldModel.predict_outcome from empirical mean to dataset-meta-feature conditioned predictor evaluated strictly temporally.",
+    "4. Promote tabular_ml/numerical_optimization/scientific_experimentation packs from VALIDATED -> VERIFIED/QUALIFIED once >=12 dataset benchmark gates pass.",
+    "5. Benchmark and reduce peak RSS after lazy sklearn import (currently 525.84 MB after 5 datasets).",
+    "6. Add optional Intel macOS runner if Intel Mac becomes a formal compatibility target."
+  ]
+}

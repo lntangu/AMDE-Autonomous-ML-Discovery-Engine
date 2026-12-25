@@ -1,0 +1,55 @@
+{
+  "manifest_schema": "amde-v8-private-rc/1.0.0",
+  "decision": "QUALIFIED_PRIVATE_RELEASE_CANDIDATE",
+  "ga_declared": false,
+  "public_release": false,
+  "pypi_published": false,
+  "repository": "https://github.com/lntangu/amde-v8-foundation",
+  "visibility": "PRIVATE",
+  "u2_status_commit": "93feaed96efe521305756fcd15ff2099e73ce292",
+  "rc_code_commit": "f93126e1e646d61d9f5f185cb5ef6164c18a16d0",
+  "ci_run_id": 51736810198,
+  "ci_run_url": "https://github.com/lntangu/amde-v8-foundation/actions/runs/51736810198",
+  "ci_conclusion": "success",
+  "node20_warnings": 0,
+  "sklearn_c_future_warnings": 0,
+  "packaged_domain_manifests": [
+    "amde_v8/domain_packs/numerical_optimization/domain_manifest.json",
+    "amde_v8/domain_packs/scientific_experimentation/domain_manifest.json",
+    "amde_v8/domain_packs/tabular_ml/domain_manifest.json"
+  ],
+  "frozen_baselines_untouched": {
+    "v75_0_freeze_commit": "980b7d56767ee24c6c7190b6ef0b4a6e98805e7b",
+    "v75_1_patch_commit": "37b0eb81465aa78a4232ce1b0615f2440d1a071c",
+    "agkti_commit": "c90abbb8b4ee5bcd8562746301da4b68d3d3a568",
+    "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e",
+    "aim_ultra_ga_commit": "8122a3351200aab06ead76271b856b61373308eb"
+  },
+  "matrix": [
+    {"cell": "ubuntu-latest / py3.10", "pytest": "53 passed, 1 skipped in 5.24s"},
+    {"cell": "ubuntu-latest / py3.12", "pytest": "53 passed, 1 skipped in 4.86s"},
+    {"cell": "ubuntu-latest / py3.14", "pytest": "53 passed, 1 skipped in 5.21s"},
+    {"cell": "macos-latest / py3.12", "pytest": "53 passed, 1 skipped in 4.34s"},
+    {"cell": "windows-latest / py3.12", "pytest": "51 passed, 3 skipped in 10.46s"}
+  ],
+  "wheels": [
+    {"target": "manylinux_2_34_x86_64 (py3.10/3.12/3.14)", "file": "amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl", "bytes": 355541, "sha256": "85d445b5c739aae95998b87720e57e4d2d2a57d90e08f7cc20ed66fa56802d22"},
+    {"target": "win_amd64 (py3.12)", "file": "amde_v75_core-7.5.0a1-cp310-abi3-win_amd64.whl", "bytes": 215035, "sha256": "5a8ccef5492c67116e5cc238cc321af075d235568a33f27d357bc804e5971784"},
+    {"target": "macosx_11_0_arm64 (py3.12)", "file": "amde_v75_core-7.5.0a1-cp310-abi3-macosx_11_0_arm64.whl", "bytes": 313834, "sha256": "3e9949ffc4fb7bd25af8615078c5bcc48a35267e540d1a84ba71db0f60a6b4aa"},
+    {"target": "py3-none-any (POSIX x4)", "file": "amde_v8_foundation-8.0.0a1-py3-none-any.whl", "bytes": 83186, "sha256": "2badbd5f4583f10cb9a9aada0505bc6a23c31693e24a0e5459145b85875579d0"},
+    {"target": "py3-none-any (Windows)", "file": "amde_v8_foundation-8.0.0a1-py3-none-any.whl", "bytes": 83195, "sha256": "75e6b6f7f56c7c6cef5ef79f6658174860ffdcb8ae6b6be2fcb6495001acc8b1"}
+  ],
+  "evidence_files": {
+    "phase_v_calibration_audit": "evidence/phase_v_calibration_audit.json",
+    "phase_x_cross_domain_eval": "evidence/phase_x_cross_domain_eval.json",
+    "phase_y_perf_benchmark": "evidence/phase_y_perf_benchmark.json"
+  },
+  "limitations": [
+    "Phase V calibration status is honestly INSUFFICIENT_EVIDENCE_UNCALIBRATED (synthetic optimization benchmark corpus only; 0 production ML field logs).",
+    "Phase X cross_domain_transfer is NOT_ESTABLISHED.",
+    "memory_limit_enforced remains false on unprivileged hosts/runners (MONITORED on Linux, UNSUPPORTED on Windows/macOS).",
+    "Intel macOS (x86_64) NOT_TESTED (Apple Silicon arm64 verified).",
+    "Unexpanded acronyms VCFE/DSE/SGFTA/AACE/SG-NNE/CE-OCE/WS-CPS remain UNRESOLVED_SPECIFICATION.",
+    "No V8 GA, no public release, and no PyPI upload authorized."
+  ]
+}

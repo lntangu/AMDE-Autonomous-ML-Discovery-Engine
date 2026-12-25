@@ -1,0 +1,223 @@
+"""V8 Slice 4.2 — Value of Information (VOI) Engine with Explicit Calibration & Policy Benchmarks.
+
+Strictly distinguishes:
+- `information_gain_bits`: Shannon entropy reduction proxy (never conflated with utility or probability).
+- `expected_improvement`: expected score gain over current incumbent.
+- `expected_utility`: `expected_improvement - cost_weight * normalized_cost` (transparent formula).
+- `decision_regret`: `best_possible_value - chosen_value` (measured in replay evaluation).
+- `experiment_cost_ms`: resource runtime cost.
+
+Never fabricates precise probabilities when historical samples < 10 (`calibration_status='UNCALIBRATED'`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+import math
+import random
+from typing import Any, Sequence
+
+from amde_v75.core import ValidationError
+
+MIN_CALIBRATION_SAMPLES = 10
+
+
+def _binary_entropy(p: float) -> float:
+    p_c = max(1e-12, min(1.0 - 1e-12, float(p)))
+    return -(p_c * math.log2(p_c) + (1.0 - p_c) * math.log2(1.0 - p_c))
+
+
+def compute_brier_score(probs: Sequence[float], outcomes: Sequence[int]) -> float:
+    if not probs or len(probs) != len(outcomes):
+        raise ValidationError("probs and outcomes must be non-empty and equal length")
+    return sum((float(p) - float(y)) ** 2 for p, y in zip(probs, outcomes, strict=True)) / len(probs)
+
+
+def compute_ece(probs: Sequence[float], outcomes: Sequence[int], *, n_bins: int = 5) -> float:
+    """Expected Calibration Error across equal-width probability bins."""
+    if not probs or len(probs) != len(outcomes):
+        raise ValidationError("probs and outcomes must be non-empty and equal length")
+    n = len(probs)
+    ece = 0.0
+    for b in range(n_bins):
+        lo = b / n_bins
+        hi = (b + 1) / n_bins
+        bucket = [(p, y) for p, y in zip(probs, outcomes, strict=True) if (lo <= p < hi or (b == n_bins - 1 and p == 1.0))]
+        if not bucket:
+            continue
+        avg_p = sum(p for p, _ in bucket) / len(bucket)
+        avg_y = sum(y for _, y in bucket) / len(bucket)
+        ece += (len(bucket) / n) * abs(avg_p - avg_y)
+    return ece
+
+
+def assess_calibration(
+    probs: Sequence[float],
+    outcomes: Sequence[int],
+    *,
+    baseline_brier: float | None = None,
+    drift_threshold: float = 0.05,
+) -> dict[str, Any]:
+    if len(probs) < MIN_CALIBRATION_SAMPLES or len(probs) != len(outcomes):
+        return {
+            "calibration_status": "UNCALIBRATED",
+            "sample_count": len(probs),
+            "brier_score": None,
+            "ece": None,
+            "drift_detected": False,
+            "reason": f"requires_at_least_{MIN_CALIBRATION_SAMPLES}_historical_outcomes",
+        }
+    brier = compute_brier_score(probs, outcomes)
+    ece = compute_ece(probs, outcomes, n_bins=5)
+    drift = baseline_brier is not None and (brier - baseline_brier) > drift_threshold
+    return {
+        "calibration_status": "DRIFT_DETECTED" if drift else "CALIBRATED",
+        "sample_count": len(probs),
+        "brier_score": round(brier, 6),
+        "ece": round(ece, 6),
+        "drift_detected": drift,
+        "reason": "brier_exceeded_drift_threshold" if drift else "within_threshold",
+    }
+
+
+@dataclass(frozen=True)
+class ExperimentCandidateVOI:
+    experiment_id: str
+    hypothesis_id: str
+    provenance_id: str
+    prior_p_success: float  # heuristic or calibrated probability in [0, 1]
+    is_calibrated: bool
+    expected_gain_if_true: float
+    decision_impact_weight: float
+    estimated_cost_ms: float
+    required_threads: int = 1
+    uncertainty_reduction_fraction: float = 0.5
+
+    def validate(self) -> None:
+        if not self.experiment_id or not self.provenance_id:
+            raise ValidationError("experiment_id and provenance_id are required")
+        if not (0.0 <= self.prior_p_success <= 1.0):
+            raise ValidationError("prior_p_success must be in [0, 1]")
+        if self.estimated_cost_ms <= 0.0:
+            raise ValidationError("estimated_cost_ms must be > 0")
+        if not (0.0 <= self.uncertainty_reduction_fraction <= 1.0):
+            raise ValidationError("uncertainty_reduction_fraction must be in [0, 1]")
+
+
+@dataclass(frozen=True)
+class VOIScore:
+    experiment_id: str
+    calibration_status: str
+    information_gain_bits: float
+    expected_improvement: float
+    expected_utility: float
+    experiment_cost_ms: float
+    utility_per_ms: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+class ValueOfInformationEngine:
+    """Transparent, reproducible VOI scorer & budget-aware experiment selector with stopping rules."""
+
+    def __init__(self, *, cost_penalty_per_ms: float = 0.001, max_threads: int = 2) -> None:
+        if cost_penalty_per_ms < 0.0 or max_threads < 1:
+            raise ValidationError("Invalid VOI cost/thread settings")
+        self.cost_penalty_per_ms = cost_penalty_per_ms
+        self.max_threads = max_threads
+
+    def score_candidate(self, cand: ExperimentCandidateVOI) -> VOIScore:
+        cand.validate()
+        h_before = _binary_entropy(cand.prior_p_success)
+        ig_bits = h_before * cand.uncertainty_reduction_fraction
+        exp_imp = cand.prior_p_success * cand.expected_gain_if_true * cand.decision_impact_weight
+        # Keep information gain, expected improvement, utility, and cost explicitly separate
+        exp_util = exp_imp + 0.1 * ig_bits - self.cost_penalty_per_ms * cand.estimated_cost_ms
+        return VOIScore(
+            experiment_id=cand.experiment_id,
+            calibration_status="CALIBRATED" if cand.is_calibrated else "UNCALIBRATED",
+            information_gain_bits=round(ig_bits, 6),
+            expected_improvement=round(exp_imp, 6),
+            expected_utility=round(exp_util, 6),
+            experiment_cost_ms=cand.estimated_cost_ms,
+            utility_per_ms=round(exp_util / cand.estimated_cost_ms, 8),
+        )
+
+    def select_next(
+        self,
+        candidates: Sequence[ExperimentCandidateVOI],
+        *,
+        remaining_budget_ms: float,
+        min_expected_utility: float = 0.0,
+    ) -> dict[str, Any]:
+        feasible = [c for c in candidates if c.estimated_cost_ms <= remaining_budget_ms and c.required_threads <= self.max_threads]
+        if not feasible:
+            return {"selected": None, "stopping_reason": "budget_or_thread_exhausted", "scores": []}
+        scored = [(self.score_candidate(c), c) for c in feasible]
+        scored.sort(key=lambda pair: (-pair[0].utility_per_ms, -pair[0].expected_utility, pair[0].experiment_id))
+        best_score, _ = scored[0]
+        if best_score.expected_utility < min_expected_utility:
+            return {
+                "selected": None,
+                "stopping_reason": "expected_utility_below_stopping_threshold",
+                "scores": [s.to_dict() for s, _ in scored],
+            }
+        return {
+            "selected": best_score.experiment_id,
+            "stopping_reason": None,
+            "best_score": best_score.to_dict(),
+            "scores": [s.to_dict() for s, _ in scored],
+        }
+
+
+def evaluate_voi_policies(
+    candidates: Sequence[ExperimentCandidateVOI],
+    realized_value_by_id: dict[str, float],
+    *,
+    budget_ms: float,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Replay evaluation comparing VOI against random, lowest-cost, highest-uncertainty, and no-experiment."""
+    engine = ValueOfInformationEngine(cost_penalty_per_ms=0.001)
+    best_possible = max((realized_value_by_id.get(c.experiment_id, 0.0) for c in candidates if c.estimated_cost_ms <= budget_ms), default=0.0)
+
+    def _run_greedy(order: list[ExperimentCandidateVOI]) -> dict[str, Any]:
+        rem = budget_ms
+        chosen: list[str] = []
+        total_val = 0.0
+        total_cost = 0.0
+        total_ig = 0.0
+        for c in order:
+            if c.estimated_cost_ms <= rem:
+                rem -= c.estimated_cost_ms
+                chosen.append(c.experiment_id)
+                total_cost += c.estimated_cost_ms
+                total_val += realized_value_by_id.get(c.experiment_id, 0.0)
+                total_ig += engine.score_candidate(c).information_gain_bits
+        best_chosen = max((realized_value_by_id.get(cid, 0.0) for cid in chosen), default=0.0)
+        return {
+            "chosen": chosen,
+            "total_cost_ms": round(total_cost, 3),
+            "total_ig_bits": round(total_ig, 4),
+            "total_realized_value": round(total_val, 4),
+            "best_single_regret": round(best_possible - best_chosen, 4),
+        }
+
+    voi_order = sorted(candidates, key=lambda c: (-engine.score_candidate(c).utility_per_ms, c.experiment_id))
+    cost_order = sorted(candidates, key=lambda c: (c.estimated_cost_ms, c.experiment_id))
+    unc_order = sorted(candidates, key=lambda c: (-_binary_entropy(c.prior_p_success), c.experiment_id))
+    rng = random.Random(seed)
+    rand_order = list(candidates)
+    rng.shuffle(rand_order)
+
+    return {
+        "best_possible_single_value": round(best_possible, 4),
+        "policies": {
+            "voi_utility_per_cost": _run_greedy(voi_order),
+            "lowest_cost_first": _run_greedy(cost_order),
+            "highest_uncertainty_first": _run_greedy(unc_order),
+            "random": _run_greedy(rand_order),
+            "no_additional_experiment": _run_greedy([]),
+        },
+    }

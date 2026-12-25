@@ -1,0 +1,76 @@
+name: AMDE V7.5/V8 Unified Platform CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  v8-platform:
+    name: V7.5/V8 ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.14"
+          - os: windows-latest
+            python: "3.12"
+          - os: macos-latest
+            python: "3.12"
+
+    steps:
+      - name: Configure LF checkout
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Rust amde_v75_core fmt & locked tests
+        shell: bash
+        run: |
+          cargo fmt --manifest-path rust/amde_v75_core/Cargo.toml -- --check
+          if [ "${RUNNER_OS:-}" = "macOS" ]; then
+            RUSTFLAGS="-C link-arg=-undefined -C link-arg=dynamic_lookup" cargo test --manifest-path rust/amde_v75_core/Cargo.toml --locked
+          else
+            cargo test --manifest-path rust/amde_v75_core/Cargo.toml --locked
+          fi
+
+      - name: Install pinned build & test tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-v8-ci.txt -r requirements-classic-ci.txt
+
+      - name: Lint V7.5/V8 source and tests
+        run: ruff check src/amde_v75 src/amde_v8 tests/test_*.py scripts/validate_governance.py --select F,B,E9
+
+      - name: Repository governance validation (failure knowledge)
+        run: python scripts/validate_governance.py --repo-root . --require-failure-records
+
+      - name: Build native abi3 core wheel & install V7.5/V8 cleanly
+        shell: bash
+        run: |
+          mkdir -p dist/native
+          maturin build --release --locked -m rust/amde_v75_core/Cargo.toml --out dist/native
+          python -m pip install --no-deps dist/native/*.whl
+          PYTHONPATH=src python -c "import sys, amde_v75, amde_v8; assert not any(m in sys.modules for m in ('numpy','sklearn','torch','lightgbm','scipy'))"
+          PYTHONPATH=src python -m pytest tests/test_*.py -q

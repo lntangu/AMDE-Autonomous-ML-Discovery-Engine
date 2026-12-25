@@ -1,0 +1,33 @@
+{
+  "failure_id": "FK-V75-AGKTI-LEGACY-PATHS",
+  "title": "Legacy AGKTI probes.py targeted V6/V7 paths, yielding executable_passed=0 on V7.5",
+  "category": "compatibility-failures",
+  "evidence_class": "EXPECTED_LIMITATION",
+  "affected_component": "AGKTI probes integration (vendor/agkti_eng_pkg_v1.1.0)",
+  "affected_version": "v7.5.0-foundation-freeze (resolved in AGKTI 1.1.0)",
+  "first_known_commit_or_run": "35921bf",
+  "environment": "AMDE V7.5 Foundation + AGKTI 1.0.0 probes",
+  "preconditions": "Running legacy V6/V7 hardcoded probe paths against V7.5 greenfield layout.",
+  "expected_behavior": "Probes inspect actual V7.5/V8 source layout.",
+  "observed_behavior": "agkti check --subsystem all returned executable_passed: 0 because probes looked for src/amde/v6/egraph.py and rust/crates/...",
+  "reproduction_procedure": "Historical finding recorded in V7.5 Foundation Audit (docs/audit/V75_FOUNDATION_AUDIT.md at baseline b27e255).",
+  "root_cause": "Legacy AGKTI 1.0.0 probes hardcoded V6/V7 file paths instead of V7.5/V8 package layout.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Updated AGKTI probes in package 1.1.0 (c90abbb8b4ee5bcd8562746301da4b68d3d3a568; 10/10 probes pass on V8).",
+  "regression_test": "tests/test_agkti_pin.py::test_vendored_agkti_package_matches_exact_pin",
+  "prevention_rule": null,
+  "agkti_reference": "agkti-eng-pkg/1.1.0",
+  "related_commits_and_prs": [
+    "35921bf",
+    "c90abbb8b4ee5bcd8562746301da4b68d3d3a568"
+  ],
+  "evidence_links": [
+    "vendor/AGKTI_PIN.json",
+    "evidence/v75_benchmark.json"
+  ],
+  "evidence_hashes": {
+    "vendor/AGKTI_PIN.json": "56a4db24d83ea1016c413492ca07d50028288c9d3a52cbb0a9dc84b9d35034c8"
+  },
+  "lifecycle_state": "CLOSED",
+  "last_reviewed_date": "2026-12-25"
+}

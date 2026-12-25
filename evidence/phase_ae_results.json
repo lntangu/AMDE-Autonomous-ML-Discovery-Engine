@@ -1,0 +1,1478 @@
+{
+  "ae10_domain_packs": {
+    "packs": [
+      {
+        "domain_id": "numerical_optimization",
+        "lifecycle_state": "VALIDATED"
+      },
+      {
+        "domain_id": "scientific_experimentation",
+        "lifecycle_state": "VALIDATED"
+      },
+      {
+        "domain_id": "tabular_ml",
+        "lifecycle_state": "VALIDATED"
+      }
+    ],
+    "validation": {
+      "all_valid": true,
+      "count": 3,
+      "results": [
+        {
+          "domain_id": "numerical_optimization",
+          "errors": [],
+          "lifecycle_state": "VALIDATED",
+          "valid": true
+        },
+        {
+          "domain_id": "scientific_experimentation",
+          "errors": [],
+          "lifecycle_state": "VALIDATED",
+          "valid": true
+        },
+        {
+          "domain_id": "tabular_ml",
+          "errors": [],
+          "lifecycle_state": "VALIDATED",
+          "valid": true
+        }
+      ]
+    }
+  },
+  "ae4_lbfgs_fairness_accounting": {
+    "lbfgs_converged_folds": 124,
+    "lbfgs_mean_nfev_per_fold": 20.47,
+    "mean_wall_clock_ms_per_fold": {
+      "adam_tuned": 10.458,
+      "lbfgs_matched": 25.339,
+      "norm_mom_rms": 16.039,
+      "sgd_tuned": 9.886
+    },
+    "note": "Matched maxfun=40 eval budget; L-BFGS-B line searches recorded explicitly alongside wall-clock ms.",
+    "total_folds": 135
+  },
+  "ae6_regime_a_blind_ab_to_ac": {
+    "per_task": [
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "forensics_imaging",
+        "nt_vs_adam_tuned": true,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.0,
+          "asym_mad": 0.00661,
+          "current_1d": 0.16258,
+          "lbfgs_matched": 0.00658,
+          "momentum_0.7": 0.04797,
+          "norm_mom_rms": 0.00661,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00658,
+          "sgd_fixed": 0.16258,
+          "sgd_tuned": 0.0146,
+          "simple_heuristic": 0.00661
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "banknote-authentication"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "neurophysiology",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00135,
+          "asym_mad": 0.00052,
+          "current_1d": 0.00052,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00346,
+          "norm_mom_rms": 0.00052,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.00977,
+          "sgd_tuned": 0.00568,
+          "simple_heuristic": 0.00052
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "eeg-eye-state"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "atmospheric_chemistry",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00744,
+          "asym_mad": 0.0,
+          "current_1d": 0.0,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00027,
+          "norm_mom_rms": 0.0,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.00123,
+          "sgd_tuned": 0.00686,
+          "simple_heuristic": 0.0
+        },
+        "router_pick": "norm_mom_rms",
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "router_status": "SELECTED",
+        "task_name": "ozone-level-8hr"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "climate_simulation",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00043,
+          "asym_mad": 0.0,
+          "current_1d": 0.0,
+          "lbfgs_matched": 0.00121,
+          "momentum_0.7": 0.00119,
+          "norm_mom_rms": 0.00102,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.0,
+          "sgd_tuned": 0.02065,
+          "simple_heuristic": 0.00102
+        },
+        "router_pick": "sgd_fixed",
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "router_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "climate-model-simulation-crashes"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "software_engineering",
+        "nt_vs_adam_tuned": true,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00026,
+          "asym_mad": 0.00224,
+          "current_1d": 0.00224,
+          "lbfgs_matched": 0.00136,
+          "momentum_0.7": 0.00026,
+          "norm_mom_rms": 0.00224,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00136,
+          "sgd_fixed": 0.0029,
+          "sgd_tuned": 0.01885,
+          "simple_heuristic": 0.00224
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "kc2"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "cybersecurity",
+        "nt_vs_adam_tuned": true,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.0,
+          "asym_mad": 0.0018,
+          "current_1d": 0.03494,
+          "lbfgs_matched": 0.00161,
+          "momentum_0.7": 0.00493,
+          "norm_mom_rms": 0.0018,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00161,
+          "sgd_fixed": 0.03494,
+          "sgd_tuned": 0.00218,
+          "simple_heuristic": 0.0018
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "PhishingWebsites"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "finance_telemarketing",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00488,
+          "asym_mad": 0.00241,
+          "current_1d": 0.00241,
+          "lbfgs_matched": 5e-05,
+          "momentum_0.7": 0.00016,
+          "norm_mom_rms": 0.0,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00241,
+          "sgd_fixed": 0.00241,
+          "sgd_tuned": 0.03411,
+          "simple_heuristic": 0.0
+        },
+        "router_pick": "sgd_fixed",
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "router_status": "UNCERTAIN",
+        "task_name": "bank-marketing"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "credit_risk",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": true,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00591,
+          "asym_mad": 0.00234,
+          "current_1d": 0.0,
+          "lbfgs_matched": 0.00245,
+          "momentum_0.7": 0.0022,
+          "norm_mom_rms": 0.00234,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00245,
+          "sgd_fixed": 0.0,
+          "sgd_tuned": 0.00807,
+          "simple_heuristic": 0.00234
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "credit-g"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "marine_biology",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.03353,
+          "asym_mad": 0.00805,
+          "current_1d": 0.08521,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.02736,
+          "norm_mom_rms": 0.00805,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.08521,
+          "sgd_tuned": 0.02924,
+          "simple_heuristic": 0.08521
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "abalone"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "aerospace_control",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00347,
+          "asym_mad": 0.0,
+          "current_1d": 0.14734,
+          "lbfgs_matched": 0.00043,
+          "momentum_0.7": 0.01843,
+          "norm_mom_rms": 0.0,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.14734,
+          "sgd_tuned": 0.02415,
+          "simple_heuristic": 0.14734
+        },
+        "router_pick": "norm_mom_rms",
+        "router_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+        "router_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "elevators"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "finance_equities",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00787,
+          "asym_mad": 0.00049,
+          "current_1d": 0.02125,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00332,
+          "norm_mom_rms": 0.00049,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.02125,
+          "sgd_tuned": 0.00366,
+          "simple_heuristic": 0.02125
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "stock"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "air_pollution",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.0057,
+          "asym_mad": 0.00017,
+          "current_1d": 0.01709,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 2e-05,
+          "norm_mom_rms": 0.00017,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.01709,
+          "sgd_tuned": 0.00066,
+          "simple_heuristic": 0.01709
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "no2"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "meteorology",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00231,
+          "asym_mad": 0.00018,
+          "current_1d": 0.0219,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00331,
+          "norm_mom_rms": 0.00018,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.0219,
+          "sgd_tuned": 0.0219,
+          "simple_heuristic": 0.0219
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "wind"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "real_estate",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00218,
+          "asym_mad": 7e-05,
+          "current_1d": 0.00359,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00012,
+          "norm_mom_rms": 7e-05,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 7e-05,
+          "sgd_fixed": 0.00359,
+          "sgd_tuned": 0.0024,
+          "simple_heuristic": 0.00359
+        },
+        "router_pick": "norm_mom_rms",
+        "router_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+        "router_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "house_sales"
+      }
+    ],
+    "summary": {
+      "arms": {
+        "adam_tuned": {
+          "ci95": [
+            0.002124,
+            0.010094
+          ],
+          "mean": 0.00538,
+          "median": 0.00289,
+          "worst": 0.03353
+        },
+        "asym_mad": {
+          "ci95": [
+            0.000654,
+            0.003196
+          ],
+          "mean": 0.00178,
+          "median": 0.00051,
+          "worst": 0.00805
+        },
+        "current_1d": {
+          "ci95": [
+            0.010459,
+            0.064957
+          ],
+          "mean": 0.03565,
+          "median": 0.01034,
+          "worst": 0.16258
+        },
+        "lbfgs_matched": {
+          "ci95": [
+            0.000236,
+            0.002055
+          ],
+          "mean": 0.00098,
+          "median": 3e-05,
+          "worst": 0.00658
+        },
+        "momentum_0.7": {
+          "ci95": [
+            0.002074,
+            0.015449
+          ],
+          "mean": 0.00807,
+          "median": 0.00276,
+          "worst": 0.04797
+        },
+        "norm_mom_rms": {
+          "ci95": [
+            0.000529,
+            0.003089
+          ],
+          "mean": 0.00168,
+          "median": 0.00051,
+          "worst": 0.00805
+        },
+        "oracle_upper_bound": {
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "mean": 0.0,
+          "median": 0.0,
+          "worst": 0.0
+        },
+        "regime_aware_router": {
+          "ci95": [
+            0.000217,
+            0.002109
+          ],
+          "mean": 0.00103,
+          "median": 0.0,
+          "worst": 0.00658
+        },
+        "sgd_fixed": {
+          "ci95": [
+            0.011668,
+            0.065666
+          ],
+          "mean": 0.03644,
+          "median": 0.01343,
+          "worst": 0.16258
+        },
+        "sgd_tuned": {
+          "ci95": [
+            0.008077,
+            0.019699
+          ],
+          "mean": 0.01379,
+          "median": 0.01134,
+          "worst": 0.03411
+        },
+        "simple_heuristic": {
+          "ci95": [
+            0.004338,
+            0.046325
+          ],
+          "mean": 0.02221,
+          "median": 0.00296,
+          "worst": 0.14734
+        }
+      },
+      "n_tasks": 14,
+      "regimes": {
+        "REGIME_A_SMOOTH_FULL_BATCH": 9,
+        "REGIME_B_FIRST_ORDER_OR_STOCHASTIC": 3,
+        "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK": 2
+      },
+      "router_nt_vs_adam_tuned": 3,
+      "router_nt_vs_sgd_fixed": 1
+    }
+  },
+  "ae6_regime_a_lodo_27": {
+    "per_task": [
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "medical_imaging",
+        "nt_vs_adam_tuned": true,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.0,
+          "asym_mad": 0.00471,
+          "current_1d": 0.03816,
+          "lbfgs_matched": 0.00491,
+          "momentum_0.7": 0.01016,
+          "norm_mom_rms": 0.00471,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00491,
+          "sgd_fixed": 0.03816,
+          "sgd_tuned": 0.00596,
+          "simple_heuristic": 0.00471
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "breast_cancer_wisconsin"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "clinical_regression",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": true,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00836,
+          "asym_mad": 0.00123,
+          "current_1d": 0.00123,
+          "lbfgs_matched": 0.00023,
+          "momentum_0.7": 0.00125,
+          "norm_mom_rms": 0.00123,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00023,
+          "sgd_fixed": 0.0,
+          "sgd_tuned": 0.00207,
+          "simple_heuristic": 0.0
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "diabetes_efron2004"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "clinical_screening",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.0029,
+          "asym_mad": 0.00049,
+          "current_1d": 0.00049,
+          "lbfgs_matched": 0.00073,
+          "momentum_0.7": 0.00027,
+          "norm_mom_rms": 0.00049,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00073,
+          "sgd_fixed": 0.00342,
+          "sgd_tuned": 0.00092,
+          "simple_heuristic": 0.00049
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "diabetes_oml37"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "email_nlp",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.05768,
+          "asym_mad": 0.00103,
+          "current_1d": 0.04431,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00914,
+          "norm_mom_rms": 0.00103,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.04431,
+          "sgd_tuned": 0.05932,
+          "simple_heuristic": 0.00103
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "spambase"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "clinical_donor",
+        "nt_vs_adam_tuned": true,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.0,
+          "asym_mad": 0.00149,
+          "current_1d": 0.00149,
+          "lbfgs_matched": 0.00146,
+          "momentum_0.7": 0.00155,
+          "norm_mom_rms": 0.00149,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00149,
+          "sgd_fixed": 0.00323,
+          "sgd_tuned": 0.00161,
+          "simple_heuristic": 0.00149
+        },
+        "router_pick": "norm_mom_rms",
+        "router_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+        "router_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "blood-transfusion-service-center"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "clinical_hepatology",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00157,
+          "asym_mad": 0.0,
+          "current_1d": 0.00051,
+          "lbfgs_matched": 0.00023,
+          "momentum_0.7": 0.00046,
+          "norm_mom_rms": 0.0,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00023,
+          "sgd_fixed": 0.00051,
+          "sgd_tuned": 0.00248,
+          "simple_heuristic": 0.0
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "ilpd"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "speech_acoustics",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00032,
+          "asym_mad": 2e-05,
+          "current_1d": 2e-05,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.0,
+          "norm_mom_rms": 2e-05,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.00116,
+          "sgd_tuned": 2e-05,
+          "simple_heuristic": 2e-05
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "phoneme"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "chemoinformatics",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.01509,
+          "asym_mad": 0.00195,
+          "current_1d": 0.02535,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00829,
+          "norm_mom_rms": 0.00195,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.02535,
+          "sgd_tuned": 0.00691,
+          "simple_heuristic": 0.00195
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "qsar-biodeg"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "automotive",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.10411,
+          "asym_mad": 0.00242,
+          "current_1d": 0.00242,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00888,
+          "norm_mom_rms": 0.00242,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.01923,
+          "sgd_tuned": 0.00923,
+          "simple_heuristic": 0.01923
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "autoMpg"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "building_physics",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00264,
+          "asym_mad": 0.00012,
+          "current_1d": 0.00012,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00172,
+          "norm_mom_rms": 0.00012,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00012,
+          "sgd_fixed": 0.01354,
+          "sgd_tuned": 0.00225,
+          "simple_heuristic": 0.01354
+        },
+        "router_pick": "norm_mom_rms",
+        "router_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+        "router_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "energy_efficiency"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "spatial_econometrics",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.05697,
+          "asym_mad": 0.06547,
+          "current_1d": 0.06547,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.0844,
+          "norm_mom_rms": 0.06547,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.09622,
+          "sgd_tuned": 0.0846,
+          "simple_heuristic": 0.09622
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "space_ga"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "computer_systems",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00554,
+          "asym_mad": 3e-05,
+          "current_1d": 3e-05,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00025,
+          "norm_mom_rms": 3e-05,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.00644,
+          "sgd_tuned": 0.00585,
+          "simple_heuristic": 0.00644
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "cpu_small"
+      },
+      {
+        "cohort": "AB_DEV",
+        "domain_tag": "robotics_kinematics",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00433,
+          "asym_mad": 0.0,
+          "current_1d": 0.0,
+          "lbfgs_matched": 5e-05,
+          "momentum_0.7": 5e-05,
+          "norm_mom_rms": 0.0,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 5e-05,
+          "sgd_fixed": 0.00075,
+          "sgd_tuned": 5e-05,
+          "simple_heuristic": 0.00075
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "kin8nm"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "forensics_imaging",
+        "nt_vs_adam_tuned": true,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.0,
+          "asym_mad": 0.00661,
+          "current_1d": 0.00661,
+          "lbfgs_matched": 0.00658,
+          "momentum_0.7": 0.04797,
+          "norm_mom_rms": 0.00661,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00658,
+          "sgd_fixed": 0.16258,
+          "sgd_tuned": 0.0146,
+          "simple_heuristic": 0.00661
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "banknote-authentication"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "neurophysiology",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00135,
+          "asym_mad": 0.00052,
+          "current_1d": 0.00977,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00346,
+          "norm_mom_rms": 0.00052,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.00977,
+          "sgd_tuned": 0.00568,
+          "simple_heuristic": 0.00052
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "eeg-eye-state"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "atmospheric_chemistry",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00744,
+          "asym_mad": 0.00123,
+          "current_1d": 0.00123,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00027,
+          "norm_mom_rms": 0.0,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00123,
+          "sgd_fixed": 0.00123,
+          "sgd_tuned": 0.00686,
+          "simple_heuristic": 0.0
+        },
+        "router_pick": "sgd_fixed",
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "router_status": "UNCERTAIN",
+        "task_name": "ozone-level-8hr"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "climate_simulation",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00043,
+          "asym_mad": 0.0,
+          "current_1d": 0.00102,
+          "lbfgs_matched": 0.00121,
+          "momentum_0.7": 0.00119,
+          "norm_mom_rms": 0.00102,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.0,
+          "sgd_tuned": 0.02065,
+          "simple_heuristic": 0.00102
+        },
+        "router_pick": "sgd_fixed",
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "router_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "climate-model-simulation-crashes"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "software_engineering",
+        "nt_vs_adam_tuned": true,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00026,
+          "asym_mad": 0.00224,
+          "current_1d": 0.0029,
+          "lbfgs_matched": 0.00136,
+          "momentum_0.7": 0.00026,
+          "norm_mom_rms": 0.00224,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00136,
+          "sgd_fixed": 0.0029,
+          "sgd_tuned": 0.01885,
+          "simple_heuristic": 0.00224
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "kc2"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "cybersecurity",
+        "nt_vs_adam_tuned": true,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.0,
+          "asym_mad": 0.0018,
+          "current_1d": 0.0018,
+          "lbfgs_matched": 0.00161,
+          "momentum_0.7": 0.00493,
+          "norm_mom_rms": 0.0018,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00161,
+          "sgd_fixed": 0.03494,
+          "sgd_tuned": 0.00218,
+          "simple_heuristic": 0.0018
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "PhishingWebsites"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "finance_telemarketing",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00488,
+          "asym_mad": 0.00241,
+          "current_1d": 0.0,
+          "lbfgs_matched": 5e-05,
+          "momentum_0.7": 0.00016,
+          "norm_mom_rms": 0.0,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00241,
+          "sgd_fixed": 0.00241,
+          "sgd_tuned": 0.03411,
+          "simple_heuristic": 0.0
+        },
+        "router_pick": "sgd_fixed",
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "router_status": "UNCERTAIN",
+        "task_name": "bank-marketing"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "credit_risk",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": true,
+        "objective_kind": "logistic",
+        "regret": {
+          "adam_tuned": 0.00591,
+          "asym_mad": 0.00234,
+          "current_1d": 0.00234,
+          "lbfgs_matched": 0.00245,
+          "momentum_0.7": 0.0022,
+          "norm_mom_rms": 0.00234,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.00245,
+          "sgd_fixed": 0.0,
+          "sgd_tuned": 0.00807,
+          "simple_heuristic": 0.00234
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "credit-g"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "marine_biology",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.03353,
+          "asym_mad": 0.00805,
+          "current_1d": 0.00805,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.02736,
+          "norm_mom_rms": 0.00805,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.08521,
+          "sgd_tuned": 0.02924,
+          "simple_heuristic": 0.08521
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "abalone"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "aerospace_control",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00347,
+          "asym_mad": 0.14734,
+          "current_1d": 0.0,
+          "lbfgs_matched": 0.00043,
+          "momentum_0.7": 0.01843,
+          "norm_mom_rms": 0.0,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.14734,
+          "sgd_tuned": 0.02415,
+          "simple_heuristic": 0.14734
+        },
+        "router_pick": "norm_mom_rms",
+        "router_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+        "router_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "elevators"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "finance_equities",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00787,
+          "asym_mad": 0.00049,
+          "current_1d": 0.00049,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00332,
+          "norm_mom_rms": 0.00049,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.02125,
+          "sgd_tuned": 0.00366,
+          "simple_heuristic": 0.02125
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "stock"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "air_pollution",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.0057,
+          "asym_mad": 0.00017,
+          "current_1d": 0.00017,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 2e-05,
+          "norm_mom_rms": 0.00017,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.01709,
+          "sgd_tuned": 0.00066,
+          "simple_heuristic": 0.01709
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "no2"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "meteorology",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00231,
+          "asym_mad": 0.00018,
+          "current_1d": 0.00018,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00331,
+          "norm_mom_rms": 0.00018,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 0.0,
+          "sgd_fixed": 0.0219,
+          "sgd_tuned": 0.0219,
+          "simple_heuristic": 0.0219
+        },
+        "router_pick": "lbfgs_matched",
+        "router_regime": "REGIME_A_SMOOTH_FULL_BATCH",
+        "router_status": "SELECTED",
+        "task_name": "wind"
+      },
+      {
+        "cohort": "AC_HELDOUT",
+        "domain_tag": "real_estate",
+        "nt_vs_adam_tuned": false,
+        "nt_vs_sgd_fixed": false,
+        "objective_kind": "mse",
+        "regret": {
+          "adam_tuned": 0.00218,
+          "asym_mad": 7e-05,
+          "current_1d": 7e-05,
+          "lbfgs_matched": 0.0,
+          "momentum_0.7": 0.00012,
+          "norm_mom_rms": 7e-05,
+          "oracle_upper_bound": 0.0,
+          "regime_aware_router": 7e-05,
+          "sgd_fixed": 0.00359,
+          "sgd_tuned": 0.0024,
+          "simple_heuristic": 0.00359
+        },
+        "router_pick": "norm_mom_rms",
+        "router_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+        "router_status": "NO_SAFE_ADVANTAGE",
+        "task_name": "house_sales"
+      }
+    ],
+    "summary": {
+      "arms": {
+        "adam_tuned": {
+          "ci95": [
+            0.004811,
+            0.02248
+          ],
+          "mean": 0.0124,
+          "median": 0.00347,
+          "worst": 0.10411
+        },
+        "asym_mad": {
+          "ci95": [
+            0.001262,
+            0.022418
+          ],
+          "mean": 0.00935,
+          "median": 0.00123,
+          "worst": 0.14734
+        },
+        "current_1d": {
+          "ci95": [
+            0.002514,
+            0.014568
+          ],
+          "mean": 0.00793,
+          "median": 0.00123,
+          "worst": 0.06547
+        },
+        "lbfgs_matched": {
+          "ci95": [
+            0.000294,
+            0.001427
+          ],
+          "mean": 0.00079,
+          "median": 0.0,
+          "worst": 0.00658
+        },
+        "momentum_0.7": {
+          "ci95": [
+            0.003181,
+            0.016875
+          ],
+          "mean": 0.00887,
+          "median": 0.00172,
+          "worst": 0.0844
+        },
+        "norm_mom_rms": {
+          "ci95": [
+            0.000863,
+            0.008944
+          ],
+          "mean": 0.00379,
+          "median": 0.00052,
+          "worst": 0.06547
+        },
+        "oracle_upper_bound": {
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "mean": 0.0,
+          "median": 0.0,
+          "worst": 0.0
+        },
+        "regime_aware_router": {
+          "ci95": [
+            0.000361,
+            0.001523
+          ],
+          "mean": 0.00087,
+          "median": 5e-05,
+          "worst": 0.00658
+        },
+        "sgd_fixed": {
+          "ci95": [
+            0.013422,
+            0.045149
+          ],
+          "mean": 0.02824,
+          "median": 0.00977,
+          "worst": 0.16258
+        },
+        "sgd_tuned": {
+          "ci95": [
+            0.00732,
+            0.022148
+          ],
+          "mean": 0.01386,
+          "median": 0.00596,
+          "worst": 0.0846
+        },
+        "simple_heuristic": {
+          "ci95": [
+            0.005566,
+            0.031168
+          ],
+          "mean": 0.01692,
+          "median": 0.00224,
+          "worst": 0.14734
+        }
+      },
+      "n_tasks": 27,
+      "regimes": {
+        "REGIME_A_SMOOTH_FULL_BATCH": 20,
+        "REGIME_B_FIRST_ORDER_OR_STOCHASTIC": 3,
+        "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK": 4
+      },
+      "router_nt_vs_adam_tuned": 5,
+      "router_nt_vs_sgd_fixed": 2
+    }
+  },
+  "ae7_regime_b_minibatch_10_tasks": {
+    "adam_beats_lbfgs": 8,
+    "all_refused_regime_a": true,
+    "all_routed_to_regime_b": false,
+    "batch_size": 32,
+    "lbfgs_beats_norm_mom_rms": 2,
+    "n_tasks": 10,
+    "norm_mom_rms_beats_lbfgs": 8,
+    "per_task": [
+      {
+        "kind": "logistic",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.11284,
+          "lbfgs_noisy": 0.15647,
+          "norm_mom_rms": 0.12202,
+          "sgd_mb": 0.18805
+        },
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "task": "breast_cancer_wisconsin"
+      },
+      {
+        "kind": "logistic",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.55001,
+          "lbfgs_noisy": 0.61866,
+          "norm_mom_rms": 0.54657,
+          "sgd_mb": 0.57917
+        },
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "task": "diabetes_oml37"
+      },
+      {
+        "kind": "logistic",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.64186,
+          "lbfgs_noisy": 0.55893,
+          "norm_mom_rms": 0.57722,
+          "sgd_mb": 0.50452
+        },
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "task": "spambase"
+      },
+      {
+        "kind": "logistic",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.52838,
+          "lbfgs_noisy": 0.49924,
+          "norm_mom_rms": 0.53049,
+          "sgd_mb": 0.58861
+        },
+        "router_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+        "task": "blood-transfusion-service-center"
+      },
+      {
+        "kind": "logistic",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.57105,
+          "lbfgs_noisy": 0.74405,
+          "norm_mom_rms": 0.58492,
+          "sgd_mb": 0.59077
+        },
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "task": "ilpd"
+      },
+      {
+        "kind": "mse",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.54281,
+          "lbfgs_noisy": 0.81183,
+          "norm_mom_rms": 0.53773,
+          "sgd_mb": 0.54471
+        },
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "task": "diabetes_efron2004"
+      },
+      {
+        "kind": "mse",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.87622,
+          "lbfgs_noisy": 0.95611,
+          "norm_mom_rms": 0.70785,
+          "sgd_mb": 0.80405
+        },
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "task": "autoMpg"
+      },
+      {
+        "kind": "mse",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.06396,
+          "lbfgs_noisy": 0.07849,
+          "norm_mom_rms": 0.04225,
+          "sgd_mb": 0.05231
+        },
+        "router_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+        "task": "energy_efficiency"
+      },
+      {
+        "kind": "mse",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.59522,
+          "lbfgs_noisy": 0.88631,
+          "norm_mom_rms": 0.60126,
+          "sgd_mb": 0.62377
+        },
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "task": "space_ga"
+      },
+      {
+        "kind": "mse",
+        "lbfgs_nonconv_of_3": 0,
+        "mean_val_loss": {
+          "adam_mb": 0.2961,
+          "lbfgs_noisy": 0.57408,
+          "norm_mom_rms": 0.30016,
+          "sgd_mb": 0.29403
+        },
+        "router_regime": "REGIME_B_FIRST_ORDER_OR_STOCHASTIC",
+        "task": "cpu_small"
+      }
+    ],
+    "seeds": 3,
+    "steps": 40,
+    "total_lbfgs_nonconv": 0
+  },
+  "ae8_voi_3_pool_pilot_audit": {
+    "calibration_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED",
+    "pool_1_ac_full_12": {
+      "15pct": {
+        "budget_ms": 3552.25,
+        "headroom_voi_regret": 0.2652,
+        "lowest_cost_regret": 0.2652,
+        "meta_voi_regret": 0.0,
+        "no_pilot_regret": 0.2892,
+        "random_200_mean_regret": 0.1817
+      },
+      "35pct": {
+        "budget_ms": 8288.58,
+        "headroom_voi_regret": 0.0,
+        "lowest_cost_regret": 0.0387,
+        "meta_voi_regret": 0.0,
+        "no_pilot_regret": 0.3279,
+        "random_200_mean_regret": 0.0419
+      }
+    },
+    "pool_2_ac_hard_8": {
+      "15pct": {
+        "budget_ms": 3247.85,
+        "headroom_voi_regret": 0.0,
+        "lowest_cost_regret": 0.2472,
+        "meta_voi_regret": 0.0,
+        "no_pilot_regret": 0.2892,
+        "random_200_mean_regret": 0.1189
+      },
+      "35pct": {
+        "budget_ms": 7578.32,
+        "headroom_voi_regret": 0.0,
+        "lowest_cost_regret": 0.0387,
+        "meta_voi_regret": 0.0,
+        "no_pilot_regret": 0.3279,
+        "random_200_mean_regret": 0.0195
+      }
+    },
+    "pool_3_ab_11_swapped": {
+      "20pct": {
+        "budget_ms": 1636.57,
+        "headroom_voi_regret": 0.0,
+        "lowest_cost_regret": 0.0612,
+        "meta_voi_regret": 0.0,
+        "no_pilot_regret": 0.0623,
+        "random_200_mean_regret": 0.0418
+      },
+      "35pct": {
+        "budget_ms": 2864.0,
+        "headroom_voi_regret": 0.0935,
+        "lowest_cost_regret": 0.1547,
+        "meta_voi_regret": 0.0935,
+        "no_pilot_regret": 0.1558,
+        "random_200_mean_regret": 0.1004
+      }
+    }
+  },
+  "ae9_parity_and_regime_c_stress": {
+    "bitwise_parity_programs": 18,
+    "ill_conditioned_1e8_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+    "ill_conditioned_decision": "NO_SAFE_ADVANTAGE",
+    "label": "SYNTHETIC_ENGINEERING_STRESS_TEST_NOT_REAL_CALIBRATION",
+    "lbfgsb_nan_fail_closed": true,
+    "numeric_contract": "v75-fp64-exact-v1",
+    "overflow_risk_decision": "UNCERTAIN",
+    "overflow_risk_regime": "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK",
+    "special_value_divergence_parity_ok": true
+  },
+  "ae9_performance": {
+    "mean_routing_latency_ms": 0.1177,
+    "memory_limit_enforced": false,
+    "peak_rss_mb": 295.55,
+    "requires_cuda_llm_internet": false,
+    "total_runtime_s": 45.49
+  },
+  "schema": "amde-v8-phase-ae-results/1.0.0"
+}

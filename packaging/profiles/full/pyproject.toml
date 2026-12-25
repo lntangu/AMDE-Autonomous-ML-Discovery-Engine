@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amde-v8-full"
+version = "8.0.0rc1"
+description = "AMDE V8 FULL Profile — Unified Classic + AIM + N-D data contracts + optional SciPy L-BFGS-B + Domain Packs."
+requires-python = ">=3.10,<3.15"
+license = "MIT"
+dependencies = ["amde-v8-foundation[full]==8.0.0rc1"]

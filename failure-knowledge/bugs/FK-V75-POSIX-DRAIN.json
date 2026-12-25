@@ -1,0 +1,31 @@
+{
+  "failure_id": "FK-V75-POSIX-DRAIN",
+  "title": "Unbounded POSIX subprocess stdout/stderr read risked deadlock and orphaned grandchildren",
+  "category": "bugs",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "src/amde_v75/sandbox.py",
+  "affected_version": "pre-3c34c55 (V7.5 Phase D hardening)",
+  "first_known_commit_or_run": "b20b3ea (fixed in 3c34c55520401c61682384a8c3299a93abc5f2ea)",
+  "environment": "POSIX (Linux/macOS)",
+  "preconditions": "Subprocess produces large stdout/stderr or spawns grandchild ignoring SIGTERM.",
+  "expected_behavior": "Bounded drain with truncation, timely SIGKILL escalation, grandchild reaping, and FD cleanup.",
+  "observed_behavior": "Reading proc.stdout after subprocess exit could block indefinitely on hung/noisy child processes.",
+  "reproduction_procedure": "pytest tests/test_phase_d_hardening.py -k posix",
+  "root_cause": "Missing bounded non-blocking pipe drain, cancellation hook, and process-group SIGKILL escalation.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Hardened sandbox.py in 3c34c55520401c61682384a8c3299a93abc5f2ea with bounded drain, SIGKILL killpg escalation, cancel event, and FD hygiene tests.",
+  "regression_test": "tests/test_phase_d_hardening.py::test_posix_large_output_truncation_no_deadlock_and_fd_hygiene",
+  "prevention_rule": "RULE-BOUNDED-SUBPROCESS-DRAIN-AND-KILLPG",
+  "agkti_reference": "PR-016",
+  "related_commits_and_prs": [
+    "3c34c55520401c61682384a8c3299a93abc5f2ea"
+  ],
+  "evidence_links": [
+    "tests/test_phase_d_hardening.py"
+  ],
+  "evidence_hashes": {
+    "tests/test_phase_d_hardening.py": "01ddf52757dfb556b1b3874287f911e79368cc81af4d88e187b7d67facd6da92"
+  },
+  "lifecycle_state": "REGRESSION_VERIFIED",
+  "last_reviewed_date": "2026-12-25"
+}

@@ -1,0 +1,35 @@
+{
+  "failure_id": "FK-LEAK-DUP-CORPUS",
+  "title": "Exact duplicate feature/label rows present in 13 of 35 real AB/AC benchmark datasets",
+  "category": "anti-patterns",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "evidence/phase_ab_corpus_manifest.json, evidence/phase_ac_corpus_manifest.json",
+  "affected_version": "Phase AB/AC (74d51c0 / c7153a3)",
+  "first_known_commit_or_run": "74d51c0c6b3270825a8dd56fb7dff494d7e8f41a",
+  "environment": "OpenML / sklearn real tabular datasets",
+  "preconditions": "Naive random K-fold splits on datasets containing identical rows.",
+  "expected_behavior": "Duplicate rows audited and isolated from train/eval leakage.",
+  "observed_behavior": "13 of 35 datasets contained duplicate rows: openml_4534 (5270), openml_44 (394), openml_1464 (246), openml_40984 (224), openml_1063 (153), openml_181 (31), openml_1462 (24), openml_1480 (13), openml_1489 (9), openml_1487 (8), openml_1494 (3), sklearn_iris_uci (1), openml_44066 (1).",
+  "reproduction_procedure": "Inspect duplicate_rows fields in evidence/phase_ac_corpus_manifest.json.",
+  "root_cause": "Upstream public benchmark datasets contain genuine exact duplicate rows; naive row-wise splits leak identical samples across train and test.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Recorded exact duplicate counts in AB/AC manifests and documented grouped-split leakage discipline.",
+  "regression_test": null,
+  "regression_test_unavailable_reason": "Dataset-property audit artifact; enforced by corpus manifest governance and leakage checks rather than a single code unit test.",
+  "prevention_rule": "RULE-AUDIT-DUPLICATE-ROWS-BEFORE-SPLIT",
+  "agkti_reference": "PR-003",
+  "related_commits_and_prs": [
+    "74d51c0c6b3270825a8dd56fb7dff494d7e8f41a",
+    "c7153a360c96bac2041c665f3725136e057f2c19"
+  ],
+  "evidence_links": [
+    "evidence/phase_ab_corpus_manifest.json",
+    "evidence/phase_ac_corpus_manifest.json"
+  ],
+  "evidence_hashes": {
+    "evidence/phase_ab_corpus_manifest.json": "eabacbb81f8334661d35fdbeeb21b5b0d94ecbed5ae335b759bcb5914870165f",
+    "evidence/phase_ac_corpus_manifest.json": "6bf939567a5835fb8600028c8373774e14e0291004dfcc25e965bd1dc238f5ed"
+  },
+  "lifecycle_state": "CLOSED",
+  "last_reviewed_date": "2026-12-25"
+}

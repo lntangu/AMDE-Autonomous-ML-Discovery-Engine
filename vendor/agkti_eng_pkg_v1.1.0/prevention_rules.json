@@ -1,0 +1,792 @@
+{
+  "rules": [
+    {
+      "affected_versions": [
+        "1.1.0",
+        "1.1.1"
+      ],
+      "aliases": [],
+      "category": "resource_leak",
+      "check_spec": "Wrap every sqlite3.Connection in explicit close()/contextlib.closing and assert immediate unlink succeeds.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V111-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "PARTIALLY_VERIFIED",
+      "id": "PR-001",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Explicitly close connection in `finally` / `Ledger.close()` (idempotent) and close on failed schema migration.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V111-001"
+      },
+      "regression_test_ref": "Delete DB file immediately after closing Ledger.",
+      "root_cause_evidence": "doc:reports/PATCH_NOTES_1.1.1.md",
+      "status": "PROPOSED",
+      "title": "Require explicit SQLite close() + Windows delete test"
+    },
+    {
+      "affected_versions": [
+        "1.2.0",
+        "1.2.1"
+      ],
+      "aliases": [],
+      "category": "cross_platform",
+      "check_spec": "Static grep/AST check forbidding `os.kill(..., 0)` without POSIX platform guard.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V121-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "PARTIALLY_VERIFIED",
+      "id": "PR-002",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Use platform-aware default_pid_alive (psutil or Windows process handle query; signal 0 on POSIX only).",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V121-001"
+      },
+      "regression_test_ref": "Assert liveness check on active PID leaves process running.",
+      "root_cause_evidence": "doc:CHANGELOG.md#1.2.1",
+      "status": "PROPOSED",
+      "title": "Ban os.kill(pid, 0) on Windows"
+    },
+    {
+      "affected_versions": [
+        "1.3.0-h2h",
+        "1.4.0-remediation",
+        "5.0.0"
+      ],
+      "aliases": [],
+      "category": "data_leakage",
+      "check_spec": "Assert empty intersection of canonicalized feature-row hashes between train, val, and test partitions.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V14-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-003",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Canonical target-independent SHA-256 duplicate clustering + StratifiedGroupKFold enforcing G_train ∩ G_val = ∅.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V14-001"
+      },
+      "regression_test_ref": "tests/unit/test_duplicate_aware_split.py (11 tests)",
+      "root_cause_evidence": "git:2746f4bc74,doc:AMDE_V14_REMEDIATION_REPORT.md#3.1",
+      "status": "PROPOSED",
+      "title": "Enforce zero duplicate-group crossover across splits"
+    },
+    {
+      "affected_versions": [
+        "1.3.0-h2h",
+        "1.4.0-remediation"
+      ],
+      "aliases": [],
+      "category": "benchmark_fairness",
+      "check_spec": "Assert cache key differs across metric names and score() matches configured objective.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V14-002",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-004",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Propagate metric_id through EvaluationRequest, cache keys, pipeline, engine, and AMDEClassifier.score().",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V14-002"
+      },
+      "regression_test_ref": "tests/unit/test_metric_alignment.py (6 tests)",
+      "root_cause_evidence": "doc:AMDE_V14_REMEDIATION_REPORT.md#3.2",
+      "status": "PROPOSED",
+      "title": "Bind metric_id into evaluation cache keys and wrapper score"
+    },
+    {
+      "affected_versions": [
+        "1.3.0-h2h",
+        "1.4.0-remediation",
+        "6.0.0"
+      ],
+      "aliases": [],
+      "category": "budget_and_logging",
+      "check_spec": "Verify hard_deadline propagates past search into stacking/refit/close and child env sets PYTHONUNBUFFERED=1.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V14-003",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-005",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "7-phase deadline ledger (85% search cap), telescoping close budget in 6.0.0, PYTHONUNBUFFERED=1 + fsynced streaming logs.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V14-003"
+      },
+      "regression_test_ref": "tests/unit/test_budget_accounting.py; tests/unit/test_process_supervisor.py",
+      "root_cause_evidence": "doc:AMDE_V14_REMEDIATION_REPORT.md#3.3,doc:CHANGELOG.md#6.0.0",
+      "status": "PROPOSED",
+      "title": "Meter all execution phases against one monotonic deadline + unbuffered logs"
+    },
+    {
+      "affected_versions": [
+        "2.0.0",
+        "2.0.1"
+      ],
+      "aliases": [],
+      "category": "concurrency",
+      "check_spec": "Audit deadline/backoff math for monotonic clocks and atomic writes via temp+fsync+replace.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V201-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-006",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "robust_replace with exponential backoff + jitter and time.monotonic() scheduling.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V201-001"
+      },
+      "regression_test_ref": "AMDE 2 lifecycle & persistent deadline tests",
+      "root_cause_evidence": "git:d1686d81e0,doc:CHANGELOG.md#2.0.1",
+      "status": "PROPOSED",
+      "title": "Use time.monotonic() for intervals and retry-wrapped atomic replace"
+    },
+    {
+      "affected_versions": [
+        "3.0-egada"
+      ],
+      "aliases": [],
+      "category": "algorithm_bug",
+      "check_spec": "Assert reward updates are finite and strategy entropy does not collapse on step 1.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V30-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-007",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Calibrated baseline initialization in AMDE 3.0-Lite.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V30-001"
+      },
+      "regression_test_ref": "Controller finite-reward invariant test",
+      "root_cause_evidence": "doc:docs/qualification/AMDE_3.0_Lite_Final_Architecture_Report.md",
+      "status": "PROPOSED",
+      "title": "Guard bandit rewards against non-finite initialization (-inf/NaN)"
+    },
+    {
+      "affected_versions": [
+        "3.0-egada"
+      ],
+      "aliases": [],
+      "category": "negative_experiment",
+      "check_spec": "Require positive rank correlation gate across representative non-linear tasks before early stopping.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V30-002",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-008",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Pruned harmful multi-fidelity/surrogate/failure-basin mechanisms in AMDE 3.0-Lite.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V30-002"
+      },
+      "regression_test_ref": "72-run ablation matrix",
+      "root_cause_evidence": "doc:docs/qualification/AMDE_3.0_Lite_Final_Architecture_Report.md",
+      "status": "PROPOSED",
+      "title": "Validate fidelity-proxy Spearman correlation before enabling pruning"
+    },
+    {
+      "affected_versions": [
+        "4.0.1",
+        "4.0.2"
+      ],
+      "aliases": [],
+      "category": "algorithm_bug",
+      "check_spec": "Verify opposite reward vectors yield statistically different proposal distributions.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V402-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-009",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Properly accumulate empirical history in v4.0.2.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V402-001"
+      },
+      "regression_test_ref": "TPE history-dependence unit test",
+      "root_cause_evidence": "tag:v4.0.2,doc:CHANGELOG.md#4.0.2",
+      "status": "PROPOSED",
+      "title": "Test optimizer feedback sensitivity (proposals must depend on rewards)"
+    },
+    {
+      "affected_versions": [
+        "5.x",
+        "6.0.0b1"
+      ],
+      "aliases": [],
+      "category": "performance_regression",
+      "check_spec": "Assert `import amde` does not populate sys.modules with torch/sklearn/pandas.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V60-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-010",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "PEP 562 lazy root attributes (>30x speedup) + process-cached nvidia-smi probe (>20x speedup).",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V60-001"
+      },
+      "regression_test_ref": "Cold import startup benchmark",
+      "root_cause_evidence": "git:4dac9c069722,doc:CHANGELOG.md#6.0.0",
+      "status": "PROPOSED",
+      "title": "Guard core package imports against eager heavy ML frameworks"
+    },
+    {
+      "affected_versions": [
+        "7.0.0-alpha.1"
+      ],
+      "aliases": [],
+      "category": "native_safety",
+      "check_spec": "Reject malformed arity, mismatched types, and out-of-range limits with typed NativeTaskError before execution.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V7A-002",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-011",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Recursive arity/type/shape validators and hard request limits (reject >64 iters, >4096 eclasses, >1M steps).",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V7A-002"
+      },
+      "regression_test_ref": "cargo test -p amde_algir (9 passed) + PyO3 boundary regressions",
+      "root_cause_evidence": "doc:V7_ALPHA_DEFECT_LEDGER.md#V7-A-002,doc:V7_ALPHA_DEFECT_LEDGER.md#V7-A-008",
+      "status": "PROPOSED",
+      "title": "Validate IR arity, types, and hard resource caps at native FFI boundary"
+    },
+    {
+      "affected_versions": [
+        "6.0.0",
+        "7.0.0-alpha.1"
+      ],
+      "aliases": [
+        "B2-PR-003"
+      ],
+      "category": "numerical_correctness",
+      "check_spec": "Test every rewrite rule on {-0.0, +0.0, subnormals, +-Inf, NaN, near-equal pairs} against reference evaluator.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V7A-003",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-012",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Preserve signed-zero identity via bit-level keys; remove unsafe rewrites in both Python and Rust engines.",
+      "probe_id": "PROBE-003",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V7A-003"
+      },
+      "regression_test_ref": "Python/V6 E-Graph + Rust amde_egraph + rebuilt PyO3 regressions",
+      "root_cause_evidence": "doc:V7_ALPHA_DEFECT_LEDGER.md#V7-A-003,doc:V7_ALPHA_DEFECT_LEDGER.md#V7-A-014,doc:V7_ALPHA_DEFECT_LEDGER.md#V7-A-017",
+      "status": "PROPOSED",
+      "title": "Differential IEEE-754 parity testing for all E-Graph rewrites"
+    },
+    {
+      "affected_versions": [
+        "7.0.0-alpha.1"
+      ],
+      "aliases": [],
+      "category": "schema_validation",
+      "check_spec": "Test fit/transform parity with extra, missing, duplicate, and wrong-dtype columns.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V7A-006",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-013",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Reject extra columns explicitly with validation error.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V7A-006"
+      },
+      "regression_test_ref": "Focused tabular contract tests",
+      "root_cause_evidence": "doc:V7_ALPHA_DEFECT_LEDGER.md#V7-A-006",
+      "status": "PROPOSED",
+      "title": "Reject extra/missing/reordered schema columns at transform time"
+    },
+    {
+      "affected_versions": [
+        "7.0.0-alpha.1",
+        "7.1.0"
+      ],
+      "aliases": [],
+      "category": "packaging_and_ci",
+      "check_spec": "Verify SHA256SUMS against `git show HEAD:<path>` blob bytes and log resolved linker path in Windows CI.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V7A-CI-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-014",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Hash canonical Git-blob bytes; explicitly pin MSVC link.exe path in Windows PyO3 workflow (verified on SHA 14434d6).",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V7A-CI-001"
+      },
+      "regression_test_ref": "AMDE CI runs 48794016396 & 48794024518 (10/10 matrix cells)",
+      "root_cause_evidence": "doc:V7_ALPHA_DEFECT_LEDGER.md",
+      "status": "PROPOSED",
+      "title": "Hash canonical Git blobs in manifests and pin MSVC linker explicitly"
+    },
+    {
+      "affected_versions": [
+        "7.0.0-alpha.1"
+      ],
+      "aliases": [],
+      "category": "data_leakage",
+      "check_spec": "No silent synthetic fallback; assert transformer.fit() executes exclusively on train indices.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V7A-015",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-015",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Split before fitting ColumnTransformer; pin OpenML 1590 v2; fail closed on download errors.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V7A-015"
+      },
+      "regression_test_ref": "11/11 notebook cells under -W error::SyntaxWarning",
+      "root_cause_evidence": "doc:V7_ALPHA_DEFECT_LEDGER.md#V7-A-015",
+      "status": "PROPOSED",
+      "title": "Fail closed on dataset download errors and fit transforms strictly on train split"
+    },
+    {
+      "affected_versions": [
+        "7.1.1",
+        "v7.5-audit"
+      ],
+      "aliases": [
+        "B2-PR-004"
+      ],
+      "category": "process_supervision",
+      "check_spec": "AST check asserting every subprocess.run/Popen.wait call specifies a finite timeout.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V7A-018",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-016",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Tracked as do-not-inherit for V8; canonical scheduler is UnifiedJobScheduler.",
+      "probe_id": "PROBE-004",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V7A-018"
+      },
+      "regression_test_ref": "test_amde2_forced_termination",
+      "root_cause_evidence": "git:63b2a27:docs/aim-ultra/ARCHITECTURE_DUPLICATION_AUDIT.md#11",
+      "status": "PROPOSED",
+      "title": "Require explicit timeout= on every subprocess.run / taskkill call"
+    },
+    {
+      "affected_versions": [
+        "6.0.0",
+        "7.1.1",
+        "v7.5"
+      ],
+      "aliases": [],
+      "category": "architecture_overlap",
+      "check_spec": "Check import graph for zero circular edges and zero duplicate integrity constant definitions.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-001",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-017",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "C1 & C2 completed (0 circular imports, 0 duplicate reserved-name sets); C3/C5/C6/C7/C8 tracked for V7.5/V8.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V75-001"
+      },
+      "regression_test_ref": "test_architectural_consolidation.py; test_resource_consolidation.py",
+      "root_cause_evidence": "git:8c38d437dfb0,git:96e06c041804,git:63b2a27:docs/aim-ultra/ARCHITECTURE_DUPLICATION_AUDIT.md",
+      "status": "PROPOSED",
+      "title": "Enforce single canonical authority per subsystem with AST import checks"
+    },
+    {
+      "affected_versions": [
+        "7.5"
+      ],
+      "aliases": [],
+      "category": "supply_chain_security",
+      "check_spec": "Use custom HTTPRedirectHandler calling validate_external_url() and cap streaming response bytes.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-002",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-018",
+      "limitations": "Advisory rule; apply in target AMDE workstream with tests.",
+      "prevention": "Block HTTPS redirect downgrades and cap response bytes (applied in AGKTI base.py SafeRedirectHandler too).",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "DEF-V75-002"
+      },
+      "regression_test_ref": "AGKTI tests/test_governance_and_security.py",
+      "root_cause_evidence": "git:a2288f25eb21",
+      "status": "PROPOSED",
+      "title": "Re-validate HTTPS scheme, host allowlist, and public IP on every redirect hop"
+    },
+    {
+      "affected_versions": [
+        "6.0.0",
+        "7.0.0-alpha.1",
+        "v7.5"
+      ],
+      "aliases": [
+        "B2-PR-002"
+      ],
+      "category": "numerical_correctness",
+      "check_spec": "Differential test swapping operand order of max/min over {NaN, -0.0, +0.0, 1.0, +-Inf} asserting exact contract parity.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-004",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-019",
+      "limitations": "Does not alter finite distinct real operands; false-positive risk only if callers intentionally ignore NaN/signed-zero order.",
+      "prevention": "Pin explicit NaN/signed-zero contract for max/min across Python/NumPy/Rust or remove max/min from COMMUTATIVE_OPS canonical child sorting.",
+      "probe_id": "PROBE-002",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:59:44+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "git:f683827:src/amde/v6/ir.py:376-379; evidence/v1_1/local_probes.json"
+      },
+      "regression_test_ref": "docs/agkti/discovery/2026-12-24/TEST_SPECIFICATIONS.md#T-A2",
+      "root_cause_evidence": "git:f683827:src/amde/v6/ir.py:376-379; evidence/v1_1/local_probes.json",
+      "status": "PROPOSED",
+      "title": "Exclude NaN/signed-zero-sensitive ops (max/min) from unconditional commutative sorting"
+    },
+    {
+      "affected_versions": [
+        "6.0.0",
+        "7.0.0-alpha.1",
+        "v7.5"
+      ],
+      "aliases": [],
+      "category": "numerical_correctness",
+      "check_spec": "Cross-platform test comparing folded constant hex values on glibc Linux vs MSVC Windows vs Rust libm.",
+      "confidence_level": "MEDIUM",
+      "defect_id": "DEF-V75-004",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-020",
+      "limitations": "Reduces folding aggressiveness slightly for closed transcendental constant expressions.",
+      "prevention": "Restrict exact-bit constant folding to IEEE-754 mandated exact ops (+, -, *, sqrt, abs, neg) or document explicit ULP tolerance and platform hash scope for tanh/ln_1p/exp.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:59:44+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "git:f683827:src/amde/v6/egraph.py:209; rust/crates/amde_egraph/src/lib.rs:311-318"
+      },
+      "regression_test_ref": "docs/agkti/discovery/2026-12-24/TEST_SPECIFICATIONS.md#T-A5",
+      "root_cause_evidence": "git:f683827:src/amde/v6/egraph.py:209; rust/crates/amde_egraph/src/lib.rs:311-318",
+      "status": "PROPOSED",
+      "title": "Separate transcendental libm constant folding from cross-platform exact-hash canonical identity"
+    },
+    {
+      "affected_versions": [
+        "v7.5"
+      ],
+      "aliases": [
+        "B2-PR-005"
+      ],
+      "category": "native_safety",
+      "check_spec": "Assert native module exposes REWRITE_CONTRACT_DIGEST matching Python reference; test with stale-digest mock wheel.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-004",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-021",
+      "limitations": "Requires bumping digest constant whenever any rewrite rule changes (intentional).",
+      "prevention": "Embed rewrite-ruleset version digest in _amde_v7_native and reject mismatched or stale wheels immediately alongside differential corpus checks.",
+      "probe_id": "PROBE-005",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:59:44+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "git:f683827:src/amde/aim_ultra/ir.py:693; FULL_QUALIFICATION_SUMMARY.json:105"
+      },
+      "regression_test_ref": "docs/agkti/discovery/2026-12-24/TEST_SPECIFICATIONS.md#T-A6",
+      "root_cause_evidence": "git:f683827:src/amde/aim_ultra/ir.py:693; FULL_QUALIFICATION_SUMMARY.json:105",
+      "status": "PROPOSED",
+      "title": "Version-stamp native wheels and cover full operator matrix in runtime soundness gate"
+    },
+    {
+      "affected_versions": [
+        "7.0.0-alpha.1",
+        "v7.5"
+      ],
+      "aliases": [
+        "B2-PR-007"
+      ],
+      "category": "resource_governance",
+      "check_spec": "Verify unprivileged hosts never report CGROUP_V2_ENFORCED and ACR echoes memory_limit_enforced=false while unenforced.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-003",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-022",
+      "limitations": "Truthful labeling does not enforce memory by itself; kernel enforcement still requires cgroup v2 delegation or Job Object.",
+      "prevention": "Require every runner/dispatcher contract to emit memory_limit_enforced bool and exact mechanism label (NONE_ADVISORY | RLIMIT_AS_VIRTUAL | WIN_JOB_COMMIT | CGROUP_V2_RSS_SWAP).",
+      "probe_id": "PROBE-007",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:59:44+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "git:f683827:rust/crates/amde_acr/src/lib.rs:105; src/amde/aim_ultra/isolation.py:160"
+      },
+      "regression_test_ref": "docs/agkti/discovery/2026-12-24/TEST_SPECIFICATIONS.md#T-B4",
+      "root_cause_evidence": "git:f683827:rust/crates/amde_acr/src/lib.rs:105; src/amde/aim_ultra/isolation.py:160",
+      "status": "PROPOSED",
+      "title": "Explicitly classify memory limit enforcement semantics (advisory vs AS/commit vs cgroup v2 RSS)"
+    },
+    {
+      "affected_versions": [
+        "7.1.1",
+        "v7.5"
+      ],
+      "aliases": [
+        "B2-PR-004"
+      ],
+      "category": "process_supervision",
+      "check_spec": "AST test failing if any subprocess.run call omits keyword `timeout=` unless explicitly allowlisted.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-003",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-023",
+      "limitations": "Allowlist needed for rare fire-and-forget interactive launchers; zero false positives in supervisor/job modules.",
+      "prevention": "Apply AST scan across ALL subprocess.run/Popen.wait sites including except/fallback branches (specifically fixing supervisor.py:129).",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:59:44+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "git:f683827:src/amde/runtime/supervisor.py:129"
+      },
+      "regression_test_ref": "docs/agkti/discovery/2026-12-24/TEST_SPECIFICATIONS.md#T-B1",
+      "root_cause_evidence": "git:f683827:src/amde/runtime/supervisor.py:129",
+      "status": "PROPOSED",
+      "title": "Audit fallback exception branches of process-tree killers with AST timeout checks"
+    },
+    {
+      "affected_versions": [
+        "v7.1.1",
+        "v7.5-ef4b37a"
+      ],
+      "aliases": [
+        "B2-PR-001"
+      ],
+      "category": "numerical-serialization",
+      "check_spec": "PROBE-001 (src/agkti/probes.py) + test_json_float_serialization_boundaries_match_cpython",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-004",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-024",
+      "limitations": "Does not change serde_json ryu output formatting; canonical_json still relies on format_py_json_f64().",
+      "prevention": "Declare serde_json = { version = '1.0', features = ['float_roundtrip'] } in all Rust crates using JSON floats (not relying only on Cargo workspace feature unification).",
+      "probe_id": "PROBE-001",
+      "provenance": {
+        "retrieved_at": "2026-12-24T15:30:39+00:00",
+        "source_id": "agkti-block2-probes",
+        "source_ref": "tests/unit/test_c5_egraph_diff_fuzz.py::test_json_float_serialization_boundaries_match_cpython"
+      },
+      "regression_test_ref": "tests/unit/test_c5_egraph_diff_fuzz.py::test_json_float_serialization_boundaries_match_cpython",
+      "root_cause_evidence": "58/233 boundary floats corrupted without float_roundtrip (e.g., math.nextafter(1e-4,0)=9.999999999999999e-05 parsed as 0.0001). Verified fixed in 540c6b7 (amde_egraph + amde_py).",
+      "status": "PROPOSED",
+      "title": "Enable serde_json float_roundtrip feature in every Rust crate independently"
+    },
+    {
+      "affected_versions": [
+        "v7.1.1",
+        "v7.5-ef4b37a"
+      ],
+      "aliases": [
+        "B2-PR-006"
+      ],
+      "category": "numerical-simd",
+      "check_spec": "PROBE-006 (src/agkti/probes.py) + direct Python-vs-Rust scalar/SIMD differential test",
+      "confidence_level": "MEDIUM",
+      "defect_id": "DEF-V75-004",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-025",
+      "limitations": "AVX-512 path requires capable CPU or emulation for live hardware verification.",
+      "prevention": "Use (-lr).mul_add(d, x) in scalar tails when compiled with FMA or document an explicit 1-ULP FMA tolerance contract.",
+      "probe_id": "PROBE-006",
+      "provenance": {
+        "retrieved_at": "2026-12-24T15:30:39+00:00",
+        "source_id": "agkti-block2-probes",
+        "source_ref": "tests/unit/test_c5_egraph_diff_fuzz.py::test_direct_python_vs_rust_algir_eval_parity"
+      },
+      "regression_test_ref": "tests/unit/test_c5_egraph_diff_fuzz.py::test_direct_python_vs_rust_algir_eval_parity",
+      "root_cause_evidence": "amde_algir::update_x vector loops use _mm256_fmadd_pd/_mm512_fmadd_pd (single rounding) while scalar tails at lines 1052/1418 use x - lr * d (double rounding), producing up to 1-ULP lane/tail asymmetry.",
+      "status": "PROPOSED",
+      "title": "Align AVX2/AVX-512 SIMD vector loop and scalar tail rounding (FMA/mul_add)"
+    },
+    {
+      "affected_versions": [
+        "v7.1.1",
+        "v7.5-ef4b37a"
+      ],
+      "aliases": [
+        "B2-PR-008"
+      ],
+      "category": "security-deserialization",
+      "check_spec": "PROBE-008 (src/agkti/probes.py)",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-002",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-026",
+      "limitations": "Static regex scan skips comments; dynamic importlib/eval requires separate AST audit.",
+      "prevention": "Use safe JSON/msgpack/safetensors serialization and explicit argv lists with shell=False.",
+      "probe_id": "PROBE-008",
+      "provenance": {
+        "retrieved_at": "2026-12-24T15:30:39+00:00",
+        "source_id": "agkti-block2-probes",
+        "source_ref": "src/agkti/probes.py::probe_no_unsafe_pickle_or_shell_true"
+      },
+      "regression_test_ref": "src/agkti/probes.py::probe_no_unsafe_pickle_or_shell_true",
+      "root_cause_evidence": "External failure intelligence FI-015/FI-016 + CVE-2024-9701/CVE-2025-3108 demonstrate arbitrary code execution risk from untrusted deserialization and shell invocation.",
+      "status": "PROPOSED",
+      "title": "Ban pickle.load, pickle.loads, Unpickler, and shell=True in runtime/discovery code"
+    },
+    {
+      "affected_versions": [
+        "v7.1.1",
+        "v7.5-ef4b37a"
+      ],
+      "aliases": [],
+      "category": "state-aliasing-parity",
+      "check_spec": "PROBE-009 (src/agkti/probes.py) + test_direct_python_vs_rust_algir_eval_parity (ev7/ev23/ev28/ev35)",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-004",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-027",
+      "limitations": "Random depth-2 expressions sample a bounded slice of register aliases; supplement with targeted alias tests.",
+      "prevention": "Run direct state-transition differential tests covering pass-through var('m')/var('v') expressions alongside AST/hash parity tests.",
+      "probe_id": "PROBE-009",
+      "provenance": {
+        "retrieved_at": "2026-12-24T15:30:39+00:00",
+        "source_id": "agkti-block2-probes",
+        "source_ref": "tests/unit/test_c5_egraph_diff_fuzz.py::test_direct_python_vs_rust_algir_eval_parity"
+      },
+      "regression_test_ref": "tests/unit/test_c5_egraph_diff_fuzz.py::test_direct_python_vs_rust_algir_eval_parity",
+      "root_cause_evidence": "rust/crates/amde_algir/src/lib.rs:2262 passed new out_m instead of old m into assign_out for v_expr, causing 2x mismatch (ev7.v: Python 0.2 vs Rust 0.1). AST/hash parity alone cannot detect runtime state bugs.",
+      "status": "PROPOSED",
+      "title": "Assert register non-aliasing via direct Python-vs-Rust step_program differential tests"
+    },
+    {
+      "affected_versions": [
+        "v7.1.1",
+        "v7.5-ef4b37a"
+      ],
+      "aliases": [],
+      "category": "egraph-soundness",
+      "check_spec": "Advisory architecture constraint + differential verifier policy review",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-004",
+      "enforcement_kind": "ADVISORY_REVIEW",
+      "evidence_state": "VERIFIED",
+      "id": "PR-028",
+      "limitations": "Advisory until V7.5 E-Graph exposes a formal union-policy interface test.",
+      "prevention": "Keep E-Graph union-find equivalence strictly exact under the declared execution contract; place tolerance checks only at final differential verification boundaries.",
+      "probe_id": null,
+      "provenance": {
+        "retrieved_at": "2026-12-24T15:30:39+00:00",
+        "source_id": "master-synthesis-v1",
+        "source_ref": "docs/agkti/block2/PREVENTION_MATRIX.md#pr-028"
+      },
+      "regression_test_ref": "docs/agkti/block2/PREVENTION_MATRIX.md#pr-028",
+      "root_cause_evidence": "MAT-0027 (E5 refuted): relative tolerance |a-b|<=tau is non-transitive (1.0 ~ 1.1 ~ 1.21 at tau=0.1), so union-find merges overstate equivalence across multi-step chains.",
+      "status": "PROPOSED",
+      "title": "Forbid non-transitive approximate tolerance merges inside E-Graph equivalence classes"
+    },
+    {
+      "affected_versions": [
+        "v7.5.0-foundation-freeze",
+        "v8.0.0a1"
+      ],
+      "aliases": [],
+      "category": "numerical-parity",
+      "check_spec": "Verify reduction helpers in exact IEEE-754 modules do not call bare sum() on float sequences and include cross-version Python 3.10/3.12/3.14 vs Rust differential tests.",
+      "confidence_level": "HIGH",
+      "defect_id": "DEF-V75-005",
+      "enforcement_kind": "EXECUTABLE_PROBE",
+      "evidence_state": "VERIFIED",
+      "id": "PR-029",
+      "limitations": "Applies only to contracts requiring exact bitwise summation parity; compensated summation (Neumaier/Kahan/fsum) remains preferable when minimizing rounding error under tolerance-based contracts.",
+      "prevention": "Use explicit left-to-right loop accumulator (_seq_sum) in Python and explicit .fold(0.0_f64, |acc, v| acc + v) in Rust wherever exact binary64 bitwise parity is contracted.",
+      "probe_id": "PROBE-010",
+      "provenance": {
+        "evidence_files": [
+          "src/amde_v75/ir.py:314,316,370,371",
+          "rust/amde_v75_core/src/lib.rs:514,517,636,641",
+          "tests/test_def_v75_005.py"
+        ],
+        "probe_verification": {
+          "false_positive_tests": "tests/test_probe_010_pr029.py (node_count & helpers.py clean)",
+          "probe_id": "PROBE-010",
+          "v75_0_frozen_result": "FAIL (ir.py:314,316,370,371 bare sum())",
+          "v75_1_patch_result": "PASS (patch/v7.5.1-seq-sum @ 37b0eb8, CI 51733912053 5/5 PASS, tag v7.5.1)",
+          "v8_main_result": "PASS (10/10 probes pass)",
+          "verified_at": "2026-12-25T05:56:06+00:00"
+        },
+        "retrieved_at": "2026-12-25T05:43:47+00:00",
+        "source": "amde-v8-slice2-differential-verifier",
+        "v75_1_ci_run_id": 51733912053,
+        "v75_1_patch_branch": "patch/v7.5.1-seq-sum",
+        "v75_1_patch_commit": "37b0eb81465aa78a4232ce1b0615f2440d1a071c",
+        "v75_1_tag": "v7.5.1",
+        "v75_frozen_commit": "980b7d56767ee24c6c7190b6ef0b4a6e98805e7b"
+      },
+      "regression_test_ref": "tests/test_def_v75_005.py",
+      "root_cause_evidence": "Reproduced 1-ULP mismatch on frozen v7.5.0-foundation-freeze (980b7d5) between CPython 3.14.4 Neumaier sum() and Rust Iterator::sum() on rms_norm and mean_abs.",
+      "status": "ACTIVE",
+      "title": "Forbid bare built-in float sum() in exact IEEE-754 reference evaluators; require explicit left-to-right accumulation"
+    }
+  ],
+  "schema_version": "agkti-eng-pkg/1.1.0"
+}

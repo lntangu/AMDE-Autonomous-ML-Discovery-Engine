@@ -1,0 +1,22 @@
+{
+  "domain_id": "scientific_experimentation",
+  "schema_version": "amde-domain-pack/1.0.0",
+  "version": "1.0.0",
+  "lifecycle_state": "VALIDATED",
+  "title": "Scientific Experimentation",
+  "description": "Falsifiable hypothesis lifecycle, cost/uncertainty-aware planning, independent replay verification, bootstrap confidence intervals, negative-result retention, and Knowledge Atlas updates.",
+  "supported_dataset_schemas": ["hypothesis_experiment_spec_v1"],
+  "adapter_entrypoint": "amde_v8.scientific:ScientificDiscoveryEngine",
+  "algorithms": ["deterministic_paired_bootstrap_verifier", "voi_utility_per_cost_planner"],
+  "operators": [],
+  "metrics": ["paired_mean_delta", "paired_delta_ci95", "per_landscape_win_rate", "replay_max_diff", "brier_score", "ece"],
+  "constraints": {"require_falsifiable_prediction": true, "retain_negative_results": true, "separation_of_duties": true},
+  "experiment_templates": ["paired_multi_seed_hypothesis_test"],
+  "evaluation_protocols": ["IndependentReplay", "BootstrapCI95", "ExplicitEpistemicPromotion"],
+  "agkti_rules": ["PR-001", "PR-003", "PR-022", "PR-026", "PR-029"],
+  "failure_modes": ["unfalsifiable_hypothesis", "self_approved_claim", "suppressed_negative_result", "fake_calibration_confidence"],
+  "resource_profile": {"max_threads": 2, "requested_memory_mb": 512, "require_hard_limit": false},
+  "optional_dependencies": [],
+  "compatibility": {"amde_v8": ">=8.0.0a1", "python": ">=3.10,<3.15"},
+  "provenance": {"source": "amde-v8-foundation", "based_on": "v8-slice3", "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e"}
+}

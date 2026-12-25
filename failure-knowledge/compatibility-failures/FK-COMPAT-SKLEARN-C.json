@@ -1,0 +1,29 @@
+{
+  "failure_id": "FK-COMPAT-SKLEARN-C",
+  "title": "scikit-learn 1.10 deprecated LogisticRegression(C=...) emitted 21 FutureWarnings in CI",
+  "category": "compatibility-failures",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "src/amde_v8/compat.py",
+  "affected_version": "pre-ef4a5d0",
+  "first_known_commit_or_run": "Phase M1 audit (prior to ef4a5d0)",
+  "environment": "Python 3.12/3.14 with scikit-learn 1.10+",
+  "preconditions": "Constructing LogisticRegression with C parameter on sklearn >= 1.10.",
+  "expected_behavior": "Zero FutureWarnings while preserving identical regularization strength alpha = 1 / C across old and new sklearn.",
+  "observed_behavior": "21 FutureWarnings triggered by deprecated C argument.",
+  "reproduction_procedure": "pytest tests/test_phase_m_compat.py -v",
+  "root_cause": "scikit-learn 1.10 introduced alpha=1/C and deprecated C without version-aware factory dispatch.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Added version-aware LogisticRegression builder in src/amde_v8/compat.py (ef4a5d0ba7f9e4921d46e187db115630a4de145b) dispatching alpha=1/C on sklearn 1.10+ and C on older versions.",
+  "regression_test": "tests/test_phase_m_compat.py::test_build_logistic_regression_uses_alpha_for_sklearn_1_10_style",
+  "prevention_rule": null,
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "ef4a5d0ba7f9e4921d46e187db115630a4de145b"
+  ],
+  "evidence_links": [
+    "tests/test_phase_m_compat.py"
+  ],
+  "evidence_hashes": {},
+  "lifecycle_state": "REGRESSION_VERIFIED",
+  "last_reviewed_date": "2026-12-25"
+}

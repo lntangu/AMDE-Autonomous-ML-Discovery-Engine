@@ -1,0 +1,57 @@
+{
+  "schema": "amde-v8-phase-ae-acceptance/1.0.0",
+  "base_commit": "b19f7b030b4fcb49a744ae7a71a8f1048fe41742",
+  "branch": "phase-ae/regime-aware-router",
+  "github_branch_protection_status": "UNAVAILABLE_ON_FREE_PRIVATE_PLAN (HTTP 403); manual PR + 5/5 CI gate applied without making repo public",
+  "overall_scope_note": "12 independent dimension verdicts; NOT collapsed into one positive label.",
+  "verdicts": {
+    "regime_classifier": {
+      "verdict": "PASS",
+      "evidence": "Zero hard-coded dataset names; train-only measurable diagnostics (rejects uses_heldout=True). Naturally partitioned 27 real full-batch datasets into A=20, B=3 (ozone, climate, bank-marketing), C=4 (blood-transfusion, energy_efficiency, elevators, house_sales); refused Regime A on 10/10 stochastic mini-batch workloads."
+    },
+    "router_decisions_and_reasons": {
+      "verdict": "PASS",
+      "evidence": "RegimeAwareOptimizerRouter returns structured RoutingDecision with status (SELECTED/UNCERTAIN/NO_SAFE_ADVANTAGE), regime, rationale, diagnostics_used, rejected_candidates, remaining_risks, optional VOI pilot_plan, and uncalibrated status. Zero eager numpy/scipy imports."
+    },
+    "lbfgsb_optional_integration": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Lazy optional SciPy L-BFGS-B provider records nfev (mean 20.47/fold), njev, nit, wall_clock_ms (25.339 ms/fold vs 16.039 norm_mom_rms / 10.458 adam_tuned / 9.886 sgd_tuned), converged (124/135 folds), and fails closed on NaN/exceptions. Limitation: slower wall-clock than first-order baselines at 40 evals due to line search overhead."
+    },
+    "strong_baseline_comparison": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Regime A 27-task LODO: regime_aware_router mean regret=0.00087 (CI95 [0.00036, 0.00152], median=0.00005, worst=0.00658), beating norm_mom_rms (0.00379), current_1d (0.00793), asym_mad (0.00935), adam_tuned (0.01240), sgd_tuned (0.01386), sgd_fixed (0.02824), and nearly matching lbfgs_matched (0.00079). Regime B mini-batch (10 real tasks, 3 seeds): norm_mom_rms & adam_mb each beat noisy L-BFGS-B 8/10. Limitation: Regime A router slightly trailed standalone lbfgs_matched by 0.00008."
+    },
+    "blind_ab_to_ac_generalization": {
+      "verdict": "PASS",
+      "evidence": "Blind AB->AC (14 untouched datasets): regime_aware_router mean regret=0.00103 (CI95 [0.00022, 0.00211], median=0.0, worst=0.00658), 1/14 NT vs sgd_fixed, 3/14 NT vs adam_tuned."
+    },
+    "negative_transfer_and_coverage": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "27-task LODO router had 2/27 NT vs sgd_fixed and 5/27 NT vs adam_tuned (avoiding climate via Regime B NO_SAFE_ADVANTAGE, routing elevators to norm_mom_rms for 0.0 regret). Residual mild NT remains on separable/low-reg or misspecified tasks."
+    },
+    "cross_regime_transfer": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Demonstrates measurable regime complementarity (L-BFGS-B leads full-batch smooth convex Regime A; norm_mom_rms/Adam lead stochastic mini-batch Regime B 8/10). Does NOT claim universal single-optimizer superiority."
+    },
+    "voi_multi_pool_integration": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "3 independent real candidate pools (AC full 12, AC hard 8, swapped AB 11) x 2 tight budgets (6/6 cells): meta_voi beat lowest_cost, random_200, and no_pilot on 6/6 cells (0.0000 regret on 5/6; beat headroom_voi 0.0000 vs 0.2652 on pool_1 15%). Limitation: still uncalibrated heuristics; single family of OpenML/UCI tasks."
+    },
+    "voi_calibration": {
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "evidence": "Strictly preserves INSUFFICIENT_EVIDENCE_UNCALIBRATED (never coerced; Phase AC power audit showed n~104 independent clusters needed for delta_Brier=0.05)."
+    },
+    "numerical_parity_and_stress": {
+      "verdict": "PASS",
+      "evidence": "v75-fp64-exact-v1: 18/18 candidate programs 0-ULP bitwise Python/Rust parity (incl. signed zero, subnormal, cancellation), special-value DivergenceError parity (NaN/+inf/-inf/overflow), Regime C 1e8 ill-conditioning & overflow stress passed, L-BFGS-B NaN fail-closed confirmed."
+    },
+    "performance_and_ops": {
+      "verdict": "PASS",
+      "evidence": "Mean routing latency 0.1177 ms, total AE multi-regime script 45.49 s, peak RSS 295.55 MB, zero CUDA/LLM/Internet required for core routing, memory_limit_enforced=false truthfully reported, minimal SBOM generated."
+    },
+    "reproducibility_and_governance": {
+      "verdict": "PASS_WITH_LIMITATIONS",
+      "evidence": "Phase AB/AC/AD SHA-256 hashes unchanged; legacy selectors preserved untouched; PR + 5/5 CI gate on private repo. Limitations: GitHub branch protection unavailable on free private plan (HTTP 403); raw ARFFs cached under /tmp (not redistributed); Domain Packs remain VALIDATED."
+    }
+  }
+}

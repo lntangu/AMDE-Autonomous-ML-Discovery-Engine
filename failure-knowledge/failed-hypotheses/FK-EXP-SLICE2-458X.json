@@ -1,0 +1,33 @@
+{
+  "failure_id": "FK-EXP-SLICE2-458X",
+  "title": "Slice 2 single-run 4.58x geometric-mean headline hid 7.38x regression on heldout_shifted_quad",
+  "category": "failed-hypotheses",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "docs/benchmarks/V8_SLICE2_METRIC_AUDIT_CORRECTION.md, HYP-OPT-001",
+  "affected_version": "458d4aa (audited at f3ab197)",
+  "first_known_commit_or_run": "458d4aa746be3d0e28864262f707770ead0b630b",
+  "environment": "Python numerical optimizer benchmark (2 search + 2 held-out landscapes)",
+  "preconditions": "Aggregating -log10(final_loss / init_loss) across disparate landscapes on a single initial point.",
+  "expected_behavior": "Headline comparison reflects per-landscape regressions and multi-seed variance.",
+  "observed_behavior": "hybrid_blend_a scored 154.9x better on heldout_pseudo_huber but 7.38x WORSE (0.081980 vs SGD 0.011106) on heldout_shifted_quad and 6.83x worse on search_coupled_valley; fresh Slice 3 verification refuted HYP-OPT-001 (0/10 win rate on heldout_shifted_quad).",
+  "reproduction_procedure": "Inspect docs/benchmarks/V8_SLICE2_METRIC_AUDIT_CORRECTION.md and run Slice 3 verification seeds 2000..2009.",
+  "root_cause": "Single-seed geometric-mean aggregation masked severe landscape-specific regression (sqrt(0.1355 * 154.89) = 4.58x).",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Retracted universal superiority claim in Phase H audit (f3ab197); enforced per-task worst-case and multi-seed CI reporting in KnowledgeAtlas.",
+  "regression_test": null,
+  "regression_test_unavailable_reason": "Methodological reporting error; guarded by Phase H audit document and Slice 3 paired multi-seed hypothesis verifier (HYP-OPT-001 REFUTED).",
+  "prevention_rule": "RULE-NO-GEOMEAN-ONLY-HEADLINE",
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "458d4aa746be3d0e28864262f707770ead0b630b",
+    "f3ab197abac1082c8c6ce333981740d77dbc1741"
+  ],
+  "evidence_links": [
+    "docs/benchmarks/V8_SLICE2_METRIC_AUDIT_CORRECTION.md"
+  ],
+  "evidence_hashes": {
+    "docs/benchmarks/V8_SLICE2_METRIC_AUDIT_CORRECTION.md": "cbc0a2a76674f5b8e34c5ce8a07d85e2062e3f9624398202b22bf34e0530b73d"
+  },
+  "lifecycle_state": "CLOSED",
+  "last_reviewed_date": "2026-12-25"
+}

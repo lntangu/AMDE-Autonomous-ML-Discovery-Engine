@@ -1,0 +1,39 @@
+{
+  "cas_50_verify_ms": 5.62,
+  "cold_startup_ms": 48.26,
+  "domain_pack_validate_ms": 0.92,
+  "fresh_python_vmrss_mb_no_heavy_ml": 11.64,
+  "idle_rss_mb_no_heavy_ml": 210.0,
+  "memory_enforcement_level": "MONITORED",
+  "memory_limit_enforced": false,
+  "peak_rss_mb_after_classic_eval": 515.48,
+  "tiers": {
+    "large": {
+      "entities": 1000,
+      "storage_bytes": 577689,
+      "voi_candidates": 1000,
+      "voi_select_ms": 1.96,
+      "wm_query_ms": 0.29,
+      "wm_replay_ms": 20.1,
+      "wm_write_ms": 305.61
+    },
+    "medium": {
+      "entities": 250,
+      "storage_bytes": 159896,
+      "voi_candidates": 200,
+      "voi_select_ms": 1.72,
+      "wm_query_ms": 0.07,
+      "wm_replay_ms": 5.7,
+      "wm_write_ms": 83.33
+    },
+    "small": {
+      "entities": 50,
+      "storage_bytes": 45207,
+      "voi_candidates": 50,
+      "voi_select_ms": 0.47,
+      "wm_query_ms": 0.02,
+      "wm_replay_ms": 1.16,
+      "wm_write_ms": 16.29
+    }
+  }
+}

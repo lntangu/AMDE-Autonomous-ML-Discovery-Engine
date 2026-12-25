@@ -1,0 +1,16 @@
+{
+  "generated_at_utc": "2026-12-25T10:51:54Z",
+  "repository": "lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+  "note": "Exact final post-push synchronized 5-branch SHAs recorded in offline unification audit manifest.",
+  "preserved_protected_branches": {
+    "release-amde-automl": "1c7b138f55ba0ff1ad39670966c6f999b5e6f06b",
+    "amde/v7.5-foundation": "8122a3351200aab06ead76271b856b61373308eb"
+  },
+  "target_five_long_lived_branches": [
+    "main",
+    "develop",
+    "experiment",
+    "docs",
+    "failure-knowledge"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "classification": "ENGINEERING_AND_SCIENTIFIC_BENCHMARKS",
+  "domain_packs_loaded": 3,
+  "domains": {
+    "numerical_optimization": {
+      "dedup_eliminated": 2,
+      "diverged_rejected": 1,
+      "elapsed_ms": 160.45,
+      "parity_verified": 5,
+      "primitives_extracted": 3,
+      "status": "VERIFIED"
+    },
+    "scientific_experimentation": {
+      "elapsed_ms": 464.15,
+      "replay_diffs": [
+        0.0,
+        0.0
+      ],
+      "verdicts": {
+        "HYP-OPT-001": "REFUTED",
+        "HYP-OPT-002": "VERIFIED"
+      }
+    },
+    "tabular_ml": {
+      "cv_score": 0.983333,
+      "dummy_margin": 0.483333,
+      "elapsed_ms": 544.81,
+      "replay_abs_diff": 0.0,
+      "status": "VERIFIED"
+    }
+  },
+  "ten_criteria_honest_summary": {
+    "candidate_correctness": "0-ULP Python/Rust parity on 5/5 top optimization candidates; 1 diverging trap rejected",
+    "cross_domain_transfer": "NOT_ESTABLISHED (not empirically tested across unrelated real-world datasets)",
+    "discovery_success_rate": "3/3 domain workflows executed cleanly (HYP-OPT-001 accurately REFUTED)",
+    "experiment_efficiency": "E-Graph eliminated 2/18 redundant IR candidates",
+    "false_discovery_rate": "0/1 refuted universal claim slipped through (HYP-OPT-001 caught)",
+    "generalization": "Per-landscape trade-offs preserved honestly (no universal superiority claimed)",
+    "knowledge_reuse": "AGKTI 1.1.0 (29 rules) + 3 verified primitives reused",
+    "reproducibility": "0.0 replay diff across tabular ML & scientific experimentation",
+    "resource_efficiency": "CPU-first, zero GPU/LLM/internet required",
+    "verification_agreement": "100% independent replay match"
+  }
+}

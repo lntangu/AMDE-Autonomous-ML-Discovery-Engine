@@ -1,0 +1,49 @@
+{
+  "schema": "amde-v8-phase-ad-preregistration/1.0.0",
+  "base_commit": "c7153a360c96bac2041c665f3725136e057f2c19",
+  "registered_before_ad_experiments": true,
+  "ad2_asymmetric_risk_policies": {
+    "shared_gain_model": "Standardized L2-regularized Ridge (fixed alpha=5.0, NOT tuned) on the 6 existing train-only geometry features predicting loss(safe_fallback) - loss(adaptive_candidate)",
+    "downside_lpm2_selector": {
+      "class": "AsymmetricRiskSelector",
+      "uncertainty": "sigma_down = sqrt(mean(min(0, e_i)^2)) from inner LOOCV residuals e_i = y_i - y_hat_i",
+      "z_down": 1.0,
+      "decision_rule": "pred - z_down*sigma_down > 0 -> SELECTED; pred < 0 -> NO_SAFE_ADVANTAGE; else UNCERTAIN"
+    },
+    "robust_mad_ablation": {
+      "class": "AsymmetricMADSelector",
+      "uncertainty": "mad_scale = 1.4826 * median(|e_i - median(e)|)",
+      "z_mad": 0.5
+    },
+    "downside_cvar_ablation": {
+      "class": "AsymmetricCVaRSelector",
+      "uncertainty": "cvar_down_10 = mean of worst max(1, ceil(0.1*n)) downside residuals min(0, e_i)",
+      "rule": "pred + cvar_down_10 > 0 -> SELECTED; pred < 0 -> NO_SAFE_ADVANTAGE; else UNCERTAIN"
+    },
+    "legacy_selectors_preserved_unchanged": ["ObjectiveAwareSelector", "RevisedObjectiveAwareSelector"]
+  },
+  "ad3_fair_baselines": {
+    "outer_budget": "40 objective/gradient step evaluations per fold, identical L2 reg=0.01, identical w0=0, identical SimpleImputer+StandardScaler fit inside X_tr",
+    "inner_tuning_split": "80/20 deterministic inner split of X_tr ONLY (zero outer X_va access)",
+    "sgd_tuned_lrs": [0.02, 0.08, 0.25, 0.8, 2.0],
+    "momentum_tuned_lrs": [0.02, 0.08, 0.25, 0.8, 2.0],
+    "adam_tuned_lrs": [0.01, 0.05, 0.1, 0.3, 0.8],
+    "lbfgs_matched": "scipy.optimize.minimize(method='L-BFGS-B', maxiter=40, maxfun=40) starting at w0=0",
+    "oracle_label": "evaluation_only_upper_bound_never_deployable"
+  },
+  "ad4_evaluation_protocols": [
+    "blind_ab_to_ac",
+    "combined_27_task_lodo",
+    "leave_one_domain_out_by_domain_tag",
+    "leave_one_objective_family_out",
+    "independent_3_seed_grouped_splits"
+  ],
+  "ad6_cross_objective_gate": {
+    "strict_requirement": "Positive gain with cluster CI95 > 0 vs BOTH target-only fixed SGD AND target-only tuned Adam/L-BFGS on disjoint objective family; otherwise PASS_WITH_LIMITATIONS or NOT_ESTABLISHED."
+  },
+  "ad7_voi_budgets": {
+    "budget_fractions_of_prerun_est_total": [0.15, 0.35, 0.60],
+    "pools": ["full_12_ac_heldout", "hard_8_excluding_4_cheapest"],
+    "calibration_forced": false
+  }
+}

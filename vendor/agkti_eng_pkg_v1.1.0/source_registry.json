@@ -1,0 +1,438 @@
+{
+  "schema_version": "agkti-eng-pkg/1.1.0",
+  "snapshots": [
+    {
+      "content_sha256": "2c8c0a86e1db28064ad291ac1c4865cea894e2929bdf68ea8227756b3eb5a7af",
+      "query_params": {
+        "max_results": 3,
+        "mode": "live_smoke",
+        "query": "equality saturation floating point"
+      },
+      "record_count": 3,
+      "retrieved_at": "2026-12-24T09:43:43+00:00",
+      "snapshot_id": "snap:arxiv:2c8c0a86e1db2806",
+      "source_id": "arxiv"
+    },
+    {
+      "content_sha256": "974eac2b9c06f31d3a6d84c61a964865c27a25549db70cf0116aa9ec33134734",
+      "query_params": {
+        "max_results": 3,
+        "mode": "live_smoke",
+        "query": "egraphs-good/egg OR bytecodealliance/wasmtime"
+      },
+      "record_count": 3,
+      "retrieved_at": "2026-12-24T09:43:48+00:00",
+      "snapshot_id": "snap:github:974eac2b9c06f31d",
+      "source_id": "github"
+    },
+    {
+      "content_sha256": "a093b5b5684d4d086cfb0b23b29cf98d8286aa294b5ec70842749a02d2f9d9f8",
+      "query_params": {
+        "max_results": 2,
+        "mode": "live_smoke",
+        "query": "pickle deserialization python"
+      },
+      "record_count": 2,
+      "retrieved_at": "2026-12-24T09:43:57+00:00",
+      "snapshot_id": "snap:nvd:a093b5b5684d4d08",
+      "source_id": "nvd"
+    },
+    {
+      "content_sha256": "7905acc732d3aab6209108896c34d46b6fd57ae1b7ebfc1006e7bf6088a888ca",
+      "query_params": {
+        "max_results": 3,
+        "mode": "live_smoke",
+        "query": "multi-objective bayesian optimization automl"
+      },
+      "record_count": 3,
+      "retrieved_at": "2026-12-24T09:43:45+00:00",
+      "snapshot_id": "snap:openalex:7905acc732d3aab6",
+      "source_id": "openalex"
+    },
+    {
+      "content_sha256": "9d2bbb07c7389fadb57a3a706619429036a954b7ba93ec70aca679be833c5066",
+      "query_params": {
+        "max_results": 1,
+        "mode": "live_smoke",
+        "query": "GHSA-jfh8-c2jp-5v3q"
+      },
+      "record_count": 1,
+      "retrieved_at": "2026-12-24T09:43:49+00:00",
+      "snapshot_id": "snap:osv:9d2bbb07c7389fad",
+      "source_id": "osv"
+    },
+    {
+      "content_sha256": "0807abbf1d298453e102cf70a590e950d272847c8326fd378eb8ca3429e67219",
+      "query_params": {
+        "query": "sandboxing untrusted code webassembly microvm isolation overhead",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 4,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:arxiv:0807abbf1d2984",
+      "source_id": "arxiv"
+    },
+    {
+      "content_sha256": "7a434e10b0f99fb76e89abaf1f5f5df13a460456c671b7aa1b419e88507041ef",
+      "query_params": {
+        "query": "equality saturation floating point sound rewrite",
+        "sweep": "v1.1",
+        "target": "A"
+      },
+      "record_count": 4,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:arxiv:7a434e10b0f99f",
+      "source_id": "arxiv"
+    },
+    {
+      "content_sha256": "bf1a7c63c04b24961a7b0117854a05cb8ec1a2396b668b9b8b2e21bbd80f9c29",
+      "query_params": {
+        "query": "herbie floating point accuracy rewriting",
+        "sweep": "v1.1",
+        "target": "A"
+      },
+      "record_count": 4,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:arxiv:bf1a7c63c04b24",
+      "source_id": "arxiv"
+    },
+    {
+      "content_sha256": "02055f38e7e04090ceeff5a23b27514fedb426acaf81d47a00958047c0b4c439",
+      "query_params": {
+        "query": "repo:egraphs-good/egglog",
+        "sweep": "v1.1",
+        "target": "A"
+      },
+      "record_count": 1,
+      "retrieved_at": "2026-12-24T09:59:44+00:00",
+      "snapshot_id": "snap:v1_1:github:02055f38e7e040",
+      "source_id": "github"
+    },
+    {
+      "content_sha256": "194666530f7f9193065a2c0a9bd9220355a93148f8f839723be7cf41735bbb45",
+      "query_params": {
+        "query": "proptest-rs/proptest OR mpmath/mpmath",
+        "sweep": "v1.1",
+        "target": "A"
+      },
+      "record_count": 2,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:github:194666530f7f91",
+      "source_id": "github"
+    },
+    {
+      "content_sha256": "1e62cd03c6231b8de5c77daae6e3adc337f59259b3d2228b577320b27db8ac8e",
+      "query_params": {
+        "query": "herbie-fp/herbie OR HypothesisWorks/hypothesis OR egraphs-good/egg OR AliveToolkit/alive2",
+        "sweep": "v1.1",
+        "target": "A"
+      },
+      "record_count": 4,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:github:1e62cd03c6231b",
+      "source_id": "github"
+    },
+    {
+      "content_sha256": "5579d6947e19ac98a3711b5ad48e943f440db8ca08993c9009a9076c7016b312",
+      "query_params": {
+        "query": "systemd/systemd OR google/nsjail",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 2,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:github:5579d6947e19ac",
+      "source_id": "github"
+    },
+    {
+      "content_sha256": "86e6350b6471816205482d068ff8283c1bf3de770fad1f7d17a297bf1efc46f3",
+      "query_params": {
+        "query": "repo:giampaolo/psutil",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 1,
+      "retrieved_at": "2026-12-24T09:59:44+00:00",
+      "snapshot_id": "snap:v1_1:github:86e6350b647181",
+      "source_id": "github"
+    },
+    {
+      "content_sha256": "a694cafc9eec594ced4bf3cf48dee8c452fbe75e15bfbcaff6a0ca565b15be4d",
+      "query_params": {
+        "query": "bytecodealliance/wasmtime OR firecracker-microvm/firecracker OR giampaolo/psutil",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 3,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:github:a694cafc9eec59",
+      "source_id": "github"
+    },
+    {
+      "content_sha256": "cb3e64ea8f89e3c8454f1c8dd0f72437957d2b2296e5f0302fb3ac3903d3ae79",
+      "query_params": {
+        "query": "repo:google/nsjail",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 1,
+      "retrieved_at": "2026-12-24T09:59:44+00:00",
+      "snapshot_id": "snap:v1_1:github:cb3e64ea8f89e3",
+      "source_id": "github"
+    },
+    {
+      "content_sha256": "4f275d93bb313c36e7fbcfac870c069e8ba796b8d414eec97d0217ee3cde4535",
+      "query_params": {
+        "query": "hypothesis python",
+        "sweep": "v1.1",
+        "target": "A"
+      },
+      "record_count": 0,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:nvd:4f275d93bb313c",
+      "source_id": "nvd"
+    },
+    {
+      "content_sha256": "53397685d16f9562b1af23aeec2c53ea8c1b5b5e1f4aa5a69c07b3a2d628adf2",
+      "query_params": {
+        "query": "wasmtime sandbox escape",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 2,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:nvd:53397685d16f95",
+      "source_id": "nvd"
+    },
+    {
+      "content_sha256": "e655ba9e198c233cc97da9904e6ad0dcb8e9b3e8b0b69fee6b5e248b67be066d",
+      "query_params": {
+        "query": "firecracker microvm",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 2,
+      "retrieved_at": "2026-12-24T09:59:44+00:00",
+      "snapshot_id": "snap:v1_1:nvd:e655ba9e198c23",
+      "source_id": "nvd"
+    },
+    {
+      "content_sha256": "3c2d1c48652bc674a6f2bb2a01816eb54d29ebc9fb9f6bc52db901d1e81e07e5",
+      "query_params": {
+        "query": "Automatically Improving Accuracy for Floating Point Expressions Herbie",
+        "sweep": "v1.1",
+        "target": "A"
+      },
+      "record_count": 2,
+      "retrieved_at": "2026-12-24T09:59:44+00:00",
+      "snapshot_id": "snap:v1_1:openalex:3c2d1c48652bc6",
+      "source_id": "openalex"
+    },
+    {
+      "content_sha256": "6ac8eeaf79ee5a9b78bd3518d0c9c0204a23146b960b58fb09290f233eea9a61",
+      "query_params": {
+        "query": "linux cgroups v2 memory limit process isolation container",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 3,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:openalex:6ac8eeaf79ee5a",
+      "source_id": "openalex"
+    },
+    {
+      "content_sha256": "994baa223ee886a6d75ceebd4acc4f84af6d6718fb45957096b74fcf8e285c7b",
+      "query_params": {
+        "query": "differential fuzzing floating-point compiler optimization IEEE 754",
+        "sweep": "v1.1",
+        "target": "A"
+      },
+      "record_count": 4,
+      "retrieved_at": "2026-12-24T09:59:43+00:00",
+      "snapshot_id": "snap:v1_1:openalex:994baa223ee886",
+      "source_id": "openalex"
+    },
+    {
+      "content_sha256": "61429a57b0949d4c3ad75b987878375dda94e44a141993747b613a1b6f0e4dd7",
+      "query_params": {
+        "query": "CVE-2023-41880",
+        "sweep": "v1.1",
+        "target": "B"
+      },
+      "record_count": 1,
+      "retrieved_at": "2026-12-24T09:59:44+00:00",
+      "snapshot_id": "snap:v1_1:osv:61429a57b0949d",
+      "source_id": "osv"
+    }
+  ],
+  "sources": [
+    {
+      "access_terms": "deterministic local read-only verification",
+      "base_url": "src/agkti/probes.py",
+      "name": "AGKTI Block 2 Read-Only Static & Engineering Probes",
+      "provenance": {
+        "retrieved_at": "2026-12-24T15:30:39+00:00",
+        "source_id": "agkti-block2-probes",
+        "source_ref": "src/agkti/probes.py"
+      },
+      "rate_limit_spec": "",
+      "source_id": "agkti-block2-probes",
+      "source_type": "internal_analysis",
+      "trust_tier": "HIGH",
+      "updated_at": "2026-12-24T15:33:27+00:00"
+    },
+    {
+      "access_terms": "",
+      "base_url": "/home/lnta/AMDE_AGKTI_WORKSPACE",
+      "name": "AGKTI Brief Synthesis",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:57+00:00",
+        "source_id": "agkti-synthesis",
+        "source_ref": "/home/lnta/AMDE_AGKTI_WORKSPACE"
+      },
+      "rate_limit_spec": "",
+      "source_id": "agkti-synthesis",
+      "source_type": "internal_analysis",
+      "trust_tier": "STANDARD",
+      "updated_at": "2026-12-24T09:59:45+00:00"
+    },
+    {
+      "access_terms": "Internal historical reports and changelogs.",
+      "base_url": "/mnt/c/Users/Admin/Downloads/AMDE_Autonomous_ML_Discovery_Engine",
+      "name": "AMDE Historical Docs & Audits (read-only)",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-docs-readonly",
+        "source_ref": "/mnt/c/Users/Admin/Downloads/AMDE_Autonomous_ML_Discovery_Engine"
+      },
+      "rate_limit_spec": "",
+      "source_id": "amde-docs-readonly",
+      "source_type": "local_docs_readonly",
+      "trust_tier": "PRIMARY_SOURCE",
+      "updated_at": "2026-12-24T09:43:37+00:00"
+    },
+    {
+      "access_terms": "Internal project repo; read-only --no-optional-locks.",
+      "base_url": "/mnt/c/Users/Admin/Downloads/AMDE_Autonomous_ML_Discovery_Engine",
+      "name": "AMDE Git Repository (read-only)",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:37+00:00",
+        "source_id": "amde-git-readonly",
+        "source_ref": "/mnt/c/Users/Admin/Downloads/AMDE_Autonomous_ML_Discovery_Engine"
+      },
+      "rate_limit_spec": "",
+      "source_id": "amde-git-readonly",
+      "source_type": "local_git_readonly",
+      "trust_tier": "PRIMARY_SOURCE",
+      "updated_at": "2026-12-24T09:43:37+00:00"
+    },
+    {
+      "access_terms": "",
+      "base_url": "https://arxiv.api",
+      "name": "arxiv API",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:39+00:00",
+        "source_id": "arxiv",
+        "source_ref": "https://export.arxiv.org/api/query"
+      },
+      "rate_limit_spec": "",
+      "source_id": "arxiv",
+      "source_type": "external_api",
+      "trust_tier": "EXTERNAL_METADATA",
+      "updated_at": "2026-12-24T09:59:45+00:00"
+    },
+    {
+      "access_terms": "internal read-only failure intelligence mirror",
+      "base_url": "/mnt/c/Users/Admin/Downloads/AMDE_AGKTI_V75/docs/agkti/agkti_knowledge_export.jsonl",
+      "name": "AMDE Cross-Project Failure Intelligence (FI-001..FI-023)",
+      "provenance": {
+        "export_jsonl": "/mnt/c/Users/Admin/Downloads/AMDE_AGKTI_V75/docs/agkti/agkti_knowledge_export.jsonl",
+        "retrieved_at": "2026-12-24T15:30:39+00:00",
+        "source_id": "cross-project-fi",
+        "source_ref": "AMDE_CROSS_PROJECT_FAILURE_INTELLIGENCE.md"
+      },
+      "rate_limit_spec": "",
+      "source_id": "cross-project-fi",
+      "source_type": "local_docs_readonly",
+      "trust_tier": "STANDARD",
+      "updated_at": "2026-12-24T15:33:27+00:00"
+    },
+    {
+      "access_terms": "",
+      "base_url": "https://github.api",
+      "name": "github API",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:45+00:00",
+        "source_id": "github",
+        "source_ref": "https://api.github.com"
+      },
+      "rate_limit_spec": "",
+      "source_id": "github",
+      "source_type": "external_api",
+      "trust_tier": "EXTERNAL_METADATA",
+      "updated_at": "2026-12-24T09:59:45+00:00"
+    },
+    {
+      "access_terms": "internal read-only research corpus derived from research.docx",
+      "base_url": "/mnt/c/Users/Admin/Downloads/AMDE_Autonomous_ML_Discovery_Engine/docs/frontier_research/master_synthesis/FINDINGS_MASTER.jsonl",
+      "name": "AMDE Frontier Research Master Synthesis (FINDINGS_MASTER.jsonl)",
+      "provenance": {
+        "research_docx_sha256": "512282131e5e6acddf088328e77ef1459a69a85b138190fc17b80ef326c1bbf9",
+        "retrieved_at": "2026-12-24T15:30:39+00:00",
+        "source_id": "master-synthesis-v1",
+        "source_ref": "/mnt/c/Users/Admin/Downloads/AMDE_Autonomous_ML_Discovery_Engine/docs/frontier_research/master_synthesis/FINDINGS_MASTER.jsonl"
+      },
+      "rate_limit_spec": "",
+      "source_id": "master-synthesis-v1",
+      "source_type": "local_docs_readonly",
+      "trust_tier": "STANDARD",
+      "updated_at": "2026-12-24T15:33:27+00:00"
+    },
+    {
+      "access_terms": "",
+      "base_url": "https://nvd.api",
+      "name": "nvd API",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:49+00:00",
+        "source_id": "nvd",
+        "source_ref": "https://services.nvd.nist.gov/rest/json/cves/2.0"
+      },
+      "rate_limit_spec": "",
+      "source_id": "nvd",
+      "source_type": "external_api",
+      "trust_tier": "EXTERNAL_METADATA",
+      "updated_at": "2026-12-24T09:59:45+00:00"
+    },
+    {
+      "access_terms": "",
+      "base_url": "https://openalex.api",
+      "name": "openalex API",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:43+00:00",
+        "source_id": "openalex",
+        "source_ref": "https://api.openalex.org"
+      },
+      "rate_limit_spec": "",
+      "source_id": "openalex",
+      "source_type": "external_api",
+      "trust_tier": "EXTERNAL_METADATA",
+      "updated_at": "2026-12-24T09:59:45+00:00"
+    },
+    {
+      "access_terms": "",
+      "base_url": "https://osv.api",
+      "name": "osv API",
+      "provenance": {
+        "retrieved_at": "2026-12-24T09:43:48+00:00",
+        "source_id": "osv",
+        "source_ref": "https://api.osv.dev/v1"
+      },
+      "rate_limit_spec": "",
+      "source_id": "osv",
+      "source_type": "external_api",
+      "trust_tier": "EXTERNAL_METADATA",
+      "updated_at": "2026-12-24T09:59:45+00:00"
+    }
+  ]
+}

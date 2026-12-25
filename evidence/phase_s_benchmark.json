@@ -1,0 +1,11 @@
+{
+  "host": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64",
+  "python": "3.14.4",
+  "wm_100_entity_write_ms": 32.43,
+  "wm_100_entity_replay_ms": 2.04,
+  "wm_replay_verified": true,
+  "atlas_ingest_and_query_ms": 24.72,
+  "voi_score_200_candidates_ms": 2.05,
+  "slice43_research_cycle_ms": 151.03,
+  "peak_rss_mb_no_heavy_ml": 27.64
+}

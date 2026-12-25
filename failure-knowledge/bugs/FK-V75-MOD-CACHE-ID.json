@@ -1,0 +1,31 @@
+{
+  "failure_id": "FK-V75-MOD-CACHE-ID",
+  "title": "Native module cache keyed by id(mod) risked stale hit on object-address reuse",
+  "category": "bugs",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "src/amde_v75/compute.py",
+  "affected_version": "pre-3c34c55 (V7.5 Phase D hardening)",
+  "first_known_commit_or_run": "b20b3ea (fixed in 3c34c55520401c61682384a8c3299a93abc5f2ea)",
+  "environment": "CPython native extension module reload/replacement",
+  "preconditions": "Unloading/reloading native module object where CPython may reuse the freed memory address.",
+  "expected_behavior": "Cache keyed strictly by live module lifetime without stale hits after reload.",
+  "observed_behavior": "Raw integer id(mod) key did not bind cache lifetime to the module object itself.",
+  "reproduction_procedure": "pytest tests/test_phase_d_hardening.py -k weakref",
+  "root_cause": "Using non-owning id(mod) as cache key instead of weakref-backed reference with explicit reset.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Replaced id(mod) cache with weakref cache + explicit reset in 3c34c55520401c61682384a8c3299a93abc5f2ea.",
+  "regression_test": "tests/test_phase_d_hardening.py::test_native_core_cache_uses_weakref_and_supports_reset",
+  "prevention_rule": null,
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "3c34c55520401c61682384a8c3299a93abc5f2ea"
+  ],
+  "evidence_links": [
+    "tests/test_phase_d_hardening.py"
+  ],
+  "evidence_hashes": {
+    "tests/test_phase_d_hardening.py": "01ddf52757dfb556b1b3874287f911e79368cc81af4d88e187b7d67facd6da92"
+  },
+  "lifecycle_state": "REGRESSION_VERIFIED",
+  "last_reviewed_date": "2026-12-25"
+}

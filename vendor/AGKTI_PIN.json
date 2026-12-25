@@ -1,0 +1,10 @@
+{
+  "agkti_commit": "ae12fa591c04bef4b782d700852fcec964a47ade",
+  "agkti_export_commit": "c90abbb",
+  "failure_modes_count": 49,
+  "findings_count": 262,
+  "package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e",
+  "prevention_rules_count": 29,
+  "schema_version": "agkti-eng-pkg/1.1.0",
+  "vendored_path": "vendor/agkti_eng_pkg_v1.1.0"
+}

@@ -1,0 +1,163 @@
+{
+  "generated_at_utc": "2026-12-25T09:08:40Z",
+  "repository": "lntangu/amde-v8-foundation",
+  "baseline_main_sha": "74933fd25f64fddb0edff8623c5aa5cbb0abfd9d",
+  "open_prs_count": 0,
+  "branches": [
+    {
+      "branch": "main",
+      "classification": "ACTIVE_DEVELOPMENT",
+      "role": "Official stable product and release branch (default)",
+      "base_sha": null,
+      "integrated": true,
+      "pr": null,
+      "content_summary": "Integrated AMDE V8 product code, Phases AB-AE, v8.0.0rc1 three-profile release, PR #3 RC closeout.",
+      "destination": "main (retained)",
+      "preservation": "Live default branch + full Git bundle + version ZIPs",
+      "deletion_safe": false,
+      "deletion_reason": "Default permanent long-lived branch; never delete.",
+      "local_present": true,
+      "remote_present": true,
+      "remote_ref": "origin/main",
+      "head_sha": "74933fd25f64fddb0edff8623c5aa5cbb0abfd9d",
+      "commit_date": "2026-12-25T15:55:49+07:00",
+      "parent_shas": [
+        "22183207b6da69b47bd3dd03ffa891f30f4e7dc9",
+        "bf269728ee0a29b29a245b95cf572610eb028440"
+      ],
+      "ahead_of_main": 0,
+      "behind_main": 0,
+      "unique_commits_outside_main": 0,
+      "files_changed_vs_base_count": 0,
+      "files_changed_vs_base": []
+    },
+    {
+      "branch": "phase-ae/regime-aware-router",
+      "classification": "INTEGRATED",
+      "role": "Phase AE feature branch",
+      "base_sha": "b19f7b030b4fcb49a744ae7a71a8f1048fe41742",
+      "integrated": true,
+      "pr": 1,
+      "merge_commit": "d9b65b79edd77a2dde434d3ef84dc89de89237b3",
+      "ci_runs": [
+        51748935424,
+        51749410190
+      ],
+      "content_summary": "RegimeAwareOptimizerRouter, optional lazy L-BFGS-B provider, Regime A/B/C benchmarks, 3-pool VOI pilot audit, SBOM.",
+      "destination": "Already merged into main via PR #1; experiments/failures indexed in experiment & failure-knowledge branches.",
+      "preservation": "Git bundle ref + backups/branch_tips/phase-ae__regime-aware-router/ + main ancestry",
+      "deletion_safe": true,
+      "deletion_reason": "0 unique commits outside main; merged via PR #1 (CI 5/5 PASS); backup & recovery verified; no open PR.",
+      "local_present": true,
+      "remote_present": true,
+      "remote_ref": "origin/phase-ae/regime-aware-router",
+      "head_sha": "fbbca20ffb060b52409a9fac10ca3ca341ba9e8f",
+      "commit_date": "2026-12-25T14:39:02+07:00",
+      "parent_shas": [
+        "b19f7b030b4fcb49a744ae7a71a8f1048fe41742"
+      ],
+      "ahead_of_main": 0,
+      "behind_main": 8,
+      "unique_commits_outside_main": 0,
+      "files_changed_vs_base_count": 8,
+      "files_changed_vs_base": [
+        "A\tdocs/v8/PHASE_AE_VALIDATION_AND_ACCEPTANCE_REPORT.md",
+        "A\tevidence/phase_ae_acceptance_matrix.json",
+        "A\tevidence/phase_ae_preregistration.json",
+        "A\tevidence/phase_ae_results.json",
+        "A\tevidence/phase_ae_sbom.json",
+        "A\tscripts/run_phase_ae.py",
+        "A\tsrc/amde_v8/optimizer_router.py",
+        "A\ttests/test_phase_ae_router.py"
+      ]
+    },
+    {
+      "branch": "release/v8.0.0-rc1-three-profile",
+      "classification": "RELEASE_HISTORY",
+      "role": "v8.0.0rc1 three-profile RC branch",
+      "base_sha": "d9b65b79edd77a2dde434d3ef84dc89de89237b3",
+      "integrated": true,
+      "pr": 2,
+      "merge_commit": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9",
+      "ci_runs": [
+        51756201695,
+        51756708977
+      ],
+      "content_summary": "Three-profile packaging (classic/aim/full), N-D contracts, failure frontier, shadow router, kaggle readiness, CLI & SECS map; tagged by 4 immutable RC tags.",
+      "destination": "Already merged into main via PR #2; preserved by 4 RC tags + 4 version ZIP archives.",
+      "preservation": "Git bundle ref + 4 annotated RC tags + 4 verified version ZIPs + backups/branch_tips/release__v8.0.0-rc1-three-profile/",
+      "deletion_safe": true,
+      "deletion_reason": "0 unique commits outside main; merged via PR #2 (CI 5/5 PASS); 4 immutable RC tags remain on 2218320; no open PR.",
+      "local_present": true,
+      "remote_present": true,
+      "remote_ref": "origin/release/v8.0.0-rc1-three-profile",
+      "head_sha": "4de8ee39293bbbd4f7f0c4a396a427df15a1684e",
+      "commit_date": "2026-12-25T15:34:55+07:00",
+      "parent_shas": [
+        "a494f98c04c2ebc7001d2229a8a0a4265046480f"
+      ],
+      "ahead_of_main": 0,
+      "behind_main": 4,
+      "unique_commits_outside_main": 0,
+      "files_changed_vs_base_count": 20,
+      "files_changed_vs_base": [
+        "M\t.github/workflows/ci.yml",
+        "A\tdocs/v8/FINAL_ARCHITECTURE_GAP_MATRIX.md",
+        "A\tdocs/v8/INSTALL_AND_CLI_GUIDE.md",
+        "A\tdocs/v8/KAGGLE_READINESS_REPORT.md",
+        "A\tdocs/v8/RELEASE_REPORTS_CLASSIC_AIM_FULL.md",
+        "A\tdocs/v8/SECS_COMPATIBILITY_MAP.md",
+        "A\tdocs/v8/SECURITY_AND_SUPPLY_CHAIN_REPORT.md",
+        "A\tevidence/v8_rc_acceptance_matrix.json",
+        "A\tpackaging/profiles/aim/pyproject.toml",
+        "A\tpackaging/profiles/classic/pyproject.toml",
+        "A\tpackaging/profiles/full/pyproject.toml",
+        "M\tpyproject.toml",
+        "M\tsrc/amde_v8/__init__.py",
+        "M\tsrc/amde_v8/cli.py",
+        "A\tsrc/amde_v8/failure_frontier.py",
+        "A\tsrc/amde_v8/kaggle_readiness.py",
+        "A\tsrc/amde_v8/nd_data.py",
+        "M\tsrc/amde_v8/pipeline.py",
+        "A\tsrc/amde_v8/profiles.py",
+        "A\ttests/test_v8_three_profile_release.py"
+      ]
+    },
+    {
+      "branch": "chore/v8-rc1-closeout",
+      "classification": "INTEGRATED",
+      "role": "v8.0.0rc1 closeout branch",
+      "base_sha": "22183207b6da69b47bd3dd03ffa891f30f4e7dc9",
+      "integrated": true,
+      "pr": 3,
+      "merge_commit": "74933fd25f64fddb0edff8623c5aa5cbb0abfd9d",
+      "ci_runs": [
+        51758327233,
+        51758844000
+      ],
+      "content_summary": "Post-merge CI 51756708977 manifest, reproducible BSD-3 Kaggle example (ResourceControllerV2 Windows fix), hard-limit test, GA hold decision.",
+      "destination": "Already merged into main via PR #3; CI failure FK-CI-51757841822 indexed in failure-knowledge branch.",
+      "preservation": "Git bundle ref + backups/branch_tips/chore__v8-rc1-closeout/ + main ancestry",
+      "deletion_safe": true,
+      "deletion_reason": "0 unique commits outside main; merged via PR #3 (CI 5/5 PASS); backup & recovery verified; no open PR.",
+      "local_present": true,
+      "remote_present": true,
+      "remote_ref": "origin/chore/v8-rc1-closeout",
+      "head_sha": "bf269728ee0a29b29a245b95cf572610eb028440",
+      "commit_date": "2026-12-25T15:51:39+07:00",
+      "parent_shas": [
+        "a6a816f8f1273d4ae2a00662e1bad59577572bc5"
+      ],
+      "ahead_of_main": 0,
+      "behind_main": 1,
+      "unique_commits_outside_main": 0,
+      "files_changed_vs_base_count": 4,
+      "files_changed_vs_base": [
+        "A\tdocs/v8/V8_FINAL_RC_CLOSEOUT_AND_GA_DECISION.md",
+        "A\tevidence/v8_rc1_closeout_manifest.json",
+        "A\texamples/kaggle_tabular_example.py",
+        "A\ttests/test_kaggle_example_and_hard_limit.py"
+      ]
+    }
+  ]
+}

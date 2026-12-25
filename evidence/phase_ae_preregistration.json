@@ -1,0 +1,28 @@
+{
+  "schema": "amde-v8-phase-ae-preregistration/1.0.0",
+  "base_commit": "b19f7b030b4fcb49a744ae7a71a8f1048fe41742",
+  "branch": "phase-ae/regime-aware-router",
+  "registered_before_ae_experiments": true,
+  "regime_classification_rules": {
+    "REGIME_C_NUMERICAL_OR_CONDITIONING_RISK": "nonfinite_or_overflow_risk OR feature_condition_ratio >= 1e5 OR gradient_norm >= 1e4 OR curvature_anisotropy_ratio >= 1e4 OR not has_exact_gradients",
+    "REGIME_B_FIRST_ORDER_OR_STOCHASTIC": "not is_full_batch OR not is_deterministic OR grad_variance_ratio >= 1.5 OR dim > 2000",
+    "REGIME_A_SMOOTH_FULL_BATCH": "is_full_batch AND is_deterministic AND has_exact_gradients AND scipy_available AND finite local curvature",
+    "REGIME_D_UNCERTAIN": "missing diagnostics OR scipy unavailable for Regime A OR contradictory regime signals"
+  },
+  "router_policy": {
+    "regime_a_candidate": "lbfgs_matched",
+    "regime_b_risk_selector": "AsymmetricMADSelector (ridge_alpha=5.0, z_mad=0.5, safe_fallback='adam_tuned' or 'sgd_fixed', adaptive='norm_mom_rms')",
+    "regime_c_candidate": "conservative_safe_fallback_or_abstention",
+    "regime_d_policy": "VOI pilot selection via ValueOfInformationEngine (calibration_status='UNCALIBRATED') if budget permits, else UNCERTAIN safe fallback"
+  },
+  "fairness_protocol": {
+    "regime_a_27_tasks": "Identical L2 reg=0.01, w0=0, 40 steps/evals, record nfev, njev, wall_clock_ms, convergence status, plus compute-matched wall-clock check",
+    "regime_b_stochastic_10_tasks": "Real mini-batch size=32, 3 seeds, 40 epochs/steps budget, test L-BFGS-B vs norm_mom_rms vs adam_tuned vs sgd_tuned on genuine noisy gradients",
+    "regime_c_synthetic_stress": "Clearly labeled synthetic engineering stress tests ONLY (never real-world calibration evidence)"
+  },
+  "voi_multi_pool_design": {
+    "pools": ["ac_heldout_full_12 (15%, 35%)", "ac_heldout_hard_8 (15%, 35%)", "ab_dev_11_lodo (20%, 35%)"],
+    "calibration_status_preserved": "INSUFFICIENT_EVIDENCE_UNCALIBRATED"
+  },
+  "legacy_selectors_preserved_unchanged": ["ObjectiveAwareSelector", "RevisedObjectiveAwareSelector", "AsymmetricRiskSelector", "AsymmetricMADSelector", "AsymmetricCVaRSelector"]
+}

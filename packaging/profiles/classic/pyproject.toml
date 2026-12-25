@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amde-v8-classic"
+version = "8.0.0rc1"
+description = "AMDE V8 Classic Profile — CPU-first, offline-capable AutoML & algorithmic intelligence (no AIM/LLM/GPU)."
+requires-python = ">=3.10,<3.15"
+license = "MIT"
+dependencies = ["amde-v8-foundation[classic]==8.0.0rc1"]

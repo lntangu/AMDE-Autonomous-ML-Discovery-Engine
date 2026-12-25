@@ -1,0 +1,60 @@
+{
+  "host": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "batches": [
+    {
+      "batch_size": 1,
+      "py_median_ms": 0.033,
+      "rs_single_e2e_median_ms": 0.023,
+      "py_json_dumps_median_ms": 0.011,
+      "rs_core_plus_ffi_ms": 0.012,
+      "speedup_e2e_x": 1.44,
+      "speedup_excl_py_ser_x": 2.74
+    },
+    {
+      "batch_size": 8,
+      "py_median_ms": 0.558,
+      "rs_single_e2e_median_ms": 0.247,
+      "py_json_dumps_median_ms": 0.122,
+      "rs_core_plus_ffi_ms": 0.126,
+      "speedup_e2e_x": 2.25,
+      "speedup_excl_py_ser_x": 4.44
+    },
+    {
+      "batch_size": 32,
+      "py_median_ms": 2.469,
+      "rs_single_e2e_median_ms": 1.092,
+      "py_json_dumps_median_ms": 0.535,
+      "rs_core_plus_ffi_ms": 0.556,
+      "speedup_e2e_x": 2.26,
+      "speedup_excl_py_ser_x": 4.44
+    },
+    {
+      "batch_size": 128,
+      "py_median_ms": 10.314,
+      "rs_single_e2e_median_ms": 4.384,
+      "py_json_dumps_median_ms": 2.359,
+      "rs_core_plus_ffi_ms": 2.026,
+      "speedup_e2e_x": 2.35,
+      "speedup_excl_py_ser_x": 5.09
+    },
+    {
+      "batch_size": 500,
+      "py_median_ms": 39.733,
+      "rs_single_e2e_median_ms": 16.992,
+      "py_json_dumps_median_ms": 8.963,
+      "rs_core_plus_ffi_ms": 8.029,
+      "speedup_e2e_x": 2.34,
+      "speedup_excl_py_ser_x": 4.95
+    },
+    {
+      "batch_size": 1000,
+      "py_median_ms": 82.369,
+      "rs_single_e2e_median_ms": 33.628,
+      "py_json_dumps_median_ms": 17.531,
+      "rs_core_plus_ffi_ms": 16.097,
+      "speedup_e2e_x": 2.45,
+      "speedup_excl_py_ser_x": 5.12
+    }
+  ]
+}

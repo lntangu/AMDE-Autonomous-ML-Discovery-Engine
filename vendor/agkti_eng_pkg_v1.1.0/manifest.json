@@ -1,0 +1,53 @@
+{
+  "agkti_commit": "ae12fa591c04bef4b782d700852fcec964a47ade",
+  "agkti_source_dirty": false,
+  "counts": {
+    "decisions": 17,
+    "failure_modes": 49,
+    "findings": 262,
+    "prevention_rules": 29,
+    "snapshots": 22,
+    "sources": 11
+  },
+  "files": {
+    "AGKTI_ENGINEERING_KNOWLEDGE.md": {
+      "bytes": 1635,
+      "sha256": "800ea57e0e83f15ad646bd98ed73c905c121cf9150ac837c999d20b9199c7ac5"
+    },
+    "AGKTI_PREVENTION_PLAYBOOK.md": {
+      "bytes": 846,
+      "sha256": "7c7e60188e45d4a714a4feadb294e53ec443b5f94a65b0b85c847fd6a499b6dd"
+    },
+    "compatibility_matrix.json": {
+      "bytes": 2075,
+      "sha256": "00f42ed0971b71e5f19305544b201be8de83ab94c90f98f1c3991c0bfdbcbcc0"
+    },
+    "decisions.jsonl": {
+      "bytes": 11624,
+      "sha256": "a3b9b4fbbbcd3269225be659fa71f8567b7bea087785e6e334b03c2d47d5a1b3"
+    },
+    "findings.jsonl": {
+      "bytes": 639706,
+      "sha256": "b6e2728ee0ba24e78ff3ee843202e8179f68e0039190b74f79d03b04e842952a"
+    },
+    "known_failure_modes.json": {
+      "bytes": 52682,
+      "sha256": "96cb811ed7812e1a340ec44e9df2e6e71b634807677635f4b6d2a233ec032959"
+    },
+    "prevention_rules.json": {
+      "bytes": 36288,
+      "sha256": "8db460bc9357932b8e3760818cf3fb36849239e3dff7c916202cfa73ae3c4744"
+    },
+    "source_registry.json": {
+      "bytes": 15307,
+      "sha256": "727c3e8ac0f74f9eb8019fb487c480f3d14f227d311bb3af4b5ea3c2d5182ba0"
+    },
+    "validation_report.json": {
+      "bytes": 12047,
+      "sha256": "3a4f22f598a52f592ae8a4a341d77dff4c1cc16362008faec7ba6eaeeb869906"
+    }
+  },
+  "generated_at": "2026-12-25T05:56:06+00:00",
+  "package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e",
+  "schema_version": "agkti-eng-pkg/1.1.0"
+}

@@ -1,0 +1,31 @@
+{
+  "failure_id": "FK-V75-DNS-REBIND",
+  "title": "Pre-connection DNS check alone was vulnerable to DNS rebinding / TOCTOU SSRF",
+  "category": "security-findings",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "src/amde_v75/sandbox.py",
+  "affected_version": "pre-3c34c55 (V7.5 Phase D hardening)",
+  "first_known_commit_or_run": "b20b3ea (fixed in 3c34c55520401c61682384a8c3299a93abc5f2ea)",
+  "environment": "Python HTTPS client across POSIX/Windows",
+  "preconditions": "Attacker controls DNS record returning public IP at check time and private/loopback IP at connect time, or issues redirect to private IP.",
+  "expected_behavior": "Pin validated IP for the actual socket connection and reject mixed DNS, IPv6-mapped private, CGNAT, credentials, HTTP, and SSRF redirects.",
+  "observed_behavior": "Separating DNS validation from socket connection introduced a TOCTOU DNS-rebinding window.",
+  "reproduction_procedure": "pytest tests/test_phase_d_hardening.py -k 'rebinding or public_ip or mixed_dns'",
+  "root_cause": "Standard HTTP client re-resolved hostname at connect time rather than pinning the validated IP.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Implemented pinned-IP HTTPS fetch and strict IPv4/IPv6/CGNAT/redirect validation in 3c34c55520401c61682384a8c3299a93abc5f2ea.",
+  "regression_test": "tests/test_phase_d_hardening.py::test_safe_https_fetch_pins_ip_blocks_rebinding_and_redirect_ssrf",
+  "prevention_rule": "RULE-PIN-VALIDATED-IP-ANTI-DNS-REBINDING",
+  "agkti_reference": null,
+  "related_commits_and_prs": [
+    "3c34c55520401c61682384a8c3299a93abc5f2ea"
+  ],
+  "evidence_links": [
+    "tests/test_phase_d_hardening.py"
+  ],
+  "evidence_hashes": {
+    "tests/test_phase_d_hardening.py": "01ddf52757dfb556b1b3874287f911e79368cc81af4d88e187b7d67facd6da92"
+  },
+  "lifecycle_state": "REGRESSION_VERIFIED",
+  "last_reviewed_date": "2026-12-25"
+}

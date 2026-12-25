@@ -1,0 +1,34 @@
+{
+  "failure_id": "DEF-V75-005",
+  "title": "CPython 3.12+ Neumaier sum() 1-ULP divergence vs Python 3.10 and Rust Iterator::sum()",
+  "category": "bugs",
+  "evidence_class": "REAL_DEFECT",
+  "affected_component": "src/amde_v75/ir.py, rust/amde_v75_core, src/amde_v8/algo_discovery.py",
+  "affected_version": "v7.5.0-foundation-freeze (fixed in v7.5.1 + V8 458d4aa)",
+  "first_known_commit_or_run": "980b7d56767ee24c6c7190b6ef0b4a6e98805e7b",
+  "environment": "CPython 3.10 / 3.12 / 3.14 + Rust 1.99.1 (x86_64/arm64)",
+  "preconditions": "Floating-point reduction (rms_norm, mean_abs, gn, xn) requiring bitwise parity across Python versions and Rust.",
+  "expected_behavior": "Identical binary64 results across CPython 3.10, 3.12, 3.14, and Rust native core.",
+  "observed_behavior": "1-ULP discrepancy due to CPython 3.12+ Neumaier-compensated sum() differing from naive left-to-right summation.",
+  "reproduction_procedure": "pytest tests/test_v8_slice2.py -k test_def_v75_005_rms_norm_seq_sum_bitwise_parity",
+  "root_cause": "CPython 3.12 introduced Neumaier summation inside builtin sum(), altering rounding relative to naive sequential accumulation used in Python 3.10 and Rust.",
+  "root_cause_confidence": "VERIFIED",
+  "resolution": "Replaced builtin sum() in parity-critical reductions with explicit left-to-right _seq_sum() in V7.5.1 (37b0eb81465aa78a4232ce1b0615f2440d1a071c) and V8 (458d4aa746be3d0e28864262f707770ead0b630b); AGKTI promoted PR-029 ACTIVE/VERIFIED with PROBE-010.",
+  "regression_test": "tests/test_v8_slice2.py::test_def_v75_005_rms_norm_seq_sum_bitwise_parity",
+  "prevention_rule": "AGKTI-PR-029",
+  "agkti_reference": "PR-029",
+  "related_commits_and_prs": [
+    "37b0eb81465aa78a4232ce1b0615f2440d1a071c",
+    "458d4aa746be3d0e28864262f707770ead0b630b",
+    "ef4a5d0ba7f9e4921d46e187db115630a4de145b"
+  ],
+  "evidence_links": [
+    "docs/design-decisions/ADR-0002-ieee754-and-serde-contract.md",
+    "vendor/agkti_eng_pkg_v1.1.0/prevention_rules.json"
+  ],
+  "evidence_hashes": {
+    "vendor/agkti_eng_pkg_v1.1.0/prevention_rules.json": "8db460bc9357932b8e3760818cf3fb36849239e3dff7c916202cfa73ae3c4744"
+  },
+  "lifecycle_state": "REGRESSION_VERIFIED",
+  "last_reviewed_date": "2026-12-25"
+}
