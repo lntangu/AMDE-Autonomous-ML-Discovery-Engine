@@ -1,0 +1,111 @@
+{
+  "schema_version": "amde.v7_5_provenance_delta.v1",
+  "branch": "amde/v7.5-foundation",
+  "parent_preservation_branch": "aim-ultra/m6-final-qualification",
+  "parent_preservation_commit": "350a08b53ddae4250a92d8a85852ce9d60ed340d",
+  "protected_v7_1_1_tag_object": "4ea46e661f33b83a02b93173a3447ea8b40d80e6",
+  "v7_1_1_manifest_path": "SHA256SUMS.txt",
+  "v7_1_1_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+  "v7_1_1_manifest_byte_identical": true,
+  "v7_1_1_total_entries": 1274,
+  "v7_1_1_unchanged_count": 1262,
+  "v7_1_1_missing_count": 0,
+  "release_base_anchor": {
+    "branch": "release-amde-automl",
+    "commit_sha": "1c7b138f55ba0ff1ad39670966c6f999b5e6f06b",
+    "manifest_path": "SHA256SUMS.txt",
+    "manifest_sha256": "808a3e841810da0d0fad03c011630713778728925e4ab4c9c6ba4e56b94b9ab0",
+    "manifest_entry_count": 1278,
+    "base_only_entries": {
+      "archive/ARCHIVE_INDEX.md": "d58311ab63bc33c0fc3b16b9647124a1d87ebbfe8f8eca4cddc763d662026875",
+      "archive/TAG_ARCHIVE_MANIFEST.json": "f0b42b166cf5c281f3b3b792b17c4a57e253cf944c36d5b31f55a7f3b6cdad5f",
+      "docs/AMDE_V7_1_1_TECHNICAL_OVERVIEW.md": "81fe65fd2a3465495e8f55c85ebad9d6889000a20f2e16917dd2c9a787dccc6e",
+      "scripts/archive_tag_snapshots.py": "01161e639f9879e223c470c6de027c967a8497fb0400b849a44ac591925af3cf"
+    },
+    "base_modified_entries": {
+      "README.md": {
+        "manifest_sha256": "44ea4d428d8bf59f51f00f3e439a08355e4ea7fc3664ca315d99f59324689084",
+        "blob_sha256": "9d9b78bf118afed8911c63542b33a1c877c44b770b18707f43d6f47baf940d9a",
+        "note": "PR #39 GC2-001 link updated README.md on release-amde-automl after PR #37/#38 recorded 44ea4d42...; reconciled losslessly in V7.5 README.md."
+      }
+    }
+  },
+  "v7_5_intentional_deltas_count": 12,
+  "v7_5_intentional_deltas": [
+    {
+      "path": "README.md",
+      "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
+      "v7_5_sha256": "9fad551b216e448e3ed92ff729ba4b76d4f0979251da38121cbb0b6ff6f0c7a3",
+      "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), and V7.5/AIM ULTRA release-state callout while keeping V7.1.1 SHA256SUMS.txt byte-identical."
+    },
+    {
+      "path": "CHANGELOG.md",
+      "v7_1_1_sha256": "98db276799f147d496e03f7102f7684fbcd73610adf03384246f76ebf685da78",
+      "v7_5_sha256": "62e0b78e00e016c95de6b90b156eece52a38ad2bda5e86822954adf023ceef71",
+      "rationale": "Add Unreleased AMDE V7.5 / AIM ULTRA status & closure summary without altering V7.1.x history or bumping package version 7.1.1."
+    },
+    {
+      "path": "pyproject.toml",
+      "v7_1_1_sha256": "ef3c71bdca3a0eabf4e43d2caa26d55cf29648e486b132afc4c195f6eb8760ec",
+      "v7_5_sha256": "982dbbc23ed231df903e679c59dace49ecf7e80fb87bcc86ef2c32dfd0ae6713",
+      "rationale": "C6 V7.5 branch-only registration of amde-ultra and aim-ultra console scripts (version remains 7.1.1 until AIM_ULTRA_GO)."
+    },
+    {
+      "path": "src/amde/runtime/job.py",
+      "v7_1_1_sha256": "ac7560ca60c2808bd6f4d77901eadc589bd22d62c8c44a8fb33e0b5702b2f6c4",
+      "v7_5_sha256": "1bfc2704e045cb8b16716912d8e09e0bf0a6c078b3dd45890a2567641a46cb1c",
+      "rationale": "Add bounded timeout and explicit TimeoutExpired/OSError reporting to Windows taskkill and explicit error logging on POSIX psutil kill fallback (catching NoSuchProcess and ProcessLookupError)."
+    },
+    {
+      "path": "scripts/run_full_test_suite.py",
+      "v7_1_1_sha256": "ed555f4a0cec5f3b889ee6b137cf7c5bf72c7168b79cd93322d6d92a2ffba4ea",
+      "v7_5_sha256": "68b26581555a64f8356ef829a45ddba4e4a956fd8af7e7ded8354e2f618e1f8a",
+      "rationale": "Add exact-path compileall exclusion + PyCF_ALLOW_TOP_LEVEL_AWAIT + SHA-256 verification for 3 frozen Antigravity run_workflow scripts under scripts/quota_ops/workflows/, and scope-separated dual-anchor manifest preflight on V7.5 branches (ADR-2026-12-24-COMPILEALL-QUOTA-OPS)."
+    },
+    {
+      "path": "tests/unit/test_manifest_completeness.py",
+      "v7_1_1_sha256": "f8844f7c52f96af9b11b7db0efbc026c5a8cb08c4fe24bf6c57ced79e0d53e5c",
+      "v7_5_sha256": "bc6678ebbe7d23843f001b4adb9d6eb64e45ff698105bb46e7d0ee9d47d87248",
+      "rationale": "Preserve strict single-manifest V7.1.1 checks when V7_5_PROVENANCE_DELTA.json is absent; validate full dual-anchor/PR-merge V7.5 provenance when present without skips or weakening."
+    },
+    {
+      "path": "tests/unit/test_amde4_sota_upgrades.py",
+      "v7_1_1_sha256": "72bd105947a6bebb578c545c5f7bdb1b75814daf3a9aff0e954715f4eae48dd5",
+      "v7_5_sha256": "cf82f836fdb6d57b7ded213b0ca4a4895a3400c2f9c25a9ad1426d36a82df64d",
+      "rationale": "Increase stacking test wall-clock budget 30s -> 90s for CatBoost 1.2.10 on Python 3.14.7 without weakening any assertion."
+    },
+    {
+      "path": "tests/unit/test_v7_1_1_native_and_hardware.py",
+      "v7_1_1_sha256": "792992842c3bcc168f7212431227f46be4bee220363518a9615698d792b7928e",
+      "v7_5_sha256": "e8c95e98e49c2dd0bda5c94550db194acad561e34596dfbe8993723dce66084f",
+      "rationale": "Increase hybrid test wall-clock budget 10s -> 45s for cold spawn + CUDA init on Quadro P2000 without weakening L4/overlap assertions."
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "v7_1_1_sha256": "ca1437f247041b6bb3210ae440400ec4ee0b887aeb4713dd2c937c8fa87ec1cb",
+      "v7_5_sha256": "e9a9f62f7919b7cb012b7f41b7e8314d2c0bf6512830c8a6b91676b7cac00ffa",
+      "rationale": "Fetch full history (fetch-depth: 0) and pass PR base/head/merge SHAs via env vars so dual-anchor provenance verifies synthetic PR merge commits strictly."
+    },
+    {
+      "path": ".github/workflows/publish-pypi.yml",
+      "v7_1_1_sha256": "16201f14623a540e967316f6c8ee6d327f7b0dba2a2b81f9ec96db83063dbb29",
+      "v7_5_sha256": "84700dd91755bf86b9afb033127264dc4c2dd612c0fc6d015ec2118f6f439ef2",
+      "rationale": "Require explicit opt-in publish_to_pypi=true on workflow_dispatch (default build/test only), prevent v7.x/v8.x/aim-ultra tags from triggering PyPI, and run dual-anchor manifest check on V7.5 branches."
+    },
+    {
+      "path": ".github/scripts/release-candidate-gate.cjs",
+      "v7_1_1_sha256": "a62e707fe1df1d404a9195a964ba9f3c24406d110b593cf8ec73c2830e7516ca",
+      "v7_5_sha256": "a28143cb004502b94edaef58f89b72e27d46dc547f3730c2784e6a915c244148",
+      "rationale": "Preserve V7.1.1 policy unchanged and add parameterized v7.5 policy requiring ci.yml, v7-rust-acr.yml, aim-ultra-foundation.yml, qual003-replay.yml, and qual003ExternalVerified === true."
+    },
+    {
+      "path": ".github/scripts/release-candidate-gate.test.cjs",
+      "v7_1_1_sha256": "88d61e9077e3e5b973a7658113408a2cc9a3c328a015302c891e51d57ab07cd7",
+      "v7_5_sha256": "95202a982dc89abbfce4d10931bbb3ddee9839c18ad4a33224dba8e4f23c1227",
+      "rationale": "Add regression tests for v7.5 release-candidate policy and publish-pypi.yml safe-default opt-in guard."
+    }
+  ],
+  "unexpected_deltas": [],
+  "external_blockers_preserved": [],
+  "honest_gate_status": "AIM_ULTRA_GO"
+}

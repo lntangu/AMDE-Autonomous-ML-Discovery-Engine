@@ -1,0 +1,188 @@
+{
+  "cgroup_after": {
+    "cgroup_dir": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope",
+    "cgroup_v2_detected": true,
+    "files": {
+      "memory.current": "1047748608",
+      "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+      "memory.max": "2147483648",
+      "memory.peak": "1050370048",
+      "memory.swap.max": "0"
+    },
+    "is_linux": true,
+    "parsed": {
+      "memory_current_bytes": 1047748608,
+      "memory_events": {
+        "high": 0,
+        "low": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory_max_bytes": 2147483648,
+      "memory_peak_bytes": 1050370048,
+      "memory_peak_mib": 1001.711,
+      "memory_swap_max_bytes": 0,
+      "oom_count": 0,
+      "oom_group_kill_count": 0,
+      "oom_kill_count": 0
+    },
+    "proc_self_cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope"
+  },
+  "cgroup_before": {
+    "cgroup_dir": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope",
+    "cgroup_v2_detected": true,
+    "files": {
+      "memory.current": "439451648",
+      "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+      "memory.max": "2147483648",
+      "memory.peak": "439451648",
+      "memory.swap.max": "0"
+    },
+    "is_linux": true,
+    "parsed": {
+      "memory_current_bytes": 439451648,
+      "memory_events": {
+        "high": 0,
+        "low": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_group_kill": 0,
+        "oom_kill": 0
+      },
+      "memory_max_bytes": 2147483648,
+      "memory_peak_bytes": 439451648,
+      "memory_peak_mib": 419.094,
+      "memory_swap_max_bytes": 0,
+      "oom_count": 0,
+      "oom_group_kill_count": 0,
+      "oom_kill_count": 0
+    },
+    "proc_self_cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope"
+  },
+  "cgroup_v2_enforced_2gib_zero_swap": true,
+  "elapsed_seconds": 22.061,
+  "enforcement_level_reported": "CGROUP_V2_ENFORCED",
+  "environment": {
+    "hardware": {
+      "cpu_logical_cores": 6,
+      "cpu_physical_cores": 3,
+      "cuda_available": false,
+      "gpu_compute_capability": null,
+      "gpu_name": null,
+      "gpu_total_memory_mb": null,
+      "has_tensor_cores": false,
+      "total_ram_mb": 11962.1
+    },
+    "native_runtime_info": {
+      "active_simd_isa": "avx2+fma",
+      "cpu_features": {
+        "arch": "x86_64",
+        "avx2": true,
+        "avx512f": false,
+        "fma": true,
+        "logical_cores": 6,
+        "neon": false,
+        "sse42": true
+      },
+      "cpu_simd_avx2": true,
+      "cuda_used": false,
+      "gpu_feature_compiled": true,
+      "native_rust": true,
+      "supported_simd_isas": [
+        "scalar",
+        "sse4.2",
+        "avx2+fma"
+      ],
+      "wgpu_devices": [
+        {
+          "api": "Vulkan",
+          "device_type": "Cpu",
+          "driver": "llvmpipe",
+          "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+          "f64_shader_supported": true,
+          "index": 0,
+          "max_storage_buffer_mb": 128.0,
+          "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+          "vendor_id": 65541
+        }
+      ]
+    },
+    "os": {
+      "machine": "x86_64",
+      "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "release": "6.18.33.2-microsoft-standard-WSL2",
+      "sys_platform": "linux",
+      "system": "Linux"
+    },
+    "python": {
+      "executable": "python3",
+      "full": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+      "version": "3.14.4"
+    }
+  },
+  "generated_at_utc": "2026-12-23T07:46:23Z",
+  "integrated_workload_summary": {
+    "data002_and_amf_pipeline": {
+      "corpus_split_counts": {
+        "heldout_test": 4,
+        "train": 20,
+        "validation": 4
+      },
+      "corpus_train_count": 20,
+      "decontamination_overlaps": 0,
+      "leakage_audit_passed": true,
+      "ledger_valid": true,
+      "lifecycle_active_in_slot": "micro-lm-lora-sft",
+      "passed": true,
+      "provenance_kind": "FIXTURE_SIMULATED",
+      "rolled_back_to": "micro-lm-lora-sft"
+    },
+    "unified_discovery_engine": {
+      "algorithm_portfolio_arms": [
+        "baseline_projected_subgradient",
+        "baseline_damped_newton",
+        "baseline_sgd",
+        "CE-OCE",
+        "META-SEARCH",
+        "SG-NNE",
+        "TTA",
+        "WS-CPS",
+        "baseline_random_search"
+      ],
+      "candidates_executed": 4,
+      "candidates_total": 26,
+      "candidates_verified_pass": 4,
+      "portfolio_tracks": [
+        "CE-OCE",
+        "META-SEARCH",
+        "SG-NNE",
+        "TTA",
+        "WS-CPS"
+      ],
+      "strategic_mode": "offline_heuristic",
+      "wal_jsonl_parity_verified": true
+    }
+  },
+  "memory_report_post": {
+    "cgroup_current_bytes": 1047748608,
+    "cgroup_file_cache_bytes": 647364608,
+    "cgroup_max_bytes": 2147483648,
+    "cgroup_oom_kill_count": 0,
+    "cgroup_peak_bytes": 1050370048,
+    "cgroup_source": "KERNEL_PROC_SELF_CGROUP",
+    "cgroup_swap_current_bytes": 0,
+    "cgroup_swap_max_bytes": 0,
+    "commit_label": "virtual_vms",
+    "commit_or_vms_mib": 1420.02,
+    "enforcement_level": "CGROUP_V2_ENFORCED",
+    "gpu_vram_by_device_mib": {},
+    "rss_mib": 527.43
+  },
+  "passed": true,
+  "qualification_id": "QUAL-002",
+  "schema_version": "6.0.0",
+  "track": "Track B (2 GiB cgroup v2, swap=0)",
+  "workload_passed": true
+}

@@ -1,0 +1,151 @@
+name: AIM ULTRA Foundation
+
+on:
+  push:
+    branches:
+      - amde/v7.5-foundation
+      - research/aim-ultra-foundation
+      - research/aim-ultra-completion
+    paths:
+      - "src/amde/aim_ultra/**"
+      - "tests/aim_ultra/**"
+      - "docs/aim-ultra/**"
+      - "manifests/**"
+      - "scripts/aim_ultra/**"
+      - "research/slm_deprecated/**"
+      - "pyproject.toml"
+      - ".github/workflows/aim-ultra-foundation.yml"
+  pull_request:
+    paths:
+      - "src/amde/aim_ultra/**"
+      - "tests/aim_ultra/**"
+      - "docs/aim-ultra/**"
+      - "manifests/**"
+      - "scripts/aim_ultra/**"
+      - "research/slm_deprecated/**"
+      - "pyproject.toml"
+      - ".github/workflows/aim-ultra-foundation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aim-ultra-foundation:
+    name: AIM ULTRA (${{ matrix.os }}, py${{ matrix.python-version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+        python-version: ['3.11', '3.12', '3.14']
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      CUDA_VISIBLE_DEVICES: ""
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+      RAYON_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      PROVENANCE_MODE: ${{ github.event_name == 'pull_request' && 'pr-merge' || 'branch' }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      MERGE_SHA: ${{ github.sha }}
+    steps:
+      - name: Configure Git line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install minimal dependencies (no GPU/torch/SLM downloads)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=1.24" "pandas>=2.0" "psutil>=5.9" "scikit-learn>=1.3" "pytest>=7"
+          python -m pip install --no-deps -e .
+      - name: Bytecode compile AIM ULTRA modules
+        run: python -m compileall -q src/amde/aim_ultra tests/aim_ultra scripts/aim_ultra
+      - name: Verify dual-domain provenance (PR-merge-aware V7.5 dual-anchor)
+        run: |
+          if [ -f manifests/v7.5/V7_5_PROVENANCE_DELTA.json ]; then
+            if [ "$PROVENANCE_MODE" = "pr-merge" ]; then
+              python scripts/aim_ultra/verify_v7_5_provenance.py --mode pr-merge --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" --merge-sha "$MERGE_SHA" --historical-tag v7.1.1 --json
+            else
+              python scripts/aim_ultra/verify_v7_5_provenance.py --mode branch --historical-tag v7.1.1 --json
+            fi
+          else
+            python scripts/aim_ultra/verify_research_manifest.py --json
+          fi
+        shell: bash
+      - name: Run torch-free AIM ULTRA test suite (core, SLM removal, offline, manifest & receipt validator)
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m pytest tests/aim_ultra -m "not requires_torch" -v --tb=short
+
+  amf-optional-torch-cpu:
+    name: AMF Optional PyTorch/SafeTensors CPU Contracts (ubuntu-22.04, py3.12)
+    runs-on: ubuntu-22.04
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      CUDA_VISIBLE_DEVICES: ""
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - name: Configure Git line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU-only PyTorch & safetensors (zero CUDA/SLM weights)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=1.24" "pandas>=2.0" "psutil>=5.9" "scikit-learn>=1.3" "pytest>=7" "safetensors>=0.4"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install --no-deps -e .
+      - name: Run optional PyTorch/SafeTensors AMF contract tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m pytest tests/aim_ultra -m requires_torch -v --tb=short
+
+  package-and-cli-hygiene:
+    name: AIM ULTRA Wheel Hygiene & Offline CLI Smoke
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Configure Git line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build pure-Python wheel & sdist and verify metadata
+        env:
+          AMDE_DISABLE_NATIVE_BUILD: "1"
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          python -m twine check --strict dist/*
+          python - <<'EOF'
+          import pathlib, re, tarfile, zipfile
+          bp = re.compile(r"prepare_slm|run_kaggle_qual001|slm_deprecated|slm_r9|\.safetensors$|\.gguf$|\.pt$|\.pth$|\.ckpt$|\.pkl$", re.I)
+          whl = next(pathlib.Path("dist").glob("*.whl"))
+          sdist = next(pathlib.Path("dist").glob("*.tar.gz"))
+          wn = [n for n in zipfile.ZipFile(whl).namelist() if bp.search(n)]
+          sn = [m.name for m in tarfile.open(sdist, "r:gz").getmembers() if bp.search(m.name)]
+          print("WHL_BAD:", wn, "SDIST_BAD:", sn)
+          assert not wn and not sn
+          EOF
+      - name: Install into clean venv with psutil only and verify lazy offline CLI
+        run: |
+          python -m venv clean_env
+          WHL=$(ls dist/*.whl | head -n 1)
+          clean_env/bin/pip install -q --no-deps "$WHL" psutil
+          clean_env/bin/python -c "import sys, amde.aim_ultra, amde.aim_ultra.cli; b=[m for m in ('torch','transformers','peft','bitsandbytes','safetensors','sklearn','scipy','numpy') if m in sys.modules]; assert not b, b; print('CLEAN_CLI_LAZY_OK')"
+          clean_env/bin/amde-ultra --help > /dev/null
+          clean_env/bin/aim-ultra --help > /dev/null
+          echo "CONSOLE_ENTRYPOINTS_OK"

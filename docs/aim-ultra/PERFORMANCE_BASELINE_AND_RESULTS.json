@@ -1,0 +1,81 @@
+{
+  "schema_version": "amde.performance_baseline_and_results.v1",
+  "generated_at_utc": "2026-12-24T06:47:00Z",
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10 (.venv-aim-ultra)",
+    "cpu": "Intel Core i7-8850H (6C/12T)",
+    "ram_gib": 31.78,
+    "active_simd_isa": "avx2+fma",
+    "gpu_primary": "NVIDIA Quadro P2000 (4096 MiB, sm_61, driver 582.78)",
+    "gpu_secondary": "Intel UHD Graphics 630",
+    "memory_enforcement_windows": "SOFTWARE_SELF_CAP_ONLY"
+  },
+  "cold_import_cli_no_torch_ms": {
+    "trials": 3,
+    "median_ms": 3804.06,
+    "min_ms": 3678.62,
+    "max_ms": 3980.44,
+    "runs_ms": [3804.06, 3678.62, 3980.44],
+    "torch_imported": false
+  },
+  "wal_event_ledger_200_sync_full": {
+    "append_total_ms": 397.03,
+    "append_per_event_ms": 1.985,
+    "verify_chain_ms": 11.99,
+    "events": 200,
+    "pragmas": "WAL + synchronous=FULL + BEGIN IMMEDIATE"
+  },
+  "canonical_native_bridge_bench_dim4096_steps500": {
+    "source_command": "scripts/aim_ultra/bench_native_bridge.py --trials 5 --dim 4096 --steps 500",
+    "warmup_trials": 1,
+    "trials": 5,
+    "backends": {
+      "reference_numpy_ast_v2": {"median_ms": 144.9689, "iqr_ms": 10.6656, "p95_ms": 158.4773, "min_ms": 141.0427, "max_ms": 159.7858, "max_abs_err": 0.0},
+      "compiled_numpy_v2": {"median_ms": 205.6549, "iqr_ms": 5.4414, "p95_ms": 213.3663, "min_ms": 188.3186, "max_ms": 213.9943, "max_abs_err": 0.0},
+      "rust_native_v7_avx2_fma": {"median_ms": 87.5829, "iqr_ms": 2.8019, "p95_ms": 89.74, "min_ms": 86.0466, "max_ms": 89.8287, "max_abs_err": 2.6645352591003757e-15},
+      "native_c_fallback": {"actual_backend": "aim_ultra.compiled_numpy.v2", "fallback_reason": "native_c unavailable", "median_ms": 205.3332, "iqr_ms": 10.9495}
+    },
+    "speedup_rust_vs_compiled_numpy": 2.348,
+    "speedup_rust_vs_reference_numpy": 1.655,
+    "egraph_bench_redundant_adam": {
+      "original_nodes": 24,
+      "canonicalize_with_egraph": {"canonical_nodes": 14, "median_ms": 5.0172, "iqr_ms": 0.9259, "p95_ms": 6.4668},
+      "egraph_only": {"canonical_nodes": 16, "median_ms": 1.4816, "iqr_ms": 0.1392, "p95_ms": 2.0178}
+    }
+  },
+  "unbatched_single_step_rust_pitfall_dim4096_steps500": {
+    "numpy_compiled_ms": 149.39,
+    "direct_step_rust_native_ms": 3042.73,
+    "speedup": 0.05,
+    "max_abs_diff": 7.105427357601002e-15,
+    "diagnosis": "Bypassing negotiate_backend() calls 9 array copies/step across Python-Rust boundary. Always route rollouts through negotiate_backend()."
+  },
+  "memory_index_500docs": {
+    "build_ms": 146.9,
+    "query_trials": 20,
+    "query_median_ms": 34.002,
+    "query_p95_ms": 38.151,
+    "hits_returned": 10
+  },
+  "advisory_model_adapter_overhead_with_wal": {
+    "trials": 20,
+    "predictor": "in_process_fast_stub",
+    "ledger": "WalEventLedger(synchronous=FULL)",
+    "median_ms": 0.696,
+    "p95_ms": 0.953,
+    "min_ms": 0.531,
+    "max_ms": 1.317
+  },
+  "historical_linux_wsl2_references": {
+    "wal_50k_ext4_s": 7.95,
+    "wal_50k_win_ntfs_s": 96.67,
+    "qual002_cgroup_v2_peak_mib": 1001.711,
+    "qual002_cgroup_v2_max_mib": 2048.0,
+    "qual002_oom_kill": 0
+  },
+  "not_measured_here": [
+    "R9 Kaggle dual-T4 batched eval speedup (pending completion of active R8 draft notebookf35daae924 and next Kaggle run)",
+    "Real Qwen3-1.7B inference latency on Quadro P2000 4 GiB"
+  ]
+}

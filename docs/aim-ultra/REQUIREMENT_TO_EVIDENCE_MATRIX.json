@@ -1,0 +1,78 @@
+{
+  "schema_version": "amde.requirement_to_evidence_matrix.v1",
+  "generated_at_utc": "2026-12-24T08:25:00Z",
+  "requirements": [
+    {
+      "id": "REQ-PROTECT-V711",
+      "requirement": "Preserve v7.1.1 tag and SHA256SUMS.txt byte-identical",
+      "status": "PASS",
+      "evidence": "SHA256SUMS.txt=aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986; v7.1.1=4ea46e66...->7b033ec7...; 1269/1274 unchanged + 5 explicit deltas in V7_5_PROVENANCE_DELTA.json"
+    },
+    {
+      "id": "REQ-KEEP-V6",
+      "requirement": "Audit amde.v6 callers before any removal",
+      "status": "PASS",
+      "evidence": "24 active external callers found across aim_ultra/arena/preprocessing/v7; amde.v6 retained intact"
+    },
+    {
+      "id": "REQ-STATIC-AUDIT",
+      "requirement": "Static AST, secret, dependency-cycle, and silent-except audit",
+      "status": "PASS",
+      "evidence": "271 files / 94,612 LOC / 0 syntax / 0 secrets / 0 unsafe AST / 0 pkg 2-cycles; 5 AIM ULTRA silent-except sites fixed with logging"
+    },
+    {
+      "id": "REQ-PERF-BASELINE",
+      "requirement": "Reproducible local hardware and runtime benchmarks",
+      "status": "PASS",
+      "evidence": "docs/aim-ultra/PERFORMANCE_BASELINE_AND_RESULTS.json (CLI cold import, WAL 200 sync=FULL, canonical bench_native_bridge.py dim=4096, unbatched pitfall, memory index, adapter overhead)"
+    },
+    {
+      "id": "REQ-BRANDING-DOCS",
+      "requirement": "Integrate PR #43 approved logo + origin/release-amde-automl archive/docs without breaking protected manifest",
+      "status": "PASS",
+      "evidence": "assets/branding/amde-symbol.png (blob 2f0fad59..., SHA-256 c6f7aec6...), README.md registered as 5th delta, verify_v7_1_public_surface.py PASS (33 surfaces)"
+    },
+    {
+      "id": "REQ-AMF-RUNTIME",
+      "requirement": "Real advisory-only AMF runtime adapter with strict authority separation, bounds, claim stripping, rollback, and real safetensors verification",
+      "status": "PASS",
+      "evidence": "src/amde/aim_ultra/amf/runtime_adapter.py + tests/aim_ultra/test_amf_runtime_adapter.py (3+1skip Win Py3.12.10, 4/4 WSL2 Py3.14.4 w/ real V2 6a44cfce...)"
+    },
+    {
+      "id": "REQ-KAGGLE-R8-AUDIT",
+      "requirement": "Audit live Kaggle R8 notebookf35daae924 read-only without interrupting",
+      "status": "PASS",
+      "evidence": "Pulled read-only to /home/lnta/aim_ultra_kaggle/inspect_f35daae924/; 5 concrete defects documented in SLM_TRAINING_AND_EVALUATION_REPORT.md; zero interruption"
+    },
+    {
+      "id": "REQ-SLM-R9-PREP",
+      "requirement": "Dedicated SLM bundle preparation (former R8->R9)",
+      "status": "DEPRECATED_BY_PRODUCT_DECISION",
+      "evidence": "ADR-2026-12-24 removed dedicated SLM from AIM ULTRA product scope; scripts/tests/report isolated under research/slm_deprecated/ with SHA256SUMS_DEPRECATED_SLM.txt."
+    },
+    {
+      "id": "REQ-CGROUP-TRACK-B",
+      "requirement": "Linux 2 GiB zero-swap cgroup v2 verification",
+      "status": "PASS_HISTORICAL_63095B7",
+      "evidence": "docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json (peak=1001.711 MiB, oom_kill=0, native_rust=true)"
+    },
+    {
+      "id": "REQ-KAGGLE-R9-EXEC",
+      "requirement": "Execute R9 Qwen3-1.7B training/eval on Kaggle dual-T4",
+      "status": "DEPRECATED_BY_PRODUCT_DECISION",
+      "evidence": "Cancelled per ADR-2026-12-24 (do NOT resume R9 training). Preserved historical artifacts remain intact on WSL2 ext4 & Drive."
+    },
+    {
+      "id": "REQ-QUAL003-EXTERNAL",
+      "requirement": "Independent external host/operator replay (Q-10)",
+      "status": "BLOCKED_EXTERNAL",
+      "evidence": "docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json ready; external operator replay pending"
+    },
+    {
+      "id": "REQ-PUBLIC-RELEASE",
+      "requirement": "Push / merge / tag / official public GitHub release",
+      "status": "BLOCKED_OWNER_APPROVAL_AND_NO_GO",
+      "evidence": "Part XVI §17 forbids release actions without explicit owner approval and genuine RELEASE_GO"
+    }
+  ]
+}

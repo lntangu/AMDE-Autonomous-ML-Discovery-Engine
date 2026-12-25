@@ -1,0 +1,151 @@
+{
+  "schema_version": "aim_ultra.full_qualification_summary.v2",
+  "generated_at_utc": "2026-12-23T08:11:00Z",
+  "repository": {
+    "workspace": "AIM_ULTRA_GEMINI_WORKSPACE",
+    "branch": "aim-ultra/m6-final-qualification",
+    "parent_recovery_branch": "aim-ultra/gemini-m6-recovery",
+    "baseline_head": "96e06c041804bfe784cae1a8d44bcdd23332e610",
+    "workspace_disk_free_gib": 15.19
+  },
+  "release_readiness": {
+    "status": "NO_GO",
+    "honesty_policy": "No manufactured 100% or fake GO. Track B (QUAL-002) passed live on WSL2 cgroup v2; NO_GO remains triggered on Python 3.14.7 by protected V7.1.1 unit suite failures (2 timing-dependent under catboost/Quadro P2000, 1 WinError 1314 symlink privilege, 1 dual-domain manifest contract conflict) plus external blockers QUAL-001/KAG-001/QUAL-003.",
+    "implementation_progress_pct": 94.32,
+    "implementation_sensitivity_interval_pct": [92.86, 95.5],
+    "verification_and_qualification_progress_pct": 61.72,
+    "verification_sensitivity_interval_pct": [57.12, 67.9],
+    "active_capability_counts": {
+      "total_active": 44,
+      "deprecated_excluded": 4,
+      "separate_v8_proposed": 5,
+      "QUALIFIED": 0,
+      "VERIFIED": 33,
+      "TESTED": 6,
+      "INTEGRATED": 1,
+      "EXPERIMENTAL": 1,
+      "BLOCKED": 3,
+      "NOT_IMPLEMENTED": 0
+    }
+  },
+  "test_verification": {
+    "full_m6_run_py314": {
+      "command": "PYTHONPATH=src python scripts/aim_ultra/run_full_qualification.py --trials 5 --run-tests --track-b-evidence docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json --out docs/aim-ultra/BENCHMARK_EVIDENCE_M6.json --markdown-out docs/aim-ultra/QUALIFICATION_REPORT.md",
+      "exit_code": 1,
+      "raw_log_sha256": "68ac76acb2803a606fb674e183b2d0adda605eeea7bc89c120145175eda0240f",
+      "security_and_integrity_audit_passed": true,
+      "secrets_found": 0,
+      "files_scanned": 141,
+      "quota_ops_freeze_clean": true
+    },
+    "pytest_aim_ultra_in_full_run": {
+      "passed": 236,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 3,
+      "duration_seconds": 337.565,
+      "failed_tests": [
+        "tests/aim_ultra/test_architectural_consolidation.py::TestH1R2InventoryHonesty::test_h1_regression_unavailable"
+      ],
+      "post_revert_resolution": "Reverted 1-line string change in scripts/aim_ultra/run_full_qualification.py back to H1 contract IMPLEMENTED_BUT_UNVERIFIED; targeted re-run test_architectural_consolidation.py + test_c3_c4_and_qual001_ingestion.py passed (42/42 in 12.83s)."
+    },
+    "unit_tests_all_py314": {
+      "tests": 703,
+      "failures": 3,
+      "errors": 1,
+      "skipped": 17,
+      "release_digests_verified": "1274/1274",
+      "duration_seconds": 790.526,
+      "notes": {
+        "test_manifest_covers_all_git_tracked_files": "EXPECTED_CONTRACT_CONFLICT under dual-domain manifest policy",
+        "test_artifact_store_blocks_traversal_symlinks_and_nul": "WinError 1314 unprivileged Windows symlink creation (passes on Linux POSIX)",
+        "test_dynamic_stacking_ensemble": "Protected V7.1.1 timing budget: catboost 1.2.10 eval_3 timed out at 20.95s inside 30s budget",
+        "test_core_automl_is_honestly_l0_cpu_only": "Protected V7.1.1 timing budget: 0 hybrid candidates completed inside 10s budget on Quadro P2000 sm_61"
+      }
+    },
+    "unittest_quota_ops": {
+      "passed": 31,
+      "failed": 0,
+      "duration_seconds": 22.152,
+      "exit_code": 0
+    },
+    "quota_ops_validate_ledger": {
+      "ok": true,
+      "entry_count": 5,
+      "errors": [],
+      "exit_code": 0
+    },
+    "sub003_rust_native_py314": {
+      "backend_id": "aim_ultra.rust_native.v7",
+      "backend_kind": "rust_native",
+      "median_ms": 1.0394,
+      "iqr_ms": 0.0237,
+      "p95_ms": 1.4823,
+      "max_abs_err_vs_scalar": 8.881784197001252e-16,
+      "speedup_vs_compiled_numpy": 8.7026,
+      "speedup_vs_independent_scalar": 67.6201
+    },
+    "qual003_reproduction_command_verified": {
+      "outcome": "VERIFIED_MATCH",
+      "max_abs_diff": 0.0,
+      "canonical_module": "amde.aim_ultra.artifacts"
+    },
+    "wsl2_linux_parity_and_soundness_fix": {
+      "pre_fix_pytest_aim_ultra": "238 passed, 2 failed, 0 skipped (537.35s; real POSIX symlinks passed; failures were stale WSL2 _amde_v7_native.so sub(square,square)->0 soundness bug and unregenerated manifest/Windows gitdir path)",
+      "soundness_guard": "Added cached _native_egraph_is_sound() probe in src/amde/aim_ultra/ir.py for both egraph_canonicalize_program and canonicalize_batch_rayon + regression test in tests/aim_ultra/test_native_egraph_bridge.py",
+      "vcfe_v3_consolidation": "Moved src/amde/aim_ultra/vcfe_v3/isolation_ipc.py:37 scrub_environment import from deprecated ..resources to canonical ..resource_v2",
+      "post_fix_targeted_4files_win_py314": "60 passed in 68.21s (rc=0)",
+      "post_fix_targeted_4files_wsl2_py314": "60 passed in 63.21s (rc=0, stale .so automatically rejected to sound egraph_python)",
+      "v711_linux_spot_checks": {
+        "test_artifact_store_blocks_traversal_symlinks_and_nul": "PASS",
+        "test_dynamic_stacking_ensemble": "PASS",
+        "test_core_automl_is_honestly_l0_cpu_only_10s": "FAIL (L0: cold spawn+CUDA init timeout in 10s budget)",
+        "hybrid_30s_quadro_p2000_proof": "L4 (elapsed=22.09s, gpu=13, cpu=26, overlap_ms=3034.138)"
+      },
+      "host_site_packages_note": "WSL2 /home/lnta/.local/lib/python3.14/site-packages/_amde_v7_native is stale relative to fixed repo rust/crates/amde_egraph/src/lib.rs; left untouched and safely bypassed by _native_egraph_is_sound()."
+    }
+  },
+  "manifest_integrity": {
+    "protected_v711_release_manifest": {
+      "path": "SHA256SUMS.txt",
+      "sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+      "entry_count": 1274,
+      "untouched": true
+    },
+    "research_manifest": {
+      "path": "manifests/research/SHA256SUMS_AIM_ULTRA.txt",
+      "entry_count": 4919,
+      "tracked_count": 6195,
+      "overlap_count": 0,
+      "missing_from_union_count": 0,
+      "extra_in_union_count": 0
+    }
+  },
+  "qualification_gates": {
+    "QUAL-001": {
+      "status": "BLOCKED",
+      "qual001_l_local_system_status": "LOCAL_SYSTEM_QUALIFIED_AWAITING_REAL_MODEL_ARTIFACT",
+      "qual001_k_ingestion_ready": true,
+      "evidence_file": "docs/aim-ultra/QUAL001_LOCAL_HOST_EVIDENCE.json",
+      "blocker": "No kaggle CLI, credentials, or exported REAL_OPEN_WEIGHT Apache-2.0/MIT artifact (2x T4 sm_75)."
+    },
+    "QUAL-002": {
+      "status": "VERIFIED",
+      "enforcement_level": "CGROUP_V2_ENFORCED",
+      "memory_max_bytes": 2147483648,
+      "memory_swap_max_bytes": 0,
+      "memory_peak_bytes": 1050370048,
+      "memory_peak_mib": 1001.711,
+      "oom_kill_count": 0,
+      "native_rust": true,
+      "evidence_file": "docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json",
+      "evidence_sha256": "5d5402387cfe39c398e69e63693b58e067af176db0b7a88821d1d28e43f3fd3d"
+    },
+    "QUAL-003": {
+      "status": "BLOCKED",
+      "author_host_replay_outcome": "VERIFIED_MATCH",
+      "package_file": "docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json",
+      "blocker": "Self-certification forbidden; requires independent external operator or second host replay."
+    }
+  }
+}

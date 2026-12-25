@@ -1,0 +1,91 @@
+{
+  "schema_version": "amde.c5_native_wheel_evidence.v1",
+  "recorded_at_utc": "2026-12-23T10:33:00Z",
+  "branch": "amde/v7.5-foundation",
+  "base_commit": "a2288f25eb2164dbb23e9e11cea72e2929e2e589",
+  "preserved_m6_commit": "350a08b53ddae4250a92d8a85852ce9d60ed340d",
+  "rust_workspace_config": {
+    "manifest": "rust/crates/amde_py/Cargo.toml",
+    "pyproject": "rust/crates/amde_py/pyproject.toml",
+    "build_backend": "maturin>=1.7,<2.0",
+    "pyo3_abi": "abi3-py310",
+    "features_default": [
+      "gpu-wgpu"
+    ],
+    "release_profile": {
+      "opt_level": 3,
+      "lto": "thin",
+      "codegen_units": 1,
+      "strip": "debuginfo"
+    }
+  },
+  "wheels": [
+    {
+      "platform": "windows",
+      "os": "Windows 11 x86_64",
+      "python_version": "3.12.10",
+      "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "cargo_version": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+      "maturin_version": "maturin 1.16.0",
+      "wheel_filename": "amde_v7_native-7.1.1-cp310-abi3-win_amd64.whl",
+      "abi_tag": "cp310-abi3",
+      "platform_tag": "win_amd64",
+      "size_bytes": 2399906,
+      "wheel_sha256": "bb93e91eb5dffd5832bda6c42e412528d73af5d252793b86dd84440d03ec6c68",
+      "build_log_sha256": "bd9db60e6fbfec93a9f34dded171772783052d0035dc0266beb028f4a57a13c6",
+      "cargo_target_peak_mib": 581.3,
+      "host_free_disk_before_gib": 15.99,
+      "host_free_disk_post_build_gib": 15.43,
+      "host_free_disk_after_cleanup_gib": 15.97,
+      "exports_count": 18,
+      "active_simd_isa": "avx2+fma",
+      "gpu_feature_compiled": true,
+      "egraph_sound_single": true,
+      "egraph_sound_batch": true,
+      "installed_into": [
+        "%TEMP%/amde_c5_venv_py312 (isolated pure wheel verification)",
+        ".venv-aim-ultra (Python 3.12.10 workspace venv)"
+      ],
+      "pytest_result": "22 passed in 44.27s (test_native_egraph_bridge.py + test_adversarial_regressions.py + test_v7_5_foundation.py)",
+      "known_incompatibilities": [
+        "Isolated pure venv requires pytest/numpy dependencies to execute full test suite; verified pure wheel import/exports/soundness cleanly with --no-deps."
+      ]
+    },
+    {
+      "platform": "linux_wsl2",
+      "os": "WSL2 Ubuntu Linux-6.18.33.2-microsoft-standard-WSL2 x86_64",
+      "python_version": "3.14.4",
+      "rustc_version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "cargo_version": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "maturin_version": "maturin 1.16.0",
+      "wheel_filename": "amde_v7_native-7.1.1-cp310-abi3-linux_x86_64.whl",
+      "abi_tag": "cp310-abi3",
+      "platform_tag": "linux_x86_64",
+      "size_bytes": 2177103,
+      "wheel_sha256": "356470fb92f972c73854e3ee0687d016482dce9070a4d453bfcfada27199ceba",
+      "build_log_sha256": "1392590037216af2c60246ab2da88c0cb92b1c2d63f29b8faac2deb140fafdab",
+      "cargo_target_size": "391M",
+      "host_free_disk_before_gib": 842,
+      "host_free_disk_after_cleanup_gib": 842,
+      "exports_count": 18,
+      "active_simd_isa": "avx2+fma",
+      "gpu_feature_compiled": true,
+      "egraph_sound_single": true,
+      "egraph_sound_batch": true,
+      "installed_into": [
+        "/tmp/amde_c5_site_py314 (isolated --target dir; host ~/.local/lib/python3.14/site-packages untouched)"
+      ],
+      "pytest_result": "22 passed in 40.45s (test_native_egraph_bridge.py + test_adversarial_regressions.py + test_v7_5_foundation.py)",
+      "known_incompatibilities": [
+        "WSL2 host lacks python3.14-venv (ensurepip), so isolation used pip install --no-deps --target and python3 -I verification.",
+        "Platform tag is linux_x86_64 (not manylinux auditwheel-repaired); intended for local/matching glibc hosts rather than PyPI distribution.",
+        "Host stale Dec 10 wheel in ~/.local/lib/python3.14/site-packages remains untouched and is guarded automatically by _native_egraph_is_sound()."
+      ]
+    }
+  ],
+  "external_qualification_status": "NO_GO",
+  "remaining_external_blockers": [
+    "QUAL-001/KAG-001",
+    "QUAL-003 (Q-10)"
+  ]
+}

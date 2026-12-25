@@ -11,6 +11,26 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "SHA256SUMS.txt"
+V7_5_DELTA = ROOT / "manifests" / "v7.5" / "V7_5_PROVENANCE_DELTA.json"
+
+
+def _run_v7_5_dual_anchor():
+    import importlib.util
+    import sys
+
+    v75_path = ROOT / "scripts" / "aim_ultra" / "verify_v7_5_provenance.py"
+    spec = importlib.util.spec_from_file_location("verify_v7_5_provenance_unit", str(v75_path))
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["verify_v7_5_provenance_unit"] = mod
+    spec.loader.exec_module(mod)
+    mode = os.environ.get("AMDE_PROVENANCE_MODE", "").strip() or "branch"
+    kwargs: dict[str, object] = {"root": ROOT, "mode": mode, "historical_tag": "v7.1.1"}
+    if mode == "pr-merge":
+        kwargs["base_sha"] = os.environ.get("AMDE_BASE_SHA", "")
+        kwargs["head_sha"] = os.environ.get("AMDE_HEAD_SHA", "")
+        kwargs["merge_sha"] = os.environ.get("AMDE_MERGE_SHA", "")
+    return mod.verify_v7_5_provenance(**kwargs)
 
 
 def _git_tracked_files(root: Path, git_executable: str | None = None) -> list[str]:
@@ -96,6 +116,14 @@ class ManifestCompletenessTests(unittest.TestCase):
         self.assertGreater(MANIFEST.stat().st_size, 0, "Manifest file is empty")
 
     def test_manifest_covers_all_git_tracked_files(self) -> None:
+        if V7_5_DELTA.is_file():
+            rep = _run_v7_5_dual_anchor()
+            self.assertTrue(rep["passed"], json.dumps(rep, indent=2))
+            self.assertEqual(rep["missing_count"], 0)
+            self.assertEqual(rep["extra_count"], 0)
+            self.assertEqual(rep["overlap_count"], 0)
+            return
+
         git_executable = shutil.which("git")
         if git_executable is None:
             self.skipTest("git executable is not installed")
@@ -145,6 +173,12 @@ class ManifestCompletenessTests(unittest.TestCase):
                 _git_tracked_files(ROOT, "git")
 
     def test_all_manifest_entries_match_disk_digests(self) -> None:
+        if V7_5_DELTA.is_file():
+            rep = _run_v7_5_dual_anchor()
+            self.assertTrue(rep["passed"], json.dumps(rep, indent=2))
+            self.assertEqual(rep["error_count"], 0)
+            return
+
         manifest_lines = MANIFEST.read_text(encoding="utf-8").splitlines()
         mismatches: list[str] = []
         checked = 0
@@ -173,6 +207,13 @@ class ManifestCompletenessTests(unittest.TestCase):
         self.assertGreater(checked, 0, "No entries were checked in manifest")
 
     def test_verify_manifest_script_returns_zero(self) -> None:
+        if V7_5_DELTA.is_file():
+            rep = _run_v7_5_dual_anchor()
+            self.assertTrue(rep["passed"], json.dumps(rep, indent=2))
+            if rep.get("mode") == "branch":
+                self.assertTrue(rep["release_manifest_byte_identical"])
+            return
+
         import importlib.util
 
         script_path = ROOT / "scripts" / "verify_manifest.py"

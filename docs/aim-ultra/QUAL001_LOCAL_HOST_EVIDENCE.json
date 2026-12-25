@@ -1,0 +1,106 @@
+{
+  "generated_at_utc": "2026-12-22T15:28:07Z",
+  "host_environment": {
+    "host_resources": {
+      "disk_free_gib": 15.59,
+      "free_ram_gib": 13.3,
+      "gpu_status": "NOT_PROBED_CPU_FIRST",
+      "gpu_vram_total_mib": null,
+      "logical_cpus": 12,
+      "schema_version": "4.0.0",
+      "total_ram_gib": 31.782
+    },
+    "memory_report": {
+      "cgroup_current_bytes": null,
+      "cgroup_file_cache_bytes": null,
+      "cgroup_max_bytes": null,
+      "cgroup_oom_kill_count": null,
+      "cgroup_peak_bytes": null,
+      "cgroup_source": "NOT_LINUX",
+      "cgroup_swap_current_bytes": null,
+      "cgroup_swap_max_bytes": null,
+      "commit_label": "windows_private_commit",
+      "commit_or_vms_mib": 804.578,
+      "enforcement_level": "SOFTWARE_SELF_CAP_ONLY",
+      "gpu_vram_by_device_mib": {},
+      "rss_mib": 121.871
+    },
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python_version": "3.12.10",
+    "torch_runtime": {
+      "cuda_available": false,
+      "cuda_compute_capability": null,
+      "cuda_device_name": null,
+      "execution_mode": "cpu_only",
+      "note": "Honest local host probe; Quadro P2000 sm_61 is never claimed as 2x T4 sm_75.",
+      "torch_installed": true,
+      "torch_version": "2.16.0+cpu"
+    }
+  },
+  "local_system_integration": {
+    "artifact_store_errors": [],
+    "artifact_store_valid": true,
+    "candidates_executed": 4,
+    "candidates_verified_pass": 4,
+    "passed": true,
+    "replay_max_abs_diff": 0.0,
+    "replay_outcome": "VERIFIED_MATCH",
+    "wal_chain_valid": true,
+    "wal_errors": []
+  },
+  "overall_qual001_l_status": "LOCAL_SYSTEM_QUALIFIED_AWAITING_REAL_MODEL_ARTIFACT",
+  "provider_registry_status": {
+    "github": {
+      "cli_available": true,
+      "configured": false,
+      "detail": "Public unauthenticated GitHub REST access only; no GITHUB_TOKEN/GH_TOKEN detected.",
+      "methods_detected": [],
+      "provider": "github",
+      "schema_version": "4.0.0",
+      "sdk_available": false
+    },
+    "huggingface": {
+      "cli_available": false,
+      "configured": false,
+      "detail": "Unauthenticated read-only public Hub access only; no HF token detected.",
+      "methods_detected": [],
+      "provider": "huggingface",
+      "schema_version": "4.0.0",
+      "sdk_available": false
+    },
+    "kaggle": {
+      "cli_available": false,
+      "configured": false,
+      "detail": "No Kaggle credentials detected. See docs/aim-ultra/KAGGLE_INTEGRATION_RUNBOOK.md.",
+      "methods_detected": [],
+      "provider": "kaggle",
+      "schema_version": "4.0.0",
+      "sdk_available": false
+    },
+    "mcp": {
+      "cli_available": false,
+      "configured": false,
+      "detail": "No active MCP transport/servers configured.",
+      "methods_detected": [],
+      "provider": "mcp",
+      "schema_version": "4.0.0",
+      "sdk_available": false
+    },
+    "openml": {
+      "cli_available": false,
+      "configured": false,
+      "detail": "Public read-only OpenML metadata access only; no OPENML_API_KEY detected.",
+      "methods_detected": [],
+      "provider": "openml",
+      "schema_version": "4.0.0",
+      "sdk_available": false
+    }
+  },
+  "qualification_track": "QUAL-001-L",
+  "real_model_qualification": {
+    "inspection_report": null,
+    "provenance_kind": "NO_MODEL_ARTIFACT_PROVIDED",
+    "status": "AWAITING_USER_KAGGLE_MODEL_ARTIFACT"
+  },
+  "schema_version": "4.0.0"
+}

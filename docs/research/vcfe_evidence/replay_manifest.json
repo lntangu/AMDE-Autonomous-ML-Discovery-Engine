@@ -1,0 +1,9 @@
+{
+  "boot_reps": 10000,
+  "code_commit_sha": "604804e97978981cf78812a4441db91cefe3661a",
+  "command": "python scripts/aim_ultra/run_vcfe_blind_eval.py",
+  "master_seed": 20261219,
+  "preregistration_sha256": "372205072ac1707953838deb4edadbbcf7c94a498ba28c19188eb5f90a9f5274",
+  "schema_version": "4.0.0",
+  "sealed_holdout_manifest_sha256": "b7968d096aec17fc641b49876972d57fa7388b719ecf6665011c71c8b18078fb"
+}

@@ -5,10 +5,15 @@ on:
     tags:
       - 'v6.*'
   workflow_dispatch:
+    inputs:
+      publish_to_pypi:
+        description: 'Explicit opt-in: publish built artifacts to PyPI (default false = build/test only)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   test-and-build:
@@ -26,6 +31,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -42,9 +49,14 @@ jobs:
         run: |
           python scripts/run_unit_tests.py
 
-      - name: Verify SHA256 release manifest
+      - name: Verify SHA256 release manifest (dual-anchor when V7.5 delta present)
         run: |
-          python scripts/verify_manifest.py
+          if [ -f manifests/v7.5/V7_5_PROVENANCE_DELTA.json ]; then
+            python scripts/aim_ultra/verify_v7_5_provenance.py --historical-tag v7.1.1 --json
+          else
+            python scripts/verify_manifest.py
+          fi
+        shell: bash
 
       - name: Build wheel and sdist
         env:
@@ -65,8 +77,8 @@ jobs:
           retention-days: 5
 
   publish:
-    name: Publish package to PyPI (Trusted Publishing OIDC)
-    if: startsWith(github.ref, 'refs/tags/v6.') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release-amde-automl')
+    name: Publish package to PyPI (Trusted Publishing OIDC — Explicit Opt-In Only)
+    if: startsWith(github.ref, 'refs/tags/v6.') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release-amde-automl' && inputs.publish_to_pypi == true)
     needs: test-and-build
     runs-on: ubuntu-22.04
     environment:

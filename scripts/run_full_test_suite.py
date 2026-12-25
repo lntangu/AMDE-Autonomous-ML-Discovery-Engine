@@ -4,10 +4,23 @@
 Both suites write to independent logs and execute in independent processes.
 Integration test cases are each isolated by run_integration_tests.py. The
 combined command is the recommended pre-release gate for Windows and Linux.
+
+On V7.5 branches carrying `manifests/v7.5/V7_5_PROVENANCE_DELTA.json`:
+  - Provenance preflight validates dual-anchor V7.5 integrity (and PR merge
+    ancestry when `AMDE_PROVENANCE_MODE=pr-merge`) while independently checking
+    the immutable `v7.1.1` tag manifest.
+  - The 3 intentionally frozen Antigravity `run_workflow` scripts under
+    `scripts/quota_ops/workflows/` (which use runtime-injected top-level
+    `await agent(...)`) are excluded from generic `compileall` by exact path and
+    verified separately via `ast.PyCF_ALLOW_TOP_LEVEL_AWAIT` plus pinned SHA-256.
+On V7.1.1 branches without `V7_5_PROVENANCE_DELTA.json`, strict single-manifest
+`scripts/verify_manifest.py` remains active unchanged.
 """
 from __future__ import annotations
 
 import argparse
+import ast
+import hashlib
 import json
 import os
 import signal
@@ -19,6 +32,19 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+DELTA_REL = "manifests/v7.5/V7_5_PROVENANCE_DELTA.json"
+
+# Exact-path exceptions for frozen Antigravity `run_workflow` scripts (M1 `45374f6`).
+# NEVER exclude the entire `scripts/quota_ops/` directory.
+FROZEN_DYNAMIC_WORKFLOWS: dict[str, str] = {
+    "scripts/quota_ops/workflows/benchmark_workflow.py": "d9d7d3b80d9bfdad3f5dac1197759410fb02ffe68b304631bf19860d774eae83",
+    "scripts/quota_ops/workflows/regression_workflow.py": "9b907802749e60a4a3127da9ba352689cb1f7b367937740290ef3eb74d57aa41",
+    "scripts/quota_ops/workflows/repo_audit_workflow.py": "25bcfe25474eae310fa0ae17fcbb83360f7d2f0f94f21903131abb8dbeb02bc2",
+}
+_COMPILEALL_EXCLUDE_RE = (
+    r"^(?:\.[\\/])?scripts[\\/]quota_ops[\\/]workflows[\\/]"
+    r"(?:benchmark_workflow|regression_workflow|repo_audit_workflow)\.py$"
+)
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -58,12 +84,56 @@ def terminate_tree(process: subprocess.Popen[Any]) -> None:
         process.wait(timeout=5)
 
 
+def _check_frozen_dynamic_workflows() -> dict[str, Any]:
+    """Verify exact-path excluded workflow scripts remain hash-identical and AST-valid with top-level await."""
+    errors: list[str] = []
+    verified: dict[str, str] = {}
+    for rel, expected_sha in sorted(FROZEN_DYNAMIC_WORKFLOWS.items()):
+        path = ROOT / Path(*rel.split("/"))
+        if not path.is_file() or path.is_symlink():
+            errors.append(f"missing_or_symlink:{rel}")
+            continue
+        raw = path.read_bytes()
+        actual_sha = hashlib.sha256(raw).hexdigest()
+        if actual_sha != expected_sha:
+            errors.append(f"sha256_mismatch:{rel}: expected={expected_sha} actual={actual_sha}")
+            continue
+        try:
+            compile(raw.decode("utf-8"), str(path), "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+        except (SyntaxError, UnicodeDecodeError) as exc:
+            errors.append(f"ast_error:{rel}:{exc}")
+            continue
+        verified[rel] = actual_sha
+    ok = not errors
+    return {
+        "name": "dynamic_workflow_ast",
+        "returncode": 0 if ok else 1,
+        "stdout": json.dumps({"verified_frozen_workflows": verified, "reason": "Antigravity run_workflow top-level await scripts (frozen at 45374f6)"}, sort_keys=True),
+        "stderr": "\n".join(errors),
+    }
+
+
+def _manifest_check_command(python: str) -> list[str]:
+    if not (ROOT / DELTA_REL).is_file():
+        return [python, "scripts/verify_manifest.py"]
+    cmd = [python, "scripts/aim_ultra/verify_v7_5_provenance.py", "--historical-tag", "v7.1.1", "--json"]
+    prov_mode = os.environ.get("AMDE_PROVENANCE_MODE", "").strip()
+    if prov_mode == "pr-merge":
+        cmd += [
+            "--mode", "pr-merge",
+            "--base-sha", os.environ.get("AMDE_BASE_SHA", ""),
+            "--head-sha", os.environ.get("AMDE_HEAD_SHA", ""),
+            "--merge-sha", os.environ.get("AMDE_MERGE_SHA", ""),
+        ]
+    elif prov_mode in ("branch", "post-merge", "release-tag"):
+        cmd += ["--mode", prov_mode]
+    return cmd
+
+
 def run_preflight(python: str, *, skip_manifest: bool) -> list[dict[str, Any]]:
     checks: list[tuple[str, list[str]]] = [
-        ("compileall", [python, "-m", "compileall", "-q", "src", "scripts", "tests"]),
+        ("compileall", [python, "-m", "compileall", "-q", "-x", _COMPILEALL_EXCLUDE_RE, "src", "scripts", "tests"]),
     ]
-    if not skip_manifest:
-        checks.append(("sha256_manifest", [python, "scripts/verify_manifest.py"]))
     results = []
     for name, command in checks:
         completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
@@ -75,7 +145,26 @@ def run_preflight(python: str, *, skip_manifest: bool) -> list[dict[str, Any]]:
         if completed.stderr.strip():
             print(completed.stderr.rstrip(), file=sys.stderr, flush=True)
         if completed.returncode != 0:
-            break
+            return results
+
+    dyn_res = _check_frozen_dynamic_workflows()
+    results.append(dyn_res)
+    print(f"[dynamic_workflow_ast] {'PASS' if dyn_res['returncode'] == 0 else 'FAIL'}", flush=True)
+    if dyn_res["stderr"]:
+        print(dyn_res["stderr"], file=sys.stderr, flush=True)
+    if dyn_res["returncode"] != 0:
+        return results
+
+    if not skip_manifest:
+        m_cmd = _manifest_check_command(python)
+        completed = subprocess.run(m_cmd, cwd=ROOT, capture_output=True, text=True)
+        results.append({"name": "sha256_manifest", "command": m_cmd, "returncode": completed.returncode,
+                        "stdout": completed.stdout, "stderr": completed.stderr})
+        print(f"[sha256_manifest] {'PASS' if completed.returncode == 0 else 'FAIL'}", flush=True)
+        if completed.stdout.strip():
+            print(completed.stdout.rstrip(), flush=True)
+        if completed.stderr.strip():
+            print(completed.stderr.rstrip(), file=sys.stderr, flush=True)
     return results
 
 
@@ -183,14 +272,19 @@ def main() -> int:
         "created_at": datetime.now(timezone.utc).isoformat(),
         "python": args.python,
         "parallel": not args.sequential,
+        "compileall_exact_exclusions": FROZEN_DYNAMIC_WORKFLOWS,
         "preflight": preflight,
         "suites": suite_results,
         "overall": "PASS" if passed else "FAIL",
-        "note": "Unit and integration suites ran in separate processes. Test success does not imply CUDA smoke, long-run stability or scientific generalization.",
+        "note": "Unit and integration suites ran in separate processes. Frozen Antigravity run_workflow scripts (top-level await) are excluded from generic compileall by exact path and validated separately via PyCF_ALLOW_TOP_LEVEL_AWAIT + SHA-256 pin.",
     }
     (output / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     lines = ["# AMDE Full Test Suite", "", f"- Overall: **{report['overall']}**",
-             f"- Parallel: `{report['parallel']}`", f"- Python: `{args.python}`", "", "## Results", ""]
+             f"- Parallel: `{report['parallel']}`", f"- Python: `{args.python}`", "",
+             "## Exact-Path compileall Exclusions (Frozen Dynamic Workflows)", ""]
+    for rel, sha in sorted(FROZEN_DYNAMIC_WORKFLOWS.items()):
+        lines.append(f"- `{rel}` (SHA-256 `{sha}`, validated via `PyCF_ALLOW_TOP_LEVEL_AWAIT`)")
+    lines += ["", "## Results", ""]
     for name, result in suite_results.items():
         lines.append(f"- {name}: {'PASS' if result['returncode'] == 0 and not result['timed_out'] else 'FAIL'}; "
                      f"exit={result['returncode']}; timeout={result['timed_out']}; log=`{result['log']}`")

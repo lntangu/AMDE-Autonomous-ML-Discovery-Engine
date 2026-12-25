@@ -332,6 +332,7 @@ def terminate_process_tree(
 
     # 5. OS-level termination fallback for all identified PIDs (tree-kill)
     if os.name == "nt":
+        taskkill_timeout = min(10.0, max(2.0, float(timeout)))
         for p in all_pids:
             if default_pid_alive(p):
                 try:
@@ -339,12 +340,15 @@ def terminate_process_tree(
                         ["taskkill", "/PID", str(p), "/T", "/F"],
                         capture_output=True,
                         check=False,
+                        timeout=taskkill_timeout,
                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                     )
                     if result["mechanism"] == "none":
                         result["mechanism"] = "taskkill"
-                except Exception:
-                    pass
+                except subprocess.TimeoutExpired:
+                    result["errors"].append(f"taskkill timeout after {taskkill_timeout:.1f}s for PID {p}")
+                except OSError as exc:
+                    result["errors"].append(f"taskkill os error for PID {p}: {exc}")
     else:
         try:
             import psutil  # type: ignore
@@ -353,8 +357,10 @@ def terminate_process_tree(
                 if default_pid_alive(p):
                     try:
                         psutil.Process(p).kill()
-                    except Exception:
+                    except (getattr(psutil, "NoSuchProcess", ProcessLookupError), ProcessLookupError):
                         pass
+                    except Exception as exc:
+                        result["errors"].append(f"posix kill error for PID {p}: {exc}")
             if result["mechanism"] == "none":
                 result["mechanism"] = "psutil_kill"
         except Exception as exc:

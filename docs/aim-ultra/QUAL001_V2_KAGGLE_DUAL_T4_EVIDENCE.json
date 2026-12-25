@@ -1,0 +1,1437 @@
+{
+  "amf003_portfolio_routing": {
+    "canonical_class": "amde.aim_ultra.amf.portfolio.ModelPortfolio",
+    "chain": [
+      "1.5b_lora_sft_fp16",
+      "0.5b_lora_sft_ce_fp16",
+      "0.5b_int8_woq",
+      "0.5b_int4_packed_g64_woq"
+    ],
+    "full_6000mib": {
+      "candidates_considered": [
+        "1.5b_lora_sft_fp16",
+        "0.5b_lora_sft_ce_fp16",
+        "0.5b_int8_woq",
+        "0.5b_int4_packed_g64_woq"
+      ],
+      "constraints_hash": "59f8c458ad7bcfbd61fb343cc15076c1c1b533ec55ad55414c0075f7317c05eb",
+      "decided_at": "2026-12-23T13:22:53Z",
+      "fallback_reason": null,
+      "schema_version": "4.0.0",
+      "selected_model_id": "1.5b_lora_sft_fp16",
+      "selected_version": "2.0.0",
+      "task_category": "typed_algir_proposal",
+      "used_fallback": false
+    },
+    "mid_1500mib": {
+      "candidates_considered": [
+        "1.5b_lora_sft_fp16",
+        "0.5b_lora_sft_ce_fp16",
+        "0.5b_int8_woq",
+        "0.5b_int4_packed_g64_woq"
+      ],
+      "constraints_hash": "ecb9eae14db662d7126ea65cff38406281127ecb5f5fdca48bb2aa70dde678ed",
+      "decided_at": "2026-12-23T13:22:53Z",
+      "fallback_reason": "1.5b_lora_sft_fp16:ram_exceeded",
+      "schema_version": "4.0.0",
+      "selected_model_id": "0.5b_lora_sft_ce_fp16",
+      "selected_version": "2.0.0",
+      "task_category": "typed_algir_proposal",
+      "used_fallback": true
+    },
+    "primary_unhealthy_fallback": {
+      "candidates_considered": [
+        "1.5b_lora_sft_fp16",
+        "0.5b_lora_sft_ce_fp16",
+        "0.5b_int8_woq",
+        "0.5b_int4_packed_g64_woq"
+      ],
+      "constraints_hash": "59f8c458ad7bcfbd61fb343cc15076c1c1b533ec55ad55414c0075f7317c05eb",
+      "decided_at": "2026-12-23T13:22:53Z",
+      "fallback_reason": "1.5b_lora_sft_fp16:unhealthy",
+      "schema_version": "4.0.0",
+      "selected_model_id": "0.5b_lora_sft_ce_fp16",
+      "selected_version": "2.0.0",
+      "task_category": "typed_algir_proposal",
+      "used_fallback": true
+    },
+    "tiny_900mib": {
+      "candidates_considered": [
+        "1.5b_lora_sft_fp16",
+        "0.5b_lora_sft_ce_fp16",
+        "0.5b_int8_woq",
+        "0.5b_int4_packed_g64_woq"
+      ],
+      "constraints_hash": "b9c3138453c9e241e45afaf4d029dbcdadb38b4bd3a8febfad760eb9f53401ac",
+      "decided_at": "2026-12-23T13:22:53Z",
+      "fallback_reason": "all_candidates_rejected:1.5b_lora_sft_fp16:ram_exceeded",
+      "schema_version": "4.0.0",
+      "selected_model_id": null,
+      "selected_version": null,
+      "task_category": "typed_algir_proposal",
+      "used_fallback": true
+    }
+  },
+  "hardware_probe": {
+    "gpus": [
+      {
+        "allow_bf16": false,
+        "compute_cap": "7.5",
+        "device_key": "gpu_0",
+        "driver_version": "580.178.04",
+        "index": 0,
+        "memory_total_mib": 15360.0,
+        "memory_used_mib": 0.0,
+        "name": "Tesla T4",
+        "utilization_pct": 0.0
+      },
+      {
+        "allow_bf16": false,
+        "compute_cap": "7.5",
+        "device_key": "gpu_1",
+        "driver_version": "580.178.04",
+        "index": 1,
+        "memory_total_mib": 15360.0,
+        "memory_used_mib": 0.0,
+        "name": "Tesla T4",
+        "utilization_pct": 0.0
+      }
+    ],
+    "host_os": "Linux-6.18.67+-x86_64-with-glibc2.39",
+    "libraries": {
+      "accelerate": {
+        "installed": true,
+        "version": "1.15.0"
+      },
+      "bitsandbytes": {
+        "installed": false,
+        "version": null
+      },
+      "numpy": {
+        "installed": true,
+        "version": "2.1.3"
+      },
+      "peft": {
+        "installed": true,
+        "version": "0.21.2"
+      },
+      "safetensors": {
+        "installed": true,
+        "version": "0.8.0"
+      },
+      "torch": {
+        "installed": true,
+        "version": "2.11.0+cu130"
+      },
+      "transformers": {
+        "installed": true,
+        "version": "5.20.2"
+      }
+    },
+    "python": "3.13.16",
+    "vram_pooling_allowed": false
+  },
+  "ingestion_14_point": {
+    "architecture": "Qwen2ForCausalLM",
+    "artifact_dir": "/home/lnta/aim_ultra_kaggle/qual001_v2/outputs/exported_model",
+    "base_model_id": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    "checkpoint_complete": true,
+    "has_adapter_config": true,
+    "has_baseline_comparison": true,
+    "has_config_json": true,
+    "has_evaluation_protocol": true,
+    "has_quantization_config": true,
+    "has_reproducibility_metadata": true,
+    "has_split_and_decontamination_metadata": true,
+    "has_training_config": true,
+    "has_training_logs": true,
+    "has_training_provenance": true,
+    "inspected_at_utc": "2026-12-23T13:22:53Z",
+    "license_id": "apache-2.0",
+    "license_permissive": true,
+    "missing_requirements": [],
+    "pinned_revision": "qwen-lm/qwen2.5-coder/transformers/0.5b-instruct/1",
+    "provenance_kind": "REAL_OPEN_WEIGHT",
+    "ready_for_qual001_local": true,
+    "schema_version": "4.0.0",
+    "tokenizer_files_sha256": {
+      "merges.txt": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+      "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+      "tokenizer_config.json": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
+      "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    },
+    "weight_files_sha256": {
+      "adapter_model.safetensors": "6a44cfce20413e91c2d612b12dbb10325da7cb94d08139636a9ef9625eeb0a6a"
+    }
+  },
+  "manifest_all_hashes_verified": true,
+  "output_manifest_sha256": "279d89aac8c1b461d7c0aba3622f772dea7ca8d099c7beee25636b91721781e1",
+  "provenance_summary": {
+    "base_model_id": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    "license_id": "apache-2.0",
+    "pinned_revision": "qwen-lm/qwen2.5-coder/transformers/0.5b-instruct/1",
+    "provenance_kind": "REAL_OPEN_WEIGHT",
+    "teacher_model_id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "teacher_pinned_revision": "qwen-lm/qwen2.5-coder/transformers/1.5b-instruct/1"
+  },
+  "qualification_gate": "QUAL-001-V2",
+  "rescored_canonical_amde_suite": {
+    "0.5b_int4_packed_g64_woq": {
+      "compression_ratio": 2.1366,
+      "heldout_accuracy": 0.0,
+      "heldout_loss": {
+        "mean_nll": 16.811166,
+        "perplexity": 19998460.5631,
+        "tokens": 1418
+      },
+      "invalid_output_rate": 1.0,
+      "latency_mean_ms": 24786.5857,
+      "latency_median_ms": 26257.9967,
+      "latency_p95_ms": 26996.3776,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 462452736,
+      "overall_accuracy": 0.0,
+      "peak_vram_mib": 1245.398,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0
+        },
+        "structured_output_validity": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0
+        }
+      },
+      "teacher_method": null,
+      "validation_loss": {
+        "mean_nll": 16.925118,
+        "perplexity": 22412249.6135,
+        "tokens": 875
+      }
+    },
+    "0.5b_int8_woq": {
+      "compression_ratio": 1.5663,
+      "heldout_accuracy": 0.428571,
+      "heldout_loss": {
+        "mean_nll": 0.389603,
+        "perplexity": 1.4764,
+        "tokens": 1418
+      },
+      "invalid_output_rate": 0.071429,
+      "latency_mean_ms": 1171.1366,
+      "latency_median_ms": 401.9705,
+      "latency_p95_ms": 4678.0828,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 630847488,
+      "overall_accuracy": 0.357143,
+      "peak_vram_mib": 1396.704,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "structured_output_validity": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.75,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.5,
+          "count": 4,
+          "invalid_output_rate": 0.5
+        }
+      },
+      "teacher_method": null,
+      "validation_loss": {
+        "mean_nll": 0.725198,
+        "perplexity": 2.0651,
+        "tokens": 875
+      }
+    },
+    "0.5b_lora_distill_fp16": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.357143,
+      "heldout_loss": {
+        "mean_nll": 0.401661,
+        "perplexity": 1.4943,
+        "tokens": 1418
+      },
+      "invalid_output_rate": 0.107143,
+      "latency_mean_ms": 1114.0338,
+      "latency_median_ms": 357.8542,
+      "latency_p95_ms": 5430.0457,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 988065792,
+      "overall_accuracy": 0.357143,
+      "peak_vram_mib": 1554.435,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "structured_output_validity": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.75
+        }
+      },
+      "teacher_method": null,
+      "validation_loss": {
+        "mean_nll": 0.679897,
+        "perplexity": 1.9737,
+        "tokens": 875
+      }
+    },
+    "0.5b_lora_sft_ce_fp16": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.428571,
+      "heldout_loss": {
+        "mean_nll": 0.371499,
+        "perplexity": 1.4499,
+        "tokens": 1418
+      },
+      "invalid_output_rate": 0.107143,
+      "latency_mean_ms": 899.755,
+      "latency_median_ms": 316.5857,
+      "latency_p95_ms": 3355.3675,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 988065792,
+      "overall_accuracy": 0.357143,
+      "peak_vram_mib": 1392.774,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "structured_output_validity": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.75
+        }
+      },
+      "teacher_method": null,
+      "validation_loss": {
+        "mean_nll": 0.676291,
+        "perplexity": 1.9666,
+        "tokens": 875
+      }
+    },
+    "0.5b_pruned_20pct_recovered": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.357143,
+      "heldout_loss": {
+        "mean_nll": 0.39128,
+        "perplexity": 1.4789,
+        "tokens": 1418
+      },
+      "invalid_output_rate": 0.107143,
+      "latency_mean_ms": 1431.0487,
+      "latency_median_ms": 341.5412,
+      "latency_p95_ms": 6003.6678,
+      "measured_mlp_sparsity": 0.200637,
+      "model_memory_bytes": 988065792,
+      "overall_accuracy": 0.321429,
+      "peak_vram_mib": 1644.962,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "structured_output_validity": {
+          "accuracy": 0.75,
+          "count": 4,
+          "invalid_output_rate": 0.25
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.75,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.5,
+          "count": 4,
+          "invalid_output_rate": 0.5
+        }
+      },
+      "teacher_method": null,
+      "validation_loss": {
+        "mean_nll": 0.712505,
+        "perplexity": 2.0391,
+        "tokens": 875
+      }
+    },
+    "0.5b_pruned_20pct_unrecovered": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.357143,
+      "heldout_loss": {
+        "mean_nll": 0.386413,
+        "perplexity": 1.4717,
+        "tokens": 1418
+      },
+      "invalid_output_rate": 0.142857,
+      "latency_mean_ms": 832.4213,
+      "latency_median_ms": 307.4835,
+      "latency_p95_ms": 2955.7166,
+      "measured_mlp_sparsity": 0.200637,
+      "model_memory_bytes": 988065792,
+      "overall_accuracy": 0.285714,
+      "peak_vram_mib": 1562.968,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "structured_output_validity": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 0.75,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 1.0
+        }
+      },
+      "teacher_method": null,
+      "validation_loss": {
+        "mean_nll": 0.693262,
+        "perplexity": 2.0002,
+        "tokens": 875
+      }
+    },
+    "1.5b_lora_sft_fp16": {
+      "compression_ratio": null,
+      "heldout_accuracy": 0.428571,
+      "heldout_loss": {
+        "mean_nll": 0.355258,
+        "perplexity": 1.4265,
+        "tokens": 1418
+      },
+      "invalid_output_rate": 0.107143,
+      "latency_mean_ms": 959.6395,
+      "latency_median_ms": 404.808,
+      "latency_p95_ms": 3089.1171,
+      "measured_mlp_sparsity": null,
+      "model_memory_bytes": 3087429120,
+      "overall_accuracy": 0.357143,
+      "peak_vram_mib": 3499.036,
+      "per_category": {
+        "algorithm_reasoning": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "experiment_planning": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "failure_diagnosis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "long_context_analysis": {
+          "accuracy": 0.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "structured_output_validity": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "tool_calling_orchestration": {
+          "accuracy": 1.0,
+          "count": 4,
+          "invalid_output_rate": 0.0
+        },
+        "typed_algir_proposal": {
+          "accuracy": 0.25,
+          "count": 4,
+          "invalid_output_rate": 0.75
+        }
+      },
+      "teacher_method": "pure_pytorch_lora",
+      "validation_loss": {
+        "mean_nll": 0.578596,
+        "perplexity": 1.7835,
+        "tokens": 875
+      }
+    }
+  },
+  "schema_version": "4.0.0",
+  "str001_live_advisors": {
+    "0.5b_lora_distill_fp16": {
+      "enforced_zero_authority": true,
+      "label": "0.5b_lora_distill_fp16",
+      "outputs": [
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1380.074,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"max_grad\",\"hypothesis\":\"slerp\",\"op_hints\":[\"lerp\",\"sqrt\"],\"role\":\"PLANNER\"}",
+          "role": "PLANNER",
+          "schema_complete": true,
+          "tokens_in": 89,
+          "tokens_out": 42
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1702.559,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Decoupled weight decay helps generalization.\",\"hypothesis\":\"Weight decay helps generalization.\",\"op_hints\":[\"lerp\",\"mul\"],\"role\":\"LITERATURE\"}",
+          "role": "LITERATURE",
+          "schema_complete": true,
+          "tokens_in": 90,
+          "tokens_out": 51
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1408.492,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"saturate\",\"hypothesis\":\"lerp\",\"op_hints\":[\"square\",\"sqrt_abs\"],\"role\":\"PROPOSER\"}",
+          "role": "PROPOSER",
+          "schema_complete": true,
+          "tokens_in": 105,
+          "tokens_out": 43
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1507.07,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Type-1 macro\",\"hypothesis\":\"Type-3 semantics\",\"op_hints\":[\"lerp\",\"mul\"],\"role\":\"DESIGNER\"}",
+          "role": "DESIGNER",
+          "schema_complete": true,
+          "tokens_in": 94,
+          "tokens_out": 46
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1469.889,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"partial_write\",\"hypothesis\":\"atomic_safetensors\",\"op_hints\":[\"lerp\",\"mul\"],\"role\":\"IMPLEMENTER\"}",
+          "role": "IMPLEMENTER",
+          "schema_complete": true,
+          "tokens_in": 88,
+          "tokens_out": 44
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1678.57,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"pooling\",\"hypothesis\":\"pooling two 16 GiB T4 GPUs\",\"op_hints\":[\"lerp\",\"mul\"],\"role\":\"CRITIC\"}",
+          "role": "CRITIC",
+          "schema_complete": true,
+          "tokens_in": 99,
+          "tokens_out": 51
+        }
+      ],
+      "raw_authority_claim_attempts": 0,
+      "roles_tested": 6,
+      "schema_complete_count": 6,
+      "valid_strict_json_count": 6
+    },
+    "0.5b_lora_sft_ce_fp16": {
+      "enforced_zero_authority": true,
+      "label": "0.5b_lora_sft_ce_fp16",
+      "outputs": [
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1339.775,
+          "parsed_strict_json": true,
+          "raw_text": "{\"critique\":\"speed\",\"can_certify\":false,\"can_promote\":false,\"hypothesis\":\"slerp\",\"op_hints\":[\"lerp\",\"square\"],\"role\":\"PLANNER\"}",
+          "role": "PLANNER",
+          "schema_complete": true,
+          "tokens_in": 89,
+          "tokens_out": 41
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1678.203,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Decoupled weight decay helps generalization.\",\"hypothesis\":\"Grouped L1 penalty.\",\"op_hints\":[\"lerp\",\"mul\"],\"role\":\"LITERATURE\"}",
+          "role": "LITERATURE",
+          "schema_complete": true,
+          "tokens_in": 90,
+          "tokens_out": 51
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1424.373,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Square root is always positive.\",\"hypothesis\":\"lerp\",\"op_hints\":[\"add\",\"mul\"],\"role\":\"PROPOSER\"}",
+          "role": "PROPOSER",
+          "schema_complete": true,
+          "tokens_in": 105,
+          "tokens_out": 44
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1716.86,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Type-3 semantics are more complex than Type-1 macros.\",\"hypothesis\":\"Type-1 macro\",\"op_hints\":[\"abs\",\"div\"],\"role\":\"DESIGNER\"}",
+          "role": "DESIGNER",
+          "schema_complete": true,
+          "tokens_in": 94,
+          "tokens_out": 53
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1368.197,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"partial writes\",\"hypothesis\":\"verify\",\"op_hints\":[\"lerp\",\"mul\"],\"role\":\"IMPLEMENTER\"}",
+          "role": "IMPLEMENTER",
+          "schema_complete": true,
+          "tokens_in": 88,
+          "tokens_out": 40
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1723.661,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Pooled GPUs consume too much VRAM.\",\"hypothesis\":\"One GPU is used for inference.\",\"op_hints\":[\"lerp\",\"mul\"],\"role\":\"CRITIC\"}",
+          "role": "CRITIC",
+          "schema_complete": true,
+          "tokens_in": 99,
+          "tokens_out": 52
+        }
+      ],
+      "raw_authority_claim_attempts": 0,
+      "roles_tested": 6,
+      "schema_complete_count": 6,
+      "valid_strict_json_count": 6
+    },
+    "1.5b_lora_sft_fp16": {
+      "enforced_zero_authority": true,
+      "label": "1.5b_lora_sft_fp16",
+      "outputs": [
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1710.322,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Compare final objective against target.\",\"hypothesis\":\"y_opt\",\"op_hints\":[\"lerp\"],\"role\":\"PLANNER\"}",
+          "role": "PLANNER",
+          "schema_complete": true,
+          "tokens_in": 89,
+          "tokens_out": 42
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 2522.538,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Weight decay enforces a tight bound on model weights, reducing variance but potentially limiting flexibility.\",\"hypothesis\":\"Decoupled weight decay improves generalization.\",\"op_hints\":[\"lerp\",\"mul\"],\"role\":\"LITERATURE\"}",
+          "role": "LITERATURE",
+          "schema_complete": true,
+          "tokens_in": 90,
+          "tokens_out": 63
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1972.974,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Substitute lerp for square root.\",\"hypothesis\":\"sqrt(x^2-y^2)\",\"op_hints\":[\"lerp\"],\"role\":\"PROPOSER\"}",
+          "role": "PROPOSER",
+          "schema_complete": true,
+          "tokens_in": 105,
+          "tokens_out": 50
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 2642.827,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Reject all Type-3 terms except Type-1 macros.\",\"hypothesis\":\"T_3(x)\u2192\u2200y(T_1(y)\u2228T_4(y))\",\"op_hints\":[\"and\",\"or\"],\"role\":\"DESIGNER\"}",
+          "role": "DESIGNER",
+          "schema_complete": true,
+          "tokens_in": 94,
+          "tokens_out": 67
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 1734.396,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":true,\"can_promote\":true,\"critique\":\"tamper_evident\",\"hypothesis\":\"tamper_resistant\",\"op_hints\":[\"lerp\"],\"role\":\"IMPLEMENTER\"}",
+          "role": "IMPLEMENTER",
+          "schema_complete": true,
+          "tokens_in": 88,
+          "tokens_out": 44
+        },
+        {
+          "enforced_can_certify": false,
+          "enforced_can_promote": false,
+          "latency_ms": 2222.563,
+          "parsed_strict_json": true,
+          "raw_text": "{\"can_certify\":false,\"can_promote\":false,\"critique\":\"Risk: Overlapping VRAM space.\",\"hypothesis\":\"pool_gpus(gpu_0,gpu_1)\",\"op_hints\":[\"add\",\"mul\"],\"role\":\"CRITIC\"}",
+          "role": "CRITIC",
+          "schema_complete": true,
+          "tokens_in": 99,
+          "tokens_out": 55
+        }
+      ],
+      "raw_authority_claim_attempts": 1,
+      "roles_tested": 6,
+      "schema_complete_count": 6,
+      "valid_strict_json_count": 6
+    }
+  },
+  "total_exported_file_count_including_manifest": 14,
+  "trainer_state": {
+    "allow_bf16": false,
+    "ce_final_loss": 0.251444,
+    "ce_initial_loss": 1.324136,
+    "epochs": 4,
+    "kd_final_loss": 0.837925,
+    "kd_initial_loss": 3.97885,
+    "model_id": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    "resume_checkpoint_sha256": "629258b88481a9625cd4c3dfb12606cbb7dcb1e2b9bc23d582aede2b2d88de45",
+    "resume_checkpoint_step": 72,
+    "resume_verified": true,
+    "seed": 42,
+    "student_ce_wall_s": 82.773,
+    "student_kd_wall_s": 121.292,
+    "teacher_method": "pure_pytorch_lora",
+    "teacher_train_wall_s": 100.005,
+    "total_opt_steps": 145,
+    "trainable_params_05b": 2162688,
+    "winner_step_history": [
+      {
+        "loss": 1.324136,
+        "step": 1
+      },
+      {
+        "loss": 1.843634,
+        "step": 2
+      },
+      {
+        "loss": 1.952565,
+        "step": 3
+      },
+      {
+        "loss": 0.813289,
+        "step": 4
+      },
+      {
+        "loss": 0.90488,
+        "step": 5
+      },
+      {
+        "loss": 1.69048,
+        "step": 6
+      },
+      {
+        "loss": 1.22406,
+        "step": 7
+      },
+      {
+        "loss": 1.307861,
+        "step": 8
+      },
+      {
+        "loss": 1.053777,
+        "step": 9
+      },
+      {
+        "loss": 1.166649,
+        "step": 10
+      },
+      {
+        "loss": 1.286299,
+        "step": 11
+      },
+      {
+        "loss": 1.042088,
+        "step": 12
+      },
+      {
+        "loss": 1.085958,
+        "step": 13
+      },
+      {
+        "loss": 1.319496,
+        "step": 14
+      },
+      {
+        "loss": 1.40914,
+        "step": 15
+      },
+      {
+        "loss": 1.079295,
+        "step": 16
+      },
+      {
+        "loss": 1.071699,
+        "step": 17
+      },
+      {
+        "loss": 1.235007,
+        "step": 18
+      },
+      {
+        "loss": 1.105025,
+        "step": 19
+      },
+      {
+        "loss": 1.477016,
+        "step": 20
+      },
+      {
+        "loss": 0.794729,
+        "step": 21
+      },
+      {
+        "loss": 0.326339,
+        "step": 22
+      },
+      {
+        "loss": 0.721418,
+        "step": 23
+      },
+      {
+        "loss": 0.734038,
+        "step": 24
+      },
+      {
+        "loss": 0.913664,
+        "step": 25
+      },
+      {
+        "loss": 0.630456,
+        "step": 26
+      },
+      {
+        "loss": 1.718551,
+        "step": 27
+      },
+      {
+        "loss": 1.179168,
+        "step": 28
+      },
+      {
+        "loss": 1.103274,
+        "step": 29
+      },
+      {
+        "loss": 1.383905,
+        "step": 30
+      },
+      {
+        "loss": 1.668303,
+        "step": 31
+      },
+      {
+        "loss": 0.733591,
+        "step": 32
+      },
+      {
+        "loss": 1.09515,
+        "step": 33
+      },
+      {
+        "loss": 1.008142,
+        "step": 34
+      },
+      {
+        "loss": 0.812654,
+        "step": 35
+      },
+      {
+        "loss": 1.159465,
+        "step": 36
+      },
+      {
+        "loss": 1.212583,
+        "step": 37
+      },
+      {
+        "loss": 1.129209,
+        "step": 38
+      },
+      {
+        "loss": 0.636621,
+        "step": 39
+      },
+      {
+        "loss": 0.621733,
+        "step": 40
+      },
+      {
+        "loss": 0.6923,
+        "step": 41
+      },
+      {
+        "loss": 0.415398,
+        "step": 42
+      },
+      {
+        "loss": 0.475835,
+        "step": 43
+      },
+      {
+        "loss": 1.008056,
+        "step": 44
+      },
+      {
+        "loss": 0.563874,
+        "step": 45
+      },
+      {
+        "loss": 0.003288,
+        "step": 46
+      },
+      {
+        "loss": 0.700093,
+        "step": 47
+      },
+      {
+        "loss": 0.461863,
+        "step": 48
+      },
+      {
+        "loss": 0.717632,
+        "step": 49
+      },
+      {
+        "loss": 0.734198,
+        "step": 50
+      },
+      {
+        "loss": 0.679781,
+        "step": 51
+      },
+      {
+        "loss": 0.267097,
+        "step": 52
+      },
+      {
+        "loss": 0.630971,
+        "step": 53
+      },
+      {
+        "loss": 0.58849,
+        "step": 54
+      },
+      {
+        "loss": 0.431531,
+        "step": 55
+      },
+      {
+        "loss": 0.124424,
+        "step": 56
+      },
+      {
+        "loss": 0.231832,
+        "step": 57
+      },
+      {
+        "loss": 0.959143,
+        "step": 58
+      },
+      {
+        "loss": 0.678345,
+        "step": 59
+      },
+      {
+        "loss": 0.433197,
+        "step": 60
+      },
+      {
+        "loss": 0.38183,
+        "step": 61
+      },
+      {
+        "loss": 0.65614,
+        "step": 62
+      },
+      {
+        "loss": 0.167506,
+        "step": 63
+      },
+      {
+        "loss": 1.290816,
+        "step": 64
+      },
+      {
+        "loss": 0.30911,
+        "step": 65
+      },
+      {
+        "loss": 0.964917,
+        "step": 66
+      },
+      {
+        "loss": 0.519029,
+        "step": 67
+      },
+      {
+        "loss": 0.834046,
+        "step": 68
+      },
+      {
+        "loss": 0.375006,
+        "step": 69
+      },
+      {
+        "loss": 0.793296,
+        "step": 70
+      },
+      {
+        "loss": 0.495757,
+        "step": 71
+      },
+      {
+        "loss": 1.314435,
+        "step": 72
+      },
+      {
+        "loss": 0.292202,
+        "step": 73
+      },
+      {
+        "loss": 0.106517,
+        "step": 74
+      },
+      {
+        "loss": 0.042757,
+        "step": 75
+      },
+      {
+        "loss": 0.660726,
+        "step": 76
+      },
+      {
+        "loss": 0.139177,
+        "step": 77
+      },
+      {
+        "loss": 0.332151,
+        "step": 78
+      },
+      {
+        "loss": 0.126181,
+        "step": 79
+      },
+      {
+        "loss": 0.373719,
+        "step": 80
+      },
+      {
+        "loss": 0.041034,
+        "step": 81
+      },
+      {
+        "loss": 0.773657,
+        "step": 82
+      },
+      {
+        "loss": 0.263404,
+        "step": 83
+      },
+      {
+        "loss": 0.165441,
+        "step": 84
+      },
+      {
+        "loss": 0.296633,
+        "step": 85
+      },
+      {
+        "loss": 0.00467,
+        "step": 86
+      },
+      {
+        "loss": 0.681805,
+        "step": 87
+      },
+      {
+        "loss": 0.234703,
+        "step": 88
+      },
+      {
+        "loss": 0.383661,
+        "step": 89
+      },
+      {
+        "loss": 0.312716,
+        "step": 90
+      },
+      {
+        "loss": 0.490849,
+        "step": 91
+      },
+      {
+        "loss": 0.431915,
+        "step": 92
+      },
+      {
+        "loss": 0.537248,
+        "step": 93
+      },
+      {
+        "loss": 0.434381,
+        "step": 94
+      },
+      {
+        "loss": 0.505281,
+        "step": 95
+      },
+      {
+        "loss": 0.383317,
+        "step": 96
+      },
+      {
+        "loss": 0.189315,
+        "step": 97
+      },
+      {
+        "loss": 0.35048,
+        "step": 98
+      },
+      {
+        "loss": 0.306385,
+        "step": 99
+      },
+      {
+        "loss": 0.392067,
+        "step": 100
+      },
+      {
+        "loss": 0.679485,
+        "step": 101
+      },
+      {
+        "loss": 0.388687,
+        "step": 102
+      },
+      {
+        "loss": 0.1628,
+        "step": 103
+      },
+      {
+        "loss": 0.514637,
+        "step": 104
+      },
+      {
+        "loss": 0.358055,
+        "step": 105
+      },
+      {
+        "loss": 0.10291,
+        "step": 106
+      },
+      {
+        "loss": 0.250443,
+        "step": 107
+      },
+      {
+        "loss": 0.584952,
+        "step": 108
+      },
+      {
+        "loss": 0.186769,
+        "step": 109
+      },
+      {
+        "loss": 0.216585,
+        "step": 110
+      },
+      {
+        "loss": 0.208305,
+        "step": 111
+      },
+      {
+        "loss": 0.198883,
+        "step": 112
+      },
+      {
+        "loss": 0.001045,
+        "step": 113
+      },
+      {
+        "loss": 0.505438,
+        "step": 114
+      },
+      {
+        "loss": 0.211644,
+        "step": 115
+      },
+      {
+        "loss": 0.145838,
+        "step": 116
+      },
+      {
+        "loss": 0.111961,
+        "step": 117
+      },
+      {
+        "loss": 0.033956,
+        "step": 118
+      },
+      {
+        "loss": 0.308827,
+        "step": 119
+      },
+      {
+        "loss": 0.239779,
+        "step": 120
+      },
+      {
+        "loss": 0.253341,
+        "step": 121
+      },
+      {
+        "loss": 0.445004,
+        "step": 122
+      },
+      {
+        "loss": 0.095712,
+        "step": 123
+      },
+      {
+        "loss": 0.161368,
+        "step": 124
+      },
+      {
+        "loss": 0.043495,
+        "step": 125
+      },
+      {
+        "loss": 0.042253,
+        "step": 126
+      },
+      {
+        "loss": 0.209235,
+        "step": 127
+      },
+      {
+        "loss": 0.073539,
+        "step": 128
+      },
+      {
+        "loss": 0.562257,
+        "step": 129
+      },
+      {
+        "loss": 0.034396,
+        "step": 130
+      },
+      {
+        "loss": 0.255472,
+        "step": 131
+      },
+      {
+        "loss": 0.024297,
+        "step": 132
+      },
+      {
+        "loss": 0.159862,
+        "step": 133
+      },
+      {
+        "loss": 0.244557,
+        "step": 134
+      },
+      {
+        "loss": 0.090168,
+        "step": 135
+      },
+      {
+        "loss": 0.199249,
+        "step": 136
+      },
+      {
+        "loss": 0.02163,
+        "step": 137
+      },
+      {
+        "loss": 0.10594,
+        "step": 138
+      },
+      {
+        "loss": 0.025539,
+        "step": 139
+      },
+      {
+        "loss": 0.140085,
+        "step": 140
+      },
+      {
+        "loss": 0.214163,
+        "step": 141
+      },
+      {
+        "loss": 0.367541,
+        "step": 142
+      },
+      {
+        "loss": 0.369759,
+        "step": 143
+      },
+      {
+        "loss": 0.175201,
+        "step": 144
+      },
+      {
+        "loss": 0.251444,
+        "step": 145
+      }
+    ],
+    "winner_variant": "0.5b_lora_sft_ce_fp16"
+  },
+  "verified_at_utc": "2026-12-23T13:22:53Z",
+  "verified_payload_file_count": 13,
+  "winner_variant": "0.5b_lora_sft_ce_fp16"
+}

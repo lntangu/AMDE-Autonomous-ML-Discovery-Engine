@@ -1,6 +1,11 @@
+<p align="center">
+  <img src="assets/branding/amde-symbol.png" alt="AMDE Symbol" width="180"/>
+</p>
+
 # AMDE — Autonomous Machine Learning Discovery Engine
 
-**Current release: AMDE V7.1 Stable (`7.1.1`)**
+- **Current release: AMDE V7.1 Stable (`7.1.1`)**
+- **V7.5 / AIM ULTRA integration branch (`amde/v7.5-foundation`, PR `#44` open/unmerged):** `SOFTWARE_READY=YES / PROVENANCE_VERIFIED=YES / QUAL003_HOST_REPLAY_VERIFIED=YES / QUAL003_VERIFIED=YES / AIM_ULTRA_GO=YES` — AIM ULTRA GA published on GitHub (`aim-ultra-ga-20261224`, `make_latest=false`; `v7.1.1` remains Latest stable; PyPI not included; separate V7.5 greenfield workstream not declared complete; dedicated SLM permanently `DEPRECATED_BY_PRODUCT_DECISION`). See [`docs/README.md`](docs/README.md), [`docs/aim-ultra/STATUS.md`](docs/aim-ultra/STATUS.md), [`docs/aim-ultra/FINAL_GO_AND_GITHUB_RELEASE_REPORT.md`](docs/aim-ultra/FINAL_GO_AND_GITHUB_RELEASE_REPORT.md), [`docs/aim-ultra/QUAL003_EXTERNAL_RECEIPT.json`](docs/aim-ultra/QUAL003_EXTERNAL_RECEIPT.json), [`docs/development/BRANCH_STRATEGY.md`](docs/development/BRANCH_STRATEGY.md), and [`SECURITY.md`](SECURITY.md).
 
 **Distribution:** `amde-automl==7.1.1` (optional native runtime: `amde-v7-native==7.1.1`) — Python `3.10`–`3.14` on Windows AMD64 & Linux x86_64
 

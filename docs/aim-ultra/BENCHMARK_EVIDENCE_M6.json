@@ -1,0 +1,1231 @@
+{
+  "benchmarks": {
+    "amf_model_pipeline": {
+      "accuracy_retention_ratio": {
+        "iqr": 0.333333333333,
+        "max": 1.333333333333,
+        "mean": 0.933333333333,
+        "median": 1.0,
+        "min": 0.666666666667,
+        "n_trials": 5,
+        "p95": 1.266666666667,
+        "raw_samples": [
+          1.0,
+          0.666666666667,
+          0.666666666667,
+          1.0,
+          1.333333333333
+        ],
+        "std": 0.278886675511,
+        "unit": "ratio"
+      },
+      "all_losses_finite": true,
+      "backend_id": "pytorch_cpu_micro_causal_lm",
+      "baseline_accuracy": {
+        "iqr": 0.0,
+        "max": 0.375,
+        "mean": 0.375,
+        "median": 0.375,
+        "min": 0.375,
+        "n_trials": 5,
+        "p95": 0.375,
+        "raw_samples": [
+          0.375,
+          0.375,
+          0.375,
+          0.375,
+          0.375
+        ],
+        "std": 0.0,
+        "unit": "ratio"
+      },
+      "baseline_eval_latency_ms": {
+        "iqr": 34.860700005083,
+        "max": 181.492699994124,
+        "mean": 159.746319998521,
+        "median": 152.973300006124,
+        "min": 141.360900001018,
+        "n_trials": 5,
+        "p95": 180.970699994941,
+        "raw_samples": [
+          152.973300006124,
+          178.882699998212,
+          181.492699994124,
+          144.021999993129,
+          141.360900001018
+        ],
+        "std": 19.171970362613,
+        "unit": "ms"
+      },
+      "baseline_per_task_median_ms": {
+        "iqr": 7.0341,
+        "max": 26.7657,
+        "mean": 21.66892,
+        "median": 20.5234,
+        "min": 17.9166,
+        "n_trials": 5,
+        "p95": 26.42986,
+        "raw_samples": [
+          20.5234,
+          25.0865,
+          26.7657,
+          18.0524,
+          17.9166
+        ],
+        "std": 4.065967221585,
+        "unit": "ms"
+      },
+      "baseline_per_task_p95_ms": {
+        "iqr": 2.1664,
+        "max": 36.7914,
+        "mean": 31.09868,
+        "median": 29.7566,
+        "min": 27.4228,
+        "n_trials": 5,
+        "p95": 35.80202,
+        "raw_samples": [
+          29.6781,
+          31.8445,
+          36.7914,
+          27.4228,
+          29.7566
+        ],
+        "std": 3.545935296505,
+        "unit": "ms"
+      },
+      "benchmark_id": "amf_model_pipeline",
+      "hardware": {
+        "cpu_logical_cores": 12,
+        "cpu_physical_cores": 6,
+        "cuda_available": true,
+        "gpu_compute_capability": "6.1",
+        "gpu_name": "Quadro P2000",
+        "gpu_total_memory_mb": 4095.9,
+        "has_tensor_cores": false,
+        "total_ram_mb": 32544.5
+      },
+      "hardware_profile": {
+        "cpu_logical_cores": 12,
+        "cpu_physical_cores": 6,
+        "cuda_available": true,
+        "gpu_compute_capability": "6.1",
+        "gpu_name": "Quadro P2000",
+        "gpu_total_memory_mb": 4095.9,
+        "has_tensor_cores": false,
+        "safe_gpu_memory_cap_mb": 2560.0,
+        "safe_worker_concurrency": 4,
+        "total_ram_mb": 32544.5
+      },
+      "iqr": 140.178799993009,
+      "is_fixture_simulated": true,
+      "max": 650.980999998865,
+      "median": 462.384000013117,
+      "memory_report": {
+        "cgroup_current_bytes": null,
+        "cgroup_file_cache_bytes": null,
+        "cgroup_max_bytes": null,
+        "cgroup_oom_kill_count": null,
+        "cgroup_peak_bytes": null,
+        "cgroup_source": "NOT_LINUX",
+        "cgroup_swap_current_bytes": null,
+        "cgroup_swap_max_bytes": null,
+        "commit_label": "windows_private_commit",
+        "commit_or_vms_mib": 2093.574,
+        "enforcement_level": "SOFTWARE_SELF_CAP_ONLY",
+        "gpu_vram_by_device_mib": {},
+        "rss_mib": 890.652
+      },
+      "min": 378.960700007156,
+      "n_trials": 5,
+      "os": {
+        "machine": "AMD64",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "release": "11",
+        "sys_platform": "win32",
+        "system": "Windows"
+      },
+      "p95": 625.761219998822,
+      "post_per_task_median_ms": {
+        "iqr": 3.03,
+        "max": 24.2178,
+        "mean": 21.71598,
+        "median": 22.0006,
+        "min": 19.3689,
+        "n_trials": 5,
+        "p95": 23.9765,
+        "raw_samples": [
+          19.3689,
+          23.0113,
+          22.0006,
+          19.9813,
+          24.2178
+        ],
+        "std": 2.033215740397,
+        "unit": "ms"
+      },
+      "post_per_task_p95_ms": {
+        "iqr": 4.2199,
+        "max": 75.0426,
+        "mean": 37.44026,
+        "median": 28.0728,
+        "min": 24.9064,
+        "n_trials": 5,
+        "p95": 66.37402,
+        "raw_samples": [
+          24.9064,
+          31.6997,
+          75.0426,
+          27.4798,
+          28.0728
+        ],
+        "std": 21.159795127505,
+        "unit": "ms"
+      },
+      "post_transform_accuracy": {
+        "iqr": 0.125,
+        "max": 0.5,
+        "mean": 0.35,
+        "median": 0.375,
+        "min": 0.25,
+        "n_trials": 5,
+        "p95": 0.475,
+        "raw_samples": [
+          0.375,
+          0.25,
+          0.25,
+          0.375,
+          0.5
+        ],
+        "std": 0.104582503317,
+        "unit": "ratio"
+      },
+      "post_transform_eval_latency_ms": {
+        "iqr": 15.240500011714,
+        "max": 228.130100003909,
+        "mean": 164.299820002634,
+        "median": 153.43550000398,
+        "min": 137.650600008783,
+        "n_trials": 5,
+        "p95": 214.256420003949,
+        "raw_samples": [
+          137.650600008783,
+          158.761700004106,
+          228.130100003909,
+          143.521199992392,
+          153.43550000398
+        ],
+        "std": 36.622878242306,
+        "unit": "ms"
+      },
+      "provenance_kind": "FIXTURE_SIMULATED",
+      "python": {
+        "executable": "python.exe",
+        "full": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+        "version": "3.14.7"
+      },
+      "quantize_max_abs_err": {
+        "iqr": 1.11e-06,
+        "max": 0.00057322,
+        "mean": 0.00057173,
+        "median": 0.0005716,
+        "min": 0.00057082,
+        "n_trials": 5,
+        "p95": 0.000572988,
+        "raw_samples": [
+          0.00057206,
+          0.00057082,
+          0.0005716,
+          0.00057095,
+          0.00057322
+        ],
+        "std": 9.7242e-07,
+        "unit": "abs"
+      },
+      "quantize_mse": {
+        "iqr": 9e-10,
+        "max": 5.57e-08,
+        "mean": 5.31e-08,
+        "median": 5.28e-08,
+        "min": 5.19e-08,
+        "n_trials": 5,
+        "p95": 5.516e-08,
+        "raw_samples": [
+          5.3e-08,
+          5.28e-08,
+          5.57e-08,
+          5.19e-08,
+          5.21e-08
+        ],
+        "std": 1.525e-09,
+        "unit": "mse"
+      },
+      "real_open_weight_qualified": false,
+      "sft_prune_quantize_latency_ms": {
+        "iqr": 23.955599986948,
+        "max": 121.795400002156,
+        "mean": 102.830799997901,
+        "median": 109.432299999753,
+        "min": 84.9664999987,
+        "n_trials": 5,
+        "p95": 119.627859999309,
+        "raw_samples": [
+          109.432299999753,
+          121.795400002156,
+          110.957699987921,
+          84.9664999987,
+          87.002100000973
+        ],
+        "std": 16.116476949832,
+        "unit": "ms"
+      },
+      "sft_steps_per_trial": 4,
+      "std": 112.748502682561,
+      "task_count": 8,
+      "total_pipeline_latency_ms": {
+        "iqr": 140.178799993009,
+        "max": 650.980999998865,
+        "mean": 480.382220004685,
+        "median": 462.384000013117,
+        "min": 378.960700007156,
+        "n_trials": 5,
+        "p95": 625.761219998822,
+        "raw_samples": [
+          650.980999998865,
+          462.384000013117,
+          524.882099998649,
+          378.960700007156,
+          384.70330000564
+        ],
+        "std": 112.748502682561,
+        "unit": "ms"
+      }
+    },
+    "sub003_native_bridge": {
+      "backend_id": "aim_ultra.rust_native.v7",
+      "benchmark_id": "sub003_native_bridge",
+      "compiled_numpy_backend": {
+        "backend_id": "aim_ultra.compiled_numpy.v2",
+        "backend_kind": "compiled_numpy",
+        "conformance_verified": true,
+        "max_abs_err_vs_scalar": 0.0,
+        "timing_ms": {
+          "iqr": 0.57519999973,
+          "max": 10.752800008049,
+          "mean": 9.179360000417,
+          "median": 9.045500002685,
+          "min": 8.482300007017,
+          "n_trials": 5,
+          "p95": 10.421380004846,
+          "raw_samples": [
+            8.520499992301,
+            9.045500002685,
+            9.095699992031,
+            8.482300007017,
+            10.752800008049
+          ],
+          "std": 0.924745924336,
+          "unit": "ms"
+        }
+      },
+      "dim": 256,
+      "hardware": {
+        "cpu_logical_cores": 12,
+        "cpu_physical_cores": 6,
+        "cuda_available": true,
+        "gpu_compute_capability": "6.1",
+        "gpu_name": "Quadro P2000",
+        "gpu_total_memory_mb": 4096.0,
+        "has_tensor_cores": false,
+        "total_ram_mb": 32544.5
+      },
+      "hardware_profile": {
+        "cpu_logical_cores": 12,
+        "cpu_physical_cores": 6,
+        "cuda_available": true,
+        "gpu_compute_capability": "6.1",
+        "gpu_name": "Quadro P2000",
+        "gpu_total_memory_mb": 4096.0,
+        "has_tensor_cores": false,
+        "safe_gpu_memory_cap_mb": 2560.0,
+        "safe_worker_concurrency": 4,
+        "total_ram_mb": 32544.5
+      },
+      "independent_scalar_backend": {
+        "backend_id": "independent_scalar_step_pure_python",
+        "timing_ms": {
+          "iqr": 4.773900000146,
+          "max": 95.275699990452,
+          "mean": 74.565200001234,
+          "median": 70.28430000355,
+          "min": 66.197100008139,
+          "n_trials": 5,
+          "p95": 90.804839992779,
+          "raw_samples": [
+            95.275699990452,
+            68.147500001942,
+            72.921400002087,
+            70.28430000355,
+            66.197100008139
+          ],
+          "std": 11.844460348683,
+          "unit": "ms"
+        }
+      },
+      "iqr": 0.023699991289,
+      "max": 1.590900006704,
+      "median": 1.039399998263,
+      "memory_report": {
+        "cgroup_current_bytes": null,
+        "cgroup_file_cache_bytes": null,
+        "cgroup_max_bytes": null,
+        "cgroup_oom_kill_count": null,
+        "cgroup_peak_bytes": null,
+        "cgroup_source": "NOT_LINUX",
+        "cgroup_swap_current_bytes": null,
+        "cgroup_swap_max_bytes": null,
+        "commit_label": "windows_private_commit",
+        "commit_or_vms_mib": 930.84,
+        "enforcement_level": "SOFTWARE_SELF_CAP_ONLY",
+        "gpu_vram_by_device_mib": {},
+        "rss_mib": 221.73
+      },
+      "min": 1.019300005282,
+      "n_trials": 5,
+      "os": {
+        "machine": "AMD64",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "release": "11",
+        "sys_platform": "win32",
+        "system": "Windows"
+      },
+      "p95": 1.482260006014,
+      "parity_threshold": 1e-12,
+      "parity_verified": true,
+      "python": {
+        "executable": "python.exe",
+        "full": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+        "version": "3.14.7"
+      },
+      "rust_backend": {
+        "backend_id": "aim_ultra.rust_native.v7",
+        "backend_kind": "rust_native",
+        "conformance_verified": true,
+        "fallback_from": null,
+        "fallback_reason": null,
+        "max_abs_err_vs_scalar": 8.881784197001252e-16,
+        "timing_ms": {
+          "iqr": 0.023699991289,
+          "max": 1.590900006704,
+          "mean": 1.144260005094,
+          "median": 1.039399998263,
+          "min": 1.019300005282,
+          "n_trials": 5,
+          "p95": 1.482260006014,
+          "raw_samples": [
+            1.024000011967,
+            1.590900006704,
+            1.039399998263,
+            1.047700003255,
+            1.019300005282
+          ],
+          "std": 0.249942100058,
+          "unit": "ms"
+        }
+      },
+      "speedup_ratios": {
+        "compiled_numpy_vs_independent_scalar": 7.7701,
+        "rust_native_vs_compiled_numpy": 8.7026,
+        "rust_native_vs_independent_scalar": 67.6201
+      },
+      "std": 0.249942100058,
+      "steps": 32
+    },
+    "unified_discovery_engine": {
+      "all_trials_verified": true,
+      "backend_id": "unified_discovery_engine_closed_loop",
+      "benchmark_id": "unified_discovery_engine",
+      "components_wired": [
+        "MultiRoleStrategicReasoner",
+        "MultiDomainAlgorithmPortfolio",
+        "DiverseChallengerEnv",
+        "CompositionalDseEngine",
+        "CalibratedDiscoveryWorldModel",
+        "PORT-001..005",
+        "IndependentVerificationAuthority",
+        "WalEventLedger"
+      ],
+      "executed_per_trial": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "hardware": {
+        "cpu_logical_cores": 12,
+        "cpu_physical_cores": 6,
+        "cuda_available": true,
+        "gpu_compute_capability": "6.1",
+        "gpu_name": "Quadro P2000",
+        "gpu_total_memory_mb": 4096.0,
+        "has_tensor_cores": false,
+        "total_ram_mb": 32544.5
+      },
+      "hardware_profile": {
+        "cpu_logical_cores": 12,
+        "cpu_physical_cores": 6,
+        "cuda_available": true,
+        "gpu_compute_capability": "6.1",
+        "gpu_name": "Quadro P2000",
+        "gpu_total_memory_mb": 4096.0,
+        "has_tensor_cores": false,
+        "safe_gpu_memory_cap_mb": 2560.0,
+        "safe_worker_concurrency": 4,
+        "total_ram_mb": 32544.5
+      },
+      "iqr": 161.63200000301,
+      "max": 3614.338600003975,
+      "max_evals_per_cycle": 4,
+      "median": 3414.175899990369,
+      "memory_report": {
+        "cgroup_current_bytes": null,
+        "cgroup_file_cache_bytes": null,
+        "cgroup_max_bytes": null,
+        "cgroup_oom_kill_count": null,
+        "cgroup_peak_bytes": null,
+        "cgroup_source": "NOT_LINUX",
+        "cgroup_swap_current_bytes": null,
+        "cgroup_swap_max_bytes": null,
+        "commit_label": "windows_private_commit",
+        "commit_or_vms_mib": 948.074,
+        "enforcement_level": "SOFTWARE_SELF_CAP_ONLY",
+        "gpu_vram_by_device_mib": {},
+        "rss_mib": 215.891
+      },
+      "min": 3374.724899986177,
+      "n_trials": 5,
+      "os": {
+        "machine": "AMD64",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "release": "11",
+        "sys_platform": "win32",
+        "system": "Windows"
+      },
+      "p95": 3601.728320002439,
+      "python": {
+        "executable": "python.exe",
+        "full": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+        "version": "3.14.7"
+      },
+      "sample_cycle_summary": {
+        "algorithm_portfolio_arms": 9,
+        "best_verified_score": 0.948887,
+        "candidates_executed": 4,
+        "candidates_total": 26,
+        "candidates_verified_pass": 4,
+        "ledger_valid": true,
+        "portfolio_tracks": [
+          "CE-OCE",
+          "META-SEARCH",
+          "SG-NNE",
+          "TTA",
+          "WS-CPS"
+        ],
+        "strategic_mode": "offline_heuristic"
+      },
+      "std": 107.335259533711,
+      "timing_ms": {
+        "iqr": 161.63200000301,
+        "max": 3614.338600003975,
+        "mean": 3468.83635999402,
+        "median": 3414.175899990369,
+        "min": 3374.724899986177,
+        "n_trials": 5,
+        "p95": 3601.728320002439,
+        "raw_samples": [
+          3614.338600003975,
+          3374.724899986177,
+          3414.175899990369,
+          3389.655199993285,
+          3551.287199996295
+        ],
+        "std": 107.335259533711,
+        "unit": "ms"
+      },
+      "verified_pass_per_trial": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "warmup_trials": 1
+    },
+    "wal_event_ledger": {
+      "all_chains_valid": true,
+      "append_latency_ms": {
+        "iqr": 57.905000008759,
+        "max": 561.707200002274,
+        "mean": 521.697939999285,
+        "median": 500.415300004533,
+        "min": 489.717999997083,
+        "n_trials": 5,
+        "p95": 560.821180001949,
+        "raw_samples": [
+          561.707200002274,
+          557.277100000647,
+          489.717999997083,
+          499.372099991888,
+          500.415300004533
+        ],
+        "std": 34.787670129357,
+        "unit": "ms"
+      },
+      "append_throughput_events_per_s": {
+        "iqr": 52.018832768832,
+        "max": 510.497878373858,
+        "mean": 480.878641547305,
+        "median": 499.585044657378,
+        "min": 445.071738441287,
+        "n_trials": 5,
+        "p95": 508.52404060237,
+        "raw_samples": [
+          445.071738441287,
+          448.609856747585,
+          510.497878373858,
+          500.628689516417,
+          499.585044657378
+        ],
+        "std": 31.387505017047,
+        "unit": "events/s"
+      },
+      "backend_id": "sqlite_wal_synchronous_full_begin_immediate",
+      "benchmark_id": "wal_event_ledger",
+      "events_per_trial": 250,
+      "hardware": {
+        "cpu_logical_cores": 12,
+        "cpu_physical_cores": 6,
+        "cuda_available": true,
+        "gpu_compute_capability": "6.1",
+        "gpu_name": "Quadro P2000",
+        "gpu_total_memory_mb": 4096.0,
+        "has_tensor_cores": false,
+        "total_ram_mb": 32544.5
+      },
+      "hardware_profile": {
+        "cpu_logical_cores": 12,
+        "cpu_physical_cores": 6,
+        "cuda_available": true,
+        "gpu_compute_capability": "6.1",
+        "gpu_name": "Quadro P2000",
+        "gpu_total_memory_mb": 4096.0,
+        "has_tensor_cores": false,
+        "safe_gpu_memory_cap_mb": 2560.0,
+        "safe_worker_concurrency": 4,
+        "total_ram_mb": 32544.5
+      },
+      "iqr": 57.623100015917,
+      "max": 591.259799999534,
+      "median": 532.181700007641,
+      "memory_report": {
+        "cgroup_current_bytes": null,
+        "cgroup_file_cache_bytes": null,
+        "cgroup_max_bytes": null,
+        "cgroup_oom_kill_count": null,
+        "cgroup_peak_bytes": null,
+        "cgroup_source": "NOT_LINUX",
+        "cgroup_swap_current_bytes": null,
+        "cgroup_swap_max_bytes": null,
+        "commit_label": "windows_private_commit",
+        "commit_or_vms_mib": 928.996,
+        "enforcement_level": "SOFTWARE_SELF_CAP_ONLY",
+        "gpu_vram_by_device_mib": {},
+        "rss_mib": 219.598
+      },
+      "min": 505.408099998021,
+      "n_trials": 5,
+      "os": {
+        "machine": "AMD64",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "release": "11",
+        "sys_platform": "win32",
+        "system": "Windows"
+      },
+      "p95": 588.385139999446,
+      "pragmas": {
+        "busy_timeout_ms": 30000,
+        "journal_mode": "wal",
+        "synchronous": 2
+      },
+      "python": {
+        "executable": "python.exe",
+        "full": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+        "version": "3.14.7"
+      },
+      "std": 37.252241271586,
+      "total_latency_ms": {
+        "iqr": 57.623100015917,
+        "max": 591.259799999534,
+        "mean": 544.999899997492,
+        "median": 532.181700007641,
+        "min": 505.408099998021,
+        "n_trials": 5,
+        "p95": 588.385139999446,
+        "raw_samples": [
+          576.886499999091,
+          591.259799999534,
+          505.408099998021,
+          519.263399983174,
+          532.181700007641
+        ],
+        "std": 37.252241271586,
+        "unit": "ms"
+      },
+      "verify_streaming_latency_ms": {
+        "iqr": 16.076300002169,
+        "max": 33.982699998887,
+        "mean": 23.301959998207,
+        "median": 19.891299991286,
+        "min": 15.179299996817,
+        "n_trials": 5,
+        "p95": 33.539439999731,
+        "raw_samples": [
+          15.179299996817,
+          33.982699998887,
+          15.690100000938,
+          19.891299991286,
+          31.766400003107
+        ],
+        "std": 8.962080832007,
+        "unit": "ms"
+      },
+      "warmup_trials": 1
+    }
+  },
+  "environment": {
+    "hardware": {
+      "cpu_logical_cores": 12,
+      "cpu_physical_cores": 6,
+      "cuda_available": true,
+      "gpu_compute_capability": "6.1",
+      "gpu_name": "Quadro P2000",
+      "gpu_total_memory_mb": 4096.0,
+      "has_tensor_cores": false,
+      "total_ram_mb": 32544.5
+    },
+    "hardware_profile": {
+      "cpu_logical_cores": 12,
+      "cpu_physical_cores": 6,
+      "cuda_available": true,
+      "gpu_compute_capability": "6.1",
+      "gpu_name": "Quadro P2000",
+      "gpu_total_memory_mb": 4096.0,
+      "has_tensor_cores": false,
+      "safe_gpu_memory_cap_mb": 2560.0,
+      "safe_worker_concurrency": 4,
+      "total_ram_mb": 32544.5
+    },
+    "memory_report": {
+      "cgroup_current_bytes": null,
+      "cgroup_file_cache_bytes": null,
+      "cgroup_max_bytes": null,
+      "cgroup_oom_kill_count": null,
+      "cgroup_peak_bytes": null,
+      "cgroup_source": "NOT_LINUX",
+      "cgroup_swap_current_bytes": null,
+      "cgroup_swap_max_bytes": null,
+      "commit_label": "windows_private_commit",
+      "commit_or_vms_mib": 854.598,
+      "enforcement_level": "SOFTWARE_SELF_CAP_ONLY",
+      "gpu_vram_by_device_mib": {
+        "gpu_0": {
+          "total_mib": 4096.0,
+          "used_mib": 0.0
+        }
+      },
+      "rss_mib": 182.828
+    },
+    "native_runtime_info": {
+      "active_simd_isa": "avx2+fma",
+      "cpu_features": {
+        "arch": "x86_64",
+        "avx2": true,
+        "avx512f": false,
+        "fma": true,
+        "logical_cores": 12,
+        "neon": false,
+        "sse42": true
+      },
+      "cpu_simd_avx2": true,
+      "cuda_used": false,
+      "gpu_feature_compiled": true,
+      "native_rust": true,
+      "supported_simd_isas": [
+        "scalar",
+        "sse4.2",
+        "avx2+fma"
+      ],
+      "wgpu_devices": [
+        {
+          "api": "Vulkan",
+          "device_type": "IntegratedGpu",
+          "driver": "Intel Corporation",
+          "driver_info": "Intel driver",
+          "f64_shader_supported": true,
+          "index": 0,
+          "max_storage_buffer_mb": 1023.9999961853027,
+          "name": "Intel(R) UHD Graphics 630",
+          "vendor_id": 32902
+        },
+        {
+          "api": "Vulkan",
+          "device_type": "DiscreteGpu",
+          "driver": "NVIDIA",
+          "driver_info": "582.78",
+          "f64_shader_supported": true,
+          "index": 1,
+          "max_storage_buffer_mb": 2047.9999990463257,
+          "name": "Quadro P2000",
+          "vendor_id": 4318
+        },
+        {
+          "api": "Dx12",
+          "device_type": "IntegratedGpu",
+          "driver": "31.0.101.2130",
+          "driver_info": "",
+          "f64_shader_supported": false,
+          "index": 2,
+          "max_storage_buffer_mb": 2047.9999990463257,
+          "name": "Intel(R) UHD Graphics 630",
+          "vendor_id": 32902
+        },
+        {
+          "api": "Dx12",
+          "device_type": "DiscreteGpu",
+          "driver": "32.0.15.8278",
+          "driver_info": "",
+          "f64_shader_supported": false,
+          "index": 3,
+          "max_storage_buffer_mb": 2047.9999990463257,
+          "name": "NVIDIA Quadro P2000",
+          "vendor_id": 4318
+        },
+        {
+          "api": "Dx12",
+          "device_type": "Cpu",
+          "driver": "10.0.26100.10248",
+          "driver_info": "",
+          "f64_shader_supported": false,
+          "index": 4,
+          "max_storage_buffer_mb": 2047.9999990463257,
+          "name": "Microsoft Basic Render Driver",
+          "vendor_id": 5140
+        }
+      ]
+    },
+    "os": {
+      "machine": "AMD64",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "release": "11",
+      "sys_platform": "win32",
+      "system": "Windows"
+    },
+    "python": {
+      "executable": "python.exe",
+      "full": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+      "version": "3.14.7"
+    }
+  },
+  "gate_evaluation": {
+    "critical_high_defects": [
+      "AIM ULTRA pytest failed (failed=1, errors=0): ['tests/aim_ultra/test_architectural_consolidation.py::TestH1R2InventoryHonesty::test_h1_regression_unavailable']",
+      "Unit suite failed (failures=3, errors=1): fail=['test_dynamic_stacking_ensemble (tests.unit.test_amde4_sota_upgrades.AMDE4SOTAUpgradesTests.test_dynamic_stacking_ensemble)', 'test_manifest_covers_all_git_tracked_files (tests.unit.test_manifest_completeness.ManifestCompletenessTests.test_manifest_covers_all_git_tracked_files)', 'test_core_automl_is_honestly_l0_cpu_only (tests.unit.test_v7_1_1_native_and_hardware.V711NativeAndHardwareTests.test_core_automl_is_honestly_l0_cpu_only)'], err=['test_artifact_store_blocks_traversal_symlinks_and_nul (tests.unit.test_v7_1_1_challenger_regressions.TestChallengerPolyglotAndSecurity.test_artifact_store_blocks_traversal_symlinks_and_nul)']"
+    ],
+    "critical_high_defects_count": 2,
+    "current_highest_stage": "NO_GO",
+    "environment_blockers": [
+      {
+        "component": "Track A live Kaggle 2x NVIDIA T4 (sm_75) + REAL_OPEN_WEIGHT model",
+        "id": "QUAL-001",
+        "missing_credentials_and_artifacts": [
+          "KAGGLE_API_TOKEN or ~/.kaggle/kaggle.json",
+          "kaggle CLI (`pip install kaggle`)",
+          "REAL_OPEN_WEIGHT cached/downloaded Apache-2.0/MIT model weights & dual-T4 sm_75 training/eval evidence"
+        ],
+        "status": "BLOCKED_BY_ENVIRONMENT"
+      },
+      {
+        "component": "Q-10 external independent replication",
+        "id": "QUAL-003",
+        "reason": "Requires independent execution outside primary authoring host, OS user, and model-subagent environment.",
+        "status": "BLOCKED_BY_ENVIRONMENT"
+      }
+    ],
+    "exact_missing_steps_for_qualification_and_release": [
+      "Configure `KAGGLE_API_TOKEN` or `~/.kaggle/kaggle.json` + `pip install kaggle`, run `scripts/aim_ultra/kaggle_train_pipeline.py preflight`, execute Track A on live `2x T4 sm_75` (`allow_bf16=False`), and verify downloaded `safetensors` + SHA-256 digests.",
+      "Execute `Q-10` independent replication on an external host/operator and record signed replication evidence."
+    ],
+    "stages": {
+      "CONDITIONAL_GO": "NOT_MET",
+      "NO_GO": "TRIGGERED",
+      "QUALIFICATION_GO": "NOT_MET",
+      "RELEASE_GO": "NOT_MET",
+      "SOFTWARE_GO": "NOT_MET"
+    }
+  },
+  "generated_at_utc": "2026-12-23T08:09:34Z",
+  "kaggle_auth_status": {
+    "cli_available": false,
+    "configured": false,
+    "detail": "No Kaggle credentials detected. See docs/aim-ultra/KAGGLE_INTEGRATION_RUNBOOK.md.",
+    "methods_detected": [],
+    "provider": "kaggle",
+    "schema_version": "4.0.0",
+    "sdk_available": false
+  },
+  "milestone": "M6",
+  "protocol": {
+    "repeated_trial_stats": [
+      "n_trials",
+      "median",
+      "iqr",
+      "std",
+      "p95",
+      "min",
+      "max"
+    ],
+    "trials": 5,
+    "warmup_trials": 1
+  },
+  "regression": {
+    "engineering_ledger_validation": {
+      "elapsed_seconds": 3.801,
+      "passed": true,
+      "result": {
+        "comparison_count": 0,
+        "entry_count": 5,
+        "errors": [],
+        "ledger_path": "docs\\quota-ops\\ENGINEERING_LEDGER.json",
+        "ok": true
+      },
+      "returncode": 0
+    },
+    "passed": false,
+    "pytest_aim_ultra": {
+      "elapsed_seconds": 337.565,
+      "error_tests": [],
+      "errors_count": 0,
+      "failed_count": 1,
+      "failed_tests": [
+        "tests/aim_ultra/test_architectural_consolidation.py::TestH1R2InventoryHonesty::test_h1_regression_unavailable"
+      ],
+      "passed": false,
+      "passed_count": 236,
+      "returncode": 1,
+      "skipped_count": 3
+    },
+    "test_quota_ops": {
+      "elapsed_seconds": 22.152,
+      "passed": true,
+      "returncode": 0,
+      "tests_ran": 31
+    },
+    "unit_tests_all": {
+      "classification": "FAILED",
+      "elapsed_seconds": 790.526,
+      "error_headers": [
+        "test_artifact_store_blocks_traversal_symlinks_and_nul (tests.unit.test_v7_1_1_challenger_regressions.TestChallengerPolyglotAndSecurity.test_artifact_store_blocks_traversal_symlinks_and_nul)"
+      ],
+      "errors": 1,
+      "fail_headers": [
+        "test_dynamic_stacking_ensemble (tests.unit.test_amde4_sota_upgrades.AMDE4SOTAUpgradesTests.test_dynamic_stacking_ensemble)",
+        "test_manifest_covers_all_git_tracked_files (tests.unit.test_manifest_completeness.ManifestCompletenessTests.test_manifest_covers_all_git_tracked_files)",
+        "test_core_automl_is_honestly_l0_cpu_only (tests.unit.test_v7_1_1_native_and_hardware.V711NativeAndHardwareTests.test_core_automl_is_honestly_l0_cpu_only)"
+      ],
+      "failures": 3,
+      "passed": false,
+      "release_digests_verified": "1274/1274",
+      "returncode": 1,
+      "skipped": 17,
+      "tests": 703
+    }
+  },
+  "schema_version": "6.0.0",
+  "security_and_integrity_audit": {
+    "license_and_provenance": {
+      "all_candidates_permissive_spdx": true,
+      "candidates": [
+        {
+          "license_id": "apache-2.0",
+          "license_permissive": true,
+          "model_id": "HuggingFaceTB/SmolLM2-360M-Instruct",
+          "tokenizer_sha256": null,
+          "weight_sha256": null,
+          "zero_fabricated_digests": true
+        },
+        {
+          "license_id": "apache-2.0",
+          "license_permissive": true,
+          "model_id": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+          "tokenizer_sha256": null,
+          "weight_sha256": null,
+          "zero_fabricated_digests": true
+        },
+        {
+          "license_id": "apache-2.0",
+          "license_permissive": true,
+          "model_id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+          "tokenizer_sha256": null,
+          "weight_sha256": null,
+          "zero_fabricated_digests": true
+        },
+        {
+          "license_id": "apache-2.0",
+          "license_permissive": true,
+          "model_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+          "tokenizer_sha256": null,
+          "weight_sha256": null,
+          "zero_fabricated_digests": true
+        }
+      ],
+      "corpus_builder_rejects_disallowed_license": true,
+      "passed": true,
+      "zero_fabricated_weight_or_tokenizer_digests": true
+    },
+    "passed": true,
+    "quota_ops_freeze": {
+      "diff_error": "",
+      "diff_output": "",
+      "freeze_commit": "45374f6",
+      "passed": true,
+      "status_porcelain": ""
+    },
+    "release_manifest": {
+      "actual_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+      "byte_identical": true,
+      "expected_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+      "path": "SHA256SUMS.txt"
+    },
+    "research_manifest_verification": {
+      "amde_ci_classification": "EXPECTED_CONTRACT_CONFLICT",
+      "errors": [],
+      "extra_in_union_count": 0,
+      "missing_from_union_count": 0,
+      "overlap_count": 0,
+      "passed": true,
+      "release_entry_count": 1274,
+      "research_entry_count": 4919,
+      "tracked_count": 6195
+    },
+    "secret_scan": {
+      "files_scanned": 141,
+      "findings": [],
+      "passed": true,
+      "scanned_directories": [
+        "src/amde/aim_ultra",
+        "scripts/aim_ultra",
+        "docs/aim-ultra",
+        "tests/aim_ultra"
+      ],
+      "secret_findings_count": 0
+    },
+    "sibling_worktree_aim_ultra_architecture_plan": {
+      "exists": false,
+      "note": "sibling worktree absent in isolated environment",
+      "path": "aim_ultra_architecture_plan",
+      "untouched": true
+    }
+  },
+  "track_b": {
+    "cgroup_after": {
+      "cgroup_dir": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope",
+      "cgroup_v2_detected": true,
+      "files": {
+        "memory.current": "1047748608",
+        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+        "memory.max": "2147483648",
+        "memory.peak": "1050370048",
+        "memory.swap.max": "0"
+      },
+      "is_linux": true,
+      "parsed": {
+        "memory_current_bytes": 1047748608,
+        "memory_events": {
+          "high": 0,
+          "low": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_group_kill": 0,
+          "oom_kill": 0
+        },
+        "memory_max_bytes": 2147483648,
+        "memory_peak_bytes": 1050370048,
+        "memory_peak_mib": 1001.711,
+        "memory_swap_max_bytes": 0,
+        "oom_count": 0,
+        "oom_group_kill_count": 0,
+        "oom_kill_count": 0
+      },
+      "proc_self_cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope"
+    },
+    "cgroup_before": {
+      "cgroup_dir": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope",
+      "cgroup_v2_detected": true,
+      "files": {
+        "memory.current": "439451648",
+        "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+        "memory.max": "2147483648",
+        "memory.peak": "439451648",
+        "memory.swap.max": "0"
+      },
+      "is_linux": true,
+      "parsed": {
+        "memory_current_bytes": 439451648,
+        "memory_events": {
+          "high": 0,
+          "low": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_group_kill": 0,
+          "oom_kill": 0
+        },
+        "memory_max_bytes": 2147483648,
+        "memory_peak_bytes": 439451648,
+        "memory_peak_mib": 419.094,
+        "memory_swap_max_bytes": 0,
+        "oom_count": 0,
+        "oom_group_kill_count": 0,
+        "oom_kill_count": 0
+      },
+      "proc_self_cgroup": "0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-p6923-i18277.scope"
+    },
+    "cgroup_v2_enforced_2gib_zero_swap": true,
+    "elapsed_seconds": 22.061,
+    "enforcement_level_reported": "CGROUP_V2_ENFORCED",
+    "environment": {
+      "hardware": {
+        "cpu_logical_cores": 6,
+        "cpu_physical_cores": 3,
+        "cuda_available": false,
+        "gpu_compute_capability": null,
+        "gpu_name": null,
+        "gpu_total_memory_mb": null,
+        "has_tensor_cores": false,
+        "total_ram_mb": 11962.1
+      },
+      "native_runtime_info": {
+        "active_simd_isa": "avx2+fma",
+        "cpu_features": {
+          "arch": "x86_64",
+          "avx2": true,
+          "avx512f": false,
+          "fma": true,
+          "logical_cores": 6,
+          "neon": false,
+          "sse42": true
+        },
+        "cpu_simd_avx2": true,
+        "cuda_used": false,
+        "gpu_feature_compiled": true,
+        "native_rust": true,
+        "supported_simd_isas": [
+          "scalar",
+          "sse4.2",
+          "avx2+fma"
+        ],
+        "wgpu_devices": [
+          {
+            "api": "Vulkan",
+            "device_type": "Cpu",
+            "driver": "llvmpipe",
+            "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+            "f64_shader_supported": true,
+            "index": 0,
+            "max_storage_buffer_mb": 128.0,
+            "name": "llvmpipe (LLVM 21.1.8, 256 bits)",
+            "vendor_id": 65541
+          }
+        ]
+      },
+      "os": {
+        "machine": "x86_64",
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+        "release": "6.18.33.2-microsoft-standard-WSL2",
+        "sys_platform": "linux",
+        "system": "Linux"
+      },
+      "python": {
+        "executable": "python3",
+        "full": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+        "version": "3.14.4"
+      }
+    },
+    "evidence_file": "docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json",
+    "evidence_file_sha256": "5d5402387cfe39c398e69e63693b58e067af176db0b7a88821d1d28e43f3fd3d",
+    "generated_at_utc": "2026-12-23T07:46:23Z",
+    "integrated_workload_summary": {
+      "data002_and_amf_pipeline": {
+        "corpus_split_counts": {
+          "heldout_test": 4,
+          "train": 20,
+          "validation": 4
+        },
+        "corpus_train_count": 20,
+        "decontamination_overlaps": 0,
+        "leakage_audit_passed": true,
+        "ledger_valid": true,
+        "lifecycle_active_in_slot": "micro-lm-lora-sft",
+        "passed": true,
+        "provenance_kind": "FIXTURE_SIMULATED",
+        "rolled_back_to": "micro-lm-lora-sft"
+      },
+      "unified_discovery_engine": {
+        "algorithm_portfolio_arms": [
+          "baseline_projected_subgradient",
+          "baseline_damped_newton",
+          "baseline_sgd",
+          "CE-OCE",
+          "META-SEARCH",
+          "SG-NNE",
+          "TTA",
+          "WS-CPS",
+          "baseline_random_search"
+        ],
+        "candidates_executed": 4,
+        "candidates_total": 26,
+        "candidates_verified_pass": 4,
+        "portfolio_tracks": [
+          "CE-OCE",
+          "META-SEARCH",
+          "SG-NNE",
+          "TTA",
+          "WS-CPS"
+        ],
+        "strategic_mode": "offline_heuristic",
+        "wal_jsonl_parity_verified": true
+      }
+    },
+    "memory_report_post": {
+      "cgroup_current_bytes": 1047748608,
+      "cgroup_file_cache_bytes": 647364608,
+      "cgroup_max_bytes": 2147483648,
+      "cgroup_oom_kill_count": 0,
+      "cgroup_peak_bytes": 1050370048,
+      "cgroup_source": "KERNEL_PROC_SELF_CGROUP",
+      "cgroup_swap_current_bytes": 0,
+      "cgroup_swap_max_bytes": 0,
+      "commit_label": "virtual_vms",
+      "commit_or_vms_mib": 1420.02,
+      "enforcement_level": "CGROUP_V2_ENFORCED",
+      "gpu_vram_by_device_mib": {},
+      "rss_mib": 527.43
+    },
+    "passed": true,
+    "qualification_id": "QUAL-002",
+    "schema_version": "6.0.0",
+    "status": "PASS",
+    "track": "Track B (2 GiB cgroup v2, swap=0)",
+    "verified_by_m6_evaluator": true,
+    "workload_passed": true
+  }
+}

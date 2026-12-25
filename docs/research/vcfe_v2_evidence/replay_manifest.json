@@ -1,0 +1,31 @@
+{
+  "boot_reps": 10000,
+  "code_commit_sha": "01c71f771d98676d4706dad19b6e9da559c806ce",
+  "command": "VCFE_V2_HOLDOUT_SALT=<custodian_secret> PYTHONPATH=src python scripts/aim_ultra/run_vcfe_v2_blind_eval.py",
+  "dev_salt_public": "vcfe-v2-dev-salt-public",
+  "holdout_salt_sha256": "8203a63f0836b3d1a2bf7cf6441e566321a8ec972b4a03a93b250abd72240f0e",
+  "master_seed": 20261220,
+  "numpy_version": "2.5.5",
+  "pair_parsimony": 0.55,
+  "preregistration_sha256": "1b11ad171ee90d76aeaa43ca8a5dc0831b830d220023256e78c97ed5b0fb72a6",
+  "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "random_repeats": 5,
+  "schema_version": "4.0.0",
+  "sealed_holdout_manifest_sha256": "27dc31c7bfc26d3df8f6f7616b0adcc3aa25f604c5da718b4abc574fbe435f84",
+  "sign_flip_reps": 100000,
+  "stopping_threshold": 0.96,
+  "tau_abstain": 0.55,
+  "thread_env": {
+    "BLIS_NUM_THREADS": "1",
+    "GOTO_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "RAYON_NUM_THREADS": "1",
+    "TF_NUM_INTEROP_THREADS": "1",
+    "TF_NUM_INTRAOP_THREADS": "1",
+    "TORCH_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1"
+  }
+}

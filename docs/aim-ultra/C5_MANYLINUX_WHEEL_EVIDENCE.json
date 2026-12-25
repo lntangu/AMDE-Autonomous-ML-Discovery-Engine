@@ -1,0 +1,91 @@
+{
+  "schema_version": "amde.c5_manylinux_wheel_evidence.v1",
+  "recorded_at_utc": "2026-12-23T14:13:00Z",
+  "branch": "amde/v7.5-foundation",
+  "parent_commit": "fe997999b0a8b8f9f320142772248a1cb0b423c3",
+  "capability_id": "SUB-003",
+  "build_environment": {
+    "docker_server_version": "29.10.2",
+    "builder_image": "ghcr.io/pyo3/maturin:latest",
+    "builder_image_digest": "sha256:6e723130120ea0835868c53a3f216dd9bc89c95a5c9a90a3cb9377a08b6613cc",
+    "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo_version": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "maturin_version": "maturin 1.17.0",
+    "auditwheel_version": "auditwheel 6.8.2",
+    "command": "maturin build --release --compatibility manylinux2014 --strip -o /out"
+  },
+  "wheel": {
+    "filename": "amde_v7_native-7.1.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "abi_tag": "cp310-abi3",
+    "platform_tag": "manylinux2014_x86_64.manylinux_2_17_x86_64",
+    "size_bytes": 2168383,
+    "wheel_sha256": "43b173fd46026ca0f5fad15c0b2b4b63c9f58e098319ef5e7ff99e81c798c4f",
+    "build_log_sha256": "6f448bca023f274f8201cdd01e6a99643ee2451cb020ab9b7c89dd65859f76ab",
+    "includes_cyclonedx_sbom": true,
+    "sbom_path_in_wheel": "amde_v7_native-7.1.1.dist-info/sboms/amde_py.cyclonedx.json",
+    "auditwheel_platform_tag": "manylinux_2_17_x86_64",
+    "max_glibc_symbol": "GLIBC_2.16",
+    "glibc_symbols": [
+      "GLIBC_2.2.5",
+      "GLIBC_2.3",
+      "GLIBC_2.3.4",
+      "GLIBC_2.12",
+      "GLIBC_2.14",
+      "GLIBC_2.16"
+    ],
+    "needed_shared_libraries": [
+      "libdl.so.2",
+      "libgcc_s.so.1",
+      "librt.so.1",
+      "libpthread.so.0",
+      "libm.so.6",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "public_exports_count": 17,
+    "has_inner_submodule": true,
+    "active_simd_isa": "avx2+fma",
+    "gpu_feature_compiled": true,
+    "native_rust": true,
+    "egraph_sound": true,
+    "torch_imported": false
+  },
+  "container_verifications": [
+    {
+      "image": "python:3.11-slim",
+      "image_digest": "sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf",
+      "python_version": "3.11.18",
+      "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+      "pytest_result": "22 passed in 39.92s",
+      "tests": [
+        "tests/aim_ultra/test_native_egraph_bridge.py",
+        "tests/aim_ultra/test_adversarial_regressions.py",
+        "tests/aim_ultra/test_v7_5_foundation.py"
+      ],
+      "egraph_sound": true,
+      "torch_imported": false
+    },
+    {
+      "image": "python:3.12-slim",
+      "image_digest": "sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14",
+      "python_version": "3.12.16",
+      "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+      "pytest_result": "22 passed in 40.23s",
+      "tests": [
+        "tests/aim_ultra/test_native_egraph_bridge.py",
+        "tests/aim_ultra/test_adversarial_regressions.py",
+        "tests/aim_ultra/test_v7_5_foundation.py"
+      ],
+      "egraph_sound": true,
+      "torch_imported": false
+    }
+  ],
+  "related_fixes_discovered": [
+    "tests/aim_ultra/test_v7_5_foundation.py: replaced global os.name='nt' monkeypatch with _FakeNtOs proxy to prevent pytest 9.2 pathlib WindowsPath crash on Linux.",
+    ".github/workflows/aim-ultra-foundation.yml: added missing scikit-learn>=1.3 dependency needed by test_v7_5_foundation.py via amde.v6.benchmarks."
+  ],
+  "notes": [
+    "Wheel artifact retained at WSL2 /tmp/amde_c5_wheels/amde_v7_native-7.1.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (temporary build dir cleaned).",
+    "PyPI publication remains deferred until RELEASE_GO (external QUAL-003 / Q-10 still pending)."
+  ]
+}

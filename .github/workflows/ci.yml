@@ -18,10 +18,16 @@ jobs:
     env:
       PYTHONUTF8: "1"
       PYTHONIOENCODING: "utf-8"
+      AMDE_PROVENANCE_MODE: ${{ github.event_name == 'pull_request' && 'pr-merge' || 'branch' }}
+      AMDE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      AMDE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      AMDE_MERGE_SHA: ${{ github.sha }}
     steps:
       - name: Configure Git line endings
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}

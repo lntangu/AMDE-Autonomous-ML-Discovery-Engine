@@ -1,0 +1,2180 @@
+{
+  "dynamic_rule_probes": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.140032,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.247565,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.172745,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.18951,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.141123,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.193924,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.135915,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.185475,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.184577,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.22559,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.184551,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.184509,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.269913,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.270024,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.225093,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.16469,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.164668,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.137163,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.221387,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.18462,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.140074,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.185654,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.221452,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.184577,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.185506,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.140989,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.221361,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.140875,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    }
+  },
+  "majority_prior": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.8,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    }
+  },
+  "oracle_upper_bound": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.0,
+      "eca": 1.0,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    }
+  },
+  "random_prior": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1625,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1375,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.175,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1375,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1375,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1375,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1625,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1375,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.15,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.15,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1375,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.15,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.15,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1375,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798611,
+      "eca": 0.1125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    }
+  },
+  "static_rule_probes": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.190709,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.231469,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.199167,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.223982,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.216819,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.195189,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.187663,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.221379,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.245636,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.24159,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.187682,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.236383,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.247827,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.247812,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.227985,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.174255,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.181516,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.231515,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.191915,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.236367,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.190729,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.213825,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.247818,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.236348,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.230228,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.223986,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.247827,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.223962,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    }
+  },
+  "symptom_heuristic": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.875898,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.882773,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798086,
+      "eca": 0.3125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.884688,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.798086,
+      "eca": 0.3125,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.87625,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.87625,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.879434,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.872559,
+      "eca": 0.25,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    }
+  },
+  "vcfe_v1_frozen": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.364799,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.376005,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.356297,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.377298,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.379794,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.313924,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.311896,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.376217,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.340459,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.418577,
+      "eca": 0.6875,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.31326,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.342466,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.37126,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.368145,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.340715,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.354895,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.355189,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.380493,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.357661,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.339351,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.364799,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.381857,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.368954,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.339351,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.322388,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.37282,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.369896,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.375934,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    }
+  },
+  "vcfe_v2_gde_eig": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.444444,
+      "brier_proper": 0.30363,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.204985,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.198852,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.444444,
+      "brier_proper": 0.304591,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.204905,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.245995,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.444444,
+      "brier_proper": 0.296822,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.197859,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.24813,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.256334,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.444444,
+      "brier_proper": 0.296671,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.197249,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.198738,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.249537,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.196802,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.147566,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.147593,
+      "eca": 0.875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.198176,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.198754,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.248048,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.444444,
+      "brier_proper": 0.303549,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.198106,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.444444,
+      "brier_proper": 0.300554,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.24813,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.444444,
+      "brier_proper": 0.297693,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.253763,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.5,
+      "brier_proper": 0.249616,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.444444,
+      "brier_proper": 0.304742,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    }
+  },
+  "vcfe_v2_gde_no_abstain": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.30363,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.204985,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.198852,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.304591,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.204905,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.245995,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.296822,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.197859,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.24813,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.256334,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.296671,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.197249,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.198738,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.249537,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.196802,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.147566,
+      "eca": 0.75,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.147593,
+      "eca": 0.8125,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.198176,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.198754,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.248048,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.303549,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.198106,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.300554,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.24813,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.297693,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.253763,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.249616,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 1.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.0,
+      "brier_proper": 0.304742,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    }
+  },
+  "vcfe_v2_gde_no_multi": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.326252,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.332712,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.328975,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.322499,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 1.0,
+      "brier_proper": 0.272908,
+      "eca": 0.875,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.385843,
+      "eca": 0.75,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.376449,
+      "eca": 0.75,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.322993,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.328747,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.327007,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.376451,
+      "eca": 0.75,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.328745,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.377201,
+      "eca": 0.75,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.377204,
+      "eca": 0.75,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.278545,
+      "eca": 0.8125,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.228732,
+      "eca": 0.875,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.278773,
+      "eca": 0.8125,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.322988,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.278935,
+      "eca": 0.8125,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.328748,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.326252,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.323106,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.377206,
+      "eca": 0.75,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.571429,
+      "brier_proper": 0.328747,
+      "eca": 0.75,
+      "false_conf": 0.0625,
+      "multi_exact": 0.0
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.372698,
+      "eca": 0.75,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.322496,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.666667,
+      "brier_proper": 0.377204,
+      "eca": 0.75,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.8,
+      "brier_proper": 0.322498,
+      "eca": 0.8125,
+      "false_conf": 0.125,
+      "multi_exact": 0.0
+    }
+  },
+  "vcfe_v2_gde_rand": {
+    "v2_ho_arctan_sat": {
+      "abst_f1": 0.460952,
+      "brier_proper": 0.264483,
+      "eca": 0.7,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_band_hessian": {
+      "abst_f1": 0.432727,
+      "brier_proper": 0.294077,
+      "eca": 0.6625,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_berhu_smooth": {
+      "abst_f1": 0.428889,
+      "brier_proper": 0.297828,
+      "eca": 0.6625,
+      "false_conf": 0.0,
+      "multi_exact": 0.2
+    },
+    "v2_ho_biweight_reg": {
+      "abst_f1": 0.433333,
+      "brier_proper": 0.313703,
+      "eca": 0.6625,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_block_diag_stiff": {
+      "abst_f1": 0.410505,
+      "brier_proper": 0.289186,
+      "eca": 0.6375,
+      "false_conf": 0.0,
+      "multi_exact": 0.1
+    },
+    "v2_ho_booth_coupled": {
+      "abst_f1": 0.446667,
+      "brier_proper": 0.278955,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_cauchy_robust": {
+      "abst_f1": 0.36,
+      "brier_proper": 0.371655,
+      "eca": 0.55,
+      "false_conf": 0.0,
+      "multi_exact": 0.0
+    },
+    "v2_ho_cosh_valley": {
+      "abst_f1": 0.458788,
+      "brier_proper": 0.269898,
+      "eca": 0.675,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_dixon_price_mild": {
+      "abst_f1": 0.414343,
+      "brier_proper": 0.312675,
+      "eca": 0.6375,
+      "false_conf": 0.0,
+      "multi_exact": 0.4
+    },
+    "v2_ho_gaussian_well": {
+      "abst_f1": 0.341538,
+      "brier_proper": 0.412759,
+      "eca": 0.5125,
+      "false_conf": 0.0,
+      "multi_exact": 0.2
+    },
+    "v2_ho_harmonic_ripple": {
+      "abst_f1": 0.405983,
+      "brier_proper": 0.335122,
+      "eca": 0.6125,
+      "false_conf": 0.0,
+      "multi_exact": 0.4
+    },
+    "v2_ho_l1l2_elastic": {
+      "abst_f1": 0.418095,
+      "brier_proper": 0.327188,
+      "eca": 0.6125,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_log_barrier_soft": {
+      "abst_f1": 0.417778,
+      "brier_proper": 0.305809,
+      "eca": 0.65,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_matyas_tilt": {
+      "abst_f1": 0.400932,
+      "brier_proper": 0.343954,
+      "eca": 0.6,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_mish_quad": {
+      "abst_f1": 0.420326,
+      "brier_proper": 0.327598,
+      "eca": 0.6125,
+      "false_conf": 0.0,
+      "multi_exact": 0.4
+    },
+    "v2_ho_poly6_flat": {
+      "abst_f1": 0.421616,
+      "brier_proper": 0.301906,
+      "eca": 0.65,
+      "false_conf": 0.0,
+      "multi_exact": 0.2
+    },
+    "v2_ho_powell_block": {
+      "abst_f1": 0.413333,
+      "brier_proper": 0.301844,
+      "eca": 0.6375,
+      "false_conf": 0.0,
+      "multi_exact": 0.4
+    },
+    "v2_ho_pseudo_huber_asym": {
+      "abst_f1": 0.480952,
+      "brier_proper": 0.244909,
+      "eca": 0.725,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_rank1_ridge": {
+      "abst_f1": 0.461299,
+      "brier_proper": 0.285971,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.4
+    },
+    "v2_ho_rotated_huber": {
+      "abst_f1": 0.41974,
+      "brier_proper": 0.311782,
+      "eca": 0.6375,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_sphere_skew": {
+      "abst_f1": 0.403232,
+      "brier_proper": 0.32331,
+      "eca": 0.625,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_styblinski_convex": {
+      "abst_f1": 0.410505,
+      "brier_proper": 0.311636,
+      "eca": 0.6375,
+      "false_conf": 0.0,
+      "multi_exact": 0.4
+    },
+    "v2_ho_sum_powers": {
+      "abst_f1": 0.397094,
+      "brier_proper": 0.345494,
+      "eca": 0.6,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_toeplitz_corr": {
+      "abst_f1": 0.455902,
+      "brier_proper": 0.283974,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.3
+    },
+    "v2_ho_trid_chain": {
+      "abst_f1": 0.519394,
+      "brier_proper": 0.292033,
+      "eca": 0.6875,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    },
+    "v2_ho_tukey_mild": {
+      "abst_f1": 0.585397,
+      "brier_proper": 0.199503,
+      "eca": 0.8,
+      "false_conf": 0.0,
+      "multi_exact": 0.6
+    },
+    "v2_ho_welsch_damp": {
+      "abst_f1": 0.448889,
+      "brier_proper": 0.304961,
+      "eca": 0.6625,
+      "false_conf": 0.0,
+      "multi_exact": 0.4
+    },
+    "v2_ho_zakharov_poly": {
+      "abst_f1": 0.419394,
+      "brier_proper": 0.328778,
+      "eca": 0.6125,
+      "false_conf": 0.0,
+      "multi_exact": 0.5
+    }
+  }
+}

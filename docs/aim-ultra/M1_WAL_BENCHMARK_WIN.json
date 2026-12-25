@@ -1,0 +1,98 @@
+{
+  "durability": "WAL + PRAGMA synchronous=FULL + BEGIN IMMEDIATE per event",
+  "empirical_scaling_ratios": {
+    "ms_per_append_ratio_10000_vs_1000": 1.056,
+    "ms_per_append_ratio_50000_vs_1000": 1.075,
+    "p50_ratio_10000_vs_1000": 0.999,
+    "p50_ratio_50000_vs_1000": 1.099
+  },
+  "generated_at_utc": "2026-12-21T00:38:53Z",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "results": [
+    {
+      "cpu_s": 0.5625,
+      "db_bytes_post_ckpt": 442368,
+      "db_bytes_pre_ckpt": 409600,
+      "export_head_match": true,
+      "export_jsonl_s": 0.1488,
+      "fast_head_ms": 0.0927,
+      "latency_ms": {
+        "max": 18.8346,
+        "mean": 1.7965,
+        "p50": 1.6865,
+        "p95": 2.0433,
+        "p99": 3.2609
+      },
+      "n_events": 1000,
+      "peak_rss_sampled_mib": 36.863,
+      "pragmas": {
+        "busy_timeout_ms": 30000,
+        "journal_mode": "wal",
+        "synchronous": 2
+      },
+      "throughput_events_per_s": 556.11,
+      "verify_stream_s": 0.0674,
+      "verify_valid": true,
+      "wal_bytes_pre_ckpt": 4124152,
+      "wall_s": 1.7982
+    },
+    {
+      "cpu_s": 5.1562,
+      "db_bytes_post_ckpt": 4276224,
+      "db_bytes_pre_ckpt": 4214784,
+      "export_head_match": true,
+      "export_jsonl_s": 1.4761,
+      "fast_head_ms": 0.0908,
+      "latency_ms": {
+        "max": 812.3937,
+        "mean": 1.8963,
+        "p50": 1.6856,
+        "p95": 2.0749,
+        "p99": 2.603
+      },
+      "n_events": 10000,
+      "peak_rss_sampled_mib": 41.559,
+      "pragmas": {
+        "busy_timeout_ms": 30000,
+        "journal_mode": "wal",
+        "synchronous": 2
+      },
+      "throughput_events_per_s": 526.84,
+      "verify_stream_s": 0.7723,
+      "verify_valid": true,
+      "wal_bytes_pre_ckpt": 4136512,
+      "wall_s": 18.9812
+    },
+    {
+      "cpu_s": 25.4062,
+      "db_bytes_post_ckpt": 21381120,
+      "db_bytes_pre_ckpt": 21307392,
+      "export_head_match": true,
+      "export_jsonl_s": 6.3245,
+      "fast_head_ms": 0.0874,
+      "latency_ms": {
+        "max": 122.6549,
+        "mean": 1.9317,
+        "p50": 1.8538,
+        "p95": 2.2214,
+        "p99": 2.6467
+      },
+      "n_events": 50000,
+      "peak_rss_sampled_mib": 47.695,
+      "pragmas": {
+        "busy_timeout_ms": 30000,
+        "journal_mode": "wal",
+        "synchronous": 2
+      },
+      "throughput_events_per_s": 517.22,
+      "verify_stream_s": 3.6447,
+      "verify_valid": true,
+      "wal_bytes_pre_ckpt": 4148872,
+      "wall_s": 96.6701
+    }
+  ],
+  "schema_version": "4.0.0",
+  "sqlite_version": "3.50.4",
+  "sys_platform": "win32"
+}

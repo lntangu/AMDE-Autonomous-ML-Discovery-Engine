@@ -84,6 +84,8 @@ amde2 = "amde.runtime.amde2:main"
 amde-v6 = "amde.v6.cli:main"
 amde-v7 = "amde.v7.cli:main"
 amde-arena = "amde.arena.cli:main"
+amde-ultra = "amde.aim_ultra.cli:main"
+aim-ultra = "amde.aim_ultra.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
