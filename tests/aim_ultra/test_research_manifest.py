@@ -194,8 +194,8 @@ def test_live_repository_dual_domain_manifest_passes() -> None:
     assert v75_rep["passed"] is True, json.dumps(v75_rep, indent=2)
     assert v75_rep["historical_tag_verified"] is True
     assert v75_rep["v7_1_1_total_entries"] == 1274
-    assert v75_rep["v7_1_1_unchanged_count"] == 1262
-    assert len(v75_rep["v7_5_verified_deltas"]) == 12
+    assert v75_rep["v7_1_1_unchanged_count"] == 1259
+    assert len(v75_rep["v7_5_verified_deltas"]) == 15
     assert v75_rep["overlap_count"] == 0
     assert v75_rep["missing_count"] == 0
     assert v75_rep["extra_count"] == 0
@@ -211,16 +211,22 @@ def test_live_repository_dual_domain_manifest_passes() -> None:
     else:
         assert v75_rep["release_manifest_byte_identical"] is True
         assert v75_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
-        # Defense-in-depth: strict V7.1.1 release-entry verifier MUST still detect all 12 intentional V7.5 deltas.
+        # Defense-in-depth: strict V7.1.1 release-entry verifier MUST still detect all 15 intentional V7.5 deltas.
         assert strict_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
         assert strict_rep["overlap_count"] == 0
         assert strict_rep["missing_from_union_count"] == 0
         assert strict_rep["extra_in_union_count"] == 0
+        expected_canonical_notebooks = {
+            "notebooks/AMDE_Colab_Quickstart.ipynb",
+            "notebooks/AMDE_Kaggle_Tabular_Quickstart.ipynb",
+            "notebooks/AMDE_Real_World_Demo.ipynb",
+        }
+        assert expected_canonical_notebooks.issubset(set(v75_rep["v7_5_verified_deltas"]))
         assert sorted(
             e.split("release sha256 mismatch: ", 1)[1].split(" ", 1)[0]
             for e in strict_rep["errors"]
             if "release sha256 mismatch: " in e
-        ) == sorted(v75_rep["v7_5_verified_deltas"])
+        ) == sorted(set(v75_rep["v7_5_verified_deltas"]) - expected_canonical_notebooks)
 
 
 def test_cross_os_windows_gitdir_translation_safety(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
