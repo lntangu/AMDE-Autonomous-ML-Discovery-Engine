@@ -1,0 +1,1130 @@
+{
+  "capabilities": [
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "catboost": true,
+          "lightgbm": true,
+          "xgboost": true
+        },
+        "required_deps": {
+          "numpy": true,
+          "pandas": true,
+          "sklearn": true
+        },
+        "runnable": true
+      },
+      "capability_id": "amde.core.tabular_automl",
+      "constraints": [],
+      "entrypoint_module": "amde.wrapper",
+      "estimated_memory_mb": 512.0,
+      "evidence_refs": [
+        "tests/unit/test_amde_classifier_wrapper.py"
+      ],
+      "fallback_id": "amde.v75.classic_automl",
+      "known_failure_modes": [
+        "windows_stacking_deadline_overhead_time_budget_3s"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "lightgbm",
+        "xgboost",
+        "catboost"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "QUALIFIED",
+      "required_deps": [
+        "numpy",
+        "pandas",
+        "sklearn"
+      ],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "classic_automl",
+      "supported_metrics": [
+        "accuracy",
+        "roc_auc",
+        "f1",
+        "log_loss",
+        "rmse",
+        "mae",
+        "r2"
+      ],
+      "supported_modalities": [
+        "tabular"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "classification",
+        "regression"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "7.1.1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v75.classic_automl",
+      "constraints": [],
+      "entrypoint_module": "amde_v75.classic",
+      "estimated_memory_mb": 64.0,
+      "evidence_refs": [
+        "tests/test_v75_foundation.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "QUALIFIED",
+      "required_deps": [],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "classic_automl",
+      "supported_metrics": [
+        "accuracy",
+        "rmse",
+        "mae",
+        "r2"
+      ],
+      "supported_modalities": [
+        "tabular"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "classification",
+        "regression"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "7.5.0a1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.adaptive_compute",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.adaptive_compute",
+      "estimated_memory_mb": 16.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "hard_ram_limit_unprivileged_unsupported"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "runtime_resources",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "any"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "optimization",
+        "classification",
+        "regression",
+        "scientific_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "_amde_v75_core": true
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.algo_discovery",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.algo_discovery",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_slice2.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "_amde_v75_core"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "QUALIFIED",
+      "required_deps": [],
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "algorithm_discovery",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "optimization",
+        "symbolic_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "catboost": true,
+          "lightgbm": true,
+          "sklearn": true,
+          "xgboost": true
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.algorithm_ecosystem",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.algorithm_ecosystem",
+      "estimated_memory_mb": 256.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "sklearn",
+        "lightgbm",
+        "xgboost",
+        "catboost"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_deps": [],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "algorithm_ecosystem",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "classification",
+        "regression",
+        "clustering",
+        "anomaly_detection",
+        "optimization"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.failure_diagnosis",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.failure_diagnosis",
+      "estimated_memory_mb": 32.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "causal_claims_refused_under_unobserved_confounding"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "failure_intelligence",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "text"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "scientific_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.failure_frontier",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.failure_frontier",
+      "estimated_memory_mb": 32.0,
+      "evidence_refs": [
+        "tests/test_v8_three_profile_release.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "failure_intelligence",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "text"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "scientific_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.audio",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.audio",
+      "estimated_memory_mb": 64.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "cpu_dft_baseline_only_16bit_pcm"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "audio"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "audio",
+        "classification"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.cross_modal",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.cross_modal",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "uncalibrated_fusion_scores"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "multimodal"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "multimodal",
+        "classification"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.graph",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.graph",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "no_gnn_neural_provider_bundled"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "graph"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "graph",
+        "classification",
+        "anomaly_detection"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "PIL": true
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.image_2d",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.image_2d",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "cpu_sobel_hist_baseline_only_no_cnn_vit"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "PIL"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "image_2d"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "image_2d",
+        "classification",
+        "anomaly_detection"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.spatial_3d",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.spatial_3d",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "spatial_3d"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "spatial_3d",
+        "classification",
+        "anomaly_detection"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.spatiotemporal_4d",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.spatiotemporal_4d",
+      "estimated_memory_mb": 256.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "streaming_io",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "spatiotemporal_4d"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "spatiotemporal_4d",
+        "anomaly_detection"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.text",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.text",
+      "estimated_memory_mb": 64.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "cpu_tfidf_baseline_only_no_neural_transformer"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "text"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "text",
+        "classification",
+        "anomaly_detection"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.timeseries",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.timeseries",
+      "estimated_memory_mb": 64.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "modalities",
+      "supported_metrics": [
+        "mae",
+        "rmse",
+        "smape",
+        "mase"
+      ],
+      "supported_modalities": [
+        "time_series"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "forecasting",
+        "anomaly_detection"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.video",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.video",
+      "estimated_memory_mb": 256.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "cpu_motion_energy_baseline_only"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "video"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "video",
+        "classification",
+        "anomaly_detection"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "numpy": true,
+          "pyarrow": true,
+          "zarr": false
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.nd_engine",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.nd_engine",
+      "estimated_memory_mb": 32.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ag_ah.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "numpy",
+        "pyarrow",
+        "zarr"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "streaming_io",
+      "subsystem": "nd_foundation",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array",
+        "spatial_3d",
+        "spatiotemporal_4d",
+        "video",
+        "audio",
+        "image_2d",
+        "time_series"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "scientific_discovery",
+        "spatial_3d",
+        "spatiotemporal_4d"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "numpy": true,
+          "pyarrow": true,
+          "zarr": false
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.nd_streaming",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.nd_data",
+      "estimated_memory_mb": 32.0,
+      "evidence_refs": [
+        "tests/test_v8_three_profile_release.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "numpy",
+        "pyarrow",
+        "zarr"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "streaming_io",
+      "subsystem": "nd_foundation",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array",
+        "spatial_3d",
+        "spatiotemporal_4d",
+        "video",
+        "audio",
+        "image_2d",
+        "time_series"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "scientific_discovery",
+        "spatiotemporal_4d",
+        "spatial_3d"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "numpy": true,
+          "scipy": true
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.optimizer_router",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.optimizer_router",
+      "estimated_memory_mb": 64.0,
+      "evidence_refs": [
+        "evidence/phase_ae_results.json"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "voi_uncalibrated",
+        "shadow_mode_only"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "scipy",
+        "numpy"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "QUALIFIED",
+      "required_deps": [],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "optimization",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [
+        "A_smooth_convex",
+        "B_first_order_stochastic",
+        "C_ill_conditioned",
+        "D_uncertain"
+      ],
+      "supported_tasks": [
+        "optimization"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.primitive_library",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.primitive_library",
+      "estimated_memory_mb": 16.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "algorithm_discovery",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "optimization",
+        "symbolic_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.scientific_discovery",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.scientific",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_slice3.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "QUALIFIED",
+      "required_deps": [],
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "scientific_discovery",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "scientific_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.sdk",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.sdk",
+      "estimated_memory_mb": 16.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "ecosystem_sdk",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "any"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "classification",
+        "regression",
+        "forecasting",
+        "clustering",
+        "anomaly_detection",
+        "ranking",
+        "optimization",
+        "scientific_discovery",
+        "symbolic_discovery",
+        "text",
+        "image_2d",
+        "audio",
+        "video",
+        "graph",
+        "spatial_3d",
+        "spatiotemporal_4d",
+        "multimodal"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.task_intelligence",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.task_intelligence",
+      "estimated_memory_mb": 32.0,
+      "evidence_refs": [
+        "tests/test_v8_phase_ag_ah.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "task_intelligence",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "text",
+        "image_2d",
+        "audio",
+        "video",
+        "time_series",
+        "graph",
+        "spatial_3d",
+        "spatiotemporal_4d",
+        "scientific_array",
+        "multimodal"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "classification",
+        "regression",
+        "forecasting",
+        "clustering",
+        "anomaly_detection",
+        "ranking",
+        "optimization",
+        "scientific_discovery",
+        "symbolic_discovery",
+        "text",
+        "image_2d",
+        "audio",
+        "video",
+        "graph",
+        "spatial_3d",
+        "spatiotemporal_4d",
+        "multimodal"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.unified_bridge",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.unified_bridge",
+      "estimated_memory_mb": 16.0,
+      "evidence_refs": [
+        "tests/test_unified_bridge.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "orchestration",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "classification",
+        "regression",
+        "optimization",
+        "scientific_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.world_model",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.world_model",
+      "estimated_memory_mb": 64.0,
+      "evidence_refs": [
+        "evidence/phase_aa_validation_results.json"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "uncalibrated_multi_domain_prediction"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "QUALIFIED",
+      "required_deps": [],
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "world_model",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "scientific_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    }
+  ],
+  "count": 25,
+  "schema": "amde-v8-capability-inventory/1.0.0"
+}

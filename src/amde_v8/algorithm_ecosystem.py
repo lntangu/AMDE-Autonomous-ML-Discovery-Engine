@@ -1,0 +1,508 @@
+"""Phase AK: Expanded Real Algorithm Ecosystem (lazy adapters + pure-Python optimizers).
+
+Covers:
+- Tabular supervised estimators (linear, Ridge, Lasso, ElasticNet, LogReg, NB, KNN, SVM,
+  DT, RF, ET, GB, HistGB, MLP + optional LightGBM, XGBoost, CatBoost).
+- Feature engineering (strict train-fit/transform: impute, scale, poly, MI, PCA, SVD).
+- Unsupervised learning (KMeans, MiniBatchKMeans, GMM, Agglomerative, DBSCAN, Spectral,
+  IsolationForest, LOF, EllipticEnvelope) with unsupervised metrics (silhouette,
+  Davies-Bouldin, Calinski-Harabasz — never classification accuracy!).
+- Pure-Python deterministic optimizers (SGD, Momentum, Nesterov, AdaGrad, RMSProp, Adam,
+  AdamW, AMSGrad, CoordinateDescent, RandomSearch, DifferentialEvolution,
+  EvolutionStrategy, ParticleSwarm, PatternSearch, SuccessiveHalving, Pareto front).
+
+Zero eager heavy-ML imports at module import time (`PR-010`).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import math
+import random
+from typing import Any, Callable, Sequence
+
+from amde_v75.core import ValidationError
+
+_SUPERVISED_CLF_IDS = (
+    "ridge_clf",
+    "logistic_regression",
+    "gaussian_nb",
+    "knn",
+    "svm",
+    "decision_tree",
+    "random_forest",
+    "extra_trees",
+    "gradient_boosting",
+    "hist_gradient_boosting",
+    "mlp",
+    "lightgbm",
+    "xgboost",
+    "catboost",
+)
+
+_SUPERVISED_REG_IDS = (
+    "linear_regression",
+    "ridge",
+    "lasso",
+    "elastic_net",
+    "knn",
+    "svr",
+    "decision_tree",
+    "random_forest",
+    "extra_trees",
+    "gradient_boosting",
+    "hist_gradient_boosting",
+    "mlp",
+    "lightgbm",
+    "xgboost",
+    "catboost",
+)
+
+_UNSUPERVISED_IDS = (
+    "kmeans",
+    "minibatch_kmeans",
+    "gmm",
+    "agglomerative",
+    "dbscan",
+    "spectral",
+    "isolation_forest",
+    "lof",
+    "elliptic_envelope",
+)
+
+
+def list_algorithm_families() -> dict[str, dict[str, Any]]:
+    has = {p: importlib.util.find_spec(p) is not None for p in ("sklearn", "lightgbm", "xgboost", "catboost")}
+    return {
+        "supervised_classification": {
+            "algorithms": list(_SUPERVISED_CLF_IDS),
+            "optional_available": {k: has[k] for k in ("lightgbm", "xgboost", "catboost")},
+        },
+        "supervised_regression": {
+            "algorithms": list(_SUPERVISED_REG_IDS),
+            "optional_available": {k: has[k] for k in ("lightgbm", "xgboost", "catboost")},
+        },
+        "unsupervised": {"algorithms": list(_UNSUPERVISED_IDS), "sklearn_available": has["sklearn"]},
+        "optimizers_stdlib": {
+            "gradient": ["sgd", "momentum", "nesterov", "adagrad", "rmsprop", "adam", "adamw", "amsgrad", "coordinate_descent"],
+            "derivative_free": ["random_search", "differential_evolution", "evolution_strategy", "particle_swarm", "pattern_search"],
+            "multi_fidelity": ["successive_halving"],
+            "multi_objective": ["pareto_frontier"],
+        },
+    }
+
+
+def _make_clf(algo_id: str, seed: int) -> Any:
+    import sklearn
+    from sklearn.ensemble import (
+        ExtraTreesClassifier,
+        GradientBoostingClassifier,
+        HistGradientBoostingClassifier,
+        RandomForestClassifier,
+    )
+    from sklearn.linear_model import LogisticRegression, RidgeClassifier
+    from sklearn.naive_bayes import GaussianNB
+    from sklearn.neighbors import KNeighborsClassifier
+    from sklearn.neural_network import MLPClassifier
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import SVC
+    from sklearn.tree import DecisionTreeClassifier
+
+    sk_ver = tuple(int(p) for p in sklearn.__version__.split(".")[:2] if p.isdigit())
+    lr_kw: dict[str, Any] = {"max_iter": 500, "random_state": seed}
+    if sk_ver >= (1, 10):
+        lr_kw["alpha"] = 1.0
+    else:
+        lr_kw["C"] = 1.0
+
+    mapping: dict[str, Callable[[], Any]] = {
+        "ridge_clf": lambda: make_pipeline(StandardScaler(), RidgeClassifier()),
+        "logistic_regression": lambda: make_pipeline(StandardScaler(), LogisticRegression(**lr_kw)),
+        "gaussian_nb": lambda: GaussianNB(),
+        "knn": lambda: make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=5)),
+        "svm": lambda: make_pipeline(StandardScaler(), SVC(probability=True, random_state=seed)),
+        "decision_tree": lambda: DecisionTreeClassifier(random_state=seed),
+        "random_forest": lambda: RandomForestClassifier(n_estimators=50, random_state=seed),
+        "extra_trees": lambda: ExtraTreesClassifier(n_estimators=50, random_state=seed),
+        "gradient_boosting": lambda: GradientBoostingClassifier(n_estimators=50, random_state=seed),
+        "hist_gradient_boosting": lambda: HistGradientBoostingClassifier(max_iter=60, random_state=seed),
+        "mlp": lambda: make_pipeline(StandardScaler(), MLPClassifier(hidden_layer_sizes=(32,), max_iter=300, random_state=seed)),
+    }
+    if algo_id in mapping:
+        return mapping[algo_id]()
+    if algo_id == "lightgbm":
+        import lightgbm as lgb
+
+        return lgb.LGBMClassifier(n_estimators=50, random_state=seed, verbosity=-1)
+    if algo_id == "xgboost":
+        import xgboost as xgb
+
+        return xgb.XGBClassifier(n_estimators=50, random_state=seed, eval_metric="logloss", verbosity=0)
+    if algo_id == "catboost":
+        from catboost import CatBoostClassifier
+
+        return CatBoostClassifier(iterations=50, random_seed=seed, verbose=0)
+    raise ValidationError(f"Unknown classification algorithm: {algo_id!r}")
+
+
+def _make_reg(algo_id: str, seed: int) -> Any:
+    from sklearn.ensemble import (
+        ExtraTreesRegressor,
+        GradientBoostingRegressor,
+        HistGradientBoostingRegressor,
+        RandomForestRegressor,
+    )
+    from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, Ridge
+    from sklearn.neighbors import KNeighborsRegressor
+    from sklearn.neural_network import MLPRegressor
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import SVR
+    from sklearn.tree import DecisionTreeRegressor
+
+    mapping: dict[str, Callable[[], Any]] = {
+        "linear_regression": lambda: make_pipeline(StandardScaler(), LinearRegression()),
+        "ridge": lambda: make_pipeline(StandardScaler(), Ridge(alpha=1.0)),
+        "lasso": lambda: make_pipeline(StandardScaler(), Lasso(alpha=0.1, max_iter=2000)),
+        "elastic_net": lambda: make_pipeline(StandardScaler(), ElasticNet(alpha=0.1, max_iter=2000)),
+        "knn": lambda: make_pipeline(StandardScaler(), KNeighborsRegressor(n_neighbors=5)),
+        "svr": lambda: make_pipeline(StandardScaler(), SVR()),
+        "decision_tree": lambda: DecisionTreeRegressor(random_state=seed),
+        "random_forest": lambda: RandomForestRegressor(n_estimators=50, random_state=seed),
+        "extra_trees": lambda: ExtraTreesRegressor(n_estimators=50, random_state=seed),
+        "gradient_boosting": lambda: GradientBoostingRegressor(n_estimators=50, random_state=seed),
+        "hist_gradient_boosting": lambda: HistGradientBoostingRegressor(max_iter=60, random_state=seed),
+        "mlp": lambda: make_pipeline(StandardScaler(), MLPRegressor(hidden_layer_sizes=(32,), max_iter=400, random_state=seed)),
+    }
+    if algo_id in mapping:
+        return mapping[algo_id]()
+    if algo_id == "lightgbm":
+        import lightgbm as lgb
+
+        return lgb.LGBMRegressor(n_estimators=50, random_state=seed, verbosity=-1)
+    if algo_id == "xgboost":
+        import xgboost as xgb
+
+        return xgb.XGBRegressor(n_estimators=50, random_state=seed, verbosity=0)
+    if algo_id == "catboost":
+        from catboost import CatBoostRegressor
+
+        return CatBoostRegressor(iterations=50, random_seed=seed, verbose=0)
+    raise ValidationError(f"Unknown regression algorithm: {algo_id!r}")
+
+
+def run_supervised_eval(
+    algo_id: str,
+    task: str,
+    X_train: Any,
+    y_train: Any,
+    X_test: Any,
+    y_test: Any,
+    *,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Fit and evaluate a real supervised estimator on held-out data."""
+    import time
+    from sklearn.metrics import accuracy_score, f1_score, mean_absolute_error, mean_squared_error, r2_score
+
+    t0 = time.perf_counter()
+    if task == "classification":
+        model = _make_clf(algo_id, seed)
+        model.fit(X_train, y_train)
+        pred = model.predict(X_test)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return {
+            "algo_id": algo_id,
+            "task": task,
+            "accuracy": round(float(accuracy_score(y_test, pred)), 6),
+            "f1_macro": round(float(f1_score(y_test, pred, average="macro")), 6),
+            "elapsed_ms": round(elapsed_ms, 3),
+        }
+    if task == "regression":
+        model = _make_reg(algo_id, seed)
+        model.fit(X_train, y_train)
+        pred = model.predict(X_test)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        rmse = math.sqrt(float(mean_squared_error(y_test, pred)))
+        return {
+            "algo_id": algo_id,
+            "task": task,
+            "rmse": round(rmse, 6),
+            "mae": round(float(mean_absolute_error(y_test, pred)), 6),
+            "r2": round(float(r2_score(y_test, pred)), 6),
+            "elapsed_ms": round(elapsed_ms, 3),
+        }
+    raise ValidationError(f"Unsupported supervised task: {task!r}")
+
+
+def build_feature_pipeline(X_train: Any, y_train: Any, X_test: Any, *, method: str = "pca", k: int = 4) -> tuple[Any, Any]:
+    """Strict train-fit / test-transform feature engineering."""
+    from sklearn.decomposition import PCA, TruncatedSVD
+    from sklearn.feature_selection import SelectKBest, mutual_info_classif
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+
+    if method == "pca":
+        pipe = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), PCA(n_components=k))
+        return pipe.fit_transform(X_train), pipe.transform(X_test)
+    if method == "svd":
+        pipe = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), TruncatedSVD(n_components=k, random_state=42))
+        return pipe.fit_transform(X_train), pipe.transform(X_test)
+    if method == "mutual_info":
+        pipe = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), SelectKBest(mutual_info_classif, k=k))
+        return pipe.fit_transform(X_train, y_train), pipe.transform(X_test)
+    if method == "poly":
+        pipe = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), PolynomialFeatures(degree=2, include_bias=False))
+        return pipe.fit_transform(X_train), pipe.transform(X_test)
+    raise ValidationError(f"Unknown feature method: {method!r}")
+
+
+def run_unsupervised_eval(algo_id: str, X: Any, *, n_clusters: int = 3, seed: int = 42) -> dict[str, Any]:
+    """Run clustering or anomaly detection returning task-appropriate unsupervised metrics."""
+    from sklearn.cluster import DBSCAN, AgglomerativeClustering, KMeans, MiniBatchKMeans, SpectralClustering
+    from sklearn.covariance import EllipticEnvelope
+    from sklearn.ensemble import IsolationForest
+    from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_score
+    from sklearn.mixture import GaussianMixture
+    from sklearn.neighbors import LocalOutlierFactor
+    from sklearn.preprocessing import StandardScaler
+
+    Xs = StandardScaler().fit_transform(X)
+    if algo_id in ("isolation_forest", "lof", "elliptic_envelope"):
+        if algo_id == "isolation_forest":
+            labels = IsolationForest(random_state=seed).fit_predict(Xs)
+        elif algo_id == "lof":
+            labels = LocalOutlierFactor().fit_predict(Xs)
+        else:
+            labels = EllipticEnvelope(random_state=seed).fit_predict(Xs)
+        n_anom = int(sum(1 for l in labels if l == -1))
+        return {"algo_id": algo_id, "kind": "anomaly_detection", "anomalies_flagged": n_anom, "n_samples": len(labels)}
+
+    if algo_id == "kmeans":
+        labels = KMeans(n_clusters=n_clusters, n_init=10, random_state=seed).fit_predict(Xs)
+    elif algo_id == "minibatch_kmeans":
+        labels = MiniBatchKMeans(n_clusters=n_clusters, n_init=5, random_state=seed).fit_predict(Xs)
+    elif algo_id == "gmm":
+        labels = GaussianMixture(n_components=n_clusters, random_state=seed).fit_predict(Xs)
+    elif algo_id == "agglomerative":
+        labels = AgglomerativeClustering(n_clusters=n_clusters).fit_predict(Xs)
+    elif algo_id == "dbscan":
+        labels = DBSCAN(eps=1.2, min_samples=3).fit_predict(Xs)
+    elif algo_id == "spectral":
+        labels = SpectralClustering(n_clusters=n_clusters, random_state=seed, assign_labels="kmeans").fit_predict(Xs)
+    else:
+        raise ValidationError(f"Unknown unsupervised algorithm: {algo_id!r}")
+
+    uniq = set(labels)
+    metrics: dict[str, Any] = {"algo_id": algo_id, "kind": "clustering", "n_clusters_found": len(uniq)}
+    if 1 < len(uniq) < len(labels):
+        metrics["silhouette"] = round(float(silhouette_score(Xs, labels)), 6)
+        metrics["davies_bouldin"] = round(float(davies_bouldin_score(Xs, labels)), 6)
+        metrics["calinski_harabasz"] = round(float(calinski_harabasz_score(Xs, labels)), 4)
+    return metrics
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python deterministic optimization suite (Section 4.5)
+# ---------------------------------------------------------------------------
+
+def run_gradient_optimizer(
+    method: str,
+    grad_fn: Callable[[list[float]], list[float]],
+    obj_fn: Callable[[list[float]], float],
+    x0: Sequence[float],
+    *,
+    steps: int = 80,
+    lr: float = 0.1,
+    beta1: float = 0.9,
+    beta2: float = 0.999,
+    eps: float = 1e-8,
+    weight_decay: float = 0.01,
+) -> dict[str, Any]:
+    x = [float(v) for v in x0]
+    d = len(x)
+    m = [0.0] * d
+    v = [0.0] * d
+    vhat = [0.0] * d
+    for t in range(1, steps + 1):
+        if method == "nesterov":
+            look = [x[i] - beta1 * m[i] for i in range(d)]
+            g = grad_fn(look)
+        else:
+            g = grad_fn(x)
+        for i in range(d):
+            if method == "sgd":
+                x[i] -= lr * g[i]
+            elif method in ("momentum", "nesterov"):
+                m[i] = beta1 * m[i] + lr * g[i]
+                x[i] -= m[i]
+            elif method == "adagrad":
+                v[i] += g[i] * g[i]
+                x[i] -= lr * g[i] / (math.sqrt(v[i]) + eps)
+            elif method == "rmsprop":
+                v[i] = beta2 * v[i] + (1.0 - beta2) * g[i] * g[i]
+                x[i] -= lr * g[i] / (math.sqrt(v[i]) + eps)
+            elif method in ("adam", "adamw", "amsgrad"):
+                m[i] = beta1 * m[i] + (1.0 - beta1) * g[i]
+                v[i] = beta2 * v[i] + (1.0 - beta2) * g[i] * g[i]
+                mh = m[i] / (1.0 - beta1 ** t)
+                vh_raw = v[i] / (1.0 - beta2 ** t)
+                if method == "amsgrad":
+                    vhat[i] = max(vhat[i], vh_raw)
+                    vh = vhat[i]
+                else:
+                    vh = vh_raw
+                if method == "adamw":
+                    x[i] *= (1.0 - lr * weight_decay)
+                x[i] -= lr * mh / (math.sqrt(vh) + eps)
+            elif method == "coordinate_descent":
+                if i == (t - 1) % d:
+                    x[i] -= lr * g[i]
+            else:
+                raise ValidationError(f"Unknown gradient optimizer: {method!r}")
+    return {"method": method, "steps": steps, "x": x, "final_value": round(float(obj_fn(x)), 10)}
+
+
+def run_derivative_free_optimizer(
+    method: str,
+    obj_fn: Callable[[list[float]], float],
+    bounds: Sequence[tuple[float, float]],
+    *,
+    budget: int = 120,
+    seed: int = 42,
+) -> dict[str, Any]:
+    rng = random.Random(seed)
+    d = len(bounds)
+    if method == "random_search":
+        best_x = [rng.uniform(lo, hi) for lo, hi in bounds]
+        best_f = float(obj_fn(best_x))
+        for _ in range(budget - 1):
+            cand = [rng.uniform(lo, hi) for lo, hi in bounds]
+            val = float(obj_fn(cand))
+            if val < best_f:
+                best_x, best_f = cand, val
+        return {"method": method, "best_x": best_x, "final_value": round(best_f, 10), "evals": budget}
+
+    if method == "pattern_search":
+        x = [(lo + hi) * 0.5 for lo, hi in bounds]
+        fx = float(obj_fn(x))
+        step = 0.5
+        evals = 1
+        while evals < budget and step > 1e-6:
+            improved = False
+            for i in range(d):
+                for sgn in (1.0, -1.0):
+                    if evals >= budget:
+                        break
+                    cand = x[:]
+                    cand[i] = max(bounds[i][0], min(bounds[i][1], cand[i] + sgn * step))
+                    fv = float(obj_fn(cand))
+                    evals += 1
+                    if fv < fx:
+                        x, fx = cand, fv
+                        improved = True
+            if not improved:
+                step *= 0.5
+        return {"method": method, "best_x": x, "final_value": round(fx, 10), "evals": evals}
+
+    if method in ("differential_evolution", "evolution_strategy", "particle_swarm"):
+        pop_n = min(12, max(6, budget // 8))
+        pop = [[rng.uniform(lo, hi) for lo, hi in bounds] for _ in range(pop_n)]
+        fits = [float(obj_fn(ind)) for ind in pop]
+        evals = pop_n
+        best_i = min(range(pop_n), key=lambda i: fits[i])
+        best_x, best_f = pop[best_i][:], fits[best_i]
+        vels = [[0.0] * d for _ in range(pop_n)]
+        pbest = [p[:] for p in pop]
+        pfits = fits[:]
+        while evals < budget:
+            for i in range(pop_n):
+                if evals >= budget:
+                    break
+                if method == "differential_evolution":
+                    idxs = [j for j in range(pop_n) if j != i]
+                    a, b, c = rng.sample(idxs, 3)
+                    cand = [
+                        max(bounds[k][0], min(bounds[k][1], pop[a][k] + 0.7 * (pop[b][k] - pop[c][k])))
+                        for k in range(d)
+                    ]
+                    fv = float(obj_fn(cand))
+                    evals += 1
+                    if fv < fits[i]:
+                        pop[i], fits[i] = cand, fv
+                        if fv < best_f:
+                            best_x, best_f = cand[:], fv
+                elif method == "evolution_strategy":
+                    cand = [
+                        max(bounds[k][0], min(bounds[k][1], best_x[k] + rng.gauss(0.0, 0.25 * (bounds[k][1] - bounds[k][0]) * (1.0 - evals / (budget + 1)))))
+                        for k in range(d)
+                    ]
+                    fv = float(obj_fn(cand))
+                    evals += 1
+                    if fv < best_f:
+                        best_x, best_f = cand[:], fv
+                else:  # particle_swarm
+                    for k in range(d):
+                        vels[i][k] = 0.6 * vels[i][k] + 1.4 * rng.random() * (pbest[i][k] - pop[i][k]) + 1.4 * rng.random() * (best_x[k] - pop[i][k])
+                        pop[i][k] = max(bounds[k][0], min(bounds[k][1], pop[i][k] + vels[i][k]))
+                    fv = float(obj_fn(pop[i]))
+                    evals += 1
+                    if fv < pfits[i]:
+                        pbest[i], pfits[i] = pop[i][:], fv
+                        if fv < best_f:
+                            best_x, best_f = pop[i][:], fv
+        return {"method": method, "best_x": best_x, "final_value": round(best_f, 10), "evals": evals}
+    raise ValidationError(f"Unknown derivative-free optimizer: {method!r}")
+
+
+def successive_halving(
+    candidates: Sequence[str],
+    eval_fn: Callable[[str, int], float],
+    *,
+    min_resource: int = 1,
+    eta: int = 2,
+    maximize: bool = True,
+) -> list[dict[str, Any]]:
+    active = list(candidates)
+    r = min_resource
+    history: list[dict[str, Any]] = []
+    while active:
+        scored = [(c, float(eval_fn(c, r))) for c in active]
+        scored.sort(key=lambda kv: (-kv[1] if maximize else kv[1], kv[0]))
+        history.append({"resource": r, "results": [{"id": c, "score": round(s, 6)} for c, s in scored]})
+        if len(scored) == 1:
+            break
+        keep = max(1, len(scored) // eta)
+        active = [c for c, _ in scored[:keep]]
+        r *= eta
+    return history
+
+
+def pareto_frontier(points: Sequence[dict[str, Any]], keys_minimize: Sequence[str]) -> list[dict[str, Any]]:
+    """Return non-dominated Pareto points minimizing all specified metric keys."""
+    front: list[dict[str, Any]] = []
+    for i, pi in enumerate(points):
+        dominated = False
+        for j, pj in enumerate(points):
+            if i == j:
+                continue
+            if all(pj[k] <= pi[k] for k in keys_minimize) and any(pj[k] < pi[k] for k in keys_minimize):
+                dominated = True
+                break
+        if not dominated:
+            front.append(dict(pi))
+    return front
+
+
+__all__ = [
+    "build_feature_pipeline",
+    "list_algorithm_families",
+    "pareto_frontier",
+    "run_derivative_free_optimizer",
+    "run_gradient_optimizer",
+    "run_supervised_eval",
+    "run_unsupervised_eval",
+    "successive_halving",
+]

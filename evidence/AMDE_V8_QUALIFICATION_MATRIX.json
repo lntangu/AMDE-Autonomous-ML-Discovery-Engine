@@ -1,0 +1,324 @@
+{
+  "external_competitors": {
+    "autogluon": {
+      "installed": false,
+      "status": "NOT_INSTALLED_IN_ENV_NO_RESULT_CLAIMED"
+    },
+    "autosklearn": {
+      "installed": false,
+      "status": "NOT_INSTALLED_IN_ENV_NO_RESULT_CLAIMED"
+    },
+    "flaml": {
+      "installed": true,
+      "status": "AVAILABLE"
+    },
+    "h2o": {
+      "installed": false,
+      "status": "NOT_INSTALLED_IN_ENV_NO_RESULT_CLAIMED"
+    }
+  },
+  "memory_limit_enforced": false,
+  "rows": [
+    {
+      "capability_id": "amde.core.tabular_automl",
+      "evidence_refs": [
+        "tests/unit/test_amde_classifier_wrapper.py"
+      ],
+      "known_failure_modes": [
+        "windows_stacking_deadline_overhead_time_budget_3s"
+      ],
+      "qualification_status": "QUALIFIED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v75.classic_automl",
+      "evidence_refs": [
+        "tests/test_v75_foundation.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "QUALIFIED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.adaptive_compute",
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "known_failure_modes": [
+        "hard_ram_limit_unprivileged_unsupported"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.algo_discovery",
+      "evidence_refs": [
+        "tests/test_v8_slice2.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "QUALIFIED",
+      "required_profile": "aim",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.algorithm_ecosystem",
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.failure_diagnosis",
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "known_failure_modes": [
+        "causal_claims_refused_under_unobserved_confounding"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "aim",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.failure_frontier",
+      "evidence_refs": [
+        "tests/test_v8_three_profile_release.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "aim",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.audio",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [
+        "cpu_dft_baseline_only_16bit_pcm"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.cross_modal",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [
+        "uncalibrated_fusion_scores"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.graph",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [
+        "no_gnn_neural_provider_bundled"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.image_2d",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [
+        "cpu_sobel_hist_baseline_only_no_cnn_vit"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.spatial_3d",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.spatiotemporal_4d",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.text",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [
+        "cpu_tfidf_baseline_only_no_neural_transformer"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.timeseries",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.video",
+      "evidence_refs": [
+        "tests/test_v8_phase_ai_modalities.py"
+      ],
+      "known_failure_modes": [
+        "cpu_motion_energy_baseline_only"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.nd_engine",
+      "evidence_refs": [
+        "tests/test_v8_phase_ag_ah.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.nd_streaming",
+      "evidence_refs": [
+        "tests/test_v8_three_profile_release.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.optimizer_router",
+      "evidence_refs": [
+        "evidence/phase_ae_results.json"
+      ],
+      "known_failure_modes": [
+        "voi_uncalibrated",
+        "shadow_mode_only"
+      ],
+      "qualification_status": "QUALIFIED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.primitive_library",
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "aim",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.scientific_discovery",
+      "evidence_refs": [
+        "tests/test_v8_slice3.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "QUALIFIED",
+      "required_profile": "aim",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.sdk",
+      "evidence_refs": [
+        "tests/test_v8_phase_aj_ak_al_am.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.task_intelligence",
+      "evidence_refs": [
+        "tests/test_v8_phase_ag_ah.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.unified_bridge",
+      "evidence_refs": [
+        "tests/test_unified_bridge.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.world_model",
+      "evidence_refs": [
+        "evidence/phase_aa_validation_results.json"
+      ],
+      "known_failure_modes": [
+        "uncalibrated_multi_domain_prediction"
+      ],
+      "qualification_status": "QUALIFIED",
+      "required_profile": "aim",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    }
+  ],
+  "schema": "amde-v8-qualification-matrix/1.0.0",
+  "total_capabilities": 25,
+  "voi_calibration_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED"
+}
