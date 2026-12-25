@@ -49,7 +49,7 @@ jobs:
       NUMEXPR_NUM_THREADS: "1"
       RAYON_NUM_THREADS: "1"
       VECLIB_MAXIMUM_THREADS: "1"
-      PROVENANCE_MODE: ${{ github.event_name == 'pull_request' && 'pr-merge' || 'branch' }}
+      PROVENANCE_MODE: ${{ github.event_name == 'pull_request' && github.base_ref == 'release-amde-automl' && 'pr-merge' || 'branch' }}
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       MERGE_SHA: ${{ github.sha }}
