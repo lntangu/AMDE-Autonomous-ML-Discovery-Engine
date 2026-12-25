@@ -102,6 +102,7 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
             "amde_v8.failure_frontier",
             "amde_v8.kaggle_readiness",
             "amde_v8.domain_packs",
+            "amde_v8.unified_bridge",
         ),
         optional_deps=("numpy>=1.24", "scikit-learn>=1.3", "scipy>=1.10", "psutil>=5.9"),
         deferred_capabilities=(

@@ -22,7 +22,23 @@ from amde_v75.sandbox import BoundedSubprocessRunner
 EXPECTED_SCHEMA_VERSION = "4.0.0"
 EXPECTED_REPLAY_PKG_SHA256 = "42ad1edc4a466c156124bb1ffe254ac002c9d32a6cd14a2accddab1d76bc3eb5"
 EXPECTED_Q10_RECEIPT_SHA256 = "b094f1472313d324c748ef823f0671d7dd8a4453a48fe47986f5b39d84042a0e"
-DEFAULT_GIT_DIR = Path("/mnt/c/Users/Admin/Downloads/AMDE_Autonomous_ML_Discovery_Engine/.git")
+ENV_GIT_DIR = "AMDE_AIM_ULTRA_GIT_DIR"
+
+
+def resolve_default_git_dir() -> Path:
+    """Resolve a read-only Git dir without relying on machine-specific paths."""
+    override = os.environ.get(ENV_GIT_DIR, "").strip()
+    if override:
+        return Path(override)
+    for start in (Path(__file__).resolve(), Path.cwd().resolve()):
+        for parent in (start, *start.parents):
+            candidate = parent / ".git"
+            if candidate.exists():
+                return candidate
+    return Path(".git")
+
+
+DEFAULT_GIT_DIR = resolve_default_git_dir()
 
 
 @dataclass(frozen=True)
@@ -42,11 +58,11 @@ class AimUltraGaAdapter:
     def __init__(
         self,
         *,
-        git_dir: str | Path = DEFAULT_GIT_DIR,
+        git_dir: str | Path | None = None,
         runner: BoundedSubprocessRunner | None = None,
         timeout_s: float = 15.0,
     ) -> None:
-        self.git_dir = Path(git_dir)
+        self.git_dir = Path(git_dir) if git_dir is not None else resolve_default_git_dir()
         self.runner = runner or BoundedSubprocessRunner()
         self.timeout_s = timeout_s
 
@@ -65,7 +81,7 @@ class AimUltraGaAdapter:
 
     def verify_ga_anchor(self) -> AdapterResult:
         now = utc_now_iso()
-        if not self.git_dir.is_dir():
+        if not self.git_dir.exists():
             return AdapterResult(
                 ok=False,
                 upstream_tag=AIM_ULTRA_GA_TAG,

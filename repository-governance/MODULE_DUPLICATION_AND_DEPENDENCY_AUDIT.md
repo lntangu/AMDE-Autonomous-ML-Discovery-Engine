@@ -1,8 +1,14 @@
 # Module Duplication & Dependency Audit
 
-| Area | Primary (`src/amde/`) | Unified V7.5/V8 (`src/amde_v75/`, `src/amde_v8/`) | Resolution |
-|---|---|---|---|
-| Package & Rust | `amde-automl` `7.1.1`, `rust/crates/*` | `rust/amde_v75_core` (`abi3`) | Coexist with zero collision; single root `pyproject.toml` |
-| CLI | `amde`, `amde-v6`, `amde-v7`, `amde-ultra`, `aim-ultra` | `amde-v75`, `amde-v8` | Kept `amde` bound to `amde.cli:main` for backward compatibility |
-| Research / World Model | `src/amde/aim_ultra/` (AIM ULTRA GA `8122a335`, VCFE v1-v3) | `src/amde_v8/{world_model,voi,scientific,evolution}.py` | Both retained with distinct module namespaces; zero blind deletion |
-| Dependencies | Existing heavy `[project.dependencies]` retained for `amde-automl` compat | Optional extras `v75`, `v8`, `v8-classic`, `v8-aim`, `v8-full`; lazy imports | Base `amde_v75`/`amde_v8` imports remain zero-heavy-ML |
+Overlapping module names across `src/amde/`, `src/amde/aim_ultra/`, `src/amde_v75/`, and `src/amde_v8/` were inspected for runtime imports, contracts, and dependency budgets. None were blindly deleted because each serves a distinct compatibility or dependency-isolation boundary.
+
+| Area | Legacy / Core (`src/amde/`) | AIM ULTRA GA (`src/amde/aim_ultra/`) | V7.5 / V8 Lean (`src/amde_v75/`, `src/amde_v8/`) | Contract Resolution |
+|---|---|---|---|---|
+| **Package & Rust** | `amde-automl` `7.1.1`, `rust/crates/*` | Shared inside `src/amde/` (`SCHEMA_VERSION = "4.0.0"`) | `rust/amde_v75_core` (`[workspace]`-isolated PyO3 `abi3`) | Single root `pyproject.toml`; zero Cargo workspace collision |
+| **CLI** | `amde`, `amde2`, `amde-v6`, `amde-v7`, `amde-arena` | `amde-ultra`, `aim-ultra` | `amde-v75`, `amde-v8` (incl. `unified-status`) | Backward-compatible entry points retained verbatim |
+| **Resource Management** | `amde.runtime.resources` (hardware/GPU/Windows+POSIX monitor) | `amde.aim_ultra.resource_v2` (imports `psutil`, 6-metric accounting, `CGROUP_V2_ENFORCED`/`SOFTWARE_SELF_CAP_ONLY`/`UNVERIFIED`) | `amde_v75.resources.ResourceControllerV2` (stdlib-only, `ENFORCED`/`MONITORED`/`ESTIMATED`/`UNSUPPORTED`, fail-closed `require_hard_limit`) | Unified status designates `amde_v75.resources` as lean enforcement truth source; retains both specialized monitors |
+| **Event Ledgers** | `amde.ledger.event_ledger` (async writer, `synchronous=NORMAL`) | `amde.aim_ultra.ledger_wal` (sync durable WAL, `synchronous=FULL`, `BEGIN IMMEDIATE`, `ledger_meta`) | `amde_v75.ledger.WalEventLedger` (stdlib-only SQLite WAL hash chain) | Distinct durability/dependency profiles documented in `unified_bridge` |
+| **World Models** | — | `amde.aim_ultra.world_model.CalibratedDiscoveryWorldModel` (Bayesian ridge surrogate, imports `numpy`, advisory-only) | `amde_v8.world_model.WorldModelEngine` (temporal entity-relation-contradiction graph over stdlib WAL) | Semantically distinct subsystems; no merge or deletion |
+| **Verification** | `amde.arena` / System 3 gates | `amde.aim_ultra.verification.IndependentVerificationAuthority` (pure-Python scalar evaluator + `numpy`, `AuthorityRole` guard) | `amde_v8.verifier` (V8 pipeline verifier) + `unified_bridge.VerificationAuthorityBoundary` | Both enforce independent verification over `PROPOSAL_ONLY` proposers |
+| **GA Anchor Adapter** | `docs/aim-ultra/QUAL003_REPLAY_PACKAGE.json` | Tag `aim-ultra-ga-20261224` (`8122a335`) | `amde_v75.adapters.aim_ultra_ga.AimUltraGaAdapter` | Removed hardcoded local Windows path; now resolves `AMDE_AIM_ULTRA_GIT_DIR` or enclosing repo `.git` (works on Linux/Windows/macOS & Git worktrees) |
+| **Dependencies** | `[project.dependencies]` retained for `amde-automl` compat | `numpy` / `psutil` inside `amde.aim_ultra` | Optional extras `v75`, `v8`, `v8-classic`, `v8-aim`, `v8-full`; zero eager heavy-ML imports | Verified by fresh-interpreter test in `tests/test_unified_bridge.py` |

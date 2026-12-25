@@ -83,8 +83,8 @@
     {
       "path": ".github/workflows/ci.yml",
       "v7_1_1_sha256": "ca1437f247041b6bb3210ae440400ec4ee0b887aeb4713dd2c937c8fa87ec1cb",
-      "v7_5_sha256": "e9a9f62f7919b7cb012b7f41b7e8314d2c0bf6512830c8a6b91676b7cac00ffa",
-      "rationale": "Fetch full history (fetch-depth: 0) and pass PR base/head/merge SHAs via env vars so dual-anchor provenance verifies synthetic PR merge commits strictly."
+      "v7_5_sha256": "7ed1ae5777d4b877bb29a61a26910c97d64fc2eb534b7a3a57366cbcb826c729",
+      "rationale": "Fetch full history (fetch-depth: 0) and pass PR base/head/merge SHAs via env vars so dual-anchor provenance verifies synthetic PR merge commits strictly; unified 5-branch PRs use branch provenance mode unless targeting release-amde-automl."
     },
     {
       "path": ".github/workflows/publish-pypi.yml",

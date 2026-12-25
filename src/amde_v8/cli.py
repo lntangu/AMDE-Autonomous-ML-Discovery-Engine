@@ -1,7 +1,7 @@
 """Complete CLI entry point for AMDE V8 Productized Discovery Engine (U3-U6 + Phase W).
 
 Subcommands:
-  info | doctor | profile | modality | task-inspect | plan | explain | route |
+  info | doctor | unified-status | profile | modality | task-inspect | plan | explain | route |
   domain | world-model | voi | evolution | failure-frontier | kaggle |
   replay | evidence | benchmark-audit | slice1 | slice2 | slice3
 
@@ -59,6 +59,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     # U6: info & doctor & profile & modality & operational commands
     _add_human(sub.add_parser("info", help="Show AMDE V8 version, capability statuses, AGKTI pin, and resource contract"))
     _add_human(sub.add_parser("doctor", help="Run zero-heavy-ML environment, native core, AGKTI, and AIM ULTRA GA diagnostics"))
+    us_p = _add_human(sub.add_parser("unified-status", help="Show unified status across AMDE 7.1.1, AIM ULTRA GA, V7.5, and V8"))
+    us_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+    us_p.add_argument("--git-dir", type=Path, default=None)
 
     prof_p = sub.add_parser("profile", help="Inspect AMDE three-profile distributions (classic, aim, full)")
     prof_sub = prof_p.add_subparsers(dest="cmd", required=True)
@@ -318,6 +321,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "memory": ResourceControllerV2().verify_enforcement().to_dict(),
                     "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
                 },
+                human=human,
+            )
+            return 0
+
+        if args.group == "unified-status":
+            from amde_v8.unified_bridge import build_unified_platform_status
+
+            _emit(
+                build_unified_platform_status(agkti_dir=args.agkti, git_dir=args.git_dir),
                 human=human,
             )
             return 0
