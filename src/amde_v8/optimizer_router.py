@@ -144,6 +144,13 @@ def classify_optimization_regime(
     if geom_report.get("uses_heldout") is True:
         raise ValueError("Regime classification rejected geometry report that accessed held-out data.")
 
+    required_diag = ("feature_condition_ratio", "gradient_norm", "curvature_anisotropy_ratio", "curvature_along_grad")
+    missing_diag = [k for k in required_diag if k not in m or "value" not in m.get(k, {})]
+    if missing_diag:
+        caveats.append(f"Missing required geometry diagnostics: {missing_diag}; routing conservatively to {REGIME_D}.")
+        ms = round((time.perf_counter() - t0) * 1000.0, 3)
+        return RegimeClassification(REGIME_D, props, f"missing_diagnostics:{','.join(missing_diag)}", caveats, ms)
+
     def _val(key: str, default: float = 0.0) -> float:
         raw = m.get(key, {}).get("value", default)
         return float(raw)

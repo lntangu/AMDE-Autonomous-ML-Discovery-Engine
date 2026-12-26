@@ -21,7 +21,10 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
+import threading
+import time
 from typing import Any, Iterator
+import uuid
 
 from .contracts import (
     AimUltraError,
@@ -152,6 +155,75 @@ def _atomic_write_bytes_strict(target: Path, data: bytes, staging_dir: Path) -> 
         raise
 
 
+_CAS_LOCKS_GUARD = threading.Lock()
+_CAS_LOCKS: dict[str, threading.RLock] = {}
+
+try:
+    import fcntl as _cas_fcntl  # type: ignore[import-not-found]
+except ImportError:
+    _cas_fcntl = None  # type: ignore[assignment]
+
+try:
+    import msvcrt as _cas_msvcrt  # type: ignore[import-not-found]
+except ImportError:
+    _cas_msvcrt = None  # type: ignore[assignment]
+
+
+@contextmanager
+def _cas_cross_process_lock(lock_path: Path, timeout_s: float = 30.0) -> Iterator[None]:
+    if lock_path.is_symlink():
+        raise TamperDetectedError(f"Symlink rejected at CAS lock path: {lock_path}")
+    resolved = str(lock_path.resolve())
+    with _CAS_LOCKS_GUARD:
+        tlock = _CAS_LOCKS.setdefault(resolved, threading.RLock())
+    with tlock:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(str(lock_path), flags, 0o600)
+        fh = os.fdopen(fd, "r+b")
+        locked = False
+        try:
+            if _cas_fcntl is not None:
+                deadline = time.monotonic() + timeout_s
+                while True:
+                    try:
+                        _cas_fcntl.flock(fh.fileno(), _cas_fcntl.LOCK_EX | _cas_fcntl.LOCK_NB)
+                        locked = True
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"Timed out acquiring CAS lock: {lock_path}") from None
+                        time.sleep(0.005)
+            elif _cas_msvcrt is not None:
+                fh.seek(0, os.SEEK_END)
+                if fh.tell() == 0:
+                    fh.write(b"\0")
+                    fh.flush()
+                deadline = time.monotonic() + timeout_s
+                while True:
+                    try:
+                        fh.seek(0)
+                        _cas_msvcrt.locking(fh.fileno(), _cas_msvcrt.LK_NBLCK, 1)
+                        locked = True
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"Timed out acquiring CAS lock: {lock_path}") from None
+                        time.sleep(0.005)
+            yield
+        finally:
+            if locked:
+                try:
+                    if _cas_fcntl is not None:
+                        _cas_fcntl.flock(fh.fileno(), _cas_fcntl.LOCK_UN)
+                    elif _cas_msvcrt is not None:
+                        fh.seek(0)
+                        _cas_msvcrt.locking(fh.fileno(), _cas_msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            fh.close()
+
+
 class ContentAddressedCache:
     """Thread- & process-safe CAS result cache backed by SQLite WAL + sharded SHA-256 blobs."""
 
@@ -163,12 +235,19 @@ class ContentAddressedCache:
         self.staging_dir = self.root_dir / "staging"
         self.quarantine_dir = self.root_dir / "quarantine"
         self.db_path = self.root_dir / "cas_index.sqlite"
+        self._lock_path = self.root_dir / ".cas_io.lock"
         for d in (self.blobs_dir, self.staging_dir, self.quarantine_dir):
-            d.mkdir(parents=True, exist_ok=True)
             if d.is_symlink():
                 raise TamperDetectedError(f"Symlink rejected at cache subdir: {d}")
+            d.mkdir(parents=True, exist_ok=True)
         if self.db_path.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at cache index DB: {self.db_path}")
+        for suf in ("-wal", "-shm"):
+            sc = self.db_path.with_name(self.db_path.name + suf)
+            if sc.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at cache DB sidecar: {sc}")
+        if self._lock_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at CAS lock path: {self._lock_path}")
         self.max_entries = max(1, int(max_entries))
         self._init_db()
 
@@ -250,7 +329,7 @@ class ContentAddressedCache:
 
     def _quarantine_blob(self, blob_sha256: str, path: Path) -> None:
         if path.exists() and not path.is_symlink():
-            q_target = self.quarantine_dir / f"{blob_sha256}_{utc_now_iso().replace(':', '-')}.corrupt"
+            q_target = self.quarantine_dir / f"{blob_sha256}_{utc_now_iso().replace(':', '-')}_{uuid.uuid4().hex[:8]}.corrupt"
             try:
                 os.replace(path, q_target)
             except OSError:
@@ -339,6 +418,8 @@ class ContentAddressedCache:
                 "requires_independent_verification": True,
             }
         raw = (strict_canonical_json(value) + "\n").encode("utf-8")
+        if len(raw) > 4 * 1024 * 1024:
+            raise ValueError(f"Cache payload size {len(raw)} exceeds max_bytes={4 * 1024 * 1024}")
         blob_sha = sha256_bytes(raw)
         target = self._blob_path(blob_sha)
         now = utc_now_iso()
@@ -347,92 +428,97 @@ class ContentAddressedCache:
         # Check key existence/conflict BEFORE writing blob bytes to disk so rejected
         # conflicts never leave orphaned unreferenced blobs behind.
         evicted_blobs: list[str] = []
-        with self._connection() as conn:
-            conn.execute("BEGIN IMMEDIATE;")
-            try:
-                existing = conn.execute(
-                    "SELECT blob_sha256, key_json FROM cache_entries WHERE key_sha256 = ?;",
-                    (key_sha,),
-                ).fetchone()
-                if existing is not None:
-                    ex_blob_sha, ex_key_json = str(existing[0]), str(existing[1])
-                    if ex_key_json != key_json:
-                        raise TamperDetectedError(f"Cache index key_json collision/tamper for {key_sha}")
-                    if ex_blob_sha == blob_sha:
-                        if target.exists():
-                            if sha256_file(target) != blob_sha:
-                                self._quarantine_blob(blob_sha, target)
+        with _cas_cross_process_lock(self._lock_path):
+            with self._connection() as conn:
+                conn.execute("BEGIN IMMEDIATE;")
+                try:
+                    existing = conn.execute(
+                        "SELECT blob_sha256, key_json FROM cache_entries WHERE key_sha256 = ?;",
+                        (key_sha,),
+                    ).fetchone()
+                    if existing is not None:
+                        ex_blob_sha, ex_key_json = str(existing[0]), str(existing[1])
+                        if ex_key_json != key_json:
+                            raise TamperDetectedError(f"Cache index key_json collision/tamper for {key_sha}")
+                        if ex_blob_sha == blob_sha:
+                            if target.is_dir():
+                                raise TamperDetectedError(f"Directory found at cache blob path: {target}")
+                            if target.exists():
+                                if sha256_file(target) != blob_sha:
+                                    self._quarantine_blob(blob_sha, target)
+                                    conn.execute("UPDATE cache_audit SET corrupt_recovered = corrupt_recovered + 1 WHERE id = 1;")
+                                    _atomic_write_bytes_strict(target, raw, self.staging_dir)
+                            else:
                                 _atomic_write_bytes_strict(target, raw, self.staging_dir)
-                        else:
-                            _atomic_write_bytes_strict(target, raw, self.staging_dir)
-                        conn.execute(
-                            "UPDATE cache_entries SET last_hit_at = ? WHERE key_sha256 = ?;",
-                            (now, key_sha),
-                        )
+                            conn.execute(
+                                "UPDATE cache_entries SET last_hit_at = ? WHERE key_sha256 = ?;",
+                                (now, key_sha),
+                            )
+                            conn.execute("COMMIT;")
+                            return {
+                                "status": "IDEMPOTENT_EXISTS",
+                                "key_sha256": key_sha,
+                                "blob_sha256": blob_sha,
+                                "size_bytes": len(raw),
+                                "requires_independent_verification": True,
+                            }
+                        conn.execute("UPDATE cache_audit SET conflict_rejected = conflict_rejected + 1 WHERE id = 1;")
                         conn.execute("COMMIT;")
-                        return {
-                            "status": "IDEMPOTENT_EXISTS",
-                            "key_sha256": key_sha,
-                            "blob_sha256": blob_sha,
-                            "size_bytes": len(raw),
-                            "requires_independent_verification": True,
-                        }
-                    conn.execute("UPDATE cache_audit SET conflict_rejected = conflict_rejected + 1 WHERE id = 1;")
-                    conn.execute("COMMIT;")
-                    raise CacheConflictError(
-                        f"Conflicting payload written under identical CacheKey {key_sha}: "
-                        f"existing={ex_blob_sha} != new={blob_sha}"
-                    )
+                        raise CacheConflictError(
+                            f"Conflicting payload written under identical CacheKey {key_sha}: "
+                            f"existing={ex_blob_sha} != new={blob_sha}"
+                        )
 
-                # Write & verify blob atomically before committing new index entry.
-                if target.exists():
-                    if sha256_file(target) != blob_sha:
-                        self._quarantine_blob(blob_sha, target)
+                    if target.is_dir():
+                        raise TamperDetectedError(f"Directory found at cache blob path: {target}")
+                    if target.exists():
+                        if sha256_file(target) != blob_sha:
+                            self._quarantine_blob(blob_sha, target)
+                            conn.execute("UPDATE cache_audit SET corrupt_recovered = corrupt_recovered + 1 WHERE id = 1;")
+                            _atomic_write_bytes_strict(target, raw, self.staging_dir)
+                    else:
                         _atomic_write_bytes_strict(target, raw, self.staging_dir)
-                else:
-                    _atomic_write_bytes_strict(target, raw, self.staging_dir)
-                if sha256_file(target) != blob_sha:
-                    raise TamperDetectedError(f"Post-write SHA-256 mismatch for cache blob {blob_sha}")
+                    if sha256_file(target) != blob_sha:
+                        raise TamperDetectedError(f"Post-write SHA-256 mismatch for cache blob {blob_sha}")
 
-                # Enforce bounded max_entries via oldest-last_hit_at LRU eviction.
-                cur_count = int(conn.execute("SELECT COUNT(*) FROM cache_entries;").fetchone()[0])
-                if cur_count >= self.max_entries:
-                    to_evict = cur_count - self.max_entries + 1
-                    old_rows = conn.execute(
-                        "SELECT key_sha256, blob_sha256 FROM cache_entries ORDER BY last_hit_at ASC, created_at ASC LIMIT ?;",
-                        (to_evict,),
-                    ).fetchall()
-                    for old_k, old_b in old_rows:
-                        conn.execute("DELETE FROM cache_entries WHERE key_sha256 = ?;", (old_k,))
-                        evicted_blobs.append(str(old_b))
+                    cur_count = int(conn.execute("SELECT COUNT(*) FROM cache_entries;").fetchone()[0])
+                    if cur_count >= self.max_entries:
+                        to_evict = cur_count - self.max_entries + 1
+                        old_rows = conn.execute(
+                            "SELECT key_sha256, blob_sha256 FROM cache_entries ORDER BY last_hit_at ASC, created_at ASC LIMIT ?;",
+                            (to_evict,),
+                        ).fetchall()
+                        for old_k, old_b in old_rows:
+                            conn.execute("DELETE FROM cache_entries WHERE key_sha256 = ?;", (old_k,))
+                            evicted_blobs.append(str(old_b))
 
-                conn.execute(
-                    "INSERT INTO cache_entries (key_sha256, namespace, blob_sha256, key_json, size_bytes, created_at, last_hit_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?);",
-                    (key_sha, key.namespace, blob_sha, key_json, len(raw), now, now),
-                )
-                # Only unlink evicted blobs that are no longer referenced by any remaining row (incl. newly inserted!).
-                to_unlink: list[str] = []
-                for cand_b in set(evicted_blobs):
-                    ref_cnt = int(
-                        conn.execute("SELECT COUNT(*) FROM cache_entries WHERE blob_sha256 = ?;", (cand_b,)).fetchone()[0]
+                    conn.execute(
+                        "INSERT INTO cache_entries (key_sha256, namespace, blob_sha256, key_json, size_bytes, created_at, last_hit_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?);",
+                        (key_sha, key.namespace, blob_sha, key_json, len(raw), now, now),
                     )
-                    if ref_cnt == 0:
-                        to_unlink.append(cand_b)
-                conn.execute("COMMIT;")
-            except CacheConflictError:
-                raise
-            except Exception:
-                conn.execute("ROLLBACK;")
-                raise
+                    to_unlink: list[str] = []
+                    for cand_b in set(evicted_blobs):
+                        ref_cnt = int(
+                            conn.execute("SELECT COUNT(*) FROM cache_entries WHERE blob_sha256 = ?;", (cand_b,)).fetchone()[0]
+                        )
+                        if ref_cnt == 0:
+                            to_unlink.append(cand_b)
+                    conn.execute("COMMIT;")
+                except CacheConflictError:
+                    raise
+                except Exception:
+                    if conn.in_transaction:
+                        conn.execute("ROLLBACK;")
+                    raise
 
-        for dead_sha in to_unlink:
-            try:
-                p = self._blob_path(dead_sha)
-                if p.exists() and not p.is_symlink():
-                    p.unlink()
-            except (OSError, TamperDetectedError):
-                pass
+            for dead_sha in to_unlink:
+                try:
+                    p = self._blob_path(dead_sha)
+                    if p.exists() and not p.is_symlink():
+                        p.unlink()
+                except (OSError, TamperDetectedError):
+                    pass
         return {
             "status": "STORED",
             "key_sha256": key_sha,
@@ -496,7 +582,35 @@ class ContentAddressedCache:
                 detail="Indexed blob missing on disk; evicted deterministically",
             )
 
-        actual_sha = sha256_file(target)
+        # Single bounded binary read eliminates TOCTOU between sha256_file() and read_text()
+        # and prevents unbounded RAM reads on corrupt/oversized blobs.
+        max_bytes = 4 * 1024 * 1024
+        try:
+            with target.open("rb") as fh:
+                raw_bytes = fh.read(max_bytes + 1)
+        except OSError:
+            self._evict_corrupt_entry(key_sha, blob_sha, target)
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_CORRUPT_RECOVERED,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=blob_sha,
+                execution_mode=eff_mode,
+                requires_independent_verification=True,
+                detail="Blob unreadable on disk; evicted deterministically",
+            )
+        if len(raw_bytes) > max_bytes:
+            self._evict_corrupt_entry(key_sha, blob_sha, target)
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_CORRUPT_RECOVERED,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=blob_sha,
+                execution_mode=eff_mode,
+                requires_independent_verification=True,
+                detail="Blob exceeds max_bytes; quarantined and evicted",
+            )
+        actual_sha = sha256_bytes(raw_bytes)
         if actual_sha != blob_sha:
             self._evict_corrupt_entry(key_sha, blob_sha, target)
             return CacheLookupResult(
@@ -510,7 +624,7 @@ class ContentAddressedCache:
             )
 
         try:
-            parsed = strict_json_loads(target.read_text(encoding="utf-8"))
+            parsed = strict_json_loads(raw_bytes.decode("utf-8"), max_bytes=max_bytes)
         except Exception as exc:
             self._evict_corrupt_entry(key_sha, blob_sha, target)
             return CacheLookupResult(
@@ -546,13 +660,20 @@ class ContentAddressedCache:
         )
 
     def _evict_corrupt_entry(self, key_sha: str, blob_sha: str, target: Path) -> None:
-        self._quarantine_blob(blob_sha, target)
-        with self._connection() as conn:
-            conn.execute("BEGIN IMMEDIATE;")
-            try:
-                conn.execute("DELETE FROM cache_entries WHERE key_sha256 = ?;", (key_sha,))
-                conn.execute("UPDATE cache_audit SET corrupt_recovered = corrupt_recovered + 1 WHERE id = 1;")
-                conn.execute("COMMIT;")
-            except Exception:
-                conn.execute("ROLLBACK;")
-                raise
+        with _cas_cross_process_lock(self._lock_path):
+            with self._connection() as conn:
+                conn.execute("BEGIN IMMEDIATE;")
+                try:
+                    cur = conn.execute("DELETE FROM cache_entries WHERE key_sha256 = ? AND blob_sha256 = ?;", (key_sha, blob_sha))
+                    if cur.rowcount:
+                        conn.execute("UPDATE cache_audit SET corrupt_recovered = corrupt_recovered + 1 WHERE id = 1;")
+                    ref_cnt = int(
+                        conn.execute("SELECT COUNT(*) FROM cache_entries WHERE blob_sha256 = ?;", (blob_sha,)).fetchone()[0]
+                    )
+                    conn.execute("COMMIT;")
+                except Exception:
+                    if conn.in_transaction:
+                        conn.execute("ROLLBACK;")
+                    raise
+            if ref_cnt == 0:
+                self._quarantine_blob(blob_sha, target)

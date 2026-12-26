@@ -27,22 +27,40 @@ def _binary_entropy(p: float) -> float:
     return -(p_c * math.log2(p_c) + (1.0 - p_c) * math.log2(1.0 - p_c))
 
 
-def compute_brier_score(probs: Sequence[float], outcomes: Sequence[int]) -> float:
+def _validate_probs_outcomes(probs: Sequence[float], outcomes: Sequence[int]) -> tuple[list[float], list[int]]:
     if not probs or len(probs) != len(outcomes):
         raise ValidationError("probs and outcomes must be non-empty and equal length")
-    return sum((float(p) - float(y)) ** 2 for p, y in zip(probs, outcomes, strict=True)) / len(probs)
+    fp: list[float] = []
+    iy: list[int] = []
+    for p, y in zip(probs, outcomes, strict=True):
+        if isinstance(p, bool) or isinstance(y, bool):
+            raise ValidationError("Boolean values rejected in calibration probs/outcomes")
+        pv = float(p)
+        if not math.isfinite(pv) or not (0.0 <= pv <= 1.0):
+            raise ValidationError(f"Calibration probability must be finite and in [0, 1], got {pv!r}")
+        if y not in (0, 1):
+            raise ValidationError(f"Calibration outcome must be 0 or 1, got {y!r}")
+        fp.append(pv)
+        iy.append(int(y))
+    return fp, iy
+
+
+def compute_brier_score(probs: Sequence[float], outcomes: Sequence[int]) -> float:
+    fp, iy = _validate_probs_outcomes(probs, outcomes)
+    return sum((p - float(y)) ** 2 for p, y in zip(fp, iy, strict=True)) / len(fp)
 
 
 def compute_ece(probs: Sequence[float], outcomes: Sequence[int], *, n_bins: int = 5) -> float:
     """Expected Calibration Error across equal-width probability bins."""
-    if not probs or len(probs) != len(outcomes):
-        raise ValidationError("probs and outcomes must be non-empty and equal length")
-    n = len(probs)
+    if isinstance(n_bins, bool) or not isinstance(n_bins, int) or n_bins < 1:
+        raise ValidationError("n_bins must be an integer >= 1")
+    fp, iy = _validate_probs_outcomes(probs, outcomes)
+    n = len(fp)
     ece = 0.0
     for b in range(n_bins):
         lo = b / n_bins
         hi = (b + 1) / n_bins
-        bucket = [(p, y) for p, y in zip(probs, outcomes, strict=True) if (lo <= p < hi or (b == n_bins - 1 and p == 1.0))]
+        bucket = [(p, y) for p, y in zip(fp, iy, strict=True) if (lo <= p < hi or (b == n_bins - 1 and p == 1.0))]
         if not bucket:
             continue
         avg_p = sum(p for p, _ in bucket) / len(bucket)
@@ -58,6 +76,10 @@ def assess_calibration(
     baseline_brier: float | None = None,
     drift_threshold: float = 0.05,
 ) -> dict[str, Any]:
+    if baseline_brier is not None and (isinstance(baseline_brier, bool) or not math.isfinite(float(baseline_brier))):
+        raise ValidationError("baseline_brier must be finite")
+    if isinstance(drift_threshold, bool) or not math.isfinite(float(drift_threshold)) or float(drift_threshold) < 0.0:
+        raise ValidationError("drift_threshold must be finite and >= 0")
     if len(probs) < MIN_CALIBRATION_SAMPLES or len(probs) != len(outcomes):
         return {
             "calibration_status": "UNCALIBRATED",
@@ -96,12 +118,18 @@ class ExperimentCandidateVOI:
     def validate(self) -> None:
         if not self.experiment_id or not self.provenance_id:
             raise ValidationError("experiment_id and provenance_id are required")
-        if not (0.0 <= self.prior_p_success <= 1.0):
-            raise ValidationError("prior_p_success must be in [0, 1]")
-        if self.estimated_cost_ms <= 0.0:
-            raise ValidationError("estimated_cost_ms must be > 0")
-        if not (0.0 <= self.uncertainty_reduction_fraction <= 1.0):
-            raise ValidationError("uncertainty_reduction_fraction must be in [0, 1]")
+        if isinstance(self.prior_p_success, bool) or not math.isfinite(self.prior_p_success) or not (0.0 <= self.prior_p_success <= 1.0):
+            raise ValidationError("prior_p_success must be finite and in [0, 1]")
+        if isinstance(self.expected_gain_if_true, bool) or not math.isfinite(self.expected_gain_if_true):
+            raise ValidationError("expected_gain_if_true must be finite")
+        if isinstance(self.decision_impact_weight, bool) or not math.isfinite(self.decision_impact_weight) or self.decision_impact_weight < 0.0:
+            raise ValidationError("decision_impact_weight must be finite and >= 0")
+        if isinstance(self.estimated_cost_ms, bool) or not math.isfinite(self.estimated_cost_ms) or self.estimated_cost_ms <= 0.0:
+            raise ValidationError("estimated_cost_ms must be finite and > 0")
+        if isinstance(self.required_threads, bool) or not isinstance(self.required_threads, int) or self.required_threads < 1:
+            raise ValidationError("required_threads must be an integer >= 1")
+        if isinstance(self.uncertainty_reduction_fraction, bool) or not math.isfinite(self.uncertainty_reduction_fraction) or not (0.0 <= self.uncertainty_reduction_fraction <= 1.0):
+            raise ValidationError("uncertainty_reduction_fraction must be finite and in [0, 1]")
 
 
 @dataclass(frozen=True)
@@ -151,6 +179,8 @@ class ValueOfInformationEngine:
         remaining_budget_ms: float,
         min_expected_utility: float = 0.0,
     ) -> dict[str, Any]:
+        for c in candidates:
+            c.validate()
         feasible = [c for c in candidates if c.estimated_cost_ms <= remaining_budget_ms and c.required_threads <= self.max_threads]
         if not feasible:
             return {"selected": None, "stopping_reason": "budget_or_thread_exhausted", "scores": []}

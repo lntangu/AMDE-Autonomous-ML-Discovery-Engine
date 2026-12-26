@@ -247,36 +247,65 @@ def require_sha256(value: Any, field_name: str) -> str:
 
 def scan_forbidden_keys(obj: Any, *, path: str = "$", forbidden: frozenset[str] = FORBIDDEN_PAYLOAD_KEYS) -> None:
     """Recursively reject prototype-pollution, code-execution, and secret-bearing keys."""
-    if isinstance(obj, Mapping):
+    t = type(obj)
+    if t is dict or isinstance(obj, Mapping):
         for k, v in obj.items():
-            if not isinstance(k, str):
-                raise ContractValidationError(f"Non-string JSON key at {path}: {k!r}")
-            low = k.lower()
+            if type(k) is not str:
+                raise ContractValidationError(f"Non-plain-string JSON key at {path}: {type(k).__name__}")
+            low = str.lower(k)
             if low in forbidden:
                 raise ContractValidationError(f"Forbidden key {k!r} at {path}")
             scan_forbidden_keys(v, path=f"{path}.{k}", forbidden=forbidden)
-    elif isinstance(obj, (list, tuple)):
+    elif t is list or t is tuple or isinstance(obj, (list, tuple)):
         for idx, item in enumerate(obj):
             scan_forbidden_keys(item, path=f"{path}[{idx}]", forbidden=forbidden)
 
 
-def _normalize_strict_json_value(obj: Any, *, path: str = "$") -> Any:
+_MAX_CANONICAL_JSON_DEPTH = 64
+
+
+def _normalize_strict_json_value(obj: Any, *, path: str = "$", _depth: int = 0) -> Any:
+    if _depth > _MAX_CANONICAL_JSON_DEPTH:
+        raise ContractValidationError(f"JSON nesting depth exceeded {_MAX_CANONICAL_JSON_DEPTH} at {path}")
+    t = type(obj)
+    if t is str or t is int or t is bool or obj is None:
+        return obj
+    if t is float:
+        if not math.isfinite(obj):
+            raise ContractValidationError(f"Non-finite float at {path}: {obj!r}")
+        return obj
+    if t is dict:
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            sk = k if type(k) is str else str(k)
+            if sk in out:
+                raise ContractValidationError(f"Normalized JSON key collision for {sk!r} at {path}")
+            out[sk] = _normalize_strict_json_value(v, path=f"{path}.{sk}", _depth=_depth + 1)
+        return out
+    if t is list:
+        return [_normalize_strict_json_value(v, path=f"{path}[{i}]", _depth=_depth + 1) for i, v in enumerate(obj)]
     if isinstance(obj, Enum):
-        return obj.value
+        return _normalize_strict_json_value(obj.value, path=path, _depth=_depth + 1)
     if isinstance(obj, Path):
         return obj.as_posix()
     if isinstance(obj, float):
         if not math.isfinite(obj):
             raise ContractValidationError(f"Non-finite float at {path}: {obj!r}")
         return obj
-    if isinstance(obj, (bool, int, str)) or obj is None:
+    if isinstance(obj, (bool, int, str)):
         return obj
     if isinstance(obj, Mapping):
-        return {str(k): _normalize_strict_json_value(v, path=f"{path}.{k}") for k, v in obj.items()}
+        out_m: dict[str, Any] = {}
+        for k, v in obj.items():
+            sk = str(k)
+            if sk in out_m:
+                raise ContractValidationError(f"Normalized JSON key collision for {sk!r} at {path}")
+            out_m[sk] = _normalize_strict_json_value(v, path=f"{path}.{sk}", _depth=_depth + 1)
+        return out_m
     if isinstance(obj, (list, tuple)):
-        return [_normalize_strict_json_value(v, path=f"{path}[{i}]") for i, v in enumerate(obj)]
+        return [_normalize_strict_json_value(v, path=f"{path}[{i}]", _depth=_depth + 1) for i, v in enumerate(obj)]
     if hasattr(obj, "to_dict") and callable(obj.to_dict):
-        return _normalize_strict_json_value(obj.to_dict(), path=path)
+        return _normalize_strict_json_value(obj.to_dict(), path=path, _depth=_depth + 1)
     raise ContractValidationError(f"Unsupported type for strict canonical JSON at {path}: {type(obj).__name__}")
 
 
@@ -288,16 +317,41 @@ def strict_canonical_json(obj: Any, *, check_forbidden_keys: bool = True) -> str
     return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=True)
 
 
+def _reject_nonfinite_float_strict(token: str) -> float:
+    val = float(token)
+    if not math.isfinite(val):
+        raise ContractValidationError(f"Non-finite float overflow in strict JSON: {token}")
+    return val
+
+
+def _reject_nonfinite_const_strict(token: str) -> Any:
+    raise ContractValidationError(f"Non-finite JSON constant rejected: {token}")
+
+
+def _reject_duplicate_keys_strict(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ContractValidationError(f"Duplicate JSON key rejected: {k!r}")
+        out[k] = v
+    return out
+
+
 def strict_json_loads(text: str, *, max_bytes: int = 4 * 1024 * 1024, check_forbidden_keys: bool = True) -> Any:
-    """Parse strict RFC 8259 JSON with byte cap, non-finite rejection, and key safety scan."""
+    """Parse strict RFC 8259 JSON with byte cap, non-finite/overflow/dup-key rejection, and key safety scan."""
     if not isinstance(text, str):
         raise ContractValidationError(f"Expected JSON str, got {type(text).__name__}")
     raw_bytes = len(text.encode("utf-8"))
     if raw_bytes > max_bytes:
         raise ContractValidationError(f"JSON payload size {raw_bytes} exceeds max_bytes={max_bytes}")
     try:
-        parsed = safe_json_loads(text)
-    except ValueError as exc:
+        parsed = json.loads(
+            text,
+            parse_constant=_reject_nonfinite_const_strict,
+            parse_float=_reject_nonfinite_float_strict,
+            object_pairs_hook=_reject_duplicate_keys_strict,
+        )
+    except (ValueError, RecursionError) as exc:
         raise ContractValidationError(f"Invalid strict JSON: {exc}") from exc
     if check_forbidden_keys:
         scan_forbidden_keys(parsed)
@@ -312,9 +366,9 @@ def sha256_text(text: str) -> str:
     return sha256_bytes(text.encode("utf-8"))
 
 
-def sha256_canonical(obj: Any) -> str:
+def sha256_canonical(obj: Any, *, check_forbidden_keys: bool = True) -> str:
     """Compute strict SHA-256 over canonical RFC 8259 JSON (rejects NaN/Inf)."""
-    return sha256_text(strict_canonical_json(obj))
+    return sha256_text(strict_canonical_json(obj, check_forbidden_keys=check_forbidden_keys))
 
 
 __all_reexports__ = (canonical_json_sha256, safe_json_dumps, safe_json_loads, sha256_file)

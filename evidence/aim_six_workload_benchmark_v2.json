@@ -1,0 +1,540 @@
+{
+  "baseline_v1_preserved": "evidence/aim_six_workload_benchmark_v1.json",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "schema": "amde-v8-aim-six-workload-benchmark/2.0.0",
+  "total_elapsed_s": 135.38,
+  "workloads": [
+    {
+      "datasets": [
+        {
+          "aim_acc_mean": 0.981352,
+          "aim_elapsed_ms_mean": 1069.7,
+          "aim_ll_mean": 0.069612,
+          "aim_ll_range": [
+            0.061537,
+            0.079432
+          ],
+          "aim_selected_by_seed": [
+            "logreg_l2",
+            "logreg_l2",
+            "logreg_l2"
+          ],
+          "dataset": "breast_cancer",
+          "eval_budget_aim": 4,
+          "eval_budget_random2": 2,
+          "fixed_gbdt_acc_mean": 0.967366,
+          "fixed_gbdt_ll_mean": 0.10181,
+          "fixed_lin_acc_mean": 0.981352,
+          "fixed_lin_ll_mean": 0.069612,
+          "n_seeds": 3,
+          "random2_acc_mean": 0.967366,
+          "random2_ll_mean": 0.088525,
+          "task": "classification"
+        },
+        {
+          "aim_acc_mean": 0.985185,
+          "aim_elapsed_ms_mean": 957.4,
+          "aim_ll_mean": 0.053497,
+          "aim_ll_range": [
+            0.03019,
+            0.088091
+          ],
+          "aim_selected_by_seed": [
+            "hist_gbdt",
+            "logreg_l2",
+            "logreg_l2"
+          ],
+          "dataset": "wine",
+          "eval_budget_aim": 4,
+          "eval_budget_random2": 2,
+          "fixed_gbdt_acc_mean": 0.985185,
+          "fixed_gbdt_ll_mean": 0.057608,
+          "fixed_lin_acc_mean": 0.985185,
+          "fixed_lin_ll_mean": 0.065791,
+          "n_seeds": 3,
+          "random2_acc_mean": 0.985185,
+          "random2_ll_mean": 0.063569,
+          "task": "classification"
+        },
+        {
+          "aim_acc_mean": 0.968148,
+          "aim_elapsed_ms_mean": 9099.2,
+          "aim_ll_mean": 0.11667,
+          "aim_ll_range": [
+            0.088667,
+            0.159526
+          ],
+          "aim_selected_by_seed": [
+            "hist_gbdt",
+            "hist_gbdt",
+            "logreg_l2"
+          ],
+          "dataset": "digits",
+          "eval_budget_aim": 4,
+          "eval_budget_random2": 2,
+          "fixed_gbdt_acc_mean": 0.96963,
+          "fixed_gbdt_ll_mean": 0.106048,
+          "fixed_lin_acc_mean": 0.96963,
+          "fixed_lin_ll_mean": 0.096279,
+          "n_seeds": 3,
+          "random2_acc_mean": 0.96963,
+          "random2_ll_mean": 0.115172,
+          "task": "classification"
+        },
+        {
+          "aim_acc_mean": 0.97669,
+          "aim_elapsed_ms_mean": 1071.1,
+          "aim_ll_mean": 0.080307,
+          "aim_ll_range": [
+            0.074727,
+            0.083365
+          ],
+          "aim_selected_by_seed": [
+            "logreg_l2",
+            "logreg_l2",
+            "logreg_strong"
+          ],
+          "dataset": "breast_cancer_nan5pct",
+          "eval_budget_aim": 4,
+          "eval_budget_random2": 2,
+          "fixed_gbdt_acc_mean": 0.965035,
+          "fixed_gbdt_ll_mean": 0.121473,
+          "fixed_lin_acc_mean": 0.974359,
+          "fixed_lin_ll_mean": 0.075863,
+          "n_seeds": 3,
+          "random2_acc_mean": 0.967366,
+          "random2_ll_mean": 0.110251,
+          "task": "classification"
+        },
+        {
+          "aim_elapsed_ms_mean": 847.1,
+          "aim_rmse_mean": 53.525737,
+          "aim_rmse_range": [
+            53.318239,
+            53.708452
+          ],
+          "aim_selected_by_seed": [
+            "ridge_a1",
+            "ridge_a30",
+            "ridge_a30"
+          ],
+          "dataset": "diabetes",
+          "eval_budget_aim": 4,
+          "eval_budget_random2": 2,
+          "fixed_gbdt_rmse_mean": 59.592772,
+          "fixed_lin_rmse_mean": 53.616217,
+          "n_seeds": 3,
+          "random2_rmse_mean": 56.789254,
+          "task": "regression"
+        },
+        {
+          "aim_elapsed_ms_mean": 2233.2,
+          "aim_rmse_mean": 0.114646,
+          "aim_rmse_range": [
+            0.10247,
+            0.12805
+          ],
+          "aim_selected_by_seed": [
+            "hist_gbdt_reg",
+            "hist_gbdt_reg",
+            "hist_gbdt_reg"
+          ],
+          "dataset": "openml_space_ga_507",
+          "eval_budget_aim": 4,
+          "eval_budget_random2": 2,
+          "fixed_gbdt_rmse_mean": 0.114646,
+          "fixed_lin_rmse_mean": 0.132651,
+          "n_seeds": 3,
+          "random2_rmse_mean": 0.116657,
+          "task": "regression"
+        }
+      ],
+      "seeds": [
+        42,
+        101,
+        202
+      ],
+      "workload": "W1_automl_multiseed"
+    },
+    {
+      "runs": [
+        {
+          "aim_clean_test_acc": 0.986014,
+          "aim_clean_test_log_loss": 0.067869,
+          "aim_selected": "std_logreg",
+          "dataset": "breast_cancer",
+          "fixed_std_clean_test_acc": 0.986014,
+          "fixed_std_clean_test_log_loss": 0.067869,
+          "noise_mode": "clean",
+          "train_noise_rate": 0.0
+        },
+        {
+          "aim_clean_test_acc": 0.979021,
+          "aim_clean_test_log_loss": 0.134479,
+          "aim_selected": "strong_l2_logreg",
+          "dataset": "breast_cancer",
+          "fixed_std_clean_test_acc": 0.986014,
+          "fixed_std_clean_test_log_loss": 0.112338,
+          "noise_mode": "sym",
+          "train_noise_rate": 0.03
+        },
+        {
+          "aim_clean_test_acc": 0.965035,
+          "aim_clean_test_log_loss": 0.221474,
+          "aim_selected": "strong_l2_logreg",
+          "dataset": "breast_cancer",
+          "fixed_std_clean_test_acc": 0.965035,
+          "fixed_std_clean_test_log_loss": 0.214584,
+          "noise_mode": "sym",
+          "train_noise_rate": 0.1
+        },
+        {
+          "aim_clean_test_acc": 0.923077,
+          "aim_clean_test_log_loss": 0.303893,
+          "aim_selected": "strong_l2_logreg",
+          "dataset": "breast_cancer",
+          "fixed_std_clean_test_acc": 0.909091,
+          "fixed_std_clean_test_log_loss": 0.311613,
+          "noise_mode": "sym",
+          "train_noise_rate": 0.15
+        },
+        {
+          "aim_clean_test_acc": 0.944056,
+          "aim_clean_test_log_loss": 0.385847,
+          "aim_selected": "strong_l2_logreg",
+          "dataset": "breast_cancer",
+          "fixed_std_clean_test_acc": 0.951049,
+          "fixed_std_clean_test_log_loss": 0.363127,
+          "noise_mode": "sym",
+          "train_noise_rate": 0.25
+        },
+        {
+          "aim_clean_test_acc": 0.769231,
+          "aim_clean_test_log_loss": 0.446773,
+          "aim_selected": "bagged_logreg",
+          "dataset": "breast_cancer",
+          "fixed_std_clean_test_acc": 0.776224,
+          "fixed_std_clean_test_log_loss": 0.496475,
+          "noise_mode": "asym_next",
+          "train_noise_rate": 0.15
+        },
+        {
+          "aim_clean_test_acc": 1.0,
+          "aim_clean_test_log_loss": 0.067071,
+          "aim_selected": "std_logreg",
+          "dataset": "wine",
+          "fixed_std_clean_test_acc": 1.0,
+          "fixed_std_clean_test_log_loss": 0.067071,
+          "noise_mode": "clean",
+          "train_noise_rate": 0.0
+        },
+        {
+          "aim_clean_test_acc": 1.0,
+          "aim_clean_test_log_loss": 0.086728,
+          "aim_selected": "oof_weighted_logreg",
+          "dataset": "wine",
+          "fixed_std_clean_test_acc": 1.0,
+          "fixed_std_clean_test_log_loss": 0.10012,
+          "noise_mode": "sym",
+          "train_noise_rate": 0.03
+        },
+        {
+          "aim_clean_test_acc": 0.955556,
+          "aim_clean_test_log_loss": 0.260474,
+          "aim_selected": "strong_l2_logreg",
+          "dataset": "wine",
+          "fixed_std_clean_test_acc": 0.911111,
+          "fixed_std_clean_test_log_loss": 0.239947,
+          "noise_mode": "sym",
+          "train_noise_rate": 0.1
+        },
+        {
+          "aim_clean_test_acc": 0.933333,
+          "aim_clean_test_log_loss": 0.360394,
+          "aim_selected": "strong_l2_logreg",
+          "dataset": "wine",
+          "fixed_std_clean_test_acc": 0.844444,
+          "fixed_std_clean_test_log_loss": 0.385043,
+          "noise_mode": "sym",
+          "train_noise_rate": 0.15
+        },
+        {
+          "aim_clean_test_acc": 0.955556,
+          "aim_clean_test_log_loss": 0.402241,
+          "aim_selected": "strong_l2_logreg",
+          "dataset": "wine",
+          "fixed_std_clean_test_acc": 0.933333,
+          "fixed_std_clean_test_log_loss": 0.385728,
+          "noise_mode": "sym",
+          "train_noise_rate": 0.25
+        },
+        {
+          "aim_clean_test_acc": 1.0,
+          "aim_clean_test_log_loss": 0.337567,
+          "aim_selected": "strong_l2_logreg",
+          "dataset": "wine",
+          "fixed_std_clean_test_acc": 0.911111,
+          "fixed_std_clean_test_log_loss": 0.307622,
+          "noise_mode": "asym_next",
+          "train_noise_rate": 0.15
+        }
+      ],
+      "workload": "W2_noisy_label_sweep"
+    },
+    {
+      "datasets": [
+        {
+          "aim_adaptation_delay_origins": 0,
+          "aim_conformal_ms": 6.17,
+          "aim_selected_policy": "split_conformal",
+          "aim_test_cov": 0.906593,
+          "aim_test_cov_ci95_block": [
+            0.857143,
+            0.950549
+          ],
+          "aim_test_mean_width": 0.270307,
+          "aim_test_winkler": 0.336206,
+          "dataset": "dailybike",
+          "fixed_split_test_cov": 0.906593,
+          "fixed_split_test_cov_ci95_block": [
+            0.857143,
+            0.950549
+          ],
+          "fixed_split_test_mean_width": 0.270307,
+          "fixed_split_test_winkler": 0.336206,
+          "model": "lag_ridge"
+        },
+        {
+          "aim_adaptation_delay_origins": 14,
+          "aim_conformal_ms": 5.99,
+          "aim_selected_policy": "split_conformal",
+          "aim_test_cov": 0.752874,
+          "aim_test_cov_ci95_block": [
+            0.649425,
+            0.83908
+          ],
+          "aim_test_mean_width": 0.798181,
+          "aim_test_winkler": 2.336275,
+          "dataset": "realAdExchange3",
+          "fixed_split_test_cov": 0.752874,
+          "fixed_split_test_cov_ci95_block": [
+            0.649425,
+            0.83908
+          ],
+          "fixed_split_test_mean_width": 0.798181,
+          "fixed_split_test_winkler": 2.336275,
+          "model": "lag_ridge"
+        },
+        {
+          "aim_adaptation_delay_origins": null,
+          "aim_conformal_ms": 3.41,
+          "aim_selected_policy": "aci_scaled",
+          "aim_test_cov": 0.857143,
+          "aim_test_cov_ci95_block": [
+            0.702381,
+            0.97619
+          ],
+          "aim_test_mean_width": 277.650452,
+          "aim_test_winkler": 314.894764,
+          "dataset": "SKdailyCOVID19",
+          "fixed_split_test_cov": 0.357143,
+          "fixed_split_test_cov_ci95_block": [
+            0.142857,
+            0.547619
+          ],
+          "fixed_split_test_mean_width": 10.204862,
+          "fixed_split_test_winkler": 411.329036,
+          "model": "holt_linear"
+        },
+        {
+          "aim_adaptation_delay_origins": 2,
+          "aim_conformal_ms": 6.98,
+          "aim_selected_policy": "aci",
+          "aim_test_cov": 0.85,
+          "aim_test_cov_ci95_block": [
+            0.761111,
+            0.927778
+          ],
+          "aim_test_mean_width": 27.330221,
+          "aim_test_winkler": 44.930217,
+          "dataset": "wingstop_stock_prices",
+          "fixed_split_test_cov": 0.516667,
+          "fixed_split_test_cov_ci95_block": [
+            0.388889,
+            0.633333
+          ],
+          "fixed_split_test_mean_width": 8.916,
+          "fixed_split_test_winkler": 66.402656,
+          "model": "naive"
+        }
+      ],
+      "workload": "W3_nonstationary_timeseries_v2"
+    },
+    {
+      "aim_residual_nested_ndcg@5": 0.628108,
+      "chosen_global_l2_per_fold": [
+        1000.0,
+        50.0,
+        500.0,
+        200.0,
+        3000.0
+      ],
+      "chosen_residual_l2_per_fold": [
+        1000.0,
+        50.0,
+        50.0,
+        50.0,
+        3000.0
+      ],
+      "ci95_global_vs_popularity": [
+        0.015013,
+        0.020697
+      ],
+      "ci95_residual_vs_global": [
+        -0.00017,
+        0.000592
+      ],
+      "ci95_residual_vs_popularity": [
+        0.015372,
+        0.020896
+      ],
+      "delta_global_vs_popularity": 0.017952,
+      "delta_residual_vs_global": 0.000199,
+      "delta_residual_vs_popularity": 0.018151,
+      "item_popularity_ndcg@5": 0.609957,
+      "k_pca_matched": 16,
+      "l2_grid": [
+        50.0,
+        200.0,
+        500.0,
+        1000.0,
+        3000.0
+      ],
+      "pointwise_ridge_global_nested_ndcg@5": 0.627909,
+      "workload": "W4_ranking_three_way_matched_nested_cv_sushi_5000"
+    },
+    {
+      "leaked_failed_units": 0,
+      "runs": [
+        {
+          "case": "ok_64m",
+          "elapsed_ms": 161.37,
+          "memory_limit_enforced": true,
+          "memory_mb": 64,
+          "oom_killed": false,
+          "parent_survived": true,
+          "scope_verified": true,
+          "systemd_result": "success",
+          "termination_cause": "success",
+          "timed_out": false
+        },
+        {
+          "case": "oom_grandchild_64m",
+          "elapsed_ms": 268.15,
+          "memory_limit_enforced": true,
+          "memory_mb": 64,
+          "oom_killed": true,
+          "parent_survived": true,
+          "scope_verified": true,
+          "systemd_result": "oom-kill",
+          "termination_cause": "oom_killed",
+          "timed_out": false
+        },
+        {
+          "case": "external_sigkill_64m",
+          "elapsed_ms": 148.18,
+          "memory_limit_enforced": true,
+          "memory_mb": 64,
+          "oom_killed": false,
+          "parent_survived": true,
+          "scope_verified": true,
+          "systemd_result": "success",
+          "termination_cause": "external_sigkill",
+          "timed_out": false
+        },
+        {
+          "case": "timeout_64m",
+          "elapsed_ms": 702.96,
+          "memory_limit_enforced": true,
+          "memory_mb": 64,
+          "oom_killed": false,
+          "parent_survived": true,
+          "scope_verified": true,
+          "systemd_result": "success",
+          "termination_cause": "timeout",
+          "timed_out": true
+        },
+        {
+          "case": "nonzero_exit_64m",
+          "elapsed_ms": 148.94,
+          "memory_limit_enforced": true,
+          "memory_mb": 64,
+          "oom_killed": false,
+          "parent_survived": true,
+          "scope_verified": true,
+          "systemd_result": "success",
+          "termination_cause": "nonzero_exit",
+          "timed_out": false
+        },
+        {
+          "case": "exec_error_64m",
+          "elapsed_ms": 105.14,
+          "memory_limit_enforced": true,
+          "memory_mb": 64,
+          "oom_killed": false,
+          "parent_survived": true,
+          "scope_verified": true,
+          "systemd_result": "success",
+          "termination_cause": "exec_error",
+          "timed_out": false
+        },
+        {
+          "case": "ok_256m_ml",
+          "elapsed_ms": 376.49,
+          "memory_limit_enforced": true,
+          "memory_mb": 256,
+          "oom_killed": false,
+          "parent_survived": true,
+          "scope_verified": true,
+          "systemd_result": "success",
+          "termination_cause": "success",
+          "timed_out": false
+        },
+        {
+          "case": "ok_512m_ml",
+          "elapsed_ms": 315.77,
+          "memory_limit_enforced": true,
+          "memory_mb": 512,
+          "oom_killed": false,
+          "parent_survived": true,
+          "scope_verified": true,
+          "systemd_result": "success",
+          "termination_cause": "success",
+          "timed_out": false
+        }
+      ],
+      "workload": "W5_resource_constrained_cgroup_v2_post_r1"
+    },
+    {
+      "changed_condition_reconsideration": {
+        "best_score": 0.95,
+        "evals_used": 1,
+        "reconsidered": 1,
+        "redundant_skipped": 0
+      },
+      "same_condition_with_anti_cycling": {
+        "best_score": 0.91,
+        "evals_used": 1,
+        "redundant_skipped": 2
+      },
+      "same_condition_without_anti_cycling": {
+        "best_score": null,
+        "evals_used": 2,
+        "redundant_skipped": 0
+      },
+      "t1_crash_contained_failures_recorded": 3,
+      "workload": "W6_failure_driven_recovery_and_reconsideration"
+    }
+  ]
+}

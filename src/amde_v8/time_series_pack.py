@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import asdict, dataclass
+import heapq
+from itertools import accumulate
 import math
 from pathlib import Path
 import random
@@ -177,7 +179,9 @@ def conformal_quantile(abs_residuals: Sequence[float], alpha: float) -> float:
     """Exact finite-sample split-conformal quantile at rank ceil((n+1)*(1-alpha))."""
     if not abs_residuals:
         return 0.0
-    vals = sorted(abs(float(r)) for r in abs_residuals)
+    vals = sorted(abs(float(r)) for r in abs_residuals if math.isfinite(float(r)))
+    if not vals:
+        return 0.0
     n = len(vals)
     rank = int(math.ceil((n + 1) * (1.0 - alpha)))
     idx = min(n - 1, max(0, rank - 1))
@@ -214,6 +218,16 @@ def _winkler_score(y_true: Sequence[float], lows: Sequence[float], highs: Sequen
     return acc / max(1, len(y_true))
 
 
+def _conformal_quantile_nonneg(vals_iter: Sequence[float], alpha: float) -> float:
+    if not vals_iter:
+        return 0.0
+    vals = sorted(vals_iter)
+    n = len(vals)
+    rank = int(math.ceil((n + 1) * (1.0 - alpha)))
+    idx = min(n - 1, max(0, rank - 1))
+    return float(vals[idx])
+
+
 def _block_bootstrap_ci(
     values: Sequence[float],
     *,
@@ -221,25 +235,60 @@ def _block_bootstrap_ci(
     n_boot: int = 400,
     seed: int = 42,
 ) -> tuple[float, float]:
+    """Circular moving-block bootstrap CI using centered O(n) prefix sums (no cancellation)."""
+    if isinstance(n_boot, bool) or n_boot < 1:
+        raise ValidationError("n_boot must be an integer >= 1")
     n = len(values)
     if n == 0:
         return (0.0, 0.0)
+    fvals = [float(v) for v in values]
+    mu = math.fsum(fvals) / n
     if n < 4:
-        m = sum(values) / n
-        return (round(m, 6), round(m, 6))
+        return (round(mu, 6), round(mu, 6))
     bl = max(1, min(block_len, n))
     n_blocks = int(math.ceil(n / bl))
-    rng = random.Random(seed)
+    rem = n - (n_blocks - 1) * bl
+    # Shift by mean before accumulate to prevent catastrophic cancellation under extreme outliers!
+    centered = [v - mu for v in fvals]
+    doubled = centered + centered
+    if n_boot * n >= 2000:
+        try:
+            import numpy as np
+
+            c_arr = np.asarray(doubled, dtype=np.float64)
+            prefix_np = np.empty(len(c_arr) + 1, dtype=np.float64)
+            prefix_np[0] = 0.0
+            np.cumsum(c_arr, out=prefix_np[1:])
+            full_np = prefix_np[bl : bl + n] - prefix_np[:n]
+            tail_np = full_np if rem == bl else (prefix_np[rem : rem + n] - prefix_np[:n])
+            rng_np = np.random.default_rng(seed)
+            last_b = n_blocks - 1
+            if last_b > 0:
+                idx_f = rng_np.integers(0, n, size=(n_boot, last_b))
+                totals = full_np[idx_f].sum(axis=1)
+            else:
+                totals = np.zeros(n_boot, dtype=np.float64)
+            idx_t = rng_np.integers(0, n, size=n_boot)
+            totals = totals + tail_np[idx_t]
+            means_np = np.sort(mu + totals / float(n))
+            lo_idx = max(0, int(0.025 * (n_boot - 1)))
+            hi_idx = min(n_boot - 1, int(0.975 * (n_boot - 1)))
+            return (round(float(means_np[lo_idx]), 6), round(float(means_np[hi_idx]), 6))
+        except ImportError:
+            pass
+    prefix = list(accumulate(doubled, initial=0.0))
+    full_sums = [prefix[i + bl] - prefix[i] for i in range(n)]
+    tail_sums = full_sums if rem == bl else [prefix[i + rem] - prefix[i] for i in range(n)]
+    inv_n = 1.0 / n
+    rand = random.Random(seed).random
+    last_b = n_blocks - 1
     means: list[float] = []
     for _ in range(n_boot):
-        sample: list[float] = []
-        for _b in range(n_blocks):
-            start = rng.randrange(n)
-            for k in range(bl):
-                sample.append(values[(start + k) % n])
-                if len(sample) == n:
-                    break
-        means.append(sum(sample) / n)
+        total = 0.0
+        for _b in range(last_b):
+            total += full_sums[int(rand() * n)]
+        total += tail_sums[int(rand() * n)]
+        means.append(mu + total * inv_n)
     means.sort()
     lo_idx = max(0, int(0.025 * (n_boot - 1)))
     hi_idx = min(n_boot - 1, int(0.975 * (n_boot - 1)))
@@ -338,6 +387,9 @@ def online_conformal_calibrate(
         raise ValidationError("cal_abs_residuals_by_h length must equal horizon")
     if not (len(stream_origins) == len(stream_preds) == len(stream_trues)):
         raise ValidationError("stream_origins, stream_preds, and stream_trues must have equal length")
+    for i in range(1, len(stream_origins)):
+        if int(stream_origins[i]) < int(stream_origins[i - 1]):
+            raise ValidationError("stream_origins must be monotonically non-decreasing")
 
     fixed_q = [conformal_quantile(cal_abs_residuals_by_h[h], alpha) for h in range(horizon)]
     res_buf: list[deque[float]] = [deque(maxlen=rolling_window) for _ in range(horizon)]
@@ -358,17 +410,13 @@ def online_conformal_calibrate(
     clip_high = 0
     updates_applied = 0
     skipped_missing = 0
-    # Pending feedback queue: tuples (feedback_at, h, obs_y, lo, hi, abs_err, scale_at_pred)
+    # Pending feedback min-heap keyed by (feedback_at, h, obs_y, lo, hi, abs_err, scale_at_pred)
     pending: list[tuple[int, int, float | None, float, float, float | None, float]] = []
 
     def _flush(current_origin: int) -> None:
         nonlocal clip_low, clip_high, updates_applied, skipped_missing
-        ready = [item for item in pending if item[0] <= current_origin]
-        if not ready:
-            return
-        pending[:] = [item for item in pending if item[0] > current_origin]
-        ready.sort(key=lambda item: (item[0], item[1]))
-        for _fb, h, obs_y, lo, hi, abs_err, s_prev in ready:
+        while pending and pending[0][0] <= current_origin:
+            _fb, h, obs_y, lo, hi, abs_err, s_prev = heapq.heappop(pending)
             if obs_y is None or abs_err is None or not math.isfinite(obs_y) or not math.isfinite(abs_err):
                 skipped_missing += 1
                 continue
@@ -391,7 +439,7 @@ def online_conformal_calibrate(
                     alpha_t[h] = raw_next
                 alpha_hist.append(alpha_t[h])
 
-    trace: list[ConformalIntervalStep] = []
+    trace_dicts: list[dict[str, Any]] = []
     ev_y: list[float] = []
     ev_lo: list[float] = []
     ev_hi: list[float] = []
@@ -413,24 +461,26 @@ def online_conformal_calibrate(
                 q_h = fixed_q[h]
                 a_used = alpha
             elif policy == "rolling_conformal":
-                q_h = conformal_quantile(res_buf[h], alpha)
+                q_h = _conformal_quantile_nonneg(res_buf[h], alpha)
                 a_used = alpha
             elif policy == "aci":
                 a_used = alpha_t[h]
-                q_h = conformal_quantile(res_buf[h], a_used)
+                q_h = _conformal_quantile_nonneg(res_buf[h], a_used)
             else:  # aci_scaled
                 a_used = alpha_t[h]
                 s_used = max(scale_floor, ewma_scale[h])
-                q_h = s_used * conformal_quantile(norm_buf[h], a_used)
+                q_h = s_used * _conformal_quantile_nonneg(norm_buf[h], a_used)
             last_q[h] = q_h
             lo = pt - q_h
             hi = pt + q_h
 
             raw_y = stream_trues[idx][h]
+            if isinstance(raw_y, bool):
+                raise ValidationError(f"Boolean value rejected in stream_trues at origin={s}, h={h}")
             obs_y = float(raw_y) if (raw_y is not None and math.isfinite(float(raw_y))) else None
             covered = (lo <= obs_y <= hi) if obs_y is not None else None
             abs_err = abs(obs_y - pt) if obs_y is not None else None
-            pending.append((fb_at, h, obs_y, lo, hi, abs_err, s_used))
+            heapq.heappush(pending, (fb_at, h, obs_y, lo, hi, abs_err, s_used))
 
             if obs_y is not None and covered is not None:
                 ev_y.append(obs_y)
@@ -441,21 +491,21 @@ def online_conformal_calibrate(
                 o_tot += 1
                 if covered:
                     o_hits += 1
-            trace.append(
-                ConformalIntervalStep(
-                    origin_idx=int(s),
-                    target_idx=target_idx,
-                    horizon_step=h + 1,
-                    point_pred=round(pt, 6),
-                    lower=round(lo, 6),
-                    upper=round(hi, 6),
-                    q_used=round(q_h, 6),
-                    scale_used=round(s_used, 6),
-                    alpha_t=round(a_used, 6),
-                    observed_y=round(obs_y, 6) if obs_y is not None else None,
-                    covered=covered,
-                    feedback_available_at=fb_at,
-                )
+            trace_dicts.append(
+                {
+                    "origin_idx": int(s),
+                    "target_idx": target_idx,
+                    "horizon_step": h + 1,
+                    "point_pred": round(pt, 6),
+                    "lower": round(lo, 6),
+                    "upper": round(hi, 6),
+                    "q_used": round(q_h, 6),
+                    "scale_used": round(s_used, 6),
+                    "alpha_t": round(a_used, 6),
+                    "observed_y": round(obs_y, 6) if obs_y is not None else None,
+                    "covered": covered,
+                    "feedback_available_at": fb_at,
+                }
             )
         origin_covs.append((o_hits / o_tot) if o_tot else None)
 
@@ -467,7 +517,7 @@ def online_conformal_calibrate(
     block_len = max(horizon, 7)
     cov_ci = _block_bootstrap_ci([1.0 if c else 0.0 for c in ev_cov], block_len=block_len)
     width_ci = _block_bootstrap_ci(ev_widths, block_len=block_len)
-    trace_payload = strict_json_dumps([asdict(st) for st in trace]).encode("utf-8")
+    trace_payload = strict_json_dumps(trace_dicts).encode("utf-8")
     method_label = "horizon_specific_split_conformal" if policy == "split_conformal" else f"online_{policy}"
     out: dict[str, Any] = {
         "method": method_label,
@@ -509,7 +559,7 @@ def online_conformal_calibrate(
         ),
     }
     if return_trace:
-        out["trace"] = [asdict(st) for st in trace]
+        out["trace"] = trace_dicts
     return out
 
 
@@ -528,7 +578,14 @@ def detect_causal_anomalies(
     flags: list[int] = [0] * len(series)
     scores: list[float] = [0.0] * len(series)
     for t in range(window, len(series)):
-        hist = sorted(float(series[i]) for i in range(t - window, t))
+        cur_v = float(series[t])
+        if not math.isfinite(cur_v):
+            scores[t] = 0.0
+            flags[t] = 0
+            continue
+        hist = sorted(float(series[i]) for i in range(t - window, t) if math.isfinite(float(series[i])))
+        if len(hist) < 2:
+            continue
         mid = len(hist) // 2
         med = hist[mid] if len(hist) % 2 == 1 else 0.5 * (hist[mid - 1] + hist[mid])
         devs = sorted(abs(v - med) for v in hist)
@@ -539,9 +596,9 @@ def detect_causal_anomalies(
             mu = sum(hist) / len(hist)
             scale = math.sqrt(sum((v - mu) ** 2 for v in hist) / len(hist))
         if scale < 1e-12:
-            z = 0.0 if abs(float(series[t]) - med) < 1e-12 else z_threshold + 1.0
+            z = 0.0 if abs(cur_v - med) < 1e-12 else z_threshold + 1.0
         else:
-            z = abs(float(series[t]) - med) / scale
+            z = abs(cur_v - med) / scale
         scores[t] = round(z, 6)
         if z > z_threshold:
             flags[t] = 1
@@ -622,24 +679,27 @@ class TimeSeriesDiscoveryWorkflow:
         if not origins:
             raise ValidationError("Insufficient origins for rolling-origin CV with given context/gap/horizon")
 
+        H_tot = gap + H
         model_fns: dict[str, Any] = {
-            "naive": lambda tr, ex_tr, ex_fu: forecast_naive(tr, H),
-            "drift": lambda tr, ex_tr, ex_fu: forecast_drift(tr, H),
-            "seasonal_naive": lambda tr, ex_tr, ex_fu: forecast_seasonal_naive(tr, H, contract.season),
-            "moving_average": lambda tr, ex_tr, ex_fu: forecast_moving_average(tr, H, 4),
-            "holt_linear": lambda tr, ex_tr, ex_fu: forecast_holt_linear(tr, H),
-            "lag_ridge": lambda tr, ex_tr, ex_fu: forecast_lag_ridge(tr, H, lags=lags),
+            "naive": lambda tr, ex_tr, ex_fu: forecast_naive(tr, H_tot)[gap : H_tot],
+            "drift": lambda tr, ex_tr, ex_fu: forecast_drift(tr, H_tot)[gap : H_tot],
+            "seasonal_naive": lambda tr, ex_tr, ex_fu: forecast_seasonal_naive(tr, H_tot, contract.season)[gap : H_tot],
+            "moving_average": lambda tr, ex_tr, ex_fu: forecast_moving_average(tr, H_tot, 4)[gap : H_tot],
+            "holt_linear": lambda tr, ex_tr, ex_fu: forecast_holt_linear(tr, H_tot)[gap : H_tot],
+            "lag_ridge": lambda tr, ex_tr, ex_fu: forecast_lag_ridge(tr, H_tot, lags=lags)[gap : H_tot],
         }
         if exogenous is not None:
-            model_fns["exog_lag_ridge"] = lambda tr, ex_tr, ex_fu: forecast_exog_lag_ridge(tr, ex_tr, ex_fu, H, lags=lags)
+            model_fns["exog_lag_ridge"] = lambda tr, ex_tr, ex_fu: forecast_exog_lag_ridge(tr, ex_tr, ex_fu, H_tot, lags=lags)[gap : H_tot]
         if enable_tree_lag:
-            model_fns["tree_lag_gbdt"] = lambda tr, ex_tr, ex_fu: forecast_tree_lag_gbdt(tr, H, lags=lags)
+            model_fns["tree_lag_gbdt"] = lambda tr, ex_tr, ex_fu: (lambda p: p[gap : H_tot] if p is not None else None)(forecast_tree_lag_gbdt(tr, H_tot, lags=lags))
 
         # Split origins chronologically: first half -> model selection & conformal calibration;
         # second half -> untouched temporal test evaluation of point & interval metrics!
-        split_idx = max(1, len(origins) // 2)
+        if len(origins) < 2:
+            raise ValidationError("TimeSeriesDiscoveryWorkflow requires >= 2 rolling origins for disjoint cal/eval split")
+        split_idx = len(origins) // 2
         cal_origins = origins[:split_idx]
-        eval_origins = origins[split_idx:] if split_idx < len(origins) else origins
+        eval_origins = origins[split_idx:]
 
         active_models = list(model_fns.keys())
         cal_preds: dict[str, list[list[float]]] = {m: [] for m in active_models}

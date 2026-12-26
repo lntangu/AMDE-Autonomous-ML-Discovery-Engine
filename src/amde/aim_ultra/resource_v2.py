@@ -126,7 +126,11 @@ def scrub_environment(
     cleaned["PYTHONUTF8"] = "1"
     cleaned["PYTHONIOENCODING"] = "utf-8"
     cleaned["PYTHONDONTWRITEBYTECODE"] = "1"
+    # Preserve caller's PYTHONNOUSERSITE when user site-packages host required deps (e.g. numpy).
     cleaned["PYTHONNOUSERSITE"] = cleaned.get("PYTHONNOUSERSITE", "0")
+    for danger_key in ("LD_PRELOAD", "LD_LIBRARY_PATH", "PYTHONSTARTUP", "PYTHONINSPECT", "PYTHONPATH"):
+        if danger_key != "PYTHONPATH" or pythonpath is None:
+            cleaned.pop(danger_key, None)
 
     if not allow_gpu:
         cleaned["CUDA_VISIBLE_DEVICES"] = ""
@@ -436,11 +440,13 @@ def collect_memory_report(
     elif sys.platform.startswith("linux"):
         cgroup_source = "UNAVAILABLE"
         try:
-            cg_line = Path("/proc/self/cgroup").read_text(encoding="utf-8").strip()
-            if "::" in cg_line:
-                rel = cg_line.split("::", 1)[1].lstrip("/")
-                cand = Path("/sys/fs/cgroup") / rel
-                if cand.is_dir():
+            cg_text = Path("/proc/self/cgroup").read_text(encoding="utf-8")
+            cg_v2_line = next((ln.strip() for ln in cg_text.splitlines() if ln.startswith("0::")), "")
+            if cg_v2_line:
+                rel = cg_v2_line.split("::", 1)[1].lstrip("/")
+                cg_root = Path("/sys/fs/cgroup").resolve()
+                cand = (cg_root / rel).resolve()
+                if cand.is_relative_to(cg_root) and cand.is_dir():
                     cg_dir = cand
                     cgroup_source = "KERNEL_PROC_SELF_CGROUP"
                 else:
@@ -697,10 +703,12 @@ class ResourceControllerV2:
         if gpu_device_index is not None:
             require_int_not_bool(gpu_device_index, "gpu_device_index", min_value=0, max_value=15)
 
-        if require_gpu and (not self.budget.allow_gpu or not self.profile.gpu_devices):
+        if (require_gpu or gpu_device_index is not None or vram_mib > 0.0) and (
+            not self.budget.allow_gpu or not self.profile.gpu_devices
+        ):
             with self._lock:
                 self._totals.leases_rejected += 1
-            raise ResourceLimitError(f"Component {component!r} requested GPU but budget.allow_gpu=False")
+            raise ResourceLimitError(f"Component {component!r} requested GPU but budget.allow_gpu=False or no GPU in profile")
 
         dev: GpuDeviceBudget | None = None
         if gpu_device_index is not None:

@@ -18,10 +18,14 @@ from amde_v8.modalities import (
 
 def extract_image_features(image_hwc: Sequence[Sequence[Sequence[float]]], *, hist_bins: int = 8) -> list[float]:
     """Extract deterministic luminance histogram, Sobel edge energy, and spatial quadrant means."""
+    if isinstance(hist_bins, bool) or not isinstance(hist_bins, int) or hist_bins < 1:
+        raise ValidationError("hist_bins must be an integer >= 1")
     h = len(image_hwc)
     if h == 0 or not image_hwc[0]:
         raise ValidationError("Empty 2D image")
     w = len(image_hwc[0])
+    if not image_hwc[0][0]:
+        raise ValidationError("Empty pixel channel list")
     c = len(image_hwc[0][0])
     if c not in (1, 3, 4):
         raise ValidationError(f"Unsupported channel count {c}; expected 1, 3, or 4")
@@ -30,10 +34,17 @@ def extract_image_features(image_hwc: Sequence[Sequence[Sequence[float]]], *, hi
     ch_sums = [0.0] * c
     hist = [0.0] * hist_bins
     for y in range(h):
+        if len(image_hwc[y]) != w:
+            raise ValidationError(f"Ragged 2D image row at y={y}; expected width {w}")
         for x in range(w):
             px = image_hwc[y][x]
+            if len(px) != c:
+                raise ValidationError(f"Inconsistent channel count at ({y},{x}); expected {c}")
             for ch in range(c):
-                ch_sums[ch] += float(px[ch])
+                val = float(px[ch])
+                if not math.isfinite(val):
+                    raise ValidationError(f"Non-finite pixel value at ({y},{x},{ch})")
+                ch_sums[ch] += val
             lum = float(px[0]) if c == 1 else (0.299 * float(px[0]) + 0.587 * float(px[1]) + 0.114 * float(px[2]))
             # Normalize gracefully if values are 0..255 vs 0..1
             gray[y][x] = lum
@@ -83,6 +94,8 @@ def classify_images(
     test_images: Sequence[Sequence[Sequence[Sequence[float]]]],
     test_labels: Sequence[Any] | None = None,
 ) -> ModalityResult:
+    if not train_images or len(train_images) != len(train_labels):
+        raise ValidationError("classify_images requires non-empty equal-length train_images and train_labels")
     X_tr = [extract_image_features(im) for im in train_images]
     X_te = [extract_image_features(im) for im in test_images]
     centroids = nearest_centroid_fit(X_tr, train_labels)
@@ -98,6 +111,8 @@ def detect_image_anomalies(
     ref_images: Sequence[Sequence[Sequence[Sequence[float]]]],
     cand_images: Sequence[Sequence[Sequence[Sequence[float]]]],
 ) -> ModalityResult:
+    if not ref_images:
+        raise ValidationError("detect_image_anomalies requires non-empty ref_images")
     X_ref = [extract_image_features(im) for im in ref_images]
     dim = len(X_ref[0])
     mean_v = [sum(v[j] for v in X_ref) / len(X_ref) for j in range(dim)]

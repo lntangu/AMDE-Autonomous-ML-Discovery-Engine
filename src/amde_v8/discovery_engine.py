@@ -58,6 +58,17 @@ from amde_v8.modalities import accuracy as mod_accuracy
 from amde_v8.modalities import cosine_sim, l2_normalize, macro_f1 as mod_macro_f1, nearest_centroid_fit
 from amde_v8.modalities.cross_modal import fuse_multimodal_classify
 from amde_v8.nd_data import NDTensorContract
+from amde_v8.replay_contract import (
+    TaskReplaySpec,
+    TolerancePolicy,
+    TruthfulVerificationStatus,
+    VerificationReceipt,
+    canonical_digest_sha256,
+    compare_metric_with_tolerance,
+    default_environment_fingerprint,
+    make_verification_receipt,
+    resolve_truthful_status,
+)
 from amde_v8.task_intelligence import analyze_tabular_rows
 
 
@@ -84,6 +95,8 @@ class AdaptiveDiscoveryReport:
     report_artifact_sha256: str
     ledger_head_seq: int
     elapsed_ms: float
+    verification_status: str = "EVALUATED_UNVERIFIED"
+    verification_receipt: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -108,6 +121,8 @@ class AdaptiveDiscoveryReport:
             "report_artifact_sha256": self.report_artifact_sha256,
             "ledger_head_seq": self.ledger_head_seq,
             "elapsed_ms": self.elapsed_ms,
+            "verification_status": self.verification_status,
+            "verification_receipt": self.verification_receipt,
         }
 
 
@@ -546,18 +561,34 @@ class AdaptiveDiscoveryEngine:
                 else:
                     sub_idx = np.asarray(sorted(rng.choice(n_rows, size=sub_n, replace=False).tolist()), dtype=np.int64)
                 Xs, ys = Xtr[sub_idx], ytr_work[sub_idx]
+                # Group subsample rows by canonical content hash so duplicates never split across s_tr/s_va.
                 cut = max(2, int(0.75 * len(sub_idx)))
-                perm = rng.permutation(len(sub_idx))
-                if task == "classification":
-                    # Ensure all classes appear in screen train fold.
-                    s_tr = perm[:cut]
-                    if len(np.unique(ys[s_tr])) < len(classes):
-                        s_tr = np.arange(len(sub_idx))
-                        s_va = np.arange(len(sub_idx))
+                row_groups: dict[str, list[int]] = {}
+                for local_i in range(len(sub_idx)):
+                    rk = sha256_bytes(strict_json_dumps([(None if not math.isfinite(x) else float(x)) for x in Xs[local_i]]).encode("utf-8"))
+                    row_groups.setdefault(rk, []).append(local_i)
+                g_keys = list(row_groups.keys())
+                rng.shuffle(g_keys)
+                s_tr_l: list[int] = []
+                s_va_l: list[int] = []
+                for gk in g_keys:
+                    if len(s_tr_l) < cut:
+                        s_tr_l.extend(row_groups[gk])
                     else:
-                        s_va = perm[cut:] if len(perm[cut:]) >= 2 else perm[:cut]
+                        s_va_l.extend(row_groups[gk])
+                if not s_va_l:
+                    s_tr = np.arange(len(sub_idx))
+                    s_va = np.arange(len(sub_idx))
+                elif task == "classification" and len(np.unique(ys[s_tr_l])) < len(classes):
+                    s_tr = np.arange(len(sub_idx))
+                    s_va = np.arange(len(sub_idx))
                 else:
-                    s_tr, s_va = perm[:cut], perm[cut:]
+                    s_tr = np.asarray(s_tr_l, dtype=np.int64)
+                    s_va = np.asarray(s_va_l, dtype=np.int64)
+                if not np.array_equal(s_tr, s_va):
+                    s_tr_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_tr]]
+                    s_va_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_va]]
+                    assert_zero_duplicate_leakage(s_tr_rows, s_va_rows)
 
                 low_rmap = dict(_build_candidate_pool(task, seed=seed, n_estimators=low_n_est, include_optional_gbdt=include_optional_gbdt, n_jobs=n_jobs, temp_dir=td))
                 eval_timings_ms: dict[str, float] = {}
@@ -599,6 +630,7 @@ class AdaptiveDiscoveryEngine:
 
             # 4. Full-fidelity OOF evaluation (bounded by CancellationToken)
             oof_scores_by_member: dict[str, dict[str, Any]] = {}
+            raw_oof_metric_by_member: dict[str, float] = {}
             oof_preds_reg: dict[str, list[float]] = {}
             oof_probas_clf: dict[str, Any] = {}
             pareto_inputs: list[dict[str, Any]] = []
@@ -637,6 +669,7 @@ class AdaptiveDiscoveryEngine:
                         y_hat = np.argmax(oof_p, axis=1)
                         acc = float(accuracy_score(y_oof, y_hat))
                         oof_probas_clf[cid] = oof_p
+                        raw_oof_metric_by_member[cid] = ll
                         oof_scores_by_member[cid] = {"log_loss": round(ll, 6), "accuracy": round(acc, 6), "elapsed_ms": el_ms}
                         pareto_inputs.append({"id": cid, "loss": round(ll, 6), "elapsed_ms": el_ms})
                         store.record_experiment(f"{run_id}:{cid}", dataset_id, cid, "log_loss", ll, seed, {"accuracy": acc, "elapsed_ms": el_ms})
@@ -650,6 +683,7 @@ class AdaptiveDiscoveryEngine:
                         rmse = math.sqrt(float(mean_squared_error(y_oof, oof_r)))
                         r2 = float(r2_score(y_oof, oof_r))
                         oof_preds_reg[cid] = oof_r.tolist()
+                        raw_oof_metric_by_member[cid] = rmse
                         oof_scores_by_member[cid] = {"rmse": round(rmse, 6), "r2": round(r2, 6), "elapsed_ms": el_ms}
                         pareto_inputs.append({"id": cid, "loss": round(rmse, 6), "elapsed_ms": el_ms})
                         store.record_experiment(f"{run_id}:{cid}", dataset_id, cid, "rmse", rmse, seed, {"r2": r2, "elapsed_ms": el_ms})
@@ -658,14 +692,14 @@ class AdaptiveDiscoveryEngine:
 
             # 5. Leak-free OOF Caruana Ensemble Selection (keep only if >= best single)
             if task == "classification":
-                best_single = min(oof_scores_by_member, key=lambda k: oof_scores_by_member[k]["log_loss"])
+                best_single = min(raw_oof_metric_by_member, key=lambda k: raw_oof_metric_by_member[k])
                 ens_weights = _caruana_clf_logloss_weights(oof_probas_clf, y_oof.tolist(), max_steps=caruana_max_steps)
                 ens_oof_p = np.zeros((len(y_oof), len(classes)), dtype=np.float64)
                 for k, w in ens_weights.items():
                     if w > 0.0:
                         ens_oof_p += w * oof_probas_clf[k]
                 ens_ll = _multiclass_log_loss(ens_oof_p.tolist(), y_oof.tolist())
-                best_ll = oof_scores_by_member[best_single]["log_loss"]
+                best_ll = raw_oof_metric_by_member[best_single]
                 if sum(1 for w in ens_weights.values() if w > 0.0) >= 2 and ens_ll <= best_ll + 1e-9:
                     selection_decision = "SELECTED_CARUANA_ENSEMBLE"
                     selected_weights = {k: v for k, v in ens_weights.items() if v > 0.0}
@@ -682,14 +716,14 @@ class AdaptiveDiscoveryEngine:
                     "ensemble_oof_log_loss": round(ens_ll, 6),
                 }
             else:
-                best_single = min(oof_scores_by_member, key=lambda k: oof_scores_by_member[k]["rmse"])
+                best_single = min(raw_oof_metric_by_member, key=lambda k: raw_oof_metric_by_member[k])
                 ens_weights = _caruana_regression_weights(oof_preds_reg, y_oof.tolist(), max_steps=caruana_max_steps)
                 ens_oof_r = np.zeros(len(y_oof), dtype=np.float64)
                 for k, w in ens_weights.items():
                     if w > 0.0:
                         ens_oof_r += w * np.asarray(oof_preds_reg[k], dtype=np.float64)
                 ens_rmse = math.sqrt(float(mean_squared_error(y_oof, ens_oof_r)))
-                best_rmse = oof_scores_by_member[best_single]["rmse"]
+                best_rmse = raw_oof_metric_by_member[best_single]
                 if sum(1 for w in ens_weights.values() if w > 0.0) >= 2 and ens_rmse <= best_rmse + 1e-9:
                     selection_decision = "SELECTED_CARUANA_ENSEMBLE"
                     selected_weights = {k: v for k, v in ens_weights.items() if v > 0.0}
@@ -780,12 +814,112 @@ class AdaptiveDiscoveryEngine:
 
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             status = "PARTIAL_BUDGET_EXHAUSTED" if budget_exhausted else "COMPLETED"
+
+            # 8. Independent Replay Verification (zero shared cache/fitted estimators with selection step!)
+            metric_id = "log_loss" if task == "classification" else "rmse"
+            reported_oof_metric = float(
+                (cv_summary["ensemble_oof_log_loss"] if selection_decision == "SELECTED_CARUANA_ENSEMBLE" else cv_summary["best_single_log_loss"])
+                if task == "classification"
+                else (cv_summary["ensemble_oof_rmse"] if selection_decision == "SELECTED_CARUANA_ENSEMBLE" else cv_summary["best_single_rmse"])
+            )
+            # Use full-precision metric captured before rounding in cv_summary.
+            exact_reported_oof = float(ens_ll if (task == "classification" and selection_decision == "SELECTED_CARUANA_ENSEMBLE") else (best_ll if task == "classification" else (ens_rmse if selection_decision == "SELECTED_CARUANA_ENSEMBLE" else best_rmse)))
+            # Note: cv_summary stores rounded(6) for display; compare against exact float in receipt.
+            tol_policy = TolerancePolicy(mode="deterministic_fp", abs_tol=1e-9, rel_tol=1e-9)
+            replay_spec = TaskReplaySpec(
+                orchestrator_id="adaptive_discovery_engine",
+                task_id=run_id,
+                objective=f"{task}:{metric_id}",
+                adapter_id="adaptive_discovery_engine",
+                adapter_version="8.0.0",
+                input_digest_sha256=ds_sha,
+                preprocessing_spec={"kind": "SimpleImputer(median)+StandardScaler(linear)", "feature_columns": list(cols)},
+                split_spec={"method": "StratifiedGroupKFold_or_GroupKFold", "n_splits": int(n_splits), "oof_rows": int(len(y_oof))},
+                seed=int(seed),
+                resource_budget={"time_budget_s": float(max(1e-3, time_budget_s)), "max_threads": int(max(1, n_jobs))},
+                search_space={"members": sorted(selected_weights.keys()), "include_optional_gbdt": bool(include_optional_gbdt)},
+                constraints={"caruana_max_steps": int(caruana_max_steps), "enable_multi_fidelity": bool(enable_multi_fidelity)},
+                environment_fingerprint=default_environment_fingerprint(),
+                output_contract={"metric_id": metric_id, "direction": "minimize"},
+                tolerance_policy=tol_policy,
+            )
+            ver_receipt: VerificationReceipt | None = None
+            ver_status = TruthfulVerificationStatus.INCOMPLETE
+            ver_reason = "budget_exhausted"
+            if not budget_exhausted:
+                try:
+                    fresh_splits = _make_group_splits(X_oof, y_oof, task=task, n_splits=n_splits, seed=seed)
+                    cand_digest = canonical_digest_sha256({"members": selected_weights, "selection_decision": selection_decision})
+                    if task == "classification":
+                        rpl_p = np.zeros((len(y_oof), len(classes)), dtype=np.float64)
+                        for cid, w in selected_weights.items():
+                            for tr_i, va_i in fresh_splits:
+                                est = clone(est_map[cid])
+                                est.fit(X_oof[tr_i], y_oof[tr_i])
+                                pr = np.asarray(est.predict_proba(X_oof[va_i]), dtype=np.float64)
+                                if pr.shape[1] == len(classes):
+                                    rpl_p[va_i] += w * pr
+                                else:
+                                    for col_i, cls_label in enumerate(est.classes_):
+                                        rpl_p[va_i, int(cls_label)] += w * pr[:, col_i]
+                        replayed_metric = _multiclass_log_loss(rpl_p.tolist(), y_oof.tolist())
+                    else:
+                        rpl_r = np.zeros(len(y_oof), dtype=np.float64)
+                        for cid, w in selected_weights.items():
+                            for tr_i, va_i in fresh_splits:
+                                est = clone(est_map[cid])
+                                est.fit(X_oof[tr_i], y_oof[tr_i])
+                                rpl_r[va_i] += w * np.asarray(est.predict(X_oof[va_i]), dtype=np.float64)
+                        replayed_metric = math.sqrt(float(mean_squared_error(y_oof, rpl_r)))
+                    within_tol, abs_diff = compare_metric_with_tolerance(exact_reported_oof, replayed_metric, tol_policy)
+                    r_checks = [
+                        {"check": "fresh_oof_replay_match", "ok": within_tol, "reported": exact_reported_oof, "replayed": replayed_metric, "abs_diff": abs_diff},
+                        {"check": "reported_summary_rounded_consistency", "ok": abs(round(exact_reported_oof, 6) - reported_oof_metric) <= 1e-6},
+                    ]
+                    ver_receipt = make_verification_receipt(
+                        receipt_id=f"ade:{run_id}:{replay_spec.spec_sha256()[:12]}",
+                        spec=replay_spec,
+                        candidate_id=selection_decision,
+                        candidate_digest_sha256=cand_digest,
+                        artifact_digest_sha256=plan_sha,
+                        verifier_id="adaptive-engine-independent-replay-v8",
+                        verifier_version="1.0.0",
+                        verdict="VERIFIED" if all(c["ok"] for c in r_checks) else "REJECTED",
+                        reported_metric=exact_reported_oof,
+                        replayed_metric=replayed_metric,
+                        abs_diff=abs_diff,
+                        within_tolerance=within_tol,
+                        checks=r_checks,
+                        reason="verified" if all(c["ok"] for c in r_checks) else "oof_replay_mismatch",
+                        source_role="VERIFIER",
+                        isolated_replay=False,
+                    )
+                    ver_status, ver_reason = resolve_truthful_status(
+                        eval_ok=True,
+                        receipt=ver_receipt,
+                        expected_spec=replay_spec,
+                        expected_candidate_digest=cand_digest,
+                        expected_artifact_digest=plan_sha,
+                    )
+                except Exception as exc:
+                    ver_status = TruthfulVerificationStatus.ERROR
+                    ver_reason = f"replay_error:{type(exc).__name__}:{exc}"
+
+            ver_receipt_dict = None if ver_receipt is None else ver_receipt.to_dict()
             atlas.upsert_node(
                 f"exp:{run_id}",
                 "experiment",
                 f"{run_id}:{selection_decision}",
-                status="VERIFIED",
-                metadata={"members": selected_weights, "calibration_decision": cal_decision, "test_metrics": test_metrics},
+                status=ver_status.value,
+                metadata={
+                    "members": selected_weights,
+                    "calibration_decision": cal_decision,
+                    "test_metrics": test_metrics,
+                    "independent_replay_verified": ver_status == TruthfulVerificationStatus.VERIFIED,
+                    "verification_reason": ver_reason,
+                    "replay_spec_sha256": replay_spec.spec_sha256(),
+                    "receipt_sha256": None if ver_receipt is None else ver_receipt.receipt_sha256,
+                },
                 provenance={"plan_artifact_sha256": plan_sha},
             )
             atlas.add_edge(f"exp:{run_id}", "EVALUATED_ON", f"dataset:{dataset_id}:{ds_sha[:12]}", evidence={"task": task})
@@ -808,10 +942,13 @@ class AdaptiveDiscoveryEngine:
                 "missing_modality_stress": {},
                 "resource_report": mem_rep,
                 "plan_artifact_sha256": plan_sha,
+                "replay_spec": replay_spec.to_dict(),
+                "verification_status": ver_status.value,
+                "verification_receipt": ver_receipt_dict,
                 "elapsed_ms": elapsed_ms,
             }
             rep_sha = registry.put_bytes(strict_json_dumps(report_doc).encode("utf-8"))
-            ledger.append(f"{run_id}:done", "ADAPTIVE_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "selection": selection_decision, "status": status}, actor="amde_v8.discovery_engine")
+            ledger.append(f"{run_id}:done", "ADAPTIVE_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "selection": selection_decision, "status": status, "verification_status": ver_status.value}, actor="amde_v8.discovery_engine")
             ok_chain, head_seq, chain_msg = ledger.verify_chain_streaming()
             if not ok_chain:
                 raise RuntimeError(f"WAL ledger verification failed: {chain_msg}")
@@ -838,6 +975,8 @@ class AdaptiveDiscoveryEngine:
             report_artifact_sha256=rep_sha,
             ledger_head_seq=head_seq,
             elapsed_ms=elapsed_ms,
+            verification_status=ver_status.value,
+            verification_receipt=ver_receipt_dict,
         )
 
     def discover_multimodal(
@@ -861,7 +1000,18 @@ class AdaptiveDiscoveryEngine:
             c.validate()
 
         mem_rep = self.resources.verify_enforcement(require_hard_limit=False).to_dict()
-        ds_sha = sha256_bytes(strict_json_dumps({"mods": mod_names, "n_train": len(train_labels), "n_test": len(test_labels), "seed": seed}).encode("utf-8"))
+        ds_sha = sha256_bytes(
+            strict_json_dumps(
+                {
+                    "mods": mod_names,
+                    "train_modalities": {m: [None if v is None else [float(x) for x in v] for v in train_modalities[m]] for m in mod_names},
+                    "train_labels": list(train_labels),
+                    "test_modalities": {m: [None if v is None else [float(x) for x in v] for v in test_modalities[m]] for m in mod_names},
+                    "test_labels": list(test_labels),
+                    "seed": int(seed),
+                }
+            ).encode("utf-8")
+        )
 
         # Split train -> inner train/val so fusion strategy selection NEVER peeks at test!
         n_tr = len(train_labels)
@@ -938,8 +1088,76 @@ class AdaptiveDiscoveryEngine:
             store.record_experiment(f"{run_id}:{winner_id}", dataset_id, winner_id, "f1_macro", full_f1, seed, {"fusion": chosen_fusion, "modalities": mod_names})
             plan_doc = {"run_id": run_id, "mode": "multimodal", "modalities": mod_names, "nd_contracts_validated": len(nd_contracts), "dataset_sha256": ds_sha, "selected_strategy": winner_id}
             plan_sha = registry.put_bytes(strict_json_dumps(plan_doc).encode("utf-8"))
-            atlas.upsert_node(f"dataset:{dataset_id}:{ds_sha[:12]}", "dataset", dataset_id, status="VERIFIED", metadata={"modalities": mod_names}, provenance={"run_id": run_id})
-            atlas.upsert_node(f"exp:{run_id}", "experiment", f"{run_id}:{winner_id}", status="VERIFIED", metadata=full_test_res.metrics, provenance={"plan_artifact_sha256": plan_sha})
+            atlas.upsert_node(f"dataset:{dataset_id}:{ds_sha[:12]}", "dataset", dataset_id, status="OBSERVED", metadata={"modalities": mod_names}, provenance={"run_id": run_id})
+            # Independent fresh multimodal fusion replay
+            mm_tol = TolerancePolicy(mode="deterministic_fp", abs_tol=1e-9, rel_tol=1e-9)
+            mm_spec = TaskReplaySpec(
+                orchestrator_id="adaptive_discovery_engine",
+                task_id=run_id,
+                objective="multimodal_classification:f1_macro",
+                adapter_id="adaptive_discovery_engine_multimodal",
+                adapter_version="8.0.0",
+                input_digest_sha256=ds_sha,
+                preprocessing_spec={"kind": "l2_normalize_nearest_centroid", "modalities": mod_names},
+                split_spec={"kind": "inner_val_mod4", "n_train": int(n_tr), "n_test": int(len(test_labels))},
+                seed=int(seed),
+                resource_budget={"max_threads": 1},
+                search_space={"fusion": chosen_fusion, "winner_id": winner_id},
+                constraints={"nd_contracts_validated": int(len(nd_contracts))},
+                environment_fingerprint=default_environment_fingerprint(),
+                output_contract={"metric_id": "f1_macro", "direction": "maximize"},
+                tolerance_policy=mm_tol,
+            )
+            mm_cand_sha = canonical_digest_sha256({"winner_id": winner_id, "fusion": chosen_fusion, "modalities": mod_names})
+            mm_receipt: VerificationReceipt | None = None
+            mm_ver_status = TruthfulVerificationStatus.EVALUATED_UNVERIFIED
+            try:
+                mm_replay = fuse_multimodal_classify(train_modalities, train_labels, test_modalities, test_labels, fusion=chosen_fusion)
+                rpl_f1 = float(mm_replay.metrics["f1_macro"])
+                mm_ok, mm_diff = compare_metric_with_tolerance(full_f1, rpl_f1, mm_tol)
+                mm_checks = [{"check": "multimodal_fusion_replay_match", "ok": mm_ok, "reported": full_f1, "replayed": rpl_f1, "abs_diff": mm_diff}]
+                mm_receipt = make_verification_receipt(
+                    receipt_id=f"ade-mm:{run_id}:{mm_spec.spec_sha256()[:12]}",
+                    spec=mm_spec,
+                    candidate_id=winner_id,
+                    candidate_digest_sha256=mm_cand_sha,
+                    artifact_digest_sha256=plan_sha,
+                    verifier_id="adaptive-engine-independent-replay-v8",
+                    verifier_version="1.0.0",
+                    verdict="VERIFIED" if mm_ok else "REJECTED",
+                    reported_metric=full_f1,
+                    replayed_metric=rpl_f1,
+                    abs_diff=mm_diff,
+                    within_tolerance=mm_ok,
+                    checks=mm_checks,
+                    reason="verified" if mm_ok else "multimodal_replay_mismatch",
+                    source_role="VERIFIER",
+                    isolated_replay=False,
+                )
+                mm_ver_status, _ = resolve_truthful_status(
+                    eval_ok=True,
+                    receipt=mm_receipt,
+                    expected_spec=mm_spec,
+                    expected_candidate_digest=mm_cand_sha,
+                    expected_artifact_digest=plan_sha,
+                )
+            except Exception:
+                mm_ver_status = TruthfulVerificationStatus.ERROR
+            mm_receipt_dict = None if mm_receipt is None else mm_receipt.to_dict()
+
+            atlas.upsert_node(
+                f"exp:{run_id}",
+                "experiment",
+                f"{run_id}:{winner_id}",
+                status=mm_ver_status.value,
+                metadata={
+                    **full_test_res.metrics,
+                    "independent_replay_verified": mm_ver_status == TruthfulVerificationStatus.VERIFIED,
+                    "replay_spec_sha256": mm_spec.spec_sha256(),
+                    "receipt_sha256": None if mm_receipt is None else mm_receipt.receipt_sha256,
+                },
+                provenance={"plan_artifact_sha256": plan_sha},
+            )
             atlas.add_edge(f"exp:{run_id}", "EVALUATED_ON", f"dataset:{dataset_id}:{ds_sha[:12]}", evidence={"fusion": chosen_fusion})
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             report_doc = {
@@ -961,10 +1179,13 @@ class AdaptiveDiscoveryEngine:
                 "missing_modality_stress": stress,
                 "resource_report": mem_rep,
                 "plan_artifact_sha256": plan_sha,
+                "replay_spec": mm_spec.to_dict(),
+                "verification_status": mm_ver_status.value,
+                "verification_receipt": mm_receipt_dict,
                 "elapsed_ms": elapsed_ms,
             }
             rep_sha = registry.put_bytes(strict_json_dumps(report_doc).encode("utf-8"))
-            ledger.append(f"{run_id}:done", "MULTIMODAL_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "winner": winner_id}, actor="amde_v8.discovery_engine")
+            ledger.append(f"{run_id}:done", "MULTIMODAL_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "winner": winner_id, "verification_status": mm_ver_status.value}, actor="amde_v8.discovery_engine")
             ok_chain, head_seq, chain_msg = ledger.verify_chain_streaming()
             if not ok_chain:
                 raise RuntimeError(f"WAL ledger verification failed: {chain_msg}")
@@ -991,6 +1212,8 @@ class AdaptiveDiscoveryEngine:
             report_artifact_sha256=rep_sha,
             ledger_head_seq=head_seq,
             elapsed_ms=elapsed_ms,
+            verification_status=mm_ver_status.value,
+            verification_receipt=mm_receipt_dict,
         )
 
 

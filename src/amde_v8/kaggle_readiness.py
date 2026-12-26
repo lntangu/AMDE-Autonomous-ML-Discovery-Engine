@@ -97,26 +97,32 @@ def write_validated_submission_csv(
         raise ValidationError("ids and preds must be non-empty and equal length")
     path = Path(out_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow([id_col, pred_col])
-        for rid, pv in zip(ids, preds, strict=True):
-            fv = float(pv)
-            if not math.isfinite(fv):
-                raise ValidationError(f"Non-finite prediction rejected for id={rid!r}: {fv!r}")
-            w.writerow([rid, repr(fv)])
-    check = validate_submission_file(
-        path,
-        expected_id_col=id_col,
-        expected_pred_cols=[pred_col],
-        expected_ids=ids,
-        expected_rows=len(ids),
-        min_value=min_value,
-        max_value=max_value,
-    )
-    if not check["valid"]:
-        raise ValidationError(f"Generated submission failed validation: {check['errors']}")
-    return check
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    try:
+        with tmp_path.open("w", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow([id_col, pred_col])
+            for rid, pv in zip(ids, preds, strict=True):
+                fv = float(pv)
+                if not math.isfinite(fv):
+                    raise ValidationError(f"Non-finite prediction rejected for id={rid!r}: {fv!r}")
+                w.writerow([rid, repr(fv)])
+        check = validate_submission_file(
+            tmp_path,
+            expected_id_col=id_col,
+            expected_pred_cols=[pred_col],
+            expected_ids=ids,
+            expected_rows=len(ids),
+            min_value=min_value,
+            max_value=max_value,
+        )
+        if not check["valid"]:
+            raise ValidationError(f"Generated submission failed validation: {check['errors']}")
+        tmp_path.replace(path)
+        return check
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def competition_compliance_checklist() -> dict[str, Any]:

@@ -36,15 +36,30 @@ def _dft_twiddles(m: int) -> tuple[tuple[float, ...], tuple[tuple[tuple[float, .
     return win, tuple(rows)
 
 
-def read_wav_mono(path: str | Path) -> tuple[list[float], int]:
-    """Load 16-bit PCM WAV via stdlib `wave` and mix down to mono in [-1, 1]."""
+_MAX_WAV_BYTES = 32 * 1024 * 1024
+
+
+def read_wav_mono(path: str | Path, *, max_bytes: int = _MAX_WAV_BYTES) -> tuple[list[float], int]:
+    """Load 16-bit PCM WAV via stdlib `wave` and mix down to mono in [-1, 1] with header byte cap."""
+    if isinstance(max_bytes, bool) or max_bytes < 2:
+        raise ValidationError("max_bytes must be an integer >= 2")
     with wave.open(str(path), "rb") as wf:
         sr = wf.getframerate()
         nch = wf.getnchannels()
         sw = wf.getsampwidth()
-        frames = wf.readframes(wf.getnframes())
-    if sw != 2:
-        raise ValidationError(f"Only 16-bit PCM WAV supported, got sample width {sw}")
+        nframes = wf.getnframes()
+        if sw != 2:
+            raise ValidationError(f"Only 16-bit PCM WAV supported, got sample width {sw}")
+        if nch < 1 or sr <= 0 or nframes < 0:
+            raise ValidationError(f"Invalid WAV header: channels={nch}, sample_rate={sr}, frames={nframes}")
+        expected_bytes = nframes * nch * sw
+        if expected_bytes > max_bytes:
+            raise ValidationError(f"WAV payload {expected_bytes} bytes exceeds max_bytes={max_bytes}")
+        frames = wf.readframes(nframes)
+    if len(frames) > max_bytes:
+        raise ValidationError(f"WAV read payload {len(frames)} bytes exceeds max_bytes={max_bytes}")
+    if len(frames) % (2 * nch) != 0:
+        raise ValidationError(f"Truncated 16-bit PCM frame payload: {len(frames)} bytes for {nch} channel(s)")
     raw = struct.unpack(f"<{len(frames) // 2}h", frames)
     mono = [
         sum(raw[i : i + nch]) / (nch * 32768.0)
@@ -56,8 +71,12 @@ def read_wav_mono(path: str | Path) -> tuple[list[float], int]:
 def extract_audio_features(samples: Sequence[float], sample_rate_hz: int, *, n_bands: int = 8) -> list[float]:
     """Extract RMS, zero-crossing rate, spectral centroid, bandwidth, rolloff, and band energies."""
     n = len(samples)
-    if n < 8 or sample_rate_hz <= 0:
+    if n < 8 or isinstance(sample_rate_hz, bool) or sample_rate_hz <= 0:
         raise ValidationError("Audio requires >= 8 samples and sample_rate_hz > 0")
+    if isinstance(n_bands, bool) or not isinstance(n_bands, int) or n_bands < 1:
+        raise ValidationError("n_bands must be an integer >= 1")
+    if any(not math.isfinite(float(x)) for x in samples):
+        raise ValidationError("Audio samples must be finite")
     rms = math.sqrt(sum(float(x) * float(x) for x in samples) / n)
     zc = sum(1 for i in range(1, n) if (samples[i - 1] >= 0.0) != (samples[i] >= 0.0)) / (n - 1)
 

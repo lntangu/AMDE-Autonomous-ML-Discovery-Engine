@@ -12,6 +12,7 @@ Zero eager heavy-ML imports at CLI startup (`PR-010`). Supports JSON (default) a
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -657,7 +658,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.cmd in ("approve", "reject"):
                 ev_type = "EVOLUTION_APPROVED_RECORD" if args.cmd == "approve" else "EVOLUTION_REJECTED_RECORD"
                 with WalEventLedger(args.ws / "ledger.sqlite3") as led:
-                    ev = led.append(f"evo:{args.cmd}:{args.sha[:12]}:{len(args.note)}", ev_type, {"proposal_sha256": args.sha, "note": args.note}, actor="human_reviewer")
+                    note_h = hashlib.sha256(args.note.encode("utf-8")).hexdigest()[:8]
+                    ev = led.append(f"evo:{args.cmd}:{args.sha[:12]}:{note_h}", ev_type, {"proposal_sha256": args.sha, "note": args.note}, actor="human_reviewer")
                 _emit({"recorded": ev_type, "proposal_sha256": args.sha, "event_sha256": ev["event_sha256"], "note": "recorded only; no source files modified"}, human=human)
                 return 0
 

@@ -9,16 +9,107 @@ Preserves the verified AIM ULTRA GA `8122a33:src/amde/aim_ultra/ledger_wal.py` c
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
 import sqlite3
 import tempfile
-from typing import Any, Mapping
+import threading
+import time
+from typing import Any, Iterator, Mapping
+
+try:
+    import fcntl as _fcntl  # type: ignore[import-not-found]
+except ImportError:
+    _fcntl = None  # type: ignore[assignment]
+
+try:
+    import msvcrt as _msvcrt  # type: ignore[import-not-found]
+except ImportError:
+    _msvcrt = None  # type: ignore[assignment]
 
 from amde_v75.core import SecurityBoundaryError, ValidationError, strict_json_dumps, utc_now_iso
 
 GENESIS_HASH = "0" * 64
+_THREAD_LOCKS_GUARD = threading.Lock()
+_THREAD_LOCKS: dict[str, threading.RLock] = {}
+
+
+def _get_thread_lock(key: str) -> threading.RLock:
+    with _THREAD_LOCKS_GUARD:
+        lock = _THREAD_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _THREAD_LOCKS[key] = lock
+        return lock
+
+
+@contextmanager
+def _cross_process_anchor_lock(anchor_path: Path, timeout_s: float = 30.0) -> Iterator[None]:
+    """Serialize SQLite WAL commit + anchor sidecar replacement across threads and processes.
+
+    Eliminates the TOCTOU regression where Writer A commits seq=3, Writer B commits seq=4 and
+    writes anchor seq=4, and Writer A then overwrites anchor back to seq=3.
+    """
+    if anchor_path.is_symlink():
+        raise TamperDetectedError(f"Symlink rejected at WAL anchor path: {anchor_path}")
+    resolved = str(anchor_path.resolve())
+    tlock = _get_thread_lock(resolved)
+    with tlock:
+        lock_path = anchor_path.with_suffix(anchor_path.suffix + ".lock")
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        if lock_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at WAL anchor lock path: {lock_path}")
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(str(lock_path), flags, 0o600)
+        except OSError as exc:
+            if getattr(exc, "errno", None) == 40:  # ELOOP on POSIX symlink race
+                raise TamperDetectedError(f"Symlink rejected at WAL anchor lock path: {lock_path}") from exc
+            raise
+        fh = os.fdopen(fd, "r+b")
+        locked = False
+        try:
+            if _fcntl is not None:
+                deadline = time.monotonic() + timeout_s
+                while True:
+                    try:
+                        _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+                        locked = True
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"Timed out acquiring WAL anchor lock: {lock_path}") from None
+                        time.sleep(0.005)
+            elif _msvcrt is not None:
+                fh.seek(0, os.SEEK_END)
+                if fh.tell() == 0:
+                    fh.write(b"\0")
+                    fh.flush()
+                deadline = time.monotonic() + timeout_s
+                while True:
+                    try:
+                        fh.seek(0)
+                        _msvcrt.locking(fh.fileno(), _msvcrt.LK_NBLCK, 1)
+                        locked = True
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"Timed out acquiring WAL anchor lock: {lock_path}") from None
+                        time.sleep(0.005)
+            yield
+        finally:
+            if locked:
+                try:
+                    if _fcntl is not None:
+                        _fcntl.flock(fh.fileno(), _fcntl.LOCK_UN)
+                    elif _msvcrt is not None:
+                        fh.seek(0)
+                        _msvcrt.locking(fh.fileno(), _msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            fh.close()
 
 
 def _atomic_write_text(target: Path, text: str) -> None:
@@ -30,6 +121,16 @@ def _atomic_write_text(target: Path, text: str) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp_name, target)
+        if os.name == "posix":
+            dir_fd: int | None = None
+            try:
+                dir_fd = os.open(str(target.parent), os.O_RDONLY)
+                os.fsync(dir_fd)
+            except OSError:
+                pass
+            finally:
+                if dir_fd is not None:
+                    os.close(dir_fd)
     except Exception:
         if os.path.exists(tmp_name):
             os.unlink(tmp_name)
@@ -52,15 +153,25 @@ class WalEventLedger:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         if self.db_path.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at WAL ledger path: {self.db_path}")
+        for suf in ("-wal", "-shm"):
+            sidecar = self.db_path.with_name(self.db_path.name + suf)
+            if sidecar.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at WAL sidecar path: {sidecar}")
         self.anchor_path = Path(anchor_path) if anchor_path is not None else self.db_path.with_suffix(".anchor.json")
+        if self.anchor_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at WAL anchor path: {self.anchor_path}")
+        lock_path = self.anchor_path.with_suffix(self.anchor_path.suffix + ".lock")
+        if lock_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at WAL anchor lock path: {lock_path}")
         self._conn: sqlite3.Connection | None = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
         self._conn.row_factory = sqlite3.Row
         try:
-            self._conn.execute("PRAGMA journal_mode=WAL")
-            self._conn.execute("PRAGMA synchronous=FULL")
-            self._conn.execute("PRAGMA foreign_keys=ON")
-            self._conn.execute("PRAGMA busy_timeout=30000")
-            self._init_schema()
+            with _cross_process_anchor_lock(self.anchor_path):
+                self._conn.execute("PRAGMA busy_timeout=30000")
+                self._conn.execute("PRAGMA journal_mode=WAL")
+                self._conn.execute("PRAGMA synchronous=FULL")
+                self._conn.execute("PRAGMA foreign_keys=ON")
+                self._init_schema()
         except Exception:
             self.close()
             raise
@@ -98,7 +209,8 @@ class WalEventLedger:
             )
             self._conn.execute("COMMIT")
         except Exception:
-            self._conn.execute("ROLLBACK")
+            if self._conn.in_transaction:
+                self._conn.execute("ROLLBACK")
             raise
 
     def close(self) -> None:
@@ -123,40 +235,42 @@ class WalEventLedger:
         if not event_id or not event_type:
             raise ValidationError("event_id and event_type must be non-empty")
         payload_json = strict_json_dumps(dict(payload))
-        self._conn.execute("BEGIN IMMEDIATE")
-        try:
-            existing = self._conn.execute("SELECT * FROM events WHERE event_id = ?", (event_id,)).fetchone()
-            if existing is not None:
-                if existing["event_type"] == event_type and existing["payload_json"] == payload_json:
-                    self._conn.execute("COMMIT")
-                    return dict(existing)
-                raise IdempotencyConflictError(f"event_id '{event_id}' already exists with different payload")
+        with _cross_process_anchor_lock(self.anchor_path):
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                existing = self._conn.execute("SELECT * FROM events WHERE event_id = ?", (event_id,)).fetchone()
+                if existing is not None:
+                    if existing["event_type"] == event_type and existing["payload_json"] == payload_json and existing["actor"] == actor:
+                        self._conn.execute("COMMIT")
+                        return dict(existing)
+                    raise IdempotencyConflictError(f"event_id '{event_id}' already exists with different payload/actor")
 
-            meta = self._conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE singleton_id = 1").fetchone()
-            seq = int(meta["head_seq"]) + 1
-            prev_hash = str(meta["head_sha256"])
-            created_at = utc_now_iso()
-            body = f"{seq}|{event_id}|{event_type}|{actor}|{created_at}|{prev_hash}|{payload_json}"
-            ev_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()
-            self._conn.execute(
-                """
-                INSERT INTO events(seq, event_id, event_type, actor, payload_json, prev_sha256, event_sha256, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (seq, event_id, event_type, actor, payload_json, prev_hash, ev_hash, created_at),
+                meta = self._conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE singleton_id = 1").fetchone()
+                seq = int(meta["head_seq"]) + 1
+                prev_hash = str(meta["head_sha256"])
+                created_at = utc_now_iso()
+                body = f"{seq}|{event_id}|{event_type}|{actor}|{created_at}|{prev_hash}|{payload_json}"
+                ev_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                self._conn.execute(
+                    """
+                    INSERT INTO events(seq, event_id, event_type, actor, payload_json, prev_sha256, event_sha256, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (seq, event_id, event_type, actor, payload_json, prev_hash, ev_hash, created_at),
+                )
+                self._conn.execute(
+                    "UPDATE ledger_meta SET head_seq = ?, head_sha256 = ? WHERE singleton_id = 1",
+                    (seq, ev_hash),
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
+            _atomic_write_text(
+                self.anchor_path,
+                strict_json_dumps({"head_seq": seq, "head_sha256": ev_hash, "updated_at": created_at}, indent=2) + "\n",
             )
-            self._conn.execute(
-                "UPDATE ledger_meta SET head_seq = ?, head_sha256 = ? WHERE singleton_id = 1",
-                (seq, ev_hash),
-            )
-            self._conn.execute("COMMIT")
-        except Exception:
-            self._conn.execute("ROLLBACK")
-            raise
-        _atomic_write_text(
-            self.anchor_path,
-            strict_json_dumps({"head_seq": seq, "head_sha256": ev_hash, "updated_at": created_at}, indent=2) + "\n",
-        )
         return {
             "seq": seq,
             "event_id": event_id,
@@ -172,27 +286,48 @@ class WalEventLedger:
         assert self._conn is not None
         prev_hash = GENESIS_HASH
         expected_seq = 0
-        for row in self._conn.execute("SELECT * FROM events ORDER BY seq ASC"):
-            expected_seq += 1
-            if int(row["seq"]) != expected_seq:
-                return False, expected_seq, f"non-monotonic seq: got {row['seq']}"
-            if row["prev_sha256"] != prev_hash:
-                return False, expected_seq, f"prev_sha256 mismatch at seq={expected_seq}"
-            body = f"{row['seq']}|{row['event_id']}|{row['event_type']}|{row['actor']}|{row['created_at']}|{row['prev_sha256']}|{row['payload_json']}"
-            recomputed = hashlib.sha256(body.encode("utf-8")).hexdigest()
-            if row["event_sha256"] != recomputed:
-                return False, expected_seq, f"event_sha256 mismatch at seq={expected_seq}"
-            prev_hash = recomputed
-        head_seq, head_sha = self.fast_head()
-        if head_seq != expected_seq or head_sha != prev_hash:
-            return False, expected_seq, "ledger_meta head mismatch"
-        if self.anchor_path.is_file():
-            anc = strict_json_dumps_check(self.anchor_path.read_text(encoding="utf-8"))
-            if int(anc.get("head_seq", -1)) != head_seq or anc.get("head_sha256") != head_sha:
-                return False, expected_seq, "anchor sidecar mismatch"
-        return True, expected_seq, "OK"
+        with _cross_process_anchor_lock(self.anchor_path):
+            self._conn.execute("BEGIN")
+            try:
+                for row in self._conn.execute("SELECT * FROM events ORDER BY seq ASC"):
+                    expected_seq += 1
+                    if int(row["seq"]) != expected_seq:
+                        return False, expected_seq, f"non-monotonic seq: got {row['seq']}"
+                    if row["prev_sha256"] != prev_hash:
+                        return False, expected_seq, f"prev_sha256 mismatch at seq={expected_seq}"
+                    body = f"{row['seq']}|{row['event_id']}|{row['event_type']}|{row['actor']}|{row['created_at']}|{row['prev_sha256']}|{row['payload_json']}"
+                    recomputed = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                    if row["event_sha256"] != recomputed:
+                        return False, expected_seq, f"event_sha256 mismatch at seq={expected_seq}"
+                    try:
+                        strict_json_dumps_check(str(row["payload_json"]))
+                    except (ValueError, TypeError, ValidationError):
+                        return False, expected_seq, f"corrupt payload_json at seq={expected_seq}"
+                    prev_hash = recomputed
+                head_seq, head_sha = self.fast_head()
+                if head_seq != expected_seq or head_sha != prev_hash:
+                    return False, expected_seq, "ledger_meta head mismatch"
+                if self.anchor_path.is_symlink():
+                    return False, expected_seq, "anchor sidecar symlink rejected"
+                if self.anchor_path.is_file():
+                    try:
+                        anc = strict_json_dumps_check(self.anchor_path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError, TypeError, ValidationError):
+                        return False, expected_seq, "corrupt anchor sidecar"
+                    anc_seq = anc.get("head_seq", -1)
+                    if isinstance(anc_seq, bool) or not isinstance(anc_seq, int):
+                        return False, expected_seq, "corrupt anchor sidecar head_seq"
+                    if anc_seq != head_seq or anc.get("head_sha256") != head_sha:
+                        return False, expected_seq, "anchor sidecar mismatch"
+                return True, expected_seq, "OK"
+            finally:
+                self._conn.execute("COMMIT")
 
 
 def strict_json_dumps_check(text: str) -> dict[str, Any]:
     from amde_v75.core import strict_json_loads
-    return dict(strict_json_loads(text))
+
+    parsed = strict_json_loads(text)
+    if not isinstance(parsed, dict):
+        raise ValidationError(f"Expected JSON object in anchor sidecar, got {type(parsed).__name__}")
+    return parsed

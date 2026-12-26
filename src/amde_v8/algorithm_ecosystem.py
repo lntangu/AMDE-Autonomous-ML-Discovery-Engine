@@ -142,7 +142,7 @@ def _make_clf(algo_id: str, seed: int) -> Any:
     if algo_id == "catboost":
         from catboost import CatBoostClassifier
 
-        return CatBoostClassifier(iterations=50, random_seed=seed, verbose=0)
+        return CatBoostClassifier(iterations=50, random_seed=seed, verbose=0, allow_writing_files=False)
     raise ValidationError(f"Unknown classification algorithm: {algo_id!r}")
 
 
@@ -337,6 +337,11 @@ def run_gradient_optimizer(
     eps: float = 1e-8,
     weight_decay: float = 0.01,
 ) -> dict[str, Any]:
+    valid_methods = ("sgd", "momentum", "nesterov", "adagrad", "rmsprop", "adam", "adamw", "amsgrad", "coordinate_descent")
+    if method not in valid_methods:
+        raise ValidationError(f"Unknown gradient optimizer: {method!r}")
+    if not (0.0 <= beta1 < 1.0) or not (0.0 <= beta2 < 1.0):
+        raise ValidationError("beta1 and beta2 must be in [0, 1)")
     x = [float(v) for v in x0]
     d = len(x)
     m = [0.0] * d
@@ -481,6 +486,10 @@ def successive_halving(
     eta: int = 2,
     maximize: bool = True,
 ) -> list[dict[str, Any]]:
+    if isinstance(min_resource, bool) or not isinstance(min_resource, int) or min_resource < 1:
+        raise ValidationError("min_resource must be an integer >= 1")
+    if isinstance(eta, bool) or not isinstance(eta, int) or eta < 2:
+        raise ValidationError("eta must be an integer >= 2")
     active = list(candidates)
     r = min_resource
     history: list[dict[str, Any]] = []

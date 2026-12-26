@@ -14,6 +14,8 @@ from amde_v8.modalities import ModalityResult
 
 
 def forecast_naive(train: Sequence[float], horizon: int) -> list[float]:
+    if not train or isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValidationError("forecast_naive requires non-empty train and integer horizon >= 1")
     return [float(train[-1])] * horizon
 
 
@@ -64,6 +66,8 @@ def _solve_linear_system(A: list[list[float]], b: list[float]) -> list[float]:
 
 
 def forecast_lag_ridge(train: Sequence[float], horizon: int, *, lags: int = 4, alpha: float = 1e-2) -> list[float]:
+    if isinstance(lags, bool) or not isinstance(lags, int) or lags < 1:
+        raise ValidationError("lags must be an integer >= 1")
     if len(train) <= lags + 2:
         return forecast_holt_linear(train, horizon)
     d = lags + 1  # bias term

@@ -362,7 +362,7 @@ class AlgorithmDiscoveryEngine:
             evaluated: list[dict[str, Any]] = []
             diverged: list[dict[str, str]] = []
             sgd_search = 0.0
-            sgd_heldout = 0.0
+            sgd_heldout: float | None = None
 
             with self.resources.reserve_threads("v8_slice2_eval", 1):
                 for digest, (canon, orig_name) in unique_map.items():
@@ -399,8 +399,8 @@ class AlgorithmDiscoveryEngine:
                         diverged.append({"name": orig_name, "error": str(exc)})
                         ledger.append(f"{run_id}:div:{orig_name}", "CANDIDATE_DIVERGED", {"name": orig_name, "error": str(exc)}, actor="amde_v8.algo_discovery")
 
-            # Rank by held-out generalization (not search score alone!)
-            evaluated.sort(key=lambda r: (r["heldout_log10"], r["search_log10"], r["name"]), reverse=True)
+            # Rank strictly by search score so held-out landscapes stay untouched for reporting!
+            evaluated.sort(key=lambda r: (r["search_log10"], r["name"]), reverse=True)
 
             # 3. Independent bitwise Python-vs-Rust verification on top 5
             parity_verified_progs: list[IRProgram] = []
@@ -424,7 +424,7 @@ class AlgorithmDiscoveryEngine:
 
             winner = evaluated[0] if evaluated else None
             if winner is not None:
-                beats_sgd = winner["heldout_log10"] > sgd_heldout
+                beats_sgd = (sgd_heldout is not None) and (winner["heldout_log10"] > sgd_heldout)
                 status = "VERIFIED" if (beats_sgd and winner["parity"]["bitwise_parity_ok"]) else "CHALLENGED"
                 w_node = f"alg:ir:{winner['structural_sha256'][:12]}"
                 atlas.upsert_node(

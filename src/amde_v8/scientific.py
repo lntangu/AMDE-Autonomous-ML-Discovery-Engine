@@ -228,11 +228,39 @@ class IndependentScientificVerifier:
         cand_min = min(cand_means)
         base_min = min(base_means)
 
-        # Evaluate explicit hypothesis success/failure criteria
+        # Evaluate explicit hypothesis identity, seeds, and supported success/failure criteria (fail closed!).
         reasons: list[str] = []
         passed = replay_ok
         if not replay_ok:
             reasons.append(f"replay_mismatch:{replay_max_diff:.3e}")
+        rec_hid = recorded.get("hypothesis_id")
+        if rec_hid is not None and rec_hid != hypothesis.hypothesis_id:
+            passed = False
+            replay_ok = False
+            reasons.append(f"hypothesis_id_mismatch:{rec_hid}!={hypothesis.hypothesis_id}")
+        rec_seeds = recorded.get("seeds")
+        if rec_seeds is not None and list(rec_seeds) != list(seeds):
+            passed = False
+            replay_ok = False
+            reasons.append("seeds_mismatch")
+        supported_success = {"min_per_landscape_win_rate", "min_paired_ci_lo", "require_min_ge_baseline"}
+        unknown_sc = sorted(set(hypothesis.success_criteria.keys()) - supported_success)
+        if unknown_sc:
+            passed = False
+            reasons.append(f"unsupported_success_criteria:{unknown_sc}")
+        supported_failure = {"per_landscape_win_rate_below", "paired_ci_lo_lte"}
+        unknown_fc = sorted(set(hypothesis.failure_criteria.keys()) - supported_failure)
+        if unknown_fc:
+            passed = False
+            reasons.append(f"unsupported_failure_criteria:{unknown_fc}")
+        fc_wr = hypothesis.failure_criteria.get("per_landscape_win_rate_below")
+        if fc_wr is not None and min_ls_wr < float(fc_wr):
+            passed = False
+            reasons.append(f"failure_criterion_win_rate:{min_ls_wr}<{fc_wr}")
+        fc_ci = hypothesis.failure_criteria.get("paired_ci_lo_lte")
+        if fc_ci is not None and ci_lo <= float(fc_ci):
+            passed = False
+            reasons.append(f"failure_criterion_paired_ci_lo:{ci_lo}<={fc_ci}")
         req_wr = hypothesis.success_criteria.get("min_per_landscape_win_rate")
         if req_wr is not None and min_ls_wr < float(req_wr):
             passed = False
@@ -437,12 +465,16 @@ class ScientificDiscoveryEngine:
                             metadata=ver,
                             provenance={"artifact_sha256": art_sha, "run_id": run_id},
                         )
-                        edge_kind = "VERIFIED_BY" if final_status == "VERIFIED" else "REFUTED_BY"
+                        edge_kind = (
+                            "VERIFIED_BY"
+                            if final_status == "VERIFIED"
+                            else ("CONTRADICTED_BY" if final_status == "CONTRADICTED" else "REFUTED_BY")
+                        )
                         atlas.add_edge(f"hyp:{hyp.hypothesis_id}", edge_kind, ev_id, evidence={"verdict": final_status})
                         ledger.append(f"{run_id}:{plan.experiment_id}", "HYPOTHESIS_EVALUATED", {"hypothesis_id": hyp.hypothesis_id, "verdict": final_status, "artifact_sha256": art_sha}, actor=verifier.name)
                         outcomes.append({"plan": plan.to_dict(), "artifact_sha256": art_sha, "verification": ver})
                     except Exception as exc:
-                        outcomes.append({"plan": plan.to_dict(), "artifact_sha256": None, "verification": {"verdict": "CONTRADICTED", "reasons": [f"exec_error:{type(exc).__name__}:{exc}"]}})
+                        outcomes.append({"plan": plan.to_dict(), "artifact_sha256": None, "verification": {"verdict": "ERROR", "reasons": [f"exec_error:{type(exc).__name__}:{exc}"]}})
                         ledger.append(f"{run_id}:err:{plan.experiment_id}", "EXPERIMENT_FAILED", {"error": str(exc)}, actor="amde_v8.scientific")
 
             # 10. Generate Scientific Discovery Report

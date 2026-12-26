@@ -81,15 +81,29 @@ class FailureFrontierStore:
     def save(self) -> None:
         if self.path is None:
             return
+        import os
+        import tempfile
+
         self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = {"schema": "amde-v8-failure-frontier/1.0.0", "entries": [e.to_dict() for e in self.entries]}
-        self.path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{self.path.name}.", suffix=".tmp", dir=str(self.path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_name, self.path)
+        except BaseException:
+            Path(tmp_name).unlink(missing_ok=True)
+            raise
 
-    def add(self, entry: FrontierEntry) -> dict[str, Any]:
+    def add(self, entry: FrontierEntry, *, persist: bool = True) -> dict[str, Any]:
         entry.validate()
-        dup = self.check_repeat_risk(entry.statement, conditions_tag=entry.conditions_tag)
+        dup = self.check_repeat_risk(entry.statement, conditions_tag=entry.conditions_tag, domain=entry.domain)
         self.entries.append(entry)
-        self.save()
+        if persist:
+            self.save()
         return {"added": entry.entry_id, "repeat_warning": dup}
 
     def check_repeat_risk(
@@ -98,24 +112,35 @@ class FailureFrontierStore:
         *,
         conditions_tag: str = "default",
         similarity_threshold: float = 0.65,
+        domain: str | None = None,
+        blocking_states: frozenset[str] = frozenset({"FAILED_IMPLEMENTATION", "KNOWN_IMPOSSIBLE", "UNSUPPORTED_ENVIRONMENT", "INSUFFICIENT_EVIDENCE", "DEFERRED_BY_COST"}),
     ) -> dict[str, Any]:
-        """Flag near-duplicate prior attempts while allowing reconsideration if conditions changed."""
+        """Flag near-duplicate prior failure attempts while allowing reconsideration if conditions changed.
+
+        Never treats `NOT_YET_TESTED` (skipped/deferred-unrun) entries as blocking failures.
+        """
         matches = []
         for e in self.entries:
+            if domain is not None and e.domain != domain:
+                continue
             sim = jaccard_similarity(candidate_statement, e.statement)
             if sim >= similarity_threshold:
                 same_cond = e.conditions_tag == conditions_tag
+                blocks = e.state in blocking_states
                 matches.append({
                     "entry_id": e.entry_id,
+                    "domain": e.domain,
                     "state": e.state,
+                    "conditions_tag": e.conditions_tag,
                     "similarity": round(sim, 4),
                     "same_conditions": same_cond,
-                    "allow_reconsideration": not same_cond,
+                    "blocks_repeat": bool(same_cond and blocks),
+                    "allow_reconsideration": (not same_cond) or (not blocks),
                     "evidence_ref": e.evidence_ref,
                 })
         return {
-            "cycle_risk_detected": any(m["same_conditions"] for m in matches),
-            "reconsideration_allowed": bool(matches) and all(not m["same_conditions"] for m in matches),
+            "cycle_risk_detected": any(m["blocks_repeat"] for m in matches),
+            "reconsideration_allowed": bool(matches) and all(m["allow_reconsideration"] for m in matches),
             "matches": matches,
         }
 

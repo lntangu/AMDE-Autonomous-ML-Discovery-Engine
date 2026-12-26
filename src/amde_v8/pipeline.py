@@ -19,13 +19,21 @@ from amde_v75.knowledge import AgktiKnowledgeClient
 from amde_v75.ledger import WalEventLedger
 from amde_v75.resources import ResourceControllerV2, ResourceProfile
 from amde_v8.knowledge_atlas import KnowledgeAtlas
+from amde_v8.replay_contract import (
+    TaskReplaySpec,
+    TolerancePolicy,
+    TruthfulVerificationStatus,
+    VerificationReceipt,
+    default_environment_fingerprint,
+    resolve_truthful_status,
+)
 from amde_v8.verifier import BaselineMarginChallenger, ReplayIndependentVerifier
 
 
 @dataclass(frozen=True)
 class DiscoveryRunReport:
     run_id: str
-    status: str  # "VERIFIED" | "CHALLENGED" | "REJECTED" | "FAILED"
+    status: str  # "VERIFIED" | "CHALLENGED" | "REJECTED" | "FAILED" | "EVALUATED_UNVERIFIED" | "ERROR"
     task: str
     metric_id: str
     dataset_sha256: str
@@ -46,6 +54,7 @@ class DiscoveryRunReport:
     elapsed_ms: float
     atlas_summary: dict[str, Any]
     shadow_route_summary: dict[str, Any] | None = None
+    verification_receipt: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -71,6 +80,7 @@ class DiscoveryRunReport:
             "elapsed_ms": self.elapsed_ms,
             "atlas_summary": self.atlas_summary,
             "shadow_route_summary": self.shadow_route_summary,
+            "verification_receipt": self.verification_receipt,
         }
 
 
@@ -197,7 +207,7 @@ class DiscoveryPipeline:
                 f"dataset:{dataset_id}:{ds_sha[:12]}",
                 "dataset",
                 dataset_id,
-                status="VERIFIED",
+                status="OBSERVED",
                 metadata={"shape": [len(X_rows), len(cols)], "columns": list(cols), "content_sha256": ds_sha},
                 provenance={"run_id": run_id},
             )
@@ -251,14 +261,14 @@ class DiscoveryPipeline:
             with self.resources.reserve_threads("v8_slice1_exec", 1):
                 for cand in candidates:
                     cid = str(cand["candidate_id"])
-                    cache_key = (ds_sha, metric, cid, seed)
+                    family = str(cand["family"])
+                    params = dict(cand.get("params", {}))
+                    cache_key = (ds_sha, task, metric, cv_folds, cid, family, strict_json_dumps(params), seed)
                     try:
                         if cache_key in self._eval_cache:
                             score, std = self._eval_cache[cache_key]
                             cache_hits += 1
                         else:
-                            family = str(cand["family"])
-                            params = dict(cand.get("params", {}))
                             if task == "classification":
                                 if family == "logistic_regression":
                                     est = make_pipeline(
@@ -301,6 +311,8 @@ class DiscoveryPipeline:
                         failed.append({"candidate_id": cid, "error_class": type(exc).__name__, "message": str(exc)})
                         ledger.append(f"{run_id}:fail:{cid}", "CANDIDATE_FAILED", {"candidate_id": cid, "error": str(exc)}, actor="amde_v8.pipeline")
 
+            replay_spec_doc: dict[str, Any] | None = None
+            ver_receipt_dict: dict[str, Any] | None = None
             if not results:
                 status = "FAILED"
                 best = None
@@ -312,6 +324,30 @@ class DiscoveryPipeline:
                 winner_sha = str(best["artifact_sha256"])
 
                 # 5. Independent Verification & Challenger (separation of duties!)
+                win_fam = str(best["candidate"]["family"])
+                win_prep = "StandardScaler" if win_fam in ("logistic_regression", "ridge") else "none"
+                tol_policy = TolerancePolicy(mode="deterministic_fp", abs_tol=1e-12, rel_tol=0.0)
+                replay_spec = TaskReplaySpec(
+                    orchestrator_id="discovery_pipeline",
+                    task_id=f"{run_id}:{best['candidate_id']}",
+                    objective=f"{task}:{metric}",
+                    adapter_id="discovery_pipeline",
+                    adapter_version="8.0.0",
+                    input_digest_sha256=ds_sha,
+                    preprocessing_spec={"kind": win_prep, "feature_columns": list(cols)},
+                    split_spec={"method": "GroupKFold", "cv_folds": int(cv_folds)},
+                    seed=int(seed),
+                    resource_budget={"max_threads": int(max(1, self.resources.profile.max_threads))},
+                    search_space={"family": win_fam, "params": dict(best["candidate"].get("params", {}))},
+                    constraints={"zero_duplicate_leakage": True, "min_margin_over_dummy": float(min_margin_over_dummy)},
+                    environment_fingerprint=default_environment_fingerprint(),
+                    output_contract={
+                        "metric_id": metric,
+                        "direction": "maximize" if metric in ("accuracy", "r2", "f1_macro", "balanced_accuracy") else "minimize",
+                    },
+                    tolerance_policy=tol_policy,
+                )
+                replay_spec_doc = replay_spec.to_dict()
                 verifier = ReplayIndependentVerifier(registry)
                 ver_res = verifier.verify(
                     winner_sha,
@@ -323,7 +359,19 @@ class DiscoveryPipeline:
                         "seed": seed,
                         "task": task,
                         "metric_id": metric,
+                        "replay_spec": replay_spec,
+                        "expected_spec_sha256": replay_spec.spec_sha256(),
+                        "tolerance_policy": tol_policy,
                     },
+                )
+                raw_receipt = ver_res.get("receipt")
+                parsed_receipt = VerificationReceipt.from_dict(raw_receipt) if isinstance(raw_receipt, Mapping) else None
+                ver_receipt_dict = None if parsed_receipt is None else parsed_receipt.to_dict()
+                truthful_status, _ = resolve_truthful_status(
+                    eval_ok=True,
+                    receipt=parsed_receipt,
+                    expected_spec=replay_spec,
+                    expected_artifact_digest=winner_sha,
                 )
                 challenger = BaselineMarginChallenger()
                 chal_res = challenger.challenge(
@@ -335,8 +383,8 @@ class DiscoveryPipeline:
                         "min_margin_over_dummy": min_margin_over_dummy,
                     },
                 )
-                if ver_res["verdict"] != "VERIFIED":
-                    status = "REJECTED"
+                if truthful_status != TruthfulVerificationStatus.VERIFIED:
+                    status = truthful_status.value
                 elif chal_res["verdict"] != "PASSED":
                     status = "CHALLENGED"
                 else:
@@ -347,8 +395,8 @@ class DiscoveryPipeline:
                 exp_id = f"exp:{run_id}:{best['candidate_id']}"
                 ev_id = f"ev:{winner_sha[:16]}"
                 atlas.upsert_node(alg_id, "algorithm", best["candidate"]["family"], status=status, metadata=best["candidate"], provenance={"run_id": run_id})
-                atlas.upsert_node(exp_id, "experiment", f"{run_id}:{best['candidate_id']}", status=status, metadata={"cv_score": best["cv_score"], "metric_id": metric}, provenance={"run_id": run_id})
-                atlas.upsert_node(ev_id, "evidence", f"replay:{winner_sha[:12]}", status=status, metadata={"verifier": ver_res, "challenger": chal_res}, provenance={"artifact_sha256": winner_sha})
+                atlas.upsert_node(exp_id, "experiment", f"{run_id}:{best['candidate_id']}", status=status, metadata={"cv_score": best["cv_score"], "metric_id": metric, "receipt_sha256": None if parsed_receipt is None else parsed_receipt.receipt_sha256}, provenance={"run_id": run_id})
+                atlas.upsert_node(ev_id, "evidence", f"replay:{winner_sha[:12]}", status=status, metadata={"verifier": ver_res, "challenger": chal_res, "replay_spec_sha256": replay_spec.spec_sha256()}, provenance={"artifact_sha256": winner_sha})
                 atlas.add_edge(exp_id, "DERIVED_FROM", alg_id, evidence={"run_id": run_id})
                 atlas.add_edge(exp_id, "EVALUATED_ON", f"dataset:{dataset_id}:{ds_sha[:12]}", evidence={"metric_id": metric})
                 atlas.add_edge(exp_id, "VERIFIED_BY", ev_id, evidence={"verdict": status})
@@ -383,6 +431,8 @@ class DiscoveryPipeline:
                 "elapsed_ms": elapsed_ms,
                 "atlas_summary": atlas_sum,
                 "shadow_route_summary": shadow_route_summary,
+                "replay_spec": replay_spec_doc,
+                "verification_receipt": ver_receipt_dict,
             }
             rep_sha = registry.put_bytes(strict_json_dumps(report_payload).encode("utf-8"))
             ledger.append(f"{run_id}:done", "DISCOVERY_COMPLETED", {"status": status, "report_sha256": rep_sha, "winner_sha256": winner_sha}, actor="amde_v8.verifier")
@@ -413,4 +463,5 @@ class DiscoveryPipeline:
             elapsed_ms=elapsed_ms,
             atlas_summary=atlas_sum,
             shadow_route_summary=shadow_route_summary,
+            verification_receipt=ver_receipt_dict,
         )

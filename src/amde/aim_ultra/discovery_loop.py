@@ -50,7 +50,13 @@ from .cas_cache import (
     ExecutionMode,
     bind_execution_mode,
 )
-from .challenger import DiverseChallengerEnv, DiverseTaskSpec, LANDSCAPE_FAMILIES
+from .challenger import (
+    DiverseChallengerEnv,
+    DiverseTaskSpec,
+    LANDSCAPE_FAMILIES,
+    SUPPORTED_LANDSCAPE_KINDS,
+    reconstruct_diverse_landscape,
+)
 from .contracts import (
     AuthorityRole,
     CanonicalRecord,
@@ -444,6 +450,7 @@ class CandidateOutcome:
     failure_id: str | None
     evidence_pointer: EvidencePointer | None
     wall_seconds: float
+    replay_receipt: dict[str, Any] | None = None
 
 
 class UnifiedDiscoveryEngine:
@@ -646,9 +653,16 @@ class UnifiedDiscoveryEngine:
             wall_s = 0.0
 
             if lookup.status == CacheStatus.CACHE_HIT and isinstance(lookup.value, Mapping):
-                # Cache hit NEVER bypasses IndependentVerificationAuthority!
-                worker_ok = bool(lookup.value.get("worker_ok", False))
-                final_loss = lookup.value.get("final_loss")
+                # Cache hit NEVER bypasses IndependentVerificationAuthority and must hold a valid finite final_loss!
+                raw_cached_ok = bool(lookup.value.get("worker_ok", False))
+                raw_cached_fl = lookup.value.get("final_loss")
+                if raw_cached_ok and isinstance(raw_cached_fl, (int, float)) and not isinstance(raw_cached_fl, bool) and math.isfinite(float(raw_cached_fl)):
+                    worker_ok = True
+                    final_loss = float(raw_cached_fl)
+                else:
+                    worker_ok = False
+                    final_loss = None
+                    worker_error = "invalid_or_missing_cached_final_loss"
                 wall_s = float(lookup.value.get("wall_seconds", 0.0))
             elif is_diverse:
                 t0 = time.perf_counter()
@@ -722,36 +736,141 @@ class UnifiedDiscoveryEngine:
                     )
 
             # Independent Verification Authority ALWAYS runs (even on CAS cache hit!).
-            v_weights = [1.0] * dim if is_diverse else weights.tolist()
-            v_target = [0.0] * dim if is_diverse else target.tolist()
-            v_steps = min(steps, 12) if is_diverse else steps
-            v_lr = min(lr, 0.02) if is_diverse else lr
-            v_report = self.verifier.verify_candidate(
-                program,
-                requested_backend=requested_backend,
-                test_task_weights=v_weights,
-                test_task_target=v_target,
-                test_x0=x0.tolist(),
-                steps=v_steps,
-                lr=v_lr,
-                baseline_final_loss=None if is_diverse else baseline_final_loss,
-                use_isolated_worker=True,
-            )
-            ev_ptr = v_report.evidence_pointers[0] if v_report.evidence_pointers else None
+            # Never substitute a dummy isotropic quadratic for DiverseTaskSpec!
+            diverse_kind = str(task.params.get("landscape_kind", "")) if is_diverse else ""
+            reconstructible = (not is_diverse) or (diverse_kind in SUPPORTED_LANDSCAPE_KINDS)
+            v_report = None
+            eval_replay_mismatch: str | None = None
+            unverified_reason: str | None = None
+            ev_ptr: EvidencePointer | None = None
+            replay_receipt: dict[str, Any] | None = None
+            if not reconstructible:
+                unverified_reason = f"non_reconstructible_diverse_landscape:{diverse_kind!r}"
+            else:
+                task_spec_arg: dict[str, Any] | None = None
+                if is_diverse:
+                    try:
+                        rebuilt = reconstruct_diverse_landscape(
+                            diverse_kind,
+                            dim=dim,
+                            seed=int(task.seed),
+                            params=task.params,
+                        )
+                        rebuilt_init = float(rebuilt["loss_fn"](x0))
+                        rebuilt_g0 = np.asarray(rebuilt["grad_fn"](x0), dtype=np.float64)
+                        task_g0 = np.asarray(task.grad_fn(x0), dtype=np.float64)
+                        x_probe = x0 + 0.1
+                        rebuilt_lp = float(rebuilt["loss_fn"](x_probe))
+                        task_lp = float(task.loss_fn(x_probe))
+                        rebuilt_gp = np.asarray(rebuilt["grad_fn"](x_probe), dtype=np.float64)
+                        task_gp = np.asarray(task.grad_fn(x_probe), dtype=np.float64)
+                        if not math.isfinite(rebuilt_init) or abs(rebuilt_init - init_loss) > 1e-9 * max(1.0, abs(init_loss)):
+                            eval_replay_mismatch = f"task_init_loss_mismatch:{init_loss!r}_vs_{rebuilt_init!r}"
+                        elif not math.isfinite(rebuilt_lp) or abs(rebuilt_lp - task_lp) > 1e-9 * max(1.0, abs(task_lp)):
+                            eval_replay_mismatch = f"task_probe_loss_mismatch:{task_lp!r}_vs_{rebuilt_lp!r}"
+                        elif not (np.all(np.isfinite(task_g0)) and np.allclose(rebuilt_g0, task_g0, rtol=1e-9, atol=1e-9)):
+                            eval_replay_mismatch = "task_grad_fn_mismatch_at_x0"
+                        elif not (np.all(np.isfinite(task_gp)) and np.allclose(rebuilt_gp, task_gp, rtol=1e-9, atol=1e-9)):
+                            eval_replay_mismatch = "task_grad_fn_mismatch_at_probe"
+                    except Exception as exc:
+                        eval_replay_mismatch = f"task_reconstruct_failed:{type(exc).__name__}:{exc}"
+                    task_spec_arg = {
+                        "landscape_kind": diverse_kind,
+                        "task_seed": int(task.seed),
+                        "params": dict(task.params),
+                        "task_id": task.task_id,
+                        "input_digest_sha256": task.probe_fingerprint.materialized_sha256,
+                    }
+                else:
+                    # Non-diverse eval_quad must still match the caller task's objective & gradient!
+                    try:
+                        q_init = float(0.5 * np.sum(weights * (x0 - target) * (x0 - target)))
+                        q_g0 = weights * (x0 - target)
+                        t_g0 = np.asarray(task.grad_fn(x0), dtype=np.float64)
+                        if not math.isfinite(init_loss) or abs(q_init - init_loss) > 1e-9 * max(1.0, abs(init_loss)):
+                            eval_replay_mismatch = f"eval_quad_init_loss_mismatch:{init_loss!r}_vs_{q_init!r}"
+                        elif not (np.all(np.isfinite(t_g0)) and np.allclose(q_g0, t_g0, rtol=1e-9, atol=1e-9)):
+                            eval_replay_mismatch = "eval_quad_grad_fn_mismatch_at_x0"
+                    except Exception as exc:
+                        eval_replay_mismatch = f"eval_quad_task_check_failed:{type(exc).__name__}:{exc}"
+                v_report = self.verifier.verify_candidate(
+                    program,
+                    requested_backend=requested_backend,
+                    test_task_weights=None if is_diverse else weights.tolist(),
+                    test_task_target=None if is_diverse else target.tolist(),
+                    test_x0=x0.tolist(),
+                    steps=steps,
+                    lr=lr,
+                    baseline_final_loss=baseline_final_loss,
+                    use_isolated_worker=True,
+                    task_spec=task_spec_arg,
+                )
+                ev_ptr = v_report.evidence_pointers[0] if v_report.evidence_pointers else None
+                replay_receipt = v_report.test_scope.get("replay_receipt")
+                replayed_fl = v_report.test_scope.get("worker_final_loss")
+                if (
+                    eval_replay_mismatch is None
+                    and worker_ok
+                    and final_loss is not None
+                    and replayed_fl is not None
+                ):
+                    fl_tol = self.verifier.policy.abs_tol + self.verifier.policy.rel_tol * max(1.0, abs(final_loss), abs(float(replayed_fl)))
+                    if abs(float(replayed_fl) - final_loss) > fl_tol:
+                        eval_replay_mismatch = f"eval_vs_verifier_replay_mismatch:{final_loss!r}_vs_{replayed_fl!r}"
+
             improvement_score: float | None = None
             if worker_ok and final_loss is not None and init_loss > 0.0:
                 improvement_score = round((init_loss - final_loss) / init_loss, 6)
 
             failure_id: str | None = None
             knowledge_status: str | None = None
-            if (not worker_ok) or v_report.decision != VerificationDecision.PASS:
+            if unverified_reason is not None:
+                effective_decision = "EVALUATED_UNVERIFIED"
+                k_res = self.knowledge_store.ingest(
+                    KnowledgeEntry(
+                        entry_id=f"unver:{round_id}:{proposal_id}:{task.task_id}",
+                        kind="trajectory_unverified",
+                        key=f"{task.generator_family}:{cand_hash[:16]}",
+                        value={
+                            "proposal_id": proposal_id,
+                            "worker_ok": worker_ok,
+                            "reason": unverified_reason,
+                            "final_loss": final_loss,
+                        },
+                        source_role=AuthorityRole.VERIFIER,
+                        split_role=task.split_role,
+                        generator_family=task.generator_family,
+                        verified=False,
+                        dataset_materialized_sha256=task.probe_fingerprint.materialized_sha256,
+                        evidence_pointer=None,
+                    )
+                )
+                knowledge_status = k_res["status"]
+            elif (not worker_ok) or eval_replay_mismatch is not None or v_report is None or v_report.decision != VerificationDecision.PASS:
+                effective_decision = VerificationDecision.FAIL.value
+                v_fails = list(v_report.failures) if v_report is not None else []
+                if eval_replay_mismatch is not None:
+                    v_fails.append(eval_replay_mismatch)
+                if replay_receipt is not None and replay_receipt.get("verdict") == "VERIFIED":
+                    import hashlib as _hashlib
+                    import json as _json
+
+                    r_uns = {k: v for k, v in replay_receipt.items() if k != "receipt_sha256"}
+                    r_uns["verdict"] = "REJECTED"
+                    r_uns["within_tolerance"] = False
+                    r_uns["reason"] = "; ".join(v_fails)[:400] or "eval_replay_mismatch"
+                    r_uns["checks"] = list(r_uns.get("checks", ())) + [{"check": "eval_vs_verifier_consistency", "ok": False}]
+                    r_sha = _hashlib.sha256(
+                        _json.dumps(r_uns, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=True).encode("utf-8")
+                    ).hexdigest()
+                    replay_receipt = {**r_uns, "receipt_sha256": r_sha}
                 cat = FailureCategory.DIVERGED if (worker_error and "diverg" in worker_error.lower()) else FailureCategory.FAILED
                 failure_id = self._record_failure(
                     failure_id=f"{round_id}:{proposal_id}:{task.task_id}".replace(" ", "_"),
                     category=cat,
                     component="unified_discovery_engine",
                     error_type="VERIFICATION_OR_EXECUTION_FAILED",
-                    summary=f"worker_error={worker_error}; verifier_failures={list(v_report.failures)}",
+                    summary=f"worker_error={worker_error}; verifier_failures={v_fails}",
                     task_family=task.generator_family,
                     evidence_pointer=ev_ptr,
                     metadata={
@@ -770,7 +889,7 @@ class UnifiedDiscoveryEngine:
                         value={
                             "proposal_id": proposal_id,
                             "worker_ok": worker_ok,
-                            "failures": list(v_report.failures),
+                            "failures": v_fails,
                             "final_loss": final_loss,
                         },
                         source_role=AuthorityRole.VERIFIER,
@@ -783,6 +902,7 @@ class UnifiedDiscoveryEngine:
                 )
                 knowledge_status = k_res["status"]
             else:
+                effective_decision = v_report.decision.value
                 k_res = self.knowledge_store.ingest(
                     KnowledgeEntry(
                         entry_id=f"ok:{round_id}:{proposal_id}:{task.task_id}",
@@ -794,6 +914,7 @@ class UnifiedDiscoveryEngine:
                             "final_loss": final_loss,
                             "improvement_score": improvement_score,
                             "backend": v_report.backend.backend_id,
+                            "receipt_sha256": None if replay_receipt is None else replay_receipt.get("receipt_sha256"),
                         },
                         source_role=AuthorityRole.VERIFIER,
                         split_role=task.split_role,
@@ -818,11 +939,12 @@ class UnifiedDiscoveryEngine:
                 worker_ok=worker_ok,
                 final_loss=final_loss,
                 improvement_score=improvement_score,
-                verification_decision=v_report.decision.value,
+                verification_decision=effective_decision,
                 knowledge_status=knowledge_status,
                 failure_id=failure_id,
                 evidence_pointer=ev_ptr,
                 wall_seconds=round(wall_s, 6),
+                replay_receipt=replay_receipt,
             )
 
     def _collect_track_bundles(
