@@ -1,0 +1,127 @@
+"""Phase AI.9: Cross-Modal Fusion (early, late, hybrid), Missing-Modality Fallback & Retrieval."""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Mapping, Sequence
+
+from amde_v75.core import ValidationError
+from amde_v8.modalities import ModalityResult, accuracy, cosine_sim, l2_normalize, macro_f1, nearest_centroid_fit
+
+
+def _modality_confidence_scores(vec: Sequence[float], centroids: dict[Any, list[float]]) -> dict[Any, float]:
+    keys = sorted(centroids.keys(), key=str)
+    sims = {k: cosine_sim(vec, centroids[k]) for k in keys}
+    # Softmax-like temperature-scaled score (explicitly NOT calibrated probability!)
+    exps = {k: math.exp(3.0 * s) for k, s in sims.items()}
+    z = sum(exps.values()) + 1e-12
+    return {k: exps[k] / z for k in keys}
+
+
+def fuse_multimodal_classify(
+    train_modalities: Mapping[str, Sequence[Sequence[float] | None]],
+    train_labels: Sequence[Any],
+    test_modalities: Mapping[str, Sequence[Sequence[float] | None]],
+    test_labels: Sequence[Any] | None = None,
+    *,
+    fusion: str = "hybrid",
+    weights: Mapping[str, float] | None = None,
+) -> ModalityResult:
+    """Real early / late / hybrid multimodal classification with missing-modality masking."""
+    if fusion not in ("early", "late", "hybrid"):
+        raise ValidationError(f"Unsupported fusion mode: {fusion!r}")
+    mod_names = sorted(train_modalities.keys())
+    if len(mod_names) < 2:
+        raise ValidationError("Cross-modal fusion requires >= 2 modalities")
+    n_tr = len(train_labels)
+    n_te = len(next(iter(test_modalities.values())))
+    mod_dims: dict[str, int] = {}
+    centroids_per_mod: dict[str, dict[Any, list[float]]] = {}
+    for m in mod_names:
+        present = [(x, y) for x, y in zip(train_modalities[m], train_labels, strict=True) if x is not None]
+        if not present:
+            raise ValidationError(f"Modality {m!r} has no non-missing training samples")
+        mod_dims[m] = len(present[0][0])
+        centroids_per_mod[m] = nearest_centroid_fit(
+            [l2_normalize(x) for x, _ in present],
+            [y for _, y in present],
+        )
+    w_map = {m: float((weights or {}).get(m, 1.0)) for m in mod_names}
+    classes = sorted(set(train_labels), key=str)
+
+    def _concat_early(sample_idx: int, src: Mapping[str, Sequence[Sequence[float] | None]]) -> list[float]:
+        vec: list[float] = []
+        for m in mod_names:
+            x = src[m][sample_idx]
+            if x is None:
+                vec.extend([0.0] * mod_dims[m])
+            else:
+                nx = l2_normalize(x)
+                vec.extend([v * w_map[m] for v in nx])
+        return l2_normalize(vec)
+
+    early_centroids = nearest_centroid_fit([_concat_early(i, train_modalities) for i in range(n_tr)], train_labels)
+
+    preds: list[Any] = []
+    missing_fallback_count = 0
+    for i in range(n_te):
+        present_mods = [m for m in mod_names if test_modalities[m][i] is not None]
+        if len(present_mods) < len(mod_names):
+            missing_fallback_count += 1
+        if not present_mods:
+            preds.append(classes[0])
+            continue
+        late_scores = {c: 0.0 for c in classes}
+        w_sum = 0.0
+        for m in present_mods:
+            sc = _modality_confidence_scores(l2_normalize(test_modalities[m][i]), centroids_per_mod[m])
+            for c in classes:
+                late_scores[c] += w_map[m] * sc.get(c, 0.0)
+            w_sum += w_map[m]
+        for c in classes:
+            late_scores[c] /= max(1e-12, w_sum)
+
+        early_scores = _modality_confidence_scores(_concat_early(i, test_modalities), early_centroids)
+        if fusion == "early":
+            final_scores = early_scores
+        elif fusion == "late":
+            final_scores = late_scores
+        else:
+            final_scores = {c: 0.5 * early_scores[c] + 0.5 * late_scores[c] for c in classes}
+        preds.append(max(classes, key=lambda c: final_scores[c]))
+
+    metrics: dict[str, Any] = {
+        "fusion": fusion,
+        "modalities": mod_names,
+        "n_test": n_te,
+        "missing_modality_samples_handled": missing_fallback_count,
+        "scores_calibrated": False,
+    }
+    if test_labels is not None:
+        metrics["accuracy"] = round(accuracy(test_labels, preds), 6)
+        metrics["f1_macro"] = round(macro_f1(test_labels, preds), 6)
+    return ModalityResult("multimodal", "classification", f"amde.v8.cross_modal_{fusion}", metrics, preds, sum(mod_dims.values()))
+
+
+def cross_modal_retrieval(
+    queries: Sequence[Sequence[float]],
+    gallery: Sequence[Sequence[float]],
+    *,
+    top_k: int = 3,
+) -> dict[str, Any]:
+    """Evaluate aligned cross-modal top-K retrieval (assuming aligned pair index i <-> i)."""
+    if len(queries) != len(gallery) or not queries:
+        raise ValidationError("Aligned cross-modal retrieval requires equal non-empty queries and gallery")
+    hits = 0
+    mrr = 0.0
+    for i, q in enumerate(queries):
+        ranked = sorted(range(len(gallery)), key=lambda j: (-cosine_sim(q, gallery[j]), j))
+        rank = ranked.index(i) + 1
+        if rank <= top_k:
+            hits += 1
+        mrr += 1.0 / rank
+    n = len(queries)
+    return {"top_k": top_k, "recall_at_k": round(hits / n, 6), "mrr": round(mrr / n, 6), "n_queries": n}
+
+
+__all__ = ["cross_modal_retrieval", "fuse_multimodal_classify"]

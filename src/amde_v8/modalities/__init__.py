@@ -1,0 +1,107 @@
+"""Phase AI: Real End-to-End CPU-First Modality Pipelines.
+
+All pipelines are stdlib-only at import time (`PR-010`), validate `NDTensorContract`
+semantics where applicable, return typed `ModalityResult` receipts with explicit
+metrics and verification flags, and expose optional provider hooks honestly.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+import math
+from typing import Any, Sequence
+
+
+@dataclass(frozen=True)
+class ModalityResult:
+    modality: str
+    task: str
+    provider_id: str
+    metrics: dict[str, Any]
+    predictions: list[Any] = field(default_factory=list)
+    feature_dim: int = 0
+    verified_independently: bool = False
+    optional_neural_provider_used: bool = False
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def l2_normalize(vec: Sequence[float]) -> list[float]:
+    acc = 0.0
+    for x in vec:
+        acc += float(x) * float(x)
+    norm = math.sqrt(acc)
+    if norm == 0.0 or not math.isfinite(norm):
+        return [0.0 for _ in vec]
+    return [float(x) / norm for x in vec]
+
+
+def cosine_sim(a: Sequence[float], b: Sequence[float]) -> float:
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    if na == 0.0 or nb == 0.0:
+        return 0.0
+    return sum(x * y for x, y in zip(a, b, strict=True)) / (na * nb)
+
+
+def macro_f1(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:
+    labels = sorted({*y_true, *y_pred})
+    if not labels:
+        return 0.0
+    scores: list[float] = []
+    for lbl in labels:
+        tp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t == lbl and p == lbl)
+        fp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t != lbl and p == lbl)
+        fn = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t == lbl and p != lbl)
+        denom = 2 * tp + fp + fn
+        scores.append(0.0 if denom == 0 else (2.0 * tp) / denom)
+    return sum(scores) / len(scores)
+
+
+def accuracy(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:
+    if not y_true:
+        return 0.0
+    return sum(1 for t, p in zip(y_true, y_pred, strict=True) if t == p) / len(y_true)
+
+
+def nearest_centroid_fit(X: Sequence[Sequence[float]], y: Sequence[Any]) -> dict[Any, list[float]]:
+    buckets: dict[Any, list[Sequence[float]]] = {}
+    for xi, yi in zip(X, y, strict=True):
+        buckets.setdefault(yi, []).append(xi)
+    centroids: dict[Any, list[float]] = {}
+    for lbl, vecs in buckets.items():
+        dim = len(vecs[0])
+        c = [0.0] * dim
+        for v in vecs:
+            for j in range(dim):
+                c[j] += float(v[j])
+        centroids[lbl] = [val / len(vecs) for val in c]
+    return centroids
+
+
+def nearest_centroid_predict(X: Sequence[Sequence[float]], centroids: dict[Any, list[float]]) -> list[Any]:
+    preds: list[Any] = []
+    keys = sorted(centroids.keys(), key=str)
+    for xi in X:
+        best_lbl = keys[0]
+        best_sim = -math.inf
+        for lbl in keys:
+            s = cosine_sim(xi, centroids[lbl])
+            if s > best_sim:
+                best_sim = s
+                best_lbl = lbl
+        preds.append(best_lbl)
+    return preds
+
+
+__all__ = [
+    "ModalityResult",
+    "accuracy",
+    "cosine_sim",
+    "l2_normalize",
+    "macro_f1",
+    "nearest_centroid_fit",
+    "nearest_centroid_predict",
+]

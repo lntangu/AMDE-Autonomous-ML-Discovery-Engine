@@ -1,0 +1,566 @@
+{
+  "external_automl_competitors": {
+    "autogluon": {
+      "installed": false,
+      "status": "NOT_INSTALLED_IN_ENV_NO_RESULT_CLAIMED"
+    },
+    "autosklearn": {
+      "installed": false,
+      "status": "NOT_INSTALLED_IN_ENV_NO_RESULT_CLAIMED"
+    },
+    "flaml": {
+      "installed": true,
+      "status": "AVAILABLE"
+    },
+    "h2o": {
+      "installed": false,
+      "status": "NOT_INSTALLED_IN_ENV_NO_RESULT_CLAIMED"
+    }
+  },
+  "memory_report": {
+    "backend": "linux_proc_rss_monitor",
+    "cgroup_usage_mb": null,
+    "cgroup_v2_writable": false,
+    "configured_limit_mb": 2048.0,
+    "enforcement_level": "MONITORED",
+    "memory_limit_enforced": false,
+    "observed_rss_mb": 342.16,
+    "os_enforced_limit_mb": null,
+    "peak_rss_mb": 342.16,
+    "platform_system": "Linux",
+    "reason": "NOT_AVAILABLE_IN_RUNNER:cgroup_v2_root_not_writable_unprivileged",
+    "requested_memory_mb": 2048.0
+  },
+  "modalities": {
+    "audio": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "n_test": 2,
+      "n_train": 2,
+      "sample_rate_hz": 1000
+    },
+    "cross_modal_hybrid": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "fusion": "hybrid",
+      "missing_modality_samples_handled": 2,
+      "modalities": [
+        "m1",
+        "m2"
+      ],
+      "n_test": 3,
+      "scores_calibrated": false
+    },
+    "cross_modal_retrieval": {
+      "mrr": 1.0,
+      "n_queries": 2,
+      "recall_at_k": 1.0,
+      "top_k": 1
+    },
+    "graph": {
+      "accuracy": 0.75,
+      "f1_macro": 0.428571,
+      "n_nodes": 6,
+      "n_test": 4
+    },
+    "image_2d": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "n_test": 2,
+      "n_train": 2
+    },
+    "spatial_3d": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "n_test": 2,
+      "n_train": 2
+    },
+    "spatiotemporal_4d": {
+      "anomaly_timesteps": [
+        3
+      ],
+      "coordinate_frame": "grid",
+      "max_flux": 8.0,
+      "mean_flux": 1.6,
+      "time_unit": "seconds",
+      "timesteps": 6,
+      "units": "kelvin"
+    },
+    "text": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "n_test": 2,
+      "n_train": 4,
+      "vocab_size": 16
+    },
+    "video": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "fps": 10.0,
+      "n_test": 2,
+      "n_train": 2
+    }
+  },
+  "optimization_sphere_4d": {
+    "derivative_free": [
+      {
+        "best_x": [
+          0.48933351199420283,
+          -0.16043706744285124,
+          0.1855315868746068,
+          -0.44697712376871124
+        ],
+        "evals": 160,
+        "final_value": 0.4993978575,
+        "method": "random_search"
+      },
+      {
+        "best_x": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "evals": 153,
+        "final_value": 0.0,
+        "method": "pattern_search"
+      },
+      {
+        "best_x": [
+          0.4278215886341149,
+          -0.09758135161955109,
+          0.27423544084775175,
+          -0.19503485640098372
+        ],
+        "evals": 160,
+        "final_value": 0.3057971041,
+        "method": "differential_evolution"
+      },
+      {
+        "best_x": [
+          -0.022481512795864734,
+          -0.052457729574727906,
+          0.12926406728352063,
+          -0.20616517029998263
+        ],
+        "evals": 160,
+        "final_value": 0.0624705083,
+        "method": "evolution_strategy"
+      },
+      {
+        "best_x": [
+          -0.0730482212070426,
+          -0.1468725824469126,
+          0.0412409541722944,
+          -0.060640996046783135
+        ],
+        "evals": 160,
+        "final_value": 0.0322857448,
+        "method": "particle_swarm"
+      }
+    ],
+    "gradient": [
+      {
+        "final_value": 0.0,
+        "method": "sgd",
+        "steps": 60,
+        "x": [
+          1.0160437214792479e-09,
+          -1.0160437214792479e-09,
+          7.620327911094361e-10,
+          -5.080218607396239e-10
+        ]
+      },
+      {
+        "final_value": 0.0189560705,
+        "method": "momentum",
+        "steps": 60,
+        "x": [
+          -0.08209711424311775,
+          0.08209711424311775,
+          -0.06157283568233831,
+          0.041048557121558873
+        ]
+      },
+      {
+        "final_value": 0.0,
+        "method": "nesterov",
+        "steps": 60,
+        "x": [
+          -1.917002122779911e-06,
+          1.917002122779911e-06,
+          -1.4377515920849345e-06,
+          9.585010613899555e-07
+        ]
+      },
+      {
+        "final_value": 0.0,
+        "method": "rmsprop",
+        "steps": 60,
+        "x": [
+          1.1179022359274306e-27,
+          -1.1179022359274306e-27,
+          3.875972879230425e-32,
+          -9.257317155404845e-40
+        ]
+      },
+      {
+        "final_value": 0.0037962734,
+        "method": "adam",
+        "steps": 60,
+        "x": [
+          0.00791958266086176,
+          -0.00791958266086176,
+          -0.05198466981505588,
+          -0.03111957415369178
+        ]
+      },
+      {
+        "final_value": 0.0032189373,
+        "method": "adamw",
+        "steps": 60,
+        "x": [
+          0.0030947349365787174,
+          -0.0030947349365787174,
+          -0.048627189932967926,
+          -0.028899462203147666
+        ]
+      },
+      {
+        "final_value": 0.0021644806,
+        "method": "amsgrad",
+        "steps": 60,
+        "x": [
+          -0.024520451572779486,
+          0.024520451572779486,
+          0.029901576189137958,
+          -0.008238403751471796
+        ]
+      }
+    ]
+  },
+  "optional_provider_runtime_errors": {
+    "lightgbm": "OSError: libgomp.so.1: cannot open shared object file: No such file or directory"
+  },
+  "os_enforcement_probe": {
+    "cgroup_v2_writable": false,
+    "enforcement_level": "MONITORED",
+    "memory_limit_enforced": false,
+    "platform": "Linux",
+    "reason": "NOT_AVAILABLE_IN_RUNNER:cgroup_v2_root_not_writable_unprivileged",
+    "windows_job_object_api_present": false,
+    "windows_job_object_applied": false
+  },
+  "out_of_core_nd_streaming": {
+    "array_bytes": 1048576,
+    "chunks_total": 16,
+    "complete": true,
+    "elapsed_ms": 117.358,
+    "finite_count": 131072,
+    "hist_bins": [
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384
+    ],
+    "max": 255.0,
+    "max_chunk_bytes": 65536,
+    "mean": 127.50000000000091,
+    "min": 0.0,
+    "next_chunk": 16,
+    "nonfinite_count": 0,
+    "std": 73.90055254427295,
+    "total_elements_written": 131072,
+    "variance": 5461.291666348849
+  },
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "primitive_composition": {
+    "composition_id": "bench-clip-tanh",
+    "failures": 0,
+    "heldout_count": 5,
+    "promotion_status": "VERIFIED",
+    "rewrite_saved_steps": 1,
+    "simplified_steps": [
+      "clip_10",
+      "tanh_safe"
+    ],
+    "steps": [
+      "clip_10",
+      "clip_10",
+      "tanh_safe"
+    ],
+    "total_flops": 10
+  },
+  "python": "3.14.4",
+  "schema": "amde-v8-global-benchmark/1.0.0",
+  "seed": 42,
+  "tabular_classification": {
+    "breast_cancer": [
+      {
+        "accuracy": 0.988304,
+        "algo_id": "logistic_regression",
+        "elapsed_ms": 110.771,
+        "f1_macro": 0.987515,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 0.923977,
+        "algo_id": "random_forest",
+        "elapsed_ms": 117.511,
+        "f1_macro": 0.919096,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 0.959064,
+        "algo_id": "extra_trees",
+        "elapsed_ms": 74.488,
+        "f1_macro": 0.955871,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 0.959064,
+        "algo_id": "hist_gradient_boosting",
+        "elapsed_ms": 173.047,
+        "f1_macro": 0.955871,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 0.97076,
+        "algo_id": "mlp",
+        "elapsed_ms": 360.914,
+        "f1_macro": 0.969068,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "algo_id": "lightgbm",
+        "error": "OSError: libgomp.so.1: cannot open shared object file: No such file or directory",
+        "status": "UNAVAILABLE_RUNTIME_ERROR",
+        "task": "classification"
+      },
+      {
+        "accuracy": 0.964912,
+        "algo_id": "xgboost",
+        "elapsed_ms": 899.202,
+        "f1_macro": 0.962302,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 0.953216,
+        "algo_id": "catboost",
+        "elapsed_ms": 570.971,
+        "f1_macro": 0.949031,
+        "status": "OK",
+        "task": "classification"
+      }
+    ],
+    "wine": [
+      {
+        "accuracy": 0.981481,
+        "algo_id": "logistic_regression",
+        "elapsed_ms": 11.403,
+        "f1_macro": 0.982861,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 1.0,
+        "algo_id": "random_forest",
+        "elapsed_ms": 110.147,
+        "f1_macro": 1.0,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 1.0,
+        "algo_id": "extra_trees",
+        "elapsed_ms": 68.443,
+        "f1_macro": 1.0,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 1.0,
+        "algo_id": "hist_gradient_boosting",
+        "elapsed_ms": 120.756,
+        "f1_macro": 1.0,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 0.981481,
+        "algo_id": "mlp",
+        "elapsed_ms": 184.487,
+        "f1_macro": 0.982861,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "algo_id": "lightgbm",
+        "error": "OSError: libgomp.so.1: cannot open shared object file: No such file or directory",
+        "status": "UNAVAILABLE_RUNTIME_ERROR",
+        "task": "classification"
+      },
+      {
+        "accuracy": 1.0,
+        "algo_id": "xgboost",
+        "elapsed_ms": 24.777,
+        "f1_macro": 1.0,
+        "status": "OK",
+        "task": "classification"
+      },
+      {
+        "accuracy": 0.962963,
+        "algo_id": "catboost",
+        "elapsed_ms": 78.803,
+        "f1_macro": 0.965789,
+        "status": "OK",
+        "task": "classification"
+      }
+    ]
+  },
+  "tabular_regression": {
+    "diabetes": [
+      {
+        "algo_id": "ridge",
+        "elapsed_ms": 3.322,
+        "mae": 41.878405,
+        "r2": 0.477617,
+        "rmse": 53.103503,
+        "status": "OK",
+        "task": "regression"
+      },
+      {
+        "algo_id": "elastic_net",
+        "elapsed_ms": 3.112,
+        "mae": 41.848194,
+        "r2": 0.478991,
+        "rmse": 53.033617,
+        "status": "OK",
+        "task": "regression"
+      },
+      {
+        "algo_id": "random_forest",
+        "elapsed_ms": 123.562,
+        "mae": 43.585414,
+        "r2": 0.456857,
+        "rmse": 54.148419,
+        "status": "OK",
+        "task": "regression"
+      },
+      {
+        "algo_id": "hist_gradient_boosting",
+        "elapsed_ms": 84.201,
+        "mae": 43.106682,
+        "r2": 0.438378,
+        "rmse": 55.061874,
+        "status": "OK",
+        "task": "regression"
+      },
+      {
+        "algo_id": "lightgbm",
+        "error": "OSError: libgomp.so.1: cannot open shared object file: No such file or directory",
+        "status": "UNAVAILABLE_RUNTIME_ERROR",
+        "task": "regression"
+      },
+      {
+        "algo_id": "xgboost",
+        "elapsed_ms": 35.489,
+        "mae": 46.213563,
+        "r2": 0.351247,
+        "rmse": 59.179121,
+        "status": "OK",
+        "task": "regression"
+      },
+      {
+        "algo_id": "catboost",
+        "elapsed_ms": 59.98,
+        "mae": 41.406393,
+        "r2": 0.471133,
+        "rmse": 53.432083,
+        "status": "OK",
+        "task": "regression"
+      }
+    ]
+  },
+  "time_series_cv": {
+    "best_model": "lag_ridge",
+    "horizon": 4,
+    "models": {
+      "holt_linear": {
+        "mae": 3.009518,
+        "mase": 1.729514,
+        "rmse": 3.356554,
+        "smape": 10.9034
+      },
+      "lag_ridge": {
+        "mae": 0.000108,
+        "mase": 6.2e-05,
+        "rmse": 0.000155,
+        "smape": 0.0004
+      },
+      "moving_average": {
+        "mae": 2.881847,
+        "mase": 1.656143,
+        "rmse": 3.376321,
+        "smape": 10.4847
+      },
+      "naive": {
+        "mae": 3.031952,
+        "mase": 1.742406,
+        "rmse": 3.579602,
+        "smape": 11.1722
+      },
+      "seasonal_naive": {
+        "mae": 2.8,
+        "mase": 1.609107,
+        "rmse": 2.8,
+        "smape": 10.7028
+      }
+    },
+    "n_points_evaluated": 48,
+    "residual_abs_q90": 0.000268
+  },
+  "total_elapsed_s": 3.818,
+  "unsupervised": [
+    {
+      "algo_id": "kmeans",
+      "calinski_harabasz": 2269.506,
+      "davies_bouldin": 0.210401,
+      "kind": "clustering",
+      "n_clusters_found": 3,
+      "silhouette": 0.846145
+    },
+    {
+      "algo_id": "gmm",
+      "calinski_harabasz": 2269.506,
+      "davies_bouldin": 0.210401,
+      "kind": "clustering",
+      "n_clusters_found": 3,
+      "silhouette": 0.846145
+    },
+    {
+      "algo_id": "agglomerative",
+      "calinski_harabasz": 2269.506,
+      "davies_bouldin": 0.210401,
+      "kind": "clustering",
+      "n_clusters_found": 3,
+      "silhouette": 0.846145
+    },
+    {
+      "algo_id": "isolation_forest",
+      "anomalies_flagged": 45,
+      "kind": "anomaly_detection",
+      "n_samples": 150
+    }
+  ]
+}

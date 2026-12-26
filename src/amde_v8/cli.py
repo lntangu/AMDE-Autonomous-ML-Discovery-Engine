@@ -1,7 +1,8 @@
 """Complete CLI entry point for AMDE V8 Productized Discovery Engine (U3-U6 + Phase W).
 
 Subcommands:
-  info | doctor | unified-status | profile | modality | task-inspect | plan | explain | route |
+  info | doctor | unified-status | capabilities | task-plan | primitives | compute-plan |
+  sdk-validate | profile | modality | task-inspect | plan | explain | route |
   domain | world-model | voi | evolution | failure-frontier | kaggle |
   replay | evidence | benchmark-audit | slice1 | slice2 | slice3
 
@@ -62,6 +63,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     us_p = _add_human(sub.add_parser("unified-status", help="Show unified status across AMDE 7.1.1, AIM ULTRA GA, V7.5, and V8"))
     us_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
     us_p.add_argument("--git-dir", type=Path, default=None)
+
+    cap_p = _add_human(sub.add_parser("capabilities", help="Query canonical CapabilityRegistry (zero eager heavy ML)"))
+    cap_p.add_argument("--task", default=None)
+    cap_p.add_argument("--modality", default=None)
+    cap_p.add_argument("--profile", choices=("classic", "aim", "full"), default="full")
+    cap_p.add_argument("--qualified-only", action="store_true")
+
+    tp_p = _add_human(sub.add_parser("task-plan", help="Run Universal Task Intelligence planner"))
+    tp_p.add_argument("--task-id", default="cli-task")
+    tp_p.add_argument("--modality", default="tabular")
+    tp_p.add_argument("--hint", default=None)
+    tp_p.add_argument("--budget-s", type=float, default=30.0)
+
+    pr_p = _add_human(sub.add_parser("primitives", help="List or compose verified computational primitives"))
+    pr_p.add_argument("--compose", default=None, help="Optional comma-separated primitive IDs to compose & simplify")
+
+    cp_p = _add_human(sub.add_parser("compute-plan", help="Generate truthful adaptive compute & OS enforcement plan"))
+    cp_p.add_argument("--allow-gpu", action="store_true")
+    cp_p.add_argument("--require-hard-limit", action="store_true")
+    cp_p.add_argument("--threads", type=int, default=None)
+
+    sv_p = _add_human(sub.add_parser("sdk-validate", help="Validate an external Algorithm/Modality SDK manifest JSON"))
+    sv_p.add_argument("--spec", required=True, help="JSON dict or @path/to/manifest.json")
 
     prof_p = sub.add_parser("profile", help="Inspect AMDE three-profile distributions (classic, aim, full)")
     prof_sub = prof_p.add_subparsers(dest="cmd", required=True)
@@ -332,6 +356,66 @@ def main(argv: Sequence[str] | None = None) -> int:
                 build_unified_platform_status(agkti_dir=args.agkti, git_dir=args.git_dir),
                 human=human,
             )
+            return 0
+
+        if args.group == "capabilities":
+            from amde_v8.capability_registry import build_default_capability_registry
+
+            reg = build_default_capability_registry()
+            matches = reg.query(
+                task_family=args.task,
+                modality=args.modality,
+                allowed_profiles=(args.profile,),
+                only_qualified=bool(args.qualified_only),
+            )
+            _emit({"count": len(matches), "capabilities": matches}, human=human)
+            return 0
+
+        if args.group == "task-plan":
+            from amde_v8.task_contract import BudgetSpec
+            from amde_v8.task_intelligence import inspect_and_plan_task
+
+            plan = inspect_and_plan_task(
+                task_id=args.task_id,
+                modality=args.modality,
+                task_hint=args.hint,
+                budget=BudgetSpec(time_budget_s=args.budget_s),
+            )
+            _emit(plan.to_dict(), human=human)
+            return 0
+
+        if args.group == "primitives":
+            from amde_v8.primitive_library import compose_primitives, list_primitives
+
+            if args.compose:
+                steps = [s.strip() for s in args.compose.split(",") if s.strip()]
+                comp = compose_primitives("cli-comp", steps)
+                _emit({"composition": comp.steps, "simplified": comp.simplified_steps, "flops": comp.total_flops}, human=human)
+            else:
+                _emit({"primitives": list_primitives()}, human=human)
+            return 0
+
+        if args.group == "compute-plan":
+            from amde_v75.resources import HardMemoryEnforcementUnavailableError
+            from amde_v8.adaptive_compute import plan_adaptive_compute, probe_os_hard_limit_capability
+
+            try:
+                plan = plan_adaptive_compute(
+                    max_threads=args.threads,
+                    allow_gpu=bool(args.allow_gpu),
+                    require_hard_limit=bool(args.require_hard_limit),
+                )
+                _emit({"plan": plan.to_dict(), "os_probe": probe_os_hard_limit_capability()}, human=human)
+                return 0
+            except HardMemoryEnforcementUnavailableError as exc:
+                _emit({"error": "HardMemoryEnforcementUnavailableError", "message": str(exc)}, human=human)
+                return 2
+
+        if args.group == "sdk-validate":
+            from amde_v8.sdk import validate_sdk_manifest
+
+            man = validate_sdk_manifest(_load_json_arg(args.spec))
+            _emit({"valid": True, "manifest": man.to_dict()}, human=human)
             return 0
 
         if args.group == "profile":
