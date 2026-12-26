@@ -1,11 +1,13 @@
-# AMDE V8 — Global Performance Ceiling Challenge & Integration Report (Phase K, Rounds 1–3)
+# AMDE V8 — Global Performance Ceiling Challenge & Integration Report (Phase K, Rounds 1–6)
 
 - **Branch:** `feat/v8-aim-unified-integration-and-ceiling` (stacked on PR #58 `d9948ef13bbed1aeaf3d3591e9d5062c3707f94e`)
 - **Evidence Artifacts:**
   - `evidence/phase_k_ceiling_challenge_v1.json` (initial baseline + Round 1, preserved untouched)
-  - `evidence/phase_k_ceiling_challenge_v2.json` (Rounds 1–3 consolidated)
+  - `evidence/phase_k_ceiling_challenge_v2.json` (Rounds 1–3, preserved untouched)
+  - `evidence/phase_k_ceiling_challenge_v3.json` (Rounds 4a–4c, 5, 6 unprofiled apples-to-apples vs `da6d0d9`)
   - `evidence/aim_six_workload_benchmark_v1.json` (preserved untouched)
-  - `evidence/aim_six_workload_benchmark_v2.json` (strengthened scientific controls)
+  - `evidence/aim_six_workload_benchmark_v2.json` (preserved untouched)
+  - `evidence/aim_six_workload_benchmark_v3.json` (matched-budget W1, disclosed flip-rate W2, gap-aligned W3, block-Gram W4)
 - **Ceiling Verdict:** **`NEAR_PARETO_FRONTIER_WITHIN_ENVELOPE`** (never claims `ABSOLUTE_GLOBAL_OPTIMUM` or global saturation across untested envelopes)
 - **Release Readiness Status:** **`DEVELOPMENT_READY`** (PR #58 and PR #59 remain `OPEN`; not `RELEASED`)
 
@@ -51,7 +53,31 @@ All speedups use warm trials (`n=10` for Round 1, `n=15` for Rounds 2b & 3) afte
 - **W5 (post-Round-1 cgroup v2: 64, 256, 512 MiB):** 8/8 exact attribution (`success`, `oom_killed`, `external_sigkill`, `timeout`, `nonzero_exit`, `exec_error`), `scope_verified=true`, `memory_limit_enforced=true`, `parent_survived=true`, **`leaked_failed_units = 0`**.
 - **W6 (anti-cycling + crash containment + changed-condition recovery):** `t1_crash_contained_failures_recorded=3`; same-condition anti-cycling (`evals=1, skipped=2, score=0.91` vs `evals=2, skipped=0, score=None`); changed-condition reconsideration (`evals=1, skipped=0, reconsidered=1, score=0.95`).
 
-## 4. Rejected Optimizations & Remaining Bottlenecks
+## 4. Phase K Wave 2 Rounds 4–6 (`evidence/phase_k_ceiling_challenge_v3.json`, unprofiled vs `da6d0d9`, `OMP=OPENBLAS=MKL=1`)
+
+| Round | Target Hot Path | Baseline (ms) | Optimized (ms) | Trials (`base`/`opt`) | Speedup | Parity / Correctness |
+|---|---|---:|---:|---:|---:|---|
+| **Round 4a** | `RegularizedItemResidualRanker.fit_block_gram` + `predict_block_gram` (`2667×16×10` sushi-scale) | `101.481` (`IQR 2.173`) | `1.295` (`IQR 0.577`) | `5 / 12` | **`78.38×`** | `max_abs_diff = 1.61e-15` (dense-free exact Gram) |
+| **Round 4b** | `batch_ndcg_at_k` vs loop `ndcg_at_k` (`2000×10`) | `22.439` (`IQR 0.711`) | `1.184` (`IQR 0.028`) | `12 / 12` | **`18.95×`** | `max_abs_diff = 3.33e-16` (stable tie-breaking) |
+| **Round 4c** | `bootstrap_query_ci` NumPy chunked vs stdlib (`2000×500`) | `330.038` (`IQR 2.503`) | `7.255` (`IQR 0.390`) | `10 / 12` | **`45.49×`** | CI `[0.7463, 0.7552]` vs `[0.7462, 0.7546]` |
+| **Round 5a** | `harrell_c_index` Fenwick `O(n log n)` vs `O(n²)` (`n=500`) | `77.862` (`IQR 1.793`) | `1.673` (`IQR 0.059`) | `10 / 12` | **`46.53×`** | `abs_diff = 0.0` (100-trial tie-heavy fuzz = `0.0`) |
+| **Round 5b** | `harrell_c_index` Fenwick (`n=1000`) | `299.776` (`IQR 2.889`) | `3.295` (`IQR 0.096`) | `10 / 12` | **`90.97×`** | `abs_diff = 0.0` |
+| **Round 5c** | `harrell_c_index` Fenwick (`n=2000`) | `1276.749` (`IQR 43.347`) | `6.845` (`IQR 0.079`) | `5 / 12` | **`186.52×`** | `abs_diff = 0.0` |
+| **Round 5d** | `uno_ipcw_c_index` (`n=1000`, includes left-continuous `G(t-)` fix) | `244.181` (`IQR 9.449`) | `5.376` (`IQR 0.120`) | `10 / 12` | **`45.42×`** | `0.498579 → 0.498680` (exact `G(t-)` fix) |
+| **Round 6** | `online_conformal_calibrate` (`T=1000, H=7`, NumPy block boot + `heapq` + direct dicts) | `274.843` (`IQR 11.269`) | `138.508` (`IQR 3.441`) | `12 / 12` | **`1.98×`** | Exact `replay_trace_sha256` match (`79f63297...`) |
+
+Correctness fuzz (100 tie-heavy random datasets + finite-difference `scipy.optimize.check_grad`): `max_km_err = 0.0`, `max_harrell_c_err = 0.0`, `max_uno_ipcw_err = 0.0`, `check_grad`: pairwise logistic (`6.05e-07`), Weibull AFT (`2.99e-08`), CoxPH (`6.81e-08`).
+
+## 5. Six-Workload Benchmark v3 Highlights (`evidence/aim_six_workload_benchmark_v3.json`, `95.4 s`)
+
+- **W1 (strictly matched budget `eval_budget_aim == eval_budget_random4 == 4`, 6 candidates, 3 seeds × 5 random draws):** AIM beats `random4` and `fixed_gbdt` on `breast_cancer` (`ll 0.0696` vs `0.0731`/`0.1018`), `digits` (`ll 0.0963` vs `0.1129`/`0.1060`), `breast_cancer_nan5pct` (`ll 0.0803` vs `0.0806`/`0.1215`), and `diabetes` (`RMSE 53.540` vs `53.568`/`59.593`). Honest negatives vs `random4`: `wine` (`ll 0.0512` vs `0.0497`, still beats `gbdt 0.0576`) and `openml_space_ga_507` (`RMSE 0.1212` vs `0.1167`/`0.1146`).
+- **W2 (12 noise runs, disclosed actual overall & per-class flip rates):** Binary `asym_c0_to_c1_or_cyclic` explicitly reports `actual_overall_flip_rate=0.150235`, `actual_per_class_flip_rate={0: 0.402516, 1: 0.0}`; clean `0%` shows zero harm.
+- **W3 (gap=1 horizon-aligned `forecast_*(tr, gap+H)[gap:gap+H]`):** `SKdailyCOVID19` (`aci_scaled 84.52%` vs fixed split `36.90%`, `2.72 ms`), `wingstop_stock_prices` (`aci 85.00%` vs fixed split `51.67%`, `4.33 ms`), `dailybike` (`90.66%`, `3.38 ms`), `realAdExchange3` (`76.44%`, `3.44 ms` — honest negative).
+- **W4 (shuffled inner 3-fold nested CV on `sushi_full_5000`, `k=16`, block-Gram + `batch_ndcg_at_k` in **`10.98 s`**):** `item_popularity = 0.609957`, `pointwise_ridge_global = 0.627893` (`+0.017936` vs pop), `aim_residual_ps5 = 0.627432` (`+0.017475` vs pop; **`-0.000461` vs global, CI `[-0.000810, -0.000119]`**), `aim_residual_ps0 = 0.627532` (`+0.017575` vs pop; **`-0.000361` vs global, CI `[-0.000806, +0.000055]` → `COMPETITIVE_PARITY` / CI spans zero**). Removing `prior_shrink=5.0` narrows the gap to global ridge; both remain `SUPERIOR` to `ItemPopularityRanker`.
+- **W5 (post-Round-1 cgroup v2: 64, 256, 512 MiB):** 8/8 exact attribution (`oom_killed=true` only on `oom_grandchild_64m`; `false` on `external_sigkill_64m`), `scope_verified=true`, `leaked_failed_units = 0`.
+- **W6 (anti-cycling + crash containment + changed-condition recovery):** `failures_recorded=3`, same-condition anti-cycling (`evals=1, skipped=2, score=0.91`), changed-condition reconsideration (`evals=1, skipped=0, reconsidered=1, score=0.95`).
+
+## 6. Rejected Optimizations & Remaining Bottlenecks
 
 | Candidate | Finding | Disposition |
 |---|---|---|

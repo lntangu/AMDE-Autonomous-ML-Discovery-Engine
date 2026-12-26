@@ -31,6 +31,107 @@ import uuid
 
 _UNIT_NAME_RE = re.compile(r"^[A-Za-z0-9._:@-]+\.scope$")
 _MAX_RECEIPT_BYTES = 16 * 1024
+_MAX_STDIO_BYTES = 4 * 1024 * 1024
+
+
+def _start_capped_reader(stream: Any, max_bytes: int) -> tuple[threading.Thread, list[bytes], list[bool]]:
+    """Drain a binary pipe into memory up to `max_bytes`, discarding overflow so child never blocks."""
+    chunks: list[bytes] = []
+    truncated = [False]
+
+    def _run() -> None:
+        kept = 0
+        try:
+            while True:
+                data = stream.read(65536)
+                if not data:
+                    break
+                if kept < max_bytes:
+                    take = min(len(data), max_bytes - kept)
+                    chunks.append(data[:take])
+                    kept += take
+                    if take < len(data):
+                        truncated[0] = True
+                else:
+                    truncated[0] = True
+        except (OSError, ValueError):
+            pass
+        finally:
+            try:
+                stream.close()
+            except (OSError, ValueError):
+                pass
+
+    t = threading.Thread(target=_run, daemon=True)
+    t.start()
+    return t, chunks, truncated
+
+
+def _finalize_stream(chunks: list[bytes], truncated: list[bool]) -> str:
+    txt = b"".join(list(chunks)).decode("utf-8", errors="replace")
+    if truncated[0]:
+        txt += "\n...[truncated by amde_v75 ResourceControllerV2]\n"
+    return txt
+
+
+def _run_proc_stdio_capped(
+    proc: Any,
+    timeout_s: float,
+    max_bytes: int,
+    on_timeout: Any,
+    on_abort: Any,
+) -> tuple[bool, str, str]:
+    """Wait on `proc` while bounding captured stdout/stderr to `max_bytes` per stream."""
+    p_out = getattr(proc, "stdout", None)
+    p_err = getattr(proc, "stderr", None)
+    timed_out = False
+    if p_out is not None and p_err is not None:
+        out_t, out_chunks, out_trunc = _start_capped_reader(p_out, max_bytes)
+        err_t, err_chunks, err_trunc = _start_capped_reader(p_err, max_bytes)
+        try:
+            proc.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            on_timeout()
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+        except BaseException:
+            on_abort()
+            raise
+        finally:
+            out_t.join(timeout=1.5)
+            err_t.join(timeout=1.5)
+        return timed_out, _finalize_stream(out_chunks, out_trunc), _finalize_stream(err_chunks, err_trunc)
+
+    # Compatibility path for test doubles that implement only communicate().
+    raw_out: Any = ""
+    raw_err: Any = ""
+    try:
+        raw_out, raw_err = proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        on_timeout()
+        try:
+            raw_out, raw_err = proc.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            raw_out, raw_err = "", ""
+    except BaseException:
+        on_abort()
+        raise
+
+    def _norm(val: Any) -> str:
+        if isinstance(val, (bytes, bytearray)):
+            trunc = len(val) > max_bytes
+            s = bytes(val[:max_bytes]).decode("utf-8", errors="replace")
+        else:
+            s_all = str(val or "")
+            trunc = len(s_all) > max_bytes
+            s = s_all[:max_bytes]
+        return s + ("\n...[truncated by amde_v75 ResourceControllerV2]\n" if trunc else "")
+
+    return timed_out, _norm(raw_out), _norm(raw_err)
 
 try:
     import resource as _posix_resource  # type: ignore[import-not-found]
@@ -510,7 +611,7 @@ class ResourceControllerV2:
         popen_kwargs: dict[str, Any] = {
             "stdout": subprocess.PIPE,
             "stderr": subprocess.PIPE,
-            "text": True,
+            "text": False,
             "cwd": str(cwd) if cwd is not None else None,
             "env": env,
         }
@@ -641,24 +742,21 @@ class ResourceControllerV2:
             r_fd = None
             reader_thread.start()
 
-        try:
-            stdout_s, stderr_s = proc.communicate(timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            if unit_name is not None:
-                cls._stop_systemd_unit(unit_name)
-            cls._terminate_process_group(proc)
-            try:
-                stdout_s, stderr_s = proc.communicate(timeout=2)
-            except subprocess.TimeoutExpired:
-                stdout_s, stderr_s = "", ""
-        except BaseException:
+        def _abort_main() -> None:
             if unit_name is not None:
                 cls._stop_systemd_unit(unit_name)
             cls._terminate_process_group(proc)
             if unit_name is not None:
                 cls._reset_failed_systemd_unit(unit_name)
-            raise
+
+        def _timeout_main() -> None:
+            if unit_name is not None:
+                cls._stop_systemd_unit(unit_name)
+            cls._terminate_process_group(proc)
+
+        timed_out, stdout_s, stderr_s = _run_proc_stdio_capped(
+            proc, timeout_s, _MAX_STDIO_BYTES, _timeout_main, _abort_main
+        )
 
         el_ms = (time.perf_counter() - t0) * 1000.0
         rc = proc.returncode
@@ -738,18 +836,13 @@ class ResourceControllerV2:
                         verified_cgroup_limits=receipt_info,
                         unit_name=unit_name,
                     )
-                try:
-                    fb_out, fb_err = fb_proc.communicate(timeout=timeout_s)
-                except subprocess.TimeoutExpired:
-                    fb_timed_out = True
-                    cls._terminate_process_group(fb_proc)
-                    try:
-                        fb_out, fb_err = fb_proc.communicate(timeout=2)
-                    except subprocess.TimeoutExpired:
-                        fb_out, fb_err = "", ""
-                except BaseException:
-                    cls._terminate_process_group(fb_proc)
-                    raise
+                fb_timed_out, fb_out, fb_err = _run_proc_stdio_capped(
+                    fb_proc,
+                    timeout_s,
+                    _MAX_STDIO_BYTES,
+                    lambda: cls._terminate_process_group(fb_proc),
+                    lambda: cls._terminate_process_group(fb_proc),
+                )
                 fb_el = (time.perf_counter() - t_fb) * 1000.0
                 fb_rc = fb_proc.returncode
                 fb_cause = (

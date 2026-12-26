@@ -11,6 +11,8 @@ from dataclasses import asdict, dataclass, field
 import math
 from typing import Any, Sequence
 
+from amde_v75.core import ValidationError
+
 
 @dataclass(frozen=True)
 class ModalityResult:
@@ -29,21 +31,28 @@ class ModalityResult:
 
 
 def l2_normalize(vec: Sequence[float]) -> list[float]:
-    acc = 0.0
-    for x in vec:
-        acc += float(x) * float(x)
+    vals = [float(x) for x in vec]
+    if any(not math.isfinite(x) for x in vals):
+        raise ValidationError("l2_normalize requires all vector entries to be finite")
+    acc = sum(x * x for x in vals)
     norm = math.sqrt(acc)
-    if norm == 0.0 or not math.isfinite(norm):
-        return [0.0 for _ in vec]
-    return [float(x) / norm for x in vec]
+    if norm == 0.0:
+        return [0.0 for _ in vals]
+    if not math.isfinite(norm):
+        raise ValidationError("l2_normalize norm overflowed float64")
+    return [x / norm for x in vals]
 
 
 def cosine_sim(a: Sequence[float], b: Sequence[float]) -> float:
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
+    fa = [float(x) for x in a]
+    fb = [float(y) for y in b]
+    if any(not math.isfinite(x) for x in fa) or any(not math.isfinite(y) for y in fb):
+        raise ValidationError("cosine_sim requires finite vectors")
+    na = math.sqrt(sum(x * x for x in fa))
+    nb = math.sqrt(sum(y * y for y in fb))
     if na == 0.0 or nb == 0.0:
         return 0.0
-    return sum(x * y for x, y in zip(a, b, strict=True)) / (na * nb)
+    return sum(x * y for x, y in zip(fa, fb, strict=True)) / (na * nb)
 
 
 def macro_f1(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:

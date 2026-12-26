@@ -399,8 +399,8 @@ class AlgorithmDiscoveryEngine:
                         diverged.append({"name": orig_name, "error": str(exc)})
                         ledger.append(f"{run_id}:div:{orig_name}", "CANDIDATE_DIVERGED", {"name": orig_name, "error": str(exc)}, actor="amde_v8.algo_discovery")
 
-            # Rank by held-out generalization (not search score alone!)
-            evaluated.sort(key=lambda r: (r["heldout_log10"], r["search_log10"], r["name"]), reverse=True)
+            # Rank strictly by search score so held-out landscapes stay untouched for reporting!
+            evaluated.sort(key=lambda r: (r["search_log10"], r["name"]), reverse=True)
 
             # 3. Independent bitwise Python-vs-Rust verification on top 5
             parity_verified_progs: list[IRProgram] = []

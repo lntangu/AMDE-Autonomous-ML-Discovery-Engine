@@ -38,6 +38,24 @@
    - `vendor/agkti_eng_pkg_v1.1.0` (`784K`): verified optional read-only knowledge package (`--agkti <path>`), cleanly handled when absent in minimal wheel-only installs.
    - Artifact signing remains `UNSIGNED_SHA256_VERIFIED_ONLY`.
 
+7. **P7 — Adversarial Wave 1 Audit Fixes (`da6d0d9`)**
+   - 3 independent read-only adversarial audits (A: Architecture, B: Reliability/Security, C: Performance/Stats) drove fixes across `src/amde_v75/{ledger,resources,core}.py`, `src/amde/aim_ultra/{contracts,ledger_wal,failure_atlas,cas_cache}.py`, and `src/amde_v8/{aim_integration,failure_frontier,verifier,pipeline,domain_packs,discovery_engine,calibration,optimizer_router,optimizer_selector,ranking,survival,time_series_pack}.py` (`tests/test_v8_adversarial_wave1_regressions.py`: 10/10 pass).
+   - Crucially fixed the `WalEventLedger` cross-process/cross-thread anchor race (`_cross_process_anchor_lock` + `PRAGMA busy_timeout=30000` + `BEGIN ... COMMIT` snapshot, stress-verified `20×6` threads + `4` OS processes = `0` races). Confirmed fixed on `V7.5/V8 Unified Platform CI` run `51974178102` (`ubuntu 3.10/3.12/3.14` + `windows-latest / py3.12` ALL passed; `macos-latest` queued).
+   - Replaced mutable trampoline `receipt_path` with write-once `os.pipe()` (`pass_fds`, closed before `os.execvp`), enforced `cpu_quota_pct`, added `_stop_systemd_unit` and `memory.swap.max` fail-closed.
+   - Fixed `CRITICAL` `ks_two_sample_stat` tie bug (`[1,1,1,1]` vs `[1,1,1,1]`: `1.0 → 0.0`, matched `scipy.stats.ks_2samp` to `1e-12`).
+
+8. **P8 — Wave 2 Performance Rounds 4–6 & Benchmark v3 (`evidence/phase_k_ceiling_challenge_v3.json`, `evidence/aim_six_workload_benchmark_v3.json`)**
+   - `RegularizedItemResidualRanker.fit_block_gram` / `predict_block_gram` (**`78.38×`**), `batch_ndcg_at_k` (**`18.95×`**), NumPy `bootstrap_query_ci` (**`45.49×`**), Fenwick `O(n log n)` `harrell_c_index` (**`46.53× / 90.97× / 186.52×`** at `n=500/1000/2000`, `diff=0.0`), `uno_ipcw_c_index` left-continuous `G(t-)` (**`45.42×`**), `online_conformal_calibrate` NumPy+`heapq` (**`1.98×`**, exact `replay_trace_sha256`).
+   - Benchmark v3 (`95.4 s`, preserving v1 & v2): matched-budget W1 (`eval_budget_aim == eval_budget_random4 == 4`), disclosed per-class flip rates in W2, gap-aligned W3 (`gap=1`), shuffled inner-CV W4 with `prior_shrink=0.0` ablation (`10.98 s`; honestly reporting `ps5` `-0.000461` vs global ridge and `ps0` `-0.000361` CI spanning zero), W5 8/8 (`leaked_failed_units=0`), W6 anti-cycling & crash recovery.
+
+9. **P9 — Wave 3 Reliability, Stdio Cap & Leakage Fixes (`tests/test_v8_wave3_reliability_and_leakage.py`)**
+   - `src/amde_v8/algo_discovery.py`: rank candidates strictly by `search_log10` (removed `heldout_log10` selection leakage).
+   - `src/amde_v8/time_series_pack.py`: fail closed with `ValidationError` on `< 2` rolling origins (removed in-sample eval fallback).
+   - `src/amde_v8/survival.py`: fold-local training-median normalization for `cox_aft_blend` (removed transductive OOF median leakage).
+   - `src/amde_v75/resources.py`: capped binary stdout/stderr readers (`_MAX_STDIO_BYTES = 4 MiB`, discard-after-cap + truncation notice, preserving fake-`Popen.communicate()` compatibility).
+   - `src/amde_v8/modalities/{__init__,audio,spatiotemporal_4d}.py`: finite-value guards on `l2_normalize`/`cosine_sim`, `32 MiB` WAV header byte cap in `read_wav_mono`, strict schema/length/finite validation on 4D checkpoints.
+   - `src/amde/aim_ultra/resource_v2.py`: hybrid cgroup v1/v2 `/proc/self/cgroup` lookup explicitly selects `0::`.
+
 ## 2. Separate Profile Maturity Summary (Never Combined)
 
 | Track | Authoritative Count / State | Release Readiness |

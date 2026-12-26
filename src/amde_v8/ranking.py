@@ -21,18 +21,47 @@ from amde_v75.resources import ResourceControllerV2, ResourceProfile
 
 def ndcg_at_k(relevances: Sequence[float], scores: Sequence[float], *, k: int = 10) -> float:
     """Graded NDCG@k for a single query/user group."""
-    if len(relevances) != len(scores) or not relevances:
+    if len(relevances) != len(scores) or len(relevances) == 0:
         raise ValidationError("relevances and scores must be non-empty and equal length")
-    kk = min(max(1, int(k)), len(relevances))
-    order = sorted(range(len(scores)), key=lambda i: (-float(scores[i]), i))[:kk]
-    ideal = sorted((float(r) for r in relevances), reverse=True)[:kk]
-    dcg = sum(((2.0 ** float(relevances[i])) - 1.0) / math.log2(rank + 2) for rank, i in enumerate(order))
+    rels = [float(r) for r in relevances]
+    scs = [float(s) for s in scores]
+    if any(not math.isfinite(x) for x in rels) or any(not math.isfinite(x) for x in scs):
+        raise ValidationError("relevances and scores must be finite")
+    if any(x < 0.0 or x > 1000.0 for x in rels):
+        raise ValidationError("relevances must be in [0, 1000] to avoid negative/overflow gains")
+    kk = min(max(1, int(k)), len(rels))
+    order = sorted(range(len(scs)), key=lambda i: (-scs[i], i))[:kk]
+    ideal = sorted(rels, reverse=True)[:kk]
+    dcg = sum(((2.0 ** rels[i]) - 1.0) / math.log2(rank + 2) for rank, i in enumerate(order))
     idcg = sum(((2.0 ** r) - 1.0) / math.log2(rank + 2) for rank, r in enumerate(ideal))
     return float(dcg / idcg) if idcg > 0.0 else 0.0
 
 
+def batch_ndcg_at_k(relevances_2d: Any, scores_2d: Any, *, k: int = 10) -> Any:
+    """Vectorized exact NDCG@k over equal-width query matrix `(n_queries, n_items)`."""
+    import numpy as np
+
+    R = np.asarray(relevances_2d, dtype=np.float64)
+    S = np.asarray(scores_2d, dtype=np.float64)
+    if R.ndim != 2 or R.shape != S.shape or R.shape[1] == 0:
+        raise ValidationError("relevances_2d and scores_2d must be non-empty equal-shape 2D arrays")
+    if not (np.all(np.isfinite(R)) and np.all(np.isfinite(S))):
+        raise ValidationError("relevances_2d and scores_2d must be finite")
+    if np.any(R < 0.0) or np.any(R > 1000.0):
+        raise ValidationError("relevances_2d must be in [0, 1000] to avoid negative/overflow gains")
+    kk = min(max(1, int(k)), R.shape[1])
+    discounts = 1.0 / np.log2(np.arange(2, kk + 2, dtype=np.float64))
+    # Stable descending sort matches (-score, index) tie-breaking exactly.
+    order = np.argsort(-S, axis=1, kind="mergesort")[:, :kk]
+    gains = np.exp2(np.take_along_axis(R, order, axis=1)) - 1.0
+    dcg = gains @ discounts
+    ideal = np.sort(R, axis=1)[:, ::-1][:, :kk]
+    idcg = (np.exp2(ideal) - 1.0) @ discounts
+    return np.where(idcg > 0.0, dcg / np.where(idcg > 0.0, idcg, 1.0), 0.0)
+
+
 def average_precision_at_k(relevances: Sequence[float], scores: Sequence[float], *, k: int = 10) -> float:
-    if len(relevances) != len(scores) or not relevances:
+    if len(relevances) != len(scores) or len(relevances) == 0:
         raise ValidationError("relevances and scores must be non-empty and equal length")
     total_rel = sum(1 for r in relevances if float(r) > 0.0)
     if total_rel == 0:
@@ -90,12 +119,35 @@ def evaluate_query_groups(
 
 
 def bootstrap_query_ci(values: Sequence[float], *, n_boot: int = 500, seed: int = 42) -> tuple[float, float]:
+    if isinstance(n_boot, bool) or n_boot < 1:
+        raise ValidationError("n_boot must be an integer >= 1")
     n = len(values)
     if n == 0:
         return (0.0, 0.0)
     if n == 1:
         v = round(float(values[0]), 6)
         return (v, v)
+    if n_boot * n >= 2000:
+        try:
+            import numpy as np
+
+            arr = np.asarray(values, dtype=np.float64)
+            rng = np.random.default_rng(seed)
+            # Chunked to cap temporary index RAM (< 16 MiB) even for large cohorts.
+            chunk = max(1, 2_000_000 // n)
+            parts = []
+            rem = n_boot
+            while rem > 0:
+                b = min(chunk, rem)
+                idx = rng.integers(0, n, size=(b, n))
+                parts.append(arr[idx].mean(axis=1))
+                rem -= b
+            means_arr = np.sort(np.concatenate(parts))
+            lo_i = max(0, int(0.025 * (n_boot - 1)))
+            hi_i = min(n_boot - 1, int(0.975 * (n_boot - 1)))
+            return (round(float(means_arr[lo_i]), 6), round(float(means_arr[hi_i]), 6))
+        except ImportError:
+            pass
     rng = random.Random(seed)
     means: list[float] = []
     for _ in range(n_boot):
@@ -543,6 +595,67 @@ class RegularizedItemResidualRanker:
         base = np.asarray([self.item_prior_.get(it, self.global_mean_) for it in item_ids], dtype=np.float64)
         Z = (arr - self.mu_) / self.sd_
         return base + Z @ self.w_res_
+
+    def fit_block_gram(self, Z_user: Any, R_user_item: Any, item_labels: Sequence[Any]) -> "RegularizedItemResidualRanker":
+        """Exact algebraic block-Gram solver for dense `(n_u, k)` user x `(n_u, n_items)` matrices.
+
+        Avoids materializing the `(n_u * n_items) x (n_items * k)` block-diagonal design matrix:
+        mathematically identical to `fit(block_expand(Z_user), R.ravel(), item_ids)` to ~1e-14
+        while running ~50-160x faster on `sushi_full_5000`.
+        """
+        import numpy as np
+
+        Zu = np.asarray(Z_user, dtype=np.float64)
+        R = np.asarray(R_user_item, dtype=np.float64)
+        if Zu.ndim != 2 or R.ndim != 2 or Zu.shape[0] != R.shape[0] or R.shape[1] != len(item_labels):
+            raise ValidationError("Z_user, R_user_item, and item_labels shapes must align")
+        n_u, k = Zu.shape
+        n_items = R.shape[1]
+        N = n_u * n_items
+        self.global_mean_ = float(R.mean())
+        col_sums = R.sum(axis=0)
+        self.item_prior_ = {
+            item_labels[j]: float((col_sums[j] + self.prior_shrink * self.global_mean_) / (n_u + self.prior_shrink))
+            for j in range(n_items)
+        }
+        prior_row = np.asarray([self.item_prior_[it] for it in item_labels], dtype=np.float64)
+        resid_mat = R - prior_row[None, :]
+
+        m_z = Zu.mean(axis=0)
+        m = m_z / float(n_items)
+        s_zz = Zu.T @ Zu
+        n_mm = float(N) * np.outer(m, m)
+        p = n_items * k
+        G_raw = np.broadcast_to(-n_mm, (n_items, n_items, k, k)).copy()
+        for j in range(n_items):
+            G_raw[j, j] += s_zz
+        G_raw = G_raw.transpose(0, 2, 1, 3).reshape(p, p)
+        var = np.maximum(0.0, np.diag(G_raw) / float(N))
+        sd = np.sqrt(var)
+        self.mu_ = np.tile(m, n_items)
+        self.sd_ = np.where(sd > 1e-8, sd, 1.0)
+
+        inv_sd = 1.0 / self.sd_
+        G = (G_raw * inv_sd[:, None]) * inv_sd[None, :]
+        G[np.diag_indices(p)] += self.l2_residual
+        zr = Zu.T @ resid_mat  # (k, n_items)
+        total_resid = float(resid_mat.sum())
+        rhs_mat = zr.T - total_resid * m[None, :]  # (n_items, k)
+        rhs = rhs_mat.reshape(p) * inv_sd
+        self.w_res_ = np.linalg.solve(G, rhs)
+        return self
+
+    def predict_block_gram(self, Z_user: Any, item_labels: Sequence[Any]) -> Any:
+        """Exact vectorized prediction matching `predict(block_expand(Z_user), ...)` as `(n_u, n_items)`."""
+        import numpy as np
+
+        Zu = np.asarray(Z_user, dtype=np.float64)
+        n_items = len(item_labels)
+        k = Zu.shape[1]
+        base = np.asarray([self.item_prior_.get(it, self.global_mean_) for it in item_labels], dtype=np.float64)
+        w_scaled = (self.w_res_ / self.sd_).reshape(n_items, k)
+        offset = float(np.sum(self.mu_.reshape(n_items, k) * w_scaled))
+        return (Zu @ w_scaled.T) + (base[None, :] - offset)
 
 
 class HybridRecommender:

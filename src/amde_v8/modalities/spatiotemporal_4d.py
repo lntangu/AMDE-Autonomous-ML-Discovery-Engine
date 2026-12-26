@@ -43,10 +43,29 @@ def analyze_spatiotemporal_4d(
     flux_curve: list[float] = []
     energy_curve: list[float] = []
     if checkpoint_path and checkpoint_path.is_file():
-        ck = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-        start_t = int(ck["next_t"])
-        flux_curve = list(ck["flux_curve"])
-        energy_curve = list(ck["energy_curve"])
+        try:
+            ck = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValidationError(f"Corrupt 4D checkpoint {checkpoint_path}: {exc}") from exc
+        if not isinstance(ck, dict):
+            raise ValidationError("4D checkpoint must be a JSON object")
+        raw_next_t = ck.get("next_t")
+        raw_flux = ck.get("flux_curve")
+        raw_energy = ck.get("energy_curve")
+        if (
+            isinstance(raw_next_t, bool)
+            or not isinstance(raw_next_t, int)
+            or not (0 <= raw_next_t <= len(volumes_tdhw))
+            or not isinstance(raw_flux, list)
+            or not isinstance(raw_energy, list)
+            or len(raw_energy) != raw_next_t
+            or len(raw_flux) != max(0, raw_next_t - 1)
+            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) for v in raw_flux + raw_energy)
+        ):
+            raise ValidationError(f"Invalid 4D checkpoint state in {checkpoint_path}")
+        start_t = raw_next_t
+        flux_curve = [float(v) for v in raw_flux]
+        energy_curve = [float(v) for v in raw_energy]
 
     for t in range(start_t, len(volumes_tdhw)):
         vol = volumes_tdhw[t]

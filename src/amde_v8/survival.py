@@ -108,32 +108,52 @@ class KaplanMeierEstimator:
         t = np.asarray(times, dtype=np.float64)
         if len(t) == 0 or len(t) != len(events):
             raise ValidationError("KaplanMeier requires non-empty equal-length times and events")
+        if not np.all(np.isfinite(t)):
+            raise ValidationError("KaplanMeier times must be finite")
         e = np.asarray(_validate_binary_event_sequence(list(events)), dtype=np.int64)
-        uniq_t = np.unique(t)
-        s = 1.0
-        out_t: list[float] = []
-        out_s: list[float] = []
-        for ut in uniq_t:
-            at_risk = int(np.sum(t >= ut))
-            ev_count = int(np.sum((t == ut) & (e == 1)))
-            if at_risk > 0 and ev_count > 0:
-                s *= 1.0 - (ev_count / at_risk)
-                out_t.append(float(ut))
-                out_s.append(max(0.0, min(1.0, s)))
-        self.times_ = out_t
-        self.survival_ = out_s
+        # O(n log n) vectorized Kaplan-Meier via unique counts + reverse cumsum.
+        uniq_t, inv = np.unique(t, return_inverse=True)
+        n_at_t = np.bincount(inv)
+        d_at_t = np.bincount(inv, weights=e).astype(np.int64)
+        at_risk = np.cumsum(n_at_t[::-1])[::-1]
+        mask = (at_risk > 0) & (d_at_t > 0)
+        if not np.any(mask):
+            self.times_ = []
+            self.survival_ = []
+            return self
+        factors = 1.0 - (d_at_t[mask] / at_risk[mask])
+        sv = np.clip(np.cumprod(factors), 0.0, 1.0)
+        self.times_ = [float(v) for v in uniq_t[mask]]
+        self.survival_ = [float(v) for v in sv]
         return self
 
     def predict_at(self, query_times: Sequence[float], *, min_prob: float = 0.0) -> Any:
         import numpy as np
 
         q = np.asarray(query_times, dtype=np.float64)
+        if not np.all(np.isfinite(q)):
+            raise ValidationError("KaplanMeier query_times must be finite")
         if not self.times_:
             return np.full(q.shape, max(min_prob, 1.0), dtype=np.float64)
         ut = np.asarray(self.times_, dtype=np.float64)
         sv = np.asarray(self.survival_, dtype=np.float64)
         # Right-continuous step function S(t) = S(t_k) where t_k <= t < t_{k+1}.
         idx = np.searchsorted(ut, q, side="right") - 1
+        probs = np.where(idx < 0, 1.0, sv[np.clip(idx, 0, len(sv) - 1)])
+        return np.clip(probs, min_prob, 1.0)
+
+    def predict_at_left(self, query_times: Sequence[float], *, min_prob: float = 0.0) -> Any:
+        """Left-continuous step function S(t-) for exact IPCW censoring weights."""
+        import numpy as np
+
+        q = np.asarray(query_times, dtype=np.float64)
+        if not np.all(np.isfinite(q)):
+            raise ValidationError("KaplanMeier query_times must be finite")
+        if not self.times_:
+            return np.full(q.shape, max(min_prob, 1.0), dtype=np.float64)
+        ut = np.asarray(self.times_, dtype=np.float64)
+        sv = np.asarray(self.survival_, dtype=np.float64)
+        idx = np.searchsorted(ut, q, side="left") - 1
         probs = np.where(idx < 0, 1.0, sv[np.clip(idx, 0, len(sv) - 1)])
         return np.clip(probs, min_prob, 1.0)
 
@@ -316,31 +336,88 @@ class WeibullAFT:
         return np.exp(-np.exp(u))
 
 
+def _concordance_fenwick(
+    times: Any,
+    events: Any,
+    risk_scores: Any,
+    weights: Any | None = None,
+    cutoff: float | None = None,
+) -> tuple[float, float, int]:
+    """Exact O(n log n) Fenwick-tree concordance over (t_i < t_j) or (t_i == t_j and e_j == 0)."""
+    import numpy as np
+
+    n = len(times)
+    if n == 0:
+        return 0.0, 0.0, 0
+    uniq_r, r_inv = np.unique(risk_scores, return_inverse=True)
+    m = len(uniq_r)
+    bit = [0] * (m + 1)
+
+    def _add(idx1: int) -> None:
+        while idx1 <= m:
+            bit[idx1] += 1
+            idx1 += idx1 & -idx1
+
+    def _prefix(idx1: int) -> int:
+        acc = 0
+        while idx1 > 0:
+            acc += bit[idx1]
+            idx1 -= idx1 & -idx1
+        return acc
+
+    # Sort ascending time; walk backwards in equal-time batches:
+    # insert censored (e=0) first, query events (e=1), then insert events (e=1).
+    order = np.argsort(times, kind="mergesort")
+    num = 0.0
+    den = 0.0
+    pairs = 0
+    total_in_bit = 0
+    pos = n - 1
+    while pos >= 0:
+        t_cur = times[order[pos]]
+        start = pos
+        while start >= 0 and times[order[start]] == t_cur:
+            start -= 1
+        ev_idxs = []
+        for k in range(start + 1, pos + 1):
+            idx = int(order[k])
+            if events[idx] == 0:
+                _add(int(r_inv[idx]) + 1)
+                total_in_bit += 1
+            else:
+                ev_idxs.append(idx)
+        for idx in ev_idxs:
+            if cutoff is None or times[idx] < cutoff:
+                r1 = int(r_inv[idx]) + 1
+                less = _prefix(r1 - 1)
+                le = _prefix(r1)
+                ties = le - less
+                w = 1.0 if weights is None else float(weights[idx])
+                num += w * (less + 0.5 * ties)
+                den += w * total_in_bit
+                pairs += total_in_bit
+        for idx in ev_idxs:
+            _add(int(r_inv[idx]) + 1)
+            total_in_bit += 1
+        pos = start
+    return num, den, pairs
+
+
 def harrell_c_index(times: Sequence[float], events: Sequence[int], risk_scores: Sequence[float]) -> float:
-    """Exact Harrell's concordance index (higher risk => earlier event)."""
+    """Exact O(n log n) Harrell's concordance index (higher risk => earlier event)."""
     import numpy as np
 
     t = np.asarray(times, dtype=np.float64)
-    e = np.asarray(events, dtype=np.int64)
     r = np.asarray(risk_scores, dtype=np.float64)
-    concordant = 0.0
-    comparable = 0.0
-    n = len(t)
-    for i in range(n):
-        if e[i] != 1:
-            continue
-        for j in range(n):
-            if i == j:
-                continue
-            if t[i] < t[j] or (t[i] == t[j] and e[j] == 0):
-                comparable += 1.0
-                if r[i] > r[j]:
-                    concordant += 1.0
-                elif r[i] == r[j]:
-                    concordant += 0.5
-    if comparable == 0.0:
+    if len(t) != len(events) or len(t) != len(r):
+        raise ValidationError("times, events, and risk_scores must have equal length")
+    if len(t) == 0:
         return 0.5
-    return float(concordant / comparable)
+    if not (np.all(np.isfinite(t)) and np.all(np.isfinite(r))):
+        raise ValidationError("times and risk_scores must be finite")
+    e = np.asarray(_validate_binary_event_sequence(list(events)), dtype=np.int64)
+    num, den, _ = _concordance_fenwick(t, e, r)
+    return float(num / den) if den > 0.0 else 0.5
 
 
 def uno_ipcw_c_index(
@@ -353,33 +430,25 @@ def uno_ipcw_c_index(
     tau: float | None = None,
     min_g: float = 0.05,
 ) -> dict[str, Any]:
-    """Uno's IPCW C-index using training-only Kaplan-Meier censoring distribution G(t)."""
+    """Uno's O(n log n) IPCW C-index using training-only left-continuous G(t-)."""
     import numpy as np
 
     tr_t = np.asarray(train_times, dtype=np.float64)
-    tr_c = 1 - np.asarray(train_events, dtype=np.int64)
+    tr_e = np.asarray(_validate_binary_event_sequence(list(train_events)), dtype=np.int64)
+    tr_c = 1 - tr_e
     km_c = KaplanMeierEstimator().fit(tr_t, tr_c)
     t = np.asarray(test_times, dtype=np.float64)
-    e = np.asarray(test_events, dtype=np.int64)
     r = np.asarray(risk_scores, dtype=np.float64)
+    if len(t) != len(test_events) or len(t) != len(r):
+        raise ValidationError("test_times, test_events, and risk_scores must have equal length")
+    if not (np.all(np.isfinite(t)) and np.all(np.isfinite(r))):
+        raise ValidationError("test_times and risk_scores must be finite")
+    e = np.asarray(_validate_binary_event_sequence(list(test_events)), dtype=np.int64)
     cutoff = float(np.quantile(tr_t, 0.90)) if tau is None else float(tau)
-    g_vals = km_c.predict_at(t, min_prob=min_g)
-
-    num = 0.0
-    den = 0.0
-    pairs = 0
-    for i in range(len(t)):
-        if e[i] != 1 or t[i] >= cutoff:
-            continue
-        wi = 1.0 / (float(g_vals[i]) ** 2)
-        for j in range(len(t)):
-            if t[i] < t[j]:
-                den += wi
-                pairs += 1
-                if r[i] > r[j]:
-                    num += wi
-                elif r[i] == r[j]:
-                    num += 0.5 * wi
+    # Textbook left-continuous G(t-) avoids upward IPCW bias on tied event/censoring times.
+    g_vals = km_c.predict_at_left(t, min_prob=min_g)
+    weights = 1.0 / (g_vals ** 2)
+    num, den, pairs = _concordance_fenwick(t, e, r, weights=weights, cutoff=cutoff)
     c_val = float(num / den) if den > 0.0 else 0.5
     return {"uno_c_index": round(c_val, 6), "pairs_evaluated": pairs, "tau": round(cutoff, 6), "min_g_clip": min_g}
 
@@ -394,22 +463,25 @@ def integrated_brier_score_ipcw(
     *,
     min_g: float = 0.05,
 ) -> dict[str, Any]:
-    """IPCW-weighted Integrated Brier Score via trapezoidal rule (training-only G(t))."""
+    """IPCW-weighted Integrated Brier Score via trapezoidal rule (training-only G(t-))."""
     import numpy as np
 
     tr_t = np.asarray(train_times, dtype=np.float64)
-    tr_c = 1 - np.asarray(train_events, dtype=np.int64)
+    tr_e = np.asarray(_validate_binary_event_sequence(list(train_events)), dtype=np.int64)
+    tr_c = 1 - tr_e
     km_c = KaplanMeierEstimator().fit(tr_t, tr_c)
 
     te_t = np.asarray(test_times, dtype=np.float64)
-    te_e = np.asarray(test_events, dtype=np.int64)
+    if len(te_t) != len(test_events):
+        raise ValidationError("test_times and test_events must have equal length")
+    te_e = np.asarray(_validate_binary_event_sequence(list(test_events)), dtype=np.int64)
     S = np.asarray(surv_probs, dtype=np.float64)
     tg = np.asarray(time_grid, dtype=np.float64)
     if S.shape != (len(te_t), len(tg)) or len(tg) < 2:
         raise ValidationError("surv_probs must have shape (n_test, len(time_grid)) with >= 2 grid points")
 
     g_at_grid = km_c.predict_at(tg, min_prob=min_g)
-    g_at_obs = km_c.predict_at(te_t, min_prob=min_g)
+    g_at_obs = km_c.predict_at_left(te_t, min_prob=min_g)
     bs_curve: list[float] = []
     for k, tk in enumerate(tg):
         sk = np.clip(S[:, k], 0.0, 1.0)
@@ -531,44 +603,47 @@ class SurvivalDiscoveryWorkflow:
 
         models = ("kaplan_meier", "cox_ph_l2", "weibull_aft")
         grid = _safe_time_grid(t_arr, e_arr)
-        oof_risk: dict[str, Any] = {m: np.zeros(n, dtype=np.float64) for m in models}
-        oof_surv: dict[str, Any] = {m: np.zeros((n, len(grid)), dtype=np.float64) for m in models}
+        oof_risk: dict[str, Any] = {m: np.zeros(n, dtype=np.float64) for m in (*models, "cox_aft_blend")}
+        oof_surv: dict[str, Any] = {m: np.zeros((n, len(grid)), dtype=np.float64) for m in (*models, "cox_aft_blend")}
         oof_seen = np.zeros(n, dtype=bool)
-        uno_fold_scores: dict[str, list[float]] = {m: [] for m in models}
-        ibs_fold_scores: dict[str, list[float]] = {m: [] for m in models}
+        uno_fold_scores: dict[str, list[float]] = {m: [] for m in (*models, "cox_aft_blend")}
+        ibs_fold_scores: dict[str, list[float]] = {m: [] for m in (*models, "cox_aft_blend")}
 
         for tr, va in folds:
             oof_seen[va] = True
             km = KaplanMeierEstimator().fit(t_arr[tr], e_arr[tr])
             cox = RegularizedCoxPH(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr])
             aft = WeibullAFT(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr])
-            preds_r = {"kaplan_meier": np.ones(len(va)), "cox_ph_l2": cox.predict_risk(X_arr[va]), "weibull_aft": aft.predict_risk(X_arr[va])}
-            preds_s = {"kaplan_meier": km.predict_survival(len(va), grid), "cox_ph_l2": cox.predict_survival(X_arr[va], grid), "weibull_aft": aft.predict_survival(X_arr[va], grid)}
-            for m in models:
+            cox_r_va = cox.predict_risk(X_arr[va])
+            aft_r_va = aft.predict_risk(X_arr[va])
+            # Strictly fold-local training-median scaling prevents transductive OOF leakage.
+            cox_tr_med = max(1e-9, float(np.median(cox.predict_risk(X_arr[tr]))))
+            aft_tr_med = max(1e-9, float(np.median(aft.predict_risk(X_arr[tr]))))
+            cox_s_va = cox.predict_survival(X_arr[va], grid)
+            aft_s_va = aft.predict_survival(X_arr[va], grid)
+            preds_r = {
+                "kaplan_meier": np.ones(len(va)),
+                "cox_ph_l2": cox_r_va,
+                "weibull_aft": aft_r_va,
+                "cox_aft_blend": 0.5 * (cox_r_va / cox_tr_med) + 0.5 * (aft_r_va / aft_tr_med),
+            }
+            preds_s = {
+                "kaplan_meier": km.predict_survival(len(va), grid),
+                "cox_ph_l2": cox_s_va,
+                "weibull_aft": aft_s_va,
+                "cox_aft_blend": 0.5 * cox_s_va + 0.5 * aft_s_va,
+            }
+            for m in (*models, "cox_aft_blend"):
                 oof_risk[m][va] = preds_r[m]
                 oof_surv[m][va] = preds_s[m]
                 uno_fold_scores[m].append(uno_ipcw_c_index(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], preds_r[m])["uno_c_index"])
                 ibs_fold_scores[m].append(integrated_brier_score_ipcw(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], preds_s[m], grid)["ibs"])
 
-        # Add rank-normalized Cox+AFT blend (evaluated strictly OOF; kept only if >= best single).
-        blend_risk = 0.5 * (oof_risk["cox_ph_l2"] / max(1e-9, float(np.median(oof_risk["cox_ph_l2"][oof_seen])))) + 0.5 * (
-            oof_risk["weibull_aft"] / max(1e-9, float(np.median(oof_risk["weibull_aft"][oof_seen])))
-        )
-        blend_surv = 0.5 * oof_surv["cox_ph_l2"] + 0.5 * oof_surv["weibull_aft"]
-        oof_risk["cox_aft_blend"] = blend_risk
-        oof_surv["cox_aft_blend"] = blend_surv
-
         cv_metrics: dict[str, Any] = {}
         for m in (*models, "cox_aft_blend"):
             hc = round(harrell_c_index(t_arr[oof_seen], e_arr[oof_seen], oof_risk[m][oof_seen]), 6)
-            if m in uno_fold_scores:
-                uc = round(sum(uno_fold_scores[m]) / len(uno_fold_scores[m]), 6)
-                ibs = round(sum(ibs_fold_scores[m]) / len(ibs_fold_scores[m]), 6)
-            else:
-                b_ibs = [integrated_brier_score_ipcw(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], blend_surv[va], grid)["ibs"] for tr, va in folds]
-                b_uc = [uno_ipcw_c_index(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], blend_risk[va])["uno_c_index"] for tr, va in folds]
-                uc = round(sum(b_uc) / len(b_uc), 6)
-                ibs = round(sum(b_ibs) / len(b_ibs), 6)
+            uc = round(sum(uno_fold_scores[m]) / len(uno_fold_scores[m]), 6)
+            ibs = round(sum(ibs_fold_scores[m]) / len(ibs_fold_scores[m]), 6)
             cv_metrics[m] = {"harrell_c_index": hc, "mean_fold_uno_c_index": uc, "mean_fold_ipcw_ibs": ibs}
 
         best_single = max(("cox_ph_l2", "weibull_aft"), key=lambda m: (cv_metrics[m]["harrell_c_index"], -cv_metrics[m]["mean_fold_ipcw_ibs"]))

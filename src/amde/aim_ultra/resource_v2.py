@@ -436,9 +436,10 @@ def collect_memory_report(
     elif sys.platform.startswith("linux"):
         cgroup_source = "UNAVAILABLE"
         try:
-            cg_line = Path("/proc/self/cgroup").read_text(encoding="utf-8").strip()
-            if "::" in cg_line:
-                rel = cg_line.split("::", 1)[1].lstrip("/")
+            cg_text = Path("/proc/self/cgroup").read_text(encoding="utf-8")
+            cg_v2_line = next((ln.strip() for ln in cg_text.splitlines() if ln.startswith("0::")), "")
+            if cg_v2_line:
+                rel = cg_v2_line.split("::", 1)[1].lstrip("/")
                 cand = Path("/sys/fs/cgroup") / rel
                 if cand.is_dir():
                     cg_dir = cand
