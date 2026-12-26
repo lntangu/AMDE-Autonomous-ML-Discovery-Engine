@@ -1,5 +1,7 @@
 # AMDE V8.0.0rc1 — Final RC Closeout & Independent GA Qualification Report
 
+> **Historical Pre-Unification RC Record:** Refers to archived private repo `lntangu/amde-v8-foundation` (`22183207`). Current unified repository status is maintained in [AMDE_V8_FULL_FINAL_QUALIFICATION_REPORT.md](AMDE_V8_FULL_FINAL_QUALIFICATION_REPORT.md).
+
 **Authoritative RC commit (immutable RC tags preserved unchanged):** `22183207b6da69b47bd3dd03ffa891f30f4e7dc9`
 **Existing tags untouched:** `v8.0.0rc1`, `v8.0.0rc1-classic`, `v8.0.0rc1-aim`, `v8.0.0rc1-full`.
 **GA tag created:** **NO** (per release gate discipline — no public release, no PyPI upload).

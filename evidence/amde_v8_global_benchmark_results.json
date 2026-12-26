@@ -24,9 +24,9 @@
     "configured_limit_mb": 2048.0,
     "enforcement_level": "MONITORED",
     "memory_limit_enforced": false,
-    "observed_rss_mb": 342.16,
+    "observed_rss_mb": 342.15,
     "os_enforced_limit_mb": null,
-    "peak_rss_mb": 342.16,
+    "peak_rss_mb": 342.15,
     "platform_system": "Linux",
     "reason": "NOT_AVAILABLE_IN_RUNNER:cgroup_v2_root_not_writable_unprivileged",
     "requested_memory_mb": 2048.0
@@ -255,7 +255,7 @@
     "array_bytes": 1048576,
     "chunks_total": 16,
     "complete": true,
-    "elapsed_ms": 117.358,
+    "elapsed_ms": 86.342,
     "finite_count": 131072,
     "hist_bins": [
       16384,
@@ -269,13 +269,13 @@
     ],
     "max": 255.0,
     "max_chunk_bytes": 65536,
-    "mean": 127.50000000000091,
+    "mean": 127.5,
     "min": 0.0,
     "next_chunk": 16,
     "nonfinite_count": 0,
-    "std": 73.90055254427295,
+    "std": 73.90055254427244,
     "total_elements_written": 131072,
-    "variance": 5461.291666348849
+    "variance": 5461.291666348773
   },
   "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
   "primitive_composition": {
@@ -303,7 +303,7 @@
       {
         "accuracy": 0.988304,
         "algo_id": "logistic_regression",
-        "elapsed_ms": 110.771,
+        "elapsed_ms": 335.412,
         "f1_macro": 0.987515,
         "status": "OK",
         "task": "classification"
@@ -311,7 +311,7 @@
       {
         "accuracy": 0.923977,
         "algo_id": "random_forest",
-        "elapsed_ms": 117.511,
+        "elapsed_ms": 136.949,
         "f1_macro": 0.919096,
         "status": "OK",
         "task": "classification"
@@ -319,7 +319,7 @@
       {
         "accuracy": 0.959064,
         "algo_id": "extra_trees",
-        "elapsed_ms": 74.488,
+        "elapsed_ms": 74.339,
         "f1_macro": 0.955871,
         "status": "OK",
         "task": "classification"
@@ -327,7 +327,7 @@
       {
         "accuracy": 0.959064,
         "algo_id": "hist_gradient_boosting",
-        "elapsed_ms": 173.047,
+        "elapsed_ms": 199.735,
         "f1_macro": 0.955871,
         "status": "OK",
         "task": "classification"
@@ -335,7 +335,7 @@
       {
         "accuracy": 0.97076,
         "algo_id": "mlp",
-        "elapsed_ms": 360.914,
+        "elapsed_ms": 357.978,
         "f1_macro": 0.969068,
         "status": "OK",
         "task": "classification"
@@ -349,7 +349,7 @@
       {
         "accuracy": 0.964912,
         "algo_id": "xgboost",
-        "elapsed_ms": 899.202,
+        "elapsed_ms": 861.515,
         "f1_macro": 0.962302,
         "status": "OK",
         "task": "classification"
@@ -357,7 +357,7 @@
       {
         "accuracy": 0.953216,
         "algo_id": "catboost",
-        "elapsed_ms": 570.971,
+        "elapsed_ms": 555.961,
         "f1_macro": 0.949031,
         "status": "OK",
         "task": "classification"
@@ -367,7 +367,7 @@
       {
         "accuracy": 0.981481,
         "algo_id": "logistic_regression",
-        "elapsed_ms": 11.403,
+        "elapsed_ms": 9.518,
         "f1_macro": 0.982861,
         "status": "OK",
         "task": "classification"
@@ -375,7 +375,7 @@
       {
         "accuracy": 1.0,
         "algo_id": "random_forest",
-        "elapsed_ms": 110.147,
+        "elapsed_ms": 126.197,
         "f1_macro": 1.0,
         "status": "OK",
         "task": "classification"
@@ -383,7 +383,7 @@
       {
         "accuracy": 1.0,
         "algo_id": "extra_trees",
-        "elapsed_ms": 68.443,
+        "elapsed_ms": 70.836,
         "f1_macro": 1.0,
         "status": "OK",
         "task": "classification"
@@ -391,7 +391,7 @@
       {
         "accuracy": 1.0,
         "algo_id": "hist_gradient_boosting",
-        "elapsed_ms": 120.756,
+        "elapsed_ms": 120.941,
         "f1_macro": 1.0,
         "status": "OK",
         "task": "classification"
@@ -399,7 +399,7 @@
       {
         "accuracy": 0.981481,
         "algo_id": "mlp",
-        "elapsed_ms": 184.487,
+        "elapsed_ms": 183.017,
         "f1_macro": 0.982861,
         "status": "OK",
         "task": "classification"
@@ -413,7 +413,7 @@
       {
         "accuracy": 1.0,
         "algo_id": "xgboost",
-        "elapsed_ms": 24.777,
+        "elapsed_ms": 25.576,
         "f1_macro": 1.0,
         "status": "OK",
         "task": "classification"
@@ -421,7 +421,7 @@
       {
         "accuracy": 0.962963,
         "algo_id": "catboost",
-        "elapsed_ms": 78.803,
+        "elapsed_ms": 91.484,
         "f1_macro": 0.965789,
         "status": "OK",
         "task": "classification"
@@ -432,7 +432,7 @@
     "diabetes": [
       {
         "algo_id": "ridge",
-        "elapsed_ms": 3.322,
+        "elapsed_ms": 3.448,
         "mae": 41.878405,
         "r2": 0.477617,
         "rmse": 53.103503,
@@ -441,7 +441,7 @@
       },
       {
         "algo_id": "elastic_net",
-        "elapsed_ms": 3.112,
+        "elapsed_ms": 3.398,
         "mae": 41.848194,
         "r2": 0.478991,
         "rmse": 53.033617,
@@ -450,7 +450,7 @@
       },
       {
         "algo_id": "random_forest",
-        "elapsed_ms": 123.562,
+        "elapsed_ms": 125.531,
         "mae": 43.585414,
         "r2": 0.456857,
         "rmse": 54.148419,
@@ -459,7 +459,7 @@
       },
       {
         "algo_id": "hist_gradient_boosting",
-        "elapsed_ms": 84.201,
+        "elapsed_ms": 82.741,
         "mae": 43.106682,
         "r2": 0.438378,
         "rmse": 55.061874,
@@ -474,7 +474,7 @@
       },
       {
         "algo_id": "xgboost",
-        "elapsed_ms": 35.489,
+        "elapsed_ms": 44.724,
         "mae": 46.213563,
         "r2": 0.351247,
         "rmse": 59.179121,
@@ -483,7 +483,7 @@
       },
       {
         "algo_id": "catboost",
-        "elapsed_ms": 59.98,
+        "elapsed_ms": 64.002,
         "mae": 41.406393,
         "r2": 0.471133,
         "rmse": 53.432083,
@@ -530,7 +530,7 @@
     "n_points_evaluated": 48,
     "residual_abs_q90": 0.000268
   },
-  "total_elapsed_s": 3.818,
+  "total_elapsed_s": 4.424,
   "unsupervised": [
     {
       "algo_id": "kmeans",

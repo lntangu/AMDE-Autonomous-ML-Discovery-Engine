@@ -17,8 +17,9 @@ import hashlib
 import importlib.util
 import json
 import math
+import mmap
 from pathlib import Path
-import struct
+import sys
 from typing import Any, Iterator, Sequence
 
 from amde_v75.core import ValidationError
@@ -38,12 +39,19 @@ def available_nd_backends() -> dict[str, bool]:
 
 
 def _pack_f64(values: Sequence[float]) -> bytes:
-    return struct.pack(f"<{len(values)}d", *values)
+    buf = values if isinstance(values, array.array) and values.typecode == "d" else array.array("d", values)
+    if sys.byteorder != "little":
+        buf = array.array("d", buf)
+        buf.byteswap()
+    return buf.tobytes()
 
 
-def _unpack_f64(raw: bytes) -> list[float]:
-    count = len(raw) // 8
-    return list(struct.unpack(f"<{count}d", raw))
+def _unpack_f64(raw: bytes) -> array.array:
+    buf = array.array("d")
+    buf.frombytes(raw)
+    if sys.byteorder != "little":
+        buf.byteswap()
+    return buf
 
 
 class ChunkedNDArrayStore:
@@ -136,11 +144,19 @@ class ChunkedNDArrayStore:
         raw = (self.root_dir / meta["path"]).read_bytes()
         if verify_sha256 and hashlib.sha256(raw).hexdigest() != meta["sha256"]:
             raise ValidationError(f"Chunk {index} SHA-256 mismatch")
-        return _unpack_f64(raw)
+        return _unpack_f64(raw).tolist()
 
-    def iter_chunks(self, *, start_chunk: int = 0, verify_sha256: bool = True) -> Iterator[tuple[int, int, list[float]]]:
+    def read_chunk_mmap(self, index: int, *, verify_sha256: bool = True) -> array.array:
+        """Read a chunk via mmap without an intermediate Python list of boxed floats."""
+        meta = self._chunks[index]
+        with (self.root_dir / meta["path"]).open("rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            if verify_sha256 and hashlib.sha256(mm).hexdigest() != meta["sha256"]:
+                raise ValidationError(f"Chunk {index} SHA-256 mismatch")
+            return _unpack_f64(mm)
+
+    def iter_chunks(self, *, start_chunk: int = 0, verify_sha256: bool = True) -> Iterator[tuple[int, int, array.array]]:
         for meta in self._chunks[start_chunk:]:
-            vals = self.read_chunk(meta["index"], verify_sha256=verify_sha256)
+            vals = self.read_chunk_mmap(meta["index"], verify_sha256=verify_sha256)
             yield meta["index"], meta["offset"], vals
 
     def compute_streaming_stats(
@@ -172,22 +188,71 @@ class ChunkedNDArrayStore:
 
         processed = 0
         last_idx = start_chunk - 1
+        isfinite = math.isfinite
+        scale = n_hist_bins / span
+        max_bin = n_hist_bins - 1
+        # Chan's parallel Welford merge state synced with StreamingMeanVariance checkpoints.
+        g_cnt = smv.count
+        g_mean = smv.mean
+        g_m2 = smv.m2
         for idx, offset, vals in self.iter_chunks(start_chunk=start_chunk):
-            finite_vals: list[float] = []
-            for v in vals:
-                if not math.isfinite(v):
-                    nonfinite += 1
-                    continue
-                finite_vals.append(v)
-                if v < v_min:
-                    v_min = v
-                if v > v_max:
-                    v_max = v
-                pos = int((v - lo) / span * n_hist_bins)
-                pos = 0 if pos < 0 else (n_hist_bins - 1 if pos >= n_hist_bins else pos)
-                bins[pos] += 1
-            if finite_vals:
-                smv.update_chunk(offset, finite_vals)
+            # IEEE-754-sound fast check: any NaN or Inf makes sum(vals) non-finite
+            # (unlike min/max which silently ignore interior NaNs in Python).
+            s_c = sum(vals)
+            if isfinite(s_c):
+                c = len(vals)
+                lo_c = min(vals)
+                hi_c = max(vals)
+                cm = s_c / c
+                cv = sum((v - cm) * (v - cm) for v in vals)
+                delta = cm - g_mean
+                tot = g_cnt + c
+                g_mean += delta * (c / tot)
+                g_m2 += cv + delta * delta * (g_cnt * c / tot)
+                g_cnt = tot
+                if lo_c < v_min:
+                    v_min = lo_c
+                if hi_c > v_max:
+                    v_max = hi_c
+                for v in vals:
+                    pos = int((v - lo) * scale)
+                    if pos < 0:
+                        pos = 0
+                    elif pos > max_bin:
+                        pos = max_bin
+                    bins[pos] += 1
+                last_offset = offset + c
+            else:
+                finite_vals: list[float] = []
+                for v in vals:
+                    if not isfinite(v):
+                        nonfinite += 1
+                        continue
+                    finite_vals.append(v)
+                    if v < v_min:
+                        v_min = v
+                    if v > v_max:
+                        v_max = v
+                    pos = int((v - lo) * scale)
+                    if pos < 0:
+                        pos = 0
+                    elif pos > max_bin:
+                        pos = max_bin
+                    bins[pos] += 1
+                if finite_vals:
+                    c = len(finite_vals)
+                    cm = sum(finite_vals) / c
+                    cv = sum((v - cm) * (v - cm) for v in finite_vals)
+                    delta = cm - g_mean
+                    tot = g_cnt + c
+                    g_mean += delta * (c / tot)
+                    g_m2 += cv + delta * delta * (g_cnt * c / tot)
+                    g_cnt = tot
+                last_offset = offset + len(vals)
+            smv.count = g_cnt
+            smv.mean = g_mean
+            smv.m2 = g_m2
+            smv.next_offset = last_offset
             last_idx = idx
             processed += 1
             if checkpoint_path:

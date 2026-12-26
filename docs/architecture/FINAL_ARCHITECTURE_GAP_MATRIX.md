@@ -1,5 +1,7 @@
 # AMDE V8.0.0rc1 — Final Architecture Implementation & Gap Matrix
 
+> **Historical Pre-PR#45/46 Snapshot:** Superseded for post-unification V8 FULL capabilities by [AMDE_V8_FULL_TARGET_ARCHITECTURE.md](AMDE_V8_FULL_TARGET_ARCHITECTURE.md), [AMDE_V8_CAPABILITY_MATRIX.md](AMDE_V8_CAPABILITY_MATRIX.md), and `evidence/AMDE_V8_QUALIFICATION_MATRIX.json`.
+
 Base audited commit: `d9b65b79edd77a2dde434d3ef84dc89de89237b3` (branch `main`, post PR #1 Phase AE merge).
 
 | Capability | Required | Existing State | Evidence | Gap / Limitation | Final Decision |

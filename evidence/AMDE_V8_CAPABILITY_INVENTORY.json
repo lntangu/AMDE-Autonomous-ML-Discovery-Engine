@@ -153,7 +153,7 @@
       "availability": {
         "entrypoint_present": true,
         "optional_deps": {
-          "_amde_v75_core": true
+          "_amde_v75_core": false
         },
         "required_deps": {},
         "runnable": true
@@ -240,6 +240,52 @@
         "clustering",
         "anomaly_detection",
         "optimization"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.calibration_and_drift",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.calibration",
+      "estimated_memory_mb": 16.0,
+      "evidence_refs": [
+        "tests/test_v8_stage2_stage3.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "reliability",
+      "supported_metrics": [
+        "brier",
+        "log_loss",
+        "ece",
+        "psi",
+        "ks"
+      ],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "classification",
+        "regression",
+        "scientific_discovery"
       ],
       "verification_status": "VERIFIED",
       "version": "8.0.0rc1"
@@ -484,6 +530,57 @@
         "image_2d",
         "classification",
         "anomaly_detection"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "PIL": true,
+          "networkx": true,
+          "torch": true
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.modality.optional_providers",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.modalities.optional_providers",
+      "estimated_memory_mb": 256.0,
+      "evidence_refs": [
+        "tests/test_v8_stage2_stage3.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "torch_linear_projection_not_pretrained_foundation_model"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "PIL",
+        "networkx",
+        "torch"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "modalities",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "image_2d",
+        "graph",
+        "multimodal"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "image_2d",
+        "graph",
+        "multimodal"
       ],
       "verification_status": "VERIFIED",
       "version": "8.0.0rc1"
@@ -987,6 +1084,45 @@
         "required_deps": {},
         "runnable": true
       },
+      "capability_id": "amde.v8.symbolic_regression",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.symbolic_regression",
+      "estimated_memory_mb": 32.0,
+      "evidence_refs": [
+        "tests/test_v8_stage2_stage3.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "algorithm_discovery",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular",
+        "scientific_array"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "symbolic_discovery",
+        "regression"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {},
+        "runnable": true
+      },
       "capability_id": "amde.v8.task_intelligence",
       "constraints": [],
       "entrypoint_module": "amde_v8.task_intelligence",
@@ -1125,6 +1261,6 @@
       "version": "8.0.0rc1"
     }
   ],
-  "count": 25,
+  "count": 28,
   "schema": "amde-v8-capability-inventory/1.0.0"
 }

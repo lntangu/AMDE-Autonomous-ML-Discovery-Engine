@@ -1,5 +1,7 @@
 # AMDE V8 — Architecture Specification, Dependency & Risk Review
 
+> **Historical Baseline Spec (v8/main):** Preserved for provenance. Current unified post-PR#46 architecture lives in [AMDE_V8_FULL_TARGET_ARCHITECTURE.md](AMDE_V8_FULL_TARGET_ARCHITECTURE.md) and [UNIFIED_PLATFORM_ARCHITECTURE.md](UNIFIED_PLATFORM_ARCHITECTURE.md).
+
 **Date:** `2026-12-25`
 **Workspace:** `<UNIFIED_REPO_ROOT>` (branch `v8/main`)
 **Frozen Base:** `v7.5.0-foundation-freeze` (`980b7d56767ee24c6c7190b6ef0b4a6e98805e7b`, code `3c34c55`, CI `51732228488` `5/5` PASS)

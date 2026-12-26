@@ -1,0 +1,45 @@
+{
+  "schema": "amde-v8-stage2-perf/1.0.0",
+  "metrics": {
+    "cold_import_amde_v8_ms": {
+      "before_ms": 42.65,
+      "after_ms": 43.74,
+      "speedup_x": 0.98
+    },
+    "cold_import_capability_registry_ms": {
+      "before_ms": 214.03,
+      "after_ms": 146.64,
+      "speedup_x": 1.46
+    },
+    "cold_cli_unified_status_ms": {
+      "before_ms": 244.73,
+      "after_ms": 285.25,
+      "speedup_x": 0.86
+    },
+    "cold_cli_capabilities_ms": {
+      "before_ms": 253.26,
+      "after_ms": 193.42,
+      "speedup_x": 1.31
+    },
+    "nd_2mb_write_ms": {
+      "before_ms": 59.62,
+      "after_ms": 57.51,
+      "speedup_x": 1.04
+    },
+    "nd_2mb_stats_ms": {
+      "before_ms": 144.57,
+      "after_ms": 94.83,
+      "speedup_x": 1.52
+    },
+    "audio_50_dft_ms": {
+      "before_ms": 96.52,
+      "after_ms": 43.28,
+      "speedup_x": 2.23
+    },
+    "text_200_tfidf_ms": {
+      "before_ms": 9.51,
+      "after_ms": 9.86,
+      "speedup_x": 0.96
+    }
+  }
+}

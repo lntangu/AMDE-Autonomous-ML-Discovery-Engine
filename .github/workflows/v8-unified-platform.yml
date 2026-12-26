@@ -68,6 +68,9 @@ jobs:
       - name: Repository governance validation (failure knowledge)
         run: python scripts/validate_governance.py --repo-root . --require-failure-records
 
+      - name: Security AST & secret scan + CycloneDX SBOM generation
+        run: python scripts/security_supply_chain_audit.py --repo-root .
+
       - name: Build native abi3 core wheel & install V7.5/V8 cleanly
         shell: bash
         run: |

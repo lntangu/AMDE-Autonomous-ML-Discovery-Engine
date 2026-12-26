@@ -1,5 +1,7 @@
 # AMDE V8 → SECS Long-Term Strategic Compatibility Map
 
+> **Post-PR#46 Update:** CPU-first baselines now exist for all 9 modalities (`src/amde_v8/modalities/`), AST-free symbolic regression (`src/amde_v8/symbolic_regression.py`), probability calibration/drift (`src/amde_v8/calibration.py`), and explicit backdoor causal refusal contracts (`src/amde_v8/failure_diagnosis.py`). Neural foundation backbones, calibrated VOI, and formal proof-carrying certificates remain future milestones.
+
 AMDE V8 is **NOT** SECS and does **not** claim to implement SECS. This map cleanly separates verified V8 foundations from future SECS research milestones.
 
 | SECS Capability | V8 Implemented Foundation | Missing Components for SECS | Extension Interface | Evidence |

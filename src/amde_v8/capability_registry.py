@@ -8,11 +8,36 @@ eagerly importing optional or heavy-ML libraries (`PR-010`).
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import importlib.util
+from pathlib import Path
 from typing import Any
 
 from amde_v75.core import ValidationError
 from amde_v8.task_contract import TaskFamily, UniversalTaskSpec
-from amde_v8.unified_bridge import _module_exists_without_import
+
+
+def _module_exists_without_import(mod_name: str) -> bool:
+    """Check whether a module/package exists without importing parent packages."""
+    parts = mod_name.split(".")
+    try:
+        top_spec = importlib.util.find_spec(parts[0])
+    except (ModuleNotFoundError, ValueError):
+        return False
+    if top_spec is None:
+        return False
+    if len(parts) == 1:
+        return True
+    search_locs = top_spec.submodule_search_locations
+    if not search_locs:
+        return False
+    rel_parts = parts[1:]
+    for base in search_locs:
+        base_path = Path(base)
+        if base_path.joinpath(*rel_parts, "__init__.py").is_file():
+            return True
+        if base_path.joinpath(*rel_parts[:-1], f"{rel_parts[-1]}.py").is_file():
+            return True
+    return False
 
 VALID_QUALIFICATION_STATES = frozenset({
     "PROPOSED",
@@ -563,6 +588,51 @@ def build_default_capability_registry() -> CapabilityRegistry:
             verification_status="VERIFIED",
             qualification_status="UNIT_TESTED",
             evidence_refs=("tests/test_v8_phase_aj_ak_al_am.py",),
+        ),
+        CapabilityManifest(
+            capability_id="amde.v8.calibration_and_drift",
+            version="8.0.0rc1",
+            subsystem="reliability",
+            entrypoint_module="amde_v8.calibration",
+            supported_tasks=("classification", "regression", "scientific_discovery"),
+            supported_modalities=("tabular", "scientific_array"),
+            required_profile="classic",
+            estimated_memory_mb=16.0,
+            runtime_class="fast_cpu",
+            supported_metrics=("brier", "log_loss", "ece", "psi", "ks"),
+            verification_status="VERIFIED",
+            qualification_status="UNIT_TESTED",
+            evidence_refs=("tests/test_v8_stage2_stage3.py",),
+        ),
+        CapabilityManifest(
+            capability_id="amde.v8.symbolic_regression",
+            version="8.0.0rc1",
+            subsystem="algorithm_discovery",
+            entrypoint_module="amde_v8.symbolic_regression",
+            supported_tasks=("symbolic_discovery", "regression"),
+            supported_modalities=("tabular", "scientific_array"),
+            required_profile="aim",
+            estimated_memory_mb=32.0,
+            runtime_class="cpu_bound",
+            verification_status="VERIFIED",
+            qualification_status="UNIT_TESTED",
+            evidence_refs=("tests/test_v8_stage2_stage3.py",),
+        ),
+        CapabilityManifest(
+            capability_id="amde.v8.modality.optional_providers",
+            version="8.0.0rc1",
+            subsystem="modalities",
+            entrypoint_module="amde_v8.modalities.optional_providers",
+            supported_tasks=("image_2d", "graph", "multimodal"),
+            supported_modalities=("image_2d", "graph", "multimodal"),
+            required_profile="full",
+            optional_deps=("PIL", "networkx", "torch"),
+            estimated_memory_mb=256.0,
+            runtime_class="cpu_bound",
+            known_failure_modes=("torch_linear_projection_not_pretrained_foundation_model",),
+            verification_status="VERIFIED",
+            qualification_status="UNIT_TESTED",
+            evidence_refs=("tests/test_v8_stage2_stage3.py",),
         ),
     )
     for cap in defaults:
