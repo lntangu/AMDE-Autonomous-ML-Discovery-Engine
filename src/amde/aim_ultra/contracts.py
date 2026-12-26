@@ -247,20 +247,32 @@ def require_sha256(value: Any, field_name: str) -> str:
 
 def scan_forbidden_keys(obj: Any, *, path: str = "$", forbidden: frozenset[str] = FORBIDDEN_PAYLOAD_KEYS) -> None:
     """Recursively reject prototype-pollution, code-execution, and secret-bearing keys."""
-    if isinstance(obj, Mapping):
+    t = type(obj)
+    if t is dict or isinstance(obj, Mapping):
         for k, v in obj.items():
-            if not isinstance(k, str):
+            if type(k) is not str and not isinstance(k, str):
                 raise ContractValidationError(f"Non-string JSON key at {path}: {k!r}")
             low = k.lower()
             if low in forbidden:
                 raise ContractValidationError(f"Forbidden key {k!r} at {path}")
             scan_forbidden_keys(v, path=f"{path}.{k}", forbidden=forbidden)
-    elif isinstance(obj, (list, tuple)):
+    elif t is list or t is tuple or isinstance(obj, (list, tuple)):
         for idx, item in enumerate(obj):
             scan_forbidden_keys(item, path=f"{path}[{idx}]", forbidden=forbidden)
 
 
 def _normalize_strict_json_value(obj: Any, *, path: str = "$") -> Any:
+    t = type(obj)
+    if t is str or t is int or t is bool or obj is None:
+        return obj
+    if t is float:
+        if not math.isfinite(obj):
+            raise ContractValidationError(f"Non-finite float at {path}: {obj!r}")
+        return obj
+    if t is dict:
+        return {k if type(k) is str else str(k): _normalize_strict_json_value(v, path=f"{path}.{k}") for k, v in obj.items()}
+    if t is list:
+        return [_normalize_strict_json_value(v, path=f"{path}[{i}]") for i, v in enumerate(obj)]
     if isinstance(obj, Enum):
         return obj.value
     if isinstance(obj, Path):
@@ -269,7 +281,7 @@ def _normalize_strict_json_value(obj: Any, *, path: str = "$") -> Any:
         if not math.isfinite(obj):
             raise ContractValidationError(f"Non-finite float at {path}: {obj!r}")
         return obj
-    if isinstance(obj, (bool, int, str)) or obj is None:
+    if isinstance(obj, (bool, int, str)):
         return obj
     if isinstance(obj, Mapping):
         return {str(k): _normalize_strict_json_value(v, path=f"{path}.{k}") for k, v in obj.items()}
@@ -312,9 +324,9 @@ def sha256_text(text: str) -> str:
     return sha256_bytes(text.encode("utf-8"))
 
 
-def sha256_canonical(obj: Any) -> str:
+def sha256_canonical(obj: Any, *, check_forbidden_keys: bool = True) -> str:
     """Compute strict SHA-256 over canonical RFC 8259 JSON (rejects NaN/Inf)."""
-    return sha256_text(strict_canonical_json(obj))
+    return sha256_text(strict_canonical_json(obj, check_forbidden_keys=check_forbidden_keys))
 
 
 __all_reexports__ = (canonical_json_sha256, safe_json_dumps, safe_json_loads, sha256_file)

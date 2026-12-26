@@ -71,6 +71,9 @@ def extract_voxel_features(voxels_dhw: Sequence[Sequence[Sequence[float]]], *, t
     if d == 0 or not voxels_dhw[0] or not voxels_dhw[0][0]:
         raise ValidationError("Empty 3D voxel volume")
     h, w = len(voxels_dhw[0]), len(voxels_dhw[0][0])
+    for z, plane in enumerate(voxels_dhw):
+        if len(plane) != h or any(len(row) != w for row in plane):
+            raise ValidationError(f"Inconsistent 3D voxel slice shape at z={z}; expected ({h}, {w})")
     occ = 0
     total_val = 0.0
     max_val = -math.inf

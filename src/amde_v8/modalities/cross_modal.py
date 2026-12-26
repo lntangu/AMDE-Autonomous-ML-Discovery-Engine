@@ -33,8 +33,16 @@ def fuse_multimodal_classify(
     mod_names = sorted(train_modalities.keys())
     if len(mod_names) < 2:
         raise ValidationError("Cross-modal fusion requires >= 2 modalities")
+    missing_test_mods = [m for m in mod_names if m not in test_modalities]
+    if missing_test_mods:
+        raise ValidationError(f"test_modalities missing required modalities: {missing_test_mods}")
     n_tr = len(train_labels)
-    n_te = len(next(iter(test_modalities.values())))
+    te_lengths = {m: len(test_modalities[m]) for m in mod_names}
+    if len(set(te_lengths.values())) != 1:
+        raise ValidationError(f"test_modalities sample counts must match across modalities: {te_lengths}")
+    n_te = te_lengths[mod_names[0]]
+    if test_labels is not None and len(test_labels) != n_te:
+        raise ValidationError(f"test_labels length {len(test_labels)} != test sample count {n_te}")
     mod_dims: dict[str, int] = {}
     centroids_per_mod: dict[str, dict[Any, list[float]]] = {}
     for m in mod_names:
@@ -42,6 +50,10 @@ def fuse_multimodal_classify(
         if not present:
             raise ValidationError(f"Modality {m!r} has no non-missing training samples")
         mod_dims[m] = len(present[0][0])
+        if any(len(x) != mod_dims[m] for x, _ in present):
+            raise ValidationError(f"Inconsistent training feature dimension in modality {m!r}")
+        if any(x is not None and len(x) != mod_dims[m] for x in test_modalities[m]):
+            raise ValidationError(f"Test feature dimension mismatch in modality {m!r}; expected {mod_dims[m]}")
         centroids_per_mod[m] = nearest_centroid_fit(
             [l2_normalize(x) for x, _ in present],
             [y for _, y in present],

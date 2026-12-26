@@ -45,6 +45,10 @@ def read_wav_mono(path: str | Path) -> tuple[list[float], int]:
         frames = wf.readframes(wf.getnframes())
     if sw != 2:
         raise ValidationError(f"Only 16-bit PCM WAV supported, got sample width {sw}")
+    if nch < 1 or sr <= 0:
+        raise ValidationError(f"Invalid WAV header: channels={nch}, sample_rate={sr}")
+    if len(frames) % (2 * nch) != 0:
+        raise ValidationError(f"Truncated 16-bit PCM frame payload: {len(frames)} bytes for {nch} channel(s)")
     raw = struct.unpack(f"<{len(frames) // 2}h", frames)
     mono = [
         sum(raw[i : i + nch]) / (nch * 32768.0)

@@ -129,6 +129,8 @@ class SimpleGraph:
     def predict_links_adamic_adar(self, candidate_pairs: Sequence[tuple[int, int]]) -> list[dict[str, Any]]:
         scored: list[dict[str, Any]] = []
         for u, v in candidate_pairs:
+            if not (0 <= u < self.num_nodes and 0 <= v < self.num_nodes):
+                raise ValidationError(f"Candidate pair ({u}, {v}) out of bounds for num_nodes={self.num_nodes}")
             common = self.adj[u] & self.adj[v]
             score = sum(1.0 / math.log(max(2, len(self.adj[w]))) for w in common)
             scored.append({"u": u, "v": v, "score": round(score, 6), "common_neighbors": len(common)})

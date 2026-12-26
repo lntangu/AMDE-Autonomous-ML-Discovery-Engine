@@ -238,8 +238,8 @@ class WalEventLedger:
                 raise
 
     @staticmethod
-    def _event_digest(body: Mapping[str, Any]) -> str:
-        return sha256_canonical(dict(body))
+    def _event_digest(body: Mapping[str, Any], *, check_forbidden_keys: bool = True) -> str:
+        return sha256_canonical(dict(body), check_forbidden_keys=check_forbidden_keys)
 
     def pragma_status(self) -> dict[str, Any]:
         """Return actual active SQLite durability pragmas."""
@@ -410,7 +410,8 @@ class WalEventLedger:
                         "actor_role": arole,
                         "payload": payload_obj,
                     }
-                    recomputed = self._event_digest(body)
+                    # payload_obj already passed strict_json_loads(pjson) forbidden-key scan above.
+                    recomputed = self._event_digest(body, check_forbidden_keys=False)
                     if str(rec_sha) != recomputed:
                         raise BrokenChainError(f"Event tampered at seq {count}: {rec_sha} != {recomputed}")
                     expected_prev = recomputed
