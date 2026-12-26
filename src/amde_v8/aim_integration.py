@@ -26,6 +26,7 @@ from __future__ import annotations
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field
 import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -36,6 +37,17 @@ from amde_v75.data import sha256_bytes
 from amde_v75.ledger import IdempotencyConflictError, WalEventLedger as V75WalEventLedger
 from amde_v75.resources import ResourceControllerV2 as V75ResourceControllerV2, ScopedRunResult
 from amde_v8.failure_frontier import FailureFrontierStore, FrontierEntry
+from amde_v8.replay_contract import (
+    TaskReplaySpec,
+    TolerancePolicy,
+    TruthfulVerificationStatus,
+    VerificationReceipt,
+    canonical_digest_sha256,
+    compare_metric_with_tolerance,
+    default_environment_fingerprint,
+    make_verification_receipt,
+    resolve_truthful_status,
+)
 from amde_v8.world_model import WorldModelEngine
 
 BRIDGE_SCHEMA_VERSION = "amde-v8-aim-bridge/1.0.0"
@@ -474,6 +486,91 @@ class DomainDiscoveryAdapter(Protocol):
     def verify(self, candidate: DiscoveryCandidate, result: DiscoveryEvalResult) -> bool: ...
 
 
+def build_controller_replay_spec(
+    *,
+    domain_name: str,
+    conditions_tag: str,
+    candidate: DiscoveryCandidate,
+    max_evaluations: int,
+    adapter_version: str = "1.0.0",
+    seed: int = 0,
+    input_digest_sha256: str | None = None,
+    tolerance_policy: TolerancePolicy | None = None,
+) -> TaskReplaySpec:
+    eff_input_sha = input_digest_sha256 or canonical_digest_sha256(
+        {"domain": domain_name, "conditions_tag": conditions_tag, "candidate_id": candidate.candidate_id, "params": candidate.params}
+    )
+    return TaskReplaySpec(
+        orchestrator_id="closed_loop_aim_controller",
+        task_id=f"{domain_name}:{conditions_tag}:{candidate.candidate_id}",
+        objective=f"domain:{domain_name}:maximize_score",
+        adapter_id=domain_name,
+        adapter_version=adapter_version,
+        input_digest_sha256=eff_input_sha,
+        preprocessing_spec={"kind": "adapter_defined", "conditions_tag": conditions_tag},
+        split_spec={"kind": "adapter_defined", "conditions_tag": conditions_tag},
+        seed=int(seed),
+        resource_budget={"max_evaluations": int(max_evaluations)},
+        search_space={"params": dict(candidate.params)},
+        constraints={"conditions_tag": conditions_tag},
+        environment_fingerprint=default_environment_fingerprint(),
+        output_contract={"metric_id": "score", "direction": "maximize"},
+        tolerance_policy=tolerance_policy or TolerancePolicy(mode="deterministic_fp", abs_tol=1e-12, rel_tol=0.0),
+    )
+
+
+def make_replay_verified_receipt(
+    candidate: DiscoveryCandidate,
+    result: DiscoveryEvalResult,
+    replayed_result: DiscoveryEvalResult,
+    spec: TaskReplaySpec,
+    *,
+    verifier_id: str = "independent-adapter-verifier",
+    verifier_version: str = "1.0.0",
+    isolated_replay: bool = False,
+) -> VerificationReceipt:
+    """Emit a canonical `VerificationReceipt` comparing an evaluation against an independent replay."""
+    cand_digest = canonical_digest_sha256(
+        {"candidate_id": candidate.candidate_id, "statement": candidate.statement, "params": candidate.params, "conditions_tag": candidate.conditions_tag}
+    )
+    if (not result.ok) or (not replayed_result.ok) or result.score is None or replayed_result.score is None:
+        return make_verification_receipt(
+            receipt_id=f"aim:{candidate.candidate_id}:{spec.spec_sha256()[:12]}",
+            spec=spec,
+            candidate_id=candidate.candidate_id,
+            candidate_digest_sha256=cand_digest,
+            verifier_id=verifier_id,
+            verifier_version=verifier_version,
+            verdict="REJECTED",
+            reported_metric=result.score,
+            replayed_metric=replayed_result.score,
+            abs_diff=None,
+            within_tolerance=False,
+            checks=[{"check": "independent_adapter_replay", "ok": False, "reason": "missing_or_failed_score"}],
+            reason="missing_or_failed_score",
+            source_role="VERIFIER",
+            isolated_replay=isolated_replay,
+        )
+    ok, diff = compare_metric_with_tolerance(float(result.score), float(replayed_result.score), spec.tolerance_policy)
+    return make_verification_receipt(
+        receipt_id=f"aim:{candidate.candidate_id}:{spec.spec_sha256()[:12]}",
+        spec=spec,
+        candidate_id=candidate.candidate_id,
+        candidate_digest_sha256=cand_digest,
+        verifier_id=verifier_id,
+        verifier_version=verifier_version,
+        verdict="VERIFIED" if ok else "REJECTED",
+        reported_metric=float(result.score),
+        replayed_metric=float(replayed_result.score),
+        abs_diff=diff,
+        within_tolerance=ok,
+        checks=[{"check": "independent_adapter_replay", "ok": ok, "reported": float(result.score), "replayed": float(replayed_result.score), "abs_diff": diff}],
+        reason="verified" if ok else "independent_adapter_replay_mismatch",
+        source_role="VERIFIER",
+        isolated_replay=isolated_replay,
+    )
+
+
 class ClosedLoopDomainDiscoveryController:
     """Bounded, SLM-free, GPU-free closed discovery controller uniting AIM memory + V8 adapters.
 
@@ -543,7 +640,8 @@ class ClosedLoopDomainDiscoveryController:
                 history.append(dict(pl))
                 if pl.get("reconsidered"):
                     reconsidered += 1
-                if not pl.get("ok") or not pl.get("verified"):
+                st_str = str(pl.get("status", ""))
+                if (not pl.get("ok")) or st_str in ("REJECTED", "ERROR", "FAILED"):
                     failures_recorded += 1
                     fid = f"{run_id}:fail:{cid}"
                     if fid not in existing_frontier_ids and pl.get("statement"):
@@ -562,9 +660,34 @@ class ClosedLoopDomainDiscoveryController:
                             persist=False,
                         )
                         existing_frontier_ids.add(fid)
-                else:
+                elif pl.get("verified") is True and st_str == "VERIFIED":
+                    raw_rec = pl.get("verification_receipt")
+                    raw_spec = pl.get("replay_spec")
+                    want_spec_sha = pl.get("replay_spec_sha256")
                     sc = pl.get("score")
-                    if sc is not None and (best_res is None or best_res.score is None or float(sc) > best_res.score):
+                    rec_ok = False
+                    if (
+                        isinstance(raw_rec, dict)
+                        and isinstance(raw_spec, dict)
+                        and isinstance(want_spec_sha, str)
+                        and len(want_spec_sha) == 64
+                        and not isinstance(sc, bool)
+                        and isinstance(sc, (int, float))
+                        and math.isfinite(float(sc))
+                    ):
+                        try:
+                            parsed_spec = TaskReplaySpec.from_dict(raw_spec)
+                            parsed_rec = VerificationReceipt.from_dict(raw_rec)
+                            rec_ok = (
+                                parsed_spec.spec_sha256() == want_spec_sha
+                                and parsed_rec.verdict == "VERIFIED"
+                                and parsed_rec.verify_integrity(parsed_spec)[0]
+                                and parsed_rec.reported_metric is not None
+                                and abs(float(parsed_rec.reported_metric) - float(sc)) <= (0.0 if parsed_spec.tolerance_policy.mode == "exact" else 1e-12)
+                            )
+                        except ValidationError:
+                            rec_ok = False
+                    if rec_ok and (best_res is None or best_res.score is None or float(sc) > best_res.score):
                         best_cand = DiscoveryCandidate(cid, str(pl.get("statement", "")), dict(pl.get("params") or {}), str(pl.get("conditions_tag", "default")))
                         best_res = DiscoveryEvalResult(cid, True, float(sc), float(pl.get("elapsed_ms", 0.0)), metrics=dict(pl.get("metrics") or {}))
         return history, seen_ids, evals_used, skipped_redundant, failures_recorded, reconsidered, best_cand, best_res
@@ -579,6 +702,10 @@ class ClosedLoopDomainDiscoveryController:
         anti_cycling_threshold: float = 0.85,
         conditions_tag: str | None = None,
         resume_from_ledger: bool = False,
+        seed: int = 0,
+        input_digest_sha256: str | None = None,
+        tolerance_policy: TolerancePolicy | None = None,
+        require_verification_receipt: bool = True,
     ) -> dict[str, Any]:
         if max_evaluations < 1:
             raise ValidationError("max_evaluations must be >= 1")
@@ -646,11 +773,32 @@ class ClosedLoopDomainDiscoveryController:
                         )
                     evals_used += 1
                     made_progress = True
+                    replay_spec = build_controller_replay_spec(
+                        domain_name=adapter.domain_name,
+                        conditions_tag=eff_cond,
+                        candidate=cand,
+                        max_evaluations=max_evaluations,
+                        adapter_version=str(getattr(adapter, "adapter_version", "1.0.0")),
+                        seed=seed,
+                        input_digest_sha256=input_digest_sha256,
+                        tolerance_policy=tolerance_policy,
+                    )
+                    cand_digest = canonical_digest_sha256(
+                        {"candidate_id": cand.candidate_id, "statement": cand.statement, "params": cand.params, "conditions_tag": cand.conditions_tag}
+                    )
                     verified = False
+                    status_val = TruthfulVerificationStatus.REJECTED.value
+                    receipt_dict: dict[str, Any] | None = None
+                    ver_error = False
+
                     if res.ok:
                         try:
-                            verified = bool(adapter.verify(cand, res))
+                            if hasattr(adapter, "verify_with_spec") and callable(adapter.verify_with_spec):
+                                v_out = adapter.verify_with_spec(cand, res, replay_spec)  # type: ignore[attr-defined]
+                            else:
+                                v_out = adapter.verify(cand, res)
                         except Exception as exc:
+                            ver_error = True
                             res = DiscoveryEvalResult(
                                 cand.candidate_id,
                                 False,
@@ -660,26 +808,144 @@ class ClosedLoopDomainDiscoveryController:
                                 failure_state="INSUFFICIENT_EVIDENCE",
                                 metrics=res.metrics,
                             )
-                            verified = False
+                            status_val = TruthfulVerificationStatus.ERROR.value
+                        else:
+                            if isinstance(v_out, VerificationReceipt) or isinstance(v_out, dict):
+                                try:
+                                    parsed_rec = v_out if isinstance(v_out, VerificationReceipt) else VerificationReceipt.from_dict(v_out)
+                                except ValidationError as exc:
+                                    status_val = TruthfulVerificationStatus.REJECTED.value
+                                    res = DiscoveryEvalResult(
+                                        cand.candidate_id,
+                                        res.ok,
+                                        res.score,
+                                        res.elapsed_ms,
+                                        failure_reason=f"invalid_receipt_schema:{exc}",
+                                        failure_state="INSUFFICIENT_EVIDENCE",
+                                        metrics=res.metrics,
+                                    )
+                                else:
+                                    receipt_dict = parsed_rec.to_dict()
+                                    score_valid = (
+                                        res.score is not None
+                                        and not isinstance(res.score, bool)
+                                        and isinstance(res.score, (int, float))
+                                        and math.isfinite(float(res.score))
+                                    )
+                                    if not score_valid:
+                                        status_val = TruthfulVerificationStatus.REJECTED.value
+                                        res = DiscoveryEvalResult(
+                                            cand.candidate_id,
+                                            res.ok,
+                                            None,
+                                            res.elapsed_ms,
+                                            failure_reason="invalid_eval_score_for_receipt_verification",
+                                            failure_state="INSUFFICIENT_EVIDENCE",
+                                            metrics=res.metrics,
+                                        )
+                                    elif parsed_rec.reported_metric is None:
+                                        status_val = TruthfulVerificationStatus.REJECTED.value
+                                        res = DiscoveryEvalResult(
+                                            cand.candidate_id,
+                                            res.ok,
+                                            float(res.score),
+                                            res.elapsed_ms,
+                                            failure_reason="receipt_missing_reported_metric",
+                                            failure_state="INSUFFICIENT_EVIDENCE",
+                                            metrics=res.metrics,
+                                        )
+                                    else:
+                                        match_tol = 0.0 if replay_spec.tolerance_policy.mode == "exact" else 1e-12
+                                        if abs(float(parsed_rec.reported_metric) - float(res.score)) > match_tol:
+                                            status_val = TruthfulVerificationStatus.REJECTED.value
+                                            res = DiscoveryEvalResult(
+                                                cand.candidate_id,
+                                                res.ok,
+                                                float(res.score),
+                                                res.elapsed_ms,
+                                                failure_reason="receipt_reported_metric_mismatch",
+                                                failure_state="INSUFFICIENT_EVIDENCE",
+                                                metrics=res.metrics,
+                                            )
+                                        else:
+                                            t_st, t_rsn = resolve_truthful_status(
+                                                eval_ok=True,
+                                                receipt=parsed_rec,
+                                                expected_spec=replay_spec,
+                                                expected_candidate_digest=cand_digest,
+                                            )
+                                            status_val = t_st.value
+                                            verified = t_st == TruthfulVerificationStatus.VERIFIED
+                                            if not verified:
+                                                res = DiscoveryEvalResult(
+                                                    cand.candidate_id,
+                                                    res.ok,
+                                                    float(res.score),
+                                                    res.elapsed_ms,
+                                                    failure_reason=t_rsn,
+                                                    failure_state="INSUFFICIENT_EVIDENCE",
+                                                    metrics=res.metrics,
+                                                )
+                            elif v_out is True:
+                                # Bare bool(True) without an independent VerificationReceipt can NEVER claim VERIFIED!
+                                status_val = TruthfulVerificationStatus.EVALUATED_UNVERIFIED.value
+                                verified = False
+                                if not require_verification_receipt:
+                                    # Legacy opt-out records unverified advisory status ONLY (never VERIFIED).
+                                    res = DiscoveryEvalResult(
+                                        cand.candidate_id,
+                                        res.ok,
+                                        res.score,
+                                        res.elapsed_ms,
+                                        failure_reason="missing_independent_replay_receipt",
+                                        failure_state=res.failure_state,
+                                        metrics=res.metrics,
+                                    )
+                            elif v_out is False:
+                                status_val = TruthfulVerificationStatus.REJECTED.value
+                                verified = False
+                            else:
+                                status_val = TruthfulVerificationStatus.REJECTED.value
+                                verified = False
+                                res = DiscoveryEvalResult(
+                                    cand.candidate_id,
+                                    res.ok,
+                                    res.score,
+                                    res.elapsed_ms,
+                                    failure_reason=f"unsupported_verifier_return_type:{type(v_out).__name__}",
+                                    failure_state="INSUFFICIENT_EVIDENCE",
+                                    metrics=res.metrics,
+                                )
+                    else:
+                        status_val = TruthfulVerificationStatus.ERROR.value if (res.failure_reason and "Exception" in res.failure_reason) else TruthfulVerificationStatus.REJECTED.value
+
+                    safe_score = (
+                        float(res.score)
+                        if (res.score is not None and not isinstance(res.score, bool) and isinstance(res.score, (int, float)) and math.isfinite(float(res.score)))
+                        else None
+                    )
                     rec = {
                         "candidate_id": cand.candidate_id,
                         "statement": cand.statement,
                         "params": dict(cand.params),
                         "conditions_tag": eff_cond,
-                        "status": "VERIFIED" if verified else ("UNVERIFIED_OK" if res.ok else "FAILED"),
+                        "status": status_val,
                         "ok": res.ok,
                         "verified": verified,
-                        "score": res.score,
+                        "score": safe_score,
                         "elapsed_ms": round(res.elapsed_ms, 2),
                         "failure_reason": res.failure_reason,
                         "failure_state": res.failure_state,
                         "reconsidered": cand_reconsidered,
                         "metrics": res.metrics,
+                        "replay_spec": replay_spec.to_dict(),
+                        "replay_spec_sha256": replay_spec.spec_sha256(),
+                        "verification_receipt": receipt_dict,
                     }
                     history.append(rec)
                     self.ledger.append(f"{run_id}:eval:{cand.candidate_id}", "AIM_CANDIDATE_EVALUATED", rec, actor="amde_v8.aim_integration")
 
-                    if not res.ok or not verified:
+                    if (not res.ok) or ver_error or status_val in (TruthfulVerificationStatus.REJECTED.value, TruthfulVerificationStatus.ERROR.value):
                         failures_recorded += 1
                         self.frontier.add(
                             FrontierEntry(
@@ -695,16 +961,16 @@ class ClosedLoopDomainDiscoveryController:
                             ),
                             persist=False,
                         )
-                    elif res.score is not None:
+                    elif verified and safe_score is not None:
                         record_verified_wm_observation(
                             self.wm,
                             entity_id=f"cand:{adapter.domain_name}:{cand.candidate_id}",
                             entity_type="Algorithm",
-                            score=float(res.score),
+                            score=safe_score,
                             metrics=res.metrics,
                             evidence_ref=f"wal://{run_id}/eval/{cand.candidate_id}",
                         )
-                        if best_res is None or best_res.score is None or res.score > best_res.score:
+                        if best_res is None or best_res.score is None or safe_score > best_res.score:
                             best_cand = cand
                             best_res = res
                 if not made_progress:
@@ -747,15 +1013,19 @@ class CallableDomainAdapter:
         domain_name: str,
         propose_fn: Callable[[Sequence[dict[str, Any]]], list[DiscoveryCandidate]],
         eval_fn: Callable[[DiscoveryCandidate], DiscoveryEvalResult],
-        verify_fn: Callable[[DiscoveryCandidate, DiscoveryEvalResult], bool] | None = None,
+        verify_fn: Callable[[DiscoveryCandidate, DiscoveryEvalResult], Any] | None = None,
         *,
         conditions_tag: str = "default",
+        verify_with_spec_fn: Callable[[DiscoveryCandidate, DiscoveryEvalResult, TaskReplaySpec], Any] | None = None,
+        adapter_version: str = "1.0.0",
     ) -> None:
         self.domain_name = domain_name
         self.conditions_tag = conditions_tag
+        self.adapter_version = adapter_version
         self._propose = propose_fn
         self._eval = eval_fn
         self._verify = verify_fn or (lambda _c, r: bool(r.ok and r.score is not None))
+        self._verify_with_spec = verify_with_spec_fn
 
     def propose_candidates(self, history: Sequence[dict[str, Any]]) -> list[DiscoveryCandidate]:
         return self._propose(history)
@@ -763,8 +1033,13 @@ class CallableDomainAdapter:
     def evaluate(self, candidate: DiscoveryCandidate) -> DiscoveryEvalResult:
         return self._eval(candidate)
 
-    def verify(self, candidate: DiscoveryCandidate, result: DiscoveryEvalResult) -> bool:
-        return bool(self._verify(candidate, result))
+    def verify(self, candidate: DiscoveryCandidate, result: DiscoveryEvalResult) -> Any:
+        return self._verify(candidate, result)
+
+    def verify_with_spec(self, candidate: DiscoveryCandidate, result: DiscoveryEvalResult, spec: TaskReplaySpec) -> Any:
+        if self._verify_with_spec is not None:
+            return self._verify_with_spec(candidate, result, spec)
+        return self._verify(candidate, result)
 
 
 __all__ = [
@@ -776,6 +1051,8 @@ __all__ = [
     "DiscoveryEvalResult",
     "DomainDiscoveryAdapter",
     "UnifiedScopedExecutor",
+    "build_controller_replay_spec",
+    "make_replay_verified_receipt",
     "project_aim_wal_to_v8",
     "record_advisory_wm_observation",
     "record_verified_wm_observation",

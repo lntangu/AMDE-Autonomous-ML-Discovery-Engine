@@ -19,6 +19,7 @@ from amde_v8.aim_integration import (
     DiscoveryCandidate,
     DiscoveryEvalResult,
     UnifiedScopedExecutor,
+    make_replay_verified_receipt,
     project_aim_wal_to_v8,
     record_advisory_wm_observation,
     record_verified_wm_observation,
@@ -178,7 +179,7 @@ def test_closed_loop_discovery_anti_cycling_and_reconsideration(tmp_path: Path) 
             return DiscoveryEvalResult(c.candidate_id, False, None, 1.0, failure_reason="diverged", failure_state="FAILED_IMPLEMENTATION")
         return DiscoveryEvalResult(c.candidate_id, True, float(c.params["score"]), 2.0, metrics={"acc": c.params["score"]})
 
-    # Round 1: tries bad_lr (fails, recorded in frontier) and good_model (succeeds).
+    # Round 1: tries bad_lr (fails, recorded in frontier) and good_model (succeeds with replay receipt).
     ad1 = CallableDomainAdapter(
         "tabular_test",
         lambda _h: [
@@ -187,6 +188,7 @@ def test_closed_loop_discovery_anti_cycling_and_reconsideration(tmp_path: Path) 
         ],
         _eval,
         conditions_tag="cond_v1",
+        verify_with_spec_fn=lambda c, r, s: make_replay_verified_receipt(c, r, _eval(c), s),
     )
     r1 = ctrl.run(ad1, run_id="r1", max_evaluations=4)
     assert r1["failures_recorded"] == 1 and r1["best_score"] == 0.91
@@ -200,18 +202,21 @@ def test_closed_loop_discovery_anti_cycling_and_reconsideration(tmp_path: Path) 
         ],
         _eval,
         conditions_tag="cond_v1",
+        verify_with_spec_fn=lambda c, r, s: make_replay_verified_receipt(c, r, _eval(c), s),
     )
     r2 = ctrl.run(ad2, run_id="r2", max_evaluations=4)
     assert r2["redundant_experiments_skipped"] == 1 and r2["best_score"] == 0.94
 
     # Round 3 (CHANGED condition): bad_lr statement is allowed to be reconsidered!
+    _eval_v2 = lambda c: DiscoveryEvalResult(c.candidate_id, True, 0.96, 1.0)
     ad3 = CallableDomainAdapter(
         "tabular_test",
         lambda _h: [
             DiscoveryCandidate("bad_lr", "unclipped aggressive step lr ten diverges on tabular", {"score": 0.96}),
         ],
-        lambda c: DiscoveryEvalResult(c.candidate_id, True, 0.96, 1.0),
+        _eval_v2,
         conditions_tag="cond_v2_grad_clipped",
+        verify_with_spec_fn=lambda c, r, s: make_replay_verified_receipt(c, r, _eval_v2(c), s),
     )
     r3 = ctrl.run(ad3, run_id="r3", max_evaluations=2)
     assert r3["redundant_experiments_skipped"] == 0
@@ -332,10 +337,10 @@ def test_closed_loop_exception_safety_and_ledger_resume(tmp_path: Path) -> None:
             return DiscoveryEvalResult(c.candidate_id, True, 0.99, 1.0)
         return DiscoveryEvalResult(c.candidate_id, True, 0.88, 1.5)
 
-    def _verify(c: DiscoveryCandidate, r: DiscoveryEvalResult) -> bool:
+    def _verify_spec(c: DiscoveryCandidate, r: DiscoveryEvalResult, s) -> object:
         if c.candidate_id == "bad_verify":
             raise ValueError("independent_verifier_rejected")
-        return bool(r.ok and r.score is not None)
+        return make_replay_verified_receipt(c, r, DiscoveryEvalResult(c.candidate_id, True, 0.88, 1.5), s)
 
     cands = [
         DiscoveryCandidate("boom", "candidate crashes inside evaluator", {}),
@@ -343,7 +348,7 @@ def test_closed_loop_exception_safety_and_ledger_resume(tmp_path: Path) -> None:
         DiscoveryCandidate("solid", "stable verified baseline candidate", {}),
     ]
     with ClosedLoopDomainDiscoveryController(ws) as ctrl:
-        ad = CallableDomainAdapter("resume_test", lambda _h: cands, _eval, _verify, conditions_tag="c1")
+        ad = CallableDomainAdapter("resume_test", lambda _h: cands, _eval, conditions_tag="c1", verify_with_spec_fn=_verify_spec)
         r1 = ctrl.run(ad, run_id="rr1", max_evaluations=3)
         assert r1["failures_recorded"] == 2
         assert r1["best_candidate"]["candidate_id"] == "solid"
@@ -353,7 +358,7 @@ def test_closed_loop_exception_safety_and_ledger_resume(tmp_path: Path) -> None:
     # Re-opening with resume_from_ledger=True MUST NOT re-evaluate already completed candidates.
     calls.clear()
     with ClosedLoopDomainDiscoveryController(ws) as ctrl2:
-        ad2 = CallableDomainAdapter("resume_test", lambda _h: cands, _eval, _verify, conditions_tag="c1")
+        ad2 = CallableDomainAdapter("resume_test", lambda _h: cands, _eval, conditions_tag="c1", verify_with_spec_fn=_verify_spec)
         r2 = ctrl2.run(ad2, run_id="rr1", max_evaluations=3, resume_from_ledger=True)
         assert calls == []
         assert r2["evals_used"] == 3

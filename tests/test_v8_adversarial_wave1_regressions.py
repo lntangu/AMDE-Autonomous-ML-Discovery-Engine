@@ -24,6 +24,7 @@ from amde_v8.aim_integration import (
     DiscoveryCandidate,
     DiscoveryEvalResult,
     UnifiedScopedExecutor,
+    make_replay_verified_receipt,
     project_aim_wal_to_v8,
     record_advisory_wm_observation,
     record_verified_wm_observation,
@@ -204,9 +205,21 @@ def test_aim_integration_like_wildcard_checkpoint_frontier_and_wm(tmp_path: Path
     # 3. LIKE wildcard / case-sensitivity isolation in _restore_from_ledger + skipped-all pivot.
     ws = tmp_path / "loop_wc"
     with ClosedLoopDomainDiscoveryController(ws) as ctrl:
-        ad_a = CallableDomainAdapter("d1", lambda _h: [DiscoveryCandidate("c1", "unique cand A", {"s": 0.5})], lambda c: DiscoveryEvalResult(c.candidate_id, True, 0.5, 1.0), conditions_tag="k1")
+        ad_a = CallableDomainAdapter(
+            "d1",
+            lambda _h: [DiscoveryCandidate("c1", "unique cand A", {"s": 0.5})],
+            lambda c: DiscoveryEvalResult(c.candidate_id, True, 0.5, 1.0),
+            conditions_tag="k1",
+            verify_with_spec_fn=lambda c, r, s: make_replay_verified_receipt(c, r, DiscoveryEvalResult(c.candidate_id, True, 0.5, 1.0), s),
+        )
         ctrl.run(ad_a, run_id="rA1", max_evaluations=1)
-        ad_b = CallableDomainAdapter("d1", lambda _h: [DiscoveryCandidate("c1", "unique cand B", {"s": 0.9})], lambda c: DiscoveryEvalResult(c.candidate_id, True, 0.9, 1.0), conditions_tag="k1")
+        ad_b = CallableDomainAdapter(
+            "d1",
+            lambda _h: [DiscoveryCandidate("c1", "unique cand B", {"s": 0.9})],
+            lambda c: DiscoveryEvalResult(c.candidate_id, True, 0.9, 1.0),
+            conditions_tag="k1",
+            verify_with_spec_fn=lambda c, r, s: make_replay_verified_receipt(c, r, DiscoveryEvalResult(c.candidate_id, True, 0.9, 1.0), s),
+        )
         rb = ctrl.run(ad_b, run_id="r_1", max_evaluations=1, resume_from_ledger=True)
         assert rb["best_score"] == 0.9 and rb["evals_used"] == 1
 
@@ -217,6 +230,7 @@ def test_aim_integration_like_wildcard_checkpoint_frontier_and_wm(tmp_path: Path
             lambda h: [DiscoveryCandidate("alt", "good alternative strategy", {})] if any(r.get("status") == "SKIPPED_ANTI_CYCLING" for r in h) else [DiscoveryCandidate("dup", "already failed bad strategy", {})],
             lambda c: DiscoveryEvalResult(c.candidate_id, True, 0.88, 1.0),
             conditions_tag="k2",
+            verify_with_spec_fn=lambda c, r, s: make_replay_verified_receipt(c, r, DiscoveryEvalResult(c.candidate_id, True, 0.88, 1.0), s),
         )
         rp = ctrl.run(ad_pivot, run_id="pivot1", max_evaluations=2)
         assert rp["redundant_experiments_skipped"] == 1 and rp["best_score"] == 0.88

@@ -34,12 +34,8 @@ from .contracts import (
 from .data import (
     OptimizationTaskSpec,
     _build_probe_fingerprint,
-    _huber_grad,
-    _huber_loss,
     _quad_grad,
     _quad_loss,
-    _quartic_grad,
-    _quartic_loss,
     _rosenbrock_grad,
     _rosenbrock_loss,
     check_family_separation,
@@ -54,6 +50,16 @@ LANDSCAPE_FAMILIES: tuple[str, ...] = (
     "rosenbrock_nonconvex",
     "nonsmooth_huber_l1",
     "noisy_stochastic_quad",
+)
+
+SUPPORTED_LANDSCAPE_KINDS: tuple[str, ...] = (
+    "diagonal_quadratic",
+    "anisotropic_coupled",
+    "rosenbrock_nonconvex",
+    "nonsmooth_huber_l1",
+    "noisy_stochastic_quad",
+    "noisy_coupled_quad",
+    "anisotropic_quartic",
 )
 
 
@@ -220,6 +226,111 @@ def _coupled_quartic_grad(
     return rot.T @ gz
 
 
+def reconstruct_diverse_landscape(
+    landscape_kind: str,
+    *,
+    dim: int,
+    seed: int,
+    params: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Deterministically reconstruct a diverse landscape objective + gradient from pure spec fields.
+
+    Shared by `DiverseChallengerEnv`, `IndependentVerificationAuthority`, and the
+    isolated worker subprocess so verification replays the ACTUAL task landscape
+    rather than a dummy isotropic quadratic.
+    """
+    if landscape_kind not in SUPPORTED_LANDSCAPE_KINDS:
+        raise ValueError(f"Unknown landscape_kind: {landscape_kind!r}")
+    dim_i = require_int_not_bool(dim, "dim", min_value=1, max_value=256)
+    seed_i = require_int_not_bool(seed, "seed")
+    abs_seed = abs(int(seed_i))
+    rng = np.random.default_rng(abs_seed + 17)
+    cond_eff = require_finite_float(params.get("cond", 4.0), "cond", min_value=1.0, max_value=1e6)
+    shift_scale = require_finite_float(params.get("shift_scale", 0.5), "shift_scale", min_value=0.0, max_value=1e4)
+
+    if landscape_kind == "diagonal_quadratic":
+        weights = np.geomspace(1.0, cond_eff, dim_i)
+        target = rng.normal(0.0, shift_scale, size=dim_i)
+        x0_ref = rng.normal(1.5, 0.5, size=dim_i)
+        return {
+            "loss_fn": lambda x, w=weights, t=target: _quad_loss(x, w, t),
+            "grad_fn": lambda x, w=weights, t=target: _quad_grad(x, w, t),
+            "x0_ref": x0_ref,
+            "gen_fn_ref": _quad_loss,
+        }
+    if landscape_kind == "anisotropic_coupled":
+        rot = _seeded_orthogonal_matrix(dim_i, rng)
+        eigs = np.geomspace(1.0, cond_eff, dim_i)
+        hessian = (rot * eigs[None, :]) @ rot.T
+        hessian = 0.5 * (hessian + hessian.T)
+        target = rng.normal(0.0, shift_scale, size=dim_i)
+        x0_ref = rng.normal(1.4, 0.45, size=dim_i)
+        return {
+            "loss_fn": lambda x, h=hessian, t=target: _coupled_quad_loss(x, h, t),
+            "grad_fn": lambda x, h=hessian, t=target: _coupled_quad_grad(x, h, t),
+            "x0_ref": x0_ref,
+            "gen_fn_ref": _coupled_quad_loss,
+        }
+    if landscape_kind == "rosenbrock_nonconvex":
+        b_eff = require_finite_float(params.get("b", 10.0), "b", min_value=0.1, max_value=1e5)
+        x0_ref = np.clip(rng.normal(0.15, 0.22, size=dim_i), -0.8, 0.8)
+        return {
+            "loss_fn": lambda x, bv=b_eff: _rosenbrock_loss(x, bv),
+            "grad_fn": lambda x, bv=b_eff: _rosenbrock_grad(x, bv),
+            "x0_ref": x0_ref,
+            "gen_fn_ref": _rosenbrock_loss,
+        }
+    if landscape_kind == "nonsmooth_huber_l1":
+        weights = np.geomspace(1.0, cond_eff, dim_i)
+        target = rng.normal(0.0, shift_scale, size=dim_i)
+        x0_ref = rng.normal(1.3, 0.5, size=dim_i)
+        delta = require_finite_float(params.get("delta", 0.45), "delta", min_value=1e-6, max_value=1e4)
+        l1_w = require_finite_float(params.get("l1_weight", 0.1), "l1_weight", min_value=0.0, max_value=1e4)
+        return {
+            "loss_fn": lambda x, w=weights, t=target, d=delta, l1=l1_w: _huber_l1_loss(x, w, t, d, l1),
+            "grad_fn": lambda x, w=weights, t=target, d=delta, l1=l1_w: _huber_l1_grad(x, w, t, d, l1),
+            "x0_ref": x0_ref,
+            "gen_fn_ref": _huber_l1_loss,
+        }
+    if landscape_kind == "noisy_stochastic_quad":
+        weights = np.geomspace(1.0, cond_eff, dim_i)
+        target = rng.normal(0.0, shift_scale, size=dim_i)
+        x0_ref = rng.normal(1.5, 0.5, size=dim_i)
+        noise_std = require_finite_float(params.get("noise_std", 0.1), "noise_std", min_value=0.0, max_value=1e3)
+        return {
+            "loss_fn": lambda x, w=weights, t=target: _noisy_quad_loss(x, w, t),
+            "grad_fn": lambda x, w=weights, t=target, sd=abs_seed, ns=noise_std: _noisy_quad_grad(x, w, t, sd, ns),
+            "x0_ref": x0_ref,
+            "gen_fn_ref": _noisy_quad_grad,
+        }
+    if landscape_kind == "noisy_coupled_quad":
+        rot = _seeded_orthogonal_matrix(dim_i, rng)
+        eigs = np.geomspace(1.0, cond_eff, dim_i)
+        hessian = (rot * eigs[None, :]) @ rot.T
+        hessian = 0.5 * (hessian + hessian.T)
+        target = rng.normal(0.0, shift_scale, size=dim_i)
+        x0_ref = rng.normal(1.4, 0.45, size=dim_i)
+        noise_std = require_finite_float(params.get("noise_std", 0.1), "noise_std", min_value=0.0, max_value=1e3)
+        return {
+            "loss_fn": lambda x, h=hessian, t=target: _coupled_quad_loss(x, h, t),
+            "grad_fn": lambda x, h=hessian, t=target, sd=abs_seed, ns=noise_std: _noisy_coupled_grad(x, h, t, sd, ns),
+            "x0_ref": x0_ref,
+            "gen_fn_ref": _noisy_coupled_grad,
+        }
+    # anisotropic_quartic
+    rot = _seeded_orthogonal_matrix(dim_i, rng)
+    weights = np.geomspace(1.0, cond_eff, dim_i)
+    target = rng.normal(0.0, shift_scale, size=dim_i)
+    x0_ref = rng.normal(0.9, 0.25, size=dim_i)
+    quad_stab = require_finite_float(params.get("quad_stab", 0.25), "quad_stab", min_value=0.0, max_value=1e4)
+    return {
+        "loss_fn": lambda x, r=rot, w=weights, t=target, qs=quad_stab: _coupled_quartic_loss(x, r, w, t, qs),
+        "grad_fn": lambda x, r=rot, w=weights, t=target, qs=quad_stab: _coupled_quartic_grad(x, r, w, t, qs),
+        "x0_ref": x0_ref,
+        "gen_fn_ref": _coupled_quartic_loss,
+    }
+
+
 def _seeded_orthogonal_matrix(dim: int, rng: np.random.Generator) -> np.ndarray:
     mat = rng.normal(0.0, 1.0, size=(dim, dim))
     q, r = np.linalg.qr(mat)
@@ -310,7 +421,6 @@ class DiverseChallengerEnv:
         require_int_not_bool(seed, "seed")
         diff_scale = require_finite_float(difficulty_scale, "difficulty_scale", min_value=0.5, max_value=2.0)
 
-        rng = np.random.default_rng(abs(int(seed)) + 17)
         dim = tmpl.dim
         # Seed-dependent condition/parameter jitter for genuine task-level diversity.
         jitter = 0.85 + 0.30 * ((abs(int(seed)) % 13) / 12.0)
@@ -324,27 +434,14 @@ class DiverseChallengerEnv:
         gen_fn_ref: Callable[..., Any]
 
         if kind == "diagonal_quadratic":
-            weights = np.geomspace(1.0, cond_eff, dim)
-            target = rng.normal(0.0, shift_scale, size=dim)
-            x0 = rng.normal(1.5, 0.5, size=dim)
             params = {
                 "dim": dim,
                 "cond": cond_eff,
                 "shift_scale": shift_scale,
                 "landscape_kind": kind,
             }
-            gen_fn_ref = _quad_loss
-            lf = lambda x, w=weights, t=target: _quad_loss(x, w, t)
-            gf = lambda x, w=weights, t=target: _quad_grad(x, w, t)
             lr_eff = min(tmpl.default_lr, 0.45 / max(1.0, cond_eff * 0.25))
-
         elif kind == "anisotropic_coupled":
-            rot = _seeded_orthogonal_matrix(dim, rng)
-            eigs = np.geomspace(1.0, cond_eff, dim)
-            hessian = (rot * eigs[None, :]) @ rot.T
-            hessian = 0.5 * (hessian + hessian.T)
-            target = rng.normal(0.0, shift_scale, size=dim)
-            x0 = rng.normal(1.4, 0.45, size=dim)
             params = {
                 "dim": dim,
                 "cond": cond_eff,
@@ -352,15 +449,9 @@ class DiverseChallengerEnv:
                 "landscape_kind": kind,
                 "coupled_off_diagonal": True,
             }
-            gen_fn_ref = _coupled_quad_loss
-            lf = lambda x, h=hessian, t=target: _coupled_quad_loss(x, h, t)
-            gf = lambda x, h=hessian, t=target: _coupled_quad_grad(x, h, t)
             lr_eff = min(tmpl.default_lr, 0.45 / max(1.0, cond_eff * 0.25))
-
         elif kind == "rosenbrock_nonconvex":
             b_eff = round(max(4.0, tmpl.aux_param * jitter * math.sqrt(diff_scale)), 4)
-            # Start safely inside the curved valley basin so reference momentum reduces loss reliably.
-            x0 = np.clip(rng.normal(0.15, 0.22, size=dim), -0.8, 0.8)
             params = {
                 "dim": dim,
                 "cond": cond_eff,
@@ -369,15 +460,8 @@ class DiverseChallengerEnv:
                 "landscape_kind": kind,
                 "nonconvex": True,
             }
-            gen_fn_ref = _rosenbrock_loss
-            lf = lambda x, bv=b_eff: _rosenbrock_loss(x, bv)
-            gf = lambda x, bv=b_eff: _rosenbrock_grad(x, bv)
             lr_eff = min(tmpl.default_lr, 0.08 / max(4.0, b_eff))
-
         elif kind == "nonsmooth_huber_l1":
-            weights = np.geomspace(1.0, cond_eff, dim)
-            target = rng.normal(0.0, shift_scale, size=dim)
-            x0 = rng.normal(1.3, 0.5, size=dim)
             delta = 0.45
             l1_w = round(max(0.03, tmpl.aux_param * (0.9 + 0.2 * ((abs(int(seed)) % 7) / 6.0))), 4)
             params = {
@@ -389,15 +473,8 @@ class DiverseChallengerEnv:
                 "landscape_kind": kind,
                 "nonsmooth_cusp": True,
             }
-            gen_fn_ref = _huber_l1_loss
-            lf = lambda x, w=weights, t=target, d=delta, l1=l1_w: _huber_l1_loss(x, w, t, d, l1)
-            gf = lambda x, w=weights, t=target, d=delta, l1=l1_w: _huber_l1_grad(x, w, t, d, l1)
             lr_eff = min(tmpl.default_lr, 0.35 / max(1.0, cond_eff * 0.25))
-
         elif kind == "noisy_stochastic_quad":
-            weights = np.geomspace(1.0, cond_eff, dim)
-            target = rng.normal(0.0, shift_scale, size=dim)
-            x0 = rng.normal(1.5, 0.5, size=dim)
             noise_std = round(max(0.02, tmpl.aux_param * jitter), 4)
             params = {
                 "dim": dim,
@@ -407,18 +484,8 @@ class DiverseChallengerEnv:
                 "landscape_kind": kind,
                 "stochastic_gradient": True,
             }
-            gen_fn_ref = _noisy_quad_grad
-            lf = lambda x, w=weights, t=target: _noisy_quad_loss(x, w, t)
-            gf = lambda x, w=weights, t=target, sd=int(seed), ns=noise_std: _noisy_quad_grad(x, w, t, sd, ns)
             lr_eff = min(tmpl.default_lr, 0.40 / max(1.0, cond_eff * 0.25))
-
         elif kind == "noisy_coupled_quad":
-            rot = _seeded_orthogonal_matrix(dim, rng)
-            eigs = np.geomspace(1.0, cond_eff, dim)
-            hessian = (rot * eigs[None, :]) @ rot.T
-            hessian = 0.5 * (hessian + hessian.T)
-            target = rng.normal(0.0, shift_scale, size=dim)
-            x0 = rng.normal(1.4, 0.45, size=dim)
             noise_std = round(max(0.02, tmpl.aux_param * jitter), 4)
             params = {
                 "dim": dim,
@@ -429,16 +496,8 @@ class DiverseChallengerEnv:
                 "coupled_off_diagonal": True,
                 "stochastic_gradient": True,
             }
-            gen_fn_ref = _noisy_coupled_grad
-            lf = lambda x, h=hessian, t=target: _coupled_quad_loss(x, h, t)
-            gf = lambda x, h=hessian, t=target, sd=int(seed), ns=noise_std: _noisy_coupled_grad(x, h, t, sd, ns)
             lr_eff = min(tmpl.default_lr, 0.35 / max(1.0, cond_eff * 0.25))
-
         elif kind == "anisotropic_quartic":
-            rot = _seeded_orthogonal_matrix(dim, rng)
-            weights = np.geomspace(1.0, cond_eff, dim)
-            target = rng.normal(0.0, shift_scale, size=dim)
-            x0 = rng.normal(0.9, 0.25, size=dim)
             quad_stab = round(float(tmpl.aux_param), 4)
             params = {
                 "dim": dim,
@@ -448,13 +507,15 @@ class DiverseChallengerEnv:
                 "landscape_kind": kind,
                 "quartic": True,
             }
-            gen_fn_ref = _coupled_quartic_loss
-            lf = lambda x, r=rot, w=weights, t=target, qs=quad_stab: _coupled_quartic_loss(x, r, w, t, qs)
-            gf = lambda x, r=rot, w=weights, t=target, qs=quad_stab: _coupled_quartic_grad(x, r, w, t, qs)
             lr_eff = min(tmpl.default_lr, 0.02)
-
         else:
             raise ValueError(f"Unknown landscape_kind: {kind!r}")
+
+        built = reconstruct_diverse_landscape(kind, dim=dim, seed=abs(int(seed)), params=params)
+        lf = built["loss_fn"]
+        gf = built["grad_fn"]
+        x0 = built["x0_ref"]
+        gen_fn_ref = built["gen_fn_ref"]
 
         lr_eff = round(max(0.002, lr_eff), 6)
         gfp = fingerprint_generator(gen_fn_ref, family_id=tmpl.family, seed=abs(int(seed)), params=params)

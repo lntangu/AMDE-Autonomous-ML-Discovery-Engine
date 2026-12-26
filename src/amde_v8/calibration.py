@@ -60,13 +60,33 @@ def expected_calibration_error(probs: Sequence[float], outcomes: Sequence[int], 
 
 
 class PlattCalibrator:
-    """Train-only sigmoid calibrator: p = sigmoid(a * score + b)."""
+    """Train-only sigmoid calibrator: p = sigmoid(a * score + b).
 
-    def __init__(self, *, lr: float = 0.1, steps: int = 300) -> None:
-        self.lr = lr
-        self.steps = steps
+    Defaults to damped Newton-Raphson with Platt (1999) Laplace target smoothing
+    and Armijo backtracking (`method="newton"`), which is scale-invariant across
+    arbitrary decision-function magnitudes while remaining pure stdlib. Pass
+    `method="gd"` to select the legacy fixed-step gradient descent path.
+    """
+
+    def __init__(self, *, lr: float = 0.1, steps: int = 300, method: str = "newton", l2: float = 1e-4) -> None:
+        if method not in ("newton", "gd"):
+            raise ValidationError(f"Unsupported PlattCalibrator method: {method!r} (expected 'newton' or 'gd')")
+        if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+            raise ValidationError("PlattCalibrator steps must be an integer >= 1")
+        if isinstance(lr, bool) or not isinstance(lr, (int, float)) or not math.isfinite(float(lr)) or float(lr) <= 0.0:
+            raise ValidationError("PlattCalibrator lr must be finite and > 0")
+        if isinstance(l2, bool) or not isinstance(l2, (int, float)) or not math.isfinite(float(l2)) or float(l2) < 0.0:
+            raise ValidationError("PlattCalibrator l2 must be finite and >= 0")
+        self.lr = float(lr)
+        self.steps = int(steps)
+        self.method = method
+        self.l2 = float(l2)
         self.a = 1.0
         self.b = 0.0
+        self._mu = 0.0
+        self._scale = 1.0
+        self._a_u = 1.0
+        self._b_u = 0.0
         self._fitted = False
 
     @staticmethod
@@ -77,28 +97,155 @@ class PlattCalibrator:
             return 1e-15
         return 1.0 / (1.0 + math.exp(-z))
 
+    @staticmethod
+    def _softplus_nll(z: float, yt: float) -> float:
+        if z > 35.0:
+            return z - yt * z
+        if z < -35.0:
+            return math.exp(z) - yt * z
+        return math.log1p(math.exp(-abs(z))) + (z if z > 0.0 else 0.0) - yt * z
+
+    @staticmethod
+    def _validate_scores(scores: Sequence[float], name: str) -> list[float]:
+        out: list[float] = []
+        for s in scores:
+            if isinstance(s, bool) or not isinstance(s, (int, float)):
+                raise ValidationError(f"PlattCalibrator {name} must contain numeric values (bool rejected)")
+            fs = float(s)
+            if not math.isfinite(fs):
+                raise ValidationError(f"PlattCalibrator {name} must be finite")
+            out.append(fs)
+        return out
+
+    @staticmethod
+    def _validate_binary_outcomes(outcomes: Sequence[int]) -> list[float]:
+        out: list[float] = []
+        for y in outcomes:
+            if isinstance(y, bool) or not isinstance(y, (int, float)):
+                raise ValidationError("PlattCalibrator outcomes must be binary 0/1 (bool rejected)")
+            fy = float(y)
+            if not math.isfinite(fy) or fy not in (0.0, 1.0):
+                raise ValidationError(f"PlattCalibrator outcomes must be 0 or 1, got {y!r}")
+            out.append(fy)
+        return out
+
     def fit(self, scores: Sequence[float], outcomes: Sequence[int]) -> "PlattCalibrator":
         if len(scores) < 4 or len(scores) != len(outcomes):
             raise ValidationError("PlattCalibrator requires >= 4 paired samples")
-        a, b = 1.0, 0.0
-        n = float(len(scores))
-        for _ in range(self.steps):
-            ga = 0.0
-            gb = 0.0
-            for s, y in zip(scores, outcomes, strict=True):
-                diff = self._sigmoid(a * float(s) + b) - float(y)
-                ga += diff * float(s)
-                gb += diff
-            a -= self.lr * (ga / n + 1e-4 * a)
-            b -= self.lr * (gb / n)
-        self.a, self.b = a, b
+        s_vals = self._validate_scores(scores, "scores")
+        y_vals = self._validate_binary_outcomes(outcomes)
+        n = float(len(s_vals))
+        if self.method == "gd":
+            a, b = 1.0, 0.0
+            for _ in range(self.steps):
+                ga = 0.0
+                gb = 0.0
+                for s, y in zip(s_vals, y_vals, strict=True):
+                    diff = self._sigmoid(a * s + b) - y
+                    ga += diff * s
+                    gb += diff
+                a -= self.lr * (ga / n + self.l2 * a)
+                b -= self.lr * (gb / n)
+            self.a, self.b = a, b
+            self._mu, self._scale = 0.0, 1.0
+            self._a_u, self._b_u = a, b
+            self._fitted = True
+            return self
+
+        # Center and scale in overflow-safe coordinates (eliminates 1e160 overflow, 1e9 cancellation, and 1e-8 collapse).
+        max_abs_raw = max(abs(s) for s in s_vals)
+        if max_abs_raw == 0.0:
+            mu = 0.0
+            scale = 1.0
+            u_vals = [0.0] * len(s_vals)
+        else:
+            # Divide directly by max_abs_raw so subnormal scales (e.g., 1e-310) never overflow 1.0/max_abs_raw.
+            scaled_tmp = [s / max_abs_raw for s in s_vals]
+            mu_tmp = sum(scaled_tmp) / n
+            var_tmp = sum((v - mu_tmp) ** 2 for v in scaled_tmp) / n
+            std_tmp = math.sqrt(var_tmp)
+            mu = mu_tmp * max_abs_raw
+            if std_tmp <= 1e-12:
+                scale = 1.0
+                u_vals = [0.0] * len(s_vals)
+            else:
+                scale = std_tmp * max_abs_raw
+                u_vals = [(v - mu_tmp) / std_tmp for v in scaled_tmp]
+
+        n1 = sum(1.0 for y in y_vals if y > 0.5)
+        n0 = n - n1
+        hi = (n1 + 1.0) / (n1 + 2.0)
+        lo = 1.0 / (n0 + 2.0)
+        yt_vals = [hi if y > 0.5 else lo for y in y_vals]
+        l2 = max(1e-8, self.l2)
+        max_iter = min(self.steps, 60)
+
+        def _obj(av: float, bv: float) -> float:
+            return sum(self._softplus_nll(av * u + bv, yt) for u, yt in zip(u_vals, yt_vals, strict=True)) / n + 0.5 * l2 * av * av
+
+        a_u, b_u = (0.0 if all(u == 0.0 for u in u_vals) else 1.0), 0.0
+        for _ in range(max_iter):
+            g0 = l2 * a_u
+            g1 = 0.0
+            h00 = l2
+            h01 = 0.0
+            h11 = 1e-12
+            for u, yt in zip(u_vals, yt_vals, strict=True):
+                p = self._sigmoid(a_u * u + b_u)
+                diff = p - yt
+                w = p * (1.0 - p)
+                if w < 1e-12:
+                    w = 1e-12
+                g0 += (diff * u) / n
+                g1 += diff / n
+                wu = w * u
+                h00 += (wu * u) / n
+                h01 += wu / n
+                h11 += w / n
+            det = h00 * h11 - h01 * h01
+            if det <= 1e-24 or not math.isfinite(det):
+                break
+            da = (h11 * g0 - h01 * g1) / det
+            db = (-h01 * g0 + h00 * g1) / det
+            slope = g0 * da + g1 * db
+            if not math.isfinite(slope) or slope <= 0.0:
+                break
+            cur = _obj(a_u, b_u)
+            step = 1.0
+            while step >= 1e-6:
+                na = a_u - step * da
+                nb = b_u - step * db
+                if math.isfinite(na) and math.isfinite(nb) and _obj(na, nb) <= cur - 1e-4 * step * slope:
+                    break
+                step *= 0.5
+            else:
+                break
+            a_u -= step * da
+            b_u -= step * db
+            if max(abs(step * da), abs(step * db)) < 1e-9:
+                break
+
+        self._mu = mu
+        self._scale = scale
+        self._a_u = a_u
+        self._b_u = b_u
+        # Expose unstandardized (a, b) for inspection; predict_proba evaluates in standardized coordinates.
+        self.a = a_u / scale if scale > 0.0 else 0.0
+        self.b = b_u - a_u * (mu / scale) if (scale > 0.0 and math.isfinite(mu / scale)) else b_u
         self._fitted = True
         return self
 
     def predict_proba(self, scores: Sequence[float]) -> list[float]:
         if not self._fitted:
             raise ValidationError("PlattCalibrator must be fitted before predict_proba")
-        return [self._sigmoid(self.a * float(s) + self.b) for s in scores]
+        s_vals = self._validate_scores(scores, "scores")
+        if self.method == "gd":
+            return [self._sigmoid(self.a * s + self.b) for s in s_vals]
+        if self._a_u == 0.0 or self._scale == 0.0:
+            p0 = self._sigmoid(self._b_u)
+            return [p0 for _ in s_vals]
+        mu_over_scale = self._mu / self._scale
+        return [self._sigmoid(self._a_u * ((s / self._scale) - mu_over_scale) + self._b_u) for s in s_vals]
 
 
 def temperature_scale_logits(logits_row: Sequence[float], temperature: float) -> list[float]:

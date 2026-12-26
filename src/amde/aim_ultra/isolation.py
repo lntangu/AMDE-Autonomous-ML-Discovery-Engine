@@ -317,6 +317,67 @@ try:
             "final_x": [float(v) for v in st.x],
             "losses": losses,
         }
+    elif action == "eval_landscape":
+        from amde.aim_ultra.challenger import reconstruct_diverse_landscape
+
+        prog = AlgIRProgram.from_dict(req["program"])
+        validate_program(prog)
+        backend_rec, fn = negotiate_backend(str(req.get("backend", "compiled_numpy")))
+        landscape_kind = str(req["landscape_kind"])
+        task_seed = req["task_seed"]
+        if isinstance(task_seed, bool) or not isinstance(task_seed, int):
+            raise ValueError("task_seed must be an int (bool rejected)")
+        params = req.get("params")
+        if not isinstance(params, dict):
+            raise ValueError("params must be a dict")
+        raw_x0 = req.get("x0")
+        if not isinstance(raw_x0, list) or not raw_x0 or len(raw_x0) > 256:
+            raise ValueError("x0 must be a non-empty list with 1 <= dim <= 256")
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in raw_x0):
+            raise ValueError("x0 entries must be finite numbers (bool/str rejected)")
+        x0 = np.asarray(raw_x0, dtype=np.float64)
+        if not np.all(np.isfinite(x0)):
+            raise ValueError("x0 must be finite")
+        raw_steps = req.get("steps")
+        if isinstance(raw_steps, bool) or not isinstance(raw_steps, int) or raw_steps < 1 or raw_steps > 2000:
+            raise ValueError("steps must be an int in 1..2000")
+        raw_lr = req.get("lr")
+        if isinstance(raw_lr, bool) or not isinstance(raw_lr, (int, float)) or not math.isfinite(float(raw_lr)) or float(raw_lr) < 0.0:
+            raise ValueError("lr must be a finite number >= 0.0")
+        steps = raw_steps
+        lr = float(raw_lr)
+        built = reconstruct_diverse_landscape(
+            landscape_kind,
+            dim=int(x0.size),
+            seed=task_seed,
+            params=params,
+        )
+        loss_fn = built["loss_fn"]
+        grad_fn = built["grad_fn"]
+        st = OptimizerState.zeros_like(x0)
+        init_loss = float(loss_fn(st.x))
+        if not math.isfinite(init_loss):
+            raise RuntimeError("non-finite initial loss")
+        losses = [init_loss]
+        for _ in range(steps):
+            g = np.asarray(grad_fn(st.x), dtype=np.float64)
+            st = fn(prog, st, g, lr)
+            lv = float(loss_fn(st.x))
+            if not math.isfinite(lv):
+                raise RuntimeError("non-finite loss")
+            losses.append(lv)
+        out = {
+            "ok": True,
+            "backend": backend_rec.to_dict(),
+            "program_hash": prog.structural_hash(),
+            "landscape_kind": landscape_kind,
+            "initial_loss": init_loss,
+            "final_loss": losses[-1],
+            "best_loss": min(losses),
+            "executed_steps": int(st.t),
+            "final_x": [float(v) for v in st.x],
+            "losses": losses,
+        }
     else:
         out = {"ok": False, "error": f"UNSUPPORTED_ACTION:{action!r}"}
 except Exception as exc:

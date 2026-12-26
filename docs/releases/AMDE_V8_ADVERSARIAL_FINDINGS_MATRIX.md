@@ -1,15 +1,15 @@
-# AMDE V8 — Traceable Adversarial Findings Matrix (Reviewers A, B, C & D)
+# AMDE V8 — Traceable Adversarial Findings Matrix (Reviewers A, B, C, D & E)
 
-Reconciles every verified finding across all four independent read-only adversarial audits on PR #59 (`feat/v8-aim-unified-integration-and-ceiling`). Deduplicated overlaps are cross-referenced explicitly without dropping any distinct defect.
+Reconciles every verified finding across all five independent read-only adversarial audits on PR #59 (`feat/v8-aim-unified-integration-and-ceiling`). Deduplicated overlaps are cross-referenced explicitly without dropping any distinct defect.
 
 ---
 
 ## Summary Status
 
 - **CRITICAL:** 1/1 fixed (`C#1` `ks_two_sample_stat` tie bug).
-- **HIGH:** 19/20 fixed (`A#1, A#2, A#4`, `B#H1..H7`, `C#2..C#7`, `D#H1..H6`); 1 partial/architectural (`A#3` — `AdaptiveDiscoveryEngine` status fixed; 4-orchestrator unification & `UnifiedDiscoveryEngine` diverse-task replay deferred as architectural scope).
-- **MEDIUM:** Majority fixed and regression-tested; remaining low-risk/architectural items explicitly noted with rationale.
-- **LOW:** Highest-ROI security, numerical, and durability items fixed (`B#L1..L4`, `D#L14..L17`); cosmetic/UX nits retained in backlog.
+- **HIGH:** **20/20 fixed** (`A#1..A#4`, `B#H1..H7`, `C#2..C#7`, `D#H1..H6`). `A#3` verified **`PASS`** by independent read-only **Reviewer E** (`3d33996f`) after closing `#1`–`#11` and residuals `R1`–`R4`.
+- **MEDIUM:** Fixed and regression-tested across Waves 1–6 (including `E#5`–`E#8`, `R1`–`R2`).
+- **LOW:** Highest-ROI security, numerical, durability, and calibration items fixed (`B#L1..L4`, `D#L14..L17`, `E#9`–`E#11`, `R3`–`R4`); cosmetic/platform-deferred items documented explicitly.
 
 ---
 
@@ -19,7 +19,7 @@ Reconciles every verified finding across all four independent read-only adversar
 |---|---|---|---|---|---|---|---|
 | `A#1` | HIGH | `src/amde_v8/aim_integration.py:_restore_from_ledger` | Unescaped SQLite `LIKE`, ASCII case-insensitive, missing `event_type` filter | Cross-run contamination & skipped candidates on `%`/`_`/mixed case `run_id` | **FIXED** (`da6d0d9`, `substr()` + `event_type` filter) | `test_v8_adversarial_wave1_regressions.py` | None |
 | `A#2` | HIGH | `src/amde_v8/verifier.py:ReplayIndependentVerifier.verify` | Trusted caller `contract["payload"]` without comparing to CAS bytes | Split-view digest-binding bypass | **FIXED** (`da6d0d9`, always decodes CAS & rejects mismatch) | `test_v8_adversarial_wave1_regressions.py` | None |
-| `A#3` | HIGH | `discovery_engine.py`, `aim_integration.py`, `discovery_loop.py` | 4 parallel orchestrators; `KnowledgeAtlas` hardcoded `VERIFIED`; `UnifiedDiscoveryEngine` dummy quadratic for `is_diverse` | Misleading `VERIFIED` state & unverified diverse-task replay | **PARTIAL** (`da6d0d9`: `AdaptiveDiscoveryEngine` now emits `INCOMPLETE`/`COMPLETED_UNVERIFIED`, `independent_replay_verified: False`) | `test_v8_adversarial_wave1_regressions.py` | Full orchestrator unification & `DiverseTaskSpec` independent task replay deferred |
+| `A#3` | HIGH | `replay_contract.py`, `verifier.py`, `pipeline.py`, `discovery_engine.py`, `aim_integration.py`, `challenger.py`, `isolation.py`, `verification.py`, `discovery_loop.py` | 4 parallel orchestrators; `KnowledgeAtlas` hardcoded `VERIFIED`; `UnifiedDiscoveryEngine` dummy quadratic for `is_diverse` | Misleading `VERIFIED` state & unverified diverse-task replay | **FIXED** (Wave 6: canonical `TaskReplaySpec` + `VerificationReceipt` + `TruthfulVerificationStatus`, real `eval_landscape` isolated replay for all 7 kinds, unknown custom closures → `EVALUATED_UNVERIFIED`, strict receipt checks across all 4 orchestrators; **Reviewer E `PASS`**) | `test_v8_a3_independent_replay_matrix.py` (20+ cases + `E#1..E#11` + `R1..R4`) | `cross_check_v6`/`cross_check_native` retain quadratic operator parity probe; `budget_exhausted=True` branch inspected-only |
 | `A#4` | HIGH | `src/amde_v8/aim_integration.py:project_aim_wal_to_v8` | Single watermark overwritten across `event_type_filter` & non-contiguous `from_seq` | Permanent silent event drop on resumed projection | **FIXED** (`da6d0d9`, filter stored & mismatch/jump rejected) | `test_v8_adversarial_wave1_regressions.py` | Separate snapshot between `verify_chain_streaming` and `iter_events` noted |
 | `A#5` | MEDIUM | `src/amde_v8/aim_integration.py:ClosedLoopDomainDiscoveryController.run` | Resume skipped failed events, lost `params`/`reconsidered`/`failure_state` | Divergent resumed runs | **FIXED** (`da6d0d9`) | `test_v8_adversarial_wave1_regressions.py` | None |
 | `A#6` | MEDIUM | `aim_integration.py`, `failure_frontier.py` | Dead `"repeat_risk"` key, `NOT_YET_TESTED` blocking, domain-blind matching, `"__probe_any__"` sentinel, premature all-skipped exit | Broken anti-cycling & false reconsideration | **FIXED** (`da6d0d9`, `cycle_risk_detected`, optional `domain`, atomic `save()`) | `test_v8_adversarial_wave1_regressions.py` | None |
@@ -97,3 +97,22 @@ Reconciles every verified finding across all four independent read-only adversar
 | `D#M12` | MEDIUM | `src/amde_v8/scientific.py` | `CONTRADICTED` labeled `REFUTED_BY`; runtime errors labeled `CONTRADICTED` | Conflated scientific refutation vs replay/runtime errors | **FIXED** (Wave 5: `CONTRADICTED_BY` + `ERROR`) | `test_v8_slice3.py`, `test_v8_reviewer_d_closure.py` | Atomic report write backlog |
 | `D#M13` | MEDIUM | `unified_bridge.py`, `profiles.py`, `cli.py` | Missing pin file returned `verified=True`; `find_spec` imported `amde_v75.adapters`; `len(args.note)` event ID collision | False AGKTI pin pass; eager parent import; WAL ID collision | **FIXED** (Wave 4+5: fail-closed `_verify_agkti_pin`, zero-import probe, `sha256[:8]` note hash) | `test_v8_reviewer_d_closure.py` | `pyproject.toml` base-vs-extra alignment backlog |
 | `D#L14..17` | LOW | `kaggle_readiness.py`, `primitive_library.py`, `nd_data.py`, `failure_diagnosis.py` | Non-atomic CSV, L2 `1e200` overflow, partial Welford on `NaN`, Pearson `ZeroDivisionError`/`OverflowError` | Truncation / overflow / partial corruption | **FIXED** (Wave 4) | `test_v8_reviewer_d_closure.py` | `D#L18..L19` backlog |
+
+---
+
+## Reviewer E — Independent `A#3` Replay & `PlattCalibrator` Audit (`3d33996f`)
+
+Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0 `amde_v8` imports; `40 passed in 18.46s` on Reviewer E verification run).
+
+| ID | Severity | File & Symbol | Root Cause | Status | Verification Evidence |
+|---|---|---|---|---|---|
+| `E#1` | HIGH | `discovery_engine.py:discover_tabular` | `SELECTED_SINGLE` compared rounded(6) dict against unrounded replay at `1e-9` | **FIXED** (unrounded `raw_oof_metric_by_member` used for selection & receipt) | `test_a3_reviewer_e_all_findings_closed` |
+| `E#2` | HIGH | `replay_contract.py:VerificationReceipt` | Missing cross-field `abs_diff`/`within_tolerance`/`tolerance_mode`/sign checks | **FIXED** (`verify_integrity` + `make_verification_receipt` enforce all invariants) | `test_a3_reviewer_e_all_findings_closed` |
+| `E#3 / R2` | HIGH/MED | `verifier.py:ReplayIndependentVerifier` | Optional key checks, `bool` `seed`/`cv_score`, `{"C": True} == {"C": 1}` | **FIXED** (requires all bound keys, rejects `bool`, compares `params` via canonical SHA-256) | `test_a3_reviewer_e_all_findings_closed` |
+| `E#4 / E#11 / R4` | HIGH/LOW | `aim_integration.py:ClosedLoopDomainDiscoveryController` | `res.score` `None`/`bool`/`NaN` bypass; unverified resume; `require_verification_receipt=False` `best_candidate` drift | **FIXED** (clean `REJECTED`, sanitized `safe_score`, full `TaskReplaySpec` persisted & re-verified on resume, verified-only `best_candidate`) | `test_a3_reviewer_e_all_findings_closed` |
+| `E#5` | MEDIUM | `discovery_loop.py:_execute_and_verify_one` | Poisoned `final_loss=None` cache, unchecked `grad_fn` at `lr=0`, unrelated `eval_quad`, poisoned receipt stayed `VERIFIED` | **FIXED** (strict cache check, `loss_fn`+`grad_fn` checked at `x0` & `x0+0.1`, re-signed `REJECTED` receipt) | `test_a3_reviewer_e_aim_ultra_findings_closed` |
+| `E#6` | MEDIUM | `discovery_engine.py`, `pipeline.py` | Non-content multimodal `dataset_sha256`; unconditional `status="VERIFIED"` dataset nodes | **FIXED** (full content SHA-256; dataset nodes use `status="OBSERVED"`) | `test_a3_reviewer_e_all_findings_closed` |
+| `E#7 / R1` | MEDIUM | `aim_ultra/verification.py:verify_candidate` | `lr=NaN` / `params=NaN` JSON crash; omitted `x0`/`params` in `spec_sha256`; missing `resource_compliance`/`formal_bounds` checks | **FIXED** (clean `FAIL`/`REJECTED`, full task binding hashes, `exact` mode emitted) | `test_a3_reviewer_e_aim_ultra_findings_closed` |
+| `E#8 / R3` | MEDIUM/LOW | `calibration.py:PlattCalibrator` | `1e160` overflow, `1e9` cancellation, `1e-8` collapse, `1e-310` subnormal `NaN`, validation gaps | **FIXED** (Platt 1999 target-smoothed damped Newton in overflow-safe standardized coordinates, strict binary/non-`bool`/finite checks) | `test_a3_reviewer_e_all_findings_closed`, `test_acceptance_platt_newton_beats_legacy_gd` |
+| `E#9` | LOW | `challenger.py`, `isolation.py` | `bool`/str coerced before type checks | **FIXED** (strict type checks prior to coercion) | `test_a3_reviewer_e_aim_ultra_findings_closed` |
+| `E#10` | LOW | `replay_contract.py` | `justification=None`→`"None"`; `int` vs `float` hash drift; non-ASCII `compare_digest` `TypeError` | **FIXED** (strict `str` check, `_opt_num` preserves `int`/`float`, `.isascii()` guards) | `test_a3_reviewer_e_all_findings_closed` |
