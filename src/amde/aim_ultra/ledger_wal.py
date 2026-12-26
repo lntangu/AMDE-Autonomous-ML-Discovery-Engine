@@ -278,8 +278,10 @@ class WalEventLedger:
         if not isinstance(actor_role, AuthorityRole):
             raise ValueError(f"actor_role must be AuthorityRole, got {actor_role!r}")
         eid = require_non_empty_str(event_id, "event_id", max_len=128) if event_id is not None else uuid.uuid4().hex
-        payload_dict = dict(payload)
-        payload_json = strict_canonical_json(payload_dict)
+        payload_json = strict_canonical_json(dict(payload))
+        # Freeze payload from canonical serialized JSON so concurrent caller mutation of nested
+        # dicts/lists cannot commit mismatched (payload_json, event_sha256) pairs!
+        frozen_payload = strict_json_loads(payload_json, check_forbidden_keys=False)
         event_ts = require_non_empty_str(ts, "ts", max_len=128) if ts is not None else utc_now_iso()
 
         with self._connection() as conn:
@@ -346,9 +348,9 @@ class WalEventLedger:
                     "ts": event_ts,
                     "event_type": etype,
                     "actor_role": actor_role.value,
-                    "payload": payload_dict,
+                    "payload": frozen_payload,
                 }
-                event_sha = self._event_digest(body)
+                event_sha = self._event_digest(body, check_forbidden_keys=False)
                 conn.execute(
                     "INSERT INTO events "
                     "(seq, event_id, schema_version, prev_sha256, ts, event_type, actor_role, payload_json, event_sha256) "
@@ -361,7 +363,8 @@ class WalEventLedger:
                 )
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
 
         rec = dict(body)
@@ -427,16 +430,30 @@ class WalEventLedger:
             )
 
         anchor_verified: bool | None = None
-        if require_anchor:
+        if require_anchor or self.anchor_path.exists() or self.anchor_path.is_symlink():
+            if self.anchor_path.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at anchor sidecar: {self.anchor_path}")
             if not self.anchor_path.exists():
-                raise BrokenChainError(f"External anchor sidecar missing: {self.anchor_path}")
-            anchor = strict_json_loads(self.anchor_path.read_text(encoding="utf-8"))
-            if int(anchor.get("ledger_seq", -1)) != count or anchor.get("head_sha256") != head_sha:
-                raise BrokenChainError("Anchor sidecar mismatch against verified WAL head")
-            anchor_verified = True
-        elif self.anchor_path.exists():
-            anchor = strict_json_loads(self.anchor_path.read_text(encoding="utf-8"))
-            anchor_verified = (int(anchor.get("ledger_seq", -1)) == count and anchor.get("head_sha256") == head_sha)
+                if require_anchor:
+                    raise BrokenChainError(f"External anchor sidecar missing: {self.anchor_path}")
+            else:
+                try:
+                    anchor = strict_json_loads(self.anchor_path.read_text(encoding="utf-8"))
+                except Exception as exc:
+                    if require_anchor:
+                        raise BrokenChainError(f"Malformed anchor sidecar: {exc}") from exc
+                    anchor = None
+                if not isinstance(anchor, dict):
+                    if require_anchor:
+                        raise BrokenChainError(f"Anchor sidecar must be JSON object, got {type(anchor).__name__}")
+                    anchor_verified = False
+                else:
+                    anc_seq = anchor.get("ledger_seq", -1)
+                    valid_seq = not isinstance(anc_seq, bool) and isinstance(anc_seq, int)
+                    matches = valid_seq and anc_seq == count and anchor.get("head_sha256") == head_sha
+                    if require_anchor and not matches:
+                        raise BrokenChainError("Anchor sidecar mismatch against verified WAL head")
+                    anchor_verified = matches
 
         return {
             "valid": True,

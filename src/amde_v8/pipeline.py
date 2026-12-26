@@ -251,14 +251,14 @@ class DiscoveryPipeline:
             with self.resources.reserve_threads("v8_slice1_exec", 1):
                 for cand in candidates:
                     cid = str(cand["candidate_id"])
-                    cache_key = (ds_sha, metric, cid, seed)
+                    family = str(cand["family"])
+                    params = dict(cand.get("params", {}))
+                    cache_key = (ds_sha, task, metric, cv_folds, cid, family, strict_json_dumps(params), seed)
                     try:
                         if cache_key in self._eval_cache:
                             score, std = self._eval_cache[cache_key]
                             cache_hits += 1
                         else:
-                            family = str(cand["family"])
-                            params = dict(cand.get("params", {}))
                             if task == "classification":
                                 if family == "logistic_regression":
                                     est = make_pipeline(

@@ -232,19 +232,22 @@ def _block_bootstrap_ci(
     n_boot: int = 400,
     seed: int = 42,
 ) -> tuple[float, float]:
-    """Circular moving-block bootstrap CI using O(n) prefix sums with exact RNG parity."""
+    """Circular moving-block bootstrap CI using centered O(n) prefix sums (no cancellation)."""
+    if isinstance(n_boot, bool) or n_boot < 1:
+        raise ValidationError("n_boot must be an integer >= 1")
     n = len(values)
     if n == 0:
         return (0.0, 0.0)
+    fvals = [float(v) for v in values]
+    mu = math.fsum(fvals) / n
     if n < 4:
-        m = sum(values) / n
-        return (round(m, 6), round(m, 6))
+        return (round(mu, 6), round(mu, 6))
     bl = max(1, min(block_len, n))
     n_blocks = int(math.ceil(n / bl))
     rem = n - (n_blocks - 1) * bl
-    # Doubled prefix sums allow O(1) wrap-around block sum queries identical to element loops.
-    doubled = list(values)
-    doubled.extend(values)
+    # Shift by mean before accumulate to prevent catastrophic cancellation under extreme outliers!
+    centered = [v - mu for v in fvals]
+    doubled = centered + centered
     prefix = list(accumulate(doubled, initial=0.0))
     full_sums = [prefix[i + bl] - prefix[i] for i in range(n)]
     tail_sums = full_sums if rem == bl else [prefix[i + rem] - prefix[i] for i in range(n)]
@@ -257,7 +260,7 @@ def _block_bootstrap_ci(
         for _b in range(last_b):
             total += full_sums[int(rand() * n)]
         total += tail_sums[int(rand() * n)]
-        means.append(total * inv_n)
+        means.append(mu + total * inv_n)
     means.sort()
     lo_idx = max(0, int(0.025 * (n_boot - 1)))
     hi_idx = min(n_boot - 1, int(0.975 * (n_boot - 1)))
@@ -657,18 +660,19 @@ class TimeSeriesDiscoveryWorkflow:
         if not origins:
             raise ValidationError("Insufficient origins for rolling-origin CV with given context/gap/horizon")
 
+        H_tot = gap + H
         model_fns: dict[str, Any] = {
-            "naive": lambda tr, ex_tr, ex_fu: forecast_naive(tr, H),
-            "drift": lambda tr, ex_tr, ex_fu: forecast_drift(tr, H),
-            "seasonal_naive": lambda tr, ex_tr, ex_fu: forecast_seasonal_naive(tr, H, contract.season),
-            "moving_average": lambda tr, ex_tr, ex_fu: forecast_moving_average(tr, H, 4),
-            "holt_linear": lambda tr, ex_tr, ex_fu: forecast_holt_linear(tr, H),
-            "lag_ridge": lambda tr, ex_tr, ex_fu: forecast_lag_ridge(tr, H, lags=lags),
+            "naive": lambda tr, ex_tr, ex_fu: forecast_naive(tr, H_tot)[gap : H_tot],
+            "drift": lambda tr, ex_tr, ex_fu: forecast_drift(tr, H_tot)[gap : H_tot],
+            "seasonal_naive": lambda tr, ex_tr, ex_fu: forecast_seasonal_naive(tr, H_tot, contract.season)[gap : H_tot],
+            "moving_average": lambda tr, ex_tr, ex_fu: forecast_moving_average(tr, H_tot, 4)[gap : H_tot],
+            "holt_linear": lambda tr, ex_tr, ex_fu: forecast_holt_linear(tr, H_tot)[gap : H_tot],
+            "lag_ridge": lambda tr, ex_tr, ex_fu: forecast_lag_ridge(tr, H_tot, lags=lags)[gap : H_tot],
         }
         if exogenous is not None:
-            model_fns["exog_lag_ridge"] = lambda tr, ex_tr, ex_fu: forecast_exog_lag_ridge(tr, ex_tr, ex_fu, H, lags=lags)
+            model_fns["exog_lag_ridge"] = lambda tr, ex_tr, ex_fu: forecast_exog_lag_ridge(tr, ex_tr, ex_fu, H_tot, lags=lags)[gap : H_tot]
         if enable_tree_lag:
-            model_fns["tree_lag_gbdt"] = lambda tr, ex_tr, ex_fu: forecast_tree_lag_gbdt(tr, H, lags=lags)
+            model_fns["tree_lag_gbdt"] = lambda tr, ex_tr, ex_fu: (lambda p: p[gap : H_tot] if p is not None else None)(forecast_tree_lag_gbdt(tr, H_tot, lags=lags))
 
         # Split origins chronologically: first half -> model selection & conformal calibration;
         # second half -> untouched temporal test evaluation of point & interval metrics!

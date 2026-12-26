@@ -339,6 +339,8 @@ class ContentAddressedCache:
                 "requires_independent_verification": True,
             }
         raw = (strict_canonical_json(value) + "\n").encode("utf-8")
+        if len(raw) > 4 * 1024 * 1024:
+            raise ValueError(f"Cache payload size {len(raw)} exceeds max_bytes={4 * 1024 * 1024}")
         blob_sha = sha256_bytes(raw)
         target = self._blob_path(blob_sha)
         now = utc_now_iso()
@@ -496,7 +498,35 @@ class ContentAddressedCache:
                 detail="Indexed blob missing on disk; evicted deterministically",
             )
 
-        actual_sha = sha256_file(target)
+        # Single bounded binary read eliminates TOCTOU between sha256_file() and read_text()
+        # and prevents unbounded RAM reads on corrupt/oversized blobs.
+        max_bytes = 4 * 1024 * 1024
+        try:
+            with target.open("rb") as fh:
+                raw_bytes = fh.read(max_bytes + 1)
+        except OSError:
+            self._evict_corrupt_entry(key_sha, blob_sha, target)
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_CORRUPT_RECOVERED,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=blob_sha,
+                execution_mode=eff_mode,
+                requires_independent_verification=True,
+                detail="Blob unreadable on disk; evicted deterministically",
+            )
+        if len(raw_bytes) > max_bytes:
+            self._evict_corrupt_entry(key_sha, blob_sha, target)
+            return CacheLookupResult(
+                status=CacheStatus.CACHE_CORRUPT_RECOVERED,
+                key_sha256=key_sha,
+                value=None,
+                blob_sha256=blob_sha,
+                execution_mode=eff_mode,
+                requires_independent_verification=True,
+                detail="Blob exceeds max_bytes; quarantined and evicted",
+            )
+        actual_sha = sha256_bytes(raw_bytes)
         if actual_sha != blob_sha:
             self._evict_corrupt_entry(key_sha, blob_sha, target)
             return CacheLookupResult(
@@ -510,7 +540,7 @@ class ContentAddressedCache:
             )
 
         try:
-            parsed = strict_json_loads(target.read_text(encoding="utf-8"))
+            parsed = strict_json_loads(raw_bytes.decode("utf-8"), max_bytes=max_bytes)
         except Exception as exc:
             self._evict_corrupt_entry(key_sha, blob_sha, target)
             return CacheLookupResult(
@@ -550,9 +580,11 @@ class ContentAddressedCache:
         with self._connection() as conn:
             conn.execute("BEGIN IMMEDIATE;")
             try:
-                conn.execute("DELETE FROM cache_entries WHERE key_sha256 = ?;", (key_sha,))
-                conn.execute("UPDATE cache_audit SET corrupt_recovered = corrupt_recovered + 1 WHERE id = 1;")
+                cur = conn.execute("DELETE FROM cache_entries WHERE key_sha256 = ? AND blob_sha256 = ?;", (key_sha, blob_sha))
+                if cur.rowcount:
+                    conn.execute("UPDATE cache_audit SET corrupt_recovered = corrupt_recovered + 1 WHERE id = 1;")
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise

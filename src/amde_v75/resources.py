@@ -15,18 +15,22 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 import json
+import math
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from typing import Any, Iterator, Sequence
 import uuid
+
+_UNIT_NAME_RE = re.compile(r"^[A-Za-z0-9._:@-]+\.scope$")
+_MAX_RECEIPT_BYTES = 16 * 1024
 
 try:
     import resource as _posix_resource  # type: ignore[import-not-found]
@@ -142,7 +146,7 @@ def _probe_cgroup_v2() -> tuple[bool, float | None, float | None, str]:
     if rel:
         cur = (cg_root / rel).resolve()
         root_res = cg_root.resolve()
-        if str(cur).startswith(str(root_res)):
+        if cur.is_relative_to(root_res):
             while True:
                 dirs.append(cur)
                 if cur == root_res:
@@ -344,10 +348,12 @@ class ResourceControllerV2:
         """
         if not command:
             raise ValidationError("command must be non-empty")
-        if int(memory_mb) < 16:
-            raise ValidationError("memory_mb must be >= 16")
-        if int(swap_max_mb) < 0:
-            raise ValidationError("swap_max_mb must be >= 0")
+        if isinstance(memory_mb, bool) or not isinstance(memory_mb, int) or memory_mb < 16:
+            raise ValidationError("memory_mb must be an integer >= 16")
+        if isinstance(swap_max_mb, bool) or not isinstance(swap_max_mb, int) or swap_max_mb < 0:
+            raise ValidationError("swap_max_mb must be an integer >= 0")
+        if unit_name is not None and not _UNIT_NAME_RE.match(unit_name):
+            raise ValidationError(f"Invalid systemd scope unit_name: {unit_name!r}")
         if platform.system() != "Linux":
             raise HardMemoryEnforcementUnavailableError(
                 f"Delegated cgroup v2 scoping unavailable on {platform.system()}"
@@ -376,11 +382,28 @@ class ResourceControllerV2:
             ]
         )
         if cpu_quota_pct is not None:
-            if int(cpu_quota_pct) < 1:
-                raise ValidationError("cpu_quota_pct must be >= 1")
+            if isinstance(cpu_quota_pct, bool) or not isinstance(cpu_quota_pct, int) or cpu_quota_pct < 1:
+                raise ValidationError("cpu_quota_pct must be an integer >= 1")
             wrapped.extend(["-p", f"CPUQuota={int(cpu_quota_pct)}%"])
+        wrapped.append("--")
         wrapped.extend(str(part) for part in command)
         return wrapped
+
+    @staticmethod
+    def _stop_systemd_unit(unit_name: str) -> None:
+        sc = shutil.which("systemctl")
+        if not sc or not unit_name:
+            return
+        try:
+            subprocess.run(
+                [sc, "--user", "stop", unit_name],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
     @staticmethod
     def _query_systemd_unit_result(unit_name: str) -> str | None:
@@ -462,69 +485,93 @@ class ResourceControllerV2:
         """
         if not command:
             raise ValidationError("command must be non-empty")
-        if int(memory_mb) < 16 or timeout_s <= 0:
-            raise ValidationError("memory_mb must be >= 16 and timeout_s > 0")
-        if int(swap_max_mb) < 0:
-            raise ValidationError("swap_max_mb must be >= 0")
-        if cpu_quota_pct is not None and int(cpu_quota_pct) < 1:
-            raise ValidationError("cpu_quota_pct must be >= 1")
+        if isinstance(memory_mb, bool) or not isinstance(memory_mb, int) or memory_mb < 16:
+            raise ValidationError("memory_mb must be an integer >= 16")
+        if isinstance(timeout_s, bool) or not math.isfinite(float(timeout_s)) or float(timeout_s) <= 0:
+            raise ValidationError("timeout_s must be a finite number > 0")
+        if isinstance(swap_max_mb, bool) or not isinstance(swap_max_mb, int) or swap_max_mb < 0:
+            raise ValidationError("swap_max_mb must be an integer >= 0")
+        if cpu_quota_pct is not None and (isinstance(cpu_quota_pct, bool) or not isinstance(cpu_quota_pct, int) or cpu_quota_pct < 1):
+            raise ValidationError("cpu_quota_pct must be an integer >= 1")
 
         req_mem_bytes = int(memory_mb) * 1024 * 1024
         req_swap_bytes = int(swap_max_mb) * 1024 * 1024
+        req_cpu_pct = int(cpu_quota_pct) if cpu_quota_pct is not None else 0
         target_cmd = [str(p) for p in command]
         enforced_mode = False
         reason = ""
         unit_name: str | None = None
-        receipt_path: Path | None = None
+        r_fd: int | None = None
+        w_fd: int | None = None
         argv: list[str]
         level: EnforcementLevel
         os_limit: float | None = None
 
+        popen_kwargs: dict[str, Any] = {
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+            "cwd": str(cwd) if cwd is not None else None,
+            "env": env,
+        }
+        if platform.system() != "Windows":
+            popen_kwargs["start_new_session"] = True
+
         if platform.system() == "Linux" and shutil.which("systemd-run"):
             unit_name = f"amde-rc-{uuid.uuid4().hex[:12]}.scope"
-            with tempfile.NamedTemporaryFile(prefix="amde_rc_rcpt_", suffix=".json", delete=False) as tf:
-                receipt_path = Path(tf.name)
-            # Single-launch in-cgroup trampoline: reads actual cgroup v2 limits AND validates
-            # them before os.execvp(cmd), eliminating the redundant preflight systemd-run launch
-            # while guaranteeing target_cmd never starts unless kernel limits are verified.
-            req_cpu_flag = "1" if cpu_quota_pct is not None else "0"
+            # Write-once O_CLOEXEC pipe closed strictly BEFORE os.execvp so untrusted child code
+            # can never read, truncate, flood, or forge cgroup verification receipts!
+            r_fd, w_fd = os.pipe()
             trampoline = (
-                "import json,os,pathlib,sys\n"
-                "rcpt=pathlib.Path(sys.argv[1]); req_m=int(sys.argv[2]); req_s=int(sys.argv[3]); req_c=sys.argv[4]=='1'; cmd=sys.argv[5:]\n"
+                "import errno,json,os,pathlib,sys\n"
+                "wfd=int(sys.argv[1]); req_m=int(sys.argv[2]); req_s=int(sys.argv[3]); req_c=int(sys.argv[4]); cmd=sys.argv[5:]\n"
+                "def _emit(d):\n"
+                " try: os.write(wfd, json.dumps(d).encode('utf-8'))\n"
+                " except OSError: pass\n"
                 "cg_rel=None\n"
                 "for ln in pathlib.Path('/proc/self/cgroup').read_text(errors='ignore').splitlines():\n"
                 " if ln.startswith('0::'): cg_rel=ln[3:].strip().lstrip('/')\n"
-                "info={'cg_rel':cg_rel,'memory_max':None,'memory_swap_max':None,'cpu_max':None,'memory_events_before':None,'exec_error':None,'limits_ok':False}\n"
+                "info={'cg_rel':cg_rel,'memory_max':None,'memory_swap_max':None,'swap_absent':False,'cpu_max':None,'memory_events_before':None,'exec_attempted':False,'exec_error':None,'limits_ok':False}\n"
                 "if cg_rel:\n"
                 " d=pathlib.Path('/sys/fs/cgroup')/cg_rel\n"
                 " for k,fn in (('memory_max','memory.max'),('memory_swap_max','memory.swap.max'),('cpu_max','cpu.max'),('memory_events_before','memory.events')):\n"
                 "  p=d/fn\n"
-                "  if p.is_file():\n"
-                "   try: info[k]=p.read_text(errors='ignore').strip()\n"
-                "   except OSError: pass\n"
+                "  try: info[k]=p.read_text(errors='ignore').strip()\n"
+                "  except OSError as exc:\n"
+                "   if fn=='memory.swap.max' and exc.errno==errno.ENOENT: info['swap_absent']=True\n"
                 "rm=str(info['memory_max'] or ''); rs=str(info['memory_swap_max'] or ''); rc_parts=str(info['cpu_max'] or '').split()\n"
                 "mm_ok=rm.isdigit() and int(rm)<=req_m\n"
-                "ms_ok=(rs.isdigit() and int(rs)<=req_s) if rs else True\n"
-                "cpu_ok=(len(rc_parts)==2 and rc_parts[0].isdigit() and rc_parts[1].isdigit() and int(rc_parts[0])>0 and int(rc_parts[1])>0) if req_c else True\n"
+                "ms_ok=True if info['swap_absent'] else (rs.isdigit() and int(rs)<=req_s)\n"
+                "cpu_ok=(len(rc_parts)==2 and rc_parts[0].isdigit() and rc_parts[1].isdigit() and int(rc_parts[0])>0 and int(rc_parts[1])>0 and int(rc_parts[0])*100<=req_c*int(rc_parts[1])) if req_c>0 else True\n"
                 "info['limits_ok']=bool(mm_ok and ms_ok and cpu_ok)\n"
-                "rcpt.write_text(json.dumps(info),encoding='utf-8')\n"
                 "if not info['limits_ok']:\n"
+                " _emit(info)\n"
+                " try: os.close(wfd)\n"
+                " except OSError: pass\n"
                 " sys.stderr.write('AMDE_SCOPE_LIMIT_MISMATCH\\n')\n"
                 " sys.exit(126)\n"
+                "info['exec_attempted']=True\n"
+                "_emit(info)\n"
+                "try: os.close(wfd)\n"
+                "except OSError: pass\n"
                 "try: os.execvp(cmd[0],cmd)\n"
                 "except OSError as exc:\n"
-                " info['exec_error']=f'{type(exc).__name__}:{exc}'\n"
-                " rcpt.write_text(json.dumps(info),encoding='utf-8')\n"
-                " sys.stderr.write(info['exec_error']+'\\n')\n"
+                " sys.stderr.write(f'AMDE_EXEC_ERROR:{type(exc).__name__}:{exc}\\n')\n"
                 " sys.exit(127)\n"
             )
-            argv = cls.build_scoped_memory_command(
-                [sys.executable, "-c", trampoline, str(receipt_path), str(req_mem_bytes), str(req_swap_bytes), req_cpu_flag, *target_cmd],
-                memory_mb=memory_mb,
-                cpu_quota_pct=cpu_quota_pct,
-                swap_max_mb=swap_max_mb,
-                unit_name=unit_name,
-            )
+            try:
+                argv = cls.build_scoped_memory_command(
+                    [sys.executable, "-c", trampoline, str(w_fd), str(req_mem_bytes), str(req_swap_bytes), str(req_cpu_pct), *target_cmd],
+                    memory_mb=memory_mb,
+                    cpu_quota_pct=cpu_quota_pct,
+                    swap_max_mb=swap_max_mb,
+                    unit_name=unit_name,
+                )
+            except BaseException:
+                os.close(r_fd)
+                os.close(w_fd)
+                raise
+            popen_kwargs["pass_fds"] = (w_fd,)
             enforced_mode = True
             level = EnforcementLevel.ENFORCED
             os_limit = float(int(memory_mb))
@@ -547,29 +594,68 @@ class ResourceControllerV2:
         timed_out = False
         stdout_s = ""
         stderr_s = ""
-        popen_kwargs: dict[str, Any] = {
-            "stdout": subprocess.PIPE,
-            "stderr": subprocess.PIPE,
-            "text": True,
-            "cwd": str(cwd) if cwd is not None else None,
-            "env": env,
-        }
-        if platform.system() != "Windows":
-            popen_kwargs["start_new_session"] = True
-        proc = subprocess.Popen(argv, **popen_kwargs)
+        receipt_chunks: list[bytes] = []
+        reader_thread: threading.Thread | None = None
+
+        def _drain_receipt(fd: int) -> None:
+            total = 0
+            try:
+                while total < _MAX_RECEIPT_BYTES:
+                    chunk = os.read(fd, min(4096, _MAX_RECEIPT_BYTES - total))
+                    if not chunk:
+                        break
+                    receipt_chunks.append(chunk)
+                    total += len(chunk)
+            except OSError:
+                pass
+            finally:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+
+        try:
+            proc = subprocess.Popen(argv, **popen_kwargs)
+        except BaseException:
+            if w_fd is not None:
+                try:
+                    os.close(w_fd)
+                except OSError:
+                    pass
+            if r_fd is not None:
+                try:
+                    os.close(r_fd)
+                except OSError:
+                    pass
+            if unit_name is not None:
+                cls._stop_systemd_unit(unit_name)
+                cls._reset_failed_systemd_unit(unit_name)
+            raise
+
+        # Close parent's write end immediately so EOF arrives as soon as trampoline closes w_fd before execvp!
+        if w_fd is not None:
+            os.close(w_fd)
+            w_fd = None
+        if r_fd is not None:
+            reader_thread = threading.Thread(target=_drain_receipt, args=(r_fd,), daemon=True)
+            r_fd = None
+            reader_thread.start()
+
         try:
             stdout_s, stderr_s = proc.communicate(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             timed_out = True
+            if unit_name is not None:
+                cls._stop_systemd_unit(unit_name)
             cls._terminate_process_group(proc)
             try:
                 stdout_s, stderr_s = proc.communicate(timeout=2)
             except subprocess.TimeoutExpired:
                 stdout_s, stderr_s = "", ""
         except BaseException:
+            if unit_name is not None:
+                cls._stop_systemd_unit(unit_name)
             cls._terminate_process_group(proc)
-            if receipt_path is not None:
-                receipt_path.unlink(missing_ok=True)
             if unit_name is not None:
                 cls._reset_failed_systemd_unit(unit_name)
             raise
@@ -577,32 +663,32 @@ class ResourceControllerV2:
         el_ms = (time.perf_counter() - t0) * 1000.0
         rc = proc.returncode
 
+        if reader_thread is not None:
+            reader_thread.join(timeout=2.0)
         receipt_info: dict[str, Any] | None = None
-        if receipt_path is not None:
+        if receipt_chunks:
             try:
-                raw_txt = receipt_path.read_text(encoding="utf-8").strip()
-                if raw_txt:
-                    receipt_info = json.loads(raw_txt)
-            except (OSError, json.JSONDecodeError):
+                parsed = json.loads(b"".join(receipt_chunks).decode("utf-8", errors="ignore").strip())
+                if isinstance(parsed, dict):
+                    receipt_info = parsed
+            except json.JSONDecodeError:
                 receipt_info = None
-            finally:
-                receipt_path.unlink(missing_ok=True)
 
         systemd_res: str | None = None
         if unit_name is not None:
             systemd_res = cls._query_systemd_unit_result(unit_name)
             cls._reset_failed_systemd_unit(unit_name)
 
-        # Verify actual cgroup v2 limits observed inside the payload PID before execvp!
+        # Verify actual cgroup v2 limits observed inside the payload PID BEFORE os.execvp!
         scope_verified = False
         actual_mem_mb: float | None = os_limit
         if enforced_mode and receipt_info is not None:
             raw_mm = str(receipt_info.get("memory_max") or "")
             raw_ms = str(receipt_info.get("memory_swap_max") or "")
             mm_ok = raw_mm.isdigit() and int(raw_mm) <= req_mem_bytes
-            ms_ok = (raw_ms.isdigit() and int(raw_ms) <= req_swap_bytes) if raw_ms else True
+            ms_ok = True if receipt_info.get("swap_absent") else (raw_ms.isdigit() and int(raw_ms) <= req_swap_bytes)
             cpu_ok = True
-            if cpu_quota_pct is not None:
+            if req_cpu_pct > 0:
                 raw_cpu = str(receipt_info.get("cpu_max") or "").split()
                 cpu_ok = (
                     len(raw_cpu) == 2
@@ -610,26 +696,48 @@ class ResourceControllerV2:
                     and raw_cpu[1].isdigit()
                     and int(raw_cpu[0]) > 0
                     and int(raw_cpu[1]) > 0
+                    and int(raw_cpu[0]) * 100 <= req_cpu_pct * int(raw_cpu[1])
                 )
-            scope_verified = bool(mm_ok and ms_ok and cpu_ok and receipt_info.get("limits_ok", True))
+            scope_verified = bool(mm_ok and ms_ok and cpu_ok and receipt_info.get("limits_ok") is True)
             if raw_mm.isdigit():
                 actual_mem_mb = int(raw_mm) / (1024.0 * 1024.0)
 
         actual_enforced = bool(enforced_mode and scope_verified)
+        exec_attempted = bool(receipt_info is not None and receipt_info.get("exec_attempted") is True)
         if not actual_enforced and enforced_mode:
-            # Because the trampoline validates limits before os.execvp, target_cmd never ran
-            # when receipt_info is None or limits_ok is False. When require_hard_limit=False
-            # (and no OOM/timeout occurred), fall back cleanly to unscoped MONITORED execution.
+            # Because the trampoline validates limits and closes the pipe BEFORE os.execvp,
+            # target_cmd NEVER ran when exec_attempted is False!
             if (
                 not require_hard_limit
                 and not timed_out
                 and systemd_res != "oom-kill"
-                and (receipt_info is None or not receipt_info.get("limits_ok", False))
+                and not exec_attempted
             ):
+                fb_kwargs = {k: v for k, v in popen_kwargs.items() if k != "pass_fds"}
                 fb_reason = f"NOT_AVAILABLE_IN_RUNNER:systemd_user_scope_failed:{stderr_s.strip()[:120]}"
                 t_fb = time.perf_counter()
                 fb_timed_out = False
-                fb_proc = subprocess.Popen(target_cmd, **popen_kwargs)
+                try:
+                    fb_proc = subprocess.Popen(target_cmd, **fb_kwargs)
+                except OSError as exc:
+                    return ScopedRunResult(
+                        returncode=127,
+                        stdout="",
+                        stderr=f"AMDE_EXEC_ERROR:{type(exc).__name__}:{exc}\n",
+                        timed_out=False,
+                        oom_killed=False,
+                        enforcement_level=EnforcementLevel.MONITORED,
+                        memory_limit_enforced=False,
+                        requested_memory_mb=int(memory_mb),
+                        os_enforced_limit_mb=None,
+                        elapsed_ms=(time.perf_counter() - t_fb) * 1000.0,
+                        reason=fb_reason,
+                        termination_cause="exec_error",
+                        scope_verified=False,
+                        systemd_result=systemd_res,
+                        verified_cgroup_limits=receipt_info,
+                        unit_name=unit_name,
+                    )
                 try:
                     fb_out, fb_err = fb_proc.communicate(timeout=timeout_s)
                 except subprocess.TimeoutExpired:
@@ -639,6 +747,9 @@ class ResourceControllerV2:
                         fb_out, fb_err = fb_proc.communicate(timeout=2)
                     except subprocess.TimeoutExpired:
                         fb_out, fb_err = "", ""
+                except BaseException:
+                    cls._terminate_process_group(fb_proc)
+                    raise
                 fb_el = (time.perf_counter() - t_fb) * 1000.0
                 fb_rc = fb_proc.returncode
                 fb_cause = (
@@ -669,6 +780,7 @@ class ResourceControllerV2:
             reason = f"scope_setup_or_limit_verification_failed:{reason}"
 
         # Authoritative termination cause attribution (NEVER infer OOM solely from rc in (-9, 137)!).
+        is_exec_err = exec_attempted and rc == 127 and "AMDE_EXEC_ERROR:" in stderr_s
         if timed_out:
             cause = "timeout"
             oom = False
@@ -678,7 +790,7 @@ class ResourceControllerV2:
         elif systemd_res == "oom-kill":
             cause = "oom_killed"
             oom = True
-        elif receipt_info is not None and receipt_info.get("exec_error"):
+        elif is_exec_err:
             cause = "exec_error"
             oom = False
         elif rc == 0:
@@ -697,7 +809,7 @@ class ResourceControllerV2:
             cause = "unknown"
             oom = False
 
-        if enforced_mode and not actual_enforced and require_hard_limit and not timed_out:
+        if enforced_mode and not actual_enforced and require_hard_limit:
             raise HardMemoryEnforcementUnavailableError(
                 f"Requested hard limit scope was not verified inside payload PID: unit={unit_name}, receipt={receipt_info}, stderr={stderr_s[:160]}"
             )

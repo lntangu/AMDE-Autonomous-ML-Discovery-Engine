@@ -187,7 +187,9 @@ class RegularizedCoxPH:
         inv_n = 1.0 / max(1, n)
 
         def neg_log_lik_and_grad(beta: Any) -> tuple[float, Any]:
-            eta = np.clip(Zs @ beta, -30.0, 30.0)
+            # Exact max-shift log-sum-exp invariance: zero overflow & zero clip-boundary gradient mismatch!
+            raw_eta = Zs @ beta
+            eta = raw_eta - float(np.max(raw_eta))
             w = np.exp(eta)
             cum_w = np.cumsum(w)
             cum_wz = np.cumsum(Zs * w[:, None], axis=0)
@@ -195,7 +197,7 @@ class RegularizedCoxPH:
             grad = np.zeros(p, dtype=np.float64)
             for i0, i1, d_k in tie_slices:
                 risk_end = i1 - 1
-                denom = max(1e-12, float(cum_w[risk_end]))
+                denom = max(1e-300, float(cum_w[risk_end]))
                 ev_mask = es[i0:i1] == 1
                 ll += float(np.sum(eta[i0:i1][ev_mask])) - d_k * math.log(denom)
                 grad += np.sum(Zs[i0:i1][ev_mask], axis=0) - d_k * (cum_wz[risk_end] / denom)
@@ -269,15 +271,16 @@ class WeibullAFT:
         def nll_and_grad(params: Any) -> tuple[float, Any]:
             beta0 = float(params[0])
             beta = params[1 : 1 + p]
-            log_sig = float(np.clip(params[1 + p], -3.0, 3.0))
+            log_sig = float(params[1 + p])
             sigma = math.exp(log_sig)
             mu = beta0 + Z @ beta
-            u = np.clip((log_t - mu) / sigma, -25.0, 25.0)
+            u_raw = (log_t - mu) / sigma
+            in_bounds = (u_raw >= -25.0) & (u_raw <= 25.0)
+            u = np.clip(u_raw, -25.0, 25.0)
             exp_u = np.exp(u)
-            # Log-likelihood: e*(u - log_sig) - exp(u)
+            # Log-likelihood: e*(u - log_sig) - exp(u); zero derivative wrt u outside clip bounds!
             ll = np.sum(e_arr * (u - log_sig) - exp_u)
-            d_u = (exp_u - e_arr) * inv_n
-            # u = (log_t - mu) / sigma => du/d(mu) = -1/sigma, du/d(log_sigma) = -u
+            d_u = np.where(in_bounds, (exp_u - e_arr) * inv_n, 0.0)
             g_beta0 = float(-np.sum(d_u) / sigma)
             g_beta = -(Z.T @ d_u) / sigma + self.l2 * beta
             g_log_sig = float(np.sum(-d_u * u + e_arr * inv_n))
@@ -288,7 +291,8 @@ class WeibullAFT:
 
         init = np.zeros(p + 2, dtype=np.float64)
         init[0] = float(np.median(log_t))
-        res = minimize(nll_and_grad, init, method="L-BFGS-B", jac=True, options={"maxiter": 300, "ftol": 1e-10})
+        bounds = [(None, None)] * (p + 1) + [(-3.0, 3.0)]
+        res = minimize(nll_and_grad, init, method="L-BFGS-B", jac=True, bounds=bounds, options={"maxiter": 300, "ftol": 1e-10})
         self.intercept_ = float(res.x[0])
         self.beta_ = np.asarray(res.x[1 : 1 + p], dtype=np.float64)
         self.sigma_ = math.exp(float(np.clip(res.x[1 + p], -3.0, 3.0)))
@@ -577,7 +581,7 @@ class SurvivalDiscoveryWorkflow:
         cohort_metrics: dict[str, Any] = {}
         loco_metrics: dict[str, Any] = {}
         if cohorts is not None:
-            coh_arr = np.asarray(cohorts)
+            coh_arr = np.asarray([str(c) for c in cohorts], dtype=object)
             uniq_c = sorted(set(str(c) for c in cohorts))
             for cname in uniq_c:
                 mask = (coh_arr == cname) & oof_seen

@@ -784,8 +784,8 @@ class AdaptiveDiscoveryEngine:
                 f"exp:{run_id}",
                 "experiment",
                 f"{run_id}:{selection_decision}",
-                status="VERIFIED",
-                metadata={"members": selected_weights, "calibration_decision": cal_decision, "test_metrics": test_metrics},
+                status="INCOMPLETE" if budget_exhausted else "COMPLETED_UNVERIFIED",
+                metadata={"members": selected_weights, "calibration_decision": cal_decision, "test_metrics": test_metrics, "independent_replay_verified": False},
                 provenance={"plan_artifact_sha256": plan_sha},
             )
             atlas.add_edge(f"exp:{run_id}", "EVALUATED_ON", f"dataset:{dataset_id}:{ds_sha[:12]}", evidence={"task": task})
@@ -939,7 +939,7 @@ class AdaptiveDiscoveryEngine:
             plan_doc = {"run_id": run_id, "mode": "multimodal", "modalities": mod_names, "nd_contracts_validated": len(nd_contracts), "dataset_sha256": ds_sha, "selected_strategy": winner_id}
             plan_sha = registry.put_bytes(strict_json_dumps(plan_doc).encode("utf-8"))
             atlas.upsert_node(f"dataset:{dataset_id}:{ds_sha[:12]}", "dataset", dataset_id, status="VERIFIED", metadata={"modalities": mod_names}, provenance={"run_id": run_id})
-            atlas.upsert_node(f"exp:{run_id}", "experiment", f"{run_id}:{winner_id}", status="VERIFIED", metadata=full_test_res.metrics, provenance={"plan_artifact_sha256": plan_sha})
+            atlas.upsert_node(f"exp:{run_id}", "experiment", f"{run_id}:{winner_id}", status="COMPLETED_UNVERIFIED", metadata={**full_test_res.metrics, "independent_replay_verified": False}, provenance={"plan_artifact_sha256": plan_sha})
             atlas.add_edge(f"exp:{run_id}", "EVALUATED_ON", f"dataset:{dataset_id}:{ds_sha[:12]}", evidence={"fusion": chosen_fusion})
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             report_doc = {

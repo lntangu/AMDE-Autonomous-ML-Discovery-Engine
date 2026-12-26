@@ -43,6 +43,8 @@ class ObjectiveAwareSelector:
         self._inner_count = 0
         self._pos_mean_nonlin: float = 0.0
         self._neg_mean_nonlin: float = 0.0
+        self._pos_count: int = 0
+        self._neg_count: int = 0
 
     def fit(self, records: Sequence[Mapping[str, Any]]) -> None:
         """Fit a single 1D nonlinearity threshold strictly on inner training tasks.
@@ -52,6 +54,8 @@ class ObjectiveAwareSelector:
         pos = [extract_geometry_features(r["geometry"])["nonlinearity_ratio"] for r in records if float(r["adaptive_gain_vs_fallback"]) > self.min_gain_margin]
         neg = [extract_geometry_features(r["geometry"])["nonlinearity_ratio"] for r in records if float(r["adaptive_gain_vs_fallback"]) <= self.min_gain_margin]
         self._inner_count = len(records)
+        self._pos_count = len(pos)
+        self._neg_count = len(neg)
         if not pos or not neg:
             self._nonlin_threshold = None
             self._fitted = True
@@ -73,7 +77,7 @@ class ObjectiveAwareSelector:
             )
         if self._nonlin_threshold is None:
             # Either adaptive always won or never won cleanly in inner tasks
-            if self._pos_mean_nonlin > 0.0 and self._neg_mean_nonlin == 0.0:
+            if self._pos_count > 0 and self._neg_count == 0:
                 return SelectionDecision(
                     "SELECTED", self.adaptive_candidate, self.safe_fallback,
                     "inner_tasks_uniformly_favored_adaptive", feats, "EMPIRICAL_INNER_LODO",

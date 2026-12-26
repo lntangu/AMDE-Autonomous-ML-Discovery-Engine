@@ -136,12 +136,18 @@ def ks_two_sample_stat(reference: Sequence[float], current: Sequence[float]) -> 
     i = j = 0
     max_d = 0.0
     while i < n1 and j < n2:
-        if s1[i] <= s2[j]:
+        if s1[i] < s2[j]:
             v = s1[i]
             while i < n1 and s1[i] == v:
                 i += 1
-        else:
+        elif s2[j] < s1[i]:
             v = s2[j]
+            while j < n2 and s2[j] == v:
+                j += 1
+        else:
+            v = s1[i]
+            while i < n1 and s1[i] == v:
+                i += 1
             while j < n2 and s2[j] == v:
                 j += 1
         d = abs((i / n1) - (j / n2))

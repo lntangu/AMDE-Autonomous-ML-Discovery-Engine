@@ -58,9 +58,15 @@ def validate_manifest(manifest: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(prov, Mapping) or not prov.get("source"):
         errors.append("missing_provenance_source")
     rp = manifest.get("resource_profile")
-    if not isinstance(rp, Mapping) or int(rp.get("max_threads", 0)) < 1:
+    mt = rp.get("max_threads", 0) if isinstance(rp, Mapping) else 0
+    if not isinstance(rp, Mapping) or isinstance(mt, bool) or not isinstance(mt, int) or mt < 1:
         errors.append("invalid_resource_profile")
-    ops = set(manifest.get("operators", []))
+    raw_ops = manifest.get("operators", [])
+    if not isinstance(raw_ops, (list, tuple, set)):
+        errors.append("invalid_operators_type")
+        ops: set[str] = set()
+    else:
+        ops = set(raw_ops)
     bad_ops = sorted(ops & DISALLOWED_OPS)
     if bad_ops:
         errors.append(f"disallowed_operators_pr012:{bad_ops}")

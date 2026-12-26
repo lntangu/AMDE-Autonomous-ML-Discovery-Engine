@@ -25,11 +25,14 @@ class ReplayIndependentVerifier:
         raw = self.registry.get_bytes(artifact_digest)
         checks.append({"check": "cas_sha256_integrity", "ok": sha256_bytes(raw) == artifact_digest})
 
-        payload = contract.get("payload")
-        if payload is None:
-            import json
+        import json
 
-            payload = json.loads(raw.decode("utf-8"))
+        cas_payload = json.loads(raw.decode("utf-8"))
+        supplied_payload = contract.get("payload")
+        if supplied_payload is not None and strict_json_dumps(supplied_payload) != strict_json_dumps(cas_payload):
+            checks.append({"check": "cas_payload_exact_match", "ok": False})
+            return {"verifier": self.name, "verdict": "REJECTED", "reason": "caller_payload_mismatch_vs_cas", "checks": checks}
+        payload = cas_payload
 
         # Check duplicate-group leakage independently against raw dataset split if supplied
         X_rows: Sequence[Sequence[float]] | None = contract.get("X_rows")

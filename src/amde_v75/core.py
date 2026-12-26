@@ -55,9 +55,32 @@ def strict_json_dumps(obj: Any, *, sort_keys: bool = True, indent: int | None = 
         raise ValidationError(f"Non-finite value rejected in strict RFC-8259 JSON: {exc}") from exc
 
 
+def _reject_nonfinite_float(token: str) -> float:
+    import math
+
+    val = float(token)
+    if not math.isfinite(val):
+        raise ValidationError(f"Non-finite float overflow rejected in strict RFC-8259 JSON: {token}")
+    return val
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValidationError(f"Duplicate JSON object key rejected: {k!r}")
+        out[k] = v
+    return out
+
+
 def strict_json_loads(text: str) -> Any:
     try:
-        return json.loads(text, parse_constant=reject_nonfinite_json)
+        return json.loads(
+            text,
+            parse_constant=reject_nonfinite_json,
+            parse_float=_reject_nonfinite_float,
+            object_pairs_hook=_reject_duplicate_json_keys,
+        )
     except json.JSONDecodeError as exc:
         raise ValidationError(f"Malformed JSON: {exc}") from exc
 

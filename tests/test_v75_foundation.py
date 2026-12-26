@@ -112,6 +112,33 @@ def test_wal_event_ledger_chain_idempotency_symlink_and_tamper(tmp_path: Path) -
         WalEventLedger(link)
 
 
+def test_wal_ledger_concurrent_init_append_and_verify(tmp_path: Path) -> None:
+    import threading
+
+    db_path = tmp_path / "concurrent.sqlite3"
+    errors: list[BaseException] = []
+
+    def _worker(tid: int) -> None:
+        try:
+            with WalEventLedger(db_path) as led:
+                for j in range(10):
+                    led.append(f"t{tid}-e{j}", "CONC", {"t": tid, "j": j})
+                    ok, _, msg = led.verify_chain_streaming()
+                    assert ok, f"tid={tid} j={j}: {msg}"
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=_worker, args=(i,)) for i in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert not errors, errors
+    with WalEventLedger(db_path) as led:
+        ok, cnt, msg = led.verify_chain_streaming()
+        assert ok and cnt == 60 and msg == "OK"
+
+
 def test_resource_controller_v2_honesty_pr022() -> None:
     rc = ResourceControllerV2()
     rep = rc.verify_enforcement()

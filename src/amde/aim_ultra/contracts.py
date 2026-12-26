@@ -250,9 +250,9 @@ def scan_forbidden_keys(obj: Any, *, path: str = "$", forbidden: frozenset[str] 
     t = type(obj)
     if t is dict or isinstance(obj, Mapping):
         for k, v in obj.items():
-            if type(k) is not str and not isinstance(k, str):
-                raise ContractValidationError(f"Non-string JSON key at {path}: {k!r}")
-            low = k.lower()
+            if type(k) is not str:
+                raise ContractValidationError(f"Non-plain-string JSON key at {path}: {type(k).__name__}")
+            low = str.lower(k)
             if low in forbidden:
                 raise ContractValidationError(f"Forbidden key {k!r} at {path}")
             scan_forbidden_keys(v, path=f"{path}.{k}", forbidden=forbidden)
@@ -300,16 +300,41 @@ def strict_canonical_json(obj: Any, *, check_forbidden_keys: bool = True) -> str
     return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=True)
 
 
+def _reject_nonfinite_float_strict(token: str) -> float:
+    val = float(token)
+    if not math.isfinite(val):
+        raise ContractValidationError(f"Non-finite float overflow in strict JSON: {token}")
+    return val
+
+
+def _reject_nonfinite_const_strict(token: str) -> Any:
+    raise ContractValidationError(f"Non-finite JSON constant rejected: {token}")
+
+
+def _reject_duplicate_keys_strict(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ContractValidationError(f"Duplicate JSON key rejected: {k!r}")
+        out[k] = v
+    return out
+
+
 def strict_json_loads(text: str, *, max_bytes: int = 4 * 1024 * 1024, check_forbidden_keys: bool = True) -> Any:
-    """Parse strict RFC 8259 JSON with byte cap, non-finite rejection, and key safety scan."""
+    """Parse strict RFC 8259 JSON with byte cap, non-finite/overflow/dup-key rejection, and key safety scan."""
     if not isinstance(text, str):
         raise ContractValidationError(f"Expected JSON str, got {type(text).__name__}")
     raw_bytes = len(text.encode("utf-8"))
     if raw_bytes > max_bytes:
         raise ContractValidationError(f"JSON payload size {raw_bytes} exceeds max_bytes={max_bytes}")
     try:
-        parsed = safe_json_loads(text)
-    except ValueError as exc:
+        parsed = json.loads(
+            text,
+            parse_constant=_reject_nonfinite_const_strict,
+            parse_float=_reject_nonfinite_float_strict,
+            object_pairs_hook=_reject_duplicate_keys_strict,
+        )
+    except (ValueError, RecursionError) as exc:
         raise ContractValidationError(f"Invalid strict JSON: {exc}") from exc
     if check_forbidden_keys:
         scan_forbidden_keys(parsed)

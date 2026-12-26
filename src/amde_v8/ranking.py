@@ -475,10 +475,10 @@ class PairwiseLogisticRanker:
         inv_m = 1.0 / max(1, D.shape[0])
 
         def loss_and_grad(w: Any) -> tuple[float, Any]:
-            z = np.clip(D @ w, -30.0, 30.0)
-            # log(1 + exp(-z)) stably
+            z = D @ w
+            # Exact overflow-safe logistic loss & sigmoid (no clip-boundary gradient mismatch!).
             loss = float(np.mean(np.logaddexp(0.0, -z))) + 0.5 * self.l2 * float(np.dot(w, w))
-            sig_neg = 1.0 / (1.0 + np.exp(z))
+            sig_neg = np.where(z >= 0.0, np.exp(-np.minimum(z, 700.0)) / (1.0 + np.exp(-np.minimum(z, 700.0))), 1.0 / (1.0 + np.exp(np.maximum(z, -700.0))))
             grad = -(D.T @ sig_neg) * inv_m + self.l2 * w
             return loss, grad
 

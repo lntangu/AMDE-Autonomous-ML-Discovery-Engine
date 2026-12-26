@@ -23,6 +23,7 @@ from .contracts import (
     TamperDetectedError,
     require_non_empty_str,
     sha256_canonical,
+    sha256_text,
     strict_canonical_json,
     strict_json_loads,
     utc_now_iso,
@@ -135,7 +136,8 @@ class FailureAtlas:
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_failures_lstatus ON failures(ledger_status);")
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
 
     @staticmethod
@@ -180,7 +182,8 @@ class FailureAtlas:
                 )
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
         return lseq
 
@@ -193,7 +196,7 @@ class FailureAtlas:
           stable bounded idempotency key `self._ledger_event_id(rec.failure_id)`.
         """
         rec_json = strict_canonical_json(rec.to_dict())
-        rec_sha = sha256_canonical(rec.to_dict())
+        rec_sha = sha256_text(rec_json)
         event_id = self._ledger_event_id(rec.failure_id)
         initial_status = "PENDING_LEDGER" if self.ledger is not None else "NO_LEDGER"
         was_existing = False
@@ -240,7 +243,8 @@ class FailureAtlas:
                     )
                     conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
 
         if was_existing:

@@ -94,7 +94,7 @@ class UnifiedScopedExecutor:
         timeout_s: float = 30.0,
         cpu_quota_pct: int | None = None,
         swap_max_mb: int = 0,
-        require_hard_limit: bool = False,
+        require_hard_limit: bool = True,
         cwd: str | Path | None = None,
         env: dict[str, str] | None = None,
     ) -> dict[str, Any]:
@@ -160,6 +160,7 @@ def project_aim_wal_to_v8(
         raise ValidationError("max_events must be >= 0")
 
     effective_from_seq = int(from_seq)
+    ckpt_last_seq = 0
     ckpt_file = Path(checkpoint_path) if checkpoint_path is not None else None
     if ckpt_file is not None and ckpt_file.is_file():
         try:
@@ -175,7 +176,17 @@ def project_aim_wal_to_v8(
             or ckpt["last_projected_seq"] < 0
         ):
             raise ValidationError(f"Invalid WAL projection checkpoint metadata in {ckpt_file}: {ckpt!r}")
-        effective_from_seq = max(effective_from_seq, int(ckpt["last_projected_seq"]) + 1)
+        if ckpt.get("event_type_filter") != event_type_filter:
+            raise ValidationError(
+                f"WAL projection checkpoint event_type_filter mismatch: "
+                f"checkpoint={ckpt.get('event_type_filter')!r}, requested={event_type_filter!r}"
+            )
+        ckpt_last_seq = int(ckpt["last_projected_seq"])
+        if int(from_seq) > ckpt_last_seq + 1:
+            raise ValidationError(
+                f"Non-contiguous WAL projection jump rejected: from_seq={from_seq} > checkpoint+1={ckpt_last_seq + 1}"
+            )
+        effective_from_seq = max(effective_from_seq, ckpt_last_seq + 1)
 
     # Fail-closed tamper check on source WAL ledger!
     chain_check = source_ledger.verify_chain_streaming()
@@ -246,13 +257,16 @@ def project_aim_wal_to_v8(
     ok_t, head_t, msg_t = target_ledger.verify_chain_streaming()
     if not ok_t:
         raise RuntimeError(f"Target V8 WAL verification failed after projection: {msg_t}")
-    if ckpt_file is not None:
+    # Never advance checkpoint past skipped events when nothing was scanned or filter is active without match.
+    new_ckpt_seq = last_seq if scanned > 0 else ckpt_last_seq
+    if ckpt_file is not None and (scanned > 0 or not ckpt_file.is_file()):
         _atomic_write_json(
             ckpt_file,
             {
                 "schema": BRIDGE_SCHEMA_VERSION,
                 "source_ledger_id": source_ledger_id,
-                "last_projected_seq": last_seq,
+                "event_type_filter": event_type_filter,
+                "last_projected_seq": new_ckpt_seq,
                 "target_head_seq": head_t,
             },
         )
@@ -287,14 +301,19 @@ def sync_failure_atlas_to_frontier(
     added = 0
     skipped = 0
     for rec in records:
-        fid = str(rec.get("failure_id", ""))
+        fid = str(rec.get("failure_id") or "").strip()
+        if not fid:
+            continue
+        custody = rec.get("_custody", {})
+        if custody.get("ledger_status") == "PENDING_LEDGER":
+            skipped += 1
+            continue
         entry_id = f"fa:{fid}"
         if entry_id in existing_ids:
             skipped += 1
             continue
         cat = str(rec.get("category", "RUNTIME_ERROR"))
         state = _FAILURE_CATEGORY_TO_FRONTIER_STATE.get(cat, "FAILED_IMPLEMENTATION")
-        custody = rec.get("_custody", {})
         rec_sha = str(custody.get("record_sha256", "unknown"))
         comp = str(rec.get("component", "unknown"))
         tfam = str(rec.get("task_family", "general"))
@@ -312,10 +331,11 @@ def sync_failure_atlas_to_frontier(
             next_experiment="Re-evaluate only after changing candidate, hyperparameters, data regime, or runtime envelope.",
             conditions_tag=cond,
         )
-        frontier_store.add(entry)
+        frontier_store.add(entry, persist=False)
         existing_ids.add(entry_id)
         added += 1
-    frontier_store.save()
+    if added > 0:
+        frontier_store.save()
     return {
         "schema": BRIDGE_SCHEMA_VERSION,
         "source_failures_scanned": len(records),
@@ -392,7 +412,8 @@ def record_verified_wm_observation(
         "authority": "VERIFIED_EVAL",
         "overrides_verifier": False,
     }
-    if wm_engine.get_entity(entity_id) is None:
+    existing = wm_engine.get_entity(entity_id)
+    if existing is None:
         wm_engine.create_entity(
             entity_id,
             entity_type,
@@ -402,6 +423,10 @@ def record_verified_wm_observation(
             confidence_semantics="INDEPENDENTLY_VERIFIED_METRIC",
             evidence_refs=[evidence_ref],
         )
+    elif existing.validity_state in ("REFUTED", "ARCHIVED", "SUPERSEDED"):
+        raise ValidationError(f"Cannot record verified eval on terminal entity {entity_id!r} (state={existing.validity_state})")
+    elif existing.validity_state == "PROPOSED" and existing.attributes.get("advisory_only") is True:
+        raise ValidationError(f"Cannot conflate advisory entity {entity_id!r} with verified eval; use distinct entity_id")
     obs = {
         "kind": "INDEPENDENTLY_VERIFIED_EVAL",
         "score": float(score),
@@ -481,23 +506,29 @@ class ClosedLoopDomainDiscoveryController:
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self.close()
 
-    def _restore_from_ledger(self, run_id: str) -> tuple[list[dict[str, Any]], set[str], int, int, int, DiscoveryCandidate | None, DiscoveryEvalResult | None]:
+    def _restore_from_ledger(self, run_id: str, domain_name: str) -> tuple[list[dict[str, Any]], set[str], int, int, int, int, DiscoveryCandidate | None, DiscoveryEvalResult | None]:
         history: list[dict[str, Any]] = []
         seen_ids: set[str] = set()
         evals_used = 0
         skipped_redundant = 0
         failures_recorded = 0
+        reconsidered = 0
         best_cand: DiscoveryCandidate | None = None
         best_res: DiscoveryEvalResult | None = None
         conn = self.ledger._conn
         if conn is None:
-            return history, seen_ids, evals_used, skipped_redundant, failures_recorded, best_cand, best_res
+            return history, seen_ids, evals_used, skipped_redundant, failures_recorded, reconsidered, best_cand, best_res
         prefix_eval = f"{run_id}:eval:"
         prefix_skip = f"{run_id}:skip:"
+        # Case-sensitive literal prefix match (avoids SQLite LIKE %/_ wildcard injection & ASCII folding!).
         rows = conn.execute(
-            "SELECT event_id, event_type, payload_json FROM events WHERE event_id LIKE ? OR event_id LIKE ? ORDER BY seq ASC",
-            (f"{prefix_eval}%", f"{prefix_skip}%"),
+            "SELECT event_id, event_type, payload_json FROM events "
+            "WHERE ((substr(event_id, 1, length(?)) = ? AND event_type = 'AIM_CANDIDATE_EVALUATED') "
+            "OR (substr(event_id, 1, length(?)) = ? AND event_type = 'AIM_CANDIDATE_SKIPPED')) "
+            "ORDER BY seq ASC",
+            (prefix_eval, prefix_eval, prefix_skip, prefix_skip),
         ).fetchall()
+        existing_frontier_ids = {e.entry_id for e in self.frontier.entries}
         for row in rows:
             pl = strict_json_loads(row["payload_json"])
             cid = str(pl.get("candidate_id", ""))
@@ -510,14 +541,33 @@ class ClosedLoopDomainDiscoveryController:
             elif row["event_type"] == "AIM_CANDIDATE_EVALUATED":
                 evals_used += 1
                 history.append(dict(pl))
+                if pl.get("reconsidered"):
+                    reconsidered += 1
                 if not pl.get("ok") or not pl.get("verified"):
                     failures_recorded += 1
+                    fid = f"{run_id}:fail:{cid}"
+                    if fid not in existing_frontier_ids and pl.get("statement"):
+                        self.frontier.add(
+                            FrontierEntry(
+                                entry_id=fid,
+                                domain=domain_name,
+                                statement=str(pl["statement"]),
+                                state=str(pl.get("failure_state") or "FAILED_IMPLEMENTATION"),
+                                root_cause=str(pl.get("failure_reason") or "verification_rejected"),
+                                assumptions=f"domain={domain_name};conditions_tag={pl.get('conditions_tag', 'default')}",
+                                evidence_ref=f"wal://{run_id}/eval/{cid}",
+                                next_experiment="Select alternative hypothesis or reconsider under modified conditions_tag.",
+                                conditions_tag=str(pl.get("conditions_tag", "default")),
+                            ),
+                            persist=False,
+                        )
+                        existing_frontier_ids.add(fid)
                 else:
                     sc = pl.get("score")
                     if sc is not None and (best_res is None or best_res.score is None or float(sc) > best_res.score):
-                        best_cand = DiscoveryCandidate(cid, str(pl.get("statement", "")), {}, str(pl.get("conditions_tag", "default")))
+                        best_cand = DiscoveryCandidate(cid, str(pl.get("statement", "")), dict(pl.get("params") or {}), str(pl.get("conditions_tag", "default")))
                         best_res = DiscoveryEvalResult(cid, True, float(sc), float(pl.get("elapsed_ms", 0.0)), metrics=dict(pl.get("metrics") or {}))
-        return history, seen_ids, evals_used, skipped_redundant, failures_recorded, best_cand, best_res
+        return history, seen_ids, evals_used, skipped_redundant, failures_recorded, reconsidered, best_cand, best_res
 
     def run(
         self,
@@ -533,15 +583,15 @@ class ClosedLoopDomainDiscoveryController:
         if max_evaluations < 1:
             raise ValidationError("max_evaluations must be >= 1")
         cond = conditions_tag or adapter.conditions_tag
-        reconsidered_on_new_cond = 0
         if resume_from_ledger:
-            history, seen_ids, evals_used, skipped_redundant, failures_recorded, best_cand, best_res = self._restore_from_ledger(run_id)
+            history, seen_ids, evals_used, skipped_redundant, failures_recorded, reconsidered_on_new_cond, best_cand, best_res = self._restore_from_ledger(run_id, adapter.domain_name)
         else:
             history = []
             seen_ids = set()
             evals_used = 0
             skipped_redundant = 0
             failures_recorded = 0
+            reconsidered_on_new_cond = 0
             best_cand = None
             best_res = None
 
@@ -560,28 +610,28 @@ class ClosedLoopDomainDiscoveryController:
                         continue
                     seen_ids.add(cand.candidate_id)
                     eff_cond = cand.conditions_tag if cand.conditions_tag != "default" else cond
+                    cand_reconsidered = False
 
                     if use_anti_cycling:
                         risk = self.frontier.check_repeat_risk(
                             cand.statement,
                             conditions_tag=eff_cond,
                             similarity_threshold=anti_cycling_threshold,
+                            domain=adapter.domain_name,
                         )
-                        if risk.get("repeat_risk") or any(m.get("same_conditions") for m in risk.get("matches", [])):
+                        if risk.get("cycle_risk_detected"):
                             skipped_redundant += 1
+                            made_progress = True
                             history.append({"candidate_id": cand.candidate_id, "status": "SKIPPED_ANTI_CYCLING", "conditions_tag": eff_cond, "matches": risk.get("matches", [])})
                             self.ledger.append(f"{run_id}:skip:{cand.candidate_id}", "AIM_CANDIDATE_SKIPPED", {"candidate_id": cand.candidate_id, "reason": "anti_cycling_frontier_match", "conditions_tag": eff_cond}, actor="amde_v8.aim_integration")
                             continue
-                        # Track legitimate reconsideration when same statement existed under a DIFFERENT conditions_tag!
-                        other_risk = self.frontier.check_repeat_risk(
-                            cand.statement,
-                            conditions_tag="__probe_any__",
-                            similarity_threshold=anti_cycling_threshold,
-                        )
-                        if other_risk.get("matches") or any(
-                            e.conditions_tag != eff_cond and e.statement == cand.statement for e in self.frontier.entries
+                        # Count genuine reconsideration only when matching a prior blocking entry under a DIFFERENT conditions_tag!
+                        if any(
+                            not m.get("same_conditions") and m.get("state") != "NOT_YET_TESTED"
+                            for m in risk.get("matches", [])
                         ):
                             reconsidered_on_new_cond += 1
+                            cand_reconsidered = True
 
                     try:
                         res = adapter.evaluate(cand)
@@ -614,6 +664,7 @@ class ClosedLoopDomainDiscoveryController:
                     rec = {
                         "candidate_id": cand.candidate_id,
                         "statement": cand.statement,
+                        "params": dict(cand.params),
                         "conditions_tag": eff_cond,
                         "status": "VERIFIED" if verified else ("UNVERIFIED_OK" if res.ok else "FAILED"),
                         "ok": res.ok,
@@ -621,6 +672,8 @@ class ClosedLoopDomainDiscoveryController:
                         "score": res.score,
                         "elapsed_ms": round(res.elapsed_ms, 2),
                         "failure_reason": res.failure_reason,
+                        "failure_state": res.failure_state,
+                        "reconsidered": cand_reconsidered,
                         "metrics": res.metrics,
                     }
                     history.append(rec)
@@ -639,18 +692,19 @@ class ClosedLoopDomainDiscoveryController:
                                 evidence_ref=f"wal://{run_id}/eval/{cand.candidate_id}",
                                 next_experiment="Select alternative hypothesis or reconsider under modified conditions_tag.",
                                 conditions_tag=eff_cond,
-                            )
+                            ),
+                            persist=False,
                         )
-                    else:
+                    elif res.score is not None:
                         record_verified_wm_observation(
                             self.wm,
                             entity_id=f"cand:{adapter.domain_name}:{cand.candidate_id}",
                             entity_type="Algorithm",
-                            score=float(res.score or 0.0),
+                            score=float(res.score),
                             metrics=res.metrics,
                             evidence_ref=f"wal://{run_id}/eval/{cand.candidate_id}",
                         )
-                        if res.score is not None and (best_res is None or best_res.score is None or res.score > best_res.score):
+                        if best_res is None or best_res.score is None or res.score > best_res.score:
                             best_cand = cand
                             best_res = res
                 if not made_progress:
