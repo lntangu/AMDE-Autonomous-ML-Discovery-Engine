@@ -17,8 +17,9 @@ from enum import Enum
 import os
 from pathlib import Path
 import platform
+import shutil
 import threading
-from typing import Any, Iterator
+from typing import Any, Iterator, Sequence
 
 try:
     import resource as _posix_resource  # type: ignore[import-not-found]
@@ -110,31 +111,70 @@ def _read_rss_mb() -> tuple[float | None, float | None]:
     return None, None
 
 
+def _read_self_cgroup_v2_rel() -> str | None:
+    cg_file = Path("/proc/self/cgroup")
+    if not cg_file.is_file():
+        return None
+    for line in cg_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if line.startswith("0::"):
+            return line[3:].strip().lstrip("/")
+    return None
+
+
 def _probe_cgroup_v2() -> tuple[bool, float | None, float | None, str]:
-    cg = Path("/sys/fs/cgroup")
-    if not (cg / "cgroup.controllers").is_file():
+    cg_root = Path("/sys/fs/cgroup")
+    if not (cg_root / "cgroup.controllers").is_file():
         return False, None, None, "cgroup_v2_not_mounted"
-    controllers = (cg / "cgroup.controllers").read_text(encoding="utf-8", errors="ignore")
+    controllers = (cg_root / "cgroup.controllers").read_text(encoding="utf-8", errors="ignore")
     if "memory" not in controllers.split():
         return False, None, None, "cgroup_v2_memory_controller_absent"
-    writable = os.access(cg / "cgroup.procs", os.W_OK)
+
+    # Walk from the process's actual delegated cgroup v2 directory up to the cgroup root.
+    rel = _read_self_cgroup_v2_rel()
+    dirs: list[Path] = []
+    if rel:
+        cur = (cg_root / rel).resolve()
+        root_res = cg_root.resolve()
+        if str(cur).startswith(str(root_res)):
+            while True:
+                dirs.append(cur)
+                if cur == root_res:
+                    break
+                cur = cur.parent
+    if not dirs:
+        dirs = [cg_root]
+
+    writable = any(os.access(d / "cgroup.procs", os.W_OK) for d in dirs)
     usage_mb: float | None = None
-    max_mb: float | None = None
-    cur_f = cg / "memory.current"
-    if cur_f.is_file():
-        raw = cur_f.read_text(encoding="utf-8", errors="ignore").strip()
-        if raw.isdigit():
-            usage_mb = int(raw) / (1024.0 * 1024.0)
-    max_f = cg / "memory.max"
-    if max_f.is_file():
-        raw = max_f.read_text(encoding="utf-8", errors="ignore").strip()
-        if raw.isdigit():
-            max_mb = int(raw) / (1024.0 * 1024.0)
+    best_max_mb: float | None = None
+    best_max_path: str | None = None
+    for d in dirs:
+        if usage_mb is None:
+            cur_f = d / "memory.current"
+            if cur_f.is_file():
+                try:
+                    raw = cur_f.read_text(encoding="utf-8", errors="ignore").strip()
+                    if raw.isdigit():
+                        usage_mb = int(raw) / (1024.0 * 1024.0)
+                except OSError:
+                    pass
+        max_f = d / "memory.max"
+        if max_f.is_file():
+            try:
+                raw = max_f.read_text(encoding="utf-8", errors="ignore").strip()
+                if raw.isdigit():
+                    val_mb = int(raw) / (1024.0 * 1024.0)
+                    if best_max_mb is None or val_mb < best_max_mb:
+                        best_max_mb = val_mb
+                        best_max_path = str(d)
+            except OSError:
+                pass
+
+    if best_max_mb is not None:
+        return writable, usage_mb, best_max_mb, f"cgroup_v2_memory_max_active:{best_max_path}"
     if not writable:
         return False, usage_mb, None, "NOT_AVAILABLE_IN_RUNNER:cgroup_v2_root_not_writable_unprivileged"
-    if max_mb is None:
-        return True, usage_mb, None, "cgroup_v2_writable_but_memory_max_unset"
-    return True, usage_mb, max_mb, "cgroup_v2_memory_max_active"
+    return True, usage_mb, None, "cgroup_v2_writable_but_memory_max_unset"
 
 
 class ResourceControllerV2:
@@ -152,7 +192,7 @@ class ResourceControllerV2:
         rss_mb, peak_mb = _read_rss_mb()
         if sys_name == "Linux":
             cg_writable, cg_usage, cg_max, reason = _probe_cgroup_v2()
-            enforced = bool(cg_writable and cg_max is not None)
+            enforced = bool(cg_max is not None)
             level = EnforcementLevel.ENFORCED if enforced else EnforcementLevel.MONITORED
             backend = "linux_cgroup_v2" if enforced else "linux_proc_rss_monitor"
             report = MemoryReport(
@@ -238,3 +278,48 @@ class ResourceControllerV2:
             "max_threads": self.profile.max_threads,
             "memory": self.verify_enforcement().to_dict(),
         }
+
+    @staticmethod
+    def build_scoped_memory_command(
+        command: Sequence[str],
+        *,
+        memory_mb: int,
+        cpu_quota_pct: int | None = None,
+        swap_max_mb: int = 0,
+    ) -> list[str]:
+        """Wrap a subprocess command in a delegated Linux systemd-run cgroup v2 scope.
+
+        Fails closed with `HardMemoryEnforcementUnavailableError` on platforms without
+        `systemd-run` (Windows Job Objects are not yet wired into V7.5 core).
+        """
+        if not command:
+            raise ValidationError("command must be non-empty")
+        if int(memory_mb) < 16:
+            raise ValidationError("memory_mb must be >= 16")
+        if int(swap_max_mb) < 0:
+            raise ValidationError("swap_max_mb must be >= 0")
+        if platform.system() != "Linux":
+            raise HardMemoryEnforcementUnavailableError(
+                f"Delegated cgroup v2 scoping unavailable on {platform.system()}"
+            )
+        sr = shutil.which("systemd-run")
+        if not sr:
+            raise HardMemoryEnforcementUnavailableError(
+                "systemd-run not found; cannot enforce delegated cgroup v2 MemoryMax"
+            )
+        wrapped = [
+            sr,
+            "--user",
+            "--scope",
+            "-q",
+            "-p",
+            f"MemoryMax={int(memory_mb)}M",
+            "-p",
+            f"MemorySwapMax={int(swap_max_mb)}M",
+        ]
+        if cpu_quota_pct is not None:
+            if int(cpu_quota_pct) < 1:
+                raise ValidationError("cpu_quota_pct must be >= 1")
+            wrapped.extend(["-p", f"CPUQuota={int(cpu_quota_pct)}%"])
+        wrapped.extend(str(part) for part in command)
+        return wrapped

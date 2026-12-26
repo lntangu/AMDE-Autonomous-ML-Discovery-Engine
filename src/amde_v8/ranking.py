@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from pathlib import Path
+import random
 from typing import Any, Sequence
 
 from amde_v75.core import ValidationError, strict_json_dumps, utc_now_iso
@@ -86,6 +87,266 @@ def evaluate_query_groups(
         f"map@{k}": round(sum(maps) / n_g, 6),
         "mrr": round(sum(mrrs) / n_g, 6),
     }
+
+
+def bootstrap_query_ci(values: Sequence[float], *, n_boot: int = 500, seed: int = 42) -> tuple[float, float]:
+    n = len(values)
+    if n == 0:
+        return (0.0, 0.0)
+    if n == 1:
+        v = round(float(values[0]), 6)
+        return (v, v)
+    rng = random.Random(seed)
+    means: list[float] = []
+    for _ in range(n_boot):
+        means.append(sum(float(values[rng.randrange(n)]) for _ in range(n)) / n)
+    means.sort()
+    lo_i = max(0, int(0.025 * (n_boot - 1)))
+    hi_i = min(n_boot - 1, int(0.975 * (n_boot - 1)))
+    return (round(means[lo_i], 6), round(means[hi_i], 6))
+
+
+def evaluate_query_groups_detailed(
+    query_ids: Sequence[Any],
+    relevances: Sequence[float],
+    scores: Sequence[float],
+    *,
+    k: int = 10,
+    item_ids: Sequence[Any] | None = None,
+    catalog_size: int | None = None,
+    n_boot: int = 500,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Query-group metrics with clustered 95% bootstrap CIs and optional top-k catalog coverage."""
+    if item_ids is not None and len(item_ids) != len(query_ids):
+        raise ValidationError("item_ids length must match query_ids length")
+    groups: dict[Any, list[int]] = {}
+    for i, q in enumerate(query_ids):
+        groups.setdefault(q, []).append(i)
+    ndcgs: list[float] = []
+    maps: list[float] = []
+    mrrs: list[float] = []
+    rec_items: set[Any] = set()
+    all_items: set[Any] = set()
+    for idxs in groups.values():
+        rel_g = [relevances[i] for i in idxs]
+        sc_g = [scores[i] for i in idxs]
+        ndcgs.append(ndcg_at_k(rel_g, sc_g, k=k))
+        maps.append(average_precision_at_k(rel_g, sc_g, k=k))
+        mrrs.append(reciprocal_rank(rel_g, sc_g))
+        if item_ids is not None:
+            kk = min(max(1, int(k)), len(idxs))
+            order = sorted(range(len(idxs)), key=lambda j: (-float(sc_g[j]), j))[:kk]
+            for j in order:
+                rec_items.add(item_ids[idxs[j]])
+            for i in idxs:
+                all_items.add(item_ids[i])
+    n_g = max(1, len(groups))
+    mean_ndcg = sum(ndcgs) / n_g
+    std_ndcg = math.sqrt(sum((v - mean_ndcg) ** 2 for v in ndcgs) / n_g)
+    out: dict[str, Any] = {
+        "n_queries": len(groups),
+        f"ndcg@{k}": round(mean_ndcg, 6),
+        f"ndcg@{k}_std": round(std_ndcg, 6),
+        f"ndcg@{k}_ci95": list(bootstrap_query_ci(ndcgs, n_boot=n_boot, seed=seed)),
+        f"map@{k}": round(sum(maps) / n_g, 6),
+        f"map@{k}_ci95": list(bootstrap_query_ci(maps, n_boot=n_boot, seed=seed + 1)),
+        "mrr": round(sum(mrrs) / n_g, 6),
+        "mrr_ci95": list(bootstrap_query_ci(mrrs, n_boot=n_boot, seed=seed + 2)),
+    }
+    if item_ids is not None:
+        denom = max(1, int(catalog_size) if catalog_size is not None else len(all_items))
+        out[f"catalog_coverage@{k}"] = round(len(rec_items) / denom, 6)
+        out["recommended_unique_items"] = len(rec_items)
+        out["catalog_size"] = denom
+    return out
+
+
+def parse_kamishima_sushi_label_ranking(
+    columns: Sequence[str],
+    rows: Sequence[Sequence[Any]],
+    *,
+    max_users: int | None = None,
+    allow_ties: bool = True,
+) -> dict[str, Any]:
+    """Parse canonical Rebelo de Sa (2018) / OpenML 45734 SUSHI label-ranking schema.
+
+    Schema:
+    - Feature columns: `A1..A126` (respondent demographic features; NEVER item rankings)
+    - Target columns: `L1..L10` (position of sushi item j in preference order, 1=best..10=worst)
+    Rejects mislabeled proxy schemas lacking `L*` rank columns.
+    """
+    col_names = [str(c) for c in columns]
+    feat_idxs = [i for i, c in enumerate(col_names) if c.startswith("A") and c[1:].isdigit()]
+    label_pairs = sorted(
+        [(int(c[1:]), i, c) for i, c in enumerate(col_names) if c.startswith("L") and c[1:].isdigit()],
+        key=lambda t: t[0],
+    )
+    if not feat_idxs or len(label_pairs) < 2:
+        raise ValidationError(
+            "Invalid SUSHI label-ranking schema: expected demographic A1..A* columns and target rank L1..L* columns"
+        )
+    feat_idxs.sort(key=lambda i: int(col_names[i][1:]))
+    n_items = len(label_pairs)
+    label_idxs = [i for _, i, _ in label_pairs]
+    item_ids = [name for _, _, name in label_pairs]
+
+    user_features: list[list[float]] = []
+    relevances_matrix: list[list[float]] = []
+    ranks_matrix: list[list[float]] = []
+    n_missing = 0
+    n_tied = 0
+    n_out_of_range = 0
+    n_non_perm = 0
+    limit = len(rows) if max_users is None else min(len(rows), int(max_users))
+
+    for row in rows[:limit]:
+        raw_ranks: list[float] = []
+        missing_in_row = False
+        for li in label_idxs:
+            val = row[li]
+            try:
+                rv = float(val)
+            except (TypeError, ValueError):
+                missing_in_row = True
+                break
+            if not math.isfinite(rv):
+                missing_in_row = True
+                break
+            raw_ranks.append(rv)
+        if missing_in_row:
+            n_missing += 1
+            continue
+        if any(rv < 1.0 or rv > float(n_items) for rv in raw_ranks):
+            n_out_of_range += 1
+            continue
+        has_tie = len(set(raw_ranks)) < n_items
+        if has_tie:
+            n_tied += 1
+            if not allow_ties:
+                continue
+        if not has_tie and sorted(int(round(rv)) for rv in raw_ranks) != list(range(1, n_items + 1)):
+            n_non_perm += 1
+            continue
+        uf: list[float] = []
+        for fi in feat_idxs:
+            try:
+                fv = float(row[fi])
+                uf.append(fv if math.isfinite(fv) else 0.0)
+            except (TypeError, ValueError):
+                uf.append(0.0)
+        user_features.append(uf)
+        ranks_matrix.append(raw_ranks)
+        # Strictly monotone graded relevance: rank 1 (most preferred) -> (n_items - 1), rank n_items -> 0.
+        relevances_matrix.append([float(n_items) - rv for rv in raw_ranks])
+
+    if not user_features:
+        raise ValidationError("No valid respondent ranking rows parsed from SUSHI label-ranking dataset")
+
+    return {
+        "schema": "kamishima_sushi_label_ranking_v1",
+        "feature_columns": [col_names[i] for i in feat_idxs],
+        "rank_columns": item_ids,
+        "n_items": n_items,
+        "n_users_valid": len(user_features),
+        "n_rows_scanned": limit,
+        "n_rows_missing_dropped": n_missing,
+        "n_rows_out_of_range_dropped": n_out_of_range,
+        "n_rows_non_permutation_dropped": n_non_perm,
+        "n_rows_with_ties": n_tied,
+        "allow_ties": allow_ties,
+        "user_features": user_features,
+        "ranks_matrix": ranks_matrix,
+        "relevances_matrix": relevances_matrix,
+        "relevance_semantics": f"rel = {n_items} - rank (rank 1 best -> {n_items - 1}, rank {n_items} worst -> 0)",
+    }
+
+
+def parse_kamishima_sushi3_order(order_text: str) -> dict[str, Any]:
+    """Parse raw Kamishima `sushi3*.5000.10.order` preference order files.
+
+    Format:
+    - Line 1: `<n_items> <n_flag>` (e.g. `10 1` or `100 1`)
+    - Following lines: `<user_flag> <length> <item_id_1> ... <item_id_length>`
+      `-1` marks a missing preference entry; duplicate item ids in one row are rejected.
+    """
+    lines = [ln.strip() for ln in order_text.splitlines() if ln.strip()]
+    if len(lines) < 2:
+        raise ValidationError("SUSHI order file requires header + at least one respondent line")
+    hdr = lines[0].split()
+    if len(hdr) < 2 or not hdr[0].isdigit():
+        raise ValidationError(f"Invalid SUSHI order header: {lines[0]!r}")
+    n_catalog_items = int(hdr[0])
+    orders: list[dict[str, Any]] = []
+    n_missing_entries = 0
+    n_invalid_rows = 0
+    for u_idx, ln in enumerate(lines[1:]):
+        toks = ln.split()
+        if len(toks) < 3:
+            n_invalid_rows += 1
+            continue
+        try:
+            length = int(toks[1])
+            items = [int(t) for t in toks[2 : 2 + length]]
+        except ValueError:
+            n_invalid_rows += 1
+            continue
+        if len(items) != length:
+            n_invalid_rows += 1
+            continue
+        seen: set[int] = set()
+        valid_pairs: list[tuple[int, float]] = []
+        dup = False
+        for pos, item_id in enumerate(items):
+            if item_id < 0:
+                n_missing_entries += 1
+                continue
+            if item_id >= n_catalog_items:
+                dup = True
+                break
+            if item_id in seen:
+                dup = True
+                break
+            seen.add(item_id)
+            valid_pairs.append((item_id, float(length - 1 - pos)))
+        if dup or not valid_pairs:
+            n_invalid_rows += 1
+            continue
+        orders.append({"user_id": u_idx, "items_and_relevances": valid_pairs})
+    return {
+        "schema": "kamishima_sushi3_order_v1",
+        "n_catalog_items": n_catalog_items,
+        "n_users_valid": len(orders),
+        "n_invalid_rows_dropped": n_invalid_rows,
+        "n_missing_entries_skipped": n_missing_entries,
+        "orders": orders,
+    }
+
+
+class ItemPopularityRanker:
+    """Non-personalized training-fold mean-relevance baseline per item ID."""
+
+    def __init__(self) -> None:
+        self.item_means_: dict[Any, float] = {}
+        self.global_mean_: float = 0.0
+
+    def fit(self, item_ids: Sequence[Any], y: Sequence[float]) -> "ItemPopularityRanker":
+        if not item_ids or len(item_ids) != len(y):
+            raise ValidationError("item_ids and y must be non-empty and equal length")
+        sums: dict[Any, float] = {}
+        cnts: dict[Any, int] = {}
+        tot = 0.0
+        for it, r in zip(item_ids, y, strict=True):
+            fv = float(r)
+            sums[it] = sums.get(it, 0.0) + fv
+            cnts[it] = cnts.get(it, 0) + 1
+            tot += fv
+        self.global_mean_ = tot / len(y)
+        self.item_means_ = {it: sums[it] / cnts[it] for it in sums}
+        return self
+
+    def predict(self, item_ids: Sequence[Any]) -> list[float]:
+        return [self.item_means_.get(it, self.global_mean_) for it in item_ids]
 
 
 def _query_standardize(X: Any, query_ids: Sequence[Any]) -> Any:
@@ -355,12 +616,17 @@ class RankingDiscoveryWorkflow:
 
 __all__ = [
     "HybridRecommender",
+    "ItemPopularityRanker",
     "PairwiseLogisticRanker",
     "PointwiseRidgeRanker",
     "RankingDiscoveryWorkflow",
     "RankingRunReport",
     "average_precision_at_k",
+    "bootstrap_query_ci",
     "evaluate_query_groups",
+    "evaluate_query_groups_detailed",
     "ndcg_at_k",
+    "parse_kamishima_sushi3_order",
+    "parse_kamishima_sushi_label_ranking",
     "reciprocal_rank",
 ]

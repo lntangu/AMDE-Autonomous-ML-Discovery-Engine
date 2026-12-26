@@ -1,0 +1,625 @@
+{
+  "datasets": [
+    {
+      "citation": "T. Kamishima, \"Nantonac collaborative filtering: recommendation based on order responses\", Proceedings of the 9th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, pp. 583-588, 2003. doi:10.1145/956750.956823",
+      "cv_metrics": {
+        "item_popularity": {
+          "catalog_coverage@5": 0.5,
+          "catalog_size": 10,
+          "map@5": 0.939337,
+          "map@5_ci95": [
+            0.931457,
+            0.946053
+          ],
+          "mrr": 0.991,
+          "mrr_ci95": [
+            0.9865,
+            0.9945
+          ],
+          "n_queries": 1000,
+          "ndcg@5": 0.611901,
+          "ndcg@5_ci95": [
+            0.596184,
+            0.627939
+          ],
+          "ndcg@5_std": 0.237774,
+          "recommended_unique_items": 5,
+          "total_fit_predict_ms": 254.7
+        },
+        "pairwise_logistic": {
+          "catalog_coverage@5": 0.8,
+          "catalog_size": 10,
+          "map@5": 0.93526,
+          "map@5_ci95": [
+            0.92784,
+            0.942173
+          ],
+          "mrr": 0.991,
+          "mrr_ci95": [
+            0.9865,
+            0.9945
+          ],
+          "n_queries": 1000,
+          "ndcg@5": 0.607715,
+          "ndcg@5_ci95": [
+            0.592433,
+            0.6233
+          ],
+          "ndcg@5_std": 0.239933,
+          "recommended_unique_items": 8,
+          "total_fit_predict_ms": 6447.59
+        },
+        "pointwise_ridge": {
+          "catalog_coverage@5": 0.8,
+          "catalog_size": 10,
+          "map@5": 0.9363,
+          "map@5_ci95": [
+            0.92952,
+            0.943813
+          ],
+          "mrr": 0.991,
+          "mrr_ci95": [
+            0.9865,
+            0.9945
+          ],
+          "n_queries": 1000,
+          "ndcg@5": 0.611771,
+          "ndcg@5_ci95": [
+            0.595882,
+            0.628807
+          ],
+          "ndcg@5_std": 0.239428,
+          "recommended_unique_items": 8,
+          "total_fit_predict_ms": 913.18
+        }
+      },
+      "did": 45734,
+      "hybrid_recommender_regimes": {
+        "item_cold_start": {
+          "cold_start_count": 1600,
+          "mae": 2.565584,
+          "pair_count": 1600,
+          "ranking": {
+            "catalog_coverage@2": 0.2,
+            "catalog_size": 10,
+            "map@2": 0.984375,
+            "map@2_ci95": [
+              0.978125,
+              0.99
+            ],
+            "mrr": 0.984375,
+            "mrr_ci95": [
+              0.978125,
+              0.99
+            ],
+            "n_queries": 800,
+            "ndcg@2": 0.952631,
+            "ndcg@2_ci95": [
+              0.944707,
+              0.959905
+            ],
+            "ndcg@2_std": 0.108757,
+            "recommended_unique_items": 2
+          },
+          "regime": "item_cold_start",
+          "rmse": 2.984925
+        },
+        "user_cold_start": {
+          "cold_start_count": 1600,
+          "mae": 2.28685,
+          "pair_count": 1600,
+          "ranking": {
+            "catalog_coverage@5": 0.5,
+            "catalog_size": 10,
+            "map@5": 0.93245,
+            "map@5_ci95": [
+              0.914367,
+              0.948783
+            ],
+            "mrr": 0.995,
+            "mrr_ci95": [
+              0.9875,
+              1.0
+            ],
+            "n_queries": 200,
+            "ndcg@5": 0.629908,
+            "ndcg@5_ci95": [
+              0.58999,
+              0.660123
+            ],
+            "ndcg@5_std": 0.248857,
+            "recommended_unique_items": 5
+          },
+          "regime": "user_cold_start",
+          "rmse": 2.716484
+        },
+        "warm_start": {
+          "cold_start_count": 0,
+          "mae": 2.28243,
+          "pair_count": 1600,
+          "ranking": {
+            "catalog_coverage@2": 0.8,
+            "catalog_size": 10,
+            "map@2": 0.975,
+            "map@2_ci95": [
+              0.9675,
+              0.9825
+            ],
+            "mrr": 0.975,
+            "mrr_ci95": [
+              0.9675,
+              0.9825
+            ],
+            "n_queries": 800,
+            "ndcg@2": 0.900226,
+            "ndcg@2_ci95": [
+              0.891093,
+              0.910292
+            ],
+            "ndcg@2_std": 0.146759,
+            "recommended_unique_items": 8
+          },
+          "regime": "warm_start",
+          "rmse": 2.652477
+        }
+      },
+      "leakage_checks": {
+        "pca_fit_on_train_users_only": true,
+        "replaces_proxy_schema_defect": true,
+        "user_query_group_isolated": true
+      },
+      "licence_caveat": null,
+      "n_items": 10,
+      "n_splits": 5,
+      "n_users_evaluated": 1000,
+      "name": "sushi",
+      "openml_licence_tag": "CC0",
+      "parser_summary": {
+        "allow_ties": true,
+        "feature_columns": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "A6",
+          "A7",
+          "A8",
+          "A9",
+          "A10",
+          "A11",
+          "A12",
+          "A13",
+          "A14",
+          "A15",
+          "A16",
+          "A17",
+          "A18",
+          "A19",
+          "A20",
+          "A21",
+          "A22",
+          "A23",
+          "A24",
+          "A25",
+          "A26",
+          "A27",
+          "A28",
+          "A29",
+          "A30",
+          "A31",
+          "A32",
+          "A33",
+          "A34",
+          "A35",
+          "A36",
+          "A37",
+          "A38",
+          "A39",
+          "A40",
+          "A41",
+          "A42",
+          "A43",
+          "A44",
+          "A45",
+          "A46",
+          "A47",
+          "A48",
+          "A49",
+          "A50",
+          "A51",
+          "A52",
+          "A53",
+          "A54",
+          "A55",
+          "A56",
+          "A57",
+          "A58",
+          "A59",
+          "A60",
+          "A61",
+          "A62",
+          "A63",
+          "A64",
+          "A65",
+          "A66",
+          "A67",
+          "A68",
+          "A69",
+          "A70",
+          "A71",
+          "A72",
+          "A73",
+          "A74",
+          "A75",
+          "A76",
+          "A77",
+          "A78",
+          "A79",
+          "A80",
+          "A81",
+          "A82",
+          "A83",
+          "A84",
+          "A85",
+          "A86",
+          "A87",
+          "A88",
+          "A89",
+          "A90",
+          "A91",
+          "A92",
+          "A93",
+          "A94",
+          "A95",
+          "A96",
+          "A97",
+          "A98",
+          "A99",
+          "A100",
+          "A101",
+          "A102",
+          "A103",
+          "A104",
+          "A105",
+          "A106",
+          "A107",
+          "A108",
+          "A109",
+          "A110",
+          "A111",
+          "A112",
+          "A113",
+          "A114",
+          "A115",
+          "A116",
+          "A117",
+          "A118",
+          "A119",
+          "A120",
+          "A121",
+          "A122",
+          "A123",
+          "A124",
+          "A125",
+          "A126"
+        ],
+        "n_items": 10,
+        "n_rows_missing_dropped": 0,
+        "n_rows_non_permutation_dropped": 0,
+        "n_rows_out_of_range_dropped": 0,
+        "n_rows_scanned": 5000,
+        "n_rows_with_ties": 0,
+        "n_users_valid": 5000,
+        "rank_columns": [
+          "L1",
+          "L2",
+          "L3",
+          "L4",
+          "L5",
+          "L6",
+          "L7",
+          "L8",
+          "L9",
+          "L10"
+        ],
+        "relevance_semantics": "rel = 10 - rank (rank 1 best -> 9, rank 10 worst -> 0)",
+        "schema": "kamishima_sushi_label_ranking_v1"
+      },
+      "pca_components_fit_per_fold_train_only": 6,
+      "peak_tracemalloc_mb": 54.46,
+      "raw_dataset_sha256": "409d2b3517dbe17f4075b9793e0f1b8bf7b6e62e4a50d3aa95b3f2edb49abcb3",
+      "raw_shape": [
+        5000,
+        136
+      ],
+      "source": "openml:45734",
+      "total_cv_elapsed_ms": 8718.55
+    },
+    {
+      "citation": "F. M. Harper and J. A. Konstan, \"The MovieLens datasets: History and context\", ACM Transactions on Interactive Intelligent Systems, vol. 5, no. 4, art. 19, pp. 1-19, 2015. doi:10.1145/2827872",
+      "cv_metrics": {
+        "item_popularity": {
+          "catalog_coverage@5": 0.333333,
+          "catalog_size": 15,
+          "map@5": 0.976641,
+          "map@5_ci95": [
+            0.966231,
+            0.985962
+          ],
+          "mrr": 0.996154,
+          "mrr_ci95": [
+            0.990385,
+            1.0
+          ],
+          "n_queries": 260,
+          "ndcg@5": 0.704416,
+          "ndcg@5_ci95": [
+            0.679797,
+            0.726935
+          ],
+          "ndcg@5_std": 0.196835,
+          "recommended_unique_items": 5,
+          "total_fit_predict_ms": 125.87
+        },
+        "pairwise_logistic": {
+          "catalog_coverage@5": 0.533333,
+          "catalog_size": 15,
+          "map@5": 0.968013,
+          "map@5_ci95": [
+            0.957179,
+            0.978359
+          ],
+          "mrr": 0.994231,
+          "mrr_ci95": [
+            0.986538,
+            1.0
+          ],
+          "n_queries": 260,
+          "ndcg@5": 0.69913,
+          "ndcg@5_ci95": [
+            0.674444,
+            0.724801
+          ],
+          "ndcg@5_std": 0.203952,
+          "recommended_unique_items": 8,
+          "total_fit_predict_ms": 2172.36
+        },
+        "pointwise_ridge": {
+          "catalog_coverage@5": 0.533333,
+          "catalog_size": 15,
+          "map@5": 0.972333,
+          "map@5_ci95": [
+            0.961949,
+            0.982538
+          ],
+          "mrr": 0.996154,
+          "mrr_ci95": [
+            0.990385,
+            1.0
+          ],
+          "n_queries": 260,
+          "ndcg@5": 0.694346,
+          "ndcg@5_ci95": [
+            0.66915,
+            0.719521
+          ],
+          "ndcg@5_std": 0.203123,
+          "recommended_unique_items": 8,
+          "total_fit_predict_ms": 244.4
+        }
+      },
+      "did": 45735,
+      "hybrid_recommender_regimes": {
+        "item_cold_start": {
+          "cold_start_count": 416,
+          "mae": 3.474461,
+          "pair_count": 416,
+          "ranking": {
+            "catalog_coverage@2": 0.133333,
+            "catalog_size": 15,
+            "map@2": 0.959135,
+            "map@2_ci95": [
+              0.939904,
+              0.975962
+            ],
+            "mrr": 0.959135,
+            "mrr_ci95": [
+              0.942308,
+              0.978365
+            ],
+            "n_queries": 208,
+            "ndcg@2": 0.899088,
+            "ndcg@2_ci95": [
+              0.879491,
+              0.921128
+            ],
+            "ndcg@2_std": 0.161055,
+            "recommended_unique_items": 2
+          },
+          "regime": "item_cold_start",
+          "rmse": 4.192375
+        },
+        "user_cold_start": {
+          "cold_start_count": 676,
+          "mae": 2.92018,
+          "pair_count": 676,
+          "ranking": {
+            "catalog_coverage@5": 0.333333,
+            "catalog_size": 15,
+            "map@5": 0.97609,
+            "map@5_ci95": [
+              0.951218,
+              1.0
+            ],
+            "mrr": 1.0,
+            "mrr_ci95": [
+              1.0,
+              1.0
+            ],
+            "n_queries": 52,
+            "ndcg@5": 0.687324,
+            "ndcg@5_ci95": [
+              0.617245,
+              0.746501
+            ],
+            "ndcg@5_std": 0.229894,
+            "recommended_unique_items": 5
+          },
+          "regime": "user_cold_start",
+          "rmse": 3.54703
+        },
+        "warm_start": {
+          "cold_start_count": 0,
+          "mae": 3.304618,
+          "pair_count": 676,
+          "ranking": {
+            "catalog_coverage@3": 0.866667,
+            "catalog_size": 15,
+            "map@3": 0.975962,
+            "map@3_ci95": [
+              0.962607,
+              0.98758
+            ],
+            "mrr": 0.992788,
+            "mrr_ci95": [
+              0.983173,
+              1.0
+            ],
+            "n_queries": 208,
+            "ndcg@3": 0.84962,
+            "ndcg@3_ci95": [
+              0.81884,
+              0.874056
+            ],
+            "ndcg@3_std": 0.195208,
+            "recommended_unique_items": 13
+          },
+          "regime": "warm_start",
+          "rmse": 3.826715
+        }
+      },
+      "leakage_checks": {
+        "pca_fit_on_train_users_only": true,
+        "replaces_proxy_schema_defect": false,
+        "user_query_group_isolated": true
+      },
+      "licence_caveat": "OpenML lists licence=CC0; derived from GroupLens MovieLens 1M whose upstream terms restrict usage to research/non-commercial \u2014 do NOT redistribute raw MovieLens data commercially without GroupLens verification.",
+      "n_items": 15,
+      "n_splits": 5,
+      "n_users_evaluated": 260,
+      "name": "movies_movielens1m_lr",
+      "openml_licence_tag": "CC0",
+      "parser_summary": {
+        "allow_ties": true,
+        "feature_columns": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "A5",
+          "A6",
+          "A7",
+          "A8",
+          "A9",
+          "A10",
+          "A11",
+          "A12",
+          "A13",
+          "A14",
+          "A15",
+          "A16",
+          "A17",
+          "A18",
+          "A19",
+          "A20",
+          "A21",
+          "A22",
+          "A23",
+          "A24",
+          "A25",
+          "A26",
+          "A27",
+          "A28",
+          "A29",
+          "A30",
+          "A31",
+          "A32",
+          "A33",
+          "A34",
+          "A35",
+          "A36",
+          "A37",
+          "A38",
+          "A39",
+          "A40",
+          "A41",
+          "A42",
+          "A43",
+          "A44",
+          "A45",
+          "A46",
+          "A47",
+          "A48",
+          "A49",
+          "A50",
+          "A51",
+          "A52",
+          "A53",
+          "A54",
+          "A55",
+          "A56",
+          "A57",
+          "A58",
+          "A59",
+          "A60",
+          "A61",
+          "A62",
+          "A63",
+          "A64"
+        ],
+        "n_items": 15,
+        "n_rows_missing_dropped": 0,
+        "n_rows_non_permutation_dropped": 0,
+        "n_rows_out_of_range_dropped": 0,
+        "n_rows_scanned": 260,
+        "n_rows_with_ties": 0,
+        "n_users_valid": 260,
+        "rank_columns": [
+          "L1",
+          "L2",
+          "L3",
+          "L4",
+          "L5",
+          "L6",
+          "L7",
+          "L8",
+          "L9",
+          "L10",
+          "L11",
+          "L12",
+          "L13",
+          "L14",
+          "L15"
+        ],
+        "relevance_semantics": "rel = 15 - rank (rank 1 best -> 14, rank 15 worst -> 0)",
+        "schema": "kamishima_sushi_label_ranking_v1"
+      },
+      "pca_components_fit_per_fold_train_only": 6,
+      "peak_tracemalloc_mb": 22.4,
+      "raw_dataset_sha256": "93b6d743736d9a59fed7c816c88574814c972b8d5a9f08b719d774307d21107c",
+      "raw_shape": [
+        260,
+        79
+      ],
+      "source": "openml:45735",
+      "total_cv_elapsed_ms": 3119.38
+    }
+  ],
+  "note": "Fixes the v1 proxy schema bug where demographic columns A1..A10 were misread as sushi preferences; v2 parses canonical L1..L10 target rankings strictly with respondent-level isolation and train-only PCA.",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "preserves_historical_proxy": "evidence/external_ranking_benchmark_v1.json",
+  "python": "3.14.4",
+  "qualification_decision": "HELD_AT_INTEGRATION_TESTED_PENDING_LARGE_SCALE_LTR_CORPUS",
+  "schema": "amde-v8-external-ranking-benchmark/2.0.0"
+}

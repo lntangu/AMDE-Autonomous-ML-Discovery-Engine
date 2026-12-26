@@ -129,6 +129,47 @@ def test_resource_controller_v2_honesty_pr022() -> None:
                 pass
 
 
+def test_resource_controller_v2_scoped_cgroup_v2_real_enforcement() -> None:
+    import json as _json
+    import platform as _plat
+    import shutil as _shutil
+    import subprocess as _sp
+    import sys as _sys
+
+    if _plat.system() != "Linux" or not _shutil.which("systemd-run"):
+        pytest.skip("systemd-run cgroup v2 user scope unavailable on this platform")
+    probe = _sp.run(
+        ResourceControllerV2.build_scoped_memory_command([_sys.executable, "-c", "print('ok')"], memory_mb=64),
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    if probe.returncode != 0:
+        pytest.skip(f"systemd-run --user --scope unavailable in runner: {probe.stderr.strip()[:120]}")
+
+    check_code = (
+        "import json; from amde_v75.resources import ResourceControllerV2, ResourceProfile; "
+        "r = ResourceControllerV2(ResourceProfile(require_hard_limit=True)).verify_enforcement(); "
+        "print(json.dumps(r.to_dict()))"
+    )
+    cmd = ResourceControllerV2.build_scoped_memory_command([_sys.executable, "-c", check_code], memory_mb=64)
+    out = _sp.run(cmd, capture_output=True, text=True, timeout=15, check=True)
+    rep = _json.loads(out.stdout.strip())
+    assert rep["enforcement_level"] == "ENFORCED"
+    assert rep["memory_limit_enforced"] is True
+    assert rep["os_enforced_limit_mb"] == 64.0
+    assert "cgroup_v2_memory_max_active:" in rep["reason"]
+
+    oom_cmd = ResourceControllerV2.build_scoped_memory_command(
+        [_sys.executable, "-c", "b = bytearray(160 * 1024 * 1024); print(len(b))"],
+        memory_mb=64,
+        swap_max_mb=0,
+    )
+    oom = _sp.run(oom_cmd, capture_output=True, text=True, timeout=15, check=False)
+    assert oom.returncode in (-9, 137)
+
+
 def test_cas_artifacts_lineage_export_backup(tmp_path: Path) -> None:
     reg = ArtifactRegistry(tmp_path / "cas")
     d = reg.put_bytes(b"hello v75")

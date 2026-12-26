@@ -15,11 +15,15 @@ from amde_v75.data import ArtifactRegistry, ExperimentStore
 from amde_v75.ledger import WalEventLedger
 from amde_v8.ranking import (
     HybridRecommender,
+    ItemPopularityRanker,
     PairwiseLogisticRanker,
     PointwiseRidgeRanker,
     RankingDiscoveryWorkflow,
     average_precision_at_k,
+    evaluate_query_groups_detailed,
     ndcg_at_k,
+    parse_kamishima_sushi3_order,
+    parse_kamishima_sushi_label_ranking,
     reciprocal_rank,
 )
 from amde_v8.survival import (
@@ -149,3 +153,41 @@ def test_ranking_metrics_closed_form_and_pairwise_workflow(tmp_path: Path) -> No
     out = rec.predict_pairs([("u1", "i3"), ("u_new", "i_cold")])
     assert out["cold_start_count"] == 1
     assert out["scores"][1] > out["scores"][0]  # cold-start content matches high-rated [1,0] items
+
+
+def test_canonical_sushi_parsers_and_detailed_query_metrics() -> None:
+    cols = ["A1", "A2", "L1", "L2", "L3"]
+    rows = [
+        [1.0, -1.0, 2, 1, 3],       # valid perm: L2 best (rel=2), L1 (rel=1), L3 (rel=0)
+        [0.0, 1.0, 1, 1, 3],        # tie
+        [0.0, 0.0, float("nan"), 1, 2],  # missing
+        [0.0, 0.0, 1, 9, 2],        # out of range
+    ]
+    parsed = parse_kamishima_sushi_label_ranking(cols, rows, allow_ties=True)
+    assert parsed["n_users_valid"] == 2
+    assert parsed["n_rows_with_ties"] == 1
+    assert parsed["n_rows_missing_dropped"] == 1
+    assert parsed["n_rows_out_of_range_dropped"] == 1
+    assert parsed["relevances_matrix"][0] == [1.0, 2.0, 0.0]
+
+    strict_parsed = parse_kamishima_sushi_label_ranking(cols, rows, allow_ties=False)
+    assert strict_parsed["n_users_valid"] == 1
+
+    # Reject mislabeled proxy schema lacking L* columns
+    with pytest.raises(ValidationError):
+        parse_kamishima_sushi_label_ranking(["A1", "A2", "A3"], [[1, 2, 3]])
+
+    order_txt = "10 1\n1 4 2 -1 0 5\n1 3 1 1 2\n"
+    po = parse_kamishima_sushi3_order(order_txt)
+    assert po["n_users_valid"] == 1
+    assert po["n_missing_entries_skipped"] == 1
+    assert po["n_invalid_rows_dropped"] == 1
+    assert po["orders"][0]["items_and_relevances"] == [(2, 3.0), (0, 1.0), (5, 0.0)]
+
+    pop = ItemPopularityRanker().fit(["i0", "i1", "i0", "i1"], [1.0, 3.0, 1.0, 3.0])
+    assert pop.predict(["i1", "i0", "i_unseen"]) == [3.0, 1.0, 2.0]
+    det = evaluate_query_groups_detailed(
+        ["q1", "q1", "q2", "q2"], [2.0, 0.0, 0.0, 2.0], [1.0, 0.0, 0.0, 1.0],
+        k=1, item_ids=["i0", "i1", "i0", "i1"], catalog_size=4,
+    )
+    assert det["ndcg@1"] == 1.0 and det["catalog_coverage@1"] == 0.5 and len(det["ndcg@1_ci95"]) == 2

@@ -20,6 +20,7 @@ from amde_v8.time_series_pack import (
     detect_causal_anomalies,
     forecast_drift,
     forecast_exog_lag_ridge,
+    online_conformal_calibrate,
     pinball_loss,
 )
 
@@ -116,3 +117,70 @@ def test_time_series_workflow_canonical_embargo_conformal_and_anomalies(tmp_path
     with WalEventLedger(ws / "ledger.sqlite3") as ledger:
         ok, head, _ = ledger.verify_chain_streaming()
         assert ok is True and head >= 1
+
+
+def test_online_conformal_zero_future_leakage_and_missing_feedback() -> None:
+    # Future-poisoning proof: changing outcomes at indices >= 15 must NOT alter intervals[:15].
+    origins = list(range(20, 60, 2))
+    preds = [[10.0, 10.5] for _ in origins]
+    trues_a = [[10.0 + (0.4 if i < 10 else 6.0), 10.5 + (0.5 if i < 10 else 6.5)] for i in range(len(origins))]
+    trues_b = [list(r) for r in trues_a]
+    for i in range(15, len(trues_b)):
+        trues_b[i] = [1e6, -1e6]
+    # Inject a missing outcome in the past (shared by both) to prove skipping without crash.
+    trues_a[4] = [None, float("nan")]
+    trues_b[4] = [None, float("nan")]
+
+    cal = [[0.5, 0.6, 0.7, 0.8, 0.9, 1.0], [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]]
+    for policy in ("split_conformal", "rolling_conformal", "aci", "aci_scaled"):
+        ra = online_conformal_calibrate(cal, origins, preds, trues_a, horizon=2, gap=1, alpha=0.10, policy=policy, gamma=0.05, rolling_window=10, feedback_delay=2, return_trace=True)
+        rb = online_conformal_calibrate(cal, origins, preds, trues_b, horizon=2, gap=1, alpha=0.10, policy=policy, gamma=0.05, rolling_window=10, feedback_delay=2, return_trace=True)
+        assert ra["skipped_missing_feedback"] >= 1
+        # Steps 0..14 (first 30 trace entries for horizon=2) must be bit-for-bit identical on predictions/intervals!
+        for k in range(30):
+            sa, sb = ra["trace"][k], rb["trace"][k]
+            assert (sa["lower"], sa["upper"], sa["q_used"], sa["alpha_t"], sa["scale_used"]) == (
+                sb["lower"],
+                sb["upper"],
+                sb["q_used"],
+                sb["alpha_t"],
+                sb["scale_used"],
+            )
+
+
+def test_aci_improves_coverage_under_abrupt_shift_and_replay_deterministic() -> None:
+    cal = [[0.2 + 0.05 * i for i in range(20)]]
+    origins = list(range(100))
+    preds = [[0.0] for _ in origins]
+    # Stationary for first 20 origins, then abrupt 5x residual regime shift.
+    trues = [[0.5 if i % 2 == 0 else -0.5] if i < 20 else [3.0 if i % 2 == 0 else -3.0] for i in origins]
+
+    r_split = online_conformal_calibrate(cal, origins, preds, trues, horizon=1, gap=0, alpha=0.10, policy="split_conformal", rolling_window=20)
+    r_aci = online_conformal_calibrate(cal, origins, preds, trues, horizon=1, gap=0, alpha=0.10, policy="aci", gamma=0.05, rolling_window=20)
+    r_scaled = online_conformal_calibrate(cal, origins, preds, trues, horizon=1, gap=0, alpha=0.10, policy="aci_scaled", gamma=0.05, rolling_window=20)
+    r_scaled_2 = online_conformal_calibrate(cal, origins, preds, trues, horizon=1, gap=0, alpha=0.10, policy="aci_scaled", gamma=0.05, rolling_window=20)
+
+    assert r_split["empirical_coverage"] < 0.30
+    assert r_aci["empirical_coverage"] > r_split["empirical_coverage"] + 0.40
+    assert r_scaled["empirical_coverage"] > r_split["empirical_coverage"] + 0.40
+    assert r_scaled["replay_trace_sha256"] == r_scaled_2["replay_trace_sha256"]
+    assert len(r_scaled["window_coverages"]) == 4
+    assert r_scaled["feedback_updates_applied"] > 0
+
+
+def test_workflow_accepts_aci_scaled_policy(tmp_path: Path) -> None:
+    series = [5.0 + (0.5 * math.sin(i * 0.5) if i < 50 else 4.0 * math.sin(i * 0.5)) for i in range(110)]
+    contract = TemporalTaskContract(target_name="y", horizon=2, context_window=20, season=7, gap=1, alpha=0.10)
+    rep = TimeSeriesDiscoveryWorkflow(tmp_path / "aci_ws").run(
+        series,
+        contract,
+        enable_tree_lag=False,
+        calibration_policy="aci_scaled",
+        aci_gamma=0.05,
+        rolling_window=20,
+        feedback_delay=1,
+        run_id="ts-aci-e2e",
+    )
+    assert rep.conformal_intervals["policy"] == "aci_scaled"
+    assert rep.conformal_intervals["feedback_delay"] == 1
+    assert rep.conformal_intervals["replay_trace_sha256"]

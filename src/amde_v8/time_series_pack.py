@@ -16,9 +16,11 @@ Zero eager heavy-ML imports at module load (`PR-010`).
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import asdict, dataclass
 import math
 from pathlib import Path
+import random
 from typing import Any, Sequence
 
 from amde_v75.core import ValidationError, strict_json_dumps, utc_now_iso
@@ -182,6 +184,335 @@ def conformal_quantile(abs_residuals: Sequence[float], alpha: float) -> float:
     return float(vals[idx])
 
 
+@dataclass(frozen=True)
+class ConformalIntervalStep:
+    origin_idx: int
+    target_idx: int
+    horizon_step: int
+    point_pred: float
+    lower: float
+    upper: float
+    q_used: float
+    scale_used: float
+    alpha_t: float
+    observed_y: float | None
+    covered: bool | None
+    feedback_available_at: int
+
+
+def _winkler_score(y_true: Sequence[float], lows: Sequence[float], highs: Sequence[float], alpha: float) -> float:
+    inv_a = 2.0 / max(1e-6, alpha)
+    acc = 0.0
+    for y, lo, hi in zip(y_true, lows, highs, strict=True):
+        width = hi - lo
+        if y < lo:
+            acc += width + inv_a * (lo - y)
+        elif y > hi:
+            acc += width + inv_a * (y - hi)
+        else:
+            acc += width
+    return acc / max(1, len(y_true))
+
+
+def _block_bootstrap_ci(
+    values: Sequence[float],
+    *,
+    block_len: int = 7,
+    n_boot: int = 400,
+    seed: int = 42,
+) -> tuple[float, float]:
+    n = len(values)
+    if n == 0:
+        return (0.0, 0.0)
+    if n < 4:
+        m = sum(values) / n
+        return (round(m, 6), round(m, 6))
+    bl = max(1, min(block_len, n))
+    n_blocks = int(math.ceil(n / bl))
+    rng = random.Random(seed)
+    means: list[float] = []
+    for _ in range(n_boot):
+        sample: list[float] = []
+        for _b in range(n_blocks):
+            start = rng.randrange(n)
+            for k in range(bl):
+                sample.append(values[(start + k) % n])
+                if len(sample) == n:
+                    break
+        means.append(sum(sample) / n)
+    means.sort()
+    lo_idx = max(0, int(0.025 * (n_boot - 1)))
+    hi_idx = min(n_boot - 1, int(0.975 * (n_boot - 1)))
+    return (round(means[lo_idx], 6), round(means[hi_idx], 6))
+
+
+def _quantile_window_coverages(covered_flags: Sequence[bool], n_windows: int = 4) -> list[dict[str, Any]]:
+    n = len(covered_flags)
+    if n == 0:
+        return []
+    k = min(n_windows, n)
+    windows: list[dict[str, Any]] = []
+    for w in range(k):
+        lo = (w * n) // k
+        hi = ((w + 1) * n) // k
+        seg = covered_flags[lo:hi]
+        if seg:
+            windows.append(
+                {
+                    "window_index": w,
+                    "n_points": len(seg),
+                    "coverage": round(sum(1 for c in seg if c) / len(seg), 6),
+                }
+            )
+    return windows
+
+
+def _compute_adaptation_delay(
+    origin_coverages: Sequence[float | None],
+    nominal: float,
+    *,
+    roll_k: int = 5,
+    tol: float = 0.05,
+    drop_tol: float = 0.10,
+) -> int | None:
+    """Measure origins elapsed from the first rolling under-coverage dip (>drop_tol) until recovery."""
+    series = [c for c in origin_coverages if c is not None]
+    if len(series) < roll_k + 2:
+        return None
+    roll: list[float] = []
+    for i in range(len(series)):
+        seg = series[max(0, i - roll_k + 1) : i + 1]
+        roll.append(sum(seg) / len(seg))
+    dip_idx = next((i for i, v in enumerate(roll) if v < nominal - drop_tol), None)
+    if dip_idx is None:
+        return 0
+    rec_idx = next((j for j in range(dip_idx + 1, len(roll)) if abs(roll[j] - nominal) <= tol), None)
+    if rec_idx is None:
+        return None
+    return int(rec_idx - dip_idx)
+
+
+SUPPORTED_CALIBRATION_POLICIES = ("split_conformal", "rolling_conformal", "aci", "aci_scaled")
+
+
+def online_conformal_calibrate(
+    cal_abs_residuals_by_h: Sequence[Sequence[float]],
+    stream_origins: Sequence[int],
+    stream_preds: Sequence[Sequence[float]],
+    stream_trues: Sequence[Sequence[float | None]],
+    *,
+    horizon: int,
+    gap: int,
+    alpha: float,
+    policy: str = "split_conformal",
+    gamma: float = 0.05,
+    rolling_window: int = 40,
+    feedback_delay: int = 0,
+    alpha_min: float = 0.005,
+    alpha_max: float = 0.99,
+    scale_decay: float = 0.20,
+    scale_floor: float = 1e-6,
+    return_trace: bool = False,
+) -> dict[str, Any]:
+    """Strictly causal horizon-specific conformal calibration with delayed-feedback support.
+
+    Zero future leakage invariant: predictions and state updates at origin `s` consume ONLY
+    outcomes whose `feedback_available_at = target_idx + feedback_delay <= s`.
+    Missing/non-finite outcomes are skipped without updating `alpha_t` or buffers.
+    """
+    if policy not in SUPPORTED_CALIBRATION_POLICIES:
+        raise ValidationError(f"Unsupported calibration policy: {policy!r}")
+    if not (0.01 <= alpha <= 0.50):
+        raise ValidationError("alpha must be in [0.01, 0.50]")
+    if not (0.0 < gamma <= 0.50):
+        raise ValidationError("gamma must be in (0, 0.50]")
+    if rolling_window < 5:
+        raise ValidationError("rolling_window must be >= 5")
+    if feedback_delay < 0:
+        raise ValidationError("feedback_delay must be >= 0")
+    if not (0.0 < alpha_min < alpha_max < 1.0):
+        raise ValidationError("alpha_min/alpha_max must satisfy 0 < alpha_min < alpha_max < 1")
+    if not (0.0 < scale_decay <= 1.0) or scale_floor <= 0.0:
+        raise ValidationError("Invalid scale_decay or scale_floor")
+    if len(cal_abs_residuals_by_h) != horizon:
+        raise ValidationError("cal_abs_residuals_by_h length must equal horizon")
+    if not (len(stream_origins) == len(stream_preds) == len(stream_trues)):
+        raise ValidationError("stream_origins, stream_preds, and stream_trues must have equal length")
+
+    fixed_q = [conformal_quantile(cal_abs_residuals_by_h[h], alpha) for h in range(horizon)]
+    res_buf: list[deque[float]] = [deque(maxlen=rolling_window) for _ in range(horizon)]
+    norm_buf: list[deque[float]] = [deque(maxlen=rolling_window) for _ in range(horizon)]
+    ewma_scale: list[float] = []
+    for h in range(horizon):
+        init_r = [abs(float(r)) for r in cal_abs_residuals_by_h[h] if math.isfinite(float(r))]
+        base_s = (sum(init_r) / len(init_r)) if init_r else 1.0
+        base_s = max(scale_floor, base_s)
+        ewma_scale.append(base_s)
+        for r in init_r[-rolling_window:]:
+            res_buf[h].append(r)
+            norm_buf[h].append(r / base_s)
+
+    alpha_t = [float(alpha) for _ in range(horizon)]
+    alpha_hist: list[float] = list(alpha_t)
+    clip_low = 0
+    clip_high = 0
+    updates_applied = 0
+    skipped_missing = 0
+    # Pending feedback queue: tuples (feedback_at, h, obs_y, lo, hi, abs_err, scale_at_pred)
+    pending: list[tuple[int, int, float | None, float, float, float | None, float]] = []
+
+    def _flush(current_origin: int) -> None:
+        nonlocal clip_low, clip_high, updates_applied, skipped_missing
+        ready = [item for item in pending if item[0] <= current_origin]
+        if not ready:
+            return
+        pending[:] = [item for item in pending if item[0] > current_origin]
+        ready.sort(key=lambda item: (item[0], item[1]))
+        for _fb, h, obs_y, lo, hi, abs_err, s_prev in ready:
+            if obs_y is None or abs_err is None or not math.isfinite(obs_y) or not math.isfinite(abs_err):
+                skipped_missing += 1
+                continue
+            updates_applied += 1
+            err_ind = 0.0 if (lo <= obs_y <= hi) else 1.0
+            if policy in ("rolling_conformal", "aci", "aci_scaled"):
+                res_buf[h].append(abs_err)
+            if policy == "aci_scaled":
+                norm_buf[h].append(abs_err / max(scale_floor, s_prev))
+                ewma_scale[h] = (1.0 - scale_decay) * ewma_scale[h] + scale_decay * max(scale_floor, abs_err)
+            if policy in ("aci", "aci_scaled"):
+                raw_next = alpha_t[h] + gamma * (alpha - err_ind)
+                if raw_next < alpha_min:
+                    clip_low += 1
+                    alpha_t[h] = alpha_min
+                elif raw_next > alpha_max:
+                    clip_high += 1
+                    alpha_t[h] = alpha_max
+                else:
+                    alpha_t[h] = raw_next
+                alpha_hist.append(alpha_t[h])
+
+    trace: list[ConformalIntervalStep] = []
+    ev_y: list[float] = []
+    ev_lo: list[float] = []
+    ev_hi: list[float] = []
+    ev_cov: list[bool] = []
+    ev_widths: list[float] = []
+    origin_covs: list[float | None] = []
+    last_q = list(fixed_q)
+
+    for idx, s in enumerate(stream_origins):
+        _flush(int(s))
+        o_hits = 0
+        o_tot = 0
+        for h in range(horizon):
+            pt = float(stream_preds[idx][h])
+            target_idx = int(s) + gap + h
+            fb_at = target_idx + feedback_delay
+            s_used = 1.0
+            if policy == "split_conformal":
+                q_h = fixed_q[h]
+                a_used = alpha
+            elif policy == "rolling_conformal":
+                q_h = conformal_quantile(res_buf[h], alpha)
+                a_used = alpha
+            elif policy == "aci":
+                a_used = alpha_t[h]
+                q_h = conformal_quantile(res_buf[h], a_used)
+            else:  # aci_scaled
+                a_used = alpha_t[h]
+                s_used = max(scale_floor, ewma_scale[h])
+                q_h = s_used * conformal_quantile(norm_buf[h], a_used)
+            last_q[h] = q_h
+            lo = pt - q_h
+            hi = pt + q_h
+
+            raw_y = stream_trues[idx][h]
+            obs_y = float(raw_y) if (raw_y is not None and math.isfinite(float(raw_y))) else None
+            covered = (lo <= obs_y <= hi) if obs_y is not None else None
+            abs_err = abs(obs_y - pt) if obs_y is not None else None
+            pending.append((fb_at, h, obs_y, lo, hi, abs_err, s_used))
+
+            if obs_y is not None and covered is not None:
+                ev_y.append(obs_y)
+                ev_lo.append(lo)
+                ev_hi.append(hi)
+                ev_cov.append(covered)
+                ev_widths.append(hi - lo)
+                o_tot += 1
+                if covered:
+                    o_hits += 1
+            trace.append(
+                ConformalIntervalStep(
+                    origin_idx=int(s),
+                    target_idx=target_idx,
+                    horizon_step=h + 1,
+                    point_pred=round(pt, 6),
+                    lower=round(lo, 6),
+                    upper=round(hi, 6),
+                    q_used=round(q_h, 6),
+                    scale_used=round(s_used, 6),
+                    alpha_t=round(a_used, 6),
+                    observed_y=round(obs_y, 6) if obs_y is not None else None,
+                    covered=covered,
+                    feedback_available_at=fb_at,
+                )
+            )
+        origin_covs.append((o_hits / o_tot) if o_tot else None)
+
+    n_ev = max(1, len(ev_y))
+    nominal = round(1.0 - alpha, 4)
+    emp_cov = sum(1 for c in ev_cov if c) / n_ev if ev_cov else 0.0
+    sorted_w = sorted(ev_widths) if ev_widths else [0.0]
+    med_w = sorted_w[len(sorted_w) // 2] if len(sorted_w) % 2 == 1 else 0.5 * (sorted_w[len(sorted_w) // 2 - 1] + sorted_w[len(sorted_w) // 2])
+    block_len = max(horizon, 7)
+    cov_ci = _block_bootstrap_ci([1.0 if c else 0.0 for c in ev_cov], block_len=block_len)
+    width_ci = _block_bootstrap_ci(ev_widths, block_len=block_len)
+    trace_payload = strict_json_dumps([asdict(st) for st in trace]).encode("utf-8")
+    method_label = "horizon_specific_split_conformal" if policy == "split_conformal" else f"online_{policy}"
+    out: dict[str, Any] = {
+        "method": method_label,
+        "policy": policy,
+        "alpha": alpha,
+        "nominal_coverage": nominal,
+        "empirical_coverage": round(emp_cov, 6),
+        "coverage_gap_pp": round((emp_cov - nominal) * 100.0, 2),
+        "coverage_ci95_block": list(cov_ci),
+        "window_coverages": _quantile_window_coverages(ev_cov, n_windows=4),
+        "mean_interval_width": round(sum(ev_widths) / n_ev, 6) if ev_widths else 0.0,
+        "median_interval_width": round(med_w, 6),
+        "width_ci95_block": list(width_ci),
+        "mean_winkler_score": round(_winkler_score(ev_y, ev_lo, ev_hi, alpha), 6) if ev_y else 0.0,
+        "pinball_loss_lower": round(pinball_loss(ev_y, ev_lo, alpha / 2.0), 6) if ev_y else 0.0,
+        "pinball_loss_upper": round(pinball_loss(ev_y, ev_hi, 1.0 - alpha / 2.0), 6) if ev_y else 0.0,
+        "q_by_horizon": [round(q, 6) for q in last_q],
+        "gamma": gamma,
+        "rolling_window": rolling_window,
+        "feedback_delay": feedback_delay,
+        "alpha_bounds": [alpha_min, alpha_max],
+        "alpha_t_min": round(min(alpha_hist), 6),
+        "alpha_t_max": round(max(alpha_hist), 6),
+        "alpha_t_final_by_horizon": [round(a, 6) for a in alpha_t],
+        "alpha_clip_hits_low": clip_low,
+        "alpha_clip_hits_high": clip_high,
+        "feedback_updates_applied": updates_applied,
+        "skipped_missing_feedback": skipped_missing,
+        "pending_feedback_at_end": len(pending),
+        "adaptation_delay_origins": _compute_adaptation_delay(origin_covs, nominal),
+        "calibration_origins": len(cal_abs_residuals_by_h[0]) if horizon > 0 else 0,
+        "eval_origins": len(stream_origins),
+        "gap_embargo": gap,
+        "replay_trace_sha256": sha256_bytes(trace_payload),
+        "note": (
+            "Chronological split-conformal coverage assumes approximate local exchangeability of residuals; monitor drift under non-stationarity."
+            if policy == "split_conformal"
+            else "Clipped online calibration updates strictly after feedback_available_at <= origin; bounded alpha_t prevents infinite intervals under extreme shifts but does not guarantee exact finite-sample coverage on arbitrary sequences."
+        ),
+    }
+    if return_trace:
+        out["trace"] = [asdict(st) for st in trace]
+    return out
+
+
 def detect_causal_anomalies(
     series: Sequence[float],
     *,
@@ -268,6 +599,10 @@ class TimeSeriesDiscoveryWorkflow:
         exogenous: Sequence[Sequence[float]] | None = None,
         anomaly_labels: Sequence[int] | None = None,
         enable_tree_lag: bool = True,
+        calibration_policy: str = "split_conformal",
+        aci_gamma: float = 0.05,
+        rolling_window: int = 40,
+        feedback_delay: int = 0,
         run_id: str = "ts-run-001",
         dataset_id: str = "timeseries_dataset",
     ) -> TimeSeriesRunReport:
@@ -327,13 +662,13 @@ class TimeSeriesDiscoveryWorkflow:
         cal_scores = {m: _error_metrics(flat_cal_true, [v for row in cal_preds[m] for v in row], naive_scale) for m in active_models}
         best_model = min(active_models, key=lambda m: (cal_scores[m]["rmse"], cal_scores[m]["mae"]))
 
-        # Horizon-specific split-conformal quantiles calibrated strictly on cal_origins.
-        q_by_h = [
-            conformal_quantile([abs(cal_trues[i][h] - cal_preds[best_model][i][h]) for i in range(len(cal_origins))], contract.alpha)
+        # Horizon-specific initial calibration residuals strictly on cal_origins.
+        cal_abs_by_h = [
+            [abs(cal_trues[i][h] - cal_preds[best_model][i][h]) for i in range(len(cal_origins))]
             for h in range(H)
         ]
 
-        # Untouched chronological test evaluation of all models + conformal intervals of best_model.
+        # Untouched chronological test evaluation of all models + causal conformal calibration.
         eval_trues: list[list[float]] = []
         eval_preds: dict[str, list[list[float]]] = {m: [] for m in active_models}
         for s in eval_origins:
@@ -347,33 +682,19 @@ class TimeSeriesDiscoveryWorkflow:
 
         flat_ev_true = [v for row in eval_trues for v in row]
         model_metrics = {m: _error_metrics(flat_ev_true, [v for row in eval_preds[m] for v in row], naive_scale) for m in active_models}
-        lows: list[float] = []
-        highs: list[float] = []
-        covered = 0
-        for i in range(len(eval_origins)):
-            for h in range(H):
-                pt = eval_preds[best_model][i][h]
-                lo = pt - q_by_h[h]
-                hi = pt + q_by_h[h]
-                lows.append(lo)
-                highs.append(hi)
-                if lo <= eval_trues[i][h] <= hi:
-                    covered += 1
-        n_ev_pts = max(1, len(flat_ev_true))
-        conformal = {
-            "method": "horizon_specific_split_conformal",
-            "alpha": contract.alpha,
-            "nominal_coverage": round(1.0 - contract.alpha, 4),
-            "empirical_coverage": round(covered / n_ev_pts, 6),
-            "mean_interval_width": round(sum(hi - lo for lo, hi in zip(lows, highs, strict=True)) / n_ev_pts, 6),
-            "pinball_loss_lower": round(pinball_loss(flat_ev_true, lows, contract.alpha / 2.0), 6),
-            "pinball_loss_upper": round(pinball_loss(flat_ev_true, highs, 1.0 - contract.alpha / 2.0), 6),
-            "q_by_horizon": [round(q, 6) for q in q_by_h],
-            "calibration_origins": len(cal_origins),
-            "eval_origins": len(eval_origins),
-            "gap_embargo": gap,
-            "note": "Chronological split-conformal coverage assumes approximate local exchangeability of residuals; monitor drift under non-stationarity.",
-        }
+        conformal = online_conformal_calibrate(
+            cal_abs_by_h,
+            eval_origins,
+            eval_preds[best_model],
+            eval_trues,
+            horizon=H,
+            gap=gap,
+            alpha=contract.alpha,
+            policy=calibration_policy,
+            gamma=aci_gamma,
+            rolling_window=rolling_window,
+            feedback_delay=feedback_delay,
+        )
 
         anom = detect_causal_anomalies(clean_y, window=min(12, max(4, min_tr // 2)), labels=anomaly_labels)
         anom_summary = {k: v for k, v in anom.items() if k not in ("flags", "scores")}
@@ -420,6 +741,8 @@ class TimeSeriesDiscoveryWorkflow:
 
 
 __all__ = [
+    "ConformalIntervalStep",
+    "SUPPORTED_CALIBRATION_POLICIES",
     "TemporalTaskContract",
     "TimeSeriesDiscoveryWorkflow",
     "TimeSeriesRunReport",
@@ -429,5 +752,6 @@ __all__ = [
     "forecast_drift",
     "forecast_exog_lag_ridge",
     "forecast_tree_lag_gbdt",
+    "online_conformal_calibrate",
     "pinball_loss",
 ]
