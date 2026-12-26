@@ -1,0 +1,26 @@
+{
+  "domain_id": "ranking_recommendation",
+  "schema_version": "amde-domain-pack/1.0.0",
+  "version": "1.0.0",
+  "lifecycle_state": "VALIDATED",
+  "title": "Learning-to-Rank & Hybrid Recommendation",
+  "description": "Query-group-aware ranking (Pointwise Ridge, Pairwise Logistic RankNet-linear) and SVD+content cold-start HybridRecommender evaluated with NDCG@k, MAP@k, and MRR.",
+  "supported_dataset_schemas": ["ranking_query_group_v1", "recommendation_interactions_v1"],
+  "adapter_entrypoint": "amde_v8.ranking:RankingDiscoveryWorkflow",
+  "algorithms": ["pointwise_ridge", "pairwise_logistic", "hybrid_svd_content"],
+  "operators": [],
+  "metrics": ["ndcg@10", "map@10", "mrr"],
+  "constraints": {
+    "strict_query_group_splits": true,
+    "cold_start_explicit_reporting": true,
+    "lazy_heavy_ml_imports": true
+  },
+  "experiment_templates": ["ranking_query_group_cv", "recommendation_cold_start_eval"],
+  "evaluation_protocols": ["QueryGroupKFold", "ColdStartSliceEval"],
+  "agkti_rules": ["PR-003", "PR-010", "PR-013", "PR-026"],
+  "failure_modes": ["within_query_split_leakage", "cold_start_zero_signal", "group_size_imbalance"],
+  "resource_profile": {"max_threads": 2, "requested_memory_mb": 512, "require_hard_limit": false},
+  "optional_dependencies": ["numpy>=1.24", "scipy>=1.10"],
+  "compatibility": {"amde_v8": ">=8.0.0rc1", "python": ">=3.10,<3.15"},
+  "provenance": {"source": "amde-v8-expansion", "based_on": "v7.5.0-foundation-freeze", "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e"}
+}

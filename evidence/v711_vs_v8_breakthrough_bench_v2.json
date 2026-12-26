@@ -1,0 +1,1364 @@
+{
+  "datasets": [
+    {
+      "name": "breast_cancer",
+      "per_seed": [
+        {
+          "seed": 11,
+          "v711_classic": {
+            "accuracy": 0.93007,
+            "balanced_accuracy": 0.913417,
+            "elapsed_ms": 8768.39,
+            "f1_macro": 0.923118,
+            "log_loss": 0.208875,
+            "peak_tracemalloc_mb": 7.22,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.958042,
+            "balanced_accuracy": 0.943396,
+            "brier": 0.032007,
+            "calibration_decision": "CALIBRATION_REJECTED_WORSENED_BRIER",
+            "ece": 0.027093,
+            "elapsed_ms": 8182.76,
+            "f1_macro": 0.953871,
+            "halving_rounds": 2,
+            "log_loss": 0.128416,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 2.75,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.2,
+              "logreg_c0.3": 0.4,
+              "logreg_c2.0": 0.4
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.958042,
+            "balanced_accuracy": 0.943396,
+            "brier": 0.032007,
+            "calibration_decision": "CALIBRATION_REJECTED_WORSENED_BRIER",
+            "ece": 0.027093,
+            "elapsed_ms": 8081.65,
+            "f1_macro": 0.953871,
+            "halving_rounds": 2,
+            "log_loss": 0.128416,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 2.62,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.2,
+              "logreg_c0.3": 0.4,
+              "logreg_c2.0": 0.4
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "logreg_c1.0",
+            "best_cv_score": 0.978873,
+            "candidates_planned": 4,
+            "elapsed_ms": 2638.32,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 1.3,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 22,
+          "v711_classic": {
+            "accuracy": 0.937063,
+            "balanced_accuracy": 0.930608,
+            "elapsed_ms": 7133.33,
+            "f1_macro": 0.932281,
+            "log_loss": 0.15305,
+            "peak_tracemalloc_mb": 2.18,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.958042,
+            "balanced_accuracy": 0.955031,
+            "brier": 0.034075,
+            "calibration_decision": "CALIBRATION_ACCEPTED",
+            "ece": 0.028466,
+            "elapsed_ms": 8041.4,
+            "f1_macro": 0.955031,
+            "halving_rounds": 2,
+            "log_loss": 0.110275,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.64,
+            "replay_verified": true,
+            "selected_members": {
+              "extra_trees": 0.05,
+              "logreg_c0.3": 0.05,
+              "logreg_c2.0": 0.9
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.958042,
+            "balanced_accuracy": 0.955031,
+            "brier": 0.034075,
+            "calibration_decision": "CALIBRATION_ACCEPTED",
+            "ece": 0.028466,
+            "elapsed_ms": 9026.66,
+            "f1_macro": 0.955031,
+            "halving_rounds": 2,
+            "log_loss": 0.110275,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.65,
+            "replay_verified": true,
+            "selected_members": {
+              "extra_trees": 0.05,
+              "logreg_c0.3": 0.05,
+              "logreg_c2.0": 0.9
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "logreg_c1.0",
+            "best_cv_score": 0.978873,
+            "candidates_planned": 4,
+            "elapsed_ms": 2599.85,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 1.24,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 33,
+          "v711_classic": {
+            "accuracy": 0.965035,
+            "balanced_accuracy": 0.964465,
+            "elapsed_ms": 8673.88,
+            "f1_macro": 0.962669,
+            "log_loss": 0.112434,
+            "peak_tracemalloc_mb": 2.11,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.972028,
+            "balanced_accuracy": 0.973899,
+            "brier": 0.020304,
+            "calibration_decision": "CALIBRATION_ACCEPTED",
+            "ece": 0.027892,
+            "elapsed_ms": 9144.11,
+            "f1_macro": 0.970246,
+            "halving_rounds": 2,
+            "log_loss": 0.06821,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.73,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.166667,
+              "logreg_c0.3": 0.166667,
+              "logreg_c2.0": 0.666667
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.972028,
+            "balanced_accuracy": 0.973899,
+            "brier": 0.020304,
+            "calibration_decision": "CALIBRATION_ACCEPTED",
+            "ece": 0.027892,
+            "elapsed_ms": 9643.6,
+            "f1_macro": 0.970246,
+            "halving_rounds": 2,
+            "log_loss": 0.06821,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.74,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.166667,
+              "logreg_c0.3": 0.166667,
+              "logreg_c2.0": 0.666667
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "logreg_c1.0",
+            "best_cv_score": 0.971831,
+            "candidates_planned": 4,
+            "elapsed_ms": 2827.91,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 1.24,
+            "status": "VERIFIED"
+          }
+        }
+      ],
+      "shape": [
+        569,
+        30
+      ],
+      "source": "sklearn/BSD-3-Clause",
+      "summary": {
+        "v711_classic": {
+          "mean_accuracy": 0.944056,
+          "mean_elapsed_ms": 8191.866667,
+          "mean_log_loss": 0.15812,
+          "mean_peak_tracemalloc_mb": 3.836667,
+          "ok_runs": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_cpu": {
+          "ensemble_selected_count": 3,
+          "mean_accuracy": 0.962704,
+          "mean_brier": 0.028795,
+          "mean_elapsed_ms": 8456.09,
+          "mean_log_loss": 0.1023,
+          "mean_peak_tracemalloc_mb": 2.706667,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_gbdt": {
+          "ensemble_selected_count": 3,
+          "mean_accuracy": 0.962704,
+          "mean_brier": 0.028795,
+          "mean_elapsed_ms": 8917.303333,
+          "mean_log_loss": 0.1023,
+          "mean_peak_tracemalloc_mb": 2.67,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_slice1_pipeline": {
+          "mean_accuracy": null,
+          "mean_elapsed_ms": 2688.693333,
+          "mean_peak_tracemalloc_mb": 1.26,
+          "ok_runs": 3,
+          "total_runs": 3
+        }
+      },
+      "task": "classification"
+    },
+    {
+      "name": "wine",
+      "per_seed": [
+        {
+          "seed": 11,
+          "v711_classic": {
+            "accuracy": 0.977778,
+            "balanced_accuracy": 0.977778,
+            "elapsed_ms": 7597.04,
+            "f1_macro": 0.979497,
+            "log_loss": 0.079096,
+            "peak_tracemalloc_mb": 2.37,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 1.0,
+            "balanced_accuracy": 1.0,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 9072.55,
+            "f1_macro": 1.0,
+            "halving_rounds": 2,
+            "log_loss": 0.050422,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 1.02,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.333333,
+              "logreg_c2.0": 0.666667
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 1.0,
+            "balanced_accuracy": 1.0,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 8582.06,
+            "f1_macro": 1.0,
+            "halving_rounds": 2,
+            "log_loss": 0.050422,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 1.41,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.333333,
+              "logreg_c2.0": 0.666667
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "rf_dnone_n32",
+            "best_cv_score": 0.985017,
+            "candidates_planned": 4,
+            "elapsed_ms": 3300.09,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 0.45,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 22,
+          "v711_classic": {
+            "accuracy": 0.933333,
+            "balanced_accuracy": 0.940741,
+            "elapsed_ms": 7330.59,
+            "f1_macro": 0.932529,
+            "log_loss": 0.1882,
+            "peak_tracemalloc_mb": 2.46,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.955556,
+            "balanced_accuracy": 0.953704,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 6538.61,
+            "f1_macro": 0.953704,
+            "halving_rounds": 2,
+            "log_loss": 0.111386,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 0.73,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c2.0": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.933333,
+            "balanced_accuracy": 0.940741,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 10303.34,
+            "f1_macro": 0.932529,
+            "halving_rounds": 2,
+            "log_loss": 0.164037,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 1.01,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.75,
+              "logreg_c2.0": 0.25
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "logreg_c1.0",
+            "best_cv_score": 1.0,
+            "candidates_planned": 4,
+            "elapsed_ms": 2302.87,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 0.41,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 33,
+          "v711_classic": {
+            "accuracy": 1.0,
+            "balanced_accuracy": 1.0,
+            "elapsed_ms": 7202.91,
+            "f1_macro": 1.0,
+            "log_loss": 0.041185,
+            "peak_tracemalloc_mb": 2.39,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.977778,
+            "balanced_accuracy": 0.981481,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 9011.18,
+            "f1_macro": 0.977143,
+            "halving_rounds": 2,
+            "log_loss": 0.048113,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 0.97,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c2.0": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.977778,
+            "balanced_accuracy": 0.981481,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 8552.63,
+            "f1_macro": 0.977143,
+            "halving_rounds": 2,
+            "log_loss": 0.048113,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 1.4,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c2.0": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "rf_dnone_n32",
+            "best_cv_score": 0.962626,
+            "candidates_planned": 4,
+            "elapsed_ms": 2856.97,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 0.45,
+            "status": "VERIFIED"
+          }
+        }
+      ],
+      "shape": [
+        178,
+        13
+      ],
+      "source": "sklearn/BSD-3-Clause",
+      "summary": {
+        "v711_classic": {
+          "mean_accuracy": 0.97037,
+          "mean_elapsed_ms": 7376.846667,
+          "mean_log_loss": 0.102827,
+          "mean_peak_tracemalloc_mb": 2.406667,
+          "ok_runs": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_cpu": {
+          "ensemble_selected_count": 1,
+          "mean_accuracy": 0.977778,
+          "mean_brier": null,
+          "mean_elapsed_ms": 8207.446667,
+          "mean_log_loss": 0.069974,
+          "mean_peak_tracemalloc_mb": 0.906667,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_gbdt": {
+          "ensemble_selected_count": 2,
+          "mean_accuracy": 0.97037,
+          "mean_brier": null,
+          "mean_elapsed_ms": 9146.01,
+          "mean_log_loss": 0.087524,
+          "mean_peak_tracemalloc_mb": 1.273333,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_slice1_pipeline": {
+          "mean_accuracy": null,
+          "mean_elapsed_ms": 2819.976667,
+          "mean_peak_tracemalloc_mb": 0.436667,
+          "ok_runs": 3,
+          "total_runs": 3
+        }
+      },
+      "task": "classification"
+    },
+    {
+      "name": "digits",
+      "per_seed": [
+        {
+          "seed": 11,
+          "v711_classic": {
+            "accuracy": 0.975556,
+            "balanced_accuracy": 0.975595,
+            "elapsed_ms": 5504.98,
+            "f1_macro": 0.975452,
+            "log_loss": 0.071195,
+            "peak_tracemalloc_mb": 7.7,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.971111,
+            "balanced_accuracy": 0.971199,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 11041.67,
+            "f1_macro": 0.971195,
+            "halving_rounds": 2,
+            "log_loss": 0.128233,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 7.9,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c0.3": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.971111,
+            "balanced_accuracy": 0.971199,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 10928.98,
+            "f1_macro": 0.971195,
+            "halving_rounds": 2,
+            "log_loss": 0.128233,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 7.91,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c0.3": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "rf_dnone_n32",
+            "best_cv_score": 0.959911,
+            "candidates_planned": 4,
+            "elapsed_ms": 7658.62,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 6.95,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 22,
+          "v711_classic": {
+            "accuracy": 0.971111,
+            "balanced_accuracy": 0.970985,
+            "elapsed_ms": 5547.73,
+            "f1_macro": 0.971054,
+            "log_loss": 0.081395,
+            "peak_tracemalloc_mb": 7.7,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.968889,
+            "balanced_accuracy": 0.968862,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 10664.05,
+            "f1_macro": 0.968846,
+            "halving_rounds": 2,
+            "log_loss": 0.121394,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 7.89,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c0.3": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.968889,
+            "balanced_accuracy": 0.968862,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 10872.34,
+            "f1_macro": 0.968846,
+            "halving_rounds": 2,
+            "log_loss": 0.121394,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 7.91,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c0.3": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "logreg_c0.2",
+            "best_cv_score": 0.96288,
+            "candidates_planned": 4,
+            "elapsed_ms": 7166.83,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 6.91,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 33,
+          "v711_classic": {
+            "accuracy": 0.968889,
+            "balanced_accuracy": 0.968977,
+            "elapsed_ms": 5728.73,
+            "f1_macro": 0.96896,
+            "log_loss": 0.099001,
+            "peak_tracemalloc_mb": 7.72,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.962222,
+            "balanced_accuracy": 0.962554,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 10584.27,
+            "f1_macro": 0.962385,
+            "halving_rounds": 2,
+            "log_loss": 0.125229,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 7.9,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c0.3": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.962222,
+            "balanced_accuracy": 0.962554,
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 10789.03,
+            "f1_macro": 0.962385,
+            "halving_rounds": 2,
+            "log_loss": 0.125229,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 7.9,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c0.3": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "logreg_c1.0",
+            "best_cv_score": 0.96288,
+            "candidates_planned": 4,
+            "elapsed_ms": 6839.09,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 6.91,
+            "status": "VERIFIED"
+          }
+        }
+      ],
+      "shape": [
+        1797,
+        64
+      ],
+      "source": "sklearn/BSD-3-Clause",
+      "summary": {
+        "v711_classic": {
+          "mean_accuracy": 0.971852,
+          "mean_elapsed_ms": 5593.813333,
+          "mean_log_loss": 0.083864,
+          "mean_peak_tracemalloc_mb": 7.706667,
+          "ok_runs": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_cpu": {
+          "ensemble_selected_count": 0,
+          "mean_accuracy": 0.967407,
+          "mean_brier": null,
+          "mean_elapsed_ms": 10763.33,
+          "mean_log_loss": 0.124952,
+          "mean_peak_tracemalloc_mb": 7.896667,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_gbdt": {
+          "ensemble_selected_count": 0,
+          "mean_accuracy": 0.967407,
+          "mean_brier": null,
+          "mean_elapsed_ms": 10863.45,
+          "mean_log_loss": 0.124952,
+          "mean_peak_tracemalloc_mb": 7.906667,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_slice1_pipeline": {
+          "mean_accuracy": null,
+          "mean_elapsed_ms": 7221.513333,
+          "mean_peak_tracemalloc_mb": 6.923333,
+          "ok_runs": 3,
+          "total_runs": 3
+        }
+      },
+      "task": "classification"
+    },
+    {
+      "name": "breast_cancer_nan5pct",
+      "per_seed": [
+        {
+          "seed": 11,
+          "v711_classic": {
+            "accuracy": 0.937063,
+            "balanced_accuracy": 0.92673,
+            "elapsed_ms": 6997.44,
+            "f1_macro": 0.931721,
+            "log_loss": 0.209386,
+            "peak_tracemalloc_mb": 2.25,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.958042,
+            "balanced_accuracy": 0.947275,
+            "brier": 0.034328,
+            "calibration_decision": "CALIBRATION_REJECTED_WORSENED_BRIER",
+            "ece": 0.029763,
+            "elapsed_ms": 7376.33,
+            "f1_macro": 0.954284,
+            "halving_rounds": 2,
+            "log_loss": 0.13217,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 2.45,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.2,
+              "logreg_c0.3": 0.4,
+              "logreg_c2.0": 0.4
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.958042,
+            "balanced_accuracy": 0.947275,
+            "brier": 0.034328,
+            "calibration_decision": "CALIBRATION_REJECTED_WORSENED_BRIER",
+            "ece": 0.029763,
+            "elapsed_ms": 7824.24,
+            "f1_macro": 0.954284,
+            "halving_rounds": 2,
+            "log_loss": 0.13217,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 2.43,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.2,
+              "logreg_c0.3": 0.4,
+              "logreg_c2.0": 0.4
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "elapsed_ms": 29.8,
+            "error": "ValidationError: Non-finite feature values rejected",
+            "peak_tracemalloc_mb": 0.53,
+            "status": "ERROR"
+          }
+        },
+        {
+          "seed": 22,
+          "v711_classic": {
+            "accuracy": 0.944056,
+            "balanced_accuracy": 0.94392,
+            "elapsed_ms": 7758.38,
+            "f1_macro": 0.940491,
+            "log_loss": 0.130953,
+            "peak_tracemalloc_mb": 2.27,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.965035,
+            "balanced_accuracy": 0.960587,
+            "brier": 0.031232,
+            "calibration_decision": "CALIBRATION_REJECTED_WORSENED_BRIER",
+            "ece": 0.035315,
+            "elapsed_ms": 6479.79,
+            "f1_macro": 0.962378,
+            "halving_rounds": 2,
+            "log_loss": 0.100573,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.42,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c2.0": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.965035,
+            "balanced_accuracy": 0.960587,
+            "brier": 0.031232,
+            "calibration_decision": "CALIBRATION_REJECTED_WORSENED_BRIER",
+            "ece": 0.035315,
+            "elapsed_ms": 6651.81,
+            "f1_macro": 0.962378,
+            "halving_rounds": 2,
+            "log_loss": 0.100573,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.41,
+            "replay_verified": true,
+            "selected_members": {
+              "logreg_c2.0": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "elapsed_ms": 16.08,
+            "error": "ValidationError: Non-finite feature values rejected",
+            "peak_tracemalloc_mb": 0.53,
+            "status": "ERROR"
+          }
+        },
+        {
+          "seed": 33,
+          "v711_classic": {
+            "accuracy": 0.972028,
+            "balanced_accuracy": 0.973899,
+            "elapsed_ms": 6979.27,
+            "f1_macro": 0.970246,
+            "log_loss": 0.103771,
+            "peak_tracemalloc_mb": 2.47,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "accuracy": 0.972028,
+            "balanced_accuracy": 0.973899,
+            "brier": 0.022652,
+            "calibration_decision": "CALIBRATION_ACCEPTED",
+            "ece": 0.032177,
+            "elapsed_ms": 8788.75,
+            "f1_macro": 0.970246,
+            "halving_rounds": 2,
+            "log_loss": 0.07192,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.7,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.142857,
+              "logreg_c0.3": 0.142857,
+              "logreg_c2.0": 0.714286
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "accuracy": 0.972028,
+            "balanced_accuracy": 0.973899,
+            "brier": 0.022652,
+            "calibration_decision": "CALIBRATION_ACCEPTED",
+            "ece": 0.032177,
+            "elapsed_ms": 7435.91,
+            "f1_macro": 0.970246,
+            "halving_rounds": 2,
+            "log_loss": 0.07192,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.59,
+            "replay_verified": true,
+            "selected_members": {
+              "hist_gbdt": 0.142857,
+              "logreg_c0.3": 0.142857,
+              "logreg_c2.0": 0.714286
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "elapsed_ms": 23.19,
+            "error": "ValidationError: Non-finite feature values rejected",
+            "peak_tracemalloc_mb": 0.53,
+            "status": "ERROR"
+          }
+        }
+      ],
+      "shape": [
+        569,
+        30
+      ],
+      "source": "sklearn/BSD-3-Clause+MCAR_5pct_NaN",
+      "summary": {
+        "v711_classic": {
+          "mean_accuracy": 0.951049,
+          "mean_elapsed_ms": 7245.03,
+          "mean_log_loss": 0.148037,
+          "mean_peak_tracemalloc_mb": 2.33,
+          "ok_runs": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_cpu": {
+          "ensemble_selected_count": 2,
+          "mean_accuracy": 0.965035,
+          "mean_brier": 0.029404,
+          "mean_elapsed_ms": 7548.29,
+          "mean_log_loss": 0.101554,
+          "mean_peak_tracemalloc_mb": 2.523333,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_gbdt": {
+          "ensemble_selected_count": 2,
+          "mean_accuracy": 0.965035,
+          "mean_brier": 0.029404,
+          "mean_elapsed_ms": 7303.986667,
+          "mean_log_loss": 0.101554,
+          "mean_peak_tracemalloc_mb": 2.476667,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_slice1_pipeline": {
+          "mean_accuracy": null,
+          "mean_elapsed_ms": 23.023333,
+          "mean_peak_tracemalloc_mb": 0.53,
+          "ok_runs": 0,
+          "total_runs": 3
+        }
+      },
+      "task": "classification"
+    },
+    {
+      "name": "diabetes",
+      "per_seed": [
+        {
+          "seed": 11,
+          "v711_classic": {
+            "elapsed_ms": 7426.04,
+            "mae": 46.833979,
+            "peak_tracemalloc_mb": 1.72,
+            "r2": 0.552042,
+            "rmse": 57.548675,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 5968.0,
+            "halving_rounds": 2,
+            "mae": 47.45619,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 1.14,
+            "r2": 0.528877,
+            "replay_verified": true,
+            "rmse": 59.017929,
+            "selected_members": {
+              "elastic_net": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 3518.97,
+            "halving_rounds": 2,
+            "mae": 47.45619,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 1.77,
+            "r2": 0.528877,
+            "replay_verified": true,
+            "rmse": 59.017929,
+            "selected_members": {
+              "elastic_net": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "ridge_a1.0",
+            "best_cv_score": 0.480989,
+            "candidates_planned": 4,
+            "elapsed_ms": 2131.4,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 0.54,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 22,
+          "v711_classic": {
+            "elapsed_ms": 6528.95,
+            "mae": 42.652268,
+            "peak_tracemalloc_mb": 1.99,
+            "r2": 0.485122,
+            "rmse": 56.144636,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 4895.88,
+            "halving_rounds": 2,
+            "mae": 43.770775,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 1.05,
+            "r2": 0.47602,
+            "replay_verified": true,
+            "rmse": 56.63868,
+            "selected_members": {
+              "elastic_net": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 1896.14,
+            "halving_rounds": 2,
+            "mae": 43.770775,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 1.77,
+            "r2": 0.47602,
+            "replay_verified": true,
+            "rmse": 56.63868,
+            "selected_members": {
+              "elastic_net": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "ridge_a1.0",
+            "best_cv_score": 0.467222,
+            "candidates_planned": 4,
+            "elapsed_ms": 2096.84,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 0.46,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 33,
+          "v711_classic": {
+            "elapsed_ms": 7258.22,
+            "mae": 41.856312,
+            "peak_tracemalloc_mb": 1.64,
+            "r2": 0.500824,
+            "rmse": 51.831626,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 4319.04,
+            "halving_rounds": 2,
+            "mae": 42.21555,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 0.85,
+            "r2": 0.493219,
+            "replay_verified": true,
+            "rmse": 52.224993,
+            "selected_members": {
+              "ridge_a1.0": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 3311.47,
+            "halving_rounds": 2,
+            "mae": 42.21555,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 1.57,
+            "r2": 0.493219,
+            "replay_verified": true,
+            "rmse": 52.224993,
+            "selected_members": {
+              "ridge_a1.0": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "ridge_a0.1",
+            "best_cv_score": 0.487261,
+            "candidates_planned": 4,
+            "elapsed_ms": 2034.99,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 0.54,
+            "status": "VERIFIED"
+          }
+        }
+      ],
+      "shape": [
+        442,
+        10
+      ],
+      "source": "sklearn/BSD-3-Clause",
+      "summary": {
+        "v711_classic": {
+          "mean_elapsed_ms": 7071.07,
+          "mean_peak_tracemalloc_mb": 1.783333,
+          "mean_r2": 0.512663,
+          "mean_rmse": 55.174979,
+          "ok_runs": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_cpu": {
+          "ensemble_selected_count": 0,
+          "mean_elapsed_ms": 5060.973333,
+          "mean_peak_tracemalloc_mb": 1.013333,
+          "mean_r2": 0.499372,
+          "mean_rmse": 55.960534,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_gbdt": {
+          "ensemble_selected_count": 0,
+          "mean_elapsed_ms": 2908.86,
+          "mean_peak_tracemalloc_mb": 1.703333,
+          "mean_r2": 0.499372,
+          "mean_rmse": 55.960534,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_slice1_pipeline": {
+          "mean_elapsed_ms": 2087.743333,
+          "mean_peak_tracemalloc_mb": 0.513333,
+          "mean_rmse": null,
+          "ok_runs": 3,
+          "total_runs": 3
+        }
+      },
+      "task": "regression"
+    },
+    {
+      "name": "openml_space_ga_507",
+      "per_seed": [
+        {
+          "seed": 11,
+          "v711_classic": {
+            "elapsed_ms": 7646.86,
+            "mae": 0.074602,
+            "peak_tracemalloc_mb": 2.01,
+            "r2": 0.713977,
+            "rmse": 0.101922,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 6258.59,
+            "halving_rounds": 2,
+            "mae": 0.076771,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.38,
+            "r2": 0.708395,
+            "replay_verified": true,
+            "rmse": 0.102912,
+            "selected_members": {
+              "hist_gbdt": 0.666667,
+              "ridge_a1.0": 0.333333
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 6259.76,
+            "halving_rounds": 2,
+            "mae": 0.076771,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.35,
+            "r2": 0.708395,
+            "replay_verified": true,
+            "rmse": 0.102912,
+            "selected_members": {
+              "hist_gbdt": 0.666667,
+              "ridge_a1.0": 0.333333
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "rf_reg_dnone",
+            "best_cv_score": 0.6218,
+            "candidates_planned": 4,
+            "elapsed_ms": 5153.12,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 2.03,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 22,
+          "v711_classic": {
+            "elapsed_ms": 7337.81,
+            "mae": 0.07628,
+            "peak_tracemalloc_mb": 2.95,
+            "r2": 0.705589,
+            "rmse": 0.105511,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 8185.26,
+            "halving_rounds": 2,
+            "mae": 0.080428,
+            "memory_limit_enforced": false,
+            "pareto_count": 3,
+            "peak_tracemalloc_mb": 2.45,
+            "r2": 0.686983,
+            "replay_verified": true,
+            "rmse": 0.108794,
+            "selected_members": {
+              "hist_gbdt": 0.666667,
+              "ridge_a1.0": 0.333333
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_adaptive_gbdt": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 7602.0,
+            "halving_rounds": 2,
+            "mae": 0.080428,
+            "memory_limit_enforced": false,
+            "pareto_count": 3,
+            "peak_tracemalloc_mb": 2.47,
+            "r2": 0.686983,
+            "replay_verified": true,
+            "rmse": 0.108794,
+            "selected_members": {
+              "hist_gbdt": 0.666667,
+              "ridge_a1.0": 0.333333
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "PARTIAL_BUDGET_EXHAUSTED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "rf_reg_dnone",
+            "best_cv_score": 0.633449,
+            "candidates_planned": 4,
+            "elapsed_ms": 5185.44,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 2.03,
+            "status": "VERIFIED"
+          }
+        },
+        {
+          "seed": 33,
+          "v711_classic": {
+            "elapsed_ms": 8283.01,
+            "mae": 0.075506,
+            "peak_tracemalloc_mb": 2.11,
+            "r2": 0.69133,
+            "rmse": 0.118504,
+            "status": "OK"
+          },
+          "v8_adaptive_cpu": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 2312.75,
+            "halving_rounds": 2,
+            "mae": 0.098136,
+            "memory_limit_enforced": false,
+            "pareto_count": 1,
+            "peak_tracemalloc_mb": 1.69,
+            "r2": 0.584194,
+            "replay_verified": true,
+            "rmse": 0.13754,
+            "selected_members": {
+              "ridge_a1.0": 1.0
+            },
+            "selection_decision": "SELECTED_SINGLE",
+            "status": "COMPLETED"
+          },
+          "v8_adaptive_gbdt": {
+            "calibration_decision": "NOT_APPLICABLE",
+            "elapsed_ms": 6075.36,
+            "halving_rounds": 2,
+            "mae": 0.076425,
+            "memory_limit_enforced": false,
+            "pareto_count": 2,
+            "peak_tracemalloc_mb": 2.36,
+            "r2": 0.689223,
+            "replay_verified": true,
+            "rmse": 0.118908,
+            "selected_members": {
+              "hist_gbdt": 0.75,
+              "ridge_a1.0": 0.25
+            },
+            "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+            "status": "COMPLETED"
+          },
+          "v8_slice1_pipeline": {
+            "best_candidate_id": "rf_reg_dnone",
+            "best_cv_score": 0.632407,
+            "candidates_planned": 4,
+            "elapsed_ms": 5010.83,
+            "note": "CV-only API (V8 Slice 1 DiscoveryPipeline does not expose held-out predict() or NaN imputation).",
+            "peak_tracemalloc_mb": 2.03,
+            "status": "VERIFIED"
+          }
+        }
+      ],
+      "shape": [
+        3107,
+        6
+      ],
+      "source": "openml/507/local_cache",
+      "summary": {
+        "v711_classic": {
+          "mean_elapsed_ms": 7755.893333,
+          "mean_peak_tracemalloc_mb": 2.356667,
+          "mean_r2": 0.703632,
+          "mean_rmse": 0.108646,
+          "ok_runs": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_cpu": {
+          "ensemble_selected_count": 2,
+          "mean_elapsed_ms": 5585.533333,
+          "mean_peak_tracemalloc_mb": 2.173333,
+          "mean_r2": 0.659857,
+          "mean_rmse": 0.116415,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_adaptive_gbdt": {
+          "ensemble_selected_count": 3,
+          "mean_elapsed_ms": 6645.706667,
+          "mean_peak_tracemalloc_mb": 2.393333,
+          "mean_r2": 0.694867,
+          "mean_rmse": 0.110205,
+          "ok_runs": 3,
+          "replay_verified_count": 3,
+          "total_runs": 3
+        },
+        "v8_slice1_pipeline": {
+          "mean_elapsed_ms": 5116.463333,
+          "mean_peak_tracemalloc_mb": 2.03,
+          "mean_rmse": null,
+          "ok_runs": 3,
+          "total_runs": 3
+        }
+      },
+      "task": "regression"
+    }
+  ],
+  "lightgbm_loadable": true,
+  "n_jobs": 1,
+  "note": "Fair head-to-head on identical splits, seeds, n_jobs=1, time_budget_s=8.0. V8 Slice 1 DiscoveryPipeline is CV-only and rejects NaN; V8 AdaptiveDiscoveryEngine runs multi-fidelity screening, OOF Caruana, calibration gate, drift check, and verifiable CAS+WAL replay.",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "process_peak_rss_mb": 694.31,
+  "python": "3.14.4",
+  "schema": "amde-v711-vs-v8-breakthrough-bench/1.0.0",
+  "seeds": [
+    11,
+    22,
+    33
+  ],
+  "time_budget_s": 8.0
+}

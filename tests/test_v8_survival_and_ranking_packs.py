@@ -1,0 +1,151 @@
+"""Unit & canonical V7.5 integration tests for Survival & Ranking Domain Packs."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+from amde_v75.core import ValidationError
+from amde_v75.data import ArtifactRegistry, ExperimentStore
+from amde_v75.ledger import WalEventLedger
+from amde_v8.ranking import (
+    HybridRecommender,
+    PairwiseLogisticRanker,
+    PointwiseRidgeRanker,
+    RankingDiscoveryWorkflow,
+    average_precision_at_k,
+    ndcg_at_k,
+    reciprocal_rank,
+)
+from amde_v8.survival import (
+    KaplanMeierEstimator,
+    RegularizedCoxPH,
+    SurvivalDiscoveryWorkflow,
+    WeibullAFT,
+    harrell_c_index,
+    integrated_brier_score_ipcw,
+)
+
+
+def test_survival_and_ranking_lazy_imports() -> None:
+    res = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; import amde_v8.survival, amde_v8.ranking; "
+            "print(any(m in sys.modules for m in ('numpy','scipy','sklearn','torch')))",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    assert res.stdout.strip() == "False"
+
+
+def test_kaplan_meier_exact_hand_computed() -> None:
+    # Times: 1(ev), 2(cens), 3(ev), 4(ev) -> S(1)=3/4, S(2)=3/4, S(3)=3/4*1/2=3/8, S(4)=0
+    km = KaplanMeierEstimator().fit([1, 2, 3, 4], [1, 0, 1, 1])
+    probs = km.predict_at([0.5, 1.0, 2.0, 3.0, 4.0])
+    assert math.isclose(float(probs[0]), 1.0, abs_tol=1e-9)
+    assert math.isclose(float(probs[1]), 0.75, abs_tol=1e-9)
+    assert math.isclose(float(probs[2]), 0.75, abs_tol=1e-9)
+    assert math.isclose(float(probs[3]), 0.375, abs_tol=1e-9)
+    assert math.isclose(float(probs[4]), 0.0, abs_tol=1e-9)
+
+
+def test_survival_validation_rejects_invalid_times_and_events() -> None:
+    X = np.ones((8, 2))
+    with pytest.raises(ValidationError):
+        RegularizedCoxPH().fit(X, [0.0] + [1.0] * 7, [1] * 8)
+    with pytest.raises(ValidationError):
+        WeibullAFT().fit(X, [1.0] * 8, [2] + [1] * 7)
+
+
+def test_survival_workflow_censoring_cohort_and_loco_canonical(tmp_path: Path) -> None:
+    rng = np.random.default_rng(101)
+    n = 180
+    X = rng.normal(0.0, 1.0, size=(n, 4))
+    X[3, 1] = np.nan  # verify fold median imputation
+    beta = np.array([1.1, -0.8, 0.4, 0.0])
+    rate = np.exp(X[:, :3] @ beta[:3])
+    # Fill NaN row for true event generation only.
+    rate = np.where(np.isfinite(rate), rate, 1.0)
+    event_times = rng.exponential(1.0 / np.clip(rate, 0.05, 20.0)) + 0.05
+    censor_times = rng.exponential(2.0, size=n) + 0.05
+    times = np.minimum(event_times, censor_times)
+    events = (event_times <= censor_times).astype(np.int64)
+    # Two imbalanced cohorts (abundant registry vs smaller trial)
+    cohorts = ["registry"] * 130 + ["trial"] * 50
+
+    cox = RegularizedCoxPH(l2=0.3).fit(X[:120], times[:120], events[:120])
+    aft = WeibullAFT(l2=0.3).fit(X[:120], times[:120], events[:120])
+    c_cox = harrell_c_index(times[120:], events[120:], cox.predict_risk(X[120:]))
+    c_aft = harrell_c_index(times[120:], events[120:], aft.predict_risk(X[120:]))
+    assert c_cox >= 0.72
+    assert c_aft >= 0.72
+
+    grid = np.linspace(float(np.quantile(times[:120], 0.2)), float(np.quantile(times[:120], 0.8)), 6)
+    ibs_rep = integrated_brier_score_ipcw(times[:120], events[:120], times[120:], events[120:], cox.predict_survival(X[120:], grid), grid)
+    assert 0.0 <= ibs_rep["ibs"] <= 0.30
+
+    ws = tmp_path / "surv_ws"
+    rep = SurvivalDiscoveryWorkflow(ws).run(X, times, events, cohorts=cohorts, run_id="surv-e2e", n_splits=4, l2=0.3, seed=42)
+    assert rep.status == "COMPLETED"
+    assert rep.medical_validity_claim is False
+    assert rep.cv_metrics[rep.selected_model]["harrell_c_index"] >= 0.72
+    assert "registry" in rep.cohort_metrics and "trial" in rep.cohort_metrics
+    assert "registry" in rep.loco_ood_metrics and "trial" in rep.loco_ood_metrics
+    assert ArtifactRegistry(ws / "cas").get_bytes(rep.report_artifact_sha256)
+    with WalEventLedger(ws / "ledger.sqlite3") as ledger:
+        ok, head, _ = ledger.verify_chain_streaming()
+        assert ok is True and head >= 1
+    with ExperimentStore(ws / "experiments.sqlite3") as store:
+        assert store is not None
+
+
+def test_ranking_metrics_closed_form_and_pairwise_workflow(tmp_path: Path) -> None:
+    # Closed-form checks
+    assert math.isclose(ndcg_at_k([3, 2, 0], [0.9, 0.5, 0.1], k=3), 1.0, abs_tol=1e-9)
+    assert math.isclose(reciprocal_rank([0, 0, 1], [0.9, 0.5, 0.1]), 1.0 / 3.0, abs_tol=1e-9)
+    assert math.isclose(average_precision_at_k([1, 0, 1], [0.9, 0.5, 0.1], k=3), (1.0 + 2.0 / 3.0) / 2.0, abs_tol=1e-9)
+
+    rng = np.random.default_rng(77)
+    w_true = np.array([1.2, -0.9, 0.6, 0.1])
+    rows, rels, qids = [], [], []
+    for q in range(24):
+        Xq = rng.normal(0.0, 1.0, size=(8, 4))
+        score_q = Xq @ w_true + rng.normal(0.0, 0.25, size=8)
+        ranks = np.argsort(np.argsort(score_q))
+        rel_q = np.where(ranks >= 6, 3.0, np.where(ranks >= 4, 1.0, 0.0))
+        rows.append(Xq)
+        rels.extend(rel_q.tolist())
+        qids.extend([f"q{q}"] * 8)
+    X_all = np.vstack(rows)
+
+    pw = PairwiseLogisticRanker(l2=0.5, seed=77).fit(X_all[:128], rels[:128], qids[:128])
+    pr = PointwiseRidgeRanker(l2=1.0).fit(X_all[:128], rels[:128], qids[:128])
+    assert len(pw.predict(X_all[128:], qids[128:])) == 64
+    assert len(pr.predict(X_all[128:], qids[128:])) == 64
+
+    ws = tmp_path / "rank_ws"
+    rep = RankingDiscoveryWorkflow(ws).run(X_all, rels, qids, k=5, n_splits=4, run_id="rank-e2e", seed=77)
+    assert rep.status == "COMPLETED"
+    assert rep.cv_metrics[rep.selected_model]["ndcg@5"] >= 0.80
+    assert ArtifactRegistry(ws / "cas").get_bytes(rep.report_artifact_sha256)
+    with WalEventLedger(ws / "ledger.sqlite3") as ledger:
+        ok, _, _ = ledger.verify_chain_streaming()
+        assert ok is True
+
+    # Cold-start hybrid recommender test
+    interactions = [("u1", "i1", 5.0), ("u1", "i2", 4.0), ("u2", "i1", 4.5), ("u2", "i3", 2.0), ("u3", "i2", 4.0), ("u3", "i3", 1.5)]
+    item_feats = {"i1": [1.0, 0.0], "i2": [0.9, 0.1], "i3": [0.0, 1.0], "i_cold": [1.0, 0.0]}
+    rec = HybridRecommender(rank=2).fit(interactions, item_features=item_feats)
+    out = rec.predict_pairs([("u1", "i3"), ("u_new", "i_cold")])
+    assert out["cold_start_count"] == 1
+    assert out["scores"][1] > out["scores"][0]  # cold-start content matches high-rated [1,0] items

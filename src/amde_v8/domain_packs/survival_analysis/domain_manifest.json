@@ -1,0 +1,27 @@
+{
+  "domain_id": "survival_analysis",
+  "schema_version": "amde-domain-pack/1.0.0",
+  "version": "1.0.0",
+  "lifecycle_state": "VALIDATED",
+  "title": "Survival & Event-Time Intelligence",
+  "description": "Censoring-aware time-to-event modeling (Kaplan-Meier, L2 Breslow Cox PH, Weibull AFT), Harrell's C, Uno's IPCW C, IPCW Integrated Brier Score, and independent cohort/LOCO OOD evaluation. Not a clinical validity claim.",
+  "supported_dataset_schemas": ["survival_right_censored_v1"],
+  "adapter_entrypoint": "amde_v8.survival:SurvivalDiscoveryWorkflow",
+  "algorithms": ["kaplan_meier", "cox_ph_l2", "weibull_aft", "cox_aft_blend"],
+  "operators": [],
+  "metrics": ["harrell_c_index", "uno_c_index", "ipcw_ibs"],
+  "constraints": {
+    "right_censoring_aware": true,
+    "medical_validity_claim": false,
+    "train_only_ipcw_censoring_km": true,
+    "lazy_heavy_ml_imports": true
+  },
+  "experiment_templates": ["survival_event_stratified_cv", "survival_loco_cohort_ood"],
+  "evaluation_protocols": ["EventStratifiedKFold", "LeaveOneCohortOut", "TrainingOnlyIPCW"],
+  "agkti_rules": ["PR-003", "PR-010", "PR-013", "PR-026"],
+  "failure_modes": ["ph_assumption_violation", "heavy_censoring_tail_instability", "cohort_shift"],
+  "resource_profile": {"max_threads": 2, "requested_memory_mb": 512, "require_hard_limit": false},
+  "optional_dependencies": ["numpy>=1.24", "scipy>=1.10"],
+  "compatibility": {"amde_v8": ">=8.0.0rc1", "python": ">=3.10,<3.15"},
+  "provenance": {"source": "amde-v8-expansion", "based_on": "v7.5.0-foundation-freeze", "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e"}
+}
