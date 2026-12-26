@@ -37,7 +37,7 @@ def _make_manifest(
     *,
     capability_id: str,
     modality: str,
-    optional_deps: tuple[str, ...],
+    required_deps: tuple[str, ...],
     memory_mb: float,
     license_name: str,
     provenance: str,
@@ -51,14 +51,14 @@ def _make_manifest(
         supported_tasks=(modality, "classification") if modality == "image_2d" else (modality,),
         supported_modalities=(modality,),
         required_profile="full",
-        optional_deps=optional_deps,
+        required_deps=required_deps,
         requires_gpu=False,
         estimated_memory_mb=memory_mb,
         runtime_class="cpu_bound",
         known_failure_modes=known_failure_modes,
         verification_status="VERIFIED",
         qualification_status="INTEGRATION_TESTED",
-        evidence_refs=("tests/test_v8_neural_providers.py",),
+        evidence_refs=("tests/test_v8_neural_providers.py", "tests/test_v8_neural_e2e.py"),
         license_name=license_name,
         provenance=provenance,
     )
@@ -79,7 +79,7 @@ class _TorchvisionImageBackboneProvider:
         self.manifest = _make_manifest(
             capability_id=f"amde.v8.neural.vision.{self._ARCH}",
             modality="image_2d",
-            optional_deps=("torch", "torchvision"),
+            required_deps=("torch", "torchvision"),
             memory_mb=512.0 if self._ARCH == "vit_b_16" else 256.0,
             license_name="BSD-3-Clause (torchvision code); ImageNet-1K pretrained weights research-terms",
             provenance=self._WEIGHTS_NOTE,
@@ -187,15 +187,16 @@ class TorchvisionViTB16Provider(_TorchvisionImageBackboneProvider):
 class HuggingFaceTextEncoderProvider:
     """Lazy pretrained Transformer text encoder (`sentence-transformers/all-MiniLM-L6-v2`, Apache-2.0)."""
 
-    def __init__(self, model_id: str = "sentence-transformers/all-MiniLM-L6-v2") -> None:
+    def __init__(self, model_id: str = "sentence-transformers/all-MiniLM-L6-v2", *, local_files_only: bool = False) -> None:
         self.model_id = model_id
+        self.local_files_only = bool(local_files_only)
         self._tokenizer: Any = None
         self._model: Any = None
         self._device = "cpu"
         self.manifest = _make_manifest(
             capability_id="amde.v8.neural.text.hf_transformer",
             modality="text",
-            optional_deps=("torch", "transformers"),
+            required_deps=("torch", "transformers"),
             memory_mb=512.0,
             license_name="Apache-2.0 (model & transformers library)",
             provenance=f"huggingface:{model_id}",
@@ -210,8 +211,8 @@ class HuggingFaceTextEncoderProvider:
 
         if device != "cpu" and not torch.cuda.is_available():
             raise ValidationError(f"Requested device {device!r} unavailable")
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model_id)
-        self._model = AutoModel.from_pretrained(self.model_id).to(device)
+        self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, local_files_only=self.local_files_only)
+        self._model = AutoModel.from_pretrained(self.model_id, local_files_only=self.local_files_only).to(device)
         self._model.eval()
         self._device = device
 
@@ -249,15 +250,16 @@ class HuggingFaceTextEncoderProvider:
 class HuggingFaceAudioEncoderProvider:
     """Lazy pretrained Wav2Vec2 speech/audio encoder (`facebook/wav2vec2-base-960h`, Apache-2.0)."""
 
-    def __init__(self, model_id: str = "facebook/wav2vec2-base-960h") -> None:
+    def __init__(self, model_id: str = "facebook/wav2vec2-base-960h", *, local_files_only: bool = False) -> None:
         self.model_id = model_id
+        self.local_files_only = bool(local_files_only)
         self._processor: Any = None
         self._model: Any = None
         self._device = "cpu"
         self.manifest = _make_manifest(
             capability_id="amde.v8.neural.audio.wav2vec2",
             modality="audio",
-            optional_deps=("torch", "transformers"),
+            required_deps=("torch", "transformers"),
             memory_mb=1024.0,
             license_name="Apache-2.0 (facebook/wav2vec2-base-960h & transformers)",
             provenance=f"huggingface:{model_id}",
@@ -272,8 +274,8 @@ class HuggingFaceAudioEncoderProvider:
 
         if device != "cpu" and not torch.cuda.is_available():
             raise ValidationError(f"Requested device {device!r} unavailable")
-        self._processor = AutoProcessor.from_pretrained(self.model_id)
-        self._model = AutoModel.from_pretrained(self.model_id).to(device)
+        self._processor = AutoProcessor.from_pretrained(self.model_id, local_files_only=self.local_files_only)
+        self._model = AutoModel.from_pretrained(self.model_id, local_files_only=self.local_files_only).to(device)
         self._model.eval()
         self._device = device
 

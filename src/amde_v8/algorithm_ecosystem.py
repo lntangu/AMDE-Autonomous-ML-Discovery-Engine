@@ -541,12 +541,132 @@ def run_voting_ensemble_eval(
     raise ValidationError(f"Unsupported ensemble task: {task!r}")
 
 
+def _caruana_regression_weights(
+    oof_preds: dict[str, list[float]],
+    y_true: Sequence[float],
+    *,
+    max_steps: int = 20,
+) -> dict[str, float]:
+    """Leak-free greedy forward ensemble selection (Caruana et al.) minimizing OOF RMSE."""
+    names = sorted(oof_preds)
+    n = len(y_true)
+    if not names or n == 0:
+        raise ValidationError("Cannot compute ensemble weights on empty OOF predictions")
+    counts = {k: 0 for k in names}
+    running = [0.0] * n
+    best_rmse = math.inf
+    for step in range(1, max_steps + 1):
+        best_cand = None
+        cand_best_rmse = math.inf
+        for k in names:
+            pk = oof_preds[k]
+            mse = 0.0
+            for i in range(n):
+                diff = (running[i] + pk[i]) / step - float(y_true[i])
+                mse += diff * diff
+            rmse = math.sqrt(mse / n)
+            if rmse < cand_best_rmse:
+                cand_best_rmse = rmse
+                best_cand = k
+        if best_cand is None:
+            break
+        # Stop early once adding members no longer strictly improves OOF RMSE.
+        if step > 1 and cand_best_rmse >= best_rmse - 1e-9:
+            break
+        counts[best_cand] += 1
+        pk = oof_preds[best_cand]
+        for i in range(n):
+            running[i] += pk[i]
+        best_rmse = cand_best_rmse
+    total = sum(counts.values())
+    if total == 0:
+        best_single = min(
+            names,
+            key=lambda k: math.sqrt(sum((oof_preds[k][i] - float(y_true[i])) ** 2 for i in range(n)) / n),
+        )
+        return {k: (1.0 if k == best_single else 0.0) for k in names}
+    return {k: round(counts[k] / total, 6) for k in names}
+
+
+def run_oof_weighted_regression_ensemble(
+    algo_ids: Sequence[str],
+    X_train: Any,
+    y_train: Any,
+    X_test: Any,
+    y_test: Any,
+    *,
+    n_splits: int = 5,
+    max_steps: int = 20,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Leak-free OOF-weighted regression ensemble (Caruana selection strictly on `X_train`/`y_train`).
+
+    Never touches `X_test`/`y_test` during member selection, weight fitting, or pruning.
+    """
+    import time
+    import numpy as np
+    from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+    from sklearn.model_selection import KFold
+
+    t0 = time.perf_counter()
+    if len(algo_ids) < 2:
+        raise ValidationError("OOF weighted ensemble requires at least 2 candidate algorithms")
+    Xtr = np.asarray(X_train, dtype=np.float64)
+    ytr = np.asarray(y_train, dtype=np.float64)
+    Xte = np.asarray(X_test, dtype=np.float64)
+    yte = np.asarray(y_test, dtype=np.float64)
+    if Xtr.shape[0] < 4:
+        raise ValidationError("Need at least 4 training rows for OOF weighted ensemble")
+    k_folds = max(2, min(int(n_splits), int(Xtr.shape[0])))
+    kf = KFold(n_splits=k_folds, shuffle=True, random_state=seed)
+
+    oof_preds: dict[str, list[float]] = {aid: [0.0] * len(ytr) for aid in algo_ids}
+    oof_rmse: dict[str, float] = {}
+    for aid in algo_ids:
+        for tr_idx, va_idx in kf.split(Xtr):
+            est = _make_reg(aid, seed)
+            est.fit(Xtr[tr_idx], ytr[tr_idx])
+            p_va = est.predict(Xtr[va_idx])
+            for pos, val in zip(va_idx, p_va, strict=True):
+                oof_preds[aid][int(pos)] = float(val)
+        oof_rmse[aid] = round(math.sqrt(float(mean_squared_error(ytr, oof_preds[aid]))), 6)
+
+    weights = _caruana_regression_weights(oof_preds, ytr.tolist(), max_steps=max_steps)
+    # Fit full-train models ONLY for members receiving non-zero weight (saves compute!).
+    pred_test = np.zeros(len(yte), dtype=np.float64)
+    active_members: list[str] = []
+    w_sum = 0.0
+    for aid, w in weights.items():
+        if w <= 0.0:
+            continue
+        est = _make_reg(aid, seed)
+        est.fit(Xtr, ytr)
+        pred_test += w * np.asarray(est.predict(Xte), dtype=np.float64)
+        active_members.append(aid)
+        w_sum += w
+    if w_sum > 0.0:
+        pred_test /= w_sum
+
+    return {
+        "algo_id": f"oof_weighted:{'+'.join(active_members)}",
+        "task": "regression",
+        "weights": weights,
+        "oof_rmse_by_member": oof_rmse,
+        "n_splits": k_folds,
+        "rmse": round(math.sqrt(float(mean_squared_error(yte, pred_test))), 6),
+        "mae": round(float(mean_absolute_error(yte, pred_test)), 6),
+        "r2": round(float(r2_score(yte, pred_test)), 6),
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+    }
+
+
 __all__ = [
     "build_feature_pipeline",
     "list_algorithm_families",
     "pareto_frontier",
     "run_derivative_free_optimizer",
     "run_gradient_optimizer",
+    "run_oof_weighted_regression_ensemble",
     "run_supervised_eval",
     "run_unsupervised_eval",
     "run_voting_ensemble_eval",
