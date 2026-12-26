@@ -153,6 +153,82 @@
       "availability": {
         "entrypoint_present": true,
         "optional_deps": {
+          "catboost": true,
+          "lightgbm": true,
+          "xgboost": true
+        },
+        "required_deps": {
+          "numpy": true,
+          "sklearn": true
+        },
+        "runnable": true
+      },
+      "capability_id": "amde.v8.adaptive_discovery_engine",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.discovery_engine",
+      "estimated_memory_mb": 256.0,
+      "evidence_refs": [
+        "tests/test_v8_adaptive_discovery_engine.py",
+        "evidence/v711_vs_v8_breakthrough_bench_v1.json"
+      ],
+      "fallback_id": "amde.v75.classic_automl",
+      "known_failure_modes": [
+        "unprivileged_cgroup_memory_limit_monitored_only",
+        "multiclass_platt_calibration_not_applicable"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "lightgbm",
+        "xgboost",
+        "catboost"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_deps": [
+        "numpy",
+        "sklearn"
+      ],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "cpu_bound",
+      "subsystem": "discovery_engine",
+      "supported_metrics": [
+        "accuracy",
+        "balanced_accuracy",
+        "f1_macro",
+        "log_loss",
+        "brier",
+        "ece",
+        "rmse",
+        "mae",
+        "r2"
+      ],
+      "supported_modalities": [
+        "tabular",
+        "multimodal",
+        "image_2d",
+        "text",
+        "audio"
+      ],
+      "supported_regimes": [
+        "small",
+        "medium_or_high_dim",
+        "constrained_or_large",
+        "standard"
+      ],
+      "supported_tasks": [
+        "classification",
+        "regression",
+        "multimodal"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
           "_amde_v75_core": false
         },
         "required_deps": {},
@@ -956,7 +1032,8 @@
       "entrypoint_module": "amde_v8.modalities.neural_providers",
       "estimated_memory_mb": 64.0,
       "evidence_refs": [
-        "tests/test_v8_neural_providers.py"
+        "tests/test_v8_neural_providers.py",
+        "tests/test_v8_full_canonical_integration.py"
       ],
       "fallback_id": null,
       "known_failure_modes": [],
@@ -964,7 +1041,7 @@
       "metadata": {},
       "optional_deps": [],
       "provenance": "amde_unified",
-      "qualification_status": "UNIT_TESTED",
+      "qualification_status": "INTEGRATION_TESTED",
       "required_deps": [],
       "required_profile": "full",
       "requires_gpu": false,
@@ -1446,6 +1523,6 @@
       "version": "8.0.0rc1"
     }
   ],
-  "count": 32,
+  "count": 33,
   "schema": "amde-v8-capability-inventory/1.0.0"
 }

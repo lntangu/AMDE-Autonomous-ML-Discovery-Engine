@@ -61,6 +61,21 @@
       "verification_status": "VERIFIED"
     },
     {
+      "capability_id": "amde.v8.adaptive_discovery_engine",
+      "evidence_refs": [
+        "tests/test_v8_adaptive_discovery_engine.py",
+        "evidence/v711_vs_v8_breakthrough_bench_v1.json"
+      ],
+      "known_failure_modes": [
+        "unprivileged_cgroup_memory_limit_monitored_only",
+        "multiclass_platt_calibration_not_applicable"
+      ],
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
       "capability_id": "amde.v8.algo_discovery",
       "evidence_refs": [
         "tests/test_v8_slice2.py"
@@ -283,10 +298,11 @@
     {
       "capability_id": "amde.v8.neural.cross_modal_fusion",
       "evidence_refs": [
-        "tests/test_v8_neural_providers.py"
+        "tests/test_v8_neural_providers.py",
+        "tests/test_v8_full_canonical_integration.py"
       ],
       "known_failure_modes": [],
-      "qualification_status": "UNIT_TESTED",
+      "qualification_status": "INTEGRATION_TESTED",
       "required_profile": "full",
       "runnable_in_env": true,
       "verification_status": "VERIFIED"
@@ -420,7 +436,7 @@
     }
   ],
   "schema": "amde-v8-qualification-matrix/1.0.0",
-  "total_capabilities": 32,
+  "total_capabilities": 33,
   "voi_calibration_status": "UNCALIBRATED_FAILED_TO_BEAT_CONSTANT_BASELINE_ON_116_HOLDOUT",
   "voi_strict_dedup_holdout_count": 101
 }
