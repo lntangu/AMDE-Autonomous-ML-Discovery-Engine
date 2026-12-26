@@ -1,0 +1,110 @@
+{
+  "not_in_v3_openml_name_match": 688,
+  "note": "Catalog-level discovery ONLY; each candidate still requires individual license (CC-BY/CC0/Public), tabular/non-synthetic check, generating-family dedup against V1+V2+OpenML, and SHA-256 verification before entering AIM V3.",
+  "sample_candidates": [
+    {
+      "id": 1,
+      "name": "Abalone"
+    },
+    {
+      "id": 2,
+      "name": "Adult"
+    },
+    {
+      "id": 3,
+      "name": "Annealing"
+    },
+    {
+      "id": 4,
+      "name": "Anonymous Microsoft Web Data"
+    },
+    {
+      "id": 5,
+      "name": "Arrhythmia"
+    },
+    {
+      "id": 6,
+      "name": "Artificial Characters"
+    },
+    {
+      "id": 7,
+      "name": "Audiology (Original)"
+    },
+    {
+      "id": 8,
+      "name": "Audiology (Standardized)"
+    },
+    {
+      "id": 9,
+      "name": "Auto MPG"
+    },
+    {
+      "id": 10,
+      "name": "Automobile"
+    },
+    {
+      "id": 11,
+      "name": "Badges"
+    },
+    {
+      "id": 12,
+      "name": "Balance Scale"
+    },
+    {
+      "id": 13,
+      "name": "Balloons"
+    },
+    {
+      "id": 14,
+      "name": "Breast Cancer"
+    },
+    {
+      "id": 15,
+      "name": "Breast Cancer Wisconsin (Original)"
+    },
+    {
+      "id": 16,
+      "name": "Breast Cancer Wisconsin (Prognostic)"
+    },
+    {
+      "id": 17,
+      "name": "Breast Cancer Wisconsin (Diagnostic)"
+    },
+    {
+      "id": 18,
+      "name": "Pittsburgh Bridges"
+    },
+    {
+      "id": 19,
+      "name": "Car Evaluation"
+    },
+    {
+      "id": 20,
+      "name": "Census Income"
+    },
+    {
+      "id": 21,
+      "name": "Chess (King-Rook vs. King-Knight)"
+    },
+    {
+      "id": 22,
+      "name": "Chess (King-Rook vs. King-Pawn)"
+    },
+    {
+      "id": 23,
+      "name": "Chess (King-Rook vs. King)"
+    },
+    {
+      "id": 24,
+      "name": "Chess (Domain Theories)"
+    },
+    {
+      "id": 25,
+      "name": "Bach Chorales"
+    }
+  ],
+  "schema": "amde-v8-aim-v3-uci-probe/1.0.0",
+  "source": "https://archive.ics.uci.edu/api/datasets/list",
+  "status": "OK",
+  "total_uci_listed": 690
+}

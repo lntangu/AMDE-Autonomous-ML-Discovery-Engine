@@ -1,0 +1,41 @@
+{
+  "clean_venv_python": "3.12.15",
+  "clean_venv_sklearn": "1.10.0",
+  "cli_domain_list_ms": 111.45,
+  "cold_import_all_v8_modules_ms": 305.58,
+  "cold_import_check": "8.0.0rc1 []",
+  "dependency_presence": {
+    "catboost": false,
+    "cryptography": false,
+    "lightgbm": false,
+    "matplotlib": false,
+    "numpy": true,
+    "pandas": false,
+    "psutil": true,
+    "scipy": true,
+    "sklearn": true,
+    "torch": false,
+    "transformers": false,
+    "xgboost": false
+  },
+  "domain_ids": [
+    "numerical_optimization",
+    "ranking_recommendation",
+    "scientific_experimentation",
+    "survival_analysis",
+    "tabular_ml",
+    "time_series_forecasting"
+  ],
+  "domain_manifests_bundled_in_wheel": 6,
+  "domain_validate_all_valid": true,
+  "fix_note": "Added [tool.setuptools.package-data] amde_v8 = [domain_packs/*/domain_manifest.json]; prior wheels shipped 0 domain manifests.",
+  "installed_distribution_count": 9,
+  "schema": "amde-v8-wheel-v2-verification/1.0.0",
+  "unsigned_artifact_check": {
+    "sha256": "a6cef33eb7c24bab9a2644ea135ca2b6ef07f507bb508f3793dac94f73d531fd",
+    "signing_status": "UNSIGNED_SHA256_VERIFIED_ONLY",
+    "verified": false
+  },
+  "wheel_file": "amde_automl-7.1.1-py3-none-linux_x86_64.whl",
+  "wheel_size_kb": 1285.4
+}

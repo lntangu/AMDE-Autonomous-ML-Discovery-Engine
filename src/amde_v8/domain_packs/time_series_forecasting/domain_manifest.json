@@ -1,0 +1,28 @@
+{
+  "domain_id": "time_series_forecasting",
+  "schema_version": "amde-domain-pack/1.0.0",
+  "version": "1.0.0",
+  "lifecycle_state": "VALIDATED",
+  "title": "Time-Series Forecasting, Conformal Intervals & Causal Anomaly Detection",
+  "description": "Strict chronological expanding-window forecasting with embargo gap, causal forward imputation, exogenous lag-ridge, optional lazy HistGradientBoosting, horizon-specific split-conformal prediction intervals, and zero-lookahead rolling-MAD anomaly detection.",
+  "supported_dataset_schemas": ["timeseries_univariate_v1", "timeseries_multivariate_exog_v1"],
+  "adapter_entrypoint": "amde_v8.time_series_pack:TimeSeriesDiscoveryWorkflow",
+  "algorithms": ["naive", "drift", "seasonal_naive", "moving_average", "holt_linear", "lag_ridge", "exog_lag_ridge", "tree_lag_gbdt", "causal_rolling_mad"],
+  "operators": [],
+  "metrics": ["mae", "rmse", "mase", "smape", "pinball_loss", "interval_coverage", "interval_width", "anomaly_f1"],
+  "constraints": {
+    "strict_temporal_order": true,
+    "no_random_shuffling": true,
+    "causal_imputation_only": true,
+    "zero_future_lookahead_anomaly": true,
+    "lazy_heavy_ml_imports": true
+  },
+  "experiment_templates": ["timeseries_expanding_window_embargo_cv", "timeseries_split_conformal_eval", "timeseries_causal_anomaly_eval"],
+  "evaluation_protocols": ["ExpandingWindowWithGap", "ChronologicalSplitConformal", "FuturePoisonLeakageCheck"],
+  "agkti_rules": ["PR-003", "PR-010", "PR-013", "PR-026"],
+  "failure_modes": ["non_stationary_residual_drift", "leading_missing_values", "conformal_exchangeability_violation"],
+  "resource_profile": {"max_threads": 2, "requested_memory_mb": 256, "require_hard_limit": false},
+  "optional_dependencies": ["numpy>=1.24", "scikit-learn>=1.3"],
+  "compatibility": {"amde_v8": ">=8.0.0rc1", "python": ">=3.10,<3.15"},
+  "provenance": {"source": "amde-v8-level2", "based_on": "v7.5.0-foundation-freeze", "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e"}
+}

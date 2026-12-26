@@ -1,6 +1,6 @@
 # AMDE V8 — Master Capability Portfolio, Cross-Domain Contracts & Scope Freeze Candidate
 
-**Canonical baseline:** `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (`main @ 5d904ab68bdf3688a8eb70db70b92ea23b032315`, PR #54 `develop @ 0a8a7c5` + `survival_analysis` & `ranking_recommendation` expansion branch).
+**Canonical baseline (reconciled post-PR #54):** `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (`main @ 4e68d92427bb280df32f4202dfd27458e0974bc6` — `AMDE CI` `51936601835` `12/12 PASS`, `V7.5/V8` `51936601820` `5/5 PASS`) + Level-2 expansion PR #55 (`time_series_forecasting`, `artifact_signing`, wheel manifest fix, external Survival eval, UCI probe, CI flake fix).
 **Companion authoritative docs (no duplicated prose):**
 - [`AMDE_V8_BREAKTHROUGH_ARCHITECTURE_ASSESSMENT.md`](AMDE_V8_BREAKTHROUGH_ARCHITECTURE_ASSESSMENT.md) — 19-dimension V7.1.1 / V7.5 / V8 audit & unified N-D architecture.
 - [`AMDE_V7_1_1_VS_V8_ADVANCEMENT_SCORECARD.md`](../releases/AMDE_V7_1_1_VS_V8_ADVANCEMENT_SCORECARD.md) — 12-dimension head-to-head scorecard (`v1`→`v2`).
@@ -19,7 +19,8 @@ Weights: **Real-world value `25%` | Arch leverage `20%` | Impact/efficiency `20%
 | **Unified `AdaptiveDiscoveryEngine` (tabular + multimodal)** | 5 | 5 | 5 | 5 | 5 | 5 | **`5.00`** | **`INTEGRATION_TESTED`** (PR #54) | Un-interruptible sklearn `fit()` inside `digits` 8s budget |
 | **Survival & Event-Time Domain Pack (`survival_analysis`)** | 5 | 5 | 5 | 5 | 4 | 5 | **`4.90`** | **`INTEGRATION_TESTED`** (`WeibullAFT` gradient sign bug caught & fixed!) | PH violation; tail censoring (`G(t)>=0.05` clipped); **NOT clinical validity** |
 | **Learning-to-Rank & Hybrid Recommendation (`ranking_recommendation`)** | 4 | 4 | 4 | 5 | 4 | 5 | **`4.30`** | **`INTEGRATION_TESTED`** | Cold-start zero-content fallback; group imbalance |
-| **Time-Series Domain Pack** (manifest over `modalities/timeseries.py`) | 4 | 4 | 3 | 5 | 4 | 5 | **`4.10`** | `PLANNED` (Level 2; engine already exists) | Non-stationary regime shifts |
+| **Time-Series Domain Pack (`time_series_forecasting`)** | 4 | 4 | 4 | 5 | 4 | 5 | **`4.25`** | **`INTEGRATION_TESTED`** (causal ffill, embargo gap, split-conformal, future-poison anomaly proof) | Non-stationary residual drift / exchangeability violation |
+| **Ed25519 Artifact Signing (`artifact_signing`)** | 4 | 4 | 3 | 5 | 5 | 5 | **`4.20`** | **`UNIT_TESTED`** (optional `cryptography`, rejects unsigned/tampered/wrong-key) | Key management & CI release signing ceremony still pending |
 | **Lightweight `amde-v8-classic` wheel split** | 4 | 4 | 4 | 4 | 4 | 4 | **`4.00`** | `PLANNED` (Level 2) | Downstream callers importing GBDTs without extras |
 | **AIM V3 Non-OpenML Independent Corpus (`>= +56` families)** | 3 | 3 | 3 | 2 | 5 | 4 | **`3.20`** | **`BLOCKED`** (`56` families short) | Cross-portal sibling dataset leakage |
 | **Labeled Image/Speech Accuracy + INT8 Quantization** | 4 | 3 | 4 | 3 | 3 | 3 | **`3.40`** | `PLANNED` (Level 2) | ImageNet domain shift; CPU eval cost |
@@ -28,7 +29,7 @@ Weights: **Real-world value `25%` | Arch leverage `20%` | Impact/efficiency `20%
 
 ---
 
-## 2. Five Validated Built-In Domain Packs (`amde-domain-pack/1.0.0`)
+## 2. Six Validated Built-In Domain Packs (`amde-domain-pack/1.0.0`, ALL `6/6` Verified Bundled in Wheel)
 
 | `domain_id` | Entrypoint | Lifecycle | Key Algorithms | Key Metrics | Constraints & Honesty Notes |
 |---|---|---|---|---|---|
@@ -37,6 +38,7 @@ Weights: **Real-world value `25%` | Arch leverage `20%` | Impact/efficiency `20%
 | `scientific_experimentation` | `amde_v8.scientific:ScientificDiscoveryEngine` | `VALIDATED` | Hypothesis + replay verifier | Brier, ECE | Negative results preserved |
 | **`survival_analysis`** | `amde_v8.survival:SurvivalDiscoveryWorkflow` | `VALIDATED` | `kaplan_meier`, `cox_ph_l2`, `weibull_aft`, `cox_aft_blend` | `harrell_c_index`, `uno_c_index`, `ipcw_ibs` | **`medical_validity_claim: false`**; train-only KM censoring `G(t)`; per-cohort + LOCO OOD |
 | **`ranking_recommendation`** | `amde_v8.ranking:RankingDiscoveryWorkflow` | `VALIDATED` | `pointwise_ridge`, `pairwise_logistic`, `hybrid_svd_content` | `ndcg@10`, `map@10`, `mrr` | Strict query-group splits; explicit cold-start counts |
+| **`time_series_forecasting`** | `amde_v8.time_series_pack:TimeSeriesDiscoveryWorkflow` | `VALIDATED` | `naive`, `drift`, `seasonal_naive`, `moving_average`, `holt_linear`, `lag_ridge`, `exog_lag_ridge`, `tree_lag_gbdt`, `causal_rolling_mad` | `mae`, `rmse`, `mase`, `smape`, `pinball_loss`, `interval_coverage`, `interval_width`, `anomaly_f1` | Causal-only imputation & anomaly detection (future-poison tested); embargo gap; chronological split-conformal |
 
 ---
 
@@ -65,13 +67,15 @@ Weights: **Real-world value `25%` | Arch leverage `20%` | Impact/efficiency `20%
 
 ---
 
-## 5. V8 Scope Freeze Candidate (`35` Registered Capabilities — NOT Product Completion %)
+## 5. V8 Scope Freeze Candidate (`37` Registered Capabilities — NOT Product Completion %)
 
 - **`QUALIFIED` (`6`):** `3` Classic + `3` AIM (frozen evidence, cross-platform green).
-- **`INTEGRATION_TESTED` (`10`):** `5` Classic + `5` FULL (`evidence/AMDE_V8_QUALIFICATION_MATRIX.json`: `classic` `3Q / 5I / 1U`, `aim` `3Q / 4U`, `full` `5I / 14U`).
-- **`UNIT_TESTED` (`19`):** `1` Classic + `4` AIM + `14` FULL.
+- **`INTEGRATION_TESTED` (`11`):** `6` Classic + `5` FULL (`evidence/AMDE_V8_QUALIFICATION_MATRIX.json`: `classic` `3Q / 6I / 2U`, `aim` `3Q / 4U`, `full` `5I / 14U`).
+- **`UNIT_TESTED` (`20`):** `2` Classic (incl. `amde.v8.artifact_signing`) + `4` AIM + `14` FULL.
+- **External Survival evaluation (`evidence/external_survival_benchmark_v1.json`, `3` real OpenML datasets, `medical_validity_claim: false`):** `cox_ph_l2` / `weibull_aft` / `cox_aft_blend` beat `kaplan_meier` on all 3 (`veteran` `46166`: C `0.695` / IBS `0.175`; `lung` `46162`: C `0.611` / IBS `0.205`; `whas` `46169`: C `0.747` / IBS `0.173`).
+- **Wheel packaging fix verified (`evidence/platform_wheel_v2_verification.json`):** `[tool.setuptools.package-data]` now bundles all `6/6` `domain_manifest.json` files (previously `0`!); clean Python `3.12.15` venv (`1285.4 KB` wheel, `9` installed dists, zero GBDT/torch/transformers/cryptography) validated `amde-v8 domain list` + `domain validate` in `111.45 ms`.
 - **`BLOCKED` (explicit external prereqs, not hidden):**
-  - AIM V3 VOI calibration (`56` independent non-OpenML generating families short).
+  - AIM V3 VOI calibration (`56` independent non-OpenML generating families short; UCI catalog probe `evidence/aim_v3_uci_source_probe_v1.json` confirmed `690` listed / `688` name-distinct candidates awaiting individual license/family/SHA-256 curation).
   - Unprivileged OS hard RAM limit (`memory_limit_enforced: false` on WSL2/Linux CI; `UNSUPPORTED` on Windows CI).
   - Upstream fixes unavailable for `lightgbm==4.7.0` (`CVE-2026-92786`), `pillow==13.0.0` (`CVE-2026-137940`), legacy `paste==1.0.15` (`RUSTSEC-2024-0436`).
   - Artifact signing (`UNSIGNED_SHA256_VERIFIED_ONLY`).

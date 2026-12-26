@@ -323,6 +323,50 @@
     {
       "availability": {
         "entrypoint_present": true,
+        "optional_deps": {
+          "cryptography": true
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.artifact_signing",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.artifact_signing",
+      "estimated_memory_mb": 32.0,
+      "evidence_refs": [
+        "tests/test_v8_artifact_signing.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "unsigned_digest_only_when_no_envelope",
+        "cryptography_optional_dependency_missing"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "cryptography"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "UNIT_TESTED",
+      "required_deps": [],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "security",
+      "supported_metrics": [],
+      "supported_modalities": [
+        "tabular"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "scientific_discovery"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
         "optional_deps": {},
         "required_deps": {},
         "runnable": true
@@ -432,7 +476,9 @@
       "entrypoint_module": "amde_v8.survival",
       "estimated_memory_mb": 128.0,
       "evidence_refs": [
-        "tests/test_v8_survival_and_ranking_packs.py"
+        "tests/test_v8_survival_and_ranking_packs.py",
+        "evidence/domain_packs_survival_ranking_bench_v1.json",
+        "evidence/external_survival_benchmark_v1.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
@@ -467,6 +513,63 @@
       "supported_tasks": [
         "scientific_discovery",
         "regression"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {
+          "numpy": true,
+          "sklearn": true
+        },
+        "required_deps": {},
+        "runnable": true
+      },
+      "capability_id": "amde.v8.domain.time_series_forecasting",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.time_series_pack",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_time_series_pack.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "non_stationary_residual_drift",
+        "leading_missing_values",
+        "conformal_exchangeability_violation"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [
+        "numpy",
+        "sklearn"
+      ],
+      "provenance": "amde_unified",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_deps": [],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "domain_packs",
+      "supported_metrics": [
+        "mae",
+        "rmse",
+        "mase",
+        "smape",
+        "pinball_loss",
+        "interval_coverage",
+        "interval_width",
+        "anomaly_f1"
+      ],
+      "supported_modalities": [
+        "time_series"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "forecasting",
+        "anomaly_detection"
       ],
       "verification_status": "VERIFIED",
       "version": "8.0.0rc1"
@@ -1627,6 +1730,6 @@
       "version": "8.0.0rc1"
     }
   ],
-  "count": 35,
+  "count": 37,
   "schema": "amde-v8-capability-inventory/1.0.0"
 }

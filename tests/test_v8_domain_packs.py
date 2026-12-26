@@ -17,8 +17,8 @@ from amde_v8.domain_packs import DomainPackRegistry, LoadedDomainPack, validate_
 def test_builtin_domain_packs_valid_and_protocol_compliant() -> None:
     reg = DomainPackRegistry()
     val = reg.validate_all()
-    assert val["all_valid"] is True and val["count"] == 5
-    for name in ("tabular_ml", "numerical_optimization", "scientific_experimentation", "survival_analysis", "ranking_recommendation"):
+    assert val["all_valid"] is True and val["count"] == 6
+    for name in ("tabular_ml", "numerical_optimization", "scientific_experimentation", "survival_analysis", "ranking_recommendation", "time_series_forecasting"):
         pack = reg.get(name)
         assert isinstance(pack, DomainPack)
         assert pack.lifecycle_state == "VALIDATED"
