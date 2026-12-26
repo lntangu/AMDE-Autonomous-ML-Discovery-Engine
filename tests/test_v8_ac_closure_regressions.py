@@ -11,7 +11,6 @@ import pytest
 
 from amde.aim_ultra.cas_cache import CacheKey, ContentAddressedCache, ExecutionMode, TamperDetectedError
 from amde.aim_ultra.contracts import ContractValidationError, ResourceBudget, strict_canonical_json
-from amde.aim_ultra.resource_v2 import ResourceControllerV2, ResourceLimitError, profile_kaggle_dual_t4, scrub_environment
 from amde_v75.core import ValidationError
 from amde_v8.calibration import expected_calibration_error
 from amde_v8.modalities import cosine_sim, l2_normalize, nearest_centroid_fit, nearest_centroid_predict
@@ -63,7 +62,10 @@ def test_cas_cache_concurrent_evict_and_sidecar_symlink(tmp_path: Path) -> None:
     d2.mkdir()
     tgt = tmp_path / "tgt"
     tgt.write_text("x", encoding="utf-8")
-    (d2 / "cas_index.sqlite-wal").symlink_to(tgt)
+    try:
+        (d2 / "cas_index.sqlite-wal").symlink_to(tgt)
+    except OSError:
+        pytest.skip("OS policy forbids unprivileged symlink creation")
     with pytest.raises(TamperDetectedError):
         ContentAddressedCache(d2)
 
@@ -85,6 +87,9 @@ def test_contracts_canonical_json_depth_cycle_collision_enum() -> None:
 
 
 def test_resource_v2_gpu_budget_bypass_and_env_scrub() -> None:
+    pytest.importorskip("psutil")
+    from amde.aim_ultra.resource_v2 import ResourceControllerV2, ResourceLimitError, profile_kaggle_dual_t4, scrub_environment
+
     rc = ResourceControllerV2(profile_kaggle_dual_t4(), budget=ResourceBudget(allow_gpu=False))
     with pytest.raises(ResourceLimitError):
         with rc.reserve("sneaky", gpu_device_index=0, vram_mib=1.0):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -193,7 +194,7 @@ def test_sdk_capability_registry_and_bridge_and_misc_guards(tmp_path: Path) -> N
     # profiles.py must NOT eagerly import amde_v75.adapters
     chk = subprocess.run(
         [sys.executable, "-c", "import sys; from amde_v8.profiles import inspect_profile; inspect_profile('aim'); assert 'amde_v75.adapters' not in sys.modules"],
-        env={"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
         capture_output=True, text=True, check=False,
     )
     assert chk.returncode == 0, chk.stderr

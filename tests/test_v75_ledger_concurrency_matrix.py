@@ -5,7 +5,6 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import time
@@ -100,8 +99,8 @@ def test_sigkill_crash_while_holding_anchor_lock_recovers(tmp_path: Path) -> Non
             with _cross_process_anchor_lock(anchor, timeout_s=0.15):
                 pass
 
-        # SIGKILL holder mid-lock; OS releases flock/lock automatically on process exit
-        holder.send_signal(signal.SIGKILL)
+        # Force-kill holder mid-lock (SIGKILL on POSIX, TerminateProcess on Windows); OS releases lock.
+        holder.kill()
         holder.wait(timeout=5)
     finally:
         if holder.poll() is None:
@@ -150,15 +149,22 @@ def test_corrupt_anchors_and_symlinks_rejected(tmp_path: Path) -> None:
         d = tmp_path / f"sub_{name}"
         d.mkdir()
         db_p = d / "ledger.sqlite3"
-        if "db" in name:
-            db_p.symlink_to(target)
-        elif "anc" in name:
-            (d / "ledger.anchor.json").symlink_to(target)
-        elif "lk" in name:
-            (d / "ledger.anchor.json.lock").symlink_to(target)
-        elif "-wal" in name:
-            (d / "ledger.sqlite3-wal").symlink_to(target)
-        else:
-            (d / "ledger.sqlite3-shm").symlink_to(target)
+        sym_path = (
+            db_p
+            if "db" in name
+            else (
+                d / "ledger.anchor.json"
+                if "anc" in name
+                else (
+                    d / "ledger.anchor.json.lock"
+                    if "lk" in name
+                    else (d / "ledger.sqlite3-wal" if "-wal" in name else d / "ledger.sqlite3-shm")
+                )
+            )
+        )
+        try:
+            sym_path.symlink_to(target)
+        except OSError:
+            pytest.skip("OS policy forbids unprivileged symlink creation")
         with pytest.raises(TamperDetectedError):
             WalEventLedger(db_p)

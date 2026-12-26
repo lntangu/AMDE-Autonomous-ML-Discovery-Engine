@@ -8,6 +8,7 @@
   - `evidence/aim_six_workload_benchmark_v1.json` (preserved untouched)
   - `evidence/aim_six_workload_benchmark_v2.json` (preserved untouched)
   - `evidence/aim_six_workload_benchmark_v3.json` (matched-budget W1, disclosed flip-rate W2, gap-aligned W3, block-Gram W4)
+  - `evidence/aim_six_workload_benchmark_v3_reval.json` (clean immutable `bb588b4` revalidation: `git_dirty=false`, `w4_exact_match_vs_v3=true`, `95.68 s`, `W4=10.9 s`, `w5_leaked_failed_units=0`)
 - **Ceiling Verdict:** **`NEAR_PARETO_FRONTIER_WITHIN_ENVELOPE`** (never claims `ABSOLUTE_GLOBAL_OPTIMUM` or global saturation across untested envelopes)
 - **Release Readiness Status:** **`DEVELOPMENT_READY`** (PR #58 and PR #59 remain `OPEN`; not `RELEASED`)
 
