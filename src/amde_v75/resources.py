@@ -18,7 +18,10 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import signal
+import subprocess
 import threading
+import time
 from typing import Any, Iterator, Sequence
 
 try:
@@ -177,6 +180,38 @@ def _probe_cgroup_v2() -> tuple[bool, float | None, float | None, str]:
     return True, usage_mb, None, "cgroup_v2_writable_but_memory_max_unset"
 
 
+@dataclass(frozen=True)
+class ScopedRunResult:
+    """Structured outcome of an isolated subprocess executed via `ResourceControllerV2`."""
+
+    returncode: int | None
+    stdout: str
+    stderr: str
+    timed_out: bool
+    oom_killed: bool
+    enforcement_level: EnforcementLevel
+    memory_limit_enforced: bool
+    requested_memory_mb: int
+    os_enforced_limit_mb: float | None
+    elapsed_ms: float
+    reason: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "returncode": self.returncode,
+            "stdout": self.stdout,
+            "stderr": self.stderr,
+            "timed_out": self.timed_out,
+            "oom_killed": self.oom_killed,
+            "enforcement_level": self.enforcement_level.value,
+            "memory_limit_enforced": self.memory_limit_enforced,
+            "requested_memory_mb": self.requested_memory_mb,
+            "os_enforced_limit_mb": self.os_enforced_limit_mb,
+            "elapsed_ms": round(self.elapsed_ms, 2),
+            "reason": self.reason,
+        }
+
+
 class ResourceControllerV2:
     """Thread-safe admission controller & truthful OS-capability memory reporter."""
 
@@ -313,6 +348,8 @@ class ResourceControllerV2:
             "--scope",
             "-q",
             "-p",
+            "OOMPolicy=kill",
+            "-p",
             f"MemoryMax={int(memory_mb)}M",
             "-p",
             f"MemorySwapMax={int(swap_max_mb)}M",
@@ -323,3 +360,135 @@ class ResourceControllerV2:
             wrapped.extend(["-p", f"CPUQuota={int(cpu_quota_pct)}%"])
         wrapped.extend(str(part) for part in command)
         return wrapped
+
+    @staticmethod
+    def _terminate_process_group(proc: subprocess.Popen[str]) -> None:
+        if proc.poll() is not None:
+            return
+        if platform.system() != "Windows":
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                return
+            except OSError:
+                proc.kill()
+        else:
+            proc.kill()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+
+    @classmethod
+    def run_scoped_subprocess(
+        cls,
+        command: Sequence[str],
+        *,
+        memory_mb: int,
+        timeout_s: float = 30.0,
+        cpu_quota_pct: int | None = None,
+        swap_max_mb: int = 0,
+        require_hard_limit: bool = True,
+        cwd: str | Path | None = None,
+        env: dict[str, str] | None = None,
+    ) -> ScopedRunResult:
+        """Execute a subprocess under real OS cgroup v2 containment with safe cleanup.
+
+        Never reports simulated enforcement: if delegated cgroup v2 (`systemd-run --user --scope`)
+        is unavailable, raises `HardMemoryEnforcementUnavailableError` when `require_hard_limit=True`,
+        or runs truthfully as `MONITORED`/`UNSUPPORTED` (`memory_limit_enforced=False`) otherwise.
+        On Linux/POSIX, runs in a new process session so timeout kills the entire process group
+        and leaves zero orphan child workers.
+        """
+        if not command:
+            raise ValidationError("command must be non-empty")
+        if int(memory_mb) < 16 or timeout_s <= 0:
+            raise ValidationError("memory_mb must be >= 16 and timeout_s > 0")
+
+        enforced = False
+        reason = ""
+        argv: list[str]
+        level: EnforcementLevel
+        os_limit: float | None = None
+        if platform.system() == "Linux" and shutil.which("systemd-run"):
+            candidate = cls.build_scoped_memory_command(
+                command,
+                memory_mb=memory_mb,
+                cpu_quota_pct=cpu_quota_pct,
+                swap_max_mb=swap_max_mb,
+            )
+            # Probe delegated user bus availability without running the payload yet.
+            probe = subprocess.run(
+                cls.build_scoped_memory_command(["/bin/true"], memory_mb=max(16, int(memory_mb))),
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            if probe.returncode == 0:
+                argv = candidate
+                enforced = True
+                level = EnforcementLevel.ENFORCED
+                os_limit = float(int(memory_mb))
+                reason = f"systemd_run_user_scope_memory_max_{int(memory_mb)}M_swap_{int(swap_max_mb)}M"
+            else:
+                reason = f"NOT_AVAILABLE_IN_RUNNER:systemd_user_scope_failed:{probe.stderr.strip()[:120]}"
+                if require_hard_limit:
+                    raise HardMemoryEnforcementUnavailableError(reason)
+                argv = [str(p) for p in command]
+                level = EnforcementLevel.MONITORED
+        else:
+            sys_name = platform.system()
+            reason = (
+                "win32_job_object_backend_not_implemented_or_verified"
+                if sys_name == "Windows"
+                else f"delegated_cgroup_v2_unavailable_on_{sys_name.lower()}"
+            )
+            if require_hard_limit:
+                raise HardMemoryEnforcementUnavailableError(reason)
+            argv = [str(p) for p in command]
+            level = EnforcementLevel.MONITORED if sys_name == "Linux" else EnforcementLevel.UNSUPPORTED
+
+        t0 = time.perf_counter()
+        timed_out = False
+        stdout_s = ""
+        stderr_s = ""
+        popen_kwargs: dict[str, Any] = {
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+            "cwd": str(cwd) if cwd is not None else None,
+            "env": env,
+        }
+        if platform.system() != "Windows":
+            popen_kwargs["start_new_session"] = True
+        proc = subprocess.Popen(argv, **popen_kwargs)
+        try:
+            stdout_s, stderr_s = proc.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            cls._terminate_process_group(proc)
+            try:
+                stdout_s, stderr_s = proc.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                stdout_s, stderr_s = "", ""
+        except BaseException:
+            cls._terminate_process_group(proc)
+            raise
+
+        el_ms = (time.perf_counter() - t0) * 1000.0
+        rc = proc.returncode
+        oom = bool(enforced and not timed_out and rc in (-9, 137))
+        return ScopedRunResult(
+            returncode=rc,
+            stdout=stdout_s,
+            stderr=stderr_s,
+            timed_out=timed_out,
+            oom_killed=oom,
+            enforcement_level=level,
+            memory_limit_enforced=enforced,
+            requested_memory_mb=int(memory_mb),
+            os_enforced_limit_mb=os_limit,
+            elapsed_ms=el_ms,
+            reason=reason,
+        )

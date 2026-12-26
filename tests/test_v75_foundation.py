@@ -169,6 +169,45 @@ def test_resource_controller_v2_scoped_cgroup_v2_real_enforcement() -> None:
     oom = _sp.run(oom_cmd, capture_output=True, text=True, timeout=15, check=False)
     assert oom.returncode in (-9, 137)
 
+    # Scoped subprocess API: success, OOM kill, grandchild containment, and timeout cleanup.
+    ok_res = ResourceControllerV2.run_scoped_subprocess(
+        [_sys.executable, "-c", "print('contained_ok')"],
+        memory_mb=64,
+        timeout_s=10,
+        require_hard_limit=True,
+    )
+    assert ok_res.returncode == 0 and ok_res.memory_limit_enforced is True and ok_res.oom_killed is False
+    assert ok_res.stdout.strip() == "contained_ok" and ok_res.os_enforced_limit_mb == 64.0
+
+    oom_res = ResourceControllerV2.run_scoped_subprocess(
+        [_sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.call([sys.executable, '-c', 'b=bytearray(160*1024*1024)']))"],
+        memory_mb=64,
+        timeout_s=15,
+        swap_max_mb=0,
+        require_hard_limit=True,
+    )
+    assert oom_res.memory_limit_enforced is True
+    assert oom_res.oom_killed is True and oom_res.timed_out is False
+
+    to_res = ResourceControllerV2.run_scoped_subprocess(
+        [_sys.executable, "-c", "import time; time.sleep(30)"],
+        memory_mb=64,
+        timeout_s=0.6,
+        require_hard_limit=True,
+    )
+    assert to_res.timed_out is True and to_res.elapsed_ms < 8000.0
+
+
+def test_resource_controller_v2_run_scoped_fails_closed_when_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    import shutil as _shutil
+    import sys as _sys
+
+    monkeypatch.setattr(_shutil, "which", lambda _name: None)
+    with pytest.raises(HardMemoryEnforcementUnavailableError):
+        ResourceControllerV2.run_scoped_subprocess([_sys.executable, "-c", "print(1)"], memory_mb=64, require_hard_limit=True)
+    mon_res = ResourceControllerV2.run_scoped_subprocess([_sys.executable, "-c", "print('mon')"], memory_mb=64, require_hard_limit=False)
+    assert mon_res.memory_limit_enforced is False and mon_res.returncode == 0 and mon_res.stdout.strip() == "mon"
+
 
 def test_cas_artifacts_lineage_export_backup(tmp_path: Path) -> None:
     reg = ArtifactRegistry(tmp_path / "cas")

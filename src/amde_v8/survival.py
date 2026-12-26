@@ -626,13 +626,140 @@ class SurvivalDiscoveryWorkflow:
         )
 
 
+def validate_longitudinal_feature_times(
+    feature_timestamps: Sequence[float],
+    *,
+    landmark_time: float,
+    feature_names: Sequence[str] | None = None,
+) -> None:
+    """Fail-closed guard forbidding ANY post-landmark feature measurement timestamp."""
+    if not math.isfinite(float(landmark_time)) or float(landmark_time) < 0.0:
+        raise ValidationError("landmark_time must be finite and >= 0")
+    cutoff = float(landmark_time)
+    for idx, ts in enumerate(feature_timestamps):
+        fv = float(ts)
+        if not math.isfinite(fv):
+            label = feature_names[idx] if (feature_names and idx < len(feature_names)) else f"col_{idx}"
+            raise ValidationError(f"Non-finite measurement timestamp for feature {label!r}")
+        if fv > cutoff:
+            label = feature_names[idx] if (feature_names and idx < len(feature_names)) else f"col_{idx}"
+            raise ValidationError(
+                f"Post-landmark feature leakage rejected for {label!r}: timestamp={fv} > landmark_time={cutoff}"
+            )
+
+
+def build_landmark_cohort(
+    patient_ids: Sequence[Any],
+    event_or_censor_times: Sequence[float],
+    events: Sequence[int],
+    longitudinal_records: Sequence[dict[str, Any]],
+    *,
+    landmark_time: float,
+    feature_keys: Sequence[str],
+    cohorts: Sequence[str] | None = None,
+    reject_post_landmark_input: bool = False,
+) -> dict[str, Any]:
+    """Build a strictly causal landmark survival cohort for subjects alive/at-risk past `landmark_time`.
+
+    Each entry in `longitudinal_records` must provide `{"patient_id": ..., "time": ..., "values": {k: v}}`.
+    - Subjects with `event_or_censor_time <= landmark_time` are excluded from the landmark risk set.
+    - Residual survival time is shifted strictly to `residual_time = time - landmark_time > 0`.
+    - Feature measurements with `time > landmark_time` are either strictly rejected
+      (`reject_post_landmark_input=True`, recommended for strict audits) or excluded and counted.
+    - Aggregates per-patient causal `last_value` and `count` strictly from `time <= landmark_time`.
+    - Sets `medical_validity_claim: False` explicitly.
+    """
+    n = len(patient_ids)
+    if not (n == len(event_or_censor_times) == len(events)) or (cohorts is not None and len(cohorts) != n):
+        raise ValidationError("patient_ids, event_or_censor_times, events, and optional cohorts must align")
+    if len(set(patient_ids)) != n:
+        raise ValidationError("patient_ids must be unique per subject in landmark risk-set table")
+    cutoff = float(landmark_time)
+    if not math.isfinite(cutoff) or cutoff < 0.0:
+        raise ValidationError("landmark_time must be finite and >= 0")
+
+    by_patient: dict[Any, list[tuple[float, dict[str, Any]]]] = {}
+    post_cutoff_dropped = 0
+    for rec in longitudinal_records:
+        pid = rec["patient_id"]
+        rt = float(rec["time"])
+        if not math.isfinite(rt):
+            raise ValidationError(f"Non-finite longitudinal timestamp for patient {pid!r}")
+        if rt > cutoff:
+            if reject_post_landmark_input:
+                raise ValidationError(
+                    f"Post-landmark measurement leaked for patient {pid!r}: time={rt} > landmark_time={cutoff}"
+                )
+            post_cutoff_dropped += 1
+            continue
+        by_patient.setdefault(pid, []).append((rt, dict(rec.get("values", {}))))
+
+    kept_pids: list[Any] = []
+    kept_residual_times: list[float] = []
+    kept_events: list[int] = []
+    kept_cohorts: list[str] = []
+    X_rows: list[list[float]] = []
+    excluded_at_or_before = 0
+    for i in range(n):
+        t_i = float(event_or_censor_times[i])
+        e_i = int(events[i])
+        if not math.isfinite(t_i) or t_i <= 0.0:
+            raise ValidationError("event_or_censor_times must be finite and > 0")
+        if e_i not in (0, 1):
+            raise ValidationError("events must be binary 0/1")
+        if t_i <= cutoff:
+            excluded_at_or_before += 1
+            continue
+        pid = patient_ids[i]
+        hist = sorted(by_patient.get(pid, []), key=lambda pair: pair[0])
+        row: list[float] = []
+        for fk in feature_keys:
+            last_val = float("nan")
+            obs_cnt = 0
+            for _rt, vals in hist:
+                if fk in vals and vals[fk] is not None:
+                    fv = float(vals[fk])
+                    if math.isfinite(fv):
+                        last_val = fv
+                        obs_cnt += 1
+            row.append(last_val)
+            row.append(float(obs_cnt))
+        kept_pids.append(pid)
+        kept_residual_times.append(round(t_i - cutoff, 9))
+        kept_events.append(e_i)
+        if cohorts is not None:
+            kept_cohorts.append(str(cohorts[i]))
+        X_rows.append(row)
+
+    out_cols = [col for fk in feature_keys for col in (f"{fk}_last_le_{cutoff:g}", f"{fk}_count_le_{cutoff:g}")]
+    return {
+        "schema": "amde-v8-landmark-survival-cohort/1.0.0",
+        "landmark_time": cutoff,
+        "subjects_total": n,
+        "subjects_excluded_at_or_before_landmark": excluded_at_or_before,
+        "subjects_at_risk": len(kept_pids),
+        "post_landmark_records_dropped": post_cutoff_dropped,
+        "reject_post_landmark_input": reject_post_landmark_input,
+        "patient_ids": kept_pids,
+        "residual_times": kept_residual_times,
+        "events": kept_events,
+        "cohorts": kept_cohorts if cohorts is not None else None,
+        "feature_columns": out_cols,
+        "features": X_rows,
+        "medical_validity_claim": False,
+        "patient_group_unique": len(set(kept_pids)) == len(kept_pids),
+    }
+
+
 __all__ = [
     "KaplanMeierEstimator",
     "RegularizedCoxPH",
     "SurvivalDiscoveryWorkflow",
     "SurvivalRunReport",
     "WeibullAFT",
+    "build_landmark_cohort",
     "harrell_c_index",
     "integrated_brier_score_ipcw",
     "uno_ipcw_c_index",
+    "validate_longitudinal_feature_times",
 ]

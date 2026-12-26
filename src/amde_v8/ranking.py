@@ -366,16 +366,40 @@ def _query_standardize(X: Any, query_ids: Sequence[Any]) -> Any:
 
 
 class PointwiseRidgeRanker:
-    """Fast query-normalized L2 ridge regression ranking baseline."""
+    """Fast L2 ridge regression ranking baseline with query/global/none normalization.
 
-    def __init__(self, *, l2: float = 1.0) -> None:
+    NOTE: `normalize='query'` preserves query-relative feature scales for classic LTR datasets
+    but can discard sign on sparse one-hot x user-context interaction matrices; use
+    `normalize='global'` (fit on training rows only) for user-item interaction features.
+    """
+
+    def __init__(self, *, l2: float = 1.0, normalize: str = "query") -> None:
+        if normalize not in ("query", "global", "none"):
+            raise ValidationError(f"Unsupported normalize mode: {normalize!r}")
         self.l2 = float(l2)
+        self.normalize = normalize
         self.w_: Any = None
+        self.global_mu_: Any = None
+        self.global_sd_: Any = None
+
+    def _transform(self, X: Any, query_ids: Sequence[Any], *, fit: bool) -> Any:
+        import numpy as np
+
+        if self.normalize == "query":
+            return _query_standardize(X, query_ids)
+        arr = np.asarray(X, dtype=np.float64)
+        if self.normalize == "none":
+            return arr
+        if fit:
+            self.global_mu_ = arr.mean(axis=0)
+            sd = arr.std(axis=0)
+            self.global_sd_ = np.where(sd > 1e-8, sd, 1.0)
+        return (arr - self.global_mu_) / self.global_sd_
 
     def fit(self, X: Any, y: Sequence[float], query_ids: Sequence[Any]) -> "PointwiseRidgeRanker":
         import numpy as np
 
-        Z = _query_standardize(X, query_ids)
+        Z = self._transform(X, query_ids, fit=True)
         yv = np.asarray(y, dtype=np.float64)
         p = Z.shape[1]
         a = Z.T @ Z + self.l2 * np.eye(p, dtype=np.float64)
@@ -384,24 +408,43 @@ class PointwiseRidgeRanker:
         return self
 
     def predict(self, X: Any, query_ids: Sequence[Any]) -> Any:
-        Z = _query_standardize(X, query_ids)
+        Z = self._transform(X, query_ids, fit=False)
         return Z @ self.w_
 
 
 class PairwiseLogisticRanker:
     """L2-regularized within-query pairwise logistic ranker (linear RankNet)."""
 
-    def __init__(self, *, l2: float = 0.5, max_pairs_per_query: int = 200, seed: int = 42) -> None:
+    def __init__(self, *, l2: float = 0.5, max_pairs_per_query: int = 200, seed: int = 42, normalize: str = "query") -> None:
+        if normalize not in ("query", "global", "none"):
+            raise ValidationError(f"Unsupported normalize mode: {normalize!r}")
         self.l2 = float(l2)
         self.max_pairs_per_query = int(max_pairs_per_query)
         self.seed = int(seed)
+        self.normalize = normalize
         self.w_: Any = None
+        self.global_mu_: Any = None
+        self.global_sd_: Any = None
+
+    def _transform(self, X: Any, query_ids: Sequence[Any], *, fit: bool) -> Any:
+        import numpy as np
+
+        if self.normalize == "query":
+            return _query_standardize(X, query_ids)
+        arr = np.asarray(X, dtype=np.float64)
+        if self.normalize == "none":
+            return arr
+        if fit:
+            self.global_mu_ = arr.mean(axis=0)
+            sd = arr.std(axis=0)
+            self.global_sd_ = np.where(sd > 1e-8, sd, 1.0)
+        return (arr - self.global_mu_) / self.global_sd_
 
     def fit(self, X: Any, y: Sequence[float], query_ids: Sequence[Any]) -> "PairwiseLogisticRanker":
         import numpy as np
         from scipy.optimize import minimize
 
-        Z = _query_standardize(X, query_ids)
+        Z = self._transform(X, query_ids, fit=True)
         yv = np.asarray(y, dtype=np.float64)
         p = Z.shape[1]
         groups: dict[Any, list[int]] = {}
@@ -444,8 +487,62 @@ class PairwiseLogisticRanker:
         return self
 
     def predict(self, X: Any, query_ids: Sequence[Any]) -> Any:
-        Z = _query_standardize(X, query_ids)
+        Z = self._transform(X, query_ids, fit=False)
         return Z @ self.w_
+
+
+class RegularizedItemResidualRanker:
+    """Two-stage item-prior + L2-regularized contextual residual ranker.
+
+    Fits an item-popularity prior `b_j` on training items first (falling back to global mean
+    for unseen items), then fits a strongly regularized signed residual model on
+    user-context x item features using train-only global standardization (never destroying
+    signed interactions via per-query standardization!).
+    """
+
+    def __init__(self, *, l2_residual: float = 500.0, prior_shrink: float = 5.0) -> None:
+        self.l2_residual = float(l2_residual)
+        self.prior_shrink = float(prior_shrink)
+        self.item_prior_: dict[Any, float] = {}
+        self.global_mean_: float = 0.0
+        self.mu_: Any = None
+        self.sd_: Any = None
+        self.w_res_: Any = None
+
+    def fit(self, X: Any, y: Sequence[float], item_ids: Sequence[Any]) -> "RegularizedItemResidualRanker":
+        import numpy as np
+
+        arr = np.asarray(X, dtype=np.float64)
+        yv = np.asarray(y, dtype=np.float64)
+        if arr.ndim != 2 or len(yv) != arr.shape[0] or len(item_ids) != arr.shape[0]:
+            raise ValidationError("X, y, and item_ids must align")
+        self.global_mean_ = float(yv.mean())
+        sums: dict[Any, float] = {}
+        cnts: dict[Any, int] = {}
+        for it, r in zip(item_ids, yv.tolist(), strict=True):
+            sums[it] = sums.get(it, 0.0) + r
+            cnts[it] = cnts.get(it, 0) + 1
+        self.item_prior_ = {
+            it: (sums[it] + self.prior_shrink * self.global_mean_) / (cnts[it] + self.prior_shrink)
+            for it in sums
+        }
+        prior_vec = np.asarray([self.item_prior_[it] for it in item_ids], dtype=np.float64)
+        resid = yv - prior_vec
+        self.mu_ = arr.mean(axis=0)
+        sd = arr.std(axis=0)
+        self.sd_ = np.where(sd > 1e-8, sd, 1.0)
+        Z = (arr - self.mu_) / self.sd_
+        p = Z.shape[1]
+        self.w_res_ = np.linalg.solve(Z.T @ Z + self.l2_residual * np.eye(p, dtype=np.float64), Z.T @ resid)
+        return self
+
+    def predict(self, X: Any, item_ids: Sequence[Any]) -> Any:
+        import numpy as np
+
+        arr = np.asarray(X, dtype=np.float64)
+        base = np.asarray([self.item_prior_.get(it, self.global_mean_) for it in item_ids], dtype=np.float64)
+        Z = (arr - self.mu_) / self.sd_
+        return base + Z @ self.w_res_
 
 
 class HybridRecommender:
@@ -621,6 +718,7 @@ __all__ = [
     "PointwiseRidgeRanker",
     "RankingDiscoveryWorkflow",
     "RankingRunReport",
+    "RegularizedItemResidualRanker",
     "average_precision_at_k",
     "bootstrap_query_ci",
     "evaluate_query_groups",

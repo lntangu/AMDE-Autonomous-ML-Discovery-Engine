@@ -1,0 +1,100 @@
+name: AMDE V8 Supply-Chain Signing Prototype (Manual Only)
+
+# PROTOTYPE ONLY — NOT A PRODUCTION SIGNED RELEASE.
+# Production artifacts remain `UNSIGNED_SHA256_VERIFIED_ONLY` until a tagged release
+# is signed and independently verified via Sigstore transparency logs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable_sigstore_sign:
+        description: "Opt-in keyless Sigstore signing (default false = build + SBOM + SHA-256 only)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-sbom-and-checksums:
+    name: Build Wheel, SBOM & SHA-256
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tooling
+        run: python -m pip install --upgrade pip build
+
+      - name: Build pure-Python wheel and sdist
+        env:
+          AMDE_DISABLE_NATIVE_BUILD: "1"
+        run: python -m build
+
+      - name: Generate CycloneDX SBOM and supply-chain audit
+        run: |
+          python scripts/security_supply_chain_audit.py \
+            --sbom-out dist/amde_v8_sbom.cdx.json \
+            --report-out dist/amde_v8_security_report.json
+
+      - name: Generate SHA256SUMS for built artifacts
+        run: |
+          cd dist
+          sha256sum *.whl *.tar.gz amde_v8_sbom.cdx.json > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload unsigned distribution bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: v8-supply-chain-bundle
+          path: dist/
+          retention-days: 7
+
+  sign-keyless-sigstore-prototype:
+    name: Keyless OIDC + Sigstore Sign & Verify (Opt-In Only)
+    needs: build-sbom-and-checksums
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_sigstore_sign == true && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v8.')) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download distribution bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: v8-supply-chain-bundle
+          path: dist/
+
+      - name: Install Sigstore CLI
+        run: python -m pip install --upgrade sigstore
+
+      - name: Sign artifacts and SBOM with keyless GitHub OIDC identity
+        run: |
+          python -m sigstore sign \
+            --bundle dist/amde_v8_bundle.sigstore.json \
+            dist/*.whl dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt
+
+      - name: Independently verify Sigstore bundle
+        run: |
+          python -m sigstore verify identity \
+            --bundle dist/amde_v8_bundle.sigstore.json \
+            --cert-identity-regexp "^https://github.com/${{ github.repository }}/.github/workflows/v8-supply-chain-sign-prototype.yml@" \
+            --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
+            dist/*.whl dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt
+
+      - name: Upload signed bundle (prototype)
+        uses: actions/upload-artifact@v4
+        with:
+          name: v8-supply-chain-signed-prototype
+          path: dist/
+          retention-days: 7
