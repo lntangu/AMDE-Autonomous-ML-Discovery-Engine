@@ -1,8 +1,10 @@
 {
   "external_competitors": {
-    "autogluon": {
+    "autogluon.tabular": {
       "installed": false,
-      "status": "NOT_INSTALLED_IN_ENV_NO_RESULT_CLAIMED"
+      "isolated_env_benchmarked": true,
+      "status": "BENCHMARKED_VIA_ISOLATED_PY312_VENV",
+      "version": "1.6.4"
     },
     "autosklearn": {
       "installed": false,
@@ -10,11 +12,12 @@
     },
     "flaml": {
       "installed": true,
-      "status": "AVAILABLE"
+      "status": "AVAILABLE",
+      "version": "2.8.0"
     },
     "h2o": {
       "installed": false,
-      "status": "NOT_INSTALLED_IN_ENV_NO_RESULT_CLAIMED"
+      "status": "JAVA_RUNTIME_MISSING_NO_RESULT_CLAIMED"
     }
   },
   "memory_limit_enforced": false,
@@ -261,6 +264,61 @@
       "verification_status": "VERIFIED"
     },
     {
+      "capability_id": "amde.v8.neural.audio.wav2vec2",
+      "evidence_refs": [
+        "tests/test_v8_neural_providers.py"
+      ],
+      "known_failure_modes": [
+        "optional_dependency_transformers_missing_in_default_env",
+        "expects_16khz_mono_waveform"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.neural.cross_modal_fusion",
+      "evidence_refs": [
+        "tests/test_v8_neural_providers.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.neural.text.hf_transformer",
+      "evidence_refs": [
+        "tests/test_v8_neural_providers.py",
+        "evidence/neural_provider_benchmark_v1.json"
+      ],
+      "known_failure_modes": [
+        "optional_dependency_transformers_missing_in_default_env",
+        "max_token_truncation_512"
+      ],
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.neural.vision.pretrained",
+      "evidence_refs": [
+        "tests/test_v8_neural_providers.py",
+        "evidence/neural_provider_benchmark_v1.json"
+      ],
+      "known_failure_modes": [
+        "imagenet_domain_shift",
+        "requires_cached_or_downloaded_weights"
+      ],
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
       "capability_id": "amde.v8.optimizer_router",
       "evidence_refs": [
         "evidence/phase_ae_results.json"
@@ -355,6 +413,6 @@
     }
   ],
   "schema": "amde-v8-qualification-matrix/1.0.0",
-  "total_capabilities": 28,
-  "voi_calibration_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED"
+  "total_capabilities": 32,
+  "voi_calibration_status": "EMPIRICALLY_AUDITED_INITIAL_47_CLUSTERS_STRICT_TARGET_REQUIRES_104_HOLDOUT"
 }
