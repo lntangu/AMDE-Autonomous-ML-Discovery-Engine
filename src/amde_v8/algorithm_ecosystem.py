@@ -810,6 +810,59 @@ def run_oof_weighted_regression_ensemble(
     }
 
 
+def select_adaptive_caruana_budget(
+    n_rows: int,
+    n_features: int,
+    *,
+    time_budget_s: float = 8.0,
+    memory_limit_mb: float = 512.0,
+    n_candidates: int = 4,
+) -> dict[str, Any]:
+    """Deterministic, training-only resource policy for Caruana OOF regression.
+
+    Accounts for rows, feature dimensionality, estimated dense float64 OOF/working-set
+    memory, candidate count, and available wall-clock budget (never row count alone).
+    """
+    rows = max(1, int(n_rows))
+    feats = max(1, int(n_features))
+    cands = max(2, int(n_candidates))
+    budget = max(0.1, float(time_budget_s))
+    mem_mb = max(32.0, float(memory_limit_mb))
+
+    # Estimate float64 matrix + OOF buffer + rough tree/ensemble overhead.
+    raw_mb = (rows * feats * 8.0) / (1024.0 * 1024.0)
+    est_work_mb = raw_mb * (2.5 + 0.35 * cands)
+    complexity = rows * max(1, feats)
+
+    if rows < 300 and complexity < 25_000 and budget >= 2.0:
+        regime, folds, max_oof, max_est = "small", 5, None, 60
+    elif est_work_mb > 0.35 * mem_mb or complexity > 200_000 or budget <= 4.0:
+        regime, folds, max_oof, max_est = "constrained_or_large", 3, min(rows, 2000), 35
+    elif complexity > 60_000 or feats > 60 or budget <= 8.0:
+        regime, folds, max_oof, max_est = "medium_or_high_dim", 4, min(rows, 2500), 45
+    else:
+        regime, folds, max_oof, max_est = "standard", 4, min(rows, 4000), 50
+
+    # Cap OOF rows further if high dimensionality pushes raw data over 15% of memory limit.
+    if raw_mb > 0.15 * mem_mb and max_oof is not None:
+        scale = (0.15 * mem_mb) / raw_mb
+        max_oof = max(100, int(max_oof * scale))
+
+    return {
+        "regime": regime,
+        "n_rows": rows,
+        "n_features": feats,
+        "n_candidates": cands,
+        "estimated_working_mb": round(est_work_mb, 3),
+        "raw_matrix_mb": round(raw_mb, 3),
+        "n_splits": folds,
+        "max_oof_samples": max_oof,
+        "max_estimators": max_est,
+        "time_budget_s": round(budget, 3),
+        "memory_limit_mb": round(mem_mb, 1),
+    }
+
+
 __all__ = [
     "build_feature_pipeline",
     "list_algorithm_families",
@@ -820,5 +873,6 @@ __all__ = [
     "run_supervised_eval",
     "run_unsupervised_eval",
     "run_voting_ensemble_eval",
+    "select_adaptive_caruana_budget",
     "successive_halving",
 ]

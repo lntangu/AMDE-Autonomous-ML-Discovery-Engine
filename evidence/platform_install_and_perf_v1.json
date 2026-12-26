@@ -1,0 +1,65 @@
+{
+  "artifact_registry_count": 1,
+  "artifact_registry_ok": true,
+  "artifact_registry_put_get_verify_ms": 0.71,
+  "cli_and_import_checks": {
+    "cli_amde_v75_help": {
+      "elapsed_ms": 161.44,
+      "rc": 0,
+      "stdout_head": "usage: amde-v75 [-h] {info,doctor,sbom,agkti,ir,aim-ultra} ...\n\nAMDE V7.5 Foundation CLI\n\npositional arguments:\n  {info,"
+    },
+    "cli_amde_v8_capabilities": {
+      "elapsed_ms": 119.17,
+      "rc": 0,
+      "stdout_head": "{\n  \"capabilities\": [\n    {\n      \"availability\": {\n        \"entrypoint_present\": true,\n        \"optional_deps\": {\n     "
+    },
+    "cli_amde_v8_help": {
+      "elapsed_ms": 114.38,
+      "rc": 0,
+      "stdout_head": "usage: amde-v8 [-h]\n               {info,doctor,unified-status,capabilities,task-plan,primitives,compute-plan,sdk-valida"
+    },
+    "import_amde_v75_cold": {
+      "elapsed_ms": 23.51,
+      "rc": 0,
+      "stdout_head": "ok"
+    },
+    "import_amde_v8_cold": {
+      "elapsed_ms": 23.44,
+      "rc": 0,
+      "stdout_head": "8.0.0rc1"
+    },
+    "no_heavy_ml_installed": {
+      "elapsed_ms": 26.32,
+      "rc": 0,
+      "stdout_head": "CLEAN_CORE_ONLY"
+    },
+    "registry_lookup_ms": {
+      "elapsed_ms": 130.28,
+      "rc": 0,
+      "stdout_head": "6_classic_6.62ms"
+    }
+  },
+  "experiment_store_roundtrip_ms": 1.06,
+  "packaging_finding": "pyproject.toml base dependencies include lightgbm/xgboost/catboost/pandas/matplotlib for legacy v7.1.1 compatibility; v8-classic runtime verified here with ONLY numpy+scikit-learn+scipy+psutil (--no-deps wheel install, zero GBDT/torch/transformers).",
+  "python_clean_venv": "3.12.15",
+  "resource_controller_v2_enforcement": {
+    "backend": "linux_proc_rss_monitor",
+    "cgroup_usage_mb": null,
+    "cgroup_v2_writable": false,
+    "configured_limit_mb": 2048.0,
+    "enforcement_level": "MONITORED",
+    "memory_limit_enforced": false,
+    "observed_rss_mb": 20.04,
+    "os_enforced_limit_mb": null,
+    "peak_rss_mb": 20.04,
+    "platform_system": "Linux",
+    "reason": "NOT_AVAILABLE_IN_RUNNER:cgroup_v2_root_not_writable_unprivileged",
+    "requested_memory_mb": 2048.0
+  },
+  "schema": "amde-v8-platform-install-perf/1.0.0",
+  "sklearn_clean_venv": "1.10.0",
+  "wal_ledger_10_events_and_verify_ms": 3.99,
+  "wal_verify_count": 10,
+  "wal_verify_ok": true,
+  "wheel_name": "amde_automl-7.1.1-py3-none-linux_x86_64.whl"
+}
