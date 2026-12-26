@@ -1,0 +1,110 @@
+{
+  "schema": "amde-v8-governance-ruleset-proposal/1.0.0",
+  "status": "PROPOSAL_ONLY_NOT_APPLIED_REQUIRES_EXPLICIT_USER_AUTHORIZATION",
+  "repository": "lntangu/AMDE-Autonomous-ML-Discovery-Engine",
+  "verified_from_pr56_runs": {
+    "amde_ci": 51953317164,
+    "aim_ultra_foundation": 51953317195,
+    "v75_v8_unified_platform_ci": 51953317393
+  },
+  "proposed_ruleset": {
+    "name": "main-branch-ci-and-pr-gate-proposed",
+    "target": "branch",
+    "enforcement": "active",
+    "conditions": {
+      "ref_name": {
+        "include": ["refs/heads/main"],
+        "exclude": []
+      }
+    },
+    "bypass_actors": [],
+    "rules": [
+      { "type": "deletion" },
+      { "type": "non_fast_forward" },
+      {
+        "type": "pull_request",
+        "parameters": {
+          "required_approving_review_count": 0,
+          "dismiss_stale_reviews_on_push": true,
+          "require_code_owner_review": false,
+          "require_last_push_approval": false,
+          "required_review_thread_resolution": true
+        },
+        "note": "Start at 0 approvals for solo maintainer workflow; raise to >=1 when second reviewer joins."
+      },
+      {
+        "type": "required_status_checks",
+        "parameters": {
+          "strict_required_status_checks_policy": true,
+          "do_not_enforce_on_create": false,
+          "required_status_checks": [
+            { "context": "test (ubuntu-22.04, 3.10)" },
+            { "context": "test (ubuntu-22.04, 3.11)" },
+            { "context": "test (ubuntu-22.04, 3.12)" },
+            { "context": "test (ubuntu-22.04, 3.13)" },
+            { "context": "test (ubuntu-22.04, 3.14)" },
+            { "context": "test (windows-2022, 3.10)" },
+            { "context": "test (windows-2022, 3.11)" },
+            { "context": "test (windows-2022, 3.12)" },
+            { "context": "test (windows-2022, 3.13)" },
+            { "context": "test (windows-2022, 3.14)" },
+            { "context": "Clean Wheel Build and Installation Smoke Test" },
+            { "context": "Notebook Headless Execution Smoke Test" },
+            { "context": "AIM ULTRA (ubuntu-22.04, py3.11)" },
+            { "context": "AIM ULTRA (ubuntu-22.04, py3.12)" },
+            { "context": "AIM ULTRA (ubuntu-22.04, py3.14)" },
+            { "context": "AIM ULTRA (windows-2022, py3.11)" },
+            { "context": "AIM ULTRA (windows-2022, py3.12)" },
+            { "context": "AIM ULTRA (windows-2022, py3.14)" },
+            { "context": "AIM ULTRA Wheel Hygiene & Offline CLI Smoke" },
+            { "context": "AMF Optional PyTorch/SafeTensors CPU Contracts (ubuntu-22.04, py3.12)" },
+            { "context": "V7.5/V8 ubuntu-latest / py3.10" },
+            { "context": "V7.5/V8 ubuntu-latest / py3.12" },
+            { "context": "V7.5/V8 ubuntu-latest / py3.14" },
+            { "context": "V7.5/V8 windows-latest / py3.12" }
+          ]
+        }
+      }
+    ],
+    "advisory_non_blocking_checks": [
+      {
+        "context": "V7.5/V8 macos-latest / py3.12",
+        "reason": "Hosted macOS arm64 runners frequently queue or infra-cancel with runner_name='' and steps_count=0; keep running on every PR/push as advisory until runner reliability improves."
+      }
+    ],
+    "strict_up_to_date_rationale": "strict_required_status_checks_policy=true prevents stale PRs from merging regressions after main advances."
+  },
+  "artifact_signing_architecture": {
+    "current_status": "UNSIGNED_SHA256_VERIFIED_ONLY",
+    "production_credentials_created": false,
+    "recommended_ci_ceremony": [
+      "1. Build deterministic wheels + CycloneDX SBOM inside isolated GitHub Actions release job (`id-token: write`, `contents: read`).",
+      "2. Sign wheels, sdist, and SBOM keylessly using Sigstore (`sigstore-python` or `cosign sign-blob`) bound to GitHub Actions OIDC identity (`https://token.actions.githubusercontent.com`) and exact workflow ref/SHA.",
+      "3. Generate SLSA/in-toto build provenance attestation bound to exact SHA-256 digests and commit SHA (`actions/attest-build-provenance`).",
+      "4. Publish verification bundle (`.sigstore.json` + `.intoto.jsonl` + `SHA256SUMS`) alongside artifacts; verify offline/online with `sigstore verify identity` / `cosign verify-blob`.",
+      "5. Retain `src/amde_v8/artifact_signing.py` Ed25519 envelope strictly for air-gapped / offline HSM/KMS deployments where Fulcio/Rekor transparency logs are unreachable."
+    ]
+  },
+  "live_upstream_advisory_recheck_2026_12_26": {
+    "lightgbm": {
+      "current_pinned": "4.7.0",
+      "pypi_latest": "4.7.0",
+      "advisory": "CVE-2026-92786",
+      "upstream_fix_available": false,
+      "mitigation": "Eliminated from V8 minimal core & AIM when moved to optional `[gbdt]` extra."
+    },
+    "pillow": {
+      "current_pinned": "13.0.0",
+      "pypi_latest": "13.0.0",
+      "advisory": "CVE-2026-137940",
+      "upstream_fix_available": false,
+      "mitigation": "Eliminated from V8 minimal core, AIM, `[signing]`, and `[full-audio]` when `matplotlib` moves to optional `[viz]` extra."
+    },
+    "paste_rust_legacy": {
+      "current_pinned": "1.0.15",
+      "advisory": "RUSTSEC-2024-0436",
+      "scope": "legacy root Cargo.lock only (unmaintained proc-macro crate; absent from amde_v75_core)"
+    }
+  },
+  "rulesets_modified": false
+}

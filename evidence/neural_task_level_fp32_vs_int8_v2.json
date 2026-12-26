@@ -1,0 +1,145 @@
+{
+  "note": "Real labeled task evaluations (offline cached pretrained weights; PyTorch dynamic Linear-only INT8). Do NOT enable INT8 where task accuracy/WER degrades beyond policy tolerance.",
+  "preserves_v1_synthetic": "evidence/neural_fp32_vs_int8_eval_v1.json",
+  "results": [
+    {
+      "dataset": "LibriSpeech dev-clean dummy subset (CC BY 4.0, 25 utterances)",
+      "delta_wer_pp": 1.4,
+      "fp32": {
+        "median_utt_ms": 938.92,
+        "n_utterances": 25,
+        "total_ref_words": 501,
+        "total_word_errors": 24,
+        "wer": 0.047904
+      },
+      "int8_dynamic_linear": {
+        "median_utt_ms": 788.52,
+        "n_utterances": 25,
+        "total_ref_words": 501,
+        "total_word_errors": 31,
+        "wer": 0.061876
+      },
+      "modality": "audio_asr",
+      "provider": "wav2vec2-base-960h (CTC)",
+      "rss_mb": 1970.51,
+      "speedup_ratio": 1.191
+    },
+    {
+      "dataset": "BEIR SciFact test (CC BY 4.0; 150 queries x 800 docs incl. all gold positives, seed=42)",
+      "delta_mrr": -0.009305,
+      "delta_ndcg@10": -0.009993,
+      "delta_recall@10": -0.013333,
+      "doc_encode_speedup": 1.29,
+      "fp32": {
+        "doc_encode_ms": 57474.6,
+        "mrr": 0.78822,
+        "ndcg@10": 0.819481,
+        "query_encode_ms": 1296.9,
+        "ranking_ms": 7.63,
+        "recall@1": 0.678,
+        "recall@10": 0.92,
+        "recall@5": 0.867333
+      },
+      "int8_dynamic_linear": {
+        "doc_encode_ms": 44553.28,
+        "mrr": 0.778915,
+        "ndcg@10": 0.809488,
+        "query_encode_ms": 1279.98,
+        "ranking_ms": 5.77,
+        "recall@1": 0.671333,
+        "recall@10": 0.906667,
+        "recall@5": 0.858667
+      },
+      "mean_query_embedding_cosine": 0.941935,
+      "modality": "text_retrieval",
+      "n_docs": 800,
+      "n_queries": 150,
+      "provider": "all-MiniLM-L6-v2",
+      "query_encode_speedup": 1.013,
+      "rss_mb": 775.94
+    },
+    {
+      "dataset": "imagenette2-160/val (Apache-2.0, exact ImageNet-1K synset IDs)",
+      "delta_ece": -0.008784,
+      "delta_macro_f1": 0.008386,
+      "delta_top1_pp": 1.0,
+      "fp32": {
+        "ece_10bin": 0.065931,
+        "macro_f1_10cls": 0.772029,
+        "median_batch10_ms": 68.69,
+        "n_images": 200,
+        "throughput_img_per_s": 145.57,
+        "top1_accuracy_imagenet1k": 0.66
+      },
+      "int8_dynamic_linear": {
+        "ece_10bin": 0.057147,
+        "macro_f1_10cls": 0.780415,
+        "median_batch10_ms": 66.41,
+        "n_images": 200,
+        "throughput_img_per_s": 150.57,
+        "top1_accuracy_imagenet1k": 0.67
+      },
+      "logit_cosine": 0.999712,
+      "modality": "vision",
+      "provider": "mobilenet_v3_small",
+      "rss_mb": 614.86,
+      "speedup_ratio": 1.034
+    },
+    {
+      "dataset": "imagenette2-160/val (Apache-2.0, exact ImageNet-1K synset IDs)",
+      "delta_ece": -0.008276,
+      "delta_macro_f1": 0.0,
+      "delta_top1_pp": 0.0,
+      "fp32": {
+        "ece_10bin": 0.053757,
+        "macro_f1_10cls": 0.776551,
+        "median_batch10_ms": 482.9,
+        "n_images": 200,
+        "throughput_img_per_s": 20.71,
+        "top1_accuracy_imagenet1k": 0.65
+      },
+      "int8_dynamic_linear": {
+        "ece_10bin": 0.045481,
+        "macro_f1_10cls": 0.776551,
+        "median_batch10_ms": 513.68,
+        "n_images": 200,
+        "throughput_img_per_s": 19.47,
+        "top1_accuracy_imagenet1k": 0.65
+      },
+      "logit_cosine": 0.999795,
+      "modality": "vision",
+      "provider": "resnet18",
+      "rss_mb": 797.32,
+      "speedup_ratio": 0.94
+    },
+    {
+      "dataset": "imagenette2-160/val (Apache-2.0, exact ImageNet-1K synset IDs)",
+      "delta_ece": 0.011399,
+      "delta_macro_f1": -0.028748,
+      "delta_top1_pp": -3.0,
+      "fp32": {
+        "ece_10bin": 0.096298,
+        "macro_f1_10cls": 0.842251,
+        "median_batch10_ms": 3215.23,
+        "n_images": 100,
+        "throughput_img_per_s": 3.11,
+        "top1_accuracy_imagenet1k": 0.77
+      },
+      "int8_dynamic_linear": {
+        "ece_10bin": 0.107697,
+        "macro_f1_10cls": 0.813503,
+        "median_batch10_ms": 2736.65,
+        "n_images": 100,
+        "throughput_img_per_s": 3.65,
+        "top1_accuracy_imagenet1k": 0.74
+      },
+      "logit_cosine": 0.939597,
+      "modality": "vision",
+      "provider": "vit_b_16",
+      "rss_mb": 1608.96,
+      "speedup_ratio": 1.175
+    }
+  ],
+  "schema": "amde-v8-neural-task-level-fp32-vs-int8/2.0.0",
+  "threads": 2
+}
