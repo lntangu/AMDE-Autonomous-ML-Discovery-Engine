@@ -252,3 +252,58 @@ def test_landmark_survival_strict_cutoff_zero_future_leakage() -> None:
     assert cohort["features"] == [[4.5, 2.0], [3.0, 1.0]]
     assert cohort["medical_validity_claim"] is False
     assert cohort["patient_group_unique"] is True
+
+
+def test_survival_strict_event_validation_and_landmark_edge_cases() -> None:
+    bad_events = [0.5, 1.5, -1, 2, float("nan"), float("inf"), float("-inf"), "1", "invalid", True, False, None]
+    X8 = np.ones((8, 2))
+    for bad in bad_events:
+        with pytest.raises(ValidationError):
+            KaplanMeierEstimator().fit([1.0, 2.0, 3.0], [1, bad, 0])
+        with pytest.raises(ValidationError):
+            RegularizedCoxPH().fit(X8, [1.0] * 8, [1, 0, 1, 0, 1, 0, 1, bad])
+        with pytest.raises(ValidationError):
+            build_landmark_cohort(["p1", "p2"], [120.0, 130.0], [1, bad], [], landmark_time=99.0, feature_keys=["x"])
+
+    # Mismatched lengths & duplicate patient IDs
+    with pytest.raises(ValidationError):
+        build_landmark_cohort(["p1", "p2"], [120.0], [1, 0], [], landmark_time=99.0, feature_keys=["x"])
+    with pytest.raises(ValidationError):
+        build_landmark_cohort(["p1", "p1"], [120.0, 130.0], [1, 0], [], landmark_time=99.0, feature_keys=["x"])
+
+    # Malformed longitudinal records
+    for bad_rec in ("not-a-dict", {"patient_id": "p1"}, {"time": 10.0}, {"patient_id": "p1", "time": 10.0, "values": "bad"}, {"patient_id": "p1", "time": float("nan"), "values": {}}):
+        with pytest.raises(ValidationError):
+            build_landmark_cohort(["p1"], [120.0], [1], [bad_rec], landmark_time=99.0, feature_keys=["x"])
+
+    # Boundary timestamps (before/at/after landmark), same-timestamp ties, tiny positive residual, and future-poisoning invariance!
+    base_recs = [
+        {"patient_id": "p_after", "time": 50.0, "values": {"m": 1.0}},
+        {"patient_id": "p_after", "time": 99.0, "values": {"m": 2.0}},
+        {"patient_id": "p_after", "time": 99.0, "values": {"m": 3.5}},  # later entry at exact landmark tie
+        {"patient_id": "p_after", "time": 105.0, "values": {"m": 777.0}},
+        {"patient_id": "p_tiny", "time": 99.0, "values": {"m": 4.0}},
+    ]
+    poison_recs = list(base_recs) + [{"patient_id": "p_after", "time": 150.0, "values": {"m": -1e9}}]
+    c1 = build_landmark_cohort(
+        ["p_before", "p_at", "p_after", "p_cens_at", "p_tiny"],
+        [80.0, 99.0, 150.0, 99.0, 99.0 + 1e-12],
+        [1, 1, 1, 0, 0],
+        base_recs,
+        landmark_time=99.0,
+        feature_keys=["m"],
+    )
+    c2 = build_landmark_cohort(
+        ["p_before", "p_at", "p_after", "p_cens_at", "p_tiny"],
+        [80.0, 99.0, 150.0, 99.0, 99.0 + 1e-12],
+        [1, 1, 1, 0, 0],
+        poison_recs,
+        landmark_time=99.0,
+        feature_keys=["m"],
+    )
+    assert c1["patient_ids"] == ["p_after", "p_tiny"]
+    assert c1["subjects_excluded_at_or_before_landmark"] == 3
+    assert all(rt > 0.0 for rt in c1["residual_times"])
+    assert c1["features"] == c2["features"] == [[3.5, 3.0], [4.0, 1.0]]
+    assert c1["residual_times"] == c2["residual_times"]
+    assert c2["post_landmark_records_dropped"] == 2
