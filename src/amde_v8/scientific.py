@@ -465,12 +465,16 @@ class ScientificDiscoveryEngine:
                             metadata=ver,
                             provenance={"artifact_sha256": art_sha, "run_id": run_id},
                         )
-                        edge_kind = "VERIFIED_BY" if final_status == "VERIFIED" else "REFUTED_BY"
+                        edge_kind = (
+                            "VERIFIED_BY"
+                            if final_status == "VERIFIED"
+                            else ("CONTRADICTED_BY" if final_status == "CONTRADICTED" else "REFUTED_BY")
+                        )
                         atlas.add_edge(f"hyp:{hyp.hypothesis_id}", edge_kind, ev_id, evidence={"verdict": final_status})
                         ledger.append(f"{run_id}:{plan.experiment_id}", "HYPOTHESIS_EVALUATED", {"hypothesis_id": hyp.hypothesis_id, "verdict": final_status, "artifact_sha256": art_sha}, actor=verifier.name)
                         outcomes.append({"plan": plan.to_dict(), "artifact_sha256": art_sha, "verification": ver})
                     except Exception as exc:
-                        outcomes.append({"plan": plan.to_dict(), "artifact_sha256": None, "verification": {"verdict": "CONTRADICTED", "reasons": [f"exec_error:{type(exc).__name__}:{exc}"]}})
+                        outcomes.append({"plan": plan.to_dict(), "artifact_sha256": None, "verification": {"verdict": "ERROR", "reasons": [f"exec_error:{type(exc).__name__}:{exc}"]}})
                         ledger.append(f"{run_id}:err:{plan.experiment_id}", "EXPERIMENT_FAILED", {"error": str(exc)}, actor="amde_v8.scientific")
 
             # 10. Generate Scientific Discovery Report

@@ -242,9 +242,11 @@ def inspect_and_plan_task(
 ) -> TaskIntelligencePlan:
     """Inspect problem/data/constraints and emit an auditable execution plan or safe abstention."""
     reg = registry or build_default_capability_registry()
-    ff = frontier or FailureFrontierStore()
-    if not ff.entries:
+    if frontier is None:
+        ff = FailureFrontierStore()
         ff.entries = seed_default_v8_frontier()
+    else:
+        ff = frontier
     eff_budget = budget or BudgetSpec()
     eff_constraints = constraints or ConstraintSpec()
 
@@ -336,6 +338,8 @@ def inspect_and_plan_task(
 
     status = "PLANNED"
     if eff_constraints.require_hard_memory_limit and not mem_rep["memory_limit_enforced"]:
+        status = "BLOCKED_RESOURCE"
+    if eff_constraints.max_memory_mb is not None and est_mb > float(eff_constraints.max_memory_mb):
         status = "BLOCKED_RESOURCE"
 
     return TaskIntelligencePlan(

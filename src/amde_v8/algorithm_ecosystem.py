@@ -486,6 +486,10 @@ def successive_halving(
     eta: int = 2,
     maximize: bool = True,
 ) -> list[dict[str, Any]]:
+    if isinstance(min_resource, bool) or not isinstance(min_resource, int) or min_resource < 1:
+        raise ValidationError("min_resource must be an integer >= 1")
+    if isinstance(eta, bool) or not isinstance(eta, int) or eta < 2:
+        raise ValidationError("eta must be an integer >= 2")
     active = list(candidates)
     r = min_resource
     history: list[dict[str, Any]] = []

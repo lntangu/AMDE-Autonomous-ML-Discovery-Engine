@@ -204,3 +204,24 @@ def test_sdk_capability_registry_and_bridge_and_misc_guards(tmp_path: Path) -> N
         wm.create_entity("alg1", "Algorithm", {}, validity_state="PROPOSED", evidence_refs=["e1"], provenance={"s": "t"})
         wm.record_observation("alg1", {"score": True}, provenance={"s": "e2"})
         assert wm.predict_outcome({"algorithm_id": "alg1"}, {})["sample_count"] == 0
+
+    # Wave 5 backlog closures: successive_halving eta/min_resource, task_intelligence max_memory_mb & empty frontier
+    from amde_v8.algorithm_ecosystem import successive_halving
+    from amde_v8.failure_frontier import FailureFrontierStore
+    from amde_v8.task_contract import ConstraintSpec
+    from amde_v8.task_intelligence import inspect_and_plan_task
+
+    with pytest.raises(ValidationError):
+        successive_halving(["a", "b"], lambda c, r: 0.5, eta=1)
+    with pytest.raises(ValidationError):
+        successive_halving(["a", "b"], lambda c, r: 0.5, min_resource=0)
+    empty_ff = FailureFrontierStore()
+    plan = inspect_and_plan_task(
+        task_id="t1",
+        rows=[{"x": float(i), "y": i % 2} for i in range(20)],
+        target="y",
+        task_hint="classification",
+        constraints=ConstraintSpec(max_memory_mb=0.01),
+        frontier=empty_ff,
+    )
+    assert plan.status == "BLOCKED_RESOURCE" and len(empty_ff.entries) == 0
