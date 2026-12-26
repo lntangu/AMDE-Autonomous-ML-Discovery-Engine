@@ -19,8 +19,15 @@ import json
 from pathlib import Path
 import re
 import shutil
-import tomllib
 from typing import Any
+
+try:
+    import tomllib as _tomllib  # type: ignore[import-not-found]
+except ModuleNotFoundError:
+    try:
+        import tomli as _tomllib  # type: ignore[import-not-found,no-redef]
+    except ModuleNotFoundError:
+        _tomllib = None  # type: ignore[assignment]
 
 _SECRET_PATTERNS = (
     ("github_pat", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")),
@@ -72,6 +79,45 @@ def scan_secrets(root: Path) -> list[dict[str, Any]]:
     return findings
 
 
+def _parse_cargo_lock_packages(text: str) -> list[dict[str, str]]:
+    """Parse Cargo.lock `[[package]]` entries on Python 3.10+ with or without tomllib/tomli."""
+    if _tomllib is not None:
+        data = _tomllib.loads(text)
+        return [
+            {
+                "type": "library",
+                "name": str(pkg.get("name", "")),
+                "version": str(pkg.get("version", "")),
+                "ecosystem": "crates.io",
+            }
+            for pkg in data.get("package", [])
+        ]
+    packages: list[dict[str, str]] = []
+    cur: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line == "[[package]]":
+            if cur.get("name"):
+                packages.append({
+                    "type": "library",
+                    "name": cur["name"],
+                    "version": cur.get("version", ""),
+                    "ecosystem": "crates.io",
+                })
+            cur = {}
+        elif line.startswith("name = ") or line.startswith("version = "):
+            k, v = line.split("=", 1)
+            cur[k.strip()] = v.strip().strip('"')
+    if cur.get("name"):
+        packages.append({
+            "type": "library",
+            "name": cur["name"],
+            "version": cur.get("version", ""),
+            "ecosystem": "crates.io",
+        })
+    return packages
+
+
 def build_sbom(root: Path) -> dict[str, Any]:
     py_components: list[dict[str, str]] = []
     for name in ("amde-automl", "numpy", "scipy", "pandas", "scikit-learn", "psutil", "pyarrow", "pillow", "networkx", "torch", "xgboost", "catboost", "lightgbm"):
@@ -84,14 +130,7 @@ def build_sbom(root: Path) -> dict[str, Any]:
     rust_components: list[dict[str, str]] = []
     cargo_lock = root / "rust" / "amde_v75_core" / "Cargo.lock"
     if cargo_lock.is_file():
-        data = tomllib.loads(cargo_lock.read_text(encoding="utf-8"))
-        for pkg in data.get("package", []):
-            rust_components.append({
-                "type": "library",
-                "name": str(pkg.get("name", "")),
-                "version": str(pkg.get("version", "")),
-                "ecosystem": "crates.io",
-            })
+        rust_components = _parse_cargo_lock_packages(cargo_lock.read_text(encoding="utf-8"))
 
     return {
         "bomFormat": "CycloneDX",

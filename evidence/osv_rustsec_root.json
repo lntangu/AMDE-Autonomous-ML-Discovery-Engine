@@ -1,0 +1,15 @@
+{
+  "lockfile": "rust/Cargo.lock",
+  "packages_scanned": 155,
+  "schema": "amde-v8-osv-rustsec-audit/1.0.0",
+  "vulnerable_packages": [
+    {
+      "advisories": [
+        "RUSTSEC-2024-0436"
+      ],
+      "name": "paste",
+      "version": "1.0.15"
+    }
+  ],
+  "vulnerable_packages_count": 1
+}

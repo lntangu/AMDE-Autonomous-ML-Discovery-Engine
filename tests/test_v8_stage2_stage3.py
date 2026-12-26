@@ -123,3 +123,11 @@ def test_model_and_execution_backend_sdks_and_security_audit() -> None:
     root = Path(__file__).resolve().parents[1]
     assert sec.scan_ast_unsafe_calls(root) == []
     assert sec.scan_secrets(root) == []
+    # Regression test: Cargo.lock parser fallback works without tomllib (Python 3.10).
+    orig_tl = sec._tomllib
+    try:
+        sec._tomllib = None
+        pkgs = sec._parse_cargo_lock_packages('[[package]]\nname = "demo"\nversion = "1.2.3"\n')
+        assert pkgs == [{"type": "library", "name": "demo", "version": "1.2.3", "ecosystem": "crates.io"}]
+    finally:
+        sec._tomllib = orig_tl
