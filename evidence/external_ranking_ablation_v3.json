@@ -1,0 +1,341 @@
+{
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "preserves": [
+    "evidence/external_ranking_benchmark_v1.json",
+    "evidence/external_ranking_benchmark_v2_canonical.json"
+  ],
+  "python": "3.14.4",
+  "results": [
+    {
+      "did": 45734,
+      "licence_caveat": null,
+      "metrics": {
+        "item_popularity": {
+          "catalog_coverage@5": 0.5,
+          "catalog_size": 10,
+          "fit_predict_ms_total": 112.8,
+          "map@5": 0.935225,
+          "map@5_ci95": [
+            0.931922,
+            0.93854
+          ],
+          "mrr": 0.99,
+          "mrr_ci95": [
+            0.988,
+            0.9919
+          ],
+          "n_queries": 5000,
+          "ndcg@5": 0.609957,
+          "ndcg@5_ci95": [
+            0.60414,
+            0.61673
+          ],
+          "ndcg@5_std": 0.236096,
+          "recommended_unique_items": 5
+        },
+        "item_residual_ridge": {
+          "catalog_coverage@5": 0.9,
+          "catalog_size": 10,
+          "fit_predict_ms_total": 628.44,
+          "map@5": 0.931609,
+          "map@5_ci95": [
+            0.92823,
+            0.934923
+          ],
+          "mrr": 0.9899,
+          "mrr_ci95": [
+            0.988,
+            0.9918
+          ],
+          "n_queries": 5000,
+          "ndcg@5": 0.627335,
+          "ndcg@5_ci95": [
+            0.621403,
+            0.633659
+          ],
+          "ndcg@5_std": 0.234499,
+          "paired_delta_ci95": [
+            0.014339,
+            0.020186
+          ],
+          "paired_delta_ndcg_vs_popularity": 0.017378,
+          "recommended_unique_items": 9,
+          "win_loss_tie_vs_popularity": [
+            2698,
+            2161,
+            141
+          ]
+        },
+        "pairwise_logistic_global": {
+          "catalog_coverage@5": 0.9,
+          "catalog_size": 10,
+          "fit_predict_ms_total": 3930.37,
+          "map@5": 0.931199,
+          "map@5_ci95": [
+            0.927687,
+            0.934289
+          ],
+          "mrr": 0.99,
+          "mrr_ci95": [
+            0.988,
+            0.9919
+          ],
+          "n_queries": 5000,
+          "ndcg@5": 0.627049,
+          "ndcg@5_ci95": [
+            0.620779,
+            0.633833
+          ],
+          "ndcg@5_std": 0.234629,
+          "paired_delta_ci95": [
+            0.014322,
+            0.01996
+          ],
+          "paired_delta_ndcg_vs_popularity": 0.017092,
+          "recommended_unique_items": 9,
+          "win_loss_tie_vs_popularity": [
+            2678,
+            2189,
+            133
+          ]
+        },
+        "pointwise_ridge_global": {
+          "catalog_coverage@5": 0.9,
+          "catalog_size": 10,
+          "fit_predict_ms_total": 569.13,
+          "map@5": 0.931523,
+          "map@5_ci95": [
+            0.928009,
+            0.934798
+          ],
+          "mrr": 0.9899,
+          "mrr_ci95": [
+            0.988,
+            0.9918
+          ],
+          "n_queries": 5000,
+          "ndcg@5": 0.627337,
+          "ndcg@5_ci95": [
+            0.621229,
+            0.633799
+          ],
+          "ndcg@5_std": 0.234611,
+          "paired_delta_ci95": [
+            0.014495,
+            0.02022
+          ],
+          "paired_delta_ndcg_vs_popularity": 0.01738,
+          "recommended_unique_items": 9,
+          "win_loss_tie_vs_popularity": [
+            2690,
+            2179,
+            131
+          ]
+        },
+        "pointwise_ridge_query": {
+          "catalog_coverage@5": 0.8,
+          "catalog_size": 10,
+          "fit_predict_ms_total": 2148.62,
+          "map@5": 0.929557,
+          "map@5_ci95": [
+            0.92592,
+            0.932533
+          ],
+          "mrr": 0.99,
+          "mrr_ci95": [
+            0.988,
+            0.9919
+          ],
+          "n_queries": 5000,
+          "ndcg@5": 0.626127,
+          "ndcg@5_ci95": [
+            0.619915,
+            0.632602
+          ],
+          "ndcg@5_std": 0.236503,
+          "paired_delta_ci95": [
+            0.013326,
+            0.019043
+          ],
+          "paired_delta_ndcg_vs_popularity": 0.01617,
+          "recommended_unique_items": 8,
+          "win_loss_tie_vs_popularity": [
+            2578,
+            2125,
+            297
+          ]
+        }
+      },
+      "n_items": 10,
+      "n_pca_train_only": 16,
+      "n_users_evaluated": 5000,
+      "name": "sushi_full_5000"
+    },
+    {
+      "did": 45735,
+      "licence_caveat": "OpenML lists CC0; upstream GroupLens MovieLens 1M restricts commercial redistribution.",
+      "metrics": {
+        "item_popularity": {
+          "catalog_coverage@5": 0.333333,
+          "catalog_size": 15,
+          "fit_predict_ms_total": 7.12,
+          "map@5": 0.976641,
+          "map@5_ci95": [
+            0.966231,
+            0.985962
+          ],
+          "mrr": 0.996154,
+          "mrr_ci95": [
+            0.990385,
+            1.0
+          ],
+          "n_queries": 260,
+          "ndcg@5": 0.704416,
+          "ndcg@5_ci95": [
+            0.679797,
+            0.726935
+          ],
+          "ndcg@5_std": 0.196835,
+          "recommended_unique_items": 5
+        },
+        "item_residual_ridge": {
+          "catalog_coverage@5": 0.533333,
+          "catalog_size": 15,
+          "fit_predict_ms_total": 340.12,
+          "map@5": 0.975564,
+          "map@5_ci95": [
+            0.964833,
+            0.985295
+          ],
+          "mrr": 0.996154,
+          "mrr_ci95": [
+            0.990385,
+            1.0
+          ],
+          "n_queries": 260,
+          "ndcg@5": 0.705487,
+          "ndcg@5_ci95": [
+            0.682721,
+            0.728691
+          ],
+          "ndcg@5_std": 0.19433,
+          "paired_delta_ci95": [
+            -0.004218,
+            0.006267
+          ],
+          "paired_delta_ndcg_vs_popularity": 0.001071,
+          "recommended_unique_items": 8,
+          "win_loss_tie_vs_popularity": [
+            105,
+            83,
+            72
+          ]
+        },
+        "pairwise_logistic_global": {
+          "catalog_coverage@5": 0.666667,
+          "catalog_size": 15,
+          "fit_predict_ms_total": 826.46,
+          "map@5": 0.971115,
+          "map@5_ci95": [
+            0.958987,
+            0.981231
+          ],
+          "mrr": 0.996154,
+          "mrr_ci95": [
+            0.990385,
+            1.0
+          ],
+          "n_queries": 260,
+          "ndcg@5": 0.696937,
+          "ndcg@5_ci95": [
+            0.67351,
+            0.720835
+          ],
+          "ndcg@5_std": 0.200425,
+          "paired_delta_ci95": [
+            -0.017254,
+            0.001788
+          ],
+          "paired_delta_ndcg_vs_popularity": -0.007479,
+          "recommended_unique_items": 10,
+          "win_loss_tie_vs_popularity": [
+            112,
+            130,
+            18
+          ]
+        },
+        "pointwise_ridge_global": {
+          "catalog_coverage@5": 0.6,
+          "catalog_size": 15,
+          "fit_predict_ms_total": 50.88,
+          "map@5": 0.974218,
+          "map@5_ci95": [
+            0.962923,
+            0.984808
+          ],
+          "mrr": 0.996154,
+          "mrr_ci95": [
+            0.990385,
+            1.0
+          ],
+          "n_queries": 260,
+          "ndcg@5": 0.70367,
+          "ndcg@5_ci95": [
+            0.678824,
+            0.728632
+          ],
+          "ndcg@5_std": 0.196041,
+          "paired_delta_ci95": [
+            -0.007577,
+            0.006247
+          ],
+          "paired_delta_ndcg_vs_popularity": -0.000746,
+          "recommended_unique_items": 9,
+          "win_loss_tie_vs_popularity": [
+            114,
+            106,
+            40
+          ]
+        },
+        "pointwise_ridge_query": {
+          "catalog_coverage@5": 0.6,
+          "catalog_size": 15,
+          "fit_predict_ms_total": 158.81,
+          "map@5": 0.972897,
+          "map@5_ci95": [
+            0.962141,
+            0.983346
+          ],
+          "mrr": 0.994231,
+          "mrr_ci95": [
+            0.986538,
+            1.0
+          ],
+          "n_queries": 260,
+          "ndcg@5": 0.68734,
+          "ndcg@5_ci95": [
+            0.662709,
+            0.713018
+          ],
+          "ndcg@5_std": 0.209633,
+          "paired_delta_ci95": [
+            -0.03026,
+            -0.003272
+          ],
+          "paired_delta_ndcg_vs_popularity": -0.017076,
+          "recommended_unique_items": 9,
+          "win_loss_tie_vs_popularity": [
+            106,
+            142,
+            12
+          ]
+        }
+      },
+      "n_items": 15,
+      "n_pca_train_only": 10,
+      "n_users_evaluated": 260,
+      "name": "movies_movielens1m_lr"
+    }
+  ],
+  "schema": "amde-v8-external-ranking-ablation/3.0.0"
+}

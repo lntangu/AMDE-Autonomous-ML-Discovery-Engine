@@ -19,6 +19,7 @@ from amde_v8.ranking import (
     PairwiseLogisticRanker,
     PointwiseRidgeRanker,
     RankingDiscoveryWorkflow,
+    RegularizedItemResidualRanker,
     average_precision_at_k,
     evaluate_query_groups_detailed,
     ndcg_at_k,
@@ -31,8 +32,10 @@ from amde_v8.survival import (
     RegularizedCoxPH,
     SurvivalDiscoveryWorkflow,
     WeibullAFT,
+    build_landmark_cohort,
     harrell_c_index,
     integrated_brier_score_ipcw,
+    validate_longitudinal_feature_times,
 )
 
 
@@ -191,3 +194,116 @@ def test_canonical_sushi_parsers_and_detailed_query_metrics() -> None:
         k=1, item_ids=["i0", "i1", "i0", "i1"], catalog_size=4,
     )
     assert det["ndcg@1"] == 1.0 and det["catalog_coverage@1"] == 0.5 and len(det["ndcg@1_ci95"]) == 2
+
+    # Prove global normalization + RegularizedItemResidualRanker preserve signed user-item interactions
+    # (where query-standardization would erase the sign of a single active user-item feature).
+    rng = np.random.default_rng(19)
+    rows_x, ys, qids, itids = [], [], [], []
+    for u in range(60):
+        z = float(rng.choice([-2.0, 2.0]))
+        for j in range(4):
+            vec = [1.0 if i == j else 0.0 for i in range(4)] + [0.0] * 4
+            vec[4 + j] = z
+            rows_x.append(vec)
+            ys.append((3.0 if j == 0 else 0.0) + (1.5 * z if j == 1 else 0.0))
+            qids.append(f"u{u}")
+            itids.append(f"i{j}")
+    X_s = np.asarray(rows_x, dtype=np.float64)
+    rr = RegularizedItemResidualRanker(l2_residual=1.0).fit(X_s[:160, 4:], ys[:160], itids[:160])
+    pr_g = PointwiseRidgeRanker(l2=1.0, normalize="global").fit(X_s[:160], ys[:160], qids[:160])
+    pr_q = PointwiseRidgeRanker(l2=1.0, normalize="query").fit(X_s[:160], ys[:160], qids[:160])
+    pred_rr = rr.predict(X_s[160:, 4:], itids[160:])
+    pred_g = pr_g.predict(X_s[160:], qids[160:])
+    pred_q = pr_q.predict(X_s[160:], qids[160:])
+    assert float(np.corrcoef(pred_rr, ys[160:])[0, 1]) > 0.99
+    assert float(np.corrcoef(pred_g, ys[160:])[0, 1]) > 0.99
+    assert float(np.corrcoef(pred_g, ys[160:])[0, 1]) > float(np.corrcoef(pred_q, ys[160:])[0, 1]) + 0.05
+
+
+def test_landmark_survival_strict_cutoff_zero_future_leakage() -> None:
+    validate_longitudinal_feature_times([0.0, 50.0, 99.0], landmark_time=99.0, feature_names=["a", "b", "c"])
+    with pytest.raises(ValidationError, match="Post-landmark"):
+        validate_longitudinal_feature_times([0.0, 100.0], landmark_time=99.0, feature_names=["a", "post"])
+
+    records = [
+        {"patient_id": "p1", "time": 10.0, "values": {"biomarker": 2.0}},
+        {"patient_id": "p1", "time": 99.0, "values": {"biomarker": 4.5}},
+        {"patient_id": "p1", "time": 120.0, "values": {"biomarker": 9999.0}},  # post-cutoff poison!
+        {"patient_id": "p2", "time": 50.0, "values": {"biomarker": 1.0}},
+        {"patient_id": "p3", "time": 40.0, "values": {"biomarker": 3.0}},
+    ]
+    # Strict mode rejects post-landmark measurement outright
+    with pytest.raises(ValidationError, match="Post-landmark"):
+        build_landmark_cohort(
+            ["p1", "p2", "p3"], [200.0, 80.0, 150.0], [1, 1, 0], records,
+            landmark_time=99.0, feature_keys=["biomarker"], reject_post_landmark_input=True,
+        )
+    # Causal drop mode excludes p2 (event <= 99), ignores t=120 poison, shifts residual time t-99!
+    cohort = build_landmark_cohort(
+        ["p1", "p2", "p3"], [200.0, 80.0, 150.0], [1, 1, 0], records,
+        landmark_time=99.0, feature_keys=["biomarker"], cohorts=["registry", "registry", "trial"],
+        reject_post_landmark_input=False,
+    )
+    assert cohort["subjects_excluded_at_or_before_landmark"] == 1
+    assert cohort["post_landmark_records_dropped"] == 1
+    assert cohort["patient_ids"] == ["p1", "p3"]
+    assert cohort["residual_times"] == [101.0, 51.0]
+    assert cohort["events"] == [1, 0]
+    assert cohort["features"] == [[4.5, 2.0], [3.0, 1.0]]
+    assert cohort["medical_validity_claim"] is False
+    assert cohort["patient_group_unique"] is True
+
+
+def test_survival_strict_event_validation_and_landmark_edge_cases() -> None:
+    bad_events = [0.5, 1.5, -1, 2, float("nan"), float("inf"), float("-inf"), "1", "invalid", True, False, None]
+    X8 = np.ones((8, 2))
+    for bad in bad_events:
+        with pytest.raises(ValidationError):
+            KaplanMeierEstimator().fit([1.0, 2.0, 3.0], [1, bad, 0])
+        with pytest.raises(ValidationError):
+            RegularizedCoxPH().fit(X8, [1.0] * 8, [1, 0, 1, 0, 1, 0, 1, bad])
+        with pytest.raises(ValidationError):
+            build_landmark_cohort(["p1", "p2"], [120.0, 130.0], [1, bad], [], landmark_time=99.0, feature_keys=["x"])
+
+    # Mismatched lengths & duplicate patient IDs
+    with pytest.raises(ValidationError):
+        build_landmark_cohort(["p1", "p2"], [120.0], [1, 0], [], landmark_time=99.0, feature_keys=["x"])
+    with pytest.raises(ValidationError):
+        build_landmark_cohort(["p1", "p1"], [120.0, 130.0], [1, 0], [], landmark_time=99.0, feature_keys=["x"])
+
+    # Malformed longitudinal records
+    for bad_rec in ("not-a-dict", {"patient_id": "p1"}, {"time": 10.0}, {"patient_id": "p1", "time": 10.0, "values": "bad"}, {"patient_id": "p1", "time": float("nan"), "values": {}}):
+        with pytest.raises(ValidationError):
+            build_landmark_cohort(["p1"], [120.0], [1], [bad_rec], landmark_time=99.0, feature_keys=["x"])
+
+    # Boundary timestamps (before/at/after landmark), same-timestamp ties, tiny positive residual, and future-poisoning invariance!
+    base_recs = [
+        {"patient_id": "p_after", "time": 50.0, "values": {"m": 1.0}},
+        {"patient_id": "p_after", "time": 99.0, "values": {"m": 2.0}},
+        {"patient_id": "p_after", "time": 99.0, "values": {"m": 3.5}},  # later entry at exact landmark tie
+        {"patient_id": "p_after", "time": 105.0, "values": {"m": 777.0}},
+        {"patient_id": "p_tiny", "time": 99.0, "values": {"m": 4.0}},
+    ]
+    poison_recs = list(base_recs) + [{"patient_id": "p_after", "time": 150.0, "values": {"m": -1e9}}]
+    c1 = build_landmark_cohort(
+        ["p_before", "p_at", "p_after", "p_cens_at", "p_tiny"],
+        [80.0, 99.0, 150.0, 99.0, 99.0 + 1e-12],
+        [1, 1, 1, 0, 0],
+        base_recs,
+        landmark_time=99.0,
+        feature_keys=["m"],
+    )
+    c2 = build_landmark_cohort(
+        ["p_before", "p_at", "p_after", "p_cens_at", "p_tiny"],
+        [80.0, 99.0, 150.0, 99.0, 99.0 + 1e-12],
+        [1, 1, 1, 0, 0],
+        poison_recs,
+        landmark_time=99.0,
+        feature_keys=["m"],
+    )
+    assert c1["patient_ids"] == ["p_after", "p_tiny"]
+    assert c1["subjects_excluded_at_or_before_landmark"] == 3
+    assert all(rt > 0.0 for rt in c1["residual_times"])
+    assert c1["features"] == c2["features"] == [[3.5, 3.0], [4.0, 1.0]]
+    assert c1["residual_times"] == c2["residual_times"]
+    assert c2["post_landmark_records_dropped"] == 2
