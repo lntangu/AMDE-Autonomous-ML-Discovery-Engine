@@ -1,0 +1,87 @@
+{
+  "evidence_scope": "SYNTHETIC_INPUT_FP32_VS_INT8_FIDELITY_AND_SPEED_NOT_LABELED_ACCURACY_OR_WER",
+  "results": [
+    {
+      "batch_shape": [
+        2,
+        16000
+      ],
+      "fp32_median_ms": 351.87,
+      "int8_dynamic_status": "SUPPORTED_LINEAR_ONLY",
+      "int8_median_ms": 259.51,
+      "mean_embedding_cosine_fp32_vs_int8": 0.874143,
+      "provider": "amde.v8.neural.audio.wav2vec2 (wav2vec2-base-960h)",
+      "rss_mb_after": 1160.18,
+      "speedup_ratio": 1.356
+    },
+    {
+      "batch_size": 4,
+      "fp32_median_ms": 40.37,
+      "int8_dynamic_status": "SUPPORTED_LINEAR_ONLY",
+      "int8_median_ms": 24.69,
+      "mean_embedding_cosine_fp32_vs_int8": 0.925883,
+      "provider": "amde.v8.neural.text.hf_transformer (all-MiniLM-L6-v2)",
+      "rss_mb_after": 729.22,
+      "speedup_ratio": 1.635
+    },
+    {
+      "batch_shape": [
+        4,
+        3,
+        224,
+        224
+      ],
+      "conv2d_layers_left_fp32": 52,
+      "fp32_median_ms": 36.53,
+      "fp32_throughput_per_s": 109.5,
+      "int8_dynamic_status": "SUPPORTED_LINEAR_ONLY",
+      "int8_median_ms": 34.47,
+      "linear_layers": 2,
+      "logit_cosine_fp32_vs_int8": 0.999422,
+      "provider": "mobilenet_v3_small",
+      "rss_mb_after_fp32": 426.34,
+      "speedup_ratio": 1.06,
+      "top1_agreement_synthetic": 1.0
+    },
+    {
+      "batch_shape": [
+        4,
+        3,
+        224,
+        224
+      ],
+      "conv2d_layers_left_fp32": 20,
+      "fp32_median_ms": 199.92,
+      "fp32_throughput_per_s": 20.01,
+      "int8_dynamic_status": "SUPPORTED_LINEAR_ONLY",
+      "int8_median_ms": 216.91,
+      "linear_layers": 1,
+      "logit_cosine_fp32_vs_int8": 0.99982,
+      "provider": "resnet18",
+      "rss_mb_after_fp32": 506.72,
+      "speedup_ratio": 0.922,
+      "top1_agreement_synthetic": 1.0
+    },
+    {
+      "batch_shape": [
+        2,
+        3,
+        224,
+        224
+      ],
+      "conv2d_layers_left_fp32": 1,
+      "fp32_median_ms": 981.08,
+      "fp32_throughput_per_s": 2.04,
+      "int8_dynamic_status": "SUPPORTED_LINEAR_ONLY",
+      "int8_median_ms": 628.04,
+      "linear_layers": 37,
+      "logit_cosine_fp32_vs_int8": 0.988926,
+      "provider": "vit_b_16",
+      "rss_mb_after_fp32": 1059.66,
+      "speedup_ratio": 1.562,
+      "top1_agreement_synthetic": 1.0
+    }
+  ],
+  "schema": "amde-v8-neural-fp32-vs-int8/1.0.0",
+  "threads": 2
+}

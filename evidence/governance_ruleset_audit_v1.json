@@ -1,0 +1,81 @@
+{
+  "audited_utc": "2026-12-26T13:12Z",
+  "legacy_branch_protection_main": "HTTP_404_NOT_PROTECTED",
+  "recommended_changes_not_applied": [
+    "Add pull_request + required_status_checks specifically for refs/heads/main (do NOT apply PR-only blocks indiscriminately to experiment/docs unless desired).",
+    "Require current canonical CI check contexts: test (ubuntu-22.04, 3.12), test (windows-2022, 3.12), Clean Wheel Build and Installation Smoke Test, Notebook Headless Execution Smoke Test, AIM ULTRA (ubuntu-22.04, py3.12), AIM ULTRA (windows-2022, py3.12), V7.5/V8 ubuntu-latest / py3.12, V7.5/V8 windows-latest / py3.12 (leave macos-latest advisory until hosted queue stability improves).",
+    "No GitHub rulesets were modified during this audit (requires explicit authorization)."
+  ],
+  "repo_settings": {
+    "allow_merge_commit": true,
+    "allow_rebase_merge": true,
+    "allow_squash_merge": true,
+    "default_branch": "main",
+    "delete_branch_on_merge": false,
+    "private": false
+  },
+  "rulesets": [
+    {
+      "bypass_actors": [],
+      "enforcement": "active",
+      "finding": "Empty ref include list \u2014 applies to no branch filter.",
+      "id": 26504880,
+      "include": [],
+      "name": "AMDE",
+      "rules": [
+        "deletion",
+        "non_fast_forward",
+        "copilot_code_review"
+      ]
+    },
+    {
+      "bypass_actors": [],
+      "enforcement": "active",
+      "finding": "History-safe anchor protection.",
+      "id": 30416981,
+      "include": [
+        "refs/heads/amde/v7.5-foundation"
+      ],
+      "name": "amde-v7-5-foundation-protection",
+      "rules": [
+        "deletion",
+        "non_fast_forward"
+      ]
+    },
+    {
+      "bypass_actors": [],
+      "enforcement": "active",
+      "finding": "Only ruleset enforcing PR + CI checks, but scoped solely to release-amde-automl and uses legacy Rust ACR context names.",
+      "id": 30416979,
+      "include": [
+        "refs/heads/release-amde-automl"
+      ],
+      "name": "release-amde-automl-protection",
+      "rules": [
+        "deletion",
+        "non_fast_forward",
+        "pull_request(approvals=0,thread_resolution=true)",
+        "required_status_checks(7 legacy contexts, strict=false)"
+      ]
+    },
+    {
+      "bypass_actors": [],
+      "enforcement": "active",
+      "finding": "CRITICAL GAP: protects main/develop against deletion/force-push ONLY; NO pull_request rule and NO required_status_checks on main.",
+      "id": 30495101,
+      "include": [
+        "refs/heads/main",
+        "refs/heads/develop",
+        "refs/heads/experiment",
+        "refs/heads/docs",
+        "refs/heads/failure-knowledge"
+      ],
+      "name": "unified-five-branch-protection",
+      "rules": [
+        "deletion",
+        "non_fast_forward"
+      ]
+    }
+  ],
+  "schema": "amde-v8-governance-ruleset-audit/1.0.0"
+}

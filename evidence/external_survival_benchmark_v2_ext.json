@@ -1,0 +1,506 @@
+{
+  "datasets": [
+    {
+      "censoring_rate": 0.0625,
+      "citation": "C L Loprinzi et al. Prospective evaluation of prognostic variables from patient-completed questionnaires. North Central Cancer Treatment Group. eng. In: Journal of clinical oncology : official journal of the American Society of Clinical Onc",
+      "did": 46163,
+      "dropped_leakage_or_id_cols": [],
+      "event_count": 165,
+      "event_encoding_note": "standard_binary_0_censored_1_event",
+      "licence": "Publicly available",
+      "medical_validity_claim": false,
+      "n_features": 7,
+      "n_rows": 176,
+      "name": "mgus",
+      "note": "Separate-dataset evaluation ONLY (NOT cross-cohort LOCO; incompatible feature/endpoint semantics).",
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.700255,
+              "mean_fold_ipcw_ibs": 0.168905,
+              "mean_fold_uno_c_index": 0.694476
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.699471,
+              "mean_fold_ipcw_ibs": 0.169671,
+              "mean_fold_uno_c_index": 0.694645
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.210788,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.699079,
+              "mean_fold_ipcw_ibs": 0.169093,
+              "mean_fold_uno_c_index": 0.694519
+            }
+          },
+          "seed": 11,
+          "selected_model": "cox_aft_blend"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.704108,
+              "mean_fold_ipcw_ibs": 0.167592,
+              "mean_fold_uno_c_index": 0.71427
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.703846,
+              "mean_fold_ipcw_ibs": 0.168491,
+              "mean_fold_uno_c_index": 0.712679
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.211262,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.702736,
+              "mean_fold_ipcw_ibs": 0.167598,
+              "mean_fold_uno_c_index": 0.713429
+            }
+          },
+          "seed": 22,
+          "selected_model": "cox_aft_blend"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.692549,
+              "mean_fold_ipcw_ibs": 0.171947,
+              "mean_fold_uno_c_index": 0.704065
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.693463,
+              "mean_fold_ipcw_ibs": 0.173024,
+              "mean_fold_uno_c_index": 0.704332
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.211701,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.691243,
+              "mean_fold_ipcw_ibs": 0.17181,
+              "mean_fold_uno_c_index": 0.705155
+            }
+          },
+          "seed": 33,
+          "selected_model": "cox_ph_l2"
+        }
+      ],
+      "raw_status_values": [
+        "0",
+        "1"
+      ],
+      "sha256": "f38a2ae2dae41e6922b973a7e3d23f5b67b717eb812ffb33670a2135a2f087c5",
+      "source": "openml:46163",
+      "status": "EVALUATED",
+      "summary": {
+        "cox_aft_blend": {
+          "mean_harrell_c": 0.698971,
+          "mean_ipcw_ibs": 0.169481,
+          "mean_uno_c": 0.70427
+        },
+        "cox_ph_l2": {
+          "mean_harrell_c": 0.698927,
+          "mean_ipcw_ibs": 0.170395,
+          "mean_uno_c": 0.703885
+        },
+        "kaplan_meier": {
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.21125,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "mean_harrell_c": 0.697686,
+          "mean_ipcw_ibs": 0.1695,
+          "mean_uno_c": 0.704368
+        }
+      }
+    },
+    {
+      "censoring_rate": 0.6148,
+      "citation": "",
+      "did": 524,
+      "dropped_leakage_or_id_cols": [
+        "case_number"
+      ],
+      "event_count": 161,
+      "event_encoding_note": "competing_status_2_death_vs_0_1_censored",
+      "licence": "Public",
+      "medical_validity_claim": false,
+      "n_features": 17,
+      "n_rows": 418,
+      "name": "pbc",
+      "note": "Separate-dataset evaluation ONLY (NOT cross-cohort LOCO; incompatible feature/endpoint semantics).",
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.822132,
+              "mean_fold_ipcw_ibs": 0.11161,
+              "mean_fold_uno_c_index": 0.791886
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.822361,
+              "mean_fold_ipcw_ibs": 0.113957,
+              "mean_fold_uno_c_index": 0.793304
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.170526,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.822132,
+              "mean_fold_ipcw_ibs": 0.110446,
+              "mean_fold_uno_c_index": 0.791273
+            }
+          },
+          "seed": 11,
+          "selected_model": "cox_ph_l2"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.828015,
+              "mean_fold_ipcw_ibs": 0.109925,
+              "mean_fold_uno_c_index": 0.791851
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.82687,
+              "mean_fold_ipcw_ibs": 0.112488,
+              "mean_fold_uno_c_index": 0.790842
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.171011,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.828084,
+              "mean_fold_ipcw_ibs": 0.108433,
+              "mean_fold_uno_c_index": 0.795185
+            }
+          },
+          "seed": 22,
+          "selected_model": "weibull_aft"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.82394,
+              "mean_fold_ipcw_ibs": 0.111293,
+              "mean_fold_uno_c_index": 0.788392
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.824444,
+              "mean_fold_ipcw_ibs": 0.113655,
+              "mean_fold_uno_c_index": 0.788108
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.170706,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.822132,
+              "mean_fold_ipcw_ibs": 0.110019,
+              "mean_fold_uno_c_index": 0.788641
+            }
+          },
+          "seed": 33,
+          "selected_model": "cox_ph_l2"
+        }
+      ],
+      "raw_status_values": [
+        "0",
+        "1",
+        "2"
+      ],
+      "sha256": "1919110b3af3df9476b4b3c0a46dc6ee1b3731b4d02af84bb3adaa59ced60c97",
+      "source": "openml:524",
+      "status": "EVALUATED",
+      "summary": {
+        "cox_aft_blend": {
+          "mean_harrell_c": 0.824696,
+          "mean_ipcw_ibs": 0.110943,
+          "mean_uno_c": 0.79071
+        },
+        "cox_ph_l2": {
+          "mean_harrell_c": 0.824558,
+          "mean_ipcw_ibs": 0.113367,
+          "mean_uno_c": 0.790751
+        },
+        "kaplan_meier": {
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.170748,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "mean_harrell_c": 0.824116,
+          "mean_ipcw_ibs": 0.109633,
+          "mean_uno_c": 0.7917
+        }
+      }
+    },
+    {
+      "censoring_rate": 0.5974,
+      "citation": "Goldman et al. (1996) Response of CD4+ and clinical consequences to treatment using ddI or ddC in patients with advanced HIV infection. Journal of Acquired Immune Deficiency Syndromes and Human Retrovirology 11, 161-169.",
+      "did": 46130,
+      "dropped_leakage_or_id_cols": [],
+      "event_count": 188,
+      "event_encoding_note": "standard_binary_0_censored_1_event",
+      "licence": "Publicly available",
+      "medical_validity_claim": false,
+      "n_features": 5,
+      "n_rows": 467,
+      "name": "aids.id",
+      "note": "Separate-dataset evaluation ONLY (NOT cross-cohort LOCO; incompatible feature/endpoint semantics).",
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.699236,
+              "mean_fold_ipcw_ibs": 0.136421,
+              "mean_fold_uno_c_index": 0.695399
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.698111,
+              "mean_fold_ipcw_ibs": 0.137687,
+              "mean_fold_uno_c_index": 0.695921
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.149952,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.700191,
+              "mean_fold_ipcw_ibs": 0.135611,
+              "mean_fold_uno_c_index": 0.697438
+            }
+          },
+          "seed": 11,
+          "selected_model": "weibull_aft"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.709467,
+              "mean_fold_ipcw_ibs": 0.135155,
+              "mean_fold_uno_c_index": 0.712131
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.707156,
+              "mean_fold_ipcw_ibs": 0.136792,
+              "mean_fold_uno_c_index": 0.709659
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.150005,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.711547,
+              "mean_fold_ipcw_ibs": 0.133954,
+              "mean_fold_uno_c_index": 0.713147
+            }
+          },
+          "seed": 22,
+          "selected_model": "weibull_aft"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.705083,
+              "mean_fold_ipcw_ibs": 0.135369,
+              "mean_fold_uno_c_index": 0.697216
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.70271,
+              "mean_fold_ipcw_ibs": 0.136984,
+              "mean_fold_uno_c_index": 0.693719
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.149839,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.706516,
+              "mean_fold_ipcw_ibs": 0.134174,
+              "mean_fold_uno_c_index": 0.700434
+            }
+          },
+          "seed": 33,
+          "selected_model": "weibull_aft"
+        }
+      ],
+      "raw_status_values": [
+        "0",
+        "1"
+      ],
+      "sha256": "02afa8bf5ba6d8f8d98bdec01c35e20327b1195d9f821b19c1fcda2dc90e9ab0",
+      "source": "openml:46130",
+      "status": "EVALUATED",
+      "summary": {
+        "cox_aft_blend": {
+          "mean_harrell_c": 0.704595,
+          "mean_ipcw_ibs": 0.135648,
+          "mean_uno_c": 0.701582
+        },
+        "cox_ph_l2": {
+          "mean_harrell_c": 0.702659,
+          "mean_ipcw_ibs": 0.137154,
+          "mean_uno_c": 0.699766
+        },
+        "kaplan_meier": {
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.149932,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "mean_harrell_c": 0.706085,
+          "mean_ipcw_ibs": 0.13458,
+          "mean_uno_c": 0.703673
+        }
+      }
+    },
+    {
+      "censoring_rate": 0.2368,
+      "citation": "",
+      "did": 553,
+      "dropped_leakage_or_id_cols": [
+        "patient",
+        "frailty"
+      ],
+      "event_count": 58,
+      "event_encoding_note": "standard_binary_0_censored_1_event",
+      "licence": "Public",
+      "medical_validity_claim": false,
+      "n_features": 3,
+      "n_rows": 76,
+      "name": "kidney",
+      "note": "Separate-dataset evaluation ONLY (NOT cross-cohort LOCO; incompatible feature/endpoint semantics).",
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.667259,
+              "mean_fold_ipcw_ibs": 0.201412,
+              "mean_fold_uno_c_index": 0.646066
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.664721,
+              "mean_fold_ipcw_ibs": 0.202431,
+              "mean_fold_uno_c_index": 0.645679
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.223281,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.666751,
+              "mean_fold_ipcw_ibs": 0.202085,
+              "mean_fold_uno_c_index": 0.642414
+            }
+          },
+          "seed": 11,
+          "selected_model": "cox_aft_blend"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.67335,
+              "mean_fold_ipcw_ibs": 0.205715,
+              "mean_fold_uno_c_index": 0.666295
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.675381,
+              "mean_fold_ipcw_ibs": 0.207289,
+              "mean_fold_uno_c_index": 0.669417
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.22829,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.672335,
+              "mean_fold_ipcw_ibs": 0.205891,
+              "mean_fold_uno_c_index": 0.699361
+            }
+          },
+          "seed": 22,
+          "selected_model": "cox_ph_l2"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.662183,
+              "mean_fold_ipcw_ibs": 0.202051,
+              "mean_fold_uno_c_index": 0.648242
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.665736,
+              "mean_fold_ipcw_ibs": 0.202036,
+              "mean_fold_uno_c_index": 0.651613
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.224461,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.653553,
+              "mean_fold_ipcw_ibs": 0.203699,
+              "mean_fold_uno_c_index": 0.65002
+            }
+          },
+          "seed": 33,
+          "selected_model": "cox_ph_l2"
+        }
+      ],
+      "raw_status_values": [
+        "0",
+        "1"
+      ],
+      "sha256": "31b08d5e52a50e55f86059a0fe30b3960d0f3390e38eedf8da973da17914d856",
+      "source": "openml:553",
+      "status": "EVALUATED",
+      "summary": {
+        "cox_aft_blend": {
+          "mean_harrell_c": 0.667597,
+          "mean_ipcw_ibs": 0.203059,
+          "mean_uno_c": 0.653534
+        },
+        "cox_ph_l2": {
+          "mean_harrell_c": 0.668613,
+          "mean_ipcw_ibs": 0.203919,
+          "mean_uno_c": 0.65557
+        },
+        "kaplan_meier": {
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.225344,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "mean_harrell_c": 0.664213,
+          "mean_ipcw_ibs": 0.203892,
+          "mean_uno_c": 0.663932
+        }
+      }
+    }
+  ],
+  "medical_validity_claim": false,
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "schema": "amde-v8-external-survival-benchmark-ext/1.0.0"
+}

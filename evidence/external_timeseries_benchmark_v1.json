@@ -1,0 +1,342 @@
+{
+  "datasets": [
+    {
+      "anomaly_count": 25,
+      "best_model": "lag_ridge",
+      "citation": "",
+      "conformal_intervals": {
+        "alpha": 0.1,
+        "calibration_origins": 24,
+        "empirical_coverage": 0.904762,
+        "eval_origins": 24,
+        "gap_embargo": 1,
+        "mean_interval_width": 0.274217,
+        "method": "horizon_specific_split_conformal",
+        "nominal_coverage": 0.9,
+        "note": "Chronological split-conformal coverage assumes approximate local exchangeability of residuals; monitor drift under non-stationarity.",
+        "pinball_loss_lower": 0.0068,
+        "pinball_loss_upper": 0.010744,
+        "q_by_horizon": [
+          0.128216,
+          0.174702,
+          0.167727,
+          0.093832,
+          0.134219,
+          0.125718,
+          0.135345
+        ]
+      },
+      "did": 45102,
+      "elapsed_ms": 9738.18,
+      "frequency": "daily",
+      "ledger_head_seq": 1,
+      "licence": "Public",
+      "missing_count_raw": 0,
+      "model_metrics": {
+        "drift": {
+          "mae": 0.081137,
+          "mase": 1.009249,
+          "rmse": 0.105212,
+          "smape": 47.1961
+        },
+        "holt_linear": {
+          "mae": 0.085408,
+          "mase": 1.062382,
+          "rmse": 0.106309,
+          "smape": 54.4977
+        },
+        "lag_ridge": {
+          "mae": 0.067023,
+          "mase": 0.833696,
+          "rmse": 0.081848,
+          "smape": 38.5077
+        },
+        "moving_average": {
+          "mae": 0.072112,
+          "mase": 0.896992,
+          "rmse": 0.091106,
+          "smape": 42.6214
+        },
+        "naive": {
+          "mae": 0.080723,
+          "mase": 1.004101,
+          "rmse": 0.104742,
+          "smape": 46.9452
+        },
+        "seasonal_naive": {
+          "mae": 0.085366,
+          "mase": 1.061856,
+          "rmse": 0.105314,
+          "smape": 49.1202
+        },
+        "tree_lag_gbdt": {
+          "mae": 0.071237,
+          "mase": 0.886109,
+          "rmse": 0.085707,
+          "smape": 40.1586
+        }
+      },
+      "n_steps": 400,
+      "name": "dailybike",
+      "peak_tracemalloc_mb": 7.1,
+      "sha256": "6168059c34fd0d0156a24c418c88354518a3381ec4ada2b9656e22a1f85687be",
+      "source": "openml:45102",
+      "status": "EVALUATED",
+      "target_column": "windspeed"
+    },
+    {
+      "anomaly_count": 54,
+      "best_model": "lag_ridge",
+      "citation": "a",
+      "conformal_intervals": {
+        "alpha": 0.1,
+        "calibration_origins": 26,
+        "empirical_coverage": 0.790123,
+        "eval_origins": 27,
+        "gap_embargo": 1,
+        "mean_interval_width": 0.906884,
+        "method": "horizon_specific_split_conformal",
+        "nominal_coverage": 0.9,
+        "note": "Chronological split-conformal coverage assumes approximate local exchangeability of residuals; monitor drift under non-stationarity.",
+        "pinball_loss_lower": 0.033618,
+        "pinball_loss_upper": 0.082431,
+        "q_by_horizon": [
+          0.301683,
+          0.599472,
+          0.397098,
+          0.466343,
+          0.475989,
+          0.480067
+        ]
+      },
+      "did": 43060,
+      "elapsed_ms": 9575.69,
+      "frequency": "hourly_irregular",
+      "ledger_head_seq": 1,
+      "licence": "Public",
+      "missing_count_raw": 0,
+      "model_metrics": {
+        "drift": {
+          "mae": 0.426009,
+          "mase": 5.203665,
+          "rmse": 0.570034,
+          "smape": 37.3566
+        },
+        "holt_linear": {
+          "mae": 0.586084,
+          "mase": 7.158961,
+          "rmse": 0.740232,
+          "smape": 53.1486
+        },
+        "lag_ridge": {
+          "mae": 0.298415,
+          "mase": 3.645109,
+          "rmse": 0.426363,
+          "smape": 26.8268
+        },
+        "moving_average": {
+          "mae": 0.457006,
+          "mase": 5.582278,
+          "rmse": 0.59235,
+          "smape": 40.3279
+        },
+        "naive": {
+          "mae": 0.422186,
+          "mase": 5.15696,
+          "rmse": 0.565827,
+          "smape": 36.8883
+        },
+        "seasonal_naive": {
+          "mae": 0.498952,
+          "mase": 6.09465,
+          "rmse": 0.623224,
+          "smape": 44.5427
+        },
+        "tree_lag_gbdt": {
+          "mae": 0.295833,
+          "mase": 3.613576,
+          "rmse": 0.423041,
+          "smape": 26.6864
+        }
+      },
+      "n_steps": 400,
+      "name": "realAdExchange3",
+      "peak_tracemalloc_mb": 0.89,
+      "sha256": "c54114653a8d785707994d8ab7e697f8d34abb454049f0581cef4ce2c6085be8",
+      "sorted_by_column": "timestamp",
+      "source": "openml:43060",
+      "status": "EVALUATED",
+      "target_column": "cpm"
+    },
+    {
+      "anomaly_count": 21,
+      "best_model": "holt_linear",
+      "citation": "",
+      "conformal_intervals": {
+        "alpha": 0.1,
+        "calibration_origins": 17,
+        "empirical_coverage": 0.546218,
+        "eval_origins": 17,
+        "gap_embargo": 1,
+        "mean_interval_width": 10.204862,
+        "method": "horizon_specific_split_conformal",
+        "nominal_coverage": 0.9,
+        "note": "Chronological split-conformal coverage assumes approximate local exchangeability of residuals; monitor drift under non-stationarity.",
+        "pinball_loss_lower": 1.124847,
+        "pinball_loss_upper": 13.54272,
+        "q_by_horizon": [
+          3.993727,
+          4.285028,
+          4.576328,
+          3.867629,
+          5.140996,
+          5.998101,
+          7.855206
+        ]
+      },
+      "did": 42770,
+      "elapsed_ms": 4994.17,
+      "frequency": "daily",
+      "ledger_head_seq": 1,
+      "licence": "CC0",
+      "missing_count_raw": 0,
+      "model_metrics": {
+        "drift": {
+          "mae": 33.602004,
+          "mase": 571.234067,
+          "rmse": 59.621976,
+          "smape": 12.3807
+        },
+        "holt_linear": {
+          "mae": 17.10481,
+          "mase": 290.781769,
+          "rmse": 30.213194,
+          "smape": 8.3133
+        },
+        "lag_ridge": {
+          "mae": 12.421033,
+          "mase": 211.157561,
+          "rmse": 23.376408,
+          "smape": 7.6542
+        },
+        "moving_average": {
+          "mae": 48.701681,
+          "mase": 827.928571,
+          "rmse": 82.477563,
+          "smape": 18.7275
+        },
+        "naive": {
+          "mae": 36.201681,
+          "mase": 615.428571,
+          "rmse": 64.347925,
+          "smape": 13.3248
+        },
+        "seasonal_naive": {
+          "mae": 57.571429,
+          "mase": 978.714286,
+          "rmse": 93.18451,
+          "smape": 22.4915
+        },
+        "tree_lag_gbdt": {
+          "mae": 94.456587,
+          "mase": 1605.761987,
+          "rmse": 158.339585,
+          "smape": 37.9668
+        }
+      },
+      "n_steps": 280,
+      "name": "SKdailyCOVID19",
+      "peak_tracemalloc_mb": 0.61,
+      "sha256": "0b1553058c8ab0f732908a4e8c22ef39fb8c052648f7e8fcf8e01780f76650f7",
+      "source": "openml:42770",
+      "status": "EVALUATED",
+      "target_column": "attribute_umrti"
+    },
+    {
+      "anomaly_count": 47,
+      "best_model": "naive",
+      "citation": "",
+      "conformal_intervals": {
+        "alpha": 0.1,
+        "calibration_origins": 33,
+        "empirical_coverage": 0.729412,
+        "eval_origins": 34,
+        "gap_embargo": 1,
+        "mean_interval_width": 15.0,
+        "method": "horizon_specific_split_conformal",
+        "nominal_coverage": 0.9,
+        "note": "Chronological split-conformal coverage assumes approximate local exchangeability of residuals; monitor drift under non-stationarity.",
+        "pinball_loss_lower": 1.210503,
+        "pinball_loss_upper": 1.491262,
+        "q_by_horizon": [
+          6.489998,
+          6.970001,
+          8.510002,
+          7.839996,
+          7.690003
+        ]
+      },
+      "did": 42682,
+      "elapsed_ms": 14728.07,
+      "frequency": "business_daily",
+      "ledger_head_seq": 1,
+      "licence": "CC0",
+      "missing_count_raw": 0,
+      "model_metrics": {
+        "drift": {
+          "mae": 6.30945,
+          "mase": 7.604859,
+          "rmse": 9.110533,
+          "smape": 6.0915
+        },
+        "holt_linear": {
+          "mae": 6.826785,
+          "mase": 8.228408,
+          "rmse": 10.125847,
+          "smape": 6.3975
+        },
+        "lag_ridge": {
+          "mae": 6.782165,
+          "mase": 8.174627,
+          "rmse": 9.69037,
+          "smape": 6.4569
+        },
+        "moving_average": {
+          "mae": 7.626309,
+          "mase": 9.192085,
+          "rmse": 10.093186,
+          "smape": 7.1707
+        },
+        "naive": {
+          "mae": 6.345941,
+          "mase": 7.648841,
+          "rmse": 9.140875,
+          "smape": 6.1317
+        },
+        "seasonal_naive": {
+          "mae": 8.760412,
+          "mase": 10.559033,
+          "rmse": 11.444369,
+          "smape": 8.2206
+        },
+        "tree_lag_gbdt": {
+          "mae": 8.279444,
+          "mase": 9.979317,
+          "rmse": 10.699237,
+          "smape": 7.3189
+        }
+      },
+      "n_steps": 400,
+      "name": "wingstop_stock_prices",
+      "peak_tracemalloc_mb": 1.04,
+      "sha256": "bfb1abc575569e3c9d9da710300fccd0eab5c20849aeb775ce1290d5d26df6b7",
+      "sorted_by_column": "date",
+      "source": "openml:42682",
+      "status": "EVALUATED",
+      "target_column": "close"
+    }
+  ],
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "schema": "amde-v8-external-timeseries-benchmark/1.0.0"
+}
