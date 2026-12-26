@@ -126,7 +126,8 @@
     {
       "capability_id": "amde.v8.domain.ranking_recommendation",
       "evidence_refs": [
-        "tests/test_v8_survival_and_ranking_packs.py"
+        "tests/test_v8_survival_and_ranking_packs.py",
+        "evidence/external_ranking_benchmark_v1.json"
       ],
       "known_failure_modes": [
         "within_query_split_leakage",
@@ -142,7 +143,8 @@
       "evidence_refs": [
         "tests/test_v8_survival_and_ranking_packs.py",
         "evidence/domain_packs_survival_ranking_bench_v1.json",
-        "evidence/external_survival_benchmark_v1.json"
+        "evidence/external_survival_benchmark_v1.json",
+        "evidence/external_survival_benchmark_v2_ext.json"
       ],
       "known_failure_modes": [
         "ph_assumption_violation",
@@ -157,7 +159,8 @@
     {
       "capability_id": "amde.v8.domain.time_series_forecasting",
       "evidence_refs": [
-        "tests/test_v8_time_series_pack.py"
+        "tests/test_v8_time_series_pack.py",
+        "evidence/external_timeseries_benchmark_v1.json"
       ],
       "known_failure_modes": [
         "non_stationary_residual_drift",
@@ -344,7 +347,8 @@
       "evidence_refs": [
         "tests/test_v8_neural_providers.py",
         "tests/test_v8_neural_e2e.py",
-        "evidence/neural_provider_benchmark_v2.json"
+        "evidence/neural_provider_benchmark_v2.json",
+        "evidence/neural_fp32_vs_int8_eval_v1.json"
       ],
       "known_failure_modes": [
         "optional_dependency_transformers_missing_in_default_env",
@@ -373,7 +377,8 @@
         "tests/test_v8_neural_providers.py",
         "tests/test_v8_neural_e2e.py",
         "evidence/neural_provider_benchmark_v1.json",
-        "evidence/neural_provider_benchmark_v2.json"
+        "evidence/neural_provider_benchmark_v2.json",
+        "evidence/neural_fp32_vs_int8_eval_v1.json"
       ],
       "known_failure_modes": [
         "optional_dependency_transformers_missing_in_default_env",
@@ -390,7 +395,8 @@
         "tests/test_v8_neural_providers.py",
         "tests/test_v8_neural_e2e.py",
         "evidence/neural_provider_benchmark_v1.json",
-        "evidence/neural_provider_benchmark_v2.json"
+        "evidence/neural_provider_benchmark_v2.json",
+        "evidence/neural_fp32_vs_int8_eval_v1.json"
       ],
       "known_failure_modes": [
         "imagenet_domain_shift",

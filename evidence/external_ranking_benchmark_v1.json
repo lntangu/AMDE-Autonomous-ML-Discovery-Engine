@@ -1,0 +1,66 @@
+{
+  "citation": "T. Kamishima, \"Nantonac collaborative filtering: recommendation based on order responses\", Proceedings of the 9th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, pp. 583-588, 2003. doi:10.1145/956750.956823",
+  "cold_user_ndcg@5": 0.68101,
+  "columns_sample": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "A9",
+    "A10",
+    "A11",
+    "A12",
+    "A13",
+    "A14",
+    "A15",
+    "A16",
+    "A17",
+    "A18",
+    "A19",
+    "A20"
+  ],
+  "cv_metrics": {
+    "pairwise_logistic": {
+      "map@5": 0.887333,
+      "mrr": 1.0,
+      "n_queries": 120,
+      "ndcg@5": 0.408424,
+      "ndcg@5_std": 0.192005
+    },
+    "pointwise_ridge": {
+      "map@5": 0.693306,
+      "mrr": 0.720833,
+      "n_queries": 120,
+      "ndcg@5": 0.532682,
+      "ndcg@5_std": 0.293055
+    }
+  },
+  "did": 45734,
+  "elapsed_ms": 221.4,
+  "licence": "CC0",
+  "n_numeric_cols": 126,
+  "n_users_evaluated": 120,
+  "name": "sushi",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "rank_cols_sample": [],
+  "raw_shape": [
+    5000,
+    136
+  ],
+  "recommender_cold_start": {
+    "cold_item_count": 200,
+    "cold_user_count": 200,
+    "warm_cold_count": 0
+  },
+  "sample_sha256": "6b2ac5e7569b5fb4aa9b678b213ede6a46c78e84947b0120af3b200539b20da6",
+  "schema": "amde-v8-external-ranking-benchmark/1.0.0",
+  "schema_note": "Used first 10 numeric columns as item preference/indicator matrix + next 8 as user attributes; inspect raw SUSHI schema before interpreting as canonical Kamishima item-ranking benchmark.",
+  "selected_model": "pointwise_ridge",
+  "source": "openml:45734",
+  "status": "EVALUATED_PROXY_SCHEMA_NOTE"
+}

@@ -1,0 +1,1092 @@
+{
+  "catalog_total": 690,
+  "frozen_v3_shortfall_before_download_verification": 56,
+  "honesty_note": "UCI /api/dataset?id=<id> exposes tabular/task/size/DOI/data_url but omits the license field in JSON. Zero datasets are promoted toward closing the 56-family shortfall until HTML/DOI license terms (CC BY 4.0 / CC0 / Public Domain), raw SHA-256, and cross-portal OpenML V1+V2+V3 deduplication are independently verified.",
+  "license_breakdown": {
+    "api_license_missing_needs_page_check": 53,
+    "api_non_permissive": 0,
+    "api_permissive_verified": 0
+  },
+  "license_verified_metadata_candidates": [
+    {
+      "characteristics": [
+        "Tabular"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/1/data.csv",
+      "dataset_doi": "10.24432/C55C7W",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Abalone",
+      "num_features": 8,
+      "num_instances": 4177,
+      "repository_url": "https://archive.ics.uci.edu/dataset/1/abalone",
+      "subject_area": "Biology",
+      "tasks": [
+        "Classification",
+        "Regression"
+      ],
+      "uci_id": 1
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/2/data.csv",
+      "dataset_doi": "10.24432/C5XW20",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Adult",
+      "num_features": 14,
+      "num_instances": 48842,
+      "repository_url": "https://archive.ics.uci.edu/dataset/2/adult",
+      "subject_area": "Social Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 2
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/3/data.csv",
+      "dataset_doi": "10.24432/C5RW2F",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Annealing",
+      "num_features": 38,
+      "num_instances": 798,
+      "repository_url": "https://archive.ics.uci.edu/dataset/3/annealing",
+      "subject_area": "Physics and Chemistry",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 3
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/9/data.csv",
+      "dataset_doi": "10.24432/C5859H",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Auto MPG",
+      "num_features": 7,
+      "num_instances": 398,
+      "repository_url": "https://archive.ics.uci.edu/dataset/9/auto+mpg",
+      "subject_area": "Other",
+      "tasks": [
+        "Regression"
+      ],
+      "uci_id": 9
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/10/data.csv",
+      "dataset_doi": "10.24432/C5B01C",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Automobile",
+      "num_features": 25,
+      "num_instances": 205,
+      "repository_url": "https://archive.ics.uci.edu/dataset/10/automobile",
+      "subject_area": "Other",
+      "tasks": [
+        "Regression"
+      ],
+      "uci_id": 10
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/12/data.csv",
+      "dataset_doi": "10.24432/C5488X",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Balance Scale",
+      "num_features": 4,
+      "num_instances": 625,
+      "repository_url": "https://archive.ics.uci.edu/dataset/12/balance+scale",
+      "subject_area": "Social Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 12
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/14/data.csv",
+      "dataset_doi": "10.24432/C51P4M",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Breast Cancer",
+      "num_features": 9,
+      "num_instances": 286,
+      "repository_url": "https://archive.ics.uci.edu/dataset/14/breast+cancer",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 14
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/15/data.csv",
+      "dataset_doi": "10.24432/C5HP4Z",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Breast Cancer Wisconsin (Original)",
+      "num_features": 9,
+      "num_instances": 699,
+      "repository_url": "https://archive.ics.uci.edu/dataset/15/breast+cancer+wisconsin+original",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 15
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/16/data.csv",
+      "dataset_doi": "10.24432/C5GK50",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Breast Cancer Wisconsin (Prognostic)",
+      "num_features": 33,
+      "num_instances": 198,
+      "repository_url": "https://archive.ics.uci.edu/dataset/16/breast+cancer+wisconsin+prognostic",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification",
+        "Regression"
+      ],
+      "uci_id": 16
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/17/data.csv",
+      "dataset_doi": "10.24432/C5DW2B",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Breast Cancer Wisconsin (Diagnostic)",
+      "num_features": 30,
+      "num_instances": 569,
+      "repository_url": "https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 17
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/18/data.csv",
+      "dataset_doi": "10.24432/C5RP5H",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Pittsburgh Bridges",
+      "num_features": 12,
+      "num_instances": 108,
+      "repository_url": "https://archive.ics.uci.edu/dataset/18/pittsburgh+bridges",
+      "subject_area": "Other",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 18
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/19/data.csv",
+      "dataset_doi": "10.24432/C5JP48",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Car Evaluation",
+      "num_features": 6,
+      "num_instances": 1728,
+      "repository_url": "https://archive.ics.uci.edu/dataset/19/car+evaluation",
+      "subject_area": "Other",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 19
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/20/data.csv",
+      "dataset_doi": "10.24432/C5GP7S",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Census Income",
+      "num_features": 14,
+      "num_instances": 48842,
+      "repository_url": "https://archive.ics.uci.edu/dataset/20/census+income",
+      "subject_area": "Social Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 20
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/22/data.csv",
+      "dataset_doi": "10.24432/C5DK5C",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Chess (King-Rook vs. King-Pawn)",
+      "num_features": 35,
+      "num_instances": 3196,
+      "repository_url": "https://archive.ics.uci.edu/dataset/22/chess+king+rook+vs+king+pawn",
+      "subject_area": "Games",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 22
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/23/data.csv",
+      "dataset_doi": "10.24432/C57W2S",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Chess (King-Rook vs. King)",
+      "num_features": 6,
+      "num_instances": 28056,
+      "repository_url": "https://archive.ics.uci.edu/dataset/23/chess+king+rook+vs+king",
+      "subject_area": "Games",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 23
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/27/data.csv",
+      "dataset_doi": "10.24432/C5FS30",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Credit Approval",
+      "num_features": 15,
+      "num_instances": 690,
+      "repository_url": "https://archive.ics.uci.edu/dataset/27/credit+approval",
+      "subject_area": "Business",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 27
+    },
+    {
+      "characteristics": [
+        "Multivariate",
+        "Domain-Theory"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/28/data.csv",
+      "dataset_doi": "10.24432/C5259N",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Japanese Credit Screening",
+      "num_features": 15,
+      "num_instances": 125,
+      "repository_url": "https://archive.ics.uci.edu/dataset/28/japanese+credit+screening",
+      "subject_area": "Business",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 28
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/29/data.csv",
+      "dataset_doi": "10.24432/C5830D",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Computer Hardware",
+      "num_features": 10,
+      "num_instances": 209,
+      "repository_url": "https://archive.ics.uci.edu/dataset/29/computer+hardware",
+      "subject_area": "Computer Science",
+      "tasks": [
+        "Regression"
+      ],
+      "uci_id": 29
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/30/data.csv",
+      "dataset_doi": "10.24432/C59W2D",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Contraceptive Method Choice",
+      "num_features": 9,
+      "num_instances": 1473,
+      "repository_url": "https://archive.ics.uci.edu/dataset/30/contraceptive+method+choice",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 30
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/32/data.csv",
+      "dataset_doi": "10.24432/C50C7B",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Cylinder Bands",
+      "num_features": 39,
+      "num_instances": 512,
+      "repository_url": "https://archive.ics.uci.edu/dataset/32/cylinder+bands",
+      "subject_area": "Physics and Chemistry",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 32
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/33/data.csv",
+      "dataset_doi": "10.24432/C5FK5P",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Dermatology",
+      "num_features": 34,
+      "num_instances": 366,
+      "repository_url": "https://archive.ics.uci.edu/dataset/33/dermatology",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 33
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/38/data.csv",
+      "dataset_doi": "10.24432/C5QW24",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Echocardiogram",
+      "num_features": 9,
+      "num_instances": 132,
+      "repository_url": "https://archive.ics.uci.edu/dataset/38/echocardiogram",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 38
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/39/data.csv",
+      "dataset_doi": "10.24432/C5388M",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Ecoli",
+      "num_features": 7,
+      "num_instances": 336,
+      "repository_url": "https://archive.ics.uci.edu/dataset/39/ecoli",
+      "subject_area": "Biology",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 39
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/40/data.csv",
+      "dataset_doi": "10.24432/C52C7Z",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Flags",
+      "num_features": 30,
+      "num_instances": 194,
+      "repository_url": "https://archive.ics.uci.edu/dataset/40/flags",
+      "subject_area": "Other",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 40
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/42/data.csv",
+      "dataset_doi": "10.24432/C5WW2P",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Glass Identification",
+      "num_features": 9,
+      "num_instances": 214,
+      "repository_url": "https://archive.ics.uci.edu/dataset/42/glass+identification",
+      "subject_area": "Physics and Chemistry",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 42
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/43/data.csv",
+      "dataset_doi": "10.24432/C5XK51",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Haberman's Survival",
+      "num_features": 3,
+      "num_instances": 306,
+      "repository_url": "https://archive.ics.uci.edu/dataset/43/haberman+s+survival",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 43
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/44/data.csv",
+      "dataset_doi": "10.24432/C5501T",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Hayes-Roth",
+      "num_features": 4,
+      "num_instances": 160,
+      "repository_url": "https://archive.ics.uci.edu/dataset/44/hayes+roth",
+      "subject_area": "Social Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 44
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/45/data.csv",
+      "dataset_doi": "10.24432/C52P4X",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Heart Disease",
+      "num_features": 13,
+      "num_instances": 303,
+      "repository_url": "https://archive.ics.uci.edu/dataset/45/heart+disease",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 45
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/46/data.csv",
+      "dataset_doi": "10.24432/C5Q59J",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Hepatitis",
+      "num_features": 19,
+      "num_instances": 155,
+      "repository_url": "https://archive.ics.uci.edu/dataset/46/hepatitis",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 46
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/47/data.csv",
+      "dataset_doi": "10.24432/C58W23",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Horse Colic",
+      "num_features": 27,
+      "num_instances": 368,
+      "repository_url": "https://archive.ics.uci.edu/dataset/47/horse+colic",
+      "subject_area": "Biology",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 47
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/52/data.csv",
+      "dataset_doi": "10.24432/C5W01B",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Ionosphere",
+      "num_features": 34,
+      "num_instances": 351,
+      "repository_url": "https://archive.ics.uci.edu/dataset/52/ionosphere",
+      "subject_area": "Physics and Chemistry",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 52
+    },
+    {
+      "characteristics": [
+        "Tabular"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/53/data.csv",
+      "dataset_doi": "10.24432/C56C76",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Iris",
+      "num_features": 4,
+      "num_instances": 150,
+      "repository_url": "https://archive.ics.uci.edu/dataset/53/iris",
+      "subject_area": "Biology",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 53
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/59/data.csv",
+      "dataset_doi": "10.24432/C5ZP40",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Letter Recognition",
+      "num_features": 16,
+      "num_instances": 20000,
+      "repository_url": "https://archive.ics.uci.edu/dataset/59/letter+recognition",
+      "subject_area": "Computer Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 59
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/60/data.csv",
+      "dataset_doi": "10.24432/C54G67",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Liver Disorders",
+      "num_features": 5,
+      "num_instances": 345,
+      "repository_url": "https://archive.ics.uci.edu/dataset/60/liver+disorders",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Regression"
+      ],
+      "uci_id": 60
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/63/data.csv",
+      "dataset_doi": "10.24432/C54598",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Lymphography",
+      "num_features": 19,
+      "num_instances": 148,
+      "repository_url": "https://archive.ics.uci.edu/dataset/63/lymphography",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 63
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/70/data.csv",
+      "dataset_doi": "10.24432/C5R30R",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "MONK's Problems",
+      "num_features": 6,
+      "num_instances": 432,
+      "repository_url": "https://archive.ics.uci.edu/dataset/70/monk+s+problems",
+      "subject_area": "Other",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 70
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/73/data.csv",
+      "dataset_doi": "10.24432/C5959T",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Mushroom",
+      "num_features": 22,
+      "num_instances": 8124,
+      "repository_url": "https://archive.ics.uci.edu/dataset/73/mushroom",
+      "subject_area": "Biology",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 73
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/74/data.csv",
+      "dataset_doi": "10.24432/C5ZK5B",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Musk (Version 1)",
+      "num_features": 168,
+      "num_instances": 476,
+      "repository_url": "https://archive.ics.uci.edu/dataset/74/musk+version+1",
+      "subject_area": "Physics and Chemistry",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 74
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/75/data.csv",
+      "dataset_doi": "10.24432/C51608",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Musk (Version 2)",
+      "num_features": 166,
+      "num_instances": 6598,
+      "repository_url": "https://archive.ics.uci.edu/dataset/75/musk+version+2",
+      "subject_area": "Physics and Chemistry",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 75
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/76/data.csv",
+      "dataset_doi": "10.24432/C5P88W",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Nursery",
+      "num_features": 8,
+      "num_instances": 12960,
+      "repository_url": "https://archive.ics.uci.edu/dataset/76/nursery",
+      "subject_area": "Social Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 76
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/78/data.csv",
+      "dataset_doi": "10.24432/C5J590",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Page Blocks Classification",
+      "num_features": 10,
+      "num_instances": 5473,
+      "repository_url": "https://archive.ics.uci.edu/dataset/78/page+blocks+classification",
+      "subject_area": "Computer Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 78
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/80/data.csv",
+      "dataset_doi": "10.24432/C50P49",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Optical Recognition of Handwritten Digits",
+      "num_features": 64,
+      "num_instances": 5620,
+      "repository_url": "https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits",
+      "subject_area": "Computer Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 80
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/81/data.csv",
+      "dataset_doi": "10.24432/C5MG6K",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Pen-Based Recognition of Handwritten Digits",
+      "num_features": 16,
+      "num_instances": 10992,
+      "repository_url": "https://archive.ics.uci.edu/dataset/81/pen+based+recognition+of+handwritten+digits",
+      "subject_area": "Computer Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 81
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/83/data.csv",
+      "dataset_doi": "10.24432/C5WK5Q",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Primary Tumor",
+      "num_features": 17,
+      "num_instances": 339,
+      "repository_url": "https://archive.ics.uci.edu/dataset/83/primary+tumor",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 83
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/87/data.csv",
+      "dataset_doi": "10.24432/C5Q30F",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Servo",
+      "num_features": 4,
+      "num_instances": 167,
+      "repository_url": "https://archive.ics.uci.edu/dataset/87/servo",
+      "subject_area": "Computer Science",
+      "tasks": [
+        "Regression"
+      ],
+      "uci_id": 87
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/89/data.csv",
+      "dataset_doi": "10.24432/C5530G",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Solar Flare",
+      "num_features": 10,
+      "num_instances": 1389,
+      "repository_url": "https://archive.ics.uci.edu/dataset/89/solar+flare",
+      "subject_area": "Physics and Chemistry",
+      "tasks": [
+        "Regression"
+      ],
+      "uci_id": 89
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/90/data.csv",
+      "dataset_doi": "10.24432/C5JG6Z",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Soybean (Large)",
+      "num_features": 35,
+      "num_instances": 307,
+      "repository_url": "https://archive.ics.uci.edu/dataset/90/soybean+large",
+      "subject_area": "Biology",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 90
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/94/data.csv",
+      "dataset_doi": "10.24432/C53G6X",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Spambase",
+      "num_features": 57,
+      "num_instances": 4601,
+      "repository_url": "https://archive.ics.uci.edu/dataset/94/spambase",
+      "subject_area": "Computer Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 94
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/95/data.csv",
+      "dataset_doi": "10.24432/C5P304",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "SPECT Heart",
+      "num_features": 22,
+      "num_instances": 267,
+      "repository_url": "https://archive.ics.uci.edu/dataset/95/spect+heart",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 95
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/96/data.csv",
+      "dataset_doi": "10.24432/C5N015",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "SPECTF Heart",
+      "num_features": 44,
+      "num_instances": 267,
+      "repository_url": "https://archive.ics.uci.edu/dataset/96/spectf+heart",
+      "subject_area": "Health and Medicine",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 96
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/101/data.csv",
+      "dataset_doi": "10.24432/C5688J",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Tic-Tac-Toe Endgame",
+      "num_features": 9,
+      "num_instances": 958,
+      "repository_url": "https://archive.ics.uci.edu/dataset/101/tic+tac+toe+endgame",
+      "subject_area": "Games",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 101
+    },
+    {
+      "characteristics": [
+        "Multivariate"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/105/data.csv",
+      "dataset_doi": "10.24432/C5C01P",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "yes",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Congressional Voting Records",
+      "num_features": 16,
+      "num_instances": 435,
+      "repository_url": "https://archive.ics.uci.edu/dataset/105/congressional+voting+records",
+      "subject_area": "Social Science",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 105
+    },
+    {
+      "characteristics": [
+        "Tabular"
+      ],
+      "data_url": "https://archive.ics.uci.edu/static/public/109/data.csv",
+      "dataset_doi": "10.24432/C5PC7J",
+      "download_status": "METADATA_ONLY_SHA_AND_CROSS_PORTAL_DEDUP_PENDING",
+      "has_missing_values": "no",
+      "license_metadata": null,
+      "license_status": "API_LICENSE_OMITTED_HTML_VERIFICATION_REQUIRED",
+      "name": "Wine",
+      "num_features": 13,
+      "num_instances": 178,
+      "repository_url": "https://archive.ics.uci.edu/dataset/109/wine",
+      "subject_area": "Physics and Chemistry",
+      "tasks": [
+        "Classification"
+      ],
+      "uci_id": 109
+    }
+  ],
+  "license_verified_metadata_count": 0,
+  "metadata_excluded": {
+    "fetch_error": 0,
+    "missing_data_url": 5,
+    "not_tabular": 20,
+    "size_out_of_range": 22,
+    "task_unsupported": 0
+  },
+  "metadata_probed_count": 100,
+  "pre_excluded": {
+    "banned_token": 50,
+    "name_overlap": 2
+  },
+  "remaining_unprobed_count": 538,
+  "schema": "amde-v8-aim-v3-uci-curated-manifest/1.0.0",
+  "shortfall_closed_now": false,
+  "tabular_candidate_metadata_count": 53
+}

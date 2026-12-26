@@ -426,7 +426,8 @@
       "entrypoint_module": "amde_v8.ranking",
       "estimated_memory_mb": 128.0,
       "evidence_refs": [
-        "tests/test_v8_survival_and_ranking_packs.py"
+        "tests/test_v8_survival_and_ranking_packs.py",
+        "evidence/external_ranking_benchmark_v1.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
@@ -478,7 +479,8 @@
       "evidence_refs": [
         "tests/test_v8_survival_and_ranking_packs.py",
         "evidence/domain_packs_survival_ranking_bench_v1.json",
-        "evidence/external_survival_benchmark_v1.json"
+        "evidence/external_survival_benchmark_v1.json",
+        "evidence/external_survival_benchmark_v2_ext.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
@@ -532,7 +534,8 @@
       "entrypoint_module": "amde_v8.time_series_pack",
       "estimated_memory_mb": 128.0,
       "evidence_refs": [
-        "tests/test_v8_time_series_pack.py"
+        "tests/test_v8_time_series_pack.py",
+        "evidence/external_timeseries_benchmark_v1.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
@@ -1196,7 +1199,8 @@
       "evidence_refs": [
         "tests/test_v8_neural_providers.py",
         "tests/test_v8_neural_e2e.py",
-        "evidence/neural_provider_benchmark_v2.json"
+        "evidence/neural_provider_benchmark_v2.json",
+        "evidence/neural_fp32_vs_int8_eval_v1.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
@@ -1283,7 +1287,8 @@
         "tests/test_v8_neural_providers.py",
         "tests/test_v8_neural_e2e.py",
         "evidence/neural_provider_benchmark_v1.json",
-        "evidence/neural_provider_benchmark_v2.json"
+        "evidence/neural_provider_benchmark_v2.json",
+        "evidence/neural_fp32_vs_int8_eval_v1.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
@@ -1332,7 +1337,8 @@
         "tests/test_v8_neural_providers.py",
         "tests/test_v8_neural_e2e.py",
         "evidence/neural_provider_benchmark_v1.json",
-        "evidence/neural_provider_benchmark_v2.json"
+        "evidence/neural_provider_benchmark_v2.json",
+        "evidence/neural_fp32_vs_int8_eval_v1.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
