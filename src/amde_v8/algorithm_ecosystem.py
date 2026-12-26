@@ -146,7 +146,14 @@ def _make_clf(algo_id: str, seed: int) -> Any:
     raise ValidationError(f"Unknown classification algorithm: {algo_id!r}")
 
 
-def _make_reg(algo_id: str, seed: int) -> Any:
+def _make_reg(
+    algo_id: str,
+    seed: int,
+    *,
+    n_jobs: int = 1,
+    max_estimators: int | None = None,
+    catboost_dir: str | None = None,
+) -> Any:
     from sklearn.ensemble import (
         ExtraTreesRegressor,
         GradientBoostingRegressor,
@@ -161,18 +168,22 @@ def _make_reg(algo_id: str, seed: int) -> Any:
     from sklearn.svm import SVR
     from sklearn.tree import DecisionTreeRegressor
 
+    n_est = 50 if max_estimators is None else max(5, int(max_estimators))
+    hgb_iter = 60 if max_estimators is None else max(10, int(max_estimators))
+    jobs = max(1, int(n_jobs))
+
     mapping: dict[str, Callable[[], Any]] = {
         "linear_regression": lambda: make_pipeline(StandardScaler(), LinearRegression()),
         "ridge": lambda: make_pipeline(StandardScaler(), Ridge(alpha=1.0)),
         "lasso": lambda: make_pipeline(StandardScaler(), Lasso(alpha=0.1, max_iter=2000)),
         "elastic_net": lambda: make_pipeline(StandardScaler(), ElasticNet(alpha=0.1, max_iter=2000)),
-        "knn": lambda: make_pipeline(StandardScaler(), KNeighborsRegressor(n_neighbors=5)),
+        "knn": lambda: make_pipeline(StandardScaler(), KNeighborsRegressor(n_neighbors=5, n_jobs=jobs)),
         "svr": lambda: make_pipeline(StandardScaler(), SVR()),
         "decision_tree": lambda: DecisionTreeRegressor(random_state=seed),
-        "random_forest": lambda: RandomForestRegressor(n_estimators=50, random_state=seed),
-        "extra_trees": lambda: ExtraTreesRegressor(n_estimators=50, random_state=seed),
-        "gradient_boosting": lambda: GradientBoostingRegressor(n_estimators=50, random_state=seed),
-        "hist_gradient_boosting": lambda: HistGradientBoostingRegressor(max_iter=60, random_state=seed),
+        "random_forest": lambda: RandomForestRegressor(n_estimators=n_est, random_state=seed, n_jobs=jobs),
+        "extra_trees": lambda: ExtraTreesRegressor(n_estimators=n_est, random_state=seed, n_jobs=jobs),
+        "gradient_boosting": lambda: GradientBoostingRegressor(n_estimators=n_est, random_state=seed),
+        "hist_gradient_boosting": lambda: HistGradientBoostingRegressor(max_iter=hgb_iter, random_state=seed),
         "mlp": lambda: make_pipeline(StandardScaler(), MLPRegressor(hidden_layer_sizes=(32,), max_iter=400, random_state=seed)),
     }
     if algo_id in mapping:
@@ -180,15 +191,20 @@ def _make_reg(algo_id: str, seed: int) -> Any:
     if algo_id == "lightgbm":
         import lightgbm as lgb
 
-        return lgb.LGBMRegressor(n_estimators=50, random_state=seed, verbosity=-1)
+        return lgb.LGBMRegressor(n_estimators=n_est, random_state=seed, n_jobs=jobs, verbosity=-1)
     if algo_id == "xgboost":
         import xgboost as xgb
 
-        return xgb.XGBRegressor(n_estimators=50, random_state=seed, verbosity=0)
+        return xgb.XGBRegressor(n_estimators=n_est, random_state=seed, n_jobs=jobs, verbosity=0)
     if algo_id == "catboost":
         from catboost import CatBoostRegressor
 
-        return CatBoostRegressor(iterations=50, random_seed=seed, verbose=0)
+        cb_kw: dict[str, Any] = {"iterations": n_est, "random_seed": seed, "thread_count": jobs, "verbose": 0}
+        if catboost_dir is not None:
+            cb_kw["train_dir"] = catboost_dir
+        else:
+            cb_kw["allow_writing_files"] = False
+        return CatBoostRegressor(**cb_kw)
     raise ValidationError(f"Unknown regression algorithm: {algo_id!r}")
 
 
@@ -598,61 +614,195 @@ def run_oof_weighted_regression_ensemble(
     n_splits: int = 5,
     max_steps: int = 20,
     seed: int = 42,
+    time_budget_s: float | None = None,
+    max_oof_samples: int | None = None,
+    n_jobs: int = 1,
+    max_estimators: int | None = None,
 ) -> dict[str, Any]:
-    """Leak-free OOF-weighted regression ensemble (Caruana selection strictly on `X_train`/`y_train`).
+    """Leak-free, resource-aware OOF-weighted Caruana regression ensemble.
 
-    Never touches `X_test`/`y_test` during member selection, weight fitting, or pruning.
+    All member selection, deterministic subsampling, and weighting execute strictly inside
+    `X_train`/`y_train` — never inspecting `X_test`/`y_test`.
+
+    Cooperative wall-clock checks (`time_budget_s`) occur between members and folds and
+    before each final refit; they cannot forcibly preempt a blocking native `.fit()` call.
+    Use external process-group isolation when strict hard termination is required.
+    Explicitly reports `status` (`COMPLETED`, `PARTIAL_OOF_BUDGET_EXHAUSTED`,
+    `FINAL_FIT_INCOMPLETE`, or `FALLBACK_RIDGE_BUDGET_EXHAUSTED`) so partial runs are
+    never silently mislabeled as complete ensembles.
     """
+    import tempfile
     import time
     import numpy as np
     from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
     from sklearn.model_selection import KFold
 
     t0 = time.perf_counter()
+    deadline = (t0 + float(time_budget_s)) if time_budget_s is not None else None
+    if time_budget_s is not None and float(time_budget_s) <= 0.0:
+        raise ValidationError("time_budget_s must be > 0 when specified")
+    if max_oof_samples is not None and int(max_oof_samples) < 4:
+        raise ValidationError("max_oof_samples must be >= 4 when specified")
     if len(algo_ids) < 2:
         raise ValidationError("OOF weighted ensemble requires at least 2 candidate algorithms")
+
     Xtr = np.asarray(X_train, dtype=np.float64)
     ytr = np.asarray(y_train, dtype=np.float64)
     Xte = np.asarray(X_test, dtype=np.float64)
     yte = np.asarray(y_test, dtype=np.float64)
     if Xtr.shape[0] < 4:
         raise ValidationError("Need at least 4 training rows for OOF weighted ensemble")
-    k_folds = max(2, min(int(n_splits), int(Xtr.shape[0])))
+    if Xtr.shape[0] != ytr.shape[0] or Xte.shape[0] != yte.shape[0]:
+        raise ValidationError("X/y row count mismatch in OOF weighted ensemble")
+
+    full_train_rows = int(Xtr.shape[0])
+    oof_subsampled = False
+    if max_oof_samples is not None and full_train_rows > int(max_oof_samples):
+        rng = np.random.default_rng(seed)
+        sub_idx = np.sort(rng.choice(full_train_rows, size=int(max_oof_samples), replace=False))
+        X_oof = Xtr[sub_idx]
+        y_oof = ytr[sub_idx]
+        oof_subsampled = True
+    else:
+        X_oof = Xtr
+        y_oof = ytr
+
+    oof_rows = int(X_oof.shape[0])
+    k_folds = max(2, min(int(n_splits), oof_rows))
     kf = KFold(n_splits=k_folds, shuffle=True, random_state=seed)
+    folds = list(kf.split(X_oof))
 
-    oof_preds: dict[str, list[float]] = {aid: [0.0] * len(ytr) for aid in algo_ids}
+    deadline_checks = 0
+    budget_exhausted = False
+
+    def _expired() -> bool:
+        nonlocal deadline_checks, budget_exhausted
+        if deadline is None:
+            return False
+        deadline_checks += 1
+        if time.perf_counter() >= deadline:
+            budget_exhausted = True
+            return True
+        return False
+
+    completed_oof: dict[str, list[float]] = {}
     oof_rmse: dict[str, float] = {}
-    for aid in algo_ids:
-        for tr_idx, va_idx in kf.split(Xtr):
-            est = _make_reg(aid, seed)
-            est.fit(Xtr[tr_idx], ytr[tr_idx])
-            p_va = est.predict(Xtr[va_idx])
-            for pos, val in zip(va_idx, p_va, strict=True):
-                oof_preds[aid][int(pos)] = float(val)
-        oof_rmse[aid] = round(math.sqrt(float(mean_squared_error(ytr, oof_preds[aid]))), 6)
+    skipped_oof_members: list[str] = []
+    partial_oof_member: str | None = None
 
-    weights = _caruana_regression_weights(oof_preds, ytr.tolist(), max_steps=max_steps)
-    # Fit full-train models ONLY for members receiving non-zero weight (saves compute!).
-    pred_test = np.zeros(len(yte), dtype=np.float64)
-    active_members: list[str] = []
-    w_sum = 0.0
-    for aid, w in weights.items():
-        if w <= 0.0:
-            continue
-        est = _make_reg(aid, seed)
-        est.fit(Xtr, ytr)
-        pred_test += w * np.asarray(est.predict(Xte), dtype=np.float64)
-        active_members.append(aid)
-        w_sum += w
-    if w_sum > 0.0:
-        pred_test /= w_sum
+    with tempfile.TemporaryDirectory(prefix="amde_cb_") as cb_tmp:
+        for aid in algo_ids:
+            if _expired():
+                skipped_oof_members.append(aid)
+                continue
+            buf = np.empty(oof_rows, dtype=np.float64)
+            filled = True
+            for fold_idx, (tr_idx, va_idx) in enumerate(folds):
+                if fold_idx > 0 and _expired():
+                    partial_oof_member = aid
+                    skipped_oof_members.append(aid)
+                    filled = False
+                    break
+                est = _make_reg(
+                    aid,
+                    seed,
+                    n_jobs=n_jobs,
+                    max_estimators=max_estimators,
+                    catboost_dir=f"{cb_tmp}/{aid}_f{fold_idx}" if aid == "catboost" else None,
+                )
+                est.fit(X_oof[tr_idx], y_oof[tr_idx])
+                buf[va_idx] = np.asarray(est.predict(X_oof[va_idx]), dtype=np.float64)
+            if filled:
+                completed_oof[aid] = buf.tolist()
+                oof_rmse[aid] = round(math.sqrt(float(mean_squared_error(y_oof, buf))), 6)
+
+        # Fallback if cooperative deadline expired before ANY member finished all OOF folds.
+        if not completed_oof:
+            fb_est = _make_reg("ridge", seed, n_jobs=n_jobs)
+            fb_est.fit(X_oof, y_oof)
+            pred_fb = np.asarray(fb_est.predict(Xte), dtype=np.float64)
+            return {
+                "algo_id": "fallback:ridge_budget_exhausted",
+                "task": "regression",
+                "status": "FALLBACK_RIDGE_BUDGET_EXHAUSTED",
+                "weights": {"ridge": 1.0},
+                "oof_rmse_by_member": {},
+                "completed_oof_members": [],
+                "skipped_oof_members": skipped_oof_members,
+                "partial_oof_member": partial_oof_member,
+                "incomplete_final_members": [],
+                "n_splits": k_folds,
+                "full_train_rows": full_train_rows,
+                "oof_sample_count": oof_rows,
+                "final_fit_sample_count": oof_rows,
+                "oof_subsampled": oof_subsampled,
+                "budget_exhausted": True,
+                "time_budget_s": time_budget_s,
+                "n_jobs": max(1, int(n_jobs)),
+                "max_estimators": max_estimators,
+                "deadline_checks": deadline_checks,
+                "rmse": round(math.sqrt(float(mean_squared_error(yte, pred_fb))), 6),
+                "mae": round(float(mean_absolute_error(yte, pred_fb)), 6),
+                "r2": round(float(r2_score(yte, pred_fb)), 6),
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+            }
+
+        weights = _caruana_regression_weights(completed_oof, y_oof.tolist(), max_steps=max_steps)
+
+        # Use full X_train for final refit unless OOF already ran out of budget, in which case
+        # use the smaller X_oof subset only when explicitly constrained by max_oof_samples.
+        X_final, y_final = (X_oof, y_oof) if (budget_exhausted and oof_subsampled) else (Xtr, ytr)
+        pred_test = np.zeros(len(yte), dtype=np.float64)
+        active_members: list[str] = []
+        incomplete_final_members: list[str] = []
+        w_sum = 0.0
+        for aid, w in weights.items():
+            if w <= 0.0:
+                continue
+            if active_members and _expired():
+                incomplete_final_members.append(aid)
+                continue
+            est = _make_reg(
+                aid,
+                seed,
+                n_jobs=n_jobs,
+                max_estimators=max_estimators,
+                catboost_dir=f"{cb_tmp}/{aid}_final" if aid == "catboost" else None,
+            )
+            est.fit(X_final, y_final)
+            pred_test += w * np.asarray(est.predict(Xte), dtype=np.float64)
+            active_members.append(aid)
+            w_sum += w
+        if w_sum > 0.0:
+            pred_test /= w_sum
+
+    if incomplete_final_members:
+        status = "FINAL_FIT_INCOMPLETE"
+    elif skipped_oof_members:
+        status = "PARTIAL_OOF_BUDGET_EXHAUSTED"
+    else:
+        status = "COMPLETED"
 
     return {
         "algo_id": f"oof_weighted:{'+'.join(active_members)}",
         "task": "regression",
+        "status": status,
         "weights": weights,
         "oof_rmse_by_member": oof_rmse,
+        "completed_oof_members": sorted(completed_oof),
+        "skipped_oof_members": skipped_oof_members,
+        "partial_oof_member": partial_oof_member,
+        "incomplete_final_members": incomplete_final_members,
         "n_splits": k_folds,
+        "full_train_rows": full_train_rows,
+        "oof_sample_count": oof_rows,
+        "final_fit_sample_count": int(X_final.shape[0]),
+        "oof_subsampled": oof_subsampled,
+        "budget_exhausted": budget_exhausted,
+        "time_budget_s": time_budget_s,
+        "n_jobs": max(1, int(n_jobs)),
+        "max_estimators": max_estimators,
+        "deadline_checks": deadline_checks,
         "rmse": round(math.sqrt(float(mean_squared_error(yte, pred_test))), 6),
         "mae": round(float(mean_absolute_error(yte, pred_test)), 6),
         "r2": round(float(r2_score(yte, pred_test)), 6),
