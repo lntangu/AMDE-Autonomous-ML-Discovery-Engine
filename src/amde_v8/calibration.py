@@ -39,8 +39,15 @@ def expected_calibration_error(probs: Sequence[float], outcomes: Sequence[int], 
         raise ValidationError("Invalid inputs for ECE")
     buckets: list[list[tuple[float, int]]] = [[] for _ in range(n_bins)]
     for p, y in zip(probs, outcomes, strict=True):
-        idx = min(n_bins - 1, max(0, int(float(p) * n_bins)))
-        buckets[idx].append((float(p), int(y)))
+        pf = float(p)
+        if not math.isfinite(pf):
+            raise ValidationError("ECE probabilities must be finite")
+        if isinstance(y, bool):
+            yi = 1 if y else 0
+        else:
+            yi = int(y)
+        idx = min(n_bins - 1, max(0, int(pf * n_bins)))
+        buckets[idx].append((pf, yi))
     n = len(probs)
     ece = 0.0
     for b in buckets:

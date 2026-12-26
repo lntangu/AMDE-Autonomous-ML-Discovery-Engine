@@ -89,7 +89,13 @@ class WalEventLedger:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         if self.db_path.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at WAL ledger path: {self.db_path}")
+        for suf in ("-wal", "-shm"):
+            sc = self.db_path.with_name(self.db_path.name + suf)
+            if sc.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at WAL sidecar path: {sc}")
         self.anchor_path = Path(anchor_path) if anchor_path is not None else self.db_path.with_suffix(".anchor.json")
+        if self.anchor_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at WAL anchor path: {self.anchor_path}")
         self._mmap_size_bytes = max(0, int(mmap_size_bytes))
         self._cache_size_kib = max(1024, int(cache_size_kib))
         self._local = threading.local()

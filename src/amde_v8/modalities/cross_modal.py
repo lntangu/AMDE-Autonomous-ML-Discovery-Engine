@@ -59,6 +59,8 @@ def fuse_multimodal_classify(
             [y for _, y in present],
         )
     w_map = {m: float((weights or {}).get(m, 1.0)) for m in mod_names}
+    if any(not math.isfinite(w) or w <= 0.0 for w in w_map.values()):
+        raise ValidationError(f"Modality fusion weights must be finite and > 0: {w_map}")
     classes = sorted(set(train_labels), key=str)
 
     def _concat_early(sample_idx: int, src: Mapping[str, Sequence[Sequence[float] | None]]) -> list[float]:
@@ -124,6 +126,8 @@ def cross_modal_retrieval(
     """Evaluate aligned cross-modal top-K retrieval (assuming aligned pair index i <-> i)."""
     if len(queries) != len(gallery) or not queries:
         raise ValidationError("Aligned cross-modal retrieval requires equal non-empty queries and gallery")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+        raise ValidationError("top_k must be an integer >= 1")
     hits = 0
     mrr = 0.0
     for i, q in enumerate(queries):

@@ -80,10 +80,35 @@ class ChunkedNDArrayStore:
             self._load_manifest()
 
     def _load_manifest(self) -> None:
-        data = json.loads(self._manifest_path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(self._manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValidationError(f"Corrupt ND store manifest: {exc}") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("chunks"), list):
+            raise ValidationError("Invalid ND store manifest schema")
+        ce = data.get("chunk_elements")
+        te = data.get("total_elements")
+        if isinstance(ce, bool) or not isinstance(ce, int) or ce < 1 or isinstance(te, bool) or not isinstance(te, int) or te < 0:
+            raise ValidationError("Invalid chunk_elements/total_elements in ND manifest")
+        stored_c = data.get("contract")
+        if isinstance(stored_c, dict):
+            if stored_c.get("modality") != self.contract.modality or tuple(stored_c.get("shape", ())) != self.contract.shape:
+                raise ValidationError("ND manifest contract does not match caller NDTensorContract")
         self._chunks = list(data["chunks"])
-        self._total_written = int(data["total_elements"])
-        self.chunk_elements = int(data["chunk_elements"])
+        self._total_written = te
+        self.chunk_elements = ce
+
+    def _resolve_chunk_path(self, rel_path: str) -> Path:
+        if not isinstance(rel_path, str) or not rel_path:
+            raise ValidationError("Invalid chunk path in ND manifest")
+        c_root = self._chunks_dir.resolve()
+        cand = self.root_dir / rel_path
+        if cand.is_symlink():
+            raise ValidationError(f"Symlink rejected at ND chunk path: {cand}")
+        resolved = cand.resolve()
+        if not resolved.is_relative_to(c_root):
+            raise ValidationError(f"ND chunk path traversal rejected: {rel_path!r}")
+        return resolved
 
     def _save_manifest(self) -> None:
         payload = {
@@ -141,7 +166,7 @@ class ChunkedNDArrayStore:
 
     def read_chunk(self, index: int, *, verify_sha256: bool = True) -> list[float]:
         meta = self._chunks[index]
-        raw = (self.root_dir / meta["path"]).read_bytes()
+        raw = self._resolve_chunk_path(meta["path"]).read_bytes()
         if verify_sha256 and hashlib.sha256(raw).hexdigest() != meta["sha256"]:
             raise ValidationError(f"Chunk {index} SHA-256 mismatch")
         return _unpack_f64(raw).tolist()
@@ -149,7 +174,10 @@ class ChunkedNDArrayStore:
     def read_chunk_mmap(self, index: int, *, verify_sha256: bool = True) -> array.array:
         """Read a chunk via mmap without an intermediate Python list of boxed floats."""
         meta = self._chunks[index]
-        with (self.root_dir / meta["path"]).open("rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+        cpath = self._resolve_chunk_path(meta["path"])
+        if cpath.stat().st_size == 0:
+            raise ValidationError(f"Chunk {index} file is empty")
+        with cpath.open("rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
             if verify_sha256 and hashlib.sha256(mm).hexdigest() != meta["sha256"]:
                 raise ValidationError(f"Chunk {index} SHA-256 mismatch")
             return _unpack_f64(mm)
@@ -168,95 +196,127 @@ class ChunkedNDArrayStore:
         stop_after_chunks: int | None = None,
     ) -> dict[str, Any]:
         """Bounded-RAM streaming reduction with optional checkpoint/resume."""
+        if isinstance(n_hist_bins, bool) or not isinstance(n_hist_bins, int) or n_hist_bins < 1:
+            raise ValidationError("n_hist_bins must be an integer >= 1")
         smv = StreamingMeanVariance()
         start_chunk = 0
         v_min = math.inf
         v_max = -math.inf
         nonfinite = 0
         bins = [0] * n_hist_bins
-        lo, hi = hist_range
+        lo, hi = float(hist_range[0]), float(hist_range[1])
+        if not (math.isfinite(lo) and math.isfinite(hi)):
+            raise ValidationError("hist_range bounds must be finite")
         span = hi - lo if hi > lo else 1.0
+        manifest_sha = hashlib.sha256(self._manifest_path.read_bytes()).hexdigest() if self._manifest_path.is_file() else ""
 
         if checkpoint_path and checkpoint_path.is_file():
-            ck = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+            try:
+                ck = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise ValidationError(f"Corrupt ND streaming checkpoint: {exc}") from exc
+            if not isinstance(ck, dict):
+                raise ValidationError("ND streaming checkpoint must be a JSON object")
+            raw_nc = ck.get("next_chunk")
+            raw_nf = ck.get("nonfinite")
+            raw_bins = ck.get("bins")
+            if (
+                isinstance(raw_nc, bool)
+                or not isinstance(raw_nc, int)
+                or not (0 <= raw_nc <= len(self._chunks))
+                or isinstance(raw_nf, bool)
+                or not isinstance(raw_nf, int)
+                or raw_nf < 0
+                or not isinstance(raw_bins, list)
+                or len(raw_bins) != n_hist_bins
+            ):
+                raise ValidationError("Invalid ND streaming checkpoint bounds/bins")
+            if ck.get("manifest_sha256") is not None and ck["manifest_sha256"] != manifest_sha:
+                raise ValidationError("ND streaming checkpoint manifest_sha256 mismatch")
+            if ck.get("hist_range") is not None and list(ck["hist_range"]) != [lo, hi]:
+                raise ValidationError("ND streaming checkpoint hist_range mismatch")
             smv = StreamingMeanVariance.from_checkpoint(ck["smv"])
-            start_chunk = int(ck["next_chunk"])
-            v_min = float(ck["min"]) if ck["min"] is not None else math.inf
-            v_max = float(ck["max"]) if ck["max"] is not None else -math.inf
-            nonfinite = int(ck["nonfinite"])
-            bins = list(ck["bins"])
+            if smv.count < 0 or smv.m2 < 0.0 or not (math.isfinite(smv.mean) and math.isfinite(smv.m2)):
+                raise ValidationError("Invalid SMV state in ND streaming checkpoint")
+            start_chunk = raw_nc
+            v_min = float(ck["min"]) if ck.get("min") is not None else math.inf
+            v_max = float(ck["max"]) if ck.get("max") is not None else -math.inf
+            nonfinite = raw_nf
+            bins = [int(b) for b in raw_bins]
 
         processed = 0
         last_idx = start_chunk - 1
         isfinite = math.isfinite
-        scale = n_hist_bins / span
         max_bin = n_hist_bins - 1
+
+        def _bin_of(val: float) -> int:
+            if val <= lo:
+                return 0
+            if val >= hi:
+                return max_bin
+            frac = (val - lo) / span
+            if not isfinite(frac):
+                return max_bin
+            p = int(frac * n_hist_bins)
+            return 0 if p < 0 else (max_bin if p > max_bin else p)
+
         # Chan's parallel Welford merge state synced with StreamingMeanVariance checkpoints.
         g_cnt = smv.count
         g_mean = smv.mean
         g_m2 = smv.m2
         for idx, offset, vals in self.iter_chunks(start_chunk=start_chunk):
-            # IEEE-754-sound fast check: any NaN or Inf makes sum(vals) non-finite
-            # (unlike min/max which silently ignore interior NaNs in Python).
+            # Welford step per element handles huge finite values (e.g. 1e308) without sum overflow!
             s_c = sum(vals)
-            if isfinite(s_c):
+            if isfinite(s_c) and len(vals) > 0:
                 c = len(vals)
                 lo_c = min(vals)
                 hi_c = max(vals)
                 cm = s_c / c
                 cv = sum((v - cm) * (v - cm) for v in vals)
-                delta = cm - g_mean
-                tot = g_cnt + c
-                g_mean += delta * (c / tot)
-                g_m2 += cv + delta * delta * (g_cnt * c / tot)
-                g_cnt = tot
-                if lo_c < v_min:
-                    v_min = lo_c
-                if hi_c > v_max:
-                    v_max = hi_c
-                for v in vals:
-                    pos = int((v - lo) * scale)
-                    if pos < 0:
-                        pos = 0
-                    elif pos > max_bin:
-                        pos = max_bin
-                    bins[pos] += 1
-                last_offset = offset + c
-            else:
-                finite_vals: list[float] = []
-                for v in vals:
-                    if not isfinite(v):
-                        nonfinite += 1
-                        continue
-                    finite_vals.append(v)
-                    if v < v_min:
-                        v_min = v
-                    if v > v_max:
-                        v_max = v
-                    pos = int((v - lo) * scale)
-                    if pos < 0:
-                        pos = 0
-                    elif pos > max_bin:
-                        pos = max_bin
-                    bins[pos] += 1
-                if finite_vals:
-                    c = len(finite_vals)
-                    cm = sum(finite_vals) / c
-                    cv = sum((v - cm) * (v - cm) for v in finite_vals)
+                if isfinite(cm) and isfinite(cv):
                     delta = cm - g_mean
                     tot = g_cnt + c
                     g_mean += delta * (c / tot)
                     g_m2 += cv + delta * delta * (g_cnt * c / tot)
                     g_cnt = tot
+                else:
+                    for v in vals:
+                        g_cnt += 1
+                        d_v = v - g_mean
+                        g_mean += d_v / g_cnt
+                        g_m2 += d_v * (v - g_mean)
+                if lo_c < v_min:
+                    v_min = lo_c
+                if hi_c > v_max:
+                    v_max = hi_c
+                for v in vals:
+                    bins[_bin_of(v)] += 1
+                last_offset = offset + c
+            else:
+                for v in vals:
+                    if not isfinite(v):
+                        nonfinite += 1
+                        continue
+                    if v < v_min:
+                        v_min = v
+                    if v > v_max:
+                        v_max = v
+                    bins[_bin_of(v)] += 1
+                    g_cnt += 1
+                    d_v = v - g_mean
+                    g_mean += d_v / g_cnt
+                    g_m2 += d_v * (v - g_mean)
                 last_offset = offset + len(vals)
             smv.count = g_cnt
             smv.mean = g_mean
             smv.m2 = g_m2
-            smv.next_offset = last_offset
+            smv.last_offset = last_offset
             last_idx = idx
             processed += 1
             if checkpoint_path:
                 ck_out = {
+                    "manifest_sha256": manifest_sha,
+                    "hist_range": [lo, hi],
                     "smv": smv.checkpoint(),
                     "next_chunk": last_idx + 1,
                     "min": None if math.isinf(v_min) else v_min,
@@ -264,7 +324,10 @@ class ChunkedNDArrayStore:
                     "nonfinite": nonfinite,
                     "bins": bins,
                 }
-                checkpoint_path.write_text(json.dumps(ck_out, sort_keys=True), encoding="utf-8")
+                checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp_ck = checkpoint_path.with_suffix(checkpoint_path.suffix + ".tmp")
+                tmp_ck.write_text(json.dumps(ck_out, sort_keys=True), encoding="utf-8")
+                tmp_ck.replace(checkpoint_path)
             if stop_after_chunks is not None and processed >= stop_after_chunks:
                 break
 

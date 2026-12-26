@@ -81,14 +81,18 @@ class CapabilityManifest:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def validate(self) -> None:
+        import math
+
         if not self.capability_id or not self.capability_id.strip():
             raise ValidationError("capability_id must be non-empty")
         if self.required_profile not in ("classic", "aim", "full"):
             raise ValidationError(f"Invalid required_profile: {self.required_profile!r}")
         if self.qualification_status not in VALID_QUALIFICATION_STATES:
             raise ValidationError(f"Invalid qualification_status: {self.qualification_status!r}")
-        if self.estimated_memory_mb <= 0:
-            raise ValidationError("estimated_memory_mb must be > 0")
+        if isinstance(self.estimated_memory_mb, bool) or not math.isfinite(float(self.estimated_memory_mb)) or float(self.estimated_memory_mb) <= 0:
+            raise ValidationError("estimated_memory_mb must be finite and > 0")
+        if (self.verification_status == "VERIFIED" or self.qualification_status in ("QUALIFIED", "RELEASED")) and not self.evidence_refs:
+            raise ValidationError(f"Capability {self.capability_id!r} cannot claim {self.verification_status}/{self.qualification_status} without evidence_refs")
         valid_tasks = {t.value for t in TaskFamily}
         unknown_tasks = [t for t in self.supported_tasks if t not in valid_tasks]
         if unknown_tasks:

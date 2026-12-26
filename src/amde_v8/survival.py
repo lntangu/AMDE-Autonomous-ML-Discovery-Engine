@@ -744,12 +744,13 @@ def validate_longitudinal_feature_times(
         raise ValidationError("landmark_time must be finite and >= 0")
     cutoff = float(landmark_time)
     for idx, ts in enumerate(feature_timestamps):
+        label = feature_names[idx] if (feature_names and idx < len(feature_names)) else f"col_{idx}"
+        if isinstance(ts, bool) or ts is None:
+            raise ValidationError(f"Invalid measurement timestamp for feature {label!r}: {ts!r}")
         fv = float(ts)
         if not math.isfinite(fv):
-            label = feature_names[idx] if (feature_names and idx < len(feature_names)) else f"col_{idx}"
             raise ValidationError(f"Non-finite measurement timestamp for feature {label!r}")
         if fv > cutoff:
-            label = feature_names[idx] if (feature_names and idx < len(feature_names)) else f"col_{idx}"
             raise ValidationError(
                 f"Post-landmark feature leakage rejected for {label!r}: timestamp={fv} > landmark_time={cutoff}"
             )

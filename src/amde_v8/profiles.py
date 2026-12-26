@@ -133,6 +133,10 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
 
 
 def _mod_available(name: str) -> bool:
+    if "." in name:
+        from amde_v8.capability_registry import _module_exists_without_import
+
+        return _module_exists_without_import(name)
     return importlib.util.find_spec(name) is not None
 
 

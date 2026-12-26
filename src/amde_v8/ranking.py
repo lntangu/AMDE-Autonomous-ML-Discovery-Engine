@@ -269,7 +269,7 @@ def parse_kamishima_sushi_label_ranking(
         if missing_in_row:
             n_missing += 1
             continue
-        if any(rv < 1.0 or rv > float(n_items) for rv in raw_ranks):
+        if any(rv < 1.0 or rv > float(n_items) or abs(rv - round(rv)) > 1e-9 for rv in raw_ranks):
             n_out_of_range += 1
             continue
         has_tie = len(set(raw_ranks)) < n_items
@@ -506,18 +506,39 @@ class PairwiseLogisticRanker:
         rng = np.random.default_rng(self.seed)
         diffs_list: list[Any] = []
         for idxs in groups.values():
-            q_pairs: list[tuple[int, int]] = []
-            for a in range(len(idxs)):
-                ia = idxs[a]
-                for b in range(len(idxs)):
-                    ib = idxs[b]
-                    if yv[ia] > yv[ib]:
-                        q_pairs.append((ia, ib))
-            if not q_pairs:
+            m = len(idxs)
+            if m < 2:
                 continue
-            if len(q_pairs) > self.max_pairs_per_query:
-                sel = rng.choice(len(q_pairs), size=self.max_pairs_per_query, replace=False)
-                q_pairs = [q_pairs[int(k)] for k in sel]
+            q_pairs: list[tuple[int, int]] = []
+            # When O(m^2) exceeds 4x sample budget, sample pairs directly without full enumeration!
+            if m * (m - 1) > 8 * self.max_pairs_per_query:
+                seen_pairs: set[tuple[int, int]] = set()
+                max_attempts = self.max_pairs_per_query * 12
+                for _ in range(max_attempts):
+                    if len(q_pairs) >= self.max_pairs_per_query:
+                        break
+                    a = int(rng.integers(0, m))
+                    b = int(rng.integers(0, m))
+                    if a == b:
+                        continue
+                    ia, ib = idxs[a], idxs[b]
+                    if yv[ia] > yv[ib] and (ia, ib) not in seen_pairs:
+                        seen_pairs.add((ia, ib))
+                        q_pairs.append((ia, ib))
+                if not q_pairs:
+                    continue
+            else:
+                for a in range(m):
+                    ia = idxs[a]
+                    for b in range(m):
+                        ib = idxs[b]
+                        if yv[ia] > yv[ib]:
+                            q_pairs.append((ia, ib))
+                if not q_pairs:
+                    continue
+                if len(q_pairs) > self.max_pairs_per_query:
+                    sel = rng.choice(len(q_pairs), size=self.max_pairs_per_query, replace=False)
+                    q_pairs = [q_pairs[int(k)] for k in sel]
             for ia, ib in q_pairs:
                 diffs_list.append(Z[ia] - Z[ib])
         if not diffs_list:

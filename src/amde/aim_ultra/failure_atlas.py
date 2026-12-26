@@ -91,6 +91,10 @@ class FailureAtlas:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         if self.db_path.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at FailureAtlas path: {self.db_path}")
+        for suf in ("-wal", "-shm"):
+            sc = self.db_path.with_name(self.db_path.name + suf)
+            if sc.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at FailureAtlas sidecar path: {sc}")
         self.ledger = ledger
         self._init_db()
 

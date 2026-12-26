@@ -9,6 +9,7 @@ Strict boundary vs `KnowledgeAtlas`:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import math
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -132,7 +133,8 @@ class WorldModelEngine:
         elif event_type == "WM_CONTRADICTION":
             ent = self._entities[str(payload["entity_id"])]
             ent.contradictions.append(dict(payload["contradiction"]))
-            ent.validity_state = "CONTRADICTED"
+            if ent.validity_state not in ("SUPERSEDED", "REFUTED", "ARCHIVED"):
+                ent.validity_state = "CONTRADICTED"
             ent.version += 1
             ent.updated_at = ts
         elif event_type == "WM_RELATION_ADDED":
@@ -395,7 +397,7 @@ class WorldModelEngine:
         if ent is not None:
             for obs in ent.observations:
                 val = obs.get("score")
-                if isinstance(val, (int, float)):
+                if not isinstance(val, bool) and isinstance(val, (int, float)) and math.isfinite(float(val)):
                     obs_scores.append(float(val))
         if len(obs_scores) < 5:
             return {

@@ -76,12 +76,16 @@ def accuracy(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:
 
 
 def nearest_centroid_fit(X: Sequence[Sequence[float]], y: Sequence[Any]) -> dict[Any, list[float]]:
+    if not X or len(X) != len(y):
+        raise ValidationError("nearest_centroid_fit requires non-empty equal-length X and y")
     buckets: dict[Any, list[Sequence[float]]] = {}
     for xi, yi in zip(X, y, strict=True):
         buckets.setdefault(yi, []).append(xi)
     centroids: dict[Any, list[float]] = {}
     for lbl, vecs in buckets.items():
         dim = len(vecs[0])
+        if dim == 0 or any(len(v) != dim for v in vecs):
+            raise ValidationError("nearest_centroid_fit requires non-empty equal-length feature vectors")
         c = [0.0] * dim
         for v in vecs:
             for j in range(dim):
@@ -91,6 +95,8 @@ def nearest_centroid_fit(X: Sequence[Sequence[float]], y: Sequence[Any]) -> dict
 
 
 def nearest_centroid_predict(X: Sequence[Sequence[float]], centroids: dict[Any, list[float]]) -> list[Any]:
+    if not centroids:
+        raise ValidationError("nearest_centroid_predict requires non-empty centroids")
     preds: list[Any] = []
     keys = sorted(centroids.keys(), key=str)
     for xi in X:

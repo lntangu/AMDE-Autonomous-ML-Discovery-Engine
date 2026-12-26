@@ -546,18 +546,34 @@ class AdaptiveDiscoveryEngine:
                 else:
                     sub_idx = np.asarray(sorted(rng.choice(n_rows, size=sub_n, replace=False).tolist()), dtype=np.int64)
                 Xs, ys = Xtr[sub_idx], ytr_work[sub_idx]
+                # Group subsample rows by canonical content hash so duplicates never split across s_tr/s_va.
                 cut = max(2, int(0.75 * len(sub_idx)))
-                perm = rng.permutation(len(sub_idx))
-                if task == "classification":
-                    # Ensure all classes appear in screen train fold.
-                    s_tr = perm[:cut]
-                    if len(np.unique(ys[s_tr])) < len(classes):
-                        s_tr = np.arange(len(sub_idx))
-                        s_va = np.arange(len(sub_idx))
+                row_groups: dict[str, list[int]] = {}
+                for local_i in range(len(sub_idx)):
+                    rk = sha256_bytes(strict_json_dumps([(None if not math.isfinite(x) else float(x)) for x in Xs[local_i]]).encode("utf-8"))
+                    row_groups.setdefault(rk, []).append(local_i)
+                g_keys = list(row_groups.keys())
+                rng.shuffle(g_keys)
+                s_tr_l: list[int] = []
+                s_va_l: list[int] = []
+                for gk in g_keys:
+                    if len(s_tr_l) < cut:
+                        s_tr_l.extend(row_groups[gk])
                     else:
-                        s_va = perm[cut:] if len(perm[cut:]) >= 2 else perm[:cut]
+                        s_va_l.extend(row_groups[gk])
+                if not s_va_l:
+                    s_tr = np.arange(len(sub_idx))
+                    s_va = np.arange(len(sub_idx))
+                elif task == "classification" and len(np.unique(ys[s_tr_l])) < len(classes):
+                    s_tr = np.arange(len(sub_idx))
+                    s_va = np.arange(len(sub_idx))
                 else:
-                    s_tr, s_va = perm[:cut], perm[cut:]
+                    s_tr = np.asarray(s_tr_l, dtype=np.int64)
+                    s_va = np.asarray(s_va_l, dtype=np.int64)
+                if not np.array_equal(s_tr, s_va):
+                    s_tr_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_tr]]
+                    s_va_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_va]]
+                    assert_zero_duplicate_leakage(s_tr_rows, s_va_rows)
 
                 low_rmap = dict(_build_candidate_pool(task, seed=seed, n_estimators=low_n_est, include_optional_gbdt=include_optional_gbdt, n_jobs=n_jobs, temp_dir=td))
                 eval_timings_ms: dict[str, float] = {}

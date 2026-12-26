@@ -362,7 +362,7 @@ class AlgorithmDiscoveryEngine:
             evaluated: list[dict[str, Any]] = []
             diverged: list[dict[str, str]] = []
             sgd_search = 0.0
-            sgd_heldout = 0.0
+            sgd_heldout: float | None = None
 
             with self.resources.reserve_threads("v8_slice2_eval", 1):
                 for digest, (canon, orig_name) in unique_map.items():
@@ -424,7 +424,7 @@ class AlgorithmDiscoveryEngine:
 
             winner = evaluated[0] if evaluated else None
             if winner is not None:
-                beats_sgd = winner["heldout_log10"] > sgd_heldout
+                beats_sgd = (sgd_heldout is not None) and (winner["heldout_log10"] > sgd_heldout)
                 status = "VERIFIED" if (beats_sgd and winner["parity"]["bitwise_parity_ok"]) else "CHALLENGED"
                 w_node = f"alg:ir:{winner['structural_sha256'][:12]}"
                 atlas.upsert_node(

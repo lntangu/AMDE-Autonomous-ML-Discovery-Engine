@@ -52,17 +52,36 @@ def _cross_process_anchor_lock(anchor_path: Path, timeout_s: float = 30.0) -> It
     Eliminates the TOCTOU regression where Writer A commits seq=3, Writer B commits seq=4 and
     writes anchor seq=4, and Writer A then overwrites anchor back to seq=3.
     """
+    if anchor_path.is_symlink():
+        raise TamperDetectedError(f"Symlink rejected at WAL anchor path: {anchor_path}")
     resolved = str(anchor_path.resolve())
     tlock = _get_thread_lock(resolved)
     with tlock:
         lock_path = anchor_path.with_suffix(anchor_path.suffix + ".lock")
         lock_path.parent.mkdir(parents=True, exist_ok=True)
-        fh = lock_path.open("a+b")
+        if lock_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at WAL anchor lock path: {lock_path}")
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(str(lock_path), flags, 0o600)
+        except OSError as exc:
+            if getattr(exc, "errno", None) == 40:  # ELOOP on POSIX symlink race
+                raise TamperDetectedError(f"Symlink rejected at WAL anchor lock path: {lock_path}") from exc
+            raise
+        fh = os.fdopen(fd, "r+b")
         locked = False
         try:
             if _fcntl is not None:
-                _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX)
-                locked = True
+                deadline = time.monotonic() + timeout_s
+                while True:
+                    try:
+                        _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+                        locked = True
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"Timed out acquiring WAL anchor lock: {lock_path}") from None
+                        time.sleep(0.005)
             elif _msvcrt is not None:
                 fh.seek(0, os.SEEK_END)
                 if fh.tell() == 0:
@@ -102,6 +121,16 @@ def _atomic_write_text(target: Path, text: str) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp_name, target)
+        if os.name == "posix":
+            dir_fd: int | None = None
+            try:
+                dir_fd = os.open(str(target.parent), os.O_RDONLY)
+                os.fsync(dir_fd)
+            except OSError:
+                pass
+            finally:
+                if dir_fd is not None:
+                    os.close(dir_fd)
     except Exception:
         if os.path.exists(tmp_name):
             os.unlink(tmp_name)
@@ -124,7 +153,16 @@ class WalEventLedger:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         if self.db_path.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at WAL ledger path: {self.db_path}")
+        for suf in ("-wal", "-shm"):
+            sidecar = self.db_path.with_name(self.db_path.name + suf)
+            if sidecar.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at WAL sidecar path: {sidecar}")
         self.anchor_path = Path(anchor_path) if anchor_path is not None else self.db_path.with_suffix(".anchor.json")
+        if self.anchor_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at WAL anchor path: {self.anchor_path}")
+        lock_path = self.anchor_path.with_suffix(self.anchor_path.suffix + ".lock")
+        if lock_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at WAL anchor lock path: {lock_path}")
         self._conn: sqlite3.Connection | None = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
         self._conn.row_factory = sqlite3.Row
         try:
@@ -171,7 +209,8 @@ class WalEventLedger:
             )
             self._conn.execute("COMMIT")
         except Exception:
-            self._conn.execute("ROLLBACK")
+            if self._conn.in_transaction:
+                self._conn.execute("ROLLBACK")
             raise
 
     def close(self) -> None:
@@ -260,6 +299,10 @@ class WalEventLedger:
                     recomputed = hashlib.sha256(body.encode("utf-8")).hexdigest()
                     if row["event_sha256"] != recomputed:
                         return False, expected_seq, f"event_sha256 mismatch at seq={expected_seq}"
+                    try:
+                        strict_json_dumps_check(str(row["payload_json"]))
+                    except (ValueError, TypeError, ValidationError):
+                        return False, expected_seq, f"corrupt payload_json at seq={expected_seq}"
                     prev_hash = recomputed
                 head_seq, head_sha = self.fast_head()
                 if head_seq != expected_seq or head_sha != prev_hash:
@@ -269,7 +312,7 @@ class WalEventLedger:
                 if self.anchor_path.is_file():
                     try:
                         anc = strict_json_dumps_check(self.anchor_path.read_text(encoding="utf-8"))
-                    except (OSError, ValueError, TypeError):
+                    except (OSError, ValueError, TypeError, ValidationError):
                         return False, expected_seq, "corrupt anchor sidecar"
                     anc_seq = anc.get("head_seq", -1)
                     if isinstance(anc_seq, bool) or not isinstance(anc_seq, int):

@@ -28,6 +28,8 @@ def extract_point_cloud_features(
     if not units or not coordinate_frame:
         raise ValidationError("3D point cloud requires explicit units and coordinate_frame")
     n = len(points_xyz)
+    if any(len(p) < 3 or any(not math.isfinite(float(p[c])) for c in range(3)) for p in points_xyz):
+        raise ValidationError("Each 3D point must contain 3 finite (x, y, z) coordinates")
     cx = sum(float(p[0]) for p in points_xyz) / n
     cy = sum(float(p[1]) for p in points_xyz) / n
     cz = sum(float(p[2]) for p in points_xyz) / n
@@ -100,6 +102,8 @@ def classify_point_clouds(
     test_clouds: Sequence[Sequence[Sequence[float]]],
     test_labels: Sequence[Any] | None = None,
 ) -> ModalityResult:
+    if not train_clouds or len(train_clouds) != len(train_labels):
+        raise ValidationError("classify_point_clouds requires non-empty equal-length train_clouds and train_labels")
     X_tr = [extract_point_cloud_features(pc) for pc in train_clouds]
     X_te = [extract_point_cloud_features(pc) for pc in test_clouds]
     centroids = nearest_centroid_fit(X_tr, train_labels)
@@ -112,9 +116,13 @@ def classify_point_clouds(
 
 
 def detect_point_cloud_outliers(points_xyz: Sequence[Sequence[float]], *, k: int = 3) -> ModalityResult:
+    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
+        raise ValidationError("k must be an integer >= 1")
     n = len(points_xyz)
     if n <= k:
         raise ValidationError(f"Need > k ({k}) points for kNN outlier scoring")
+    if any(len(p) < 3 or any(not math.isfinite(float(p[c])) for c in range(3)) for p in points_xyz):
+        raise ValidationError("Each 3D point must contain 3 finite (x, y, z) coordinates")
     scores: list[float] = []
     for i in range(n):
         dists = sorted(

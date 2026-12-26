@@ -190,14 +190,19 @@ class RevisedObjectiveAwareSelector:
         sd = np.where(sd < 1e-9, 1.0, sd)
         Xs = (X - mu) / sd
         w, b = self._solve_ridge(Xs, y, self.ridge_alpha)
-        # Inner leave-one-task-out residual RMSE for honest uncertainty band
+        # Inner leave-one-task-out residual RMSE with strictly fold-local standardization
         sq_errs = []
         n = len(records)
         for i in range(n):
             mask = np.ones(n, dtype=bool)
             mask[i] = False
-            wi, bi = self._solve_ridge(Xs[mask], y[mask], self.ridge_alpha)
-            pred_i = float(Xs[i] @ wi + bi)
+            mu_i = np.mean(X[mask], axis=0)
+            sd_i = np.std(X[mask], axis=0)
+            sd_i = np.where(sd_i < 1e-9, 1.0, sd_i)
+            X_tr_i = (X[mask] - mu_i) / sd_i
+            x_va_i = (X[i] - mu_i) / sd_i
+            wi, bi = self._solve_ridge(X_tr_i, y[mask], self.ridge_alpha)
+            pred_i = float(x_va_i @ wi + bi)
             sq_errs.append((pred_i - float(y[i])) ** 2)
         self._mean = mu.tolist()
         self._std = sd.tolist()
@@ -263,8 +268,13 @@ def _fit_ridge_with_loocv_residuals(
     for i in range(n):
         mask = np.ones(n, dtype=bool)
         mask[i] = False
-        wi, bi = RevisedObjectiveAwareSelector._solve_ridge(Xs[mask], y[mask], ridge_alpha)
-        pred_i = float(Xs[i] @ wi + bi)
+        mu_i = np.mean(X[mask], axis=0)
+        sd_i = np.std(X[mask], axis=0)
+        sd_i = np.where(sd_i < 1e-9, 1.0, sd_i)
+        X_tr_i = (X[mask] - mu_i) / sd_i
+        x_va_i = (X[i] - mu_i) / sd_i
+        wi, bi = RevisedObjectiveAwareSelector._solve_ridge(X_tr_i, y[mask], ridge_alpha)
+        pred_i = float(x_va_i @ wi + bi)
         residuals.append(float(y[i]) - pred_i)
     return mu.tolist(), sd.tolist(), w.tolist(), b, residuals, y.tolist()
 

@@ -261,7 +261,12 @@ def scan_forbidden_keys(obj: Any, *, path: str = "$", forbidden: frozenset[str] 
             scan_forbidden_keys(item, path=f"{path}[{idx}]", forbidden=forbidden)
 
 
-def _normalize_strict_json_value(obj: Any, *, path: str = "$") -> Any:
+_MAX_CANONICAL_JSON_DEPTH = 64
+
+
+def _normalize_strict_json_value(obj: Any, *, path: str = "$", _depth: int = 0) -> Any:
+    if _depth > _MAX_CANONICAL_JSON_DEPTH:
+        raise ContractValidationError(f"JSON nesting depth exceeded {_MAX_CANONICAL_JSON_DEPTH} at {path}")
     t = type(obj)
     if t is str or t is int or t is bool or obj is None:
         return obj
@@ -270,11 +275,17 @@ def _normalize_strict_json_value(obj: Any, *, path: str = "$") -> Any:
             raise ContractValidationError(f"Non-finite float at {path}: {obj!r}")
         return obj
     if t is dict:
-        return {k if type(k) is str else str(k): _normalize_strict_json_value(v, path=f"{path}.{k}") for k, v in obj.items()}
+        out: dict[str, Any] = {}
+        for k, v in obj.items():
+            sk = k if type(k) is str else str(k)
+            if sk in out:
+                raise ContractValidationError(f"Normalized JSON key collision for {sk!r} at {path}")
+            out[sk] = _normalize_strict_json_value(v, path=f"{path}.{sk}", _depth=_depth + 1)
+        return out
     if t is list:
-        return [_normalize_strict_json_value(v, path=f"{path}[{i}]") for i, v in enumerate(obj)]
+        return [_normalize_strict_json_value(v, path=f"{path}[{i}]", _depth=_depth + 1) for i, v in enumerate(obj)]
     if isinstance(obj, Enum):
-        return obj.value
+        return _normalize_strict_json_value(obj.value, path=path, _depth=_depth + 1)
     if isinstance(obj, Path):
         return obj.as_posix()
     if isinstance(obj, float):
@@ -284,11 +295,17 @@ def _normalize_strict_json_value(obj: Any, *, path: str = "$") -> Any:
     if isinstance(obj, (bool, int, str)):
         return obj
     if isinstance(obj, Mapping):
-        return {str(k): _normalize_strict_json_value(v, path=f"{path}.{k}") for k, v in obj.items()}
+        out_m: dict[str, Any] = {}
+        for k, v in obj.items():
+            sk = str(k)
+            if sk in out_m:
+                raise ContractValidationError(f"Normalized JSON key collision for {sk!r} at {path}")
+            out_m[sk] = _normalize_strict_json_value(v, path=f"{path}.{sk}", _depth=_depth + 1)
+        return out_m
     if isinstance(obj, (list, tuple)):
-        return [_normalize_strict_json_value(v, path=f"{path}[{i}]") for i, v in enumerate(obj)]
+        return [_normalize_strict_json_value(v, path=f"{path}[{i}]", _depth=_depth + 1) for i, v in enumerate(obj)]
     if hasattr(obj, "to_dict") and callable(obj.to_dict):
-        return _normalize_strict_json_value(obj.to_dict(), path=path)
+        return _normalize_strict_json_value(obj.to_dict(), path=path, _depth=_depth + 1)
     raise ContractValidationError(f"Unsupported type for strict canonical JSON at {path}: {type(obj).__name__}")
 
 
