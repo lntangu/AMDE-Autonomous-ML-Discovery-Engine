@@ -601,8 +601,8 @@ def build_default_capability_registry() -> CapabilityRegistry:
             runtime_class="fast_cpu",
             supported_metrics=("brier", "log_loss", "ece", "psi", "ks"),
             verification_status="VERIFIED",
-            qualification_status="UNIT_TESTED",
-            evidence_refs=("tests/test_v8_stage2_stage3.py",),
+            qualification_status="INTEGRATION_TESTED",
+            evidence_refs=("tests/test_v8_stage2_stage3.py", "tests/test_v8_calibrated_predictor.py"),
         ),
         CapabilityManifest(
             capability_id="amde.v8.symbolic_regression",

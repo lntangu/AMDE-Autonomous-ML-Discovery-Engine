@@ -1,0 +1,4245 @@
+{
+  "competitor_versions": {
+    "autogluon": null,
+    "autosklearn": null,
+    "catboost": "1.2.10",
+    "flaml": "2.8.0",
+    "h2o": null,
+    "lightgbm": "4.7.0",
+    "xgboost": "2.1.4"
+  },
+  "cpu_count": 6,
+  "datasets": [
+    {
+      "n_features": 20,
+      "n_rows": 1000,
+      "name": "openml_31_credit-g",
+      "openml_data_id": 31,
+      "openml_licence_field": "Public",
+      "redistribution_note": "Metadata & hash only; raw OpenML data NOT committed to Git.",
+      "sha256": "21c3c25e765a6c86178ddac2b8cb3fdf424dfe26ead695e370e196af3f0581d0",
+      "source": "openml",
+      "summary": {
+        "amde_ensemble_lr_rf_et": {
+          "accuracy": {
+            "ci95": [
+              0.74067,
+              0.764
+            ],
+            "mean": 0.75333,
+            "median": 0.75667,
+            "n": 5,
+            "std": 0.01491
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.71954,
+              0.98312
+            ],
+            "mean": 0.82068,
+            "median": 0.7333,
+            "n": 5,
+            "std": 0.18855
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              467.098,
+              699.968
+            ],
+            "mean": 559.556,
+            "median": 477.29,
+            "n": 5,
+            "std": 166.78995
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              79.764,
+              92.714
+            ],
+            "mean": 86.494,
+            "median": 85.15,
+            "n": 5,
+            "std": 8.75373
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.65334,
+              0.69302
+            ],
+            "mean": 0.67477,
+            "median": 0.68815,
+            "n": 5,
+            "std": 0.0261
+          },
+          "startup_ms": {
+            "ci95": [
+              1.948,
+              6.432
+            ],
+            "mean": 3.474,
+            "median": 1.98,
+            "n": 5,
+            "std": 3.31359
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              548.522,
+              796.514
+            ],
+            "mean": 649.556,
+            "median": 564.45,
+            "n": 5,
+            "std": 175.38292
+          }
+        },
+        "catboost": {
+          "accuracy": {
+            "ci95": [
+              0.75067,
+              0.76667
+            ],
+            "mean": 0.758,
+            "median": 0.75333,
+            "n": 5,
+            "std": 0.01017
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.275,
+              0.34608
+            ],
+            "mean": 0.30476,
+            "median": 0.2896,
+            "n": 5,
+            "std": 0.04879
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              283.232,
+              470.594
+            ],
+            "mean": 348.954,
+            "median": 289.28,
+            "n": 5,
+            "std": 136.35186
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              1.108,
+              1.248
+            ],
+            "mean": 1.164,
+            "median": 1.12,
+            "n": 5,
+            "std": 0.09607
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.67263,
+              0.70219
+            ],
+            "mean": 0.68711,
+            "median": 0.68166,
+            "n": 5,
+            "std": 0.01937
+          },
+          "startup_ms": {
+            "ci95": [
+              2.02,
+              2.296
+            ],
+            "mean": 2.138,
+            "median": 2.1,
+            "n": 5,
+            "std": 0.18061
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              286.408,
+              474.052
+            ],
+            "mean": 352.292,
+            "median": 292.53,
+            "n": 5,
+            "std": 136.52389
+          }
+        },
+        "flaml": {
+          "accuracy": {
+            "ci95": [
+              0.70267,
+              0.75133
+            ],
+            "mean": 0.72067,
+            "median": 0.70667,
+            "n": 5,
+            "std": 0.03353
+          },
+          "cpu_time_s": {
+            "ci95": [
+              6.65312,
+              7.50806
+            ],
+            "mean": 7.12036,
+            "median": 7.3127,
+            "n": 5,
+            "std": 0.52505
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              6385.608,
+              6700.678
+            ],
+            "mean": 6525.76,
+            "median": 6431.49,
+            "n": 5,
+            "std": 206.28983
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              345.928,
+              348.876
+            ],
+            "mean": 346.992,
+            "median": 346.16,
+            "n": 5,
+            "std": 2.09067
+          },
+          "predict_ms": {
+            "ci95": [
+              14.144,
+              43.984
+            ],
+            "mean": 26.0,
+            "median": 14.44,
+            "n": 5,
+            "std": 19.55648
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.42565,
+              0.6208
+            ],
+            "mean": 0.51097,
+            "median": 0.45757,
+            "n": 5,
+            "std": 0.12388
+          },
+          "startup_ms": {
+            "ci95": [
+              1.984,
+              2.26
+            ],
+            "mean": 2.122,
+            "median": 2.14,
+            "n": 5,
+            "std": 0.18939
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              6407.568,
+              6734.998
+            ],
+            "mean": 6553.92,
+            "median": 6461.82,
+            "n": 5,
+            "std": 222.94283
+          }
+        },
+        "hist_gradient_boosting": {
+          "accuracy": {
+            "ci95": [
+              0.74267,
+              0.768
+            ],
+            "mean": 0.75333,
+            "median": 0.75,
+            "n": 5,
+            "std": 0.01616
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.52892,
+              0.55062
+            ],
+            "mean": 0.53954,
+            "median": 0.5393,
+            "n": 5,
+            "std": 0.01447
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              346.686,
+              362.416
+            ],
+            "mean": 354.5,
+            "median": 351.77,
+            "n": 5,
+            "std": 10.19565
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              2.62,
+              3.412
+            ],
+            "mean": 3.006,
+            "median": 2.84,
+            "n": 5,
+            "std": 0.49263
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.66794,
+              0.7012
+            ],
+            "mean": 0.6847,
+            "median": 0.68652,
+            "n": 5,
+            "std": 0.0215
+          },
+          "startup_ms": {
+            "ci95": [
+              1.91,
+              2.126
+            ],
+            "mean": 2.01,
+            "median": 2.0,
+            "n": 5,
+            "std": 0.14405
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              351.644,
+              367.954
+            ],
+            "mean": 359.548,
+            "median": 356.52,
+            "n": 5,
+            "std": 10.47475
+          }
+        },
+        "lightgbm": {
+          "accuracy": {
+            "ci95": [
+              0.74267,
+              0.776
+            ],
+            "mean": 0.76,
+            "median": 0.76,
+            "n": 5,
+            "std": 0.02369
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.23228,
+              0.2657
+            ],
+            "mean": 0.24942,
+            "median": 0.2525,
+            "n": 5,
+            "std": 0.02161
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              199.76,
+              242.544
+            ],
+            "mean": 220.85,
+            "median": 203.31,
+            "n": 5,
+            "std": 30.61452
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              2.366,
+              2.832
+            ],
+            "mean": 2.588,
+            "median": 2.45,
+            "n": 5,
+            "std": 0.30219
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.66262,
+              0.71674
+            ],
+            "mean": 0.69299,
+            "median": 0.69934,
+            "n": 5,
+            "std": 0.03646
+          },
+          "startup_ms": {
+            "ci95": [
+              2.032,
+              2.714
+            ],
+            "mean": 2.338,
+            "median": 2.35,
+            "n": 5,
+            "std": 0.46181
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              204.384,
+              247.272
+            ],
+            "mean": 225.81,
+            "median": 208.08,
+            "n": 5,
+            "std": 30.80492
+          }
+        },
+        "logistic_regression": {
+          "accuracy": {
+            "ci95": [
+              0.73333,
+              0.75667
+            ],
+            "mean": 0.744,
+            "median": 0.74333,
+            "n": 5,
+            "std": 0.01479
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.13884,
+              0.14442
+            ],
+            "mean": 0.14122,
+            "median": 0.1394,
+            "n": 5,
+            "std": 0.00363
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              144.428,
+              150.586
+            ],
+            "mean": 147.218,
+            "median": 145.5,
+            "n": 5,
+            "std": 4.14016
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.774,
+              0.902
+            ],
+            "mean": 0.838,
+            "median": 0.83,
+            "n": 5,
+            "std": 0.08044
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.66143,
+              0.69328
+            ],
+            "mean": 0.67774,
+            "median": 0.68585,
+            "n": 5,
+            "std": 0.02039
+          },
+          "startup_ms": {
+            "ci95": [
+              1.934,
+              6.184
+            ],
+            "mean": 3.394,
+            "median": 2.07,
+            "n": 5,
+            "std": 3.11879
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              147.278,
+              157.6
+            ],
+            "mean": 151.478,
+            "median": 148.36,
+            "n": 5,
+            "std": 6.94115
+          }
+        },
+        "random_forest": {
+          "accuracy": {
+            "ci95": [
+              0.746,
+              0.768
+            ],
+            "mean": 0.75467,
+            "median": 0.75,
+            "n": 5,
+            "std": 0.01464
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.40304,
+              0.47226
+            ],
+            "mean": 0.43144,
+            "median": 0.4212,
+            "n": 5,
+            "std": 0.04452
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              326.604,
+              387.962
+            ],
+            "mean": 352.936,
+            "median": 341.9,
+            "n": 5,
+            "std": 39.85731
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              40.27,
+              48.16
+            ],
+            "mean": 45.164,
+            "median": 47.5,
+            "n": 5,
+            "std": 5.37731
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.66459,
+              0.69547
+            ],
+            "mean": 0.68044,
+            "median": 0.67101,
+            "n": 5,
+            "std": 0.01984
+          },
+          "startup_ms": {
+            "ci95": [
+              1.892,
+              2.206
+            ],
+            "mean": 2.046,
+            "median": 1.97,
+            "n": 5,
+            "std": 0.20007
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              369.552,
+              438.276
+            ],
+            "mean": 400.174,
+            "median": 391.62,
+            "n": 5,
+            "std": 43.49567
+          }
+        },
+        "xgboost": {
+          "accuracy": {
+            "ci95": [
+              0.73533,
+              0.75933
+            ],
+            "mean": 0.746,
+            "median": 0.74333,
+            "n": 5,
+            "std": 0.01535
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.31522,
+              0.3658
+            ],
+            "mean": 0.33614,
+            "median": 0.3163,
+            "n": 5,
+            "std": 0.03621
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              855.626,
+              967.294
+            ],
+            "mean": 926.472,
+            "median": 954.91,
+            "n": 5,
+            "std": 79.39002
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              291.5,
+              292.028
+            ],
+            "mean": 291.794,
+            "median": 291.85,
+            "n": 5,
+            "std": 0.35599
+          },
+          "predict_ms": {
+            "ci95": [
+              1.41,
+              1.526
+            ],
+            "mean": 1.466,
+            "median": 1.47,
+            "n": 5,
+            "std": 0.07701
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.66232,
+              0.69663
+            ],
+            "mean": 0.67948,
+            "median": 0.67463,
+            "n": 5,
+            "std": 0.02254
+          },
+          "startup_ms": {
+            "ci95": [
+              2.094,
+              2.306
+            ],
+            "mean": 2.2,
+            "median": 2.27,
+            "n": 5,
+            "std": 0.13946
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              859.308,
+              970.996
+            ],
+            "mean": 930.174,
+            "median": 958.62,
+            "n": 5,
+            "std": 79.38388
+          }
+        }
+      },
+      "task": "classification"
+    },
+    {
+      "n_features": 8,
+      "n_rows": 768,
+      "name": "openml_37_diabetes",
+      "openml_data_id": 37,
+      "openml_licence_field": "Public",
+      "redistribution_note": "Metadata & hash only; raw OpenML data NOT committed to Git.",
+      "sha256": "193eceed7fa7e7b51b8f347b2b7be385c5d2725b7de4e4c040080c30d7f614da",
+      "source": "openml",
+      "summary": {
+        "amde_ensemble_lr_rf_et": {
+          "accuracy": {
+            "ci95": [
+              0.73247,
+              0.7974
+            ],
+            "mean": 0.76623,
+            "median": 0.76623,
+            "n": 5,
+            "std": 0.04186
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.69214,
+              0.72242
+            ],
+            "mean": 0.70802,
+            "median": 0.7049,
+            "n": 5,
+            "std": 0.02061
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              465.662,
+              485.074
+            ],
+            "mean": 475.94,
+            "median": 474.07,
+            "n": 5,
+            "std": 12.7543
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              73.854,
+              76.442
+            ],
+            "mean": 75.148,
+            "median": 74.53,
+            "n": 5,
+            "std": 1.72737
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.69411,
+              0.76749
+            ],
+            "mean": 0.7308,
+            "median": 0.72329,
+            "n": 5,
+            "std": 0.04907
+          },
+          "startup_ms": {
+            "ci95": [
+              1.694,
+              1.774
+            ],
+            "mean": 1.734,
+            "median": 1.75,
+            "n": 5,
+            "std": 0.0532
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              542.64,
+              562.046
+            ],
+            "mean": 552.854,
+            "median": 553.35,
+            "n": 5,
+            "std": 13.15891
+          }
+        },
+        "catboost": {
+          "accuracy": {
+            "ci95": [
+              0.73766,
+              0.79307
+            ],
+            "mean": 0.7671,
+            "median": 0.76623,
+            "n": 5,
+            "std": 0.03455
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.25126,
+              0.2818
+            ],
+            "mean": 0.26518,
+            "median": 0.2585,
+            "n": 5,
+            "std": 0.01939
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              270.628,
+              286.68
+            ],
+            "mean": 277.732,
+            "median": 272.8,
+            "n": 5,
+            "std": 10.41408
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              1.088,
+              1.48
+            ],
+            "mean": 1.282,
+            "median": 1.21,
+            "n": 5,
+            "std": 0.25898
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.70447,
+              0.76248
+            ],
+            "mean": 0.7331,
+            "median": 0.72329,
+            "n": 5,
+            "std": 0.03743
+          },
+          "startup_ms": {
+            "ci95": [
+              1.66,
+              1.858
+            ],
+            "mean": 1.756,
+            "median": 1.72,
+            "n": 5,
+            "std": 0.13164
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              273.626,
+              289.8
+            ],
+            "mean": 280.808,
+            "median": 275.55,
+            "n": 5,
+            "std": 10.54837
+          }
+        },
+        "flaml": {
+          "accuracy": {
+            "ci95": [
+              0.74545,
+              0.79307
+            ],
+            "mean": 0.76883,
+            "median": 0.76623,
+            "n": 5,
+            "std": 0.02993
+          },
+          "cpu_time_s": {
+            "ci95": [
+              6.72716,
+              7.47384
+            ],
+            "mean": 7.10304,
+            "median": 7.1388,
+            "n": 5,
+            "std": 0.47863
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              6352.724,
+              6490.584
+            ],
+            "mean": 6400.446,
+            "median": 6354.92,
+            "n": 5,
+            "std": 99.68593
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              344.508,
+              345.464
+            ],
+            "mean": 344.91,
+            "median": 344.73,
+            "n": 5,
+            "std": 0.63785
+          },
+          "predict_ms": {
+            "ci95": [
+              13.608,
+              16.034
+            ],
+            "mean": 14.582,
+            "median": 13.86,
+            "n": 5,
+            "std": 1.55297
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.68672,
+              0.75853
+            ],
+            "mean": 0.72428,
+            "median": 0.72424,
+            "n": 5,
+            "std": 0.04283
+          },
+          "startup_ms": {
+            "ci95": [
+              1.61,
+              1.766
+            ],
+            "mean": 1.67,
+            "median": 1.64,
+            "n": 5,
+            "std": 0.10886
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              6369.06,
+              6507.206
+            ],
+            "mean": 6416.73,
+            "median": 6371.68,
+            "n": 5,
+            "std": 99.89539
+          }
+        },
+        "hist_gradient_boosting": {
+          "accuracy": {
+            "ci95": [
+              0.70649,
+              0.7619
+            ],
+            "mean": 0.7342,
+            "median": 0.72727,
+            "n": 5,
+            "std": 0.03744
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.45882,
+              0.47562
+            ],
+            "mean": 0.46724,
+            "median": 0.4639,
+            "n": 5,
+            "std": 0.01149
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              310.854,
+              319.806
+            ],
+            "mean": 315.902,
+            "median": 318.27,
+            "n": 5,
+            "std": 5.98215
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              2.284,
+              2.888
+            ],
+            "mean": 2.516,
+            "median": 2.36,
+            "n": 5,
+            "std": 0.41119
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.67087,
+              0.73987
+            ],
+            "mean": 0.70336,
+            "median": 0.69218,
+            "n": 5,
+            "std": 0.04432
+          },
+          "startup_ms": {
+            "ci95": [
+              1.83,
+              1.922
+            ],
+            "mean": 1.876,
+            "median": 1.87,
+            "n": 5,
+            "std": 0.06189
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              315.168,
+              324.38
+            ],
+            "mean": 320.32,
+            "median": 322.56,
+            "n": 5,
+            "std": 6.20932
+          }
+        },
+        "lightgbm": {
+          "accuracy": {
+            "ci95": [
+              0.7316,
+              0.77836
+            ],
+            "mean": 0.75411,
+            "median": 0.75758,
+            "n": 5,
+            "std": 0.03143
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.19982,
+              0.21134
+            ],
+            "mean": 0.2055,
+            "median": 0.2057,
+            "n": 5,
+            "std": 0.0069
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              179.106,
+              188.388
+            ],
+            "mean": 183.468,
+            "median": 184.98,
+            "n": 5,
+            "std": 5.38745
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              2.132,
+              2.464
+            ],
+            "mean": 2.278,
+            "median": 2.2,
+            "n": 5,
+            "std": 0.20969
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.69573,
+              0.75592
+            ],
+            "mean": 0.72212,
+            "median": 0.72359,
+            "n": 5,
+            "std": 0.03998
+          },
+          "startup_ms": {
+            "ci95": [
+              1.668,
+              1.718
+            ],
+            "mean": 1.698,
+            "median": 1.71,
+            "n": 5,
+            "std": 0.03347
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              182.98,
+              192.588
+            ],
+            "mean": 187.478,
+            "median": 188.94,
+            "n": 5,
+            "std": 5.58854
+          }
+        },
+        "logistic_regression": {
+          "accuracy": {
+            "ci95": [
+              0.72641,
+              0.78442
+            ],
+            "mean": 0.75844,
+            "median": 0.75758,
+            "n": 5,
+            "std": 0.03653
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.1317,
+              0.14426
+            ],
+            "mean": 0.1379,
+            "median": 0.1367,
+            "n": 5,
+            "std": 0.00865
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              138.452,
+              148.876
+            ],
+            "mean": 143.59,
+            "median": 142.92,
+            "n": 5,
+            "std": 7.1731
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.694,
+              0.802
+            ],
+            "mean": 0.744,
+            "median": 0.73,
+            "n": 5,
+            "std": 0.06986
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.68652,
+              0.75214
+            ],
+            "mean": 0.72275,
+            "median": 0.71304,
+            "n": 5,
+            "std": 0.04062
+          },
+          "startup_ms": {
+            "ci95": [
+              1.678,
+              1.778
+            ],
+            "mean": 1.728,
+            "median": 1.71,
+            "n": 5,
+            "std": 0.06611
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              140.85,
+              151.468
+            ],
+            "mean": 146.09,
+            "median": 145.42,
+            "n": 5,
+            "std": 7.30151
+          }
+        },
+        "random_forest": {
+          "accuracy": {
+            "ci95": [
+              0.73593,
+              0.7974
+            ],
+            "mean": 0.76537,
+            "median": 0.76623,
+            "n": 5,
+            "std": 0.03853
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.37396,
+              0.44934
+            ],
+            "mean": 0.40858,
+            "median": 0.402,
+            "n": 5,
+            "std": 0.04899
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              314.846,
+              371.96
+            ],
+            "mean": 341.368,
+            "median": 336.65,
+            "n": 5,
+            "std": 36.97352
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              35.784,
+              37.15
+            ],
+            "mean": 36.382,
+            "median": 36.08,
+            "n": 5,
+            "std": 0.93229
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.69925,
+              0.769
+            ],
+            "mean": 0.73212,
+            "median": 0.72962,
+            "n": 5,
+            "std": 0.04459
+          },
+          "startup_ms": {
+            "ci95": [
+              1.686,
+              1.87
+            ],
+            "mean": 1.778,
+            "median": 1.75,
+            "n": 5,
+            "std": 0.11798
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              352.84,
+              410.842
+            ],
+            "mean": 379.558,
+            "median": 374.48,
+            "n": 5,
+            "std": 37.59684
+          }
+        },
+        "xgboost": {
+          "accuracy": {
+            "ci95": [
+              0.69957,
+              0.76364
+            ],
+            "mean": 0.7316,
+            "median": 0.73593,
+            "n": 5,
+            "std": 0.04296
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.3073,
+              0.33306
+            ],
+            "mean": 0.32252,
+            "median": 0.3316,
+            "n": 5,
+            "std": 0.01667
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              651.572,
+              981.756
+            ],
+            "mean": 862.6,
+            "median": 959.3,
+            "n": 5,
+            "std": 229.26759
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              291.79,
+              292.13
+            ],
+            "mean": 291.994,
+            "median": 292.04,
+            "n": 5,
+            "std": 0.22334
+          },
+          "predict_ms": {
+            "ci95": [
+              1.344,
+              1.508
+            ],
+            "mean": 1.426,
+            "median": 1.42,
+            "n": 5,
+            "std": 0.10991
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.66568,
+              0.7396
+            ],
+            "mean": 0.70146,
+            "median": 0.70388,
+            "n": 5,
+            "std": 0.04964
+          },
+          "startup_ms": {
+            "ci95": [
+              1.674,
+              1.848
+            ],
+            "mean": 1.764,
+            "median": 1.73,
+            "n": 5,
+            "std": 0.10668
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              654.662,
+              985.086
+            ],
+            "mean": 865.822,
+            "median": 962.54,
+            "n": 5,
+            "std": 229.39775
+          }
+        }
+      },
+      "task": "classification"
+    },
+    {
+      "n_features": 4,
+      "n_rows": 748,
+      "name": "openml_1464_blood-transfusion-service-center",
+      "openml_data_id": 1464,
+      "openml_licence_field": "Public",
+      "redistribution_note": "Metadata & hash only; raw OpenML data NOT committed to Git.",
+      "sha256": "d3b1926aaf688d7bf6fc7274e628b29224514e56e9daa39855d2810c544b9160",
+      "source": "openml",
+      "summary": {
+        "amde_ensemble_lr_rf_et": {
+          "accuracy": {
+            "ci95": [
+              0.74044,
+              0.77956
+            ],
+            "mean": 0.75911,
+            "median": 0.75111,
+            "n": 5,
+            "std": 0.02502
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.6734,
+              0.74866
+            ],
+            "mean": 0.70814,
+            "median": 0.6928,
+            "n": 5,
+            "std": 0.04892
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              457.67,
+              497.518
+            ],
+            "mean": 476.99,
+            "median": 477.79,
+            "n": 5,
+            "std": 26.07123
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              74.12,
+              98.882
+            ],
+            "mean": 82.762,
+            "median": 75.18,
+            "n": 5,
+            "std": 17.82528
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.58901,
+              0.64666
+            ],
+            "mean": 0.61539,
+            "median": 0.5975,
+            "n": 5,
+            "std": 0.03786
+          },
+          "startup_ms": {
+            "ci95": [
+              1.586,
+              1.892
+            ],
+            "mean": 1.698,
+            "median": 1.6,
+            "n": 5,
+            "std": 0.21064
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              533.536,
+              594.202
+            ],
+            "mean": 561.474,
+            "median": 555.73,
+            "n": 5,
+            "std": 40.59987
+          }
+        },
+        "catboost": {
+          "accuracy": {
+            "ci95": [
+              0.78311,
+              0.79733
+            ],
+            "mean": 0.79022,
+            "median": 0.79556,
+            "n": 5,
+            "std": 0.00964
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.19954,
+              0.21448
+            ],
+            "mean": 0.20612,
+            "median": 0.2059,
+            "n": 5,
+            "std": 0.00903
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              255.31,
+              274.732
+            ],
+            "mean": 264.846,
+            "median": 262.35,
+            "n": 5,
+            "std": 13.06012
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.93,
+              0.972
+            ],
+            "mean": 0.952,
+            "median": 0.94,
+            "n": 5,
+            "std": 0.02775
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.63634,
+              0.66569
+            ],
+            "mean": 0.64828,
+            "median": 0.64,
+            "n": 5,
+            "std": 0.01919
+          },
+          "startup_ms": {
+            "ci95": [
+              1.676,
+              1.698
+            ],
+            "mean": 1.686,
+            "median": 1.68,
+            "n": 5,
+            "std": 0.01517
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              257.978,
+              277.424
+            ],
+            "mean": 267.52,
+            "median": 264.99,
+            "n": 5,
+            "std": 13.08135
+          }
+        },
+        "flaml": {
+          "accuracy": {
+            "ci95": [
+              0.76,
+              0.77867
+            ],
+            "mean": 0.76711,
+            "median": 0.76,
+            "n": 5,
+            "std": 0.01355
+          },
+          "cpu_time_s": {
+            "ci95": [
+              5.89356,
+              6.5938
+            ],
+            "mean": 6.19054,
+            "median": 5.9386,
+            "n": 5,
+            "std": 0.49383
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              6365.204,
+              6417.896
+            ],
+            "mean": 6388.926,
+            "median": 6380.83,
+            "n": 5,
+            "std": 34.35847
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              341.116,
+              342.022
+            ],
+            "mean": 341.55,
+            "median": 341.51,
+            "n": 5,
+            "std": 0.58065
+          },
+          "predict_ms": {
+            "ci95": [
+              13.694,
+              22.856
+            ],
+            "mean": 16.888,
+            "median": 13.88,
+            "n": 5,
+            "std": 6.55808
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.44161,
+              0.58586
+            ],
+            "mean": 0.51373,
+            "median": 0.48077,
+            "n": 5,
+            "std": 0.09206
+          },
+          "startup_ms": {
+            "ci95": [
+              1.582,
+              1.662
+            ],
+            "mean": 1.622,
+            "median": 1.63,
+            "n": 5,
+            "std": 0.05495
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              6381.184,
+              6436.448
+            ],
+            "mean": 6407.468,
+            "median": 6396.02,
+            "n": 5,
+            "std": 36.26171
+          }
+        },
+        "hist_gradient_boosting": {
+          "accuracy": {
+            "ci95": [
+              0.73867,
+              0.76889
+            ],
+            "mean": 0.75378,
+            "median": 0.75111,
+            "n": 5,
+            "std": 0.01953
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.411,
+              0.42818
+            ],
+            "mean": 0.41928,
+            "median": 0.4238,
+            "n": 5,
+            "std": 0.01072
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              293.76,
+              299.9
+            ],
+            "mean": 296.83,
+            "median": 295.7,
+            "n": 5,
+            "std": 3.93155
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              2.23,
+              2.854
+            ],
+            "mean": 2.456,
+            "median": 2.31,
+            "n": 5,
+            "std": 0.4373
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.58594,
+              0.64317
+            ],
+            "mean": 0.61399,
+            "median": 0.61744,
+            "n": 5,
+            "std": 0.03715
+          },
+          "startup_ms": {
+            "ci95": [
+              1.678,
+              2.014
+            ],
+            "mean": 1.812,
+            "median": 1.75,
+            "n": 5,
+            "std": 0.2197
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              297.796,
+              304.456
+            ],
+            "mean": 301.126,
+            "median": 299.78,
+            "n": 5,
+            "std": 4.26799
+          }
+        },
+        "lightgbm": {
+          "accuracy": {
+            "ci95": [
+              0.73244,
+              0.77333
+            ],
+            "mean": 0.752,
+            "median": 0.74667,
+            "n": 5,
+            "std": 0.02561
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.19202,
+              0.21184
+            ],
+            "mean": 0.20098,
+            "median": 0.202,
+            "n": 5,
+            "std": 0.01216
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              176.72,
+              193.416
+            ],
+            "mean": 183.884,
+            "median": 184.68,
+            "n": 5,
+            "std": 9.98623
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              1.994,
+              2.464
+            ],
+            "mean": 2.234,
+            "median": 2.15,
+            "n": 5,
+            "std": 0.30435
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.57763,
+              0.64596
+            ],
+            "mean": 0.60941,
+            "median": 0.60743,
+            "n": 5,
+            "std": 0.0439
+          },
+          "startup_ms": {
+            "ci95": [
+              1.622,
+              1.81
+            ],
+            "mean": 1.736,
+            "median": 1.8,
+            "n": 5,
+            "std": 0.12582
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              180.53,
+              197.556
+            ],
+            "mean": 187.886,
+            "median": 189.06,
+            "n": 5,
+            "std": 10.1792
+          }
+        },
+        "logistic_regression": {
+          "accuracy": {
+            "ci95": [
+              0.76533,
+              0.77422
+            ],
+            "mean": 0.76978,
+            "median": 0.76889,
+            "n": 5,
+            "std": 0.0058
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.13482,
+              0.14426
+            ],
+            "mean": 0.13954,
+            "median": 0.1369,
+            "n": 5,
+            "std": 0.00609
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              141.258,
+              149.672
+            ],
+            "mean": 145.572,
+            "median": 143.94,
+            "n": 5,
+            "std": 5.32815
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.754,
+              0.85
+            ],
+            "mean": 0.8,
+            "median": 0.77,
+            "n": 5,
+            "std": 0.06481
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.51482,
+              0.57196
+            ],
+            "mean": 0.53905,
+            "median": 0.52935,
+            "n": 5,
+            "std": 0.03621
+          },
+          "startup_ms": {
+            "ci95": [
+              1.694,
+              1.854
+            ],
+            "mean": 1.774,
+            "median": 1.75,
+            "n": 5,
+            "std": 0.10286
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              143.768,
+              152.362
+            ],
+            "mean": 148.196,
+            "median": 146.51,
+            "n": 5,
+            "std": 5.42318
+          }
+        },
+        "random_forest": {
+          "accuracy": {
+            "ci95": [
+              0.73333,
+              0.76
+            ],
+            "mean": 0.74578,
+            "median": 0.74222,
+            "n": 5,
+            "std": 0.01704
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.37864,
+              0.38746
+            ],
+            "mean": 0.38224,
+            "median": 0.3803,
+            "n": 5,
+            "std": 0.00581
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              322.088,
+              330.288
+            ],
+            "mean": 325.888,
+            "median": 323.62,
+            "n": 5,
+            "std": 5.18557
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.01,
+              256.01
+            ],
+            "mean": 256.01,
+            "median": 256.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              35.99,
+              37.028
+            ],
+            "mean": 36.448,
+            "median": 36.11,
+            "n": 5,
+            "std": 0.68624
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.57626,
+              0.63543
+            ],
+            "mean": 0.60259,
+            "median": 0.59722,
+            "n": 5,
+            "std": 0.03843
+          },
+          "startup_ms": {
+            "ci95": [
+              1.668,
+              2.568
+            ],
+            "mean": 1.992,
+            "median": 1.76,
+            "n": 5,
+            "std": 0.63951
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              360.398,
+              369.032
+            ],
+            "mean": 364.358,
+            "median": 361.43,
+            "n": 5,
+            "std": 5.56191
+          }
+        },
+        "xgboost": {
+          "accuracy": {
+            "ci95": [
+              0.73778,
+              0.77067
+            ],
+            "mean": 0.75378,
+            "median": 0.75111,
+            "n": 5,
+            "std": 0.02168
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.2693,
+              0.31282
+            ],
+            "mean": 0.28822,
+            "median": 0.2733,
+            "n": 5,
+            "std": 0.02778
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              516.228,
+              941.024
+            ],
+            "mean": 728.626,
+            "median": 912.52,
+            "n": 5,
+            "std": 285.97123
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              291.132,
+              291.49
+            ],
+            "mean": 291.31,
+            "median": 291.32,
+            "n": 5,
+            "std": 0.22068
+          },
+          "predict_ms": {
+            "ci95": [
+              1.318,
+              1.39
+            ],
+            "mean": 1.346,
+            "median": 1.33,
+            "n": 5,
+            "std": 0.04827
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.58415,
+              0.65552
+            ],
+            "mean": 0.61305,
+            "median": 0.60378,
+            "n": 5,
+            "std": 0.04793
+          },
+          "startup_ms": {
+            "ci95": [
+              1.58,
+              1.752
+            ],
+            "mean": 1.652,
+            "median": 1.61,
+            "n": 5,
+            "std": 0.11628
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              519.256,
+              944.052
+            ],
+            "mean": 731.654,
+            "median": 915.48,
+            "n": 5,
+            "std": 285.96628
+          }
+        }
+      },
+      "task": "classification"
+    },
+    {
+      "n_features": 5,
+      "n_rows": 5404,
+      "name": "openml_1489_phoneme",
+      "openml_data_id": 1489,
+      "openml_licence_field": "Public",
+      "redistribution_note": "Metadata & hash only; raw OpenML data NOT committed to Git.",
+      "sha256": "1c4db757a359227be747cee59ae34262eb529d4287aa3012ec784c6d873bcf9d",
+      "source": "openml",
+      "summary": {
+        "amde_ensemble_lr_rf_et": {
+          "accuracy": {
+            "ci95": [
+              0.89223,
+              0.90666
+            ],
+            "mean": 0.89963,
+            "median": 0.90321,
+            "n": 5,
+            "std": 0.00954
+          },
+          "cpu_time_s": {
+            "ci95": [
+              1.15528,
+              1.2105
+            ],
+            "mean": 1.17706,
+            "median": 1.164,
+            "n": 5,
+            "std": 0.03721
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              677.082,
+              732.036
+            ],
+            "mean": 698.876,
+            "median": 679.63,
+            "n": 5,
+            "std": 36.54959
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              73.828,
+              92.078
+            ],
+            "mean": 82.824,
+            "median": 74.16,
+            "n": 5,
+            "std": 12.30839
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.86788,
+              0.8847
+            ],
+            "mean": 0.87643,
+            "median": 0.88082,
+            "n": 5,
+            "std": 0.01119
+          },
+          "startup_ms": {
+            "ci95": [
+              2.08,
+              2.146
+            ],
+            "mean": 2.116,
+            "median": 2.13,
+            "n": 5,
+            "std": 0.04219
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              761.546,
+              813.322
+            ],
+            "mean": 783.846,
+            "median": 777.29,
+            "n": 5,
+            "std": 32.19188
+          }
+        },
+        "catboost": {
+          "accuracy": {
+            "ci95": [
+              0.87386,
+              0.88224
+            ],
+            "mean": 0.87744,
+            "median": 0.87485,
+            "n": 5,
+            "std": 0.00529
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.34124,
+              0.36802
+            ],
+            "mean": 0.35402,
+            "median": 0.3545,
+            "n": 5,
+            "std": 0.01666
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              313.988,
+              333.898
+            ],
+            "mean": 324.552,
+            "median": 329.47,
+            "n": 5,
+            "std": 13.18121
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              1.972,
+              2.378
+            ],
+            "mean": 2.17,
+            "median": 2.11,
+            "n": 5,
+            "std": 0.26674
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.84632,
+              0.8566
+            ],
+            "mean": 0.85088,
+            "median": 0.84806,
+            "n": 5,
+            "std": 0.00653
+          },
+          "startup_ms": {
+            "ci95": [
+              2.124,
+              2.508
+            ],
+            "mean": 2.296,
+            "median": 2.24,
+            "n": 5,
+            "std": 0.24399
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              318.772,
+              338.31
+            ],
+            "mean": 329.054,
+            "median": 333.86,
+            "n": 5,
+            "std": 12.89915
+          }
+        },
+        "flaml": {
+          "accuracy": {
+            "ci95": [
+              0.89137,
+              0.91023
+            ],
+            "mean": 0.89975,
+            "median": 0.89704,
+            "n": 5,
+            "std": 0.01213
+          },
+          "cpu_time_s": {
+            "ci95": [
+              9.28418,
+              10.35506
+            ],
+            "mean": 9.87674,
+            "median": 10.2049,
+            "n": 5,
+            "std": 0.70703
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              6550.748,
+              7095.738
+            ],
+            "mean": 6790.046,
+            "median": 6642.33,
+            "n": 5,
+            "std": 374.29374
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              348.292,
+              353.552
+            ],
+            "mean": 350.82,
+            "median": 350.94,
+            "n": 5,
+            "std": 3.46176
+          },
+          "predict_ms": {
+            "ci95": [
+              15.946,
+              29.834
+            ],
+            "mean": 22.954,
+            "median": 17.49,
+            "n": 5,
+            "std": 9.16294
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.86838,
+              0.89144
+            ],
+            "mean": 0.87858,
+            "median": 0.87548,
+            "n": 5,
+            "std": 0.01487
+          },
+          "startup_ms": {
+            "ci95": [
+              2.212,
+              2.636
+            ],
+            "mean": 2.396,
+            "median": 2.3,
+            "n": 5,
+            "std": 0.28475
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              6576.67,
+              7119.744
+            ],
+            "mean": 6815.426,
+            "median": 6677.25,
+            "n": 5,
+            "std": 372.46563
+          }
+        },
+        "hist_gradient_boosting": {
+          "accuracy": {
+            "ci95": [
+              0.88335,
+              0.8963
+            ],
+            "mean": 0.88977,
+            "median": 0.88903,
+            "n": 5,
+            "std": 0.00829
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.61936,
+              0.66128
+            ],
+            "mean": 0.64104,
+            "median": 0.6456,
+            "n": 5,
+            "std": 0.0285
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              387.658,
+              411.336
+            ],
+            "mean": 400.376,
+            "median": 402.21,
+            "n": 5,
+            "std": 16.04925
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              6.394,
+              7.254
+            ],
+            "mean": 6.75,
+            "median": 6.47,
+            "n": 5,
+            "std": 0.54658
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.85928,
+              0.87488
+            ],
+            "mean": 0.8671,
+            "median": 0.86701,
+            "n": 5,
+            "std": 0.00975
+          },
+          "startup_ms": {
+            "ci95": [
+              2.014,
+              2.358
+            ],
+            "mean": 2.154,
+            "median": 2.04,
+            "n": 5,
+            "std": 0.22064
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              396.882,
+              420.106
+            ],
+            "mean": 409.314,
+            "median": 410.59,
+            "n": 5,
+            "std": 15.65901
+          }
+        },
+        "lightgbm": {
+          "accuracy": {
+            "ci95": [
+              0.88385,
+              0.89223
+            ],
+            "mean": 0.88779,
+            "median": 0.88779,
+            "n": 5,
+            "std": 0.00558
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.27676,
+              0.3875
+            ],
+            "mean": 0.3185,
+            "median": 0.2844,
+            "n": 5,
+            "std": 0.0768
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              216.46,
+              311.088
+            ],
+            "mean": 250.948,
+            "median": 225.22,
+            "n": 5,
+            "std": 66.47582
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              5.262,
+              7.508
+            ],
+            "mean": 6.076,
+            "median": 5.39,
+            "n": 5,
+            "std": 1.57692
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.85966,
+              0.87058
+            ],
+            "mean": 0.8646,
+            "median": 0.86502,
+            "n": 5,
+            "std": 0.00737
+          },
+          "startup_ms": {
+            "ci95": [
+              2.122,
+              2.482
+            ],
+            "mean": 2.302,
+            "median": 2.31,
+            "n": 5,
+            "std": 0.22972
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              224.088,
+              320.778
+            ],
+            "mean": 259.366,
+            "median": 233.5,
+            "n": 5,
+            "std": 67.93483
+          }
+        },
+        "logistic_regression": {
+          "accuracy": {
+            "ci95": [
+              0.74636,
+              0.75376
+            ],
+            "mean": 0.74945,
+            "median": 0.74969,
+            "n": 5,
+            "std": 0.00442
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.1352,
+              0.14844
+            ],
+            "mean": 0.14158,
+            "median": 0.1382,
+            "n": 5,
+            "std": 0.00843
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              141.494,
+              152.586
+            ],
+            "mean": 147.04,
+            "median": 145.67,
+            "n": 5,
+            "std": 6.97909
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.796,
+              1.178
+            ],
+            "mean": 0.964,
+            "median": 0.8,
+            "n": 5,
+            "std": 0.26387
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.67242,
+              0.68288
+            ],
+            "mean": 0.67662,
+            "median": 0.6749,
+            "n": 5,
+            "std": 0.00666
+          },
+          "startup_ms": {
+            "ci95": [
+              2.11,
+              2.63
+            ],
+            "mean": 2.35,
+            "median": 2.17,
+            "n": 5,
+            "std": 0.32901
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              144.43,
+              156.346
+            ],
+            "mean": 150.388,
+            "median": 148.67,
+            "n": 5,
+            "std": 7.52281
+          }
+        },
+        "random_forest": {
+          "accuracy": {
+            "ci95": [
+              0.89938,
+              0.91011
+            ],
+            "mean": 0.90555,
+            "median": 0.90814,
+            "n": 5,
+            "std": 0.00745
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.71758,
+              0.76052
+            ],
+            "mean": 0.738,
+            "median": 0.7421,
+            "n": 5,
+            "std": 0.02874
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              483.184,
+              512.006
+            ],
+            "mean": 495.944,
+            "median": 495.52,
+            "n": 5,
+            "std": 19.0917
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              35.54,
+              42.338
+            ],
+            "mean": 37.944,
+            "median": 35.92,
+            "n": 5,
+            "std": 4.86861
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.87805,
+              0.89057
+            ],
+            "mean": 0.88514,
+            "median": 0.88834,
+            "n": 5,
+            "std": 0.00868
+          },
+          "startup_ms": {
+            "ci95": [
+              2.184,
+              2.518
+            ],
+            "mean": 2.338,
+            "median": 2.24,
+            "n": 5,
+            "std": 0.21359
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              521.066,
+              552.568
+            ],
+            "mean": 536.26,
+            "median": 533.11,
+            "n": 5,
+            "std": 20.32922
+          }
+        },
+        "xgboost": {
+          "accuracy": {
+            "ci95": [
+              0.88237,
+              0.8947
+            ],
+            "mean": 0.88853,
+            "median": 0.89272,
+            "n": 5,
+            "std": 0.00821
+          },
+          "cpu_time_s": {
+            "ci95": [
+              0.34378,
+              0.38826
+            ],
+            "mean": 0.35976,
+            "median": 0.3487,
+            "n": 5,
+            "std": 0.03163
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              504.568,
+              902.182
+            ],
+            "mean": 703.798,
+            "median": 744.4,
+            "n": 5,
+            "std": 250.10254
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              293.198,
+              293.552
+            ],
+            "mean": 293.338,
+            "median": 293.22,
+            "n": 5,
+            "std": 0.23721
+          },
+          "predict_ms": {
+            "ci95": [
+              2.312,
+              2.422
+            ],
+            "mean": 2.36,
+            "median": 2.38,
+            "n": 5,
+            "std": 0.06819
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.85786,
+              0.87292
+            ],
+            "mean": 0.86545,
+            "median": 0.86985,
+            "n": 5,
+            "std": 0.01005
+          },
+          "startup_ms": {
+            "ci95": [
+              2.104,
+              2.404
+            ],
+            "mean": 2.216,
+            "median": 2.14,
+            "n": 5,
+            "std": 0.21126
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              509.174,
+              906.792
+            ],
+            "mean": 708.406,
+            "median": 749.49,
+            "n": 5,
+            "std": 250.12925
+          }
+        }
+      },
+      "task": "classification"
+    },
+    {
+      "n_features": 8,
+      "n_rows": 8192,
+      "name": "openml_189_kin8nm",
+      "openml_data_id": 189,
+      "openml_licence_field": "Public",
+      "redistribution_note": "Metadata & hash only; raw OpenML data NOT committed to Git.",
+      "sha256": "62724b272be0bfde5e0518c43da7800caae1373d3a39a2ff69890921152b54d5",
+      "source": "openml",
+      "summary": {
+        "catboost": {
+          "cpu_time_s": {
+            "ci95": [
+              0.40604,
+              0.42922
+            ],
+            "mean": 0.41674,
+            "median": 0.414,
+            "n": 5,
+            "std": 0.0153
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              346.988,
+              359.714
+            ],
+            "mean": 352.926,
+            "median": 352.81,
+            "n": 5,
+            "std": 8.53471
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              1.532,
+              1.972
+            ],
+            "mean": 1.752,
+            "median": 1.76,
+            "n": 5,
+            "std": 0.29132
+          },
+          "rmse": {
+            "ci95": [
+              0.11709,
+              0.12201
+            ],
+            "mean": 0.11936,
+            "median": 0.11929,
+            "n": 5,
+            "std": 0.0031
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.78735,
+              0.80661
+            ],
+            "mean": 0.79704,
+            "median": 0.80226,
+            "n": 5,
+            "std": 0.01328
+          },
+          "startup_ms": {
+            "ci95": [
+              2.616,
+              2.768
+            ],
+            "mean": 2.692,
+            "median": 2.68,
+            "n": 5,
+            "std": 0.09859
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              351.486,
+              364.162
+            ],
+            "mean": 357.404,
+            "median": 357.36,
+            "n": 5,
+            "std": 8.40912
+          }
+        },
+        "elastic_net": {
+          "cpu_time_s": {
+            "ci95": [
+              0.13316,
+              0.13956
+            ],
+            "mean": 0.1361,
+            "median": 0.1353,
+            "n": 5,
+            "std": 0.00413
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              139.988,
+              143.672
+            ],
+            "mean": 141.672,
+            "median": 140.8,
+            "n": 5,
+            "std": 2.32742
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.778,
+              0.914
+            ],
+            "mean": 0.85,
+            "median": 0.87,
+            "n": 5,
+            "std": 0.08573
+          },
+          "rmse": {
+            "ci95": [
+              0.22783,
+              0.23149
+            ],
+            "mean": 0.22952,
+            "median": 0.22881,
+            "n": 5,
+            "std": 0.00227
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.24659,
+              0.25438
+            ],
+            "mean": 0.25048,
+            "median": 0.25193,
+            "n": 5,
+            "std": 0.00512
+          },
+          "startup_ms": {
+            "ci95": [
+              2.644,
+              2.864
+            ],
+            "mean": 2.752,
+            "median": 2.8,
+            "n": 5,
+            "std": 0.14704
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              143.572,
+              147.402
+            ],
+            "mean": 145.302,
+            "median": 144.62,
+            "n": 5,
+            "std": 2.43506
+          }
+        },
+        "flaml": {
+          "cpu_time_s": {
+            "ci95": [
+              12.6592,
+              12.6592
+            ],
+            "mean": 12.6592,
+            "median": 12.6592,
+            "n": 1,
+            "std": 0.0
+          },
+          "crash_count": 0,
+          "errors": [
+            "hard_process_timeout_exceeded_10.0s",
+            "hard_process_timeout_exceeded_10.0s",
+            "hard_process_timeout_exceeded_10.0s",
+            "hard_process_timeout_exceeded_10.0s"
+          ],
+          "fit_ms": {
+            "ci95": [
+              7454.83,
+              7454.83
+            ],
+            "mean": 7454.83,
+            "median": 7454.83,
+            "n": 1,
+            "std": 0.0
+          },
+          "ok_count": 1,
+          "peak_rss_mb": {
+            "ci95": [
+              357.77,
+              357.77
+            ],
+            "mean": 357.77,
+            "median": 357.77,
+            "n": 1,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              2.02,
+              2.02
+            ],
+            "mean": 2.02,
+            "median": 2.02,
+            "n": 1,
+            "std": 0.0
+          },
+          "rmse": {
+            "ci95": [
+              0.106604,
+              0.106604
+            ],
+            "mean": 0.1066,
+            "median": 0.1066,
+            "n": 1,
+            "std": 0.0
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.842734,
+              0.842734
+            ],
+            "mean": 0.84273,
+            "median": 0.84273,
+            "n": 1,
+            "std": 0.0
+          },
+          "startup_ms": {
+            "ci95": [
+              2.72,
+              2.72
+            ],
+            "mean": 2.72,
+            "median": 2.72,
+            "n": 1,
+            "std": 0.0
+          },
+          "timeout_count": 4,
+          "total_ms": {
+            "ci95": [
+              7459.61,
+              7459.61
+            ],
+            "mean": 7459.61,
+            "median": 7459.61,
+            "n": 1,
+            "std": 0.0
+          }
+        },
+        "hist_gradient_boosting": {
+          "cpu_time_s": {
+            "ci95": [
+              0.70596,
+              0.79098
+            ],
+            "mean": 0.74544,
+            "median": 0.7442,
+            "n": 5,
+            "std": 0.05698
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              434.54,
+              479.676
+            ],
+            "mean": 455.746,
+            "median": 454.67,
+            "n": 5,
+            "std": 29.95254
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              8.244,
+              10.386
+            ],
+            "mean": 9.096,
+            "median": 8.62,
+            "n": 5,
+            "std": 1.42216
+          },
+          "rmse": {
+            "ci95": [
+              0.1296,
+              0.13168
+            ],
+            "mean": 0.13073,
+            "median": 0.13081,
+            "n": 5,
+            "std": 0.00144
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.75189,
+              0.76248
+            ],
+            "mean": 0.75675,
+            "median": 0.75721,
+            "n": 5,
+            "std": 0.00703
+          },
+          "startup_ms": {
+            "ci95": [
+              2.706,
+              3.246
+            ],
+            "mean": 2.916,
+            "median": 2.76,
+            "n": 5,
+            "std": 0.35725
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              446.24,
+              491.348
+            ],
+            "mean": 467.79,
+            "median": 469.19,
+            "n": 5,
+            "std": 30.29077
+          }
+        },
+        "lightgbm": {
+          "cpu_time_s": {
+            "ci95": [
+              0.31606,
+              0.35338
+            ],
+            "mean": 0.33102,
+            "median": 0.3234,
+            "n": 5,
+            "std": 0.02414
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              232.628,
+              252.79
+            ],
+            "mean": 240.998,
+            "median": 239.38,
+            "n": 5,
+            "std": 13.35656
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              7.326,
+              7.624
+            ],
+            "mean": 7.502,
+            "median": 7.54,
+            "n": 5,
+            "std": 0.2013
+          },
+          "rmse": {
+            "ci95": [
+              0.1366,
+              0.13922
+            ],
+            "mean": 0.13789,
+            "median": 0.13782,
+            "n": 5,
+            "std": 0.00163
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.72087,
+              0.73862
+            ],
+            "mean": 0.72929,
+            "median": 0.72806,
+            "n": 5,
+            "std": 0.01124
+          },
+          "startup_ms": {
+            "ci95": [
+              2.706,
+              2.808
+            ],
+            "mean": 2.752,
+            "median": 2.73,
+            "n": 5,
+            "std": 0.0705
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              242.922,
+              263.14
+            ],
+            "mean": 251.288,
+            "median": 249.81,
+            "n": 5,
+            "std": 13.4529
+          }
+        },
+        "random_forest": {
+          "cpu_time_s": {
+            "ci95": [
+              2.48112,
+              2.61914
+            ],
+            "mean": 2.5426,
+            "median": 2.4939,
+            "n": 5,
+            "std": 0.08789
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              1305.708,
+              1369.428
+            ],
+            "mean": 1334.632,
+            "median": 1314.5,
+            "n": 5,
+            "std": 42.32178
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              35.784,
+              43.024
+            ],
+            "mean": 38.232,
+            "median": 35.86,
+            "n": 5,
+            "std": 5.34964
+          },
+          "rmse": {
+            "ci95": [
+              0.14076,
+              0.1449
+            ],
+            "mean": 0.14294,
+            "median": 0.14381,
+            "n": 5,
+            "std": 0.00264
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.6986,
+              0.71989
+            ],
+            "mean": 0.70909,
+            "median": 0.71095,
+            "n": 5,
+            "std": 0.01431
+          },
+          "startup_ms": {
+            "ci95": [
+              2.61,
+              3.166
+            ],
+            "mean": 2.864,
+            "median": 2.69,
+            "n": 5,
+            "std": 0.35204
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              1344.624,
+              1410.312
+            ],
+            "mean": 1375.76,
+            "median": 1353.3,
+            "n": 5,
+            "std": 43.59301
+          }
+        },
+        "ridge": {
+          "cpu_time_s": {
+            "ci95": [
+              0.13064,
+              0.14458
+            ],
+            "mean": 0.13678,
+            "median": 0.1345,
+            "n": 5,
+            "std": 0.00865
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              137.386,
+              148.772
+            ],
+            "mean": 142.24,
+            "median": 140.27,
+            "n": 5,
+            "std": 7.29462
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              256.14,
+              256.14
+            ],
+            "mean": 256.14,
+            "median": 256.14,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.68,
+              0.748
+            ],
+            "mean": 0.714,
+            "median": 0.7,
+            "n": 5,
+            "std": 0.0445
+          },
+          "rmse": {
+            "ci95": [
+              0.20105,
+              0.20375
+            ],
+            "mean": 0.2024,
+            "median": 0.20213,
+            "n": 5,
+            "std": 0.00172
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.40223,
+              0.43153
+            ],
+            "mean": 0.41688,
+            "median": 0.41968,
+            "n": 5,
+            "std": 0.01888
+          },
+          "startup_ms": {
+            "ci95": [
+              2.686,
+              2.822
+            ],
+            "mean": 2.752,
+            "median": 2.77,
+            "n": 5,
+            "std": 0.09471
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              140.814,
+              152.346
+            ],
+            "mean": 145.736,
+            "median": 143.84,
+            "n": 5,
+            "std": 7.3478
+          }
+        },
+        "xgboost": {
+          "cpu_time_s": {
+            "ci95": [
+              0.4908,
+              0.5002
+            ],
+            "mean": 0.49538,
+            "median": 0.4924,
+            "n": 5,
+            "std": 0.0066
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              725.828,
+              1032.428
+            ],
+            "mean": 923.77,
+            "median": 1015.37,
+            "n": 5,
+            "std": 224.00536
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              295.098,
+              295.298
+            ],
+            "mean": 295.198,
+            "median": 295.15,
+            "n": 5,
+            "std": 0.12872
+          },
+          "predict_ms": {
+            "ci95": [
+              2.752,
+              2.904
+            ],
+            "mean": 2.828,
+            "median": 2.84,
+            "n": 5,
+            "std": 0.10035
+          },
+          "rmse": {
+            "ci95": [
+              0.12632,
+              0.12962
+            ],
+            "mean": 0.12803,
+            "median": 0.12802,
+            "n": 5,
+            "std": 0.00219
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.75932,
+              0.77399
+            ],
+            "mean": 0.76667,
+            "median": 0.77092,
+            "n": 5,
+            "std": 0.00958
+          },
+          "startup_ms": {
+            "ci95": [
+              2.606,
+              2.732
+            ],
+            "mean": 2.662,
+            "median": 2.62,
+            "n": 5,
+            "std": 0.08044
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              731.346,
+              1037.912
+            ],
+            "mean": 929.298,
+            "median": 1020.88,
+            "n": 5,
+            "std": 223.9976
+          }
+        }
+      },
+      "task": "regression"
+    },
+    {
+      "licence": "BSD-3-Clause",
+      "n_features": 10,
+      "n_rows": 442,
+      "name": "sklearn_diabetes_efron2004",
+      "sha256": "84ec38030d0ff6dfdc32f475c5633e39e7ada9dbc328d3deb29bb757eec6a331",
+      "source": "scikit-learn",
+      "summary": {
+        "catboost": {
+          "cpu_time_s": {
+            "ci95": [
+              0.25856,
+              0.28276
+            ],
+            "mean": 0.26994,
+            "median": 0.2674,
+            "n": 5,
+            "std": 0.01638
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              278.522,
+              293.902
+            ],
+            "mean": 286.212,
+            "median": 286.01,
+            "n": 5,
+            "std": 9.94486
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              257.01,
+              257.01
+            ],
+            "mean": 257.01,
+            "median": 257.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              1.032,
+              1.354
+            ],
+            "mean": 1.148,
+            "median": 1.04,
+            "n": 5,
+            "std": 0.2261
+          },
+          "rmse": {
+            "ci95": [
+              56.79054,
+              62.47131
+            ],
+            "mean": 59.61338,
+            "median": 58.81364,
+            "n": 5,
+            "std": 3.68826
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.33739,
+              0.46105
+            ],
+            "mean": 0.40521,
+            "median": 0.41863,
+            "n": 5,
+            "std": 0.08331
+          },
+          "startup_ms": {
+            "ci95": [
+              1.662,
+              1.86
+            ],
+            "mean": 1.75,
+            "median": 1.67,
+            "n": 5,
+            "std": 0.14195
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              281.276,
+              297.024
+            ],
+            "mean": 289.15,
+            "median": 288.86,
+            "n": 5,
+            "std": 10.15622
+          }
+        },
+        "elastic_net": {
+          "cpu_time_s": {
+            "ci95": [
+              0.13136,
+              0.1337
+            ],
+            "mean": 0.13262,
+            "median": 0.1328,
+            "n": 5,
+            "std": 0.0015
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              138.594,
+              141.222
+            ],
+            "mean": 140.05,
+            "median": 139.98,
+            "n": 5,
+            "std": 1.59287
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              257.01,
+              257.01
+            ],
+            "mean": 257.01,
+            "median": 257.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.582,
+              0.674
+            ],
+            "mean": 0.628,
+            "median": 0.59,
+            "n": 5,
+            "std": 0.0614
+          },
+          "rmse": {
+            "ci95": [
+              52.29353,
+              55.52558
+            ],
+            "mean": 53.95622,
+            "median": 53.72037,
+            "n": 5,
+            "std": 2.19638
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.4908,
+              0.53452
+            ],
+            "mean": 0.51497,
+            "median": 0.51725,
+            "n": 5,
+            "std": 0.02835
+          },
+          "startup_ms": {
+            "ci95": [
+              1.598,
+              1.878
+            ],
+            "mean": 1.724,
+            "median": 1.61,
+            "n": 5,
+            "std": 0.17729
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              140.838,
+              143.688
+            ],
+            "mean": 142.424,
+            "median": 142.32,
+            "n": 5,
+            "std": 1.75027
+          }
+        },
+        "flaml": {
+          "cpu_time_s": {
+            "ci95": [
+              6.50558,
+              7.15704
+            ],
+            "mean": 6.83558,
+            "median": 6.737,
+            "n": 5,
+            "std": 0.42613
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              6367.65,
+              6446.67
+            ],
+            "mean": 6402.086,
+            "median": 6385.75,
+            "n": 5,
+            "std": 50.12305
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              340.112,
+              341.006
+            ],
+            "mean": 340.502,
+            "median": 340.34,
+            "n": 5,
+            "std": 0.58311
+          },
+          "predict_ms": {
+            "ci95": [
+              1.124,
+              1.232
+            ],
+            "mean": 1.184,
+            "median": 1.18,
+            "n": 5,
+            "std": 0.07232
+          },
+          "rmse": {
+            "ci95": [
+              53.48804,
+              56.68608
+            ],
+            "mean": 55.03454,
+            "median": 55.14193,
+            "n": 5,
+            "std": 2.11852
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.47704,
+              0.52065
+            ],
+            "mean": 0.49527,
+            "median": 0.49076,
+            "n": 5,
+            "std": 0.02979
+          },
+          "startup_ms": {
+            "ci95": [
+              1.602,
+              1.81
+            ],
+            "mean": 1.7,
+            "median": 1.66,
+            "n": 5,
+            "std": 0.13509
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              6370.546,
+              6449.52
+            ],
+            "mean": 6405.006,
+            "median": 6388.91,
+            "n": 5,
+            "std": 50.09559
+          }
+        },
+        "hist_gradient_boosting": {
+          "cpu_time_s": {
+            "ci95": [
+              0.32864,
+              0.35976
+            ],
+            "mean": 0.34162,
+            "median": 0.3318,
+            "n": 5,
+            "std": 0.02059
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              246.64,
+              264.586
+            ],
+            "mean": 253.208,
+            "median": 247.88,
+            "n": 5,
+            "std": 12.43303
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              257.01,
+              257.01
+            ],
+            "mean": 257.01,
+            "median": 257.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              1.94,
+              2.492
+            ],
+            "mean": 2.214,
+            "median": 1.98,
+            "n": 5,
+            "std": 0.36767
+          },
+          "rmse": {
+            "ci95": [
+              56.8288,
+              59.88878
+            ],
+            "mean": 58.38282,
+            "median": 58.27049,
+            "n": 5,
+            "std": 1.98819
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.38591,
+              0.46767
+            ],
+            "mean": 0.43086,
+            "median": 0.45047,
+            "n": 5,
+            "std": 0.05136
+          },
+          "startup_ms": {
+            "ci95": [
+              1.67,
+              1.792
+            ],
+            "mean": 1.732,
+            "median": 1.71,
+            "n": 5,
+            "std": 0.07981
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              250.558,
+              268.696
+            ],
+            "mean": 257.186,
+            "median": 251.71,
+            "n": 5,
+            "std": 12.64281
+          }
+        },
+        "lightgbm": {
+          "cpu_time_s": {
+            "ci95": [
+              0.17876,
+              0.20596
+            ],
+            "mean": 0.19138,
+            "median": 0.1848,
+            "n": 5,
+            "std": 0.01766
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              168.69,
+              192.208
+            ],
+            "mean": 179.612,
+            "median": 172.55,
+            "n": 5,
+            "std": 15.65819
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              257.01,
+              257.01
+            ],
+            "mean": 257.01,
+            "median": 257.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              1.298,
+              1.568
+            ],
+            "mean": 1.43,
+            "median": 1.4,
+            "n": 5,
+            "std": 0.16837
+          },
+          "rmse": {
+            "ci95": [
+              55.87569,
+              59.30607
+            ],
+            "mean": 57.346,
+            "median": 56.80175,
+            "n": 5,
+            "std": 2.34953
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.41789,
+              0.4848
+            ],
+            "mean": 0.45134,
+            "median": 0.47163,
+            "n": 5,
+            "std": 0.04542
+          },
+          "startup_ms": {
+            "ci95": [
+              1.748,
+              2.13
+            ],
+            "mean": 1.906,
+            "median": 1.78,
+            "n": 5,
+            "std": 0.26792
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              171.828,
+              195.598
+            ],
+            "mean": 182.984,
+            "median": 176.04,
+            "n": 5,
+            "std": 15.82606
+          }
+        },
+        "random_forest": {
+          "cpu_time_s": {
+            "ci95": [
+              0.34572,
+              0.44918
+            ],
+            "mean": 0.38256,
+            "median": 0.3504,
+            "n": 5,
+            "std": 0.07432
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              255.084,
+              342.266
+            ],
+            "mean": 287.502,
+            "median": 263.58,
+            "n": 5,
+            "std": 60.79288
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              257.01,
+              257.01
+            ],
+            "mean": 257.01,
+            "median": 257.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              35.9,
+              37.158
+            ],
+            "mean": 36.57,
+            "median": 36.61,
+            "n": 5,
+            "std": 0.81563
+          },
+          "rmse": {
+            "ci95": [
+              56.27837,
+              59.25812
+            ],
+            "mean": 57.62374,
+            "median": 57.13916,
+            "n": 5,
+            "std": 1.97029
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.4126,
+              0.47533
+            ],
+            "mean": 0.4462,
+            "median": 0.46569,
+            "n": 5,
+            "std": 0.03954
+          },
+          "startup_ms": {
+            "ci95": [
+              1.652,
+              2.3
+            ],
+            "mean": 1.888,
+            "median": 1.72,
+            "n": 5,
+            "std": 0.45752
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              293.542,
+              381.052
+            ],
+            "mean": 325.996,
+            "median": 300.81,
+            "n": 5,
+            "std": 61.04135
+          }
+        },
+        "ridge": {
+          "cpu_time_s": {
+            "ci95": [
+              0.13148,
+              0.13868
+            ],
+            "mean": 0.13508,
+            "median": 0.1338,
+            "n": 5,
+            "std": 0.00459
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              138.696,
+              144.006
+            ],
+            "mean": 141.172,
+            "median": 141.23,
+            "n": 5,
+            "std": 3.44492
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              257.01,
+              257.01
+            ],
+            "mean": 257.01,
+            "median": 257.01,
+            "n": 5,
+            "std": 0.0
+          },
+          "predict_ms": {
+            "ci95": [
+              0.576,
+              0.604
+            ],
+            "mean": 0.59,
+            "median": 0.6,
+            "n": 5,
+            "std": 0.01871
+          },
+          "rmse": {
+            "ci95": [
+              52.18199,
+              55.5358
+            ],
+            "mean": 54.02184,
+            "median": 54.58722,
+            "n": 5,
+            "std": 2.16527
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.48135,
+              0.53697
+            ],
+            "mean": 0.51336,
+            "median": 0.5171,
+            "n": 5,
+            "std": 0.03663
+          },
+          "startup_ms": {
+            "ci95": [
+              1.678,
+              1.996
+            ],
+            "mean": 1.798,
+            "median": 1.73,
+            "n": 5,
+            "std": 0.22197
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              140.988,
+              146.622
+            ],
+            "mean": 143.59,
+            "median": 143.61,
+            "n": 5,
+            "std": 3.65161
+          }
+        },
+        "xgboost": {
+          "cpu_time_s": {
+            "ci95": [
+              0.32972,
+              0.3693
+            ],
+            "mean": 0.34748,
+            "median": 0.3398,
+            "n": 5,
+            "std": 0.02514
+          },
+          "crash_count": 0,
+          "errors": [],
+          "fit_ms": {
+            "ci95": [
+              525.43,
+              991.906
+            ],
+            "mean": 758.668,
+            "median": 946.19,
+            "n": 5,
+            "std": 310.15612
+          },
+          "ok_count": 5,
+          "peak_rss_mb": {
+            "ci95": [
+              292.078,
+              292.262
+            ],
+            "mean": 292.17,
+            "median": 292.13,
+            "n": 5,
+            "std": 0.11726
+          },
+          "predict_ms": {
+            "ci95": [
+              1.094,
+              1.692
+            ],
+            "mean": 1.302,
+            "median": 1.11,
+            "n": 5,
+            "std": 0.43545
+          },
+          "rmse": {
+            "ci95": [
+              61.63011,
+              64.45332
+            ],
+            "mean": 62.76037,
+            "median": 62.19861,
+            "n": 5,
+            "std": 1.96247
+          },
+          "secondary_metric": {
+            "ci95": [
+              0.31054,
+              0.37629
+            ],
+            "mean": 0.3432,
+            "median": 0.35409,
+            "n": 5,
+            "std": 0.04228
+          },
+          "startup_ms": {
+            "ci95": [
+              1.762,
+              1.954
+            ],
+            "mean": 1.854,
+            "median": 1.87,
+            "n": 5,
+            "std": 0.12602
+          },
+          "timeout_count": 0,
+          "total_ms": {
+            "ci95": [
+              528.58,
+              995.132
+            ],
+            "mean": 761.856,
+            "median": 950.0,
+            "n": 5,
+            "std": 310.31527
+          }
+        }
+      },
+      "task": "regression"
+    }
+  ],
+  "fit_budget_s": 6.0,
+  "hard_process_timeout_s": 10.0,
+  "libgomp_source": "bundled torch/lib/libgomp.so.1 via LD_LIBRARY_PATH (zero host OS modification)",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "schema": "amde-v8-external-automl-benchmark/2.0.0",
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "thread_cap_env": {
+    "OMP_NUM_THREADS": "2",
+    "OPENBLAS_NUM_THREADS": "2"
+  },
+  "unavailable_competitors": [
+    "autogluon",
+    "autosklearn",
+    "h2o"
+  ]
+}

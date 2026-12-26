@@ -18,7 +18,11 @@ from amde_v8.nd_engine import OptionalDependencyMissingError
 
 
 def load_image_pil_features(path: str | Path, *, resize: tuple[int, int] = (32, 32)) -> ModalityResult:
-    """Load a real image file via optional Pillow (`PIL`) and extract deterministic features."""
+    """Load a real image file via optional Pillow (`PIL`) and extract deterministic features.
+
+    Defense-in-depth (`CVE-2026-137940`): strictly converts to RGB and never invokes
+    `PIL.ImageMath` integer division/modulo on untrusted mode-`I` TIFF inputs.
+    """
     if importlib.util.find_spec("PIL") is None:
         raise OptionalDependencyMissingError("Pillow (PIL) is not installed")
     from PIL import Image

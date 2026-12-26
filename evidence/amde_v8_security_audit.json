@@ -4,8 +4,40 @@
     "cargo-audit": "TOOL_NOT_INSTALLED_CVE_SCAN_PENDING",
     "pip-audit": "TOOL_NOT_INSTALLED_CVE_SCAN_PENDING"
   },
+  "legacy_rust_lock_advisories": [
+    {
+      "advisories": [
+        "RUSTSEC-2024-0436"
+      ],
+      "name": "paste",
+      "version": "1.0.15"
+    }
+  ],
+  "optional_provider_advisories": [
+    {
+      "blocks_optional_provider_qualification": true,
+      "fix_versions": [],
+      "id": "CVE-2026-92786",
+      "package": "lightgbm",
+      "scope": "optional_provider_only",
+      "version": "4.7.0"
+    },
+    {
+      "blocks_optional_provider_qualification": true,
+      "fix_versions": [],
+      "id": "CVE-2026-137940",
+      "package": "pillow",
+      "scope": "optional_provider_only",
+      "version": "13.0.0"
+    }
+  ],
+  "profile_decisions": {
+    "aim": "PASS",
+    "core_classic": "PASS",
+    "full_optional_providers": "PASS_WITH_ADVISORIES"
+  },
   "sbom_components_count": 44,
-  "schema": "amde-v8-security-supply-chain/1.0.0",
+  "schema": "amde-v8-security-supply-chain/1.1.0",
   "secret_findings": [],
   "signing_status": "UNSIGNED_SHA256_VERIFIED_ONLY",
   "status": "PASS"

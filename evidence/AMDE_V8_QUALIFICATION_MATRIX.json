@@ -81,10 +81,11 @@
     {
       "capability_id": "amde.v8.calibration_and_drift",
       "evidence_refs": [
-        "tests/test_v8_stage2_stage3.py"
+        "tests/test_v8_stage2_stage3.py",
+        "tests/test_v8_calibrated_predictor.py"
       ],
       "known_failure_modes": [],
-      "qualification_status": "UNIT_TESTED",
+      "qualification_status": "INTEGRATION_TESTED",
       "required_profile": "classic",
       "runnable_in_env": true,
       "verification_status": "VERIFIED"
