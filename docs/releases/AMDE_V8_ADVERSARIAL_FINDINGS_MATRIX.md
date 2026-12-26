@@ -116,3 +116,14 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | `E#8 / R3` | MEDIUM/LOW | `calibration.py:PlattCalibrator` | `1e160` overflow, `1e9` cancellation, `1e-8` collapse, `1e-310` subnormal `NaN`, validation gaps | **FIXED** (Platt 1999 target-smoothed damped Newton in overflow-safe standardized coordinates, strict binary/non-`bool`/finite checks) | `test_a3_reviewer_e_all_findings_closed`, `test_acceptance_platt_newton_beats_legacy_gd` |
 | `E#9` | LOW | `challenger.py`, `isolation.py` | `bool`/str coerced before type checks | **FIXED** (strict type checks prior to coercion) | `test_a3_reviewer_e_aim_ultra_findings_closed` |
 | `E#10` | LOW | `replay_contract.py` | `justification=None`→`"None"`; `int` vs `float` hash drift; non-ASCII `compare_digest` `TypeError` | **FIXED** (strict `str` check, `_opt_num` preserves `int`/`float`, `.isascii()` guards) | `test_a3_reviewer_e_all_findings_closed` |
+
+---
+
+## Pre-Release Qualification & Soak Discoveries (Post-`3f94a21`)
+
+| ID | Severity | File & Symbol | Root Cause | Status | Verification Evidence |
+|---|---|---|---|---|---|
+| `F#SOAK-1` | HIGH | `src/amde_v75/ledger.py:WalEventLedger.append` | `append()` did not verify existing anchor sidecar before overwriting it — silently erasing rollback/tamper evidence on next write | **FIXED** (strict anchor-vs-`ledger_meta` & symlink check inside `BEGIN IMMEDIATE` before `INSERT`; raises `TamperDetectedError`) | `test_v8_soak_and_recovery.py::test_recovery_corrupt_cas_blob_and_corrupt_wal_anchor` |
+| `F#UX-1` | MEDIUM | `src/amde_v8/pipeline.py:DiscoveryPipeline.run` | `report_payload` omitted `"dataset_sha256"`, breaking `verify_and_replay_bundle` on `DiscoveryPipeline` / `slice1` / `discover` bundles | **FIXED** (added `"dataset_sha256": ds_sha` to `report_payload`) | `test_v8_cli_ux_and_replay.py`, `test_v8_soak_and_recovery.py`, `evidence/v8_product_e2e_profile.json` |
+| `F#UX-2` | MEDIUM | `src/amde_v8/cli.py` | Raw tracebacks on bad JSON / missing VOI keys; `replay` silently created ghost empty DB on nonexistent dir; no user CSV workflow | **FIXED** (structured JSON `exit 2` w/ `hint`, fail-closed `replay` + `--bundle`, added `discover --csv`, `--agkti` on `info`/`doctor`, `benchmark-audit` extended) | `test_v8_cli_ux_and_replay.py` |
+| `F#UX-3` | LOW | `src/amde_v8/kaggle_readiness.py` | Stale `CONTRACT_ONLY_BASELINE_DEFERRED` label for `time_series_forecasting` (and missing ranking/survival CPU entries) | **FIXED** (`COMPETITION_TASK_SUPPORT` updated honestly) | `test_cli_doctor_info_agkti_benchmark_audit_and_kaggle_labels` |

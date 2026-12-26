@@ -17,9 +17,11 @@ from amde_v75.core import ValidationError
 COMPETITION_TASK_SUPPORT: dict[str, str] = {
     "tabular_classification": "READY_CLASSIC_CPU",
     "tabular_regression": "READY_CLASSIC_CPU",
-    "time_series_forecasting": "CONTRACT_ONLY_BASELINE_DEFERRED",
-    "image_classification": "CONTRACT_ONLY_NEURAL_DEFERRED",
-    "text_classification": "CONTRACT_ONLY_NEURAL_DEFERRED",
+    "time_series_forecasting": "VALIDATED_CPU_BASELINE_NEURAL_DEFERRED",
+    "ranking_recommendation": "VALIDATED_CPU_BASELINE",
+    "survival_analysis_research_only": "VALIDATED_CPU_BASELINE_NO_CLINICAL_CLAIM",
+    "image_classification": "LIGHTWEIGHT_CPU_BASELINE_NEURAL_DEFERRED",
+    "text_classification": "LIGHTWEIGHT_CPU_BASELINE_NEURAL_DEFERRED",
     "audio_video_3d_4d": "CONTRACT_ONLY_NEURAL_DEFERRED",
 }
 

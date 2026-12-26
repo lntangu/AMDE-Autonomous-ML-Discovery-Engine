@@ -421,6 +421,7 @@ class DiscoveryPipeline:
             report_payload = {
                 "run_id": run_id,
                 "status": status,
+                "dataset_sha256": ds_sha,
                 "best": best,
                 "failed_candidates": failed,
                 "verdict_verifier": ver_res,

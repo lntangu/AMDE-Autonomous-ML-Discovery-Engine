@@ -246,8 +246,22 @@ class WalEventLedger:
                     raise IdempotencyConflictError(f"event_id '{event_id}' already exists with different payload/actor")
 
                 meta = self._conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE singleton_id = 1").fetchone()
-                seq = int(meta["head_seq"]) + 1
-                prev_hash = str(meta["head_sha256"])
+                cur_head_seq = int(meta["head_seq"])
+                cur_head_sha = str(meta["head_sha256"])
+                if self.anchor_path.is_symlink():
+                    raise TamperDetectedError("anchor sidecar symlink rejected before append")
+                if self.anchor_path.is_file():
+                    try:
+                        anc = strict_json_dumps_check(self.anchor_path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError, TypeError, ValidationError) as exc:
+                        raise TamperDetectedError(f"corrupt anchor sidecar before append: {exc}") from exc
+                    anc_seq = anc.get("head_seq", -1)
+                    if isinstance(anc_seq, bool) or not isinstance(anc_seq, int) or anc_seq != cur_head_seq or anc.get("head_sha256") != cur_head_sha:
+                        raise TamperDetectedError(
+                            f"anchor sidecar mismatch before append (anchor={anc_seq}, db={cur_head_seq}); refusing to overwrite tamper evidence"
+                        )
+                seq = cur_head_seq + 1
+                prev_hash = cur_head_sha
                 created_at = utc_now_iso()
                 body = f"{seq}|{event_id}|{event_type}|{actor}|{created_at}|{prev_hash}|{payload_json}"
                 ev_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()
