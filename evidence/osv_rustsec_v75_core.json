@@ -1,0 +1,7 @@
+{
+  "lockfile": "rust/amde_v75_core/Cargo.lock",
+  "packages_scanned": 31,
+  "schema": "amde-v8-osv-rustsec-audit/1.0.0",
+  "vulnerable_packages": [],
+  "vulnerable_packages_count": 0
+}

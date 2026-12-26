@@ -1,25 +1,30 @@
-# AMDE V8 FULL — Qualification Report (Current Program Checkpoint)
+# AMDE V8 FULL — Qualification Report (Stages I–IV Checkpoint)
 
 - **Repository:** `lntangu/AMDE-Autonomous-ML-Discovery-Engine`
-- **Base `main` Commit:** `fbab409763fcabcf84e5a241b2a3331ebde43296` (PR #45 merge)
-- **Active Branch:** `develop`
-- **Decision:** **`PASS_WITH_LIMITATIONS`** (NOT GA; no public PyPI release or GA tag created)
+- **Starting `main`:** `986802839d7cc08c99aef0f00de1a98ba5379928` (`51892484780` `AMDE CI` **`12/12 PASS`**, `51892484639` `V7.5/V8` **`5/5 PASS`** incl. macOS)
+- **Active Branch:** `develop` (fast-forwarded from `3658521` to `9868028` before Stage II–IV edits)
+- **Profile Decisions (No GA tags, no PyPI upload):**
+  - **Classic:** Private RC `GO_WITH_LIMITATIONS` / Public GA **`NO_GO`** (CVE scan + signing + external competitor run pending)
+  - **AIM:** Private RC `GO_WITH_LIMITATIONS` / Public GA **`NO_GO`** (`VOI` uncalibrated, World Model multi-domain calibration pending)
+  - **FULL:** Private RC `GO_WITH_LIMITATIONS` / Public GA **`NO_GO`** (optional pretrained neural backbones deferred, hard OS RAM limit unavailable unprivileged)
 
-## Root-Cause Note on Baseline `main` Post-Merge CI
-- `51782710911` (`AMDE V7.5/V8 Unified Platform CI` on `main`): `4/5 PASS` + `macos-latest / py3.12` cancelled (queue timeout; identical PR #45 tree `2a810e0` passed `5/5`).
-- `51782710817` (`AMDE CI` on `main`): `11/12 PASS` + `windows-2022, 3.11` failed `tests/unit/test_budget_accounting.py::TestBudgetAccounting::test_pure_time_budget_stacking_deadline_guard` (`assertTrue(clf.budget_respected_)`). Root cause traced to `src/amde/wrapper.py:2319-2322` (`max(time_budget*1.15, time_budget+2.0)` = `5.0s` cap including Windows SQLite/WAL `engine_.close()` finalization overhead). Left `src/amde/wrapper.py` untouched to preserve `v7.1.1` `SHA256SUMS.txt` parity (`1259` unchanged) pending a scoped delta.
+## Measured Stage II Optimizations (`evidence/stage2_performance_comparison.json`)
+- `cold_import_capability_registry_ms`: `214.03 → 146.64 ms` (**`1.46×`** faster)
+- `cold_cli_capabilities_ms`: `253.26 → 193.42 ms` (**`1.31×`** faster)
+- `nd_2mb_stats_ms`: `144.57 → 94.83 ms` (**`1.52×`** faster via `array('d')` + `mmap` + Chan parallel Welford merge)
+- `audio_50_dft_ms`: `96.52 → 43.28 ms` (**`2.23×`** faster via cached DFT twiddles + `sum(map(mul, ...))`)
+- Unchanged/noisy micro-metrics reported honestly: `cold_import_amde_v8_ms` `42.65 → 43.74 ms`, `cold_cli_unified_status_ms` `244.73 → 285.25 ms`, `nd_2mb_write_ms` `59.62 → 57.51 ms`, `text_200_tfidf_ms` `9.51 → 9.86 ms`.
 
-## Implemented & Verified Capabilities (Phases AF–AN)
-- **25** capabilities registered in [AMDE_V8_CAPABILITY_INVENTORY.json](../../evidence/AMDE_V8_CAPABILITY_INVENTORY.json) with zero eager heavy-ML imports.
-- Real CPU-first end-to-end execution across all 9 modalities (`text`, `image_2d`, `audio`, `video`, `time_series`, `graph`, `spatial_3d`, `spatiotemporal_4d`, `cross_modal`).
-- Out-of-core `ChunkedNDArrayStore` (`1 MiB` in `64 KiB` SHA-256-verified chunks, `117.358 ms`) + `SparseCOO` + lazy NumPy/PyArrow/Parquet adapters.
-- Real benchmark evidence saved to [amde_v8_global_benchmark_results.json](../../evidence/amde_v8_global_benchmark_results.json) (`3.818s`, seed `42`).
-- Extension SDK (`src/amde_v8/sdk.py`) + 5 new zero-heavy-ML `amde-v8` CLI commands (`capabilities`, `task-plan`, `primitives`, `compute-plan`, `sdk-validate`).
+## Stage III Additions
+- `src/amde_v8/calibration.py`: Brier, log-loss, ECE, train-only `PlattCalibrator`, temperature scaling, PSI & exact two-sample KS drift.
+- `src/amde_v8/symbolic_regression.py`: AST-free symbolic equation discovery with complexity-vs-RMSE Pareto & held-out R² gate.
+- `src/amde_v8/modalities/optional_providers.py`: Lazy `PIL`, `networkx`, and CPU-only `torch` linear projection adapters.
+- `src/amde_v8/algorithm_ecosystem.py`: `run_voting_ensemble_eval` (soft-voting/averaging CPU ensembles).
+- `src/amde_v8/sdk.py`: Completed all 5 protocols (`AlgorithmProvider`, `ModelProvider`, `ModalityProvider`, `DomainPackProvider`, `ExecutionBackend`).
+- `src/amde_v8/adaptive_compute.py`: Closed RC1 `memory.max > configured_limit_mb` enforcement edge case without modifying V7.5.
+- `src/amde_v8/nd_data.py`: Reconciled `MODALITY_SPECS` labels to `CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL`.
 
-## Explicit Remaining Limitations
-1. **External AutoML head-to-head benchmarking** (`AutoGluon`, `auto-sklearn`, `FLAML`, `H2O`): not executed in this environment (`autogluon`/`autosklearn`/`h2o` uninstalled; `flaml` and `lightgbm` blocked by missing `libgomp.so.1`).
-2. **Optional neural multimodal backbones** (transformers, CNN/ViT, neural audio/video, GNNs, 3D/4D deep networks): deferred behind `ModalityProvider`.
-3. **Hard OS RAM enforcement:** `memory_limit_enforced: false` on unprivileged POSIX/Windows (`require_hard_limit=True` fails closed).
-4. **VOI calibration:** `INSUFFICIENT_EVIDENCE_UNCALIBRATED`.
-5. **Archived repo `lntangu/amde-v8-foundation` deletion:** `BLOCKED` (token lacks `delete_repo` scope; archived read-only).
-6. **Unsigned artifacts** (`UNSIGNED_SHA256_VERIFIED_ONLY`).
+## Security & Supply-Chain (`evidence/amde_v8_security_audit.json`, `evidence/amde_v8_sbom.json`)
+- Deterministic scanner wired into `.github/workflows/v8-unified-platform.yml`: **`PASS`**, `0` AST unsafe calls, `0` secrets, `44` CycloneDX SBOM components.
+- External CVE scanners (`pip-audit`, `cargo-audit`): honestly marked **`TOOL_NOT_INSTALLED_CVE_SCAN_PENDING`**.
+- Signing status: **`UNSIGNED_SHA256_VERIFIED_ONLY`**.

@@ -1,0 +1,92 @@
+{
+  "metrics": {
+    "audio_50_dft": {
+      "max_ms": 43.62,
+      "mean_ms": 40.99,
+      "median_ms": 40.57,
+      "min_ms": 39.42,
+      "n": 10,
+      "p95_ms": 43.62,
+      "std_ms": 1.51
+    },
+    "cold_cli_capabilities": {
+      "max_ms": 195.72,
+      "mean_ms": 184.67,
+      "median_ms": 184.31,
+      "min_ms": 174.95,
+      "n": 9,
+      "p95_ms": 195.72,
+      "std_ms": 7.09
+    },
+    "cold_cli_unified_status": {
+      "max_ms": 252.4,
+      "mean_ms": 239.96,
+      "median_ms": 238.41,
+      "min_ms": 235.53,
+      "n": 9,
+      "p95_ms": 252.4,
+      "std_ms": 5.21
+    },
+    "cold_import_amde_v8": {
+      "max_ms": 49.01,
+      "mean_ms": 44.09,
+      "median_ms": 44.35,
+      "min_ms": 40.53,
+      "n": 9,
+      "p95_ms": 49.01,
+      "std_ms": 2.72
+    },
+    "cold_import_capability_registry": {
+      "max_ms": 145.86,
+      "mean_ms": 133.04,
+      "median_ms": 132.93,
+      "min_ms": 125.03,
+      "n": 9,
+      "p95_ms": 145.86,
+      "std_ms": 7.49
+    },
+    "nd_2mb_stats": {
+      "max_ms": 109.72,
+      "mean_ms": 88.3,
+      "median_ms": 83.0,
+      "min_ms": 82.36,
+      "n": 10,
+      "p95_ms": 109.72,
+      "std_ms": 10.43
+    },
+    "nd_2mb_write": {
+      "max_ms": 65.32,
+      "mean_ms": 61.9,
+      "median_ms": 61.53,
+      "min_ms": 60.28,
+      "n": 10,
+      "p95_ms": 65.32,
+      "std_ms": 1.39
+    },
+    "text_200_tfidf": {
+      "max_ms": 11.67,
+      "mean_ms": 9.88,
+      "median_ms": 9.17,
+      "min_ms": 8.9,
+      "n": 10,
+      "p95_ms": 11.67,
+      "std_ms": 1.09
+    }
+  },
+  "prior_single_shot_baseline_ms": {
+    "audio_50_dft": 96.52,
+    "cold_cli_capabilities": 253.26,
+    "cold_cli_unified_status": 244.73,
+    "cold_import_amde_v8": 42.65,
+    "cold_import_capability_registry": 214.03,
+    "nd_2mb_stats": 144.57,
+    "nd_2mb_write": 59.62,
+    "text_200_tfidf": 9.51
+  },
+  "protocol": {
+    "fresh_proc_reps": 9,
+    "inproc_reps": 10,
+    "warmups": 2
+  },
+  "schema": "amde-v8-perf-qualification/1.0.0"
+}

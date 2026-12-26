@@ -97,28 +97,7 @@ class VerificationAuthorityBoundary:
     voi_calibration_status: str = "INSUFFICIENT_EVIDENCE_UNCALIBRATED"
 
 
-def _module_exists_without_import(mod_name: str) -> bool:
-    """Check whether a module/package exists without importing parent packages."""
-    parts = mod_name.split(".")
-    try:
-        top_spec = importlib.util.find_spec(parts[0])
-    except (ModuleNotFoundError, ValueError):
-        return False
-    if top_spec is None:
-        return False
-    if len(parts) == 1:
-        return True
-    search_locs = top_spec.submodule_search_locations
-    if not search_locs:
-        return False
-    rel_parts = parts[1:]
-    for base in search_locs:
-        base_path = Path(base)
-        candidate_pkg = base_path.joinpath(*rel_parts, "__init__.py")
-        candidate_mod = base_path.joinpath(*rel_parts[:-1], f"{rel_parts[-1]}.py")
-        if candidate_pkg.is_file() or candidate_mod.is_file():
-            return True
-    return False
+from amde_v8.capability_registry import _module_exists_without_import
 
 
 def detect_layer_availability() -> dict[str, bool]:

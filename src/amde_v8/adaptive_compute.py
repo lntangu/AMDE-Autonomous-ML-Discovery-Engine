@@ -132,8 +132,20 @@ def plan_adaptive_compute(
         )
     )
     mem_rep = rc.verify_enforcement(require_hard_limit=require_hard_limit)
-    if require_hard_limit and mem_rep.enforcement_level != EnforcementLevel.ENFORCED:
-        raise HardMemoryEnforcementUnavailableError(mem_rep.reason)
+    # Close documented RC1 edge case: only treat ENFORCED as verified when kernel cap <= configured cap.
+    cap_sufficient = (
+        mem_rep.os_enforced_limit_mb is not None
+        and mem_rep.os_enforced_limit_mb <= configured_limit_mb
+    )
+    enforced_strict = bool(
+        mem_rep.memory_limit_enforced
+        and mem_rep.enforcement_level == EnforcementLevel.ENFORCED
+        and cap_sufficient
+    )
+    if require_hard_limit and not enforced_strict:
+        raise HardMemoryEnforcementUnavailableError(
+            f"{mem_rep.reason}; kernel_limit={mem_rep.os_enforced_limit_mb} > configured={configured_limit_mb}"
+        )
     gpu = probe_gpu_bounded() if allow_gpu else {"available": False, "backend": "disabled_cpu_first"}
     device = "cuda" if (allow_gpu and gpu.get("available")) else "cpu"
     env_plan = {k: str(threads) for k in THREAD_ENV_KEYS}
@@ -143,7 +155,7 @@ def plan_adaptive_compute(
         thread_env=env_plan,
         memory_report=mem_rep.to_dict(),
         gpu_probe=gpu,
-        enforcement_verified=mem_rep.memory_limit_enforced,
+        enforcement_verified=enforced_strict,
         deadline_s=deadline_s,
     )
 

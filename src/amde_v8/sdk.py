@@ -44,6 +44,26 @@ class DomainPackProvider(Protocol):
     def validate_manifest(self) -> dict[str, Any]: ...
 
 
+@runtime_checkable
+class ModelProvider(Protocol):
+    """Typed protocol for pluggable pretrained or trainable model backends."""
+
+    manifest: CapabilityManifest
+
+    def load(self, *, device: str = "cpu") -> None: ...
+    def predict(self, inputs: Any) -> Any: ...
+
+
+@runtime_checkable
+class ExecutionBackend(Protocol):
+    """Typed protocol for CPU, optional GPU, or distributed execution backends."""
+
+    manifest: CapabilityManifest
+
+    def is_available(self) -> bool: ...
+    def execute(self, fn: Any, *args: Any, **kwargs: Any) -> Any: ...
+
+
 def validate_sdk_manifest(data: Mapping[str, Any]) -> CapabilityManifest:
     """Validate a raw dict plugin descriptor and return a typed `CapabilityManifest`."""
     required = ("capability_id", "version", "subsystem", "entrypoint_module", "supported_tasks", "supported_modalities")
@@ -92,11 +112,29 @@ def register_modality_provider(registry: CapabilityRegistry, provider: ModalityP
     return {"registered": provider.manifest.capability_id, "kind": "modality_provider"}
 
 
+def register_model_provider(registry: CapabilityRegistry, provider: ModelProvider) -> dict[str, Any]:
+    if not isinstance(provider, ModelProvider):
+        raise ValidationError("Provider does not satisfy ModelProvider protocol")
+    registry.register(provider.manifest)
+    return {"registered": provider.manifest.capability_id, "kind": "model_provider"}
+
+
+def register_execution_backend(registry: CapabilityRegistry, backend: ExecutionBackend) -> dict[str, Any]:
+    if not isinstance(backend, ExecutionBackend):
+        raise ValidationError("Backend does not satisfy ExecutionBackend protocol")
+    registry.register(backend.manifest)
+    return {"registered": backend.manifest.capability_id, "kind": "execution_backend"}
+
+
 __all__ = [
     "AlgorithmProvider",
     "DomainPackProvider",
+    "ExecutionBackend",
     "ModalityProvider",
+    "ModelProvider",
     "register_algorithm_provider",
+    "register_execution_backend",
     "register_modality_provider",
+    "register_model_provider",
     "validate_sdk_manifest",
 ]

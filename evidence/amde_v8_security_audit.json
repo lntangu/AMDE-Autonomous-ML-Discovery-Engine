@@ -1,0 +1,12 @@
+{
+  "ast_unsafe_findings": [],
+  "external_cve_scanners": {
+    "cargo-audit": "TOOL_NOT_INSTALLED_CVE_SCAN_PENDING",
+    "pip-audit": "TOOL_NOT_INSTALLED_CVE_SCAN_PENDING"
+  },
+  "sbom_components_count": 44,
+  "schema": "amde-v8-security-supply-chain/1.0.0",
+  "secret_findings": [],
+  "signing_status": "UNSIGNED_SHA256_VERIFIED_ONLY",
+  "status": "PASS"
+}

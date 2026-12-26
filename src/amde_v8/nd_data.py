@@ -25,15 +25,15 @@ VALID_ALIASING = frozenset({"owned", "borrowed_readonly", "borrowed_mutable", "v
 # Explicit modality contract specs (tensor rank != semantic dimensionality!)
 MODALITY_SPECS: dict[str, dict[str, Any]] = {
     "tabular": {"expected_axes": (("N", "F"),), "required_semantics": ("feature_names",), "model_pipeline_status": "IMPLEMENTED_VERIFIED"},
-    "text": {"expected_axes": (("N", "L"), ("N",)), "required_semantics": ("encoding",), "model_pipeline_status": "CONTRACT_ONLY_NEURAL_DEFERRED"},
-    "image_2d": {"expected_axes": (("H", "W", "C"), ("N", "H", "W", "C"), ("N", "C", "H", "W")), "required_semantics": ("color_space",), "model_pipeline_status": "CONTRACT_ONLY_NEURAL_DEFERRED"},
-    "audio": {"expected_axes": (("T",), ("T", "C"), ("N", "T", "C")), "required_semantics": ("sample_rate_hz",), "model_pipeline_status": "CONTRACT_ONLY_NEURAL_DEFERRED"},
-    "video": {"expected_axes": (("T", "H", "W", "C"), ("N", "T", "H", "W", "C")), "required_semantics": ("fps", "color_space"), "model_pipeline_status": "CONTRACT_ONLY_NEURAL_DEFERRED"},
-    "time_series": {"expected_axes": (("T", "F"), ("N", "T", "F")), "required_semantics": ("time_unit", "sampling_policy"), "model_pipeline_status": "CONTRACT_ONLY_FORECASTER_DEFERRED"},
-    "graph": {"expected_axes": (("V", "F"), ("E", "2")), "required_semantics": ("directed", "node_count"), "model_pipeline_status": "CONTRACT_ONLY_GNN_DEFERRED"},
+    "text": {"expected_axes": (("N", "L"), ("N",)), "required_semantics": ("encoding",), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
+    "image_2d": {"expected_axes": (("H", "W", "C"), ("N", "H", "W", "C"), ("N", "C", "H", "W")), "required_semantics": ("color_space",), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
+    "audio": {"expected_axes": (("T",), ("T", "C"), ("N", "T", "C")), "required_semantics": ("sample_rate_hz",), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
+    "video": {"expected_axes": (("T", "H", "W", "C"), ("N", "T", "H", "W", "C")), "required_semantics": ("fps", "color_space"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
+    "time_series": {"expected_axes": (("T", "F"), ("N", "T", "F")), "required_semantics": ("time_unit", "sampling_policy"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
+    "graph": {"expected_axes": (("V", "F"), ("E", "2")), "required_semantics": ("directed", "node_count"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
     "scientific_array": {"expected_axes": (), "required_semantics": ("units",), "model_pipeline_status": "CONTRACT_AND_STREAMING_CPU"},
-    "spatial_3d": {"expected_axes": (("D", "H", "W"), ("D", "H", "W", "C"), ("N", "3")), "required_semantics": ("units", "coordinate_frame"), "model_pipeline_status": "CONTRACT_ONLY_3D_MODEL_DEFERRED"},
-    "spatiotemporal_4d": {"expected_axes": (("T", "D", "H", "W"), ("T", "D", "H", "W", "C")), "required_semantics": ("units", "coordinate_frame", "time_unit"), "model_pipeline_status": "CONTRACT_ONLY_4D_MODEL_DEFERRED"},
+    "spatial_3d": {"expected_axes": (("D", "H", "W"), ("D", "H", "W", "C"), ("N", "3")), "required_semantics": ("units", "coordinate_frame"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
+    "spatiotemporal_4d": {"expected_axes": (("T", "D", "H", "W"), ("T", "D", "H", "W", "C")), "required_semantics": ("units", "coordinate_frame", "time_unit"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
 }
 
 

@@ -496,6 +496,51 @@ def pareto_frontier(points: Sequence[dict[str, Any]], keys_minimize: Sequence[st
     return front
 
 
+def run_voting_ensemble_eval(
+    algo_ids: Sequence[str],
+    task: str,
+    X_train: Any,
+    y_train: Any,
+    X_test: Any,
+    y_test: Any,
+    *,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Held-out evaluation of a diverse CPU soft-voting (clf) or mean (reg) ensemble."""
+    import time
+    from sklearn.ensemble import VotingClassifier, VotingRegressor
+    from sklearn.metrics import accuracy_score, f1_score, mean_squared_error, r2_score
+
+    t0 = time.perf_counter()
+    if len(algo_ids) < 2:
+        raise ValidationError("Ensemble requires at least 2 diverse algorithms")
+    if task == "classification":
+        ests = [(aid, _make_clf(aid, seed)) for aid in algo_ids]
+        ens = VotingClassifier(estimators=ests, voting="soft")
+        ens.fit(X_train, y_train)
+        pred = ens.predict(X_test)
+        return {
+            "algo_id": f"ensemble:{'+'.join(algo_ids)}",
+            "task": task,
+            "accuracy": round(float(accuracy_score(y_test, pred)), 6),
+            "f1_macro": round(float(f1_score(y_test, pred, average="macro")), 6),
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+        }
+    if task == "regression":
+        ests = [(aid, _make_reg(aid, seed)) for aid in algo_ids]
+        ens = VotingRegressor(estimators=ests)
+        ens.fit(X_train, y_train)
+        pred = ens.predict(X_test)
+        return {
+            "algo_id": f"ensemble:{'+'.join(algo_ids)}",
+            "task": task,
+            "rmse": round(math.sqrt(float(mean_squared_error(y_test, pred))), 6),
+            "r2": round(float(r2_score(y_test, pred)), 6),
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+        }
+    raise ValidationError(f"Unsupported ensemble task: {task!r}")
+
+
 __all__ = [
     "build_feature_pipeline",
     "list_algorithm_families",
@@ -504,5 +549,6 @@ __all__ = [
     "run_gradient_optimizer",
     "run_supervised_eval",
     "run_unsupervised_eval",
+    "run_voting_ensemble_eval",
     "successive_halving",
 ]

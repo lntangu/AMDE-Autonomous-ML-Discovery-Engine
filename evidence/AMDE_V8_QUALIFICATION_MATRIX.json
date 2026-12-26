@@ -79,6 +79,17 @@
       "verification_status": "VERIFIED"
     },
     {
+      "capability_id": "amde.v8.calibration_and_drift",
+      "evidence_refs": [
+        "tests/test_v8_stage2_stage3.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
       "capability_id": "amde.v8.failure_diagnosis",
       "evidence_refs": [
         "tests/test_v8_phase_aj_ak_al_am.py"
@@ -148,6 +159,19 @@
       ],
       "known_failure_modes": [
         "cpu_sobel_hist_baseline_only_no_cnn_vit"
+      ],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.modality.optional_providers",
+      "evidence_refs": [
+        "tests/test_v8_stage2_stage3.py"
+      ],
+      "known_failure_modes": [
+        "torch_linear_projection_not_pretrained_foundation_model"
       ],
       "qualification_status": "UNIT_TESTED",
       "required_profile": "full",
@@ -283,6 +307,17 @@
       "verification_status": "VERIFIED"
     },
     {
+      "capability_id": "amde.v8.symbolic_regression",
+      "evidence_refs": [
+        "tests/test_v8_stage2_stage3.py"
+      ],
+      "known_failure_modes": [],
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "aim",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
       "capability_id": "amde.v8.task_intelligence",
       "evidence_refs": [
         "tests/test_v8_phase_ag_ah.py"
@@ -319,6 +354,6 @@
     }
   ],
   "schema": "amde-v8-qualification-matrix/1.0.0",
-  "total_capabilities": 25,
+  "total_capabilities": 28,
   "voi_calibration_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED"
 }
