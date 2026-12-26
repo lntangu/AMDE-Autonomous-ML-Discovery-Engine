@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import asdict, dataclass
+from itertools import accumulate
 import math
 from pathlib import Path
 import random
@@ -214,6 +215,16 @@ def _winkler_score(y_true: Sequence[float], lows: Sequence[float], highs: Sequen
     return acc / max(1, len(y_true))
 
 
+def _conformal_quantile_nonneg(vals_iter: Sequence[float], alpha: float) -> float:
+    if not vals_iter:
+        return 0.0
+    vals = sorted(vals_iter)
+    n = len(vals)
+    rank = int(math.ceil((n + 1) * (1.0 - alpha)))
+    idx = min(n - 1, max(0, rank - 1))
+    return float(vals[idx])
+
+
 def _block_bootstrap_ci(
     values: Sequence[float],
     *,
@@ -221,6 +232,7 @@ def _block_bootstrap_ci(
     n_boot: int = 400,
     seed: int = 42,
 ) -> tuple[float, float]:
+    """Circular moving-block bootstrap CI using O(n) prefix sums with exact RNG parity."""
     n = len(values)
     if n == 0:
         return (0.0, 0.0)
@@ -229,17 +241,23 @@ def _block_bootstrap_ci(
         return (round(m, 6), round(m, 6))
     bl = max(1, min(block_len, n))
     n_blocks = int(math.ceil(n / bl))
-    rng = random.Random(seed)
+    rem = n - (n_blocks - 1) * bl
+    # Doubled prefix sums allow O(1) wrap-around block sum queries identical to element loops.
+    doubled = list(values)
+    doubled.extend(values)
+    prefix = list(accumulate(doubled, initial=0.0))
+    full_sums = [prefix[i + bl] - prefix[i] for i in range(n)]
+    tail_sums = full_sums if rem == bl else [prefix[i + rem] - prefix[i] for i in range(n)]
+    inv_n = 1.0 / n
+    rand = random.Random(seed).random
+    last_b = n_blocks - 1
     means: list[float] = []
     for _ in range(n_boot):
-        sample: list[float] = []
-        for _b in range(n_blocks):
-            start = rng.randrange(n)
-            for k in range(bl):
-                sample.append(values[(start + k) % n])
-                if len(sample) == n:
-                    break
-        means.append(sum(sample) / n)
+        total = 0.0
+        for _b in range(last_b):
+            total += full_sums[int(rand() * n)]
+        total += tail_sums[int(rand() * n)]
+        means.append(total * inv_n)
     means.sort()
     lo_idx = max(0, int(0.025 * (n_boot - 1)))
     hi_idx = min(n_boot - 1, int(0.975 * (n_boot - 1)))
@@ -413,15 +431,15 @@ def online_conformal_calibrate(
                 q_h = fixed_q[h]
                 a_used = alpha
             elif policy == "rolling_conformal":
-                q_h = conformal_quantile(res_buf[h], alpha)
+                q_h = _conformal_quantile_nonneg(res_buf[h], alpha)
                 a_used = alpha
             elif policy == "aci":
                 a_used = alpha_t[h]
-                q_h = conformal_quantile(res_buf[h], a_used)
+                q_h = _conformal_quantile_nonneg(res_buf[h], a_used)
             else:  # aci_scaled
                 a_used = alpha_t[h]
                 s_used = max(scale_floor, ewma_scale[h])
-                q_h = s_used * conformal_quantile(norm_buf[h], a_used)
+                q_h = s_used * _conformal_quantile_nonneg(norm_buf[h], a_used)
             last_q[h] = q_h
             lo = pt - q_h
             hi = pt + q_h
@@ -467,7 +485,24 @@ def online_conformal_calibrate(
     block_len = max(horizon, 7)
     cov_ci = _block_bootstrap_ci([1.0 if c else 0.0 for c in ev_cov], block_len=block_len)
     width_ci = _block_bootstrap_ci(ev_widths, block_len=block_len)
-    trace_payload = strict_json_dumps([asdict(st) for st in trace]).encode("utf-8")
+    trace_dicts = [
+        {
+            "origin_idx": st.origin_idx,
+            "target_idx": st.target_idx,
+            "horizon_step": st.horizon_step,
+            "point_pred": st.point_pred,
+            "lower": st.lower,
+            "upper": st.upper,
+            "q_used": st.q_used,
+            "scale_used": st.scale_used,
+            "alpha_t": st.alpha_t,
+            "observed_y": st.observed_y,
+            "covered": st.covered,
+            "feedback_available_at": st.feedback_available_at,
+        }
+        for st in trace
+    ]
+    trace_payload = strict_json_dumps(trace_dicts).encode("utf-8")
     method_label = "horizon_specific_split_conformal" if policy == "split_conformal" else f"online_{policy}"
     out: dict[str, Any] = {
         "method": method_label,
@@ -509,7 +544,7 @@ def online_conformal_calibrate(
         ),
     }
     if return_trace:
-        out["trace"] = [asdict(st) for st in trace]
+        out["trace"] = trace_dicts
     return out
 
 
