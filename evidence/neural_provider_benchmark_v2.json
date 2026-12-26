@@ -1,0 +1,115 @@
+{
+  "preserves_v1": "evidence/neural_provider_benchmark_v1.json",
+  "pretrained_provider_count": 5,
+  "results": [
+    {
+      "arch": "mobilenet_v3_small",
+      "batch_size": 4,
+      "image_shape": [
+        3,
+        224,
+        224
+      ],
+      "inference_batch_median_ms": 40.79,
+      "license": "BSD-3-Clause (torchvision code); ImageNet-1K pretrained weights research-terms",
+      "load_and_download_ms": 4382.89,
+      "note": "Real ImageNet-1K pretrained weights executed on CPU (2 threads) over synthetic uniform tensor for latency/contract validation; task accuracy requires labeled natural image benchmark.",
+      "peak_rss_mb": 384.02,
+      "pretrained_weights_loaded": true,
+      "provider": "amde.v8.neural.vision.mobilenet_v3_small",
+      "throughput_img_per_s": 98.07,
+      "top5_ids_sample0": [
+        21,
+        22,
+        92,
+        107,
+        127
+      ],
+      "top_probs_sample_sum": 0.3234
+    },
+    {
+      "arch": "resnet18",
+      "batch_size": 4,
+      "image_shape": [
+        3,
+        224,
+        224
+      ],
+      "inference_batch_median_ms": 175.72,
+      "license": "BSD-3-Clause (torchvision code); ImageNet-1K pretrained weights research-terms",
+      "load_and_download_ms": 4698.86,
+      "note": "Real ImageNet-1K pretrained weights executed on CPU (2 threads) over synthetic uniform tensor for latency/contract validation; task accuracy requires labeled natural image benchmark.",
+      "peak_rss_mb": 455.68,
+      "pretrained_weights_loaded": true,
+      "provider": "amde.v8.neural.vision.resnet18",
+      "throughput_img_per_s": 22.76,
+      "top5_ids_sample0": [
+        107,
+        971,
+        562,
+        611,
+        4
+      ],
+      "top_probs_sample_sum": 0.612
+    },
+    {
+      "batch_size": 3,
+      "embedding_dim": 384,
+      "inference_batch_median_ms": 18.33,
+      "license": "Apache-2.0 (model & transformers library)",
+      "load_and_download_ms": 22921.74,
+      "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+      "peak_rss_mb": 493.43,
+      "pretrained_weights_loaded": true,
+      "provider": "amde.v8.neural.text.hf_transformer",
+      "semantic_cosine_related_pair": 0.5726,
+      "semantic_cosine_unrelated_pair": 0.1988,
+      "semantic_ordering_ok": true,
+      "throughput_texts_per_s": 163.68
+    },
+    {
+      "arch": "vit_b_16",
+      "batch_size": 2,
+      "image_shape": [
+        3,
+        224,
+        224
+      ],
+      "inference_batch_median_ms": 718.43,
+      "license": "BSD-3-Clause (torchvision code); ImageNet-1K pretrained weights research-terms",
+      "load_and_download_ms": 55586.79,
+      "note": "Real ImageNet-1K pretrained ViT-B/16 executed on CPU (2 threads) over synthetic uniform tensor for latency/RSS/contract validation; task accuracy requires labeled natural image benchmark.",
+      "peak_rss_mb": 999.94,
+      "pretrained_weights_loaded": true,
+      "provider": "amde.v8.neural.vision.vit_b_16",
+      "throughput_img_per_s": 2.78,
+      "top5_ids_sample0": [
+        21,
+        22,
+        128,
+        23,
+        92
+      ]
+    },
+    {
+      "batch_size": 3,
+      "cosine_dissimilar_440_3200hz": 0.9167,
+      "cosine_similar_tones_440_445hz": 0.977,
+      "embedding_dim": 768,
+      "inference_batch_median_ms": 509.03,
+      "license": "Apache-2.0 (facebook/wav2vec2-base-960h & transformers)",
+      "load_and_download_ms": 46905.31,
+      "model_id": "facebook/wav2vec2-base-960h",
+      "note": "Real Apache-2.0 facebook/wav2vec2-base-960h executed on CPU (2 threads) over deterministic 1s 16kHz synthetic tones for latency/RSS/embedding-contract validation; speech ASR WER requires labeled speech benchmark.",
+      "peak_rss_mb": 795.34,
+      "pretrained_weights_loaded": true,
+      "provider": "amde.v8.neural.audio.wav2vec2",
+      "sampling_rate_hz": 16000,
+      "similarity_ordering_ok": true,
+      "throughput_clips_per_s": 5.89,
+      "waveform_samples": 16000
+    }
+  ],
+  "schema": "amde-v8-neural-provider-benchmark/2.0.0",
+  "threads": 2
+}

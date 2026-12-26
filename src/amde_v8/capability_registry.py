@@ -648,7 +648,7 @@ def build_default_capability_registry() -> CapabilityRegistry:
             known_failure_modes=("imagenet_domain_shift", "requires_cached_or_downloaded_weights"),
             verification_status="VERIFIED",
             qualification_status="INTEGRATION_TESTED",
-            evidence_refs=("tests/test_v8_neural_providers.py", "tests/test_v8_neural_e2e.py", "evidence/neural_provider_benchmark_v1.json"),
+            evidence_refs=("tests/test_v8_neural_providers.py", "tests/test_v8_neural_e2e.py", "evidence/neural_provider_benchmark_v1.json", "evidence/neural_provider_benchmark_v2.json"),
             license_name="BSD-3-Clause code; ImageNet-1K research weights",
         ),
         CapabilityManifest(
@@ -665,7 +665,7 @@ def build_default_capability_registry() -> CapabilityRegistry:
             known_failure_modes=("optional_dependency_transformers_missing_in_default_env", "max_token_truncation_512"),
             verification_status="VERIFIED",
             qualification_status="INTEGRATION_TESTED",
-            evidence_refs=("tests/test_v8_neural_providers.py", "tests/test_v8_neural_e2e.py", "evidence/neural_provider_benchmark_v1.json"),
+            evidence_refs=("tests/test_v8_neural_providers.py", "tests/test_v8_neural_e2e.py", "evidence/neural_provider_benchmark_v1.json", "evidence/neural_provider_benchmark_v2.json"),
             license_name="Apache-2.0",
         ),
         CapabilityManifest(
@@ -681,8 +681,8 @@ def build_default_capability_registry() -> CapabilityRegistry:
             runtime_class="cpu_bound",
             known_failure_modes=("optional_dependency_transformers_missing_in_default_env", "expects_16khz_mono_waveform"),
             verification_status="VERIFIED",
-            qualification_status="UNIT_TESTED",
-            evidence_refs=("tests/test_v8_neural_providers.py",),
+            qualification_status="INTEGRATION_TESTED",
+            evidence_refs=("tests/test_v8_neural_providers.py", "tests/test_v8_neural_e2e.py", "evidence/neural_provider_benchmark_v2.json"),
             license_name="Apache-2.0",
         ),
         CapabilityManifest(
