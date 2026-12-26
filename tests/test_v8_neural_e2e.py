@@ -91,6 +91,32 @@ def test_offline_cached_torchvision_cnn_e2e() -> None:
         assert rout["embedding_dim"] == 1000
 
 
+def test_offline_cached_wav2vec2_isolated_e2e() -> None:
+    hf_py = Path("/tmp/amde_hf_env/bin/python")
+    cache_dir = Path.home() / ".cache" / "huggingface" / "hub" / "models--facebook--wav2vec2-base-960h"
+    if not (hf_py.is_file() and cache_dir.is_dir()):
+        pytest.skip("Isolated HF env or cached wav2vec2 weights not present")
+    code = (
+        "import math, os\n"
+        "os.environ['HF_HUB_OFFLINE'] = '1'\n"
+        "from amde_v8.modalities.neural_providers import HuggingFaceAudioEncoderProvider\n"
+        "from amde_v8.modalities import cosine_sim\n"
+        "sr = 16000\n"
+        "w_a = [0.5 * math.sin(2.0 * math.pi * 440.0 * i / sr) for i in range(sr)]\n"
+        "w_b = [0.5 * math.sin(2.0 * math.pi * 445.0 * i / sr) for i in range(sr)]\n"
+        "w_c = [0.05 * math.sin(2.0 * math.pi * 3200.0 * i / sr) for i in range(sr)]\n"
+        "p = HuggingFaceAudioEncoderProvider(local_files_only=True)\n"
+        "p.load(device='cpu')\n"
+        "out = p.run([w_a, w_b, w_c], task='embedding')\n"
+        "e = out['embeddings']\n"
+        "assert out['pretrained_weights_loaded'] is True and out['embedding_dim'] == 768\n"
+        "assert cosine_sim(e[0], e[1]) > cosine_sim(e[0], e[2])\n"
+    )
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(Path.home()), "PYTHONPATH": "src", "HF_HUB_OFFLINE": "1"}
+    proc = subprocess.run([str(hf_py), "-c", code], capture_output=True, text=True, env=env, check=True)
+    assert proc.returncode == 0
+
+
 def test_offline_cached_minilm_isolated_e2e() -> None:
     hf_py = Path("/tmp/amde_hf_env/bin/python")
     cache_dir = Path.home() / ".cache" / "huggingface" / "hub" / "models--sentence-transformers--all-MiniLM-L6-v2"

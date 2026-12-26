@@ -317,7 +317,7 @@ def test_agkti_package_client_and_aim_ultra_ga_adapter(tmp_path: Path, monkeypat
         assert len(kc.query_failure_modes("taskkill")) >= 1
 
     ad = AimUltraGaAdapter()
-    if ad.git_dir.is_dir():
+    if ad.git_dir.exists():
         res = ad.verify_ga_anchor()
         assert res.ok is True and res.upstream_commit == AIM_ULTRA_GA_COMMIT
         assert res.payload["replay_package_matched"] is True

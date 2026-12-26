@@ -911,7 +911,9 @@
       "entrypoint_module": "amde_v8.modalities.neural_providers",
       "estimated_memory_mb": 1024.0,
       "evidence_refs": [
-        "tests/test_v8_neural_providers.py"
+        "tests/test_v8_neural_providers.py",
+        "tests/test_v8_neural_e2e.py",
+        "evidence/neural_provider_benchmark_v2.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
@@ -922,7 +924,7 @@
       "metadata": {},
       "optional_deps": [],
       "provenance": "amde_unified",
-      "qualification_status": "UNIT_TESTED",
+      "qualification_status": "INTEGRATION_TESTED",
       "required_deps": [
         "torch",
         "transformers"
@@ -996,7 +998,8 @@
       "evidence_refs": [
         "tests/test_v8_neural_providers.py",
         "tests/test_v8_neural_e2e.py",
-        "evidence/neural_provider_benchmark_v1.json"
+        "evidence/neural_provider_benchmark_v1.json",
+        "evidence/neural_provider_benchmark_v2.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
@@ -1044,7 +1047,8 @@
       "evidence_refs": [
         "tests/test_v8_neural_providers.py",
         "tests/test_v8_neural_e2e.py",
-        "evidence/neural_provider_benchmark_v1.json"
+        "evidence/neural_provider_benchmark_v1.json",
+        "evidence/neural_provider_benchmark_v2.json"
       ],
       "fallback_id": null,
       "known_failure_modes": [
