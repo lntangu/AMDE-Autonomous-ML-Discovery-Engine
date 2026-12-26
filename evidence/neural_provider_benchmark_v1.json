@@ -1,0 +1,72 @@
+{
+  "results": [
+    {
+      "arch": "mobilenet_v3_small",
+      "batch_size": 4,
+      "image_shape": [
+        3,
+        224,
+        224
+      ],
+      "inference_batch_median_ms": 40.79,
+      "license": "BSD-3-Clause (torchvision code); ImageNet-1K pretrained weights research-terms",
+      "load_and_download_ms": 4382.89,
+      "note": "Real ImageNet-1K pretrained weights executed on CPU (2 threads) over synthetic uniform tensor for latency/contract validation; task accuracy requires labeled natural image benchmark.",
+      "peak_rss_mb": 384.02,
+      "pretrained_weights_loaded": true,
+      "provider": "amde.v8.neural.vision.mobilenet_v3_small",
+      "throughput_img_per_s": 98.07,
+      "top5_ids_sample0": [
+        21,
+        22,
+        92,
+        107,
+        127
+      ],
+      "top_probs_sample_sum": 0.3234
+    },
+    {
+      "arch": "resnet18",
+      "batch_size": 4,
+      "image_shape": [
+        3,
+        224,
+        224
+      ],
+      "inference_batch_median_ms": 175.72,
+      "license": "BSD-3-Clause (torchvision code); ImageNet-1K pretrained weights research-terms",
+      "load_and_download_ms": 4698.86,
+      "note": "Real ImageNet-1K pretrained weights executed on CPU (2 threads) over synthetic uniform tensor for latency/contract validation; task accuracy requires labeled natural image benchmark.",
+      "peak_rss_mb": 455.68,
+      "pretrained_weights_loaded": true,
+      "provider": "amde.v8.neural.vision.resnet18",
+      "throughput_img_per_s": 22.76,
+      "top5_ids_sample0": [
+        107,
+        971,
+        562,
+        611,
+        4
+      ],
+      "top_probs_sample_sum": 0.612
+    },
+    {
+      "batch_size": 3,
+      "embedding_dim": 384,
+      "inference_batch_median_ms": 18.33,
+      "license": "Apache-2.0 (model & transformers library)",
+      "load_and_download_ms": 22921.74,
+      "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+      "peak_rss_mb": 493.43,
+      "pretrained_weights_loaded": true,
+      "provider": "amde.v8.neural.text.hf_transformer",
+      "semantic_cosine_related_pair": 0.5726,
+      "semantic_cosine_unrelated_pair": 0.1988,
+      "semantic_ordering_ok": true,
+      "throughput_texts_per_s": 163.68
+    }
+  ],
+  "schema": "amde-v8-neural-provider-benchmark/1.0.0",
+  "threads": 2,
+  "torch_version": "2.14.1+cpu"
+}

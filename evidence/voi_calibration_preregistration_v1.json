@@ -1,0 +1,430 @@
+{
+  "calibration_clusters_planned": 23,
+  "calibration_contract": "amde_v8.calibration.CalibratedPredictor (Platt binary, zero test leakage)",
+  "classification_outcome_rule": "realized_accuracy_gain(HGB - LogReg) > 0.01",
+  "clusters": [
+    {
+      "cohort": "CAL",
+      "id": "sklearn_breast_cancer_wisconsin",
+      "source": "sklearn",
+      "spdx": "BSD-3-Clause",
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "sklearn_wine_uci",
+      "source": "sklearn",
+      "spdx": "BSD-3-Clause",
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "sklearn_iris_uci",
+      "source": "sklearn",
+      "spdx": "BSD-3-Clause",
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "sklearn_digits_uci",
+      "source": "sklearn",
+      "spdx": "BSD-3-Clause",
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "sklearn_diabetes_efron2004",
+      "source": "sklearn",
+      "spdx": "BSD-3-Clause",
+      "task": "regression"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_37",
+      "name": "diabetes_oml37",
+      "oml_id": 37,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_44",
+      "name": "spambase",
+      "oml_id": 44,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_1464",
+      "name": "blood-transfusion",
+      "oml_id": 1464,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_1480",
+      "name": "ilpd",
+      "oml_id": 1480,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_1489",
+      "name": "phoneme",
+      "oml_id": 1489,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_1494",
+      "name": "qsar-biodeg",
+      "oml_id": 1494,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_40982",
+      "name": "steel-plates-fault",
+      "oml_id": 40982,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_196",
+      "name": "autoMpg",
+      "oml_id": 196,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_43918",
+      "name": "energy_efficiency",
+      "oml_id": 43918,
+      "source": "openml",
+      "spdx": "CC-BY-4.0",
+      "task": "regression"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_507",
+      "name": "space_ga",
+      "oml_id": 507,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_227",
+      "name": "cpu_small",
+      "oml_id": 227,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_189",
+      "name": "kin8nm",
+      "oml_id": 189,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_54",
+      "name": "vehicle",
+      "oml_id": 54,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_181",
+      "name": "yeast",
+      "oml_id": 181,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_1462",
+      "name": "banknote-auth",
+      "oml_id": 1462,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_1471",
+      "name": "eeg-eye-state",
+      "oml_id": 1471,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_1487",
+      "name": "ozone-level-8hr",
+      "oml_id": 1487,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_1497",
+      "name": "wall-robot-nav",
+      "oml_id": 1497,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_40984",
+      "name": "segment",
+      "oml_id": 40984,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_40994",
+      "name": "climate-crashes",
+      "oml_id": 40994,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_1063",
+      "name": "kc2",
+      "oml_id": 1063,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_4534",
+      "name": "phishing-websites",
+      "oml_id": 4534,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_1461",
+      "name": "bank-marketing",
+      "oml_id": 1461,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_31",
+      "name": "credit-g",
+      "oml_id": 31,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_183",
+      "name": "abalone",
+      "oml_id": 183,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_216",
+      "name": "elevators",
+      "oml_id": 216,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_223",
+      "name": "stock",
+      "oml_id": 223,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_547",
+      "name": "no2",
+      "oml_id": 547,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_503",
+      "name": "wind",
+      "oml_id": 503,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_44066",
+      "name": "house_sales",
+      "oml_id": 44066,
+      "source": "openml",
+      "spdx": "CC0-1.0",
+      "task": "regression"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_29",
+      "name": "credit-approval",
+      "oml_id": 29,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_38",
+      "name": "sick",
+      "oml_id": 38,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_46",
+      "name": "splice",
+      "oml_id": 46,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_12",
+      "name": "mfeat-factors",
+      "oml_id": 12,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_32",
+      "name": "pendigits",
+      "oml_id": 32,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_182",
+      "name": "satimage",
+      "oml_id": 182,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_188",
+      "name": "eucalyptus",
+      "oml_id": 188,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_307",
+      "name": "vowel",
+      "oml_id": 307,
+      "source": "openml",
+      "spdx": null,
+      "task": "classification"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_201",
+      "name": "pol",
+      "oml_id": 201,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "CAL",
+      "id": "openml_560",
+      "name": "bodyfat",
+      "oml_id": 560,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_558",
+      "name": "bank32nh",
+      "oml_id": 558,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    },
+    {
+      "cohort": "HOLDOUT",
+      "id": "openml_505",
+      "name": "tecator",
+      "oml_id": 505,
+      "source": "openml",
+      "spdx": null,
+      "task": "regression"
+    }
+  ],
+  "prospective_holdout_clusters_planned": 24,
+  "regression_outcome_rule": "realized_norm_rmse_reduction(Ridge - HGB) > 0.05",
+  "schema": "amde-v8-voi-preregistration/1.0.0",
+  "strict_target_power_analysis": {
+    "formula": "n = ceil(z_0.975^2 * p*(1-p) / d^2), worst-case p=0.5",
+    "note": "47 total clusters (23 untouched holdout) suffice for an initial empirical audit (half-width ~ +/-0.14 on holdout probability rate), NOT the stricter ~104-cluster holdout target (half-width <= +/-0.096).",
+    "target_ci_half_width_brier_0_05": 107,
+    "target_ci_half_width_prob_0_096": 104
+  },
+  "total_clusters_planned": 47
+}
