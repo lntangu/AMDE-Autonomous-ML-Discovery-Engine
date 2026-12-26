@@ -157,12 +157,40 @@ def main(argv: list[str] | None = None) -> int:
         "pip-audit": "AVAILABLE" if shutil.which("pip-audit") else "TOOL_NOT_INSTALLED_CVE_SCAN_PENDING",
         "cargo-audit": "AVAILABLE" if shutil.which("cargo-audit") else "TOOL_NOT_INSTALLED_CVE_SCAN_PENDING",
     }
+    # Profile-aware advisory summary combining verified local scan artifacts when present.
+    opt_advisories: list[dict[str, Any]] = []
+    pip_opt_file = root / "evidence" / "pip_audit_optional_env_report.json"
+    if pip_opt_file.is_file():
+        d_opt = json.loads(pip_opt_file.read_text(encoding="utf-8"))
+        for dep in d_opt.get("dependencies", []):
+            for v in dep.get("vulns", []):
+                opt_advisories.append({
+                    "package": dep.get("name"),
+                    "version": dep.get("version"),
+                    "id": v.get("id"),
+                    "fix_versions": v.get("fix_versions", []),
+                    "scope": "optional_provider_only",
+                    "blocks_optional_provider_qualification": True,
+                })
+    legacy_rust_advisories: list[dict[str, Any]] = []
+    osv_root_file = root / "evidence" / "osv_rustsec_root.json"
+    if osv_root_file.is_file():
+        d_rs = json.loads(osv_root_file.read_text(encoding="utf-8"))
+        legacy_rust_advisories = list(d_rs.get("vulnerable_packages", []))
+
     report = {
-        "schema": "amde-v8-security-supply-chain/1.0.0",
+        "schema": "amde-v8-security-supply-chain/1.1.0",
         "status": "PASS" if (not unsafe and not secrets) else "FAIL",
+        "profile_decisions": {
+            "core_classic": "PASS" if (not unsafe and not secrets) else "FAIL",
+            "aim": "PASS" if (not unsafe and not secrets) else "FAIL",
+            "full_optional_providers": "PASS_WITH_ADVISORIES" if opt_advisories else ("PASS" if (not unsafe and not secrets) else "FAIL"),
+        },
         "ast_unsafe_findings": unsafe,
         "secret_findings": secrets,
         "sbom_components_count": sbom["components_count"],
+        "optional_provider_advisories": opt_advisories,
+        "legacy_rust_lock_advisories": legacy_rust_advisories,
         "external_cve_scanners": scanners,
         "signing_status": "UNSIGNED_SHA256_VERIFIED_ONLY",
     }

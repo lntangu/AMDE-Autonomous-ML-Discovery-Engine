@@ -256,7 +256,8 @@
       "entrypoint_module": "amde_v8.calibration",
       "estimated_memory_mb": 16.0,
       "evidence_refs": [
-        "tests/test_v8_stage2_stage3.py"
+        "tests/test_v8_stage2_stage3.py",
+        "tests/test_v8_calibrated_predictor.py"
       ],
       "fallback_id": null,
       "known_failure_modes": [],
@@ -264,7 +265,7 @@
       "metadata": {},
       "optional_deps": [],
       "provenance": "amde_unified",
-      "qualification_status": "UNIT_TESTED",
+      "qualification_status": "INTEGRATION_TESTED",
       "required_deps": [],
       "required_profile": "classic",
       "requires_gpu": false,
