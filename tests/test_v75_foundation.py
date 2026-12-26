@@ -248,6 +248,43 @@ def test_resource_controller_v2_run_scoped_fails_closed_when_unavailable(monkeyp
     assert mon_res.memory_limit_enforced is False and mon_res.returncode == 0 and mon_res.stdout.strip() == "mon"
 
 
+def test_resource_controller_v2_single_trampoline_scope_failure_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess as _sp
+    import sys as _sys
+
+    real_popen = _sp.Popen
+    scope_calls: list[list[str]] = []
+
+    class _FakeFailScope:
+        returncode = 1
+
+        def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+            return "", "Failed to connect to bus"
+
+        def poll(self) -> int:
+            return 1
+
+        def kill(self) -> None:
+            pass
+
+    def _fake_popen(argv: list[str], **kwargs: object) -> object:
+        if argv and "systemd-run" in str(argv[0]):
+            scope_calls.append(argv)
+            return _FakeFailScope()
+        return real_popen(argv, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(_sp, "Popen", _fake_popen)
+    if _sys.platform != "linux":
+        pytest.skip("systemd-run fallback path is Linux-only")
+    with pytest.raises(HardMemoryEnforcementUnavailableError):
+        ResourceControllerV2.run_scoped_subprocess([_sys.executable, "-c", "print(1)"], memory_mb=64, require_hard_limit=True)
+    fb = ResourceControllerV2.run_scoped_subprocess([_sys.executable, "-c", "print('fb_ok')"], memory_mb=64, require_hard_limit=False)
+    assert fb.returncode == 0 and fb.stdout.strip() == "fb_ok"
+    assert fb.memory_limit_enforced is False and fb.scope_verified is False
+    assert fb.enforcement_level == EnforcementLevel.MONITORED
+    assert len(scope_calls) == 2
+
+
 def test_cas_artifacts_lineage_export_backup(tmp_path: Path) -> None:
     reg = ArtifactRegistry(tmp_path / "cas")
     d = reg.put_bytes(b"hello v75")

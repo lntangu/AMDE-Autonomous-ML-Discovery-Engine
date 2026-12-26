@@ -1,0 +1,158 @@
+{
+  "aci_conformal_2000_steps": {
+    "aci": {
+      "ci95_median_ms": [
+        343.233,
+        412.595
+      ],
+      "iqr_ms": 44.124,
+      "median_ms": 379.434,
+      "n": 10,
+      "p95_ms": 453.208
+    },
+    "aci_scaled": {
+      "ci95_median_ms": [
+        348.07,
+        362.739
+      ],
+      "iqr_ms": 9.346,
+      "median_ms": 353.168,
+      "n": 10,
+      "p95_ms": 363.257
+    },
+    "rolling_conformal": {
+      "ci95_median_ms": [
+        368.124,
+        415.768
+      ],
+      "iqr_ms": 20.488,
+      "median_ms": 385.847,
+      "n": 10,
+      "p95_ms": 441.103
+    },
+    "split_conformal": {
+      "ci95_median_ms": [
+        331.681,
+        358.279
+      ],
+      "iqr_ms": 6.482,
+      "median_ms": 336.212,
+      "n": 10,
+      "p95_ms": 365.872
+    }
+  },
+  "ceiling_verdict": "NEAR_PARETO_FRONTIER_WITHIN_ENVELOPE",
+  "closed_loop_controller_10_cands": {
+    "ci95_median_ms": [
+      9.885,
+      10.97
+    ],
+    "iqr_ms": 0.795,
+    "median_ms": 10.207,
+    "n": 10,
+    "p95_ms": 11.029
+  },
+  "environment": {
+    "cpu_count": 6,
+    "envelope": "WSL2_CPU_ONLY_WITH_DELEGATED_SYSTEMD_CGROUP_V2",
+    "gpu_tested": false,
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4"
+  },
+  "note": "Does NOT claim ABSOLUTE_GLOBAL_OPTIMUM; documents measured bottlenecks (e.g., redundant preflight systemd-run launch, SQLite synchronous=FULL fsync cost, pure-Python ACI loop) and unexplored GPU/Rust opportunities.",
+  "schema": "amde-v8-phase-k-ceiling-challenge/1.0.0",
+  "scoped_cgroup_v2_launch": {
+    "after_round1_resource_controller_v2": {
+      "ci95_median_ms": [
+        177.821,
+        186.256
+      ],
+      "iqr_ms": 4.235,
+      "median_ms": 180.331,
+      "n": 10,
+      "p95_ms": 187.869
+    },
+    "candidate_single_trampoline_verified": {
+      "ci95_median_ms": [
+        127.37,
+        173.987
+      ],
+      "iqr_ms": 38.416,
+      "median_ms": 147.252,
+      "n": 10,
+      "p95_ms": 194.904
+    },
+    "current_double_systemd_run": {
+      "ci95_median_ms": [
+        229.421,
+        258.594
+      ],
+      "iqr_ms": 14.272,
+      "median_ms": 234.981,
+      "n": 10,
+      "p95_ms": 268.179
+    },
+    "direct_unscoped_baseline": {
+      "ci95_median_ms": [
+        43.927,
+        45.926
+      ],
+      "iqr_ms": 1.049,
+      "median_ms": 44.389,
+      "n": 10,
+      "p95_ms": 46.847
+    },
+    "measured_speedup_ratio": 1.596,
+    "round1_latency_saved_ms": 54.65,
+    "round1_optimization_status": "APPLIED_AND_VERIFIED_IN_SRC_AMDE_V75_RESOURCES_PY",
+    "round1_real_speedup_ratio": 1.303,
+    "safety_preserved": "Single-launch trampoline validates memory.max, memory.swap.max, and cpu.max (both >0) BEFORE os.execvp; parent re-verifies receipt independently; Result=oom-kill attribution preserved; require_hard_limit=True fails closed; require_hard_limit=False falls back cleanly to MONITORED only when trampoline never ran target_cmd."
+  },
+  "startup": {
+    "cli_amde_v8_info": {
+      "ci95_median_ms": [
+        136.229,
+        160.979
+      ],
+      "iqr_ms": 18.505,
+      "median_ms": 153.361,
+      "n": 10,
+      "p95_ms": 162.91
+    },
+    "cold_import_aim_integration": {
+      "ci95_median_ms": [
+        156.978,
+        166.295
+      ],
+      "iqr_ms": 6.748,
+      "median_ms": 162.123,
+      "n": 10,
+      "p95_ms": 168.592
+    },
+    "cold_import_amde_v8": {
+      "ci95_median_ms": [
+        45.927,
+        49.531
+      ],
+      "iqr_ms": 2.164,
+      "median_ms": 47.8,
+      "n": 10,
+      "p95_ms": 49.623
+    }
+  },
+  "wal_ledger": {
+    "aim_ledger_200_events": {
+      "append_ms_per_event": 0.143,
+      "append_total_ms": 28.6,
+      "ok": true,
+      "verify_ms": 9.76
+    },
+    "v75_ledger_200_events": {
+      "append_ms_per_event": 0.244,
+      "append_total_ms": 48.75,
+      "count": 200,
+      "ok": true,
+      "verify_ms": 1.25
+    }
+  }
+}

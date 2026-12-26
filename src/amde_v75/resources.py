@@ -484,13 +484,17 @@ class ResourceControllerV2:
             unit_name = f"amde-rc-{uuid.uuid4().hex[:12]}.scope"
             with tempfile.NamedTemporaryFile(prefix="amde_rc_rcpt_", suffix=".json", delete=False) as tf:
                 receipt_path = Path(tf.name)
+            # Single-launch in-cgroup trampoline: reads actual cgroup v2 limits AND validates
+            # them before os.execvp(cmd), eliminating the redundant preflight systemd-run launch
+            # while guaranteeing target_cmd never starts unless kernel limits are verified.
+            req_cpu_flag = "1" if cpu_quota_pct is not None else "0"
             trampoline = (
                 "import json,os,pathlib,sys\n"
-                "rcpt=pathlib.Path(sys.argv[1]); cmd=sys.argv[2:]\n"
+                "rcpt=pathlib.Path(sys.argv[1]); req_m=int(sys.argv[2]); req_s=int(sys.argv[3]); req_c=sys.argv[4]=='1'; cmd=sys.argv[5:]\n"
                 "cg_rel=None\n"
                 "for ln in pathlib.Path('/proc/self/cgroup').read_text(errors='ignore').splitlines():\n"
                 " if ln.startswith('0::'): cg_rel=ln[3:].strip().lstrip('/')\n"
-                "info={'cg_rel':cg_rel,'memory_max':None,'memory_swap_max':None,'cpu_max':None,'memory_events_before':None,'exec_error':None}\n"
+                "info={'cg_rel':cg_rel,'memory_max':None,'memory_swap_max':None,'cpu_max':None,'memory_events_before':None,'exec_error':None,'limits_ok':False}\n"
                 "if cg_rel:\n"
                 " d=pathlib.Path('/sys/fs/cgroup')/cg_rel\n"
                 " for k,fn in (('memory_max','memory.max'),('memory_swap_max','memory.swap.max'),('cpu_max','cpu.max'),('memory_events_before','memory.events')):\n"
@@ -498,7 +502,15 @@ class ResourceControllerV2:
                 "  if p.is_file():\n"
                 "   try: info[k]=p.read_text(errors='ignore').strip()\n"
                 "   except OSError: pass\n"
+                "rm=str(info['memory_max'] or ''); rs=str(info['memory_swap_max'] or ''); rc_parts=str(info['cpu_max'] or '').split()\n"
+                "mm_ok=rm.isdigit() and int(rm)<=req_m\n"
+                "ms_ok=(rs.isdigit() and int(rs)<=req_s) if rs else True\n"
+                "cpu_ok=(len(rc_parts)==2 and rc_parts[0].isdigit() and rc_parts[1].isdigit() and int(rc_parts[0])>0 and int(rc_parts[1])>0) if req_c else True\n"
+                "info['limits_ok']=bool(mm_ok and ms_ok and cpu_ok)\n"
                 "rcpt.write_text(json.dumps(info),encoding='utf-8')\n"
+                "if not info['limits_ok']:\n"
+                " sys.stderr.write('AMDE_SCOPE_LIMIT_MISMATCH\\n')\n"
+                " sys.exit(126)\n"
                 "try: os.execvp(cmd[0],cmd)\n"
                 "except OSError as exc:\n"
                 " info['exec_error']=f'{type(exc).__name__}:{exc}'\n"
@@ -506,42 +518,19 @@ class ResourceControllerV2:
                 " sys.stderr.write(info['exec_error']+'\\n')\n"
                 " sys.exit(127)\n"
             )
-            # Preflight probe uses the EXACT same runtime properties (memory, swap, CPU, OOMPolicy).
-            probe_unit = f"amde-rc-probe-{uuid.uuid4().hex[:10]}.scope"
-            probe_cmd = cls.build_scoped_memory_command(
-                [sys.executable, "-c", "import pathlib; print(pathlib.Path('/proc/self/cgroup').read_text().strip())"],
+            argv = cls.build_scoped_memory_command(
+                [sys.executable, "-c", trampoline, str(receipt_path), str(req_mem_bytes), str(req_swap_bytes), req_cpu_flag, *target_cmd],
                 memory_mb=memory_mb,
                 cpu_quota_pct=cpu_quota_pct,
                 swap_max_mb=swap_max_mb,
-                unit_name=probe_unit,
+                unit_name=unit_name,
             )
-            try:
-                probe = subprocess.run(probe_cmd, capture_output=True, text=True, timeout=10, check=False)
-            finally:
-                cls._reset_failed_systemd_unit(probe_unit)
-            if probe.returncode == 0:
-                argv = cls.build_scoped_memory_command(
-                    [sys.executable, "-c", trampoline, str(receipt_path), *target_cmd],
-                    memory_mb=memory_mb,
-                    cpu_quota_pct=cpu_quota_pct,
-                    swap_max_mb=swap_max_mb,
-                    unit_name=unit_name,
-                )
-                enforced_mode = True
-                level = EnforcementLevel.ENFORCED
-                os_limit = float(int(memory_mb))
-                reason = f"systemd_run_user_scope_memory_max_{int(memory_mb)}M_swap_{int(swap_max_mb)}M" + (
-                    f"_cpu_{int(cpu_quota_pct)}pct" if cpu_quota_pct is not None else ""
-                )
-            else:
-                receipt_path.unlink(missing_ok=True)
-                receipt_path = None
-                unit_name = None
-                reason = f"NOT_AVAILABLE_IN_RUNNER:systemd_user_scope_failed:{probe.stderr.strip()[:120]}"
-                if require_hard_limit:
-                    raise HardMemoryEnforcementUnavailableError(reason)
-                argv = target_cmd
-                level = EnforcementLevel.MONITORED
+            enforced_mode = True
+            level = EnforcementLevel.ENFORCED
+            os_limit = float(int(memory_mb))
+            reason = f"systemd_run_user_scope_memory_max_{int(memory_mb)}M_swap_{int(swap_max_mb)}M" + (
+                f"_cpu_{int(cpu_quota_pct)}pct" if cpu_quota_pct is not None else ""
+            )
         else:
             sys_name = platform.system()
             reason = (
@@ -615,13 +604,66 @@ class ResourceControllerV2:
             cpu_ok = True
             if cpu_quota_pct is not None:
                 raw_cpu = str(receipt_info.get("cpu_max") or "").split()
-                cpu_ok = len(raw_cpu) == 2 and raw_cpu[0].isdigit() and raw_cpu[1].isdigit()
-            scope_verified = bool(mm_ok and ms_ok and cpu_ok)
+                cpu_ok = (
+                    len(raw_cpu) == 2
+                    and raw_cpu[0].isdigit()
+                    and raw_cpu[1].isdigit()
+                    and int(raw_cpu[0]) > 0
+                    and int(raw_cpu[1]) > 0
+                )
+            scope_verified = bool(mm_ok and ms_ok and cpu_ok and receipt_info.get("limits_ok", True))
             if raw_mm.isdigit():
                 actual_mem_mb = int(raw_mm) / (1024.0 * 1024.0)
 
         actual_enforced = bool(enforced_mode and scope_verified)
         if not actual_enforced and enforced_mode:
+            # Because the trampoline validates limits before os.execvp, target_cmd never ran
+            # when receipt_info is None or limits_ok is False. When require_hard_limit=False
+            # (and no OOM/timeout occurred), fall back cleanly to unscoped MONITORED execution.
+            if (
+                not require_hard_limit
+                and not timed_out
+                and systemd_res != "oom-kill"
+                and (receipt_info is None or not receipt_info.get("limits_ok", False))
+            ):
+                fb_reason = f"NOT_AVAILABLE_IN_RUNNER:systemd_user_scope_failed:{stderr_s.strip()[:120]}"
+                t_fb = time.perf_counter()
+                fb_timed_out = False
+                fb_proc = subprocess.Popen(target_cmd, **popen_kwargs)
+                try:
+                    fb_out, fb_err = fb_proc.communicate(timeout=timeout_s)
+                except subprocess.TimeoutExpired:
+                    fb_timed_out = True
+                    cls._terminate_process_group(fb_proc)
+                    try:
+                        fb_out, fb_err = fb_proc.communicate(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        fb_out, fb_err = "", ""
+                fb_el = (time.perf_counter() - t_fb) * 1000.0
+                fb_rc = fb_proc.returncode
+                fb_cause = (
+                    "timeout"
+                    if fb_timed_out
+                    else ("success" if fb_rc == 0 else ("external_sigkill" if fb_rc in (-9, 137) else ("external_signal" if fb_rc is not None and fb_rc < 0 else "nonzero_exit")))
+                )
+                return ScopedRunResult(
+                    returncode=fb_rc,
+                    stdout=fb_out,
+                    stderr=fb_err,
+                    timed_out=fb_timed_out,
+                    oom_killed=False,
+                    enforcement_level=EnforcementLevel.MONITORED,
+                    memory_limit_enforced=False,
+                    requested_memory_mb=int(memory_mb),
+                    os_enforced_limit_mb=None,
+                    elapsed_ms=fb_el,
+                    reason=fb_reason,
+                    termination_cause=fb_cause,
+                    scope_verified=False,
+                    systemd_result=systemd_res,
+                    verified_cgroup_limits=receipt_info,
+                    unit_name=unit_name,
+                )
             level = EnforcementLevel.MONITORED
             actual_mem_mb = None
             reason = f"scope_setup_or_limit_verification_failed:{reason}"

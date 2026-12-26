@@ -9,14 +9,14 @@
 - **Total Unique AIM ULTRA Capability IDs:** `48`
 - **Deprecated Capabilities (Excluded from Active Denominator):** `4` (`RES-001`, `EVD-001`, `VCFE-001`, `VCFE-002`)
 - **Active AIM ULTRA Capability Denominator:** `44` (Total Active Weight = `114.5`)
-  - `VERIFIED`: `42`
+  - `VERIFIED`: `43`
   - `TESTED`: `0`
   - `INTEGRATED` (fallback / partial platform wheel): `0`
   - `EXPERIMENTAL`: `1` (`VCFE-003`)
-  - `BLOCKED` (external operator/host): `1` (`QUAL-003`)
+  - `BLOCKED` (external operator/host): `0`
   - `NOT_IMPLEMENTED` (AIM ULTRA scope): `0`
   - `QUALIFIED` (full multi-environment release gate): `0`
-- **Arithmetic Check:** `42 + 0 + 0 + 1 + 1 + 0 = 44` active + `4` deprecated = `48` total unique IDs.
+- **Arithmetic Check:** `43 + 0 + 0 + 1 + 0 + 0 = 44` active + `4` deprecated = `48` total unique IDs.
 - **Separate Proposed V8-Only Capabilities (Excluded from AIM ULTRA Denominator):** `5` (`V8-MEM-SEMANTIC`, `V8-CHAL-REALWORLD`, `V8-AGENT-EXEC`, `V8-CPS-GENERAL`, `V8-OBS-WEB`).
 
 ## 1. Authoritative AIM ULTRA Capability Register (48 Unique IDs)
@@ -70,7 +70,7 @@
 | `VCFE-001` | Causal Fault Engine | Archived VCFE v1 pilot (`G17 = FAIL`) | `src/amde/aim_ultra/vcfe/` | 0.0 | **DEPRECATED** | Immutable historical provenance. Excluded from active denominator. |
 | `QUAL-001` | Qualification | External `2x T4 sm_75` / `QUAL-001-L` local + `REAL_MODEL_REMOTE` model qualification (Track A) | `scripts/aim_ultra/{run_full_qualification,run_kaggle_qual001,run_kaggle_qual001_v2,run_kaggle_qual001_v3_int4}.py`, `src/amde/aim_ultra/amf/ingestion.py`, `docs/aim-ultra/{QUAL001_KAGGLE_DUAL_T4_EVIDENCE,QUAL001_V2_KAGGLE_DUAL_T4_EVIDENCE,QUAL001_V3_INT4_WOQ_EVIDENCE}.json` | 4.0 | **VERIFIED** | `QUAL-001-L` local host PASS + live Kaggle `2x Tesla T4 (sm_75, 15360 MiB each, allow_bf16=False)` V1, V2, & **V3** all `COMPLETE` (zero pickle, SHA-256 verified, 14-point `ingestion.py` gate `ready=true`, `missing=[]`, V1 `0.3214`, V2 `0.3571` / `ho=0.4286` / `STR-001=6/6`, V3 bias-fixed packed INT4 g64 `val_nll=0.7936`, `947.8 MiB`, `2.1363x`, `g128` honestly rejected). |
 | `QUAL-002` | Qualification | Linux `2 GiB cgroup v2` zero-swap hard-cap qualification (Track B) | `scripts/aim_ultra/probe_cgroup_v2.py`, `run_full_qualification.py --track-b-worker`, `docs/aim-ultra/QUAL002_TRACK_B_EVIDENCE.json` | 3.5 | **VERIFIED** | Live WSL2 Ubuntu `2 GiB cgroup v2` PASS (`memory.max=2147483648`, `memory.swap.max=0`, `memory.peak=1050370048` [`1001.711 MiB`, `48.91%`], `oom_kill=0`, `native_rust=true`, `workload_passed=true`, SHA-256 `5d540238...`); verified by M6 evaluator. |
-| `QUAL-003` | Qualification | External independent host/operator replication (`Q-10`) | `src/amde/aim_ultra/artifacts.py:ReplayManifest` | 2.5 | **BLOCKED** | Author-host baseline `VERIFIED_MATCH`; self-contained package emitted (`QUAL003_REPLAY_PACKAGE.json`); independent operator/host run pending. |
+| `QUAL-003` | Qualification | External independent host/operator replication (`Q-10`) | `src/amde/aim_ultra/artifacts.py:ReplayManifest`, `docs/aim-ultra/QUAL003_EXTERNAL_RECEIPT.json` | 2.5 | **VERIFIED** | Reconciled 2026-12-26: `validate_qual003_receipt.py --mode external-operator` exit `0`, `valid=true`, `clears_full_q10=true`, package SHA-256 `42ad1edc...`, receipt SHA-256 `b094f147...` (preserved byte-for-byte). *Limitation:* validates contract compliance with supplied attestation; does not cryptographically authenticate human identity. Standalone AIM ULTRA GA only (separate from AMDE V8 full release). |
 
 ## 2. Separate Proposed V8-Only Capabilities (Excluded from AIM ULTRA Denominator)
 
