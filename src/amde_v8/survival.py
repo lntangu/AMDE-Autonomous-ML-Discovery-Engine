@@ -1,0 +1,638 @@
+"""Survival & Event-Time Intelligence Domain Pack (`survival_analysis`).
+
+Handles right-censored time-to-event data correctly instead of coercing censored
+observations into naive regression labels. Zero new dependencies (pure lazy NumPy/SciPy
+per PR-010).
+
+Important scientific boundary:
+- Predictive metrics (Harrell's C, Uno's IPCW C, IPCW Integrated Brier Score) do NOT
+  constitute clinical validity or medical advice (`medical_validity_claim: False`).
+- Cohort-aware / Leave-One-Cohort-Out (LOCO) evaluation reports each cohort separately
+  so abundant cohorts cannot mask poor unseen-population generalization.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from pathlib import Path
+from typing import Any, Sequence
+
+from amde_v75.core import ValidationError, strict_json_dumps, utc_now_iso
+from amde_v75.data import ArtifactRegistry, DatasetSpec, ExperimentStore, sha256_bytes
+from amde_v75.ledger import WalEventLedger
+from amde_v75.resources import ResourceControllerV2, ResourceProfile
+
+
+def _validate_survival_arrays(
+    X: Any,
+    times: Sequence[float],
+    events: Sequence[int],
+    cohorts: Sequence[str] | None = None,
+) -> tuple[Any, Any, Any]:
+    import numpy as np
+
+    X_arr = np.asarray(X, dtype=np.float64)
+    t_arr = np.asarray(times, dtype=np.float64)
+    e_arr = np.asarray(events, dtype=np.int64)
+    if X_arr.ndim != 2 or X_arr.shape[0] < 6:
+        raise ValidationError("Survival features X must be 2D with >= 6 rows")
+    if len(t_arr) != X_arr.shape[0] or len(e_arr) != X_arr.shape[0]:
+        raise ValidationError("times and events length must match X rows")
+    if not np.all(np.isfinite(t_arr)) or np.any(t_arr <= 0.0):
+        raise ValidationError("All event/censoring times must be finite and strictly > 0")
+    if not np.all((e_arr == 0) | (e_arr == 1)):
+        raise ValidationError("events must be binary {0=censored, 1=event}")
+    if cohorts is not None and len(cohorts) != X_arr.shape[0]:
+        raise ValidationError("cohorts length must match X rows")
+    return X_arr, t_arr, e_arr
+
+
+def _fit_median_scaler(X_tr: Any) -> tuple[Any, Any, Any]:
+    import numpy as np
+
+    medians = np.nanmedian(X_tr, axis=0)
+    medians = np.where(np.isfinite(medians), medians, 0.0)
+    filled = np.where(np.isfinite(X_tr), X_tr, medians)
+    mean = filled.mean(axis=0)
+    std = filled.std(axis=0)
+    std = np.where(std > 1e-8, std, 1.0)
+    return medians, mean, std
+
+
+def _apply_median_scaler(X: Any, medians: Any, mean: Any, std: Any) -> Any:
+    import numpy as np
+
+    filled = np.where(np.isfinite(X), X, medians)
+    return (filled - mean) / std
+
+
+class KaplanMeierEstimator:
+    """Exact product-limit survival curve estimator (also used for censoring G(t))."""
+
+    def __init__(self) -> None:
+        self.times_: list[float] = []
+        self.survival_: list[float] = []
+
+    def fit(self, times: Sequence[float], events: Sequence[int]) -> "KaplanMeierEstimator":
+        import numpy as np
+
+        t = np.asarray(times, dtype=np.float64)
+        e = np.asarray(events, dtype=np.int64)
+        if len(t) == 0 or len(t) != len(e):
+            raise ValidationError("KaplanMeier requires non-empty equal-length times and events")
+        uniq_t = np.unique(t)
+        s = 1.0
+        out_t: list[float] = []
+        out_s: list[float] = []
+        for ut in uniq_t:
+            at_risk = int(np.sum(t >= ut))
+            ev_count = int(np.sum((t == ut) & (e == 1)))
+            if at_risk > 0 and ev_count > 0:
+                s *= 1.0 - (ev_count / at_risk)
+                out_t.append(float(ut))
+                out_s.append(max(0.0, min(1.0, s)))
+        self.times_ = out_t
+        self.survival_ = out_s
+        return self
+
+    def predict_at(self, query_times: Sequence[float], *, min_prob: float = 0.0) -> Any:
+        import numpy as np
+
+        q = np.asarray(query_times, dtype=np.float64)
+        if not self.times_:
+            return np.full(q.shape, max(min_prob, 1.0), dtype=np.float64)
+        ut = np.asarray(self.times_, dtype=np.float64)
+        sv = np.asarray(self.survival_, dtype=np.float64)
+        # Right-continuous step function S(t) = S(t_k) where t_k <= t < t_{k+1}.
+        idx = np.searchsorted(ut, q, side="right") - 1
+        probs = np.where(idx < 0, 1.0, sv[np.clip(idx, 0, len(sv) - 1)])
+        return np.clip(probs, min_prob, 1.0)
+
+    def predict_survival(self, n_samples: int, time_grid: Sequence[float]) -> Any:
+        import numpy as np
+
+        curve = self.predict_at(time_grid)
+        return np.tile(curve, (int(n_samples), 1))
+
+
+class RegularizedCoxPH:
+    """L2-penalized Cox Proportional Hazards (Breslow partial likelihood + baseline H0)."""
+
+    def __init__(self, *, l2: float = 0.5) -> None:
+        self.l2 = float(l2)
+        self.beta_: Any = None
+        self.medians_: Any = None
+        self.mean_: Any = None
+        self.std_: Any = None
+        self.base_times_: Any = None
+        self.base_cum_hazard_: Any = None
+
+    def fit(self, X: Any, times: Sequence[float], events: Sequence[int]) -> "RegularizedCoxPH":
+        import numpy as np
+        from scipy.optimize import minimize
+
+        X_arr, t_arr, e_arr = _validate_survival_arrays(X, times, events)
+        if int(np.sum(e_arr)) < 2:
+            raise ValidationError("RegularizedCoxPH requires >= 2 uncensored events")
+        self.medians_, self.mean_, self.std_ = _fit_median_scaler(X_arr)
+        Z = _apply_median_scaler(X_arr, self.medians_, self.mean_, self.std_)
+        n, p = Z.shape
+
+        # Sort descending by time for O(n*p) cumulative risk-set sums!
+        order = np.argsort(-t_arr, kind="mergesort")
+        Zs = Z[order]
+        ts = t_arr[order]
+        es = e_arr[order]
+
+        # Group indices for Breslow ties.
+        uniq_desc, first_idx, counts = np.unique(-ts, return_index=True, return_counts=True)
+        uniq_desc = -uniq_desc  # descending unique times
+        tie_slices: list[tuple[int, int, int]] = []
+        for idx0, cnt in zip(first_idx, counts, strict=True):
+            i0 = int(idx0)
+            i1 = i0 + int(cnt)
+            d_k = int(np.sum(es[i0:i1]))
+            if d_k > 0:
+                tie_slices.append((i0, i1, d_k))
+
+        inv_n = 1.0 / max(1, n)
+
+        def neg_log_lik_and_grad(beta: Any) -> tuple[float, Any]:
+            eta = np.clip(Zs @ beta, -30.0, 30.0)
+            w = np.exp(eta)
+            cum_w = np.cumsum(w)
+            cum_wz = np.cumsum(Zs * w[:, None], axis=0)
+            ll = 0.0
+            grad = np.zeros(p, dtype=np.float64)
+            for i0, i1, d_k in tie_slices:
+                risk_end = i1 - 1
+                denom = max(1e-12, float(cum_w[risk_end]))
+                ev_mask = es[i0:i1] == 1
+                ll += float(np.sum(eta[i0:i1][ev_mask])) - d_k * math.log(denom)
+                grad += np.sum(Zs[i0:i1][ev_mask], axis=0) - d_k * (cum_wz[risk_end] / denom)
+            pen = 0.5 * self.l2 * float(np.dot(beta, beta))
+            nll = -(ll * inv_n) + pen
+            ngrad = -(grad * inv_n) + self.l2 * beta
+            return float(nll), ngrad
+
+        res = minimize(
+            neg_log_lik_and_grad,
+            np.zeros(p, dtype=np.float64),
+            method="L-BFGS-B",
+            jac=True,
+            options={"maxiter": 250, "ftol": 1e-10},
+        )
+        self.beta_ = np.asarray(res.x, dtype=np.float64)
+
+        # Exact Breslow baseline cumulative hazard H0(t) in ascending time order.
+        eta_all = np.clip(Zs @ self.beta_, -30.0, 30.0)
+        cum_w_all = np.cumsum(np.exp(eta_all))
+        asc_times: list[float] = []
+        asc_dh: list[float] = []
+        for i0, i1, d_k in reversed(tie_slices):
+            asc_times.append(float(ts[i0]))
+            asc_dh.append(d_k / max(1e-12, float(cum_w_all[i1 - 1])))
+        self.base_times_ = np.asarray(asc_times, dtype=np.float64)
+        self.base_cum_hazard_ = np.cumsum(np.asarray(asc_dh, dtype=np.float64))
+        return self
+
+    def predict_risk(self, X: Any) -> Any:
+        import numpy as np
+
+        Z = _apply_median_scaler(np.asarray(X, dtype=np.float64), self.medians_, self.mean_, self.std_)
+        return np.exp(np.clip(Z @ self.beta_, -30.0, 30.0))
+
+    def predict_survival(self, X: Any, time_grid: Sequence[float]) -> Any:
+        import numpy as np
+
+        risk = self.predict_risk(X)
+        q = np.asarray(time_grid, dtype=np.float64)
+        idx = np.searchsorted(self.base_times_, q, side="right") - 1
+        h0 = np.where(idx < 0, 0.0, self.base_cum_hazard_[np.clip(idx, 0, len(self.base_cum_hazard_) - 1)])
+        return np.exp(-np.outer(risk, h0))
+
+
+class WeibullAFT:
+    """L2-penalized exact right-censored Weibull Accelerated Failure Time MLE."""
+
+    def __init__(self, *, l2: float = 0.5) -> None:
+        self.l2 = float(l2)
+        self.beta_: Any = None
+        self.intercept_: float = 0.0
+        self.sigma_: float = 1.0
+        self.medians_: Any = None
+        self.mean_: Any = None
+        self.std_: Any = None
+
+    def fit(self, X: Any, times: Sequence[float], events: Sequence[int]) -> "WeibullAFT":
+        import numpy as np
+        from scipy.optimize import minimize
+
+        X_arr, t_arr, e_arr = _validate_survival_arrays(X, times, events)
+        if int(np.sum(e_arr)) < 2:
+            raise ValidationError("WeibullAFT requires >= 2 uncensored events")
+        self.medians_, self.mean_, self.std_ = _fit_median_scaler(X_arr)
+        Z = _apply_median_scaler(X_arr, self.medians_, self.mean_, self.std_)
+        n, p = Z.shape
+        log_t = np.log(t_arr)
+        inv_n = 1.0 / max(1, n)
+
+        def nll_and_grad(params: Any) -> tuple[float, Any]:
+            beta0 = float(params[0])
+            beta = params[1 : 1 + p]
+            log_sig = float(np.clip(params[1 + p], -3.0, 3.0))
+            sigma = math.exp(log_sig)
+            mu = beta0 + Z @ beta
+            u = np.clip((log_t - mu) / sigma, -25.0, 25.0)
+            exp_u = np.exp(u)
+            # Log-likelihood: e*(u - log_sig) - exp(u)
+            ll = np.sum(e_arr * (u - log_sig) - exp_u)
+            d_u = (exp_u - e_arr) * inv_n
+            # u = (log_t - mu) / sigma => du/d(mu) = -1/sigma, du/d(log_sigma) = -u
+            g_beta0 = float(-np.sum(d_u) / sigma)
+            g_beta = -(Z.T @ d_u) / sigma + self.l2 * beta
+            g_log_sig = float(np.sum(-d_u * u + e_arr * inv_n))
+            pen = 0.5 * self.l2 * float(np.dot(beta, beta))
+            nll = -(float(ll) * inv_n) + pen
+            grad = np.concatenate([[g_beta0], g_beta, [g_log_sig]])
+            return float(nll), grad
+
+        init = np.zeros(p + 2, dtype=np.float64)
+        init[0] = float(np.median(log_t))
+        res = minimize(nll_and_grad, init, method="L-BFGS-B", jac=True, options={"maxiter": 300, "ftol": 1e-10})
+        self.intercept_ = float(res.x[0])
+        self.beta_ = np.asarray(res.x[1 : 1 + p], dtype=np.float64)
+        self.sigma_ = math.exp(float(np.clip(res.x[1 + p], -3.0, 3.0)))
+        return self
+
+    def predict_risk(self, X: Any) -> Any:
+        import numpy as np
+
+        Z = _apply_median_scaler(np.asarray(X, dtype=np.float64), self.medians_, self.mean_, self.std_)
+        # Shorter predicted survival time => higher risk score.
+        mu = self.intercept_ + Z @ self.beta_
+        return np.exp(-np.clip(mu, -30.0, 30.0))
+
+    def predict_survival(self, X: Any, time_grid: Sequence[float]) -> Any:
+        import numpy as np
+
+        Z = _apply_median_scaler(np.asarray(X, dtype=np.float64), self.medians_, self.mean_, self.std_)
+        mu = self.intercept_ + Z @ self.beta_
+        log_q = np.log(np.maximum(1e-12, np.asarray(time_grid, dtype=np.float64)))
+        u = np.clip((log_q[None, :] - mu[:, None]) / self.sigma_, -30.0, 30.0)
+        return np.exp(-np.exp(u))
+
+
+def harrell_c_index(times: Sequence[float], events: Sequence[int], risk_scores: Sequence[float]) -> float:
+    """Exact Harrell's concordance index (higher risk => earlier event)."""
+    import numpy as np
+
+    t = np.asarray(times, dtype=np.float64)
+    e = np.asarray(events, dtype=np.int64)
+    r = np.asarray(risk_scores, dtype=np.float64)
+    concordant = 0.0
+    comparable = 0.0
+    n = len(t)
+    for i in range(n):
+        if e[i] != 1:
+            continue
+        for j in range(n):
+            if i == j:
+                continue
+            if t[i] < t[j] or (t[i] == t[j] and e[j] == 0):
+                comparable += 1.0
+                if r[i] > r[j]:
+                    concordant += 1.0
+                elif r[i] == r[j]:
+                    concordant += 0.5
+    if comparable == 0.0:
+        return 0.5
+    return float(concordant / comparable)
+
+
+def uno_ipcw_c_index(
+    train_times: Sequence[float],
+    train_events: Sequence[int],
+    test_times: Sequence[float],
+    test_events: Sequence[int],
+    risk_scores: Sequence[float],
+    *,
+    tau: float | None = None,
+    min_g: float = 0.05,
+) -> dict[str, Any]:
+    """Uno's IPCW C-index using training-only Kaplan-Meier censoring distribution G(t)."""
+    import numpy as np
+
+    tr_t = np.asarray(train_times, dtype=np.float64)
+    tr_c = 1 - np.asarray(train_events, dtype=np.int64)
+    km_c = KaplanMeierEstimator().fit(tr_t, tr_c)
+    t = np.asarray(test_times, dtype=np.float64)
+    e = np.asarray(test_events, dtype=np.int64)
+    r = np.asarray(risk_scores, dtype=np.float64)
+    cutoff = float(np.quantile(tr_t, 0.90)) if tau is None else float(tau)
+    g_vals = km_c.predict_at(t, min_prob=min_g)
+
+    num = 0.0
+    den = 0.0
+    pairs = 0
+    for i in range(len(t)):
+        if e[i] != 1 or t[i] >= cutoff:
+            continue
+        wi = 1.0 / (float(g_vals[i]) ** 2)
+        for j in range(len(t)):
+            if t[i] < t[j]:
+                den += wi
+                pairs += 1
+                if r[i] > r[j]:
+                    num += wi
+                elif r[i] == r[j]:
+                    num += 0.5 * wi
+    c_val = float(num / den) if den > 0.0 else 0.5
+    return {"uno_c_index": round(c_val, 6), "pairs_evaluated": pairs, "tau": round(cutoff, 6), "min_g_clip": min_g}
+
+
+def integrated_brier_score_ipcw(
+    train_times: Sequence[float],
+    train_events: Sequence[int],
+    test_times: Sequence[float],
+    test_events: Sequence[int],
+    surv_probs: Any,
+    time_grid: Sequence[float],
+    *,
+    min_g: float = 0.05,
+) -> dict[str, Any]:
+    """IPCW-weighted Integrated Brier Score via trapezoidal rule (training-only G(t))."""
+    import numpy as np
+
+    tr_t = np.asarray(train_times, dtype=np.float64)
+    tr_c = 1 - np.asarray(train_events, dtype=np.int64)
+    km_c = KaplanMeierEstimator().fit(tr_t, tr_c)
+
+    te_t = np.asarray(test_times, dtype=np.float64)
+    te_e = np.asarray(test_events, dtype=np.int64)
+    S = np.asarray(surv_probs, dtype=np.float64)
+    tg = np.asarray(time_grid, dtype=np.float64)
+    if S.shape != (len(te_t), len(tg)) or len(tg) < 2:
+        raise ValidationError("surv_probs must have shape (n_test, len(time_grid)) with >= 2 grid points")
+
+    g_at_grid = km_c.predict_at(tg, min_prob=min_g)
+    g_at_obs = km_c.predict_at(te_t, min_prob=min_g)
+    bs_curve: list[float] = []
+    for k, tk in enumerate(tg):
+        sk = np.clip(S[:, k], 0.0, 1.0)
+        m1 = (te_t <= tk) & (te_e == 1)
+        m2 = te_t > tk
+        contrib = np.zeros(len(te_t), dtype=np.float64)
+        contrib[m1] = (sk[m1] ** 2) / g_at_obs[m1]
+        contrib[m2] = ((1.0 - sk[m2]) ** 2) / g_at_grid[k]
+        bs_curve.append(float(np.mean(contrib)))
+
+    bs_arr = np.asarray(bs_curve, dtype=np.float64)
+    span = float(tg[-1] - tg[0])
+    ibs = float(np.trapezoid(bs_arr, tg) / span) if hasattr(np, "trapezoid") else float(np.trapz(bs_arr, tg) / span)
+    return {
+        "ibs": round(ibs, 6),
+        "brier_curve": [round(v, 6) for v in bs_curve],
+        "time_grid": [round(float(v), 6) for v in tg],
+        "min_g_clip": min_g,
+    }
+
+
+def _safe_time_grid(train_times: Any, train_events: Any, *, n_points: int = 12) -> Any:
+    import numpy as np
+
+    ev_times = train_times[train_events == 1]
+    base = ev_times if len(ev_times) >= 4 else train_times
+    lo = float(np.quantile(base, 0.15))
+    hi = float(np.quantile(base, 0.85))
+    if hi <= lo:
+        lo, hi = float(np.min(base)), float(np.max(base))
+    if hi <= lo:
+        hi = lo + 1.0
+    return np.linspace(lo, hi, n_points)
+
+
+def _stratified_event_folds(events: Any, *, n_splits: int, seed: int) -> list[tuple[Any, Any]]:
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    n = len(events)
+    idx0 = rng.permutation(np.where(events == 0)[0])
+    idx1 = rng.permutation(np.where(events == 1)[0])
+    k = max(2, min(int(n_splits), max(2, len(idx1))))
+    buckets: list[list[int]] = [[] for _ in range(k)]
+    for i, idx in enumerate(idx1):
+        buckets[i % k].append(int(idx))
+    for i, idx in enumerate(idx0):
+        buckets[i % k].append(int(idx))
+    all_idx = set(range(n))
+    folds: list[tuple[Any, Any]] = []
+    for b in buckets:
+        va = np.asarray(sorted(b), dtype=np.int64)
+        tr = np.asarray(sorted(all_idx - set(b)), dtype=np.int64)
+        if len(tr) >= 4 and len(va) >= 2:
+            folds.append((tr, va))
+    return folds
+
+
+@dataclass(frozen=True)
+class SurvivalRunReport:
+    run_id: str
+    status: str
+    censoring_rate: float
+    selected_model: str
+    cv_metrics: dict[str, Any]
+    cohort_metrics: dict[str, Any]
+    loco_ood_metrics: dict[str, Any]
+    medical_validity_claim: bool
+    resource_report: dict[str, Any]
+    report_artifact_sha256: str
+    ledger_head_seq: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "run_id": self.run_id,
+            "status": self.status,
+            "censoring_rate": self.censoring_rate,
+            "selected_model": self.selected_model,
+            "cv_metrics": self.cv_metrics,
+            "cohort_metrics": self.cohort_metrics,
+            "loco_ood_metrics": self.loco_ood_metrics,
+            "medical_validity_claim": self.medical_validity_claim,
+            "resource_report": self.resource_report,
+            "report_artifact_sha256": self.report_artifact_sha256,
+            "ledger_head_seq": self.ledger_head_seq,
+        }
+
+
+class SurvivalDiscoveryWorkflow:
+    """Canonical survival workflow: event-stratified CV + cohort & LOCO OOD evaluation + V7.5 provenance."""
+
+    def __init__(self, workspace_dir: str | Path, *, resource_profile: ResourceProfile | None = None) -> None:
+        self.workspace_dir = Path(workspace_dir)
+        self.workspace_dir.mkdir(parents=True, exist_ok=True)
+        self.resources = ResourceControllerV2(resource_profile or ResourceProfile(max_threads=2))
+
+    def run(
+        self,
+        X: Any,
+        times: Sequence[float],
+        events: Sequence[int],
+        *,
+        cohorts: Sequence[str] | None = None,
+        run_id: str = "survival-run-001",
+        dataset_id: str = "survival_dataset",
+        n_splits: int = 4,
+        l2: float = 0.5,
+        seed: int = 42,
+    ) -> SurvivalRunReport:
+        import numpy as np
+
+        X_arr, t_arr, e_arr = _validate_survival_arrays(X, times, events, cohorts=cohorts)
+        n = int(X_arr.shape[0])
+        censor_rate = round(float(1.0 - np.mean(e_arr)), 6)
+        mem_rep = self.resources.verify_enforcement(require_hard_limit=False).to_dict()
+        folds = _stratified_event_folds(e_arr, n_splits=n_splits, seed=seed)
+        if not folds:
+            raise ValidationError("Insufficient data/events to construct survival CV folds")
+
+        models = ("kaplan_meier", "cox_ph_l2", "weibull_aft")
+        grid = _safe_time_grid(t_arr, e_arr)
+        oof_risk: dict[str, Any] = {m: np.zeros(n, dtype=np.float64) for m in models}
+        oof_surv: dict[str, Any] = {m: np.zeros((n, len(grid)), dtype=np.float64) for m in models}
+        oof_seen = np.zeros(n, dtype=bool)
+        uno_fold_scores: dict[str, list[float]] = {m: [] for m in models}
+        ibs_fold_scores: dict[str, list[float]] = {m: [] for m in models}
+
+        for tr, va in folds:
+            oof_seen[va] = True
+            km = KaplanMeierEstimator().fit(t_arr[tr], e_arr[tr])
+            cox = RegularizedCoxPH(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr])
+            aft = WeibullAFT(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr])
+            preds_r = {"kaplan_meier": np.ones(len(va)), "cox_ph_l2": cox.predict_risk(X_arr[va]), "weibull_aft": aft.predict_risk(X_arr[va])}
+            preds_s = {"kaplan_meier": km.predict_survival(len(va), grid), "cox_ph_l2": cox.predict_survival(X_arr[va], grid), "weibull_aft": aft.predict_survival(X_arr[va], grid)}
+            for m in models:
+                oof_risk[m][va] = preds_r[m]
+                oof_surv[m][va] = preds_s[m]
+                uno_fold_scores[m].append(uno_ipcw_c_index(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], preds_r[m])["uno_c_index"])
+                ibs_fold_scores[m].append(integrated_brier_score_ipcw(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], preds_s[m], grid)["ibs"])
+
+        # Add rank-normalized Cox+AFT blend (evaluated strictly OOF; kept only if >= best single).
+        blend_risk = 0.5 * (oof_risk["cox_ph_l2"] / max(1e-9, float(np.median(oof_risk["cox_ph_l2"][oof_seen])))) + 0.5 * (
+            oof_risk["weibull_aft"] / max(1e-9, float(np.median(oof_risk["weibull_aft"][oof_seen])))
+        )
+        blend_surv = 0.5 * oof_surv["cox_ph_l2"] + 0.5 * oof_surv["weibull_aft"]
+        oof_risk["cox_aft_blend"] = blend_risk
+        oof_surv["cox_aft_blend"] = blend_surv
+
+        cv_metrics: dict[str, Any] = {}
+        for m in (*models, "cox_aft_blend"):
+            hc = round(harrell_c_index(t_arr[oof_seen], e_arr[oof_seen], oof_risk[m][oof_seen]), 6)
+            if m in uno_fold_scores:
+                uc = round(sum(uno_fold_scores[m]) / len(uno_fold_scores[m]), 6)
+                ibs = round(sum(ibs_fold_scores[m]) / len(ibs_fold_scores[m]), 6)
+            else:
+                b_ibs = [integrated_brier_score_ipcw(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], blend_surv[va], grid)["ibs"] for tr, va in folds]
+                b_uc = [uno_ipcw_c_index(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], blend_risk[va])["uno_c_index"] for tr, va in folds]
+                uc = round(sum(b_uc) / len(b_uc), 6)
+                ibs = round(sum(b_ibs) / len(b_ibs), 6)
+            cv_metrics[m] = {"harrell_c_index": hc, "mean_fold_uno_c_index": uc, "mean_fold_ipcw_ibs": ibs}
+
+        best_single = max(("cox_ph_l2", "weibull_aft"), key=lambda m: (cv_metrics[m]["harrell_c_index"], -cv_metrics[m]["mean_fold_ipcw_ibs"]))
+        if cv_metrics["cox_aft_blend"]["harrell_c_index"] >= cv_metrics[best_single]["harrell_c_index"] and cv_metrics["cox_aft_blend"]["mean_fold_ipcw_ibs"] <= cv_metrics[best_single]["mean_fold_ipcw_ibs"]:
+            selected_model = "cox_aft_blend"
+        else:
+            selected_model = best_single
+
+        # Independent per-cohort OOF metrics + Leave-One-Cohort-Out (LOCO) OOD evaluation.
+        cohort_metrics: dict[str, Any] = {}
+        loco_metrics: dict[str, Any] = {}
+        if cohorts is not None:
+            coh_arr = np.asarray(cohorts)
+            uniq_c = sorted(set(str(c) for c in cohorts))
+            for cname in uniq_c:
+                mask = (coh_arr == cname) & oof_seen
+                if int(np.sum(mask)) >= 4 and int(np.sum(e_arr[mask])) >= 1:
+                    cohort_metrics[cname] = {
+                        "n": int(np.sum(mask)),
+                        "censoring_rate": round(float(1.0 - np.mean(e_arr[mask])), 6),
+                        "harrell_c_index": round(harrell_c_index(t_arr[mask], e_arr[mask], oof_risk[selected_model][mask]), 6),
+                    }
+            if len(uniq_c) >= 2:
+                for held_out in uniq_c:
+                    va_m = coh_arr == held_out
+                    tr_m = ~va_m
+                    if int(np.sum(e_arr[tr_m])) < 2 or int(np.sum(e_arr[va_m])) < 1 or int(np.sum(va_m)) < 4:
+                        continue
+                    c_fit = RegularizedCoxPH(l2=l2).fit(X_arr[tr_m], t_arr[tr_m], e_arr[tr_m])
+                    a_fit = WeibullAFT(l2=l2).fit(X_arr[tr_m], t_arr[tr_m], e_arr[tr_m])
+                    r_va = c_fit.predict_risk(X_arr[va_m]) if selected_model == "cox_ph_l2" else (a_fit.predict_risk(X_arr[va_m]) if selected_model == "weibull_aft" else 0.5 * c_fit.predict_risk(X_arr[va_m]) / max(1e-9, float(np.median(c_fit.predict_risk(X_arr[tr_m])))) + 0.5 * a_fit.predict_risk(X_arr[va_m]) / max(1e-9, float(np.median(a_fit.predict_risk(X_arr[tr_m])))))
+                    s_va = c_fit.predict_survival(X_arr[va_m], grid) if selected_model == "cox_ph_l2" else (a_fit.predict_survival(X_arr[va_m], grid) if selected_model == "weibull_aft" else 0.5 * c_fit.predict_survival(X_arr[va_m], grid) + 0.5 * a_fit.predict_survival(X_arr[va_m], grid))
+                    loco_metrics[held_out] = {
+                        "train_n": int(np.sum(tr_m)),
+                        "test_n": int(np.sum(va_m)),
+                        "harrell_c_index": round(harrell_c_index(t_arr[va_m], e_arr[va_m], r_va), 6),
+                        "uno_c_index": uno_ipcw_c_index(t_arr[tr_m], e_arr[tr_m], t_arr[va_m], e_arr[va_m], r_va)["uno_c_index"],
+                        "ipcw_ibs": integrated_brier_score_ipcw(t_arr[tr_m], e_arr[tr_m], t_arr[va_m], e_arr[va_m], s_va, grid)["ibs"],
+                    }
+
+        ds_sha = sha256_bytes(X_arr.tobytes() + t_arr.tobytes() + e_arr.tobytes())
+        registry = ArtifactRegistry(self.workspace_dir / "cas")
+        with (
+            WalEventLedger(self.workspace_dir / "ledger.sqlite3") as ledger,
+            ExperimentStore(self.workspace_dir / "experiments.sqlite3") as store,
+        ):
+            store.register_dataset(DatasetSpec(dataset_id, "survival-v1", (n, int(X_arr.shape[1])), "float64", tuple(f"f{i}" for i in range(int(X_arr.shape[1]))), ds_sha))
+            store.record_experiment(
+                f"{run_id}:{selected_model}",
+                dataset_id,
+                selected_model,
+                "harrell_c_index",
+                cv_metrics[selected_model]["harrell_c_index"],
+                seed,
+                {"censoring_rate": censor_rate, "medical_validity_claim": False, "ipcw_ibs": cv_metrics[selected_model]["mean_fold_ipcw_ibs"]},
+            )
+            rep_doc = {
+                "run_id": run_id,
+                "created_at": utc_now_iso(),
+                "dataset_sha256": ds_sha,
+                "censoring_rate": censor_rate,
+                "selected_model": selected_model,
+                "cv_metrics": cv_metrics,
+                "cohort_metrics": cohort_metrics,
+                "loco_ood_metrics": loco_metrics,
+                "medical_validity_claim": False,
+                "resource_report": mem_rep,
+            }
+            rep_sha = registry.put_bytes(strict_json_dumps(rep_doc).encode("utf-8"))
+            ledger.append(f"{run_id}:done", "SURVIVAL_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "selected_model": selected_model, "medical_validity_claim": False}, actor="amde_v8.survival")
+            ok_chain, head_seq, chain_msg = ledger.verify_chain_streaming()
+            if not ok_chain:
+                raise RuntimeError(f"WAL ledger verification failed: {chain_msg}")
+
+        return SurvivalRunReport(
+            run_id=run_id,
+            status="COMPLETED",
+            censoring_rate=censor_rate,
+            selected_model=selected_model,
+            cv_metrics=cv_metrics,
+            cohort_metrics=cohort_metrics,
+            loco_ood_metrics=loco_metrics,
+            medical_validity_claim=False,
+            resource_report=mem_rep,
+            report_artifact_sha256=rep_sha,
+            ledger_head_seq=head_seq,
+        )
+
+
+__all__ = [
+    "KaplanMeierEstimator",
+    "RegularizedCoxPH",
+    "SurvivalDiscoveryWorkflow",
+    "SurvivalRunReport",
+    "WeibullAFT",
+    "harrell_c_index",
+    "integrated_brier_score_ipcw",
+    "uno_ipcw_c_index",
+]

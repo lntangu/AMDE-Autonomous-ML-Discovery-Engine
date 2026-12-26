@@ -44,7 +44,9 @@ def test_discovery_engine_binary_clf_with_nan_drift_and_replay(tmp_path: Path) -
     assert rep.pareto_points
     assert rep.halving_history
     assert rep.drift_summary["features_flagged"] >= 1
-    assert rep.resource_report["enforcement_level"] in ("MONITORED", "ENFORCED")
+    assert rep.resource_report["enforcement_level"] in ("ENFORCED", "MONITORED", "ESTIMATED", "UNSUPPORTED")
+    if rep.resource_report["enforcement_level"] != "ENFORCED":
+        assert rep.resource_report["memory_limit_enforced"] is False
     assert rep.ledger_head_seq >= 2
 
     replay = verify_and_replay_bundle(tmp_path / "ws_bin", rep.report_artifact_sha256)

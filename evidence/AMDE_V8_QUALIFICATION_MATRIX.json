@@ -110,6 +110,35 @@
       "verification_status": "VERIFIED"
     },
     {
+      "capability_id": "amde.v8.domain.ranking_recommendation",
+      "evidence_refs": [
+        "tests/test_v8_survival_and_ranking_packs.py"
+      ],
+      "known_failure_modes": [
+        "within_query_split_leakage",
+        "cold_start_zero_signal"
+      ],
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
+      "capability_id": "amde.v8.domain.survival_analysis",
+      "evidence_refs": [
+        "tests/test_v8_survival_and_ranking_packs.py"
+      ],
+      "known_failure_modes": [
+        "ph_assumption_violation",
+        "heavy_censoring_tail_instability",
+        "cohort_shift"
+      ],
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "runnable_in_env": true,
+      "verification_status": "VERIFIED"
+    },
+    {
       "capability_id": "amde.v8.failure_diagnosis",
       "evidence_refs": [
         "tests/test_v8_phase_aj_ak_al_am.py"
@@ -436,7 +465,7 @@
     }
   ],
   "schema": "amde-v8-qualification-matrix/1.0.0",
-  "total_capabilities": 33,
+  "total_capabilities": 35,
   "voi_calibration_status": "UNCALIBRATED_FAILED_TO_BEAT_CONSTANT_BASELINE_ON_116_HOLDOUT",
   "voi_strict_dedup_holdout_count": 101
 }

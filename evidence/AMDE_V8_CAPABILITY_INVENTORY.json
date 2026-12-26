@@ -371,6 +371,110 @@
       "availability": {
         "entrypoint_present": true,
         "optional_deps": {},
+        "required_deps": {
+          "numpy": true,
+          "scipy": true
+        },
+        "runnable": true
+      },
+      "capability_id": "amde.v8.domain.ranking_recommendation",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.ranking",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_survival_and_ranking_packs.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "within_query_split_leakage",
+        "cold_start_zero_signal"
+      ],
+      "license_name": "MIT",
+      "metadata": {},
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_deps": [
+        "numpy",
+        "scipy"
+      ],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "domain_packs",
+      "supported_metrics": [
+        "ndcg@10",
+        "map@10",
+        "mrr"
+      ],
+      "supported_modalities": [
+        "tabular"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "ranking"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
+        "required_deps": {
+          "numpy": true,
+          "scipy": true
+        },
+        "runnable": true
+      },
+      "capability_id": "amde.v8.domain.survival_analysis",
+      "constraints": [],
+      "entrypoint_module": "amde_v8.survival",
+      "estimated_memory_mb": 128.0,
+      "evidence_refs": [
+        "tests/test_v8_survival_and_ranking_packs.py"
+      ],
+      "fallback_id": null,
+      "known_failure_modes": [
+        "ph_assumption_violation",
+        "heavy_censoring_tail_instability",
+        "cohort_shift"
+      ],
+      "license_name": "MIT",
+      "metadata": {
+        "medical_validity_claim": false
+      },
+      "optional_deps": [],
+      "provenance": "amde_unified",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_deps": [
+        "numpy",
+        "scipy"
+      ],
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runtime_class": "fast_cpu",
+      "subsystem": "domain_packs",
+      "supported_metrics": [
+        "harrell_c_index",
+        "uno_c_index",
+        "ipcw_ibs"
+      ],
+      "supported_modalities": [
+        "tabular"
+      ],
+      "supported_regimes": [],
+      "supported_tasks": [
+        "scientific_discovery",
+        "regression"
+      ],
+      "verification_status": "VERIFIED",
+      "version": "8.0.0rc1"
+    },
+    {
+      "availability": {
+        "entrypoint_present": true,
+        "optional_deps": {},
         "required_deps": {},
         "runnable": true
       },
@@ -1523,6 +1627,6 @@
       "version": "8.0.0rc1"
     }
   ],
-  "count": 33,
+  "count": 35,
   "schema": "amde-v8-capability-inventory/1.0.0"
 }
