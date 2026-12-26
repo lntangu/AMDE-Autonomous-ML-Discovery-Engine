@@ -1,0 +1,48 @@
+{
+  "best_loocv_model": "logreg_1feat_log_n",
+  "cal_feature_pearson_r_with_voi": {
+    "base_train_score": -0.193,
+    "log_d": -0.0508,
+    "log_n": 0.5753,
+    "mean_cv_ratio": 0.1468,
+    "zero_var_frac": 0.2031
+  },
+  "cal_n": 23,
+  "cal_pos_rate": 0.5217,
+  "evidence_scope": "HISTORICAL_CAL_COHORT_ONLY_N23_NO_HOLDOUT_PEEKING",
+  "hypothesis_for_v3": "Replace 5-feature LogReg with parsimonious 1-feature log_n LogReg (or Beta-Binomial baseline) in future frozen V3 study once >=56 additional independent families are sourced. Do NOT re-evaluate on V2 holdouts and call it prospective.",
+  "loocv_comparison": {
+    "beta_binomial_prevalence": {
+      "loocv_brier": 0.27076,
+      "loocv_ece_5bin": 0.00181,
+      "pred_max": 0.5417,
+      "pred_min": 0.5
+    },
+    "logreg_1feat_log_n": {
+      "loocv_brier": 0.19025,
+      "loocv_ece_5bin": 0.10321,
+      "pred_max": 0.9007,
+      "pred_min": 0.0462
+    },
+    "logreg_2feat_log_n_base_tr": {
+      "loocv_brier": 0.2005,
+      "loocv_ece_5bin": 0.14687,
+      "pred_max": 0.9159,
+      "pred_min": 0.033
+    },
+    "logreg_5feat_v1_v2": {
+      "loocv_brier": 0.24984,
+      "loocv_ece_5bin": 0.16636,
+      "pred_max": 0.8745,
+      "pred_min": 0.0375
+    },
+    "task_stratified_beta_binomial": {
+      "loocv_brier": 0.28417,
+      "loocv_ece_5bin": 0.18086,
+      "pred_max": 0.6667,
+      "pred_min": 0.4375
+    }
+  },
+  "openml_offset_10000_15000_active_count": 0,
+  "schema": "amde-v8-aim-voi-cal-only-diagnosis/1.0.0"
+}
