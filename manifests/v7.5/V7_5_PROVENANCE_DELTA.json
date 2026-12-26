@@ -47,8 +47,8 @@
     {
       "path": "pyproject.toml",
       "v7_1_1_sha256": "ef3c71bdca3a0eabf4e43d2caa26d55cf29648e486b132afc4c195f6eb8760ec",
-      "v7_5_sha256": "80de1f4ef757db6d30bb63a235037f1a090b28604a9b2ebe083db94197a47b37",
-      "rationale": "C6 V7.5 branch-only registration of amde-ultra and aim-ultra console scripts (version remains 7.1.1 until AIM_ULTRA_GO)."
+      "v7_5_sha256": "79b26e7e802915d4c7e7392e02ce58a0a522434d67b030409910431332ea30e4",
+      "rationale": "C6 V7.5 branch-only registration of amde-ultra/aim-ultra scripts + V8 optional extras (gbdt, viz, v7-compat, signing, full-vision, full-audio) and package-data bundling of amde_v8/domain_packs/*/domain_manifest.json (fixes 0->6 manifests in wheels). Package version 7.1.1 and base dependencies unchanged."
     },
     {
       "path": "src/amde/runtime/job.py",

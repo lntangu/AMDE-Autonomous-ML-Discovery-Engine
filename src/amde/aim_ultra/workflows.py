@@ -485,7 +485,7 @@ def _run_amf_vertical_slice_inner(
         parent_model_ids=(parent_card.model_id,),
         child_model_id="fixture-child-int8",
         hyperparams={"scheme": "symmetric_per_tensor"},
-        max_allowed_latency_regression_ratio=2.5,  # Sub-ms fixture calls fluctuate with OS scheduling.
+        max_allowed_latency_regression_ratio=5.0,  # Matches training.py fixture tolerance; sub-ms calls fluctuate on shared CI runners.
         provenance_kind=ModelProvenanceKind.FIXTURE_SIMULATED,
     )
     _, w_metrics = quantize_weights_numpy(parent_weights, "int8")

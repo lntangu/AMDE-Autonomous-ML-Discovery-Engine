@@ -1,0 +1,386 @@
+{
+  "datasets": [
+    {
+      "censoring_rate": 0.0657,
+      "citation": "John D. Kalbfleisch and Ross L. Prentice. The Statistical Analysis of Failure Time Data. John Wiley & Sons, Jan. 25, 2011. 464 pp. ISBN: 978-1-118-03123-0.",
+      "did": 46166,
+      "event_count": 128,
+      "event_encoding_note": "standard binary 0=censored, 1=event",
+      "feature_names": [
+        "trt_cat",
+        "celltype_cat",
+        "karno",
+        "diagtime",
+        "age",
+        "prior_cat"
+      ],
+      "licence": "Publicly available",
+      "medical_validity_claim": false,
+      "n_features": 6,
+      "n_rows": 137,
+      "name": "veteran",
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.696274,
+              "mean_fold_ipcw_ibs": 0.173639,
+              "mean_fold_uno_c_index": 0.692553
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.695366,
+              "mean_fold_ipcw_ibs": 0.174503,
+              "mean_fold_uno_c_index": 0.693072
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.207127,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.695252,
+              "mean_fold_ipcw_ibs": 0.173269,
+              "mean_fold_uno_c_index": 0.697359
+            }
+          },
+          "seed": 11,
+          "selected_model": "cox_aft_blend"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.691731,
+              "mean_fold_ipcw_ibs": 0.176345,
+              "mean_fold_uno_c_index": 0.692241
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.69582,
+              "mean_fold_ipcw_ibs": 0.17628,
+              "mean_fold_uno_c_index": 0.690449
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.20861,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.685143,
+              "mean_fold_ipcw_ibs": 0.177082,
+              "mean_fold_uno_c_index": 0.68844
+            }
+          },
+          "seed": 22,
+          "selected_model": "cox_ph_l2"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.686733,
+              "mean_fold_ipcw_ibs": 0.17628,
+              "mean_fold_uno_c_index": 0.687922
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.693662,
+              "mean_fold_ipcw_ibs": 0.17702,
+              "mean_fold_uno_c_index": 0.691934
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.2084,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.679237,
+              "mean_fold_ipcw_ibs": 0.176131,
+              "mean_fold_uno_c_index": 0.687199
+            }
+          },
+          "seed": 33,
+          "selected_model": "cox_ph_l2"
+        }
+      ],
+      "sha256": "7dac96c3083f932d2251bf2b589ff7aec432e28c50375a08dd8e5d82736f3005",
+      "source": "openml:46166",
+      "status": "EVALUATED",
+      "summary": {
+        "cox_aft_blend": {
+          "mean_harrell_c": 0.691579,
+          "mean_ipcw_ibs": 0.175421,
+          "mean_uno_c": 0.690905
+        },
+        "cox_ph_l2": {
+          "mean_harrell_c": 0.694949,
+          "mean_ipcw_ibs": 0.175934,
+          "mean_uno_c": 0.691818
+        },
+        "kaplan_meier": {
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.208046,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "mean_harrell_c": 0.686544,
+          "mean_ipcw_ibs": 0.175494,
+          "mean_uno_c": 0.690999
+        }
+      }
+    },
+    {
+      "censoring_rate": 0.2814,
+      "citation": "C L Loprinzi et al. Prospective evaluation of prognostic variables from patient-completed questionnaires. North Central Cancer Treatment Group. eng. In: Journal of clinical oncology : official journal of the American Society of Clinical Onc",
+      "did": 46162,
+      "event_count": 120,
+      "event_encoding_note": "standard binary 0=censored, 1=event",
+      "feature_names": [
+        "inst_cat",
+        "age",
+        "sex_cat",
+        "ph.ecog",
+        "ph.karno",
+        "pat.karno",
+        "meal.cal",
+        "wt.loss"
+      ],
+      "licence": "Publicly available",
+      "medical_validity_claim": false,
+      "n_features": 8,
+      "n_rows": 167,
+      "name": "lung",
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.613877,
+              "mean_fold_ipcw_ibs": 0.202311,
+              "mean_fold_uno_c_index": 0.596596
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.618894,
+              "mean_fold_ipcw_ibs": 0.202946,
+              "mean_fold_uno_c_index": 0.595449
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.211968,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.611132,
+              "mean_fold_ipcw_ibs": 0.202204,
+              "mean_fold_uno_c_index": 0.59305
+            }
+          },
+          "seed": 11,
+          "selected_model": "cox_ph_l2"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.597312,
+              "mean_fold_ipcw_ibs": 0.20829,
+              "mean_fold_uno_c_index": 0.598594
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.602518,
+              "mean_fold_ipcw_ibs": 0.208322,
+              "mean_fold_uno_c_index": 0.598904
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.213406,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.593147,
+              "mean_fold_ipcw_ibs": 0.208844,
+              "mean_fold_uno_c_index": 0.598724
+            }
+          },
+          "seed": 22,
+          "selected_model": "cox_ph_l2"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.608766,
+              "mean_fold_ipcw_ibs": 0.203532,
+              "mean_fold_uno_c_index": 0.596967
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.612363,
+              "mean_fold_ipcw_ibs": 0.203806,
+              "mean_fold_uno_c_index": 0.599725
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.210569,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.603938,
+              "mean_fold_ipcw_ibs": 0.203879,
+              "mean_fold_uno_c_index": 0.59212
+            }
+          },
+          "seed": 33,
+          "selected_model": "cox_ph_l2"
+        }
+      ],
+      "sha256": "436820584eb2487ad43a692e9cd300a75d2422c7ef142d73683586dd7bd4ae8b",
+      "source": "openml:46162",
+      "status": "EVALUATED",
+      "summary": {
+        "cox_aft_blend": {
+          "mean_harrell_c": 0.606652,
+          "mean_ipcw_ibs": 0.204711,
+          "mean_uno_c": 0.597386
+        },
+        "cox_ph_l2": {
+          "mean_harrell_c": 0.611258,
+          "mean_ipcw_ibs": 0.205025,
+          "mean_uno_c": 0.598026
+        },
+        "kaplan_meier": {
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.211981,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "mean_harrell_c": 0.602739,
+          "mean_ipcw_ibs": 0.204976,
+          "mean_uno_c": 0.594631
+        }
+      }
+    },
+    {
+      "censoring_rate": 0.4823,
+      "citation": "David W Hosmer Jr, Stanley Lemeshow, and Susanne May. Applied survival analysis: regression modeling of time-to-event data. Vol. 618. John Wiley & Sons, 2011",
+      "did": 46169,
+      "event_count": 249,
+      "event_encoding_note": "standard binary 0=censored, 1=event",
+      "feature_names": [
+        "age",
+        "chf",
+        "cpk",
+        "lenstay",
+        "miord",
+        "mitype_cat",
+        "sexF",
+        "sho",
+        "year_cat"
+      ],
+      "licence": "Publicly available",
+      "medical_validity_claim": false,
+      "n_features": 9,
+      "n_rows": 481,
+      "name": "whas",
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.747699,
+              "mean_fold_ipcw_ibs": 0.18531,
+              "mean_fold_uno_c_index": 0.725524
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.74808,
+              "mean_fold_ipcw_ibs": 0.173865,
+              "mean_fold_uno_c_index": 0.725458
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.224922,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.74557,
+              "mean_fold_ipcw_ibs": 0.203443,
+              "mean_fold_uno_c_index": 0.722082
+            }
+          },
+          "seed": 11,
+          "selected_model": "cox_ph_l2"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.743434,
+              "mean_fold_ipcw_ibs": 0.184837,
+              "mean_fold_uno_c_index": 0.712155
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.744431,
+              "mean_fold_ipcw_ibs": 0.173161,
+              "mean_fold_uno_c_index": 0.716327
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.224222,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.740838,
+              "mean_fold_ipcw_ibs": 0.203185,
+              "mean_fold_uno_c_index": 0.709339
+            }
+          },
+          "seed": 22,
+          "selected_model": "cox_ph_l2"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "harrell_c_index": 0.746886,
+              "mean_fold_ipcw_ibs": 0.184462,
+              "mean_fold_uno_c_index": 0.710327
+            },
+            "cox_ph_l2": {
+              "harrell_c_index": 0.748216,
+              "mean_fold_ipcw_ibs": 0.172608,
+              "mean_fold_uno_c_index": 0.7124
+            },
+            "kaplan_meier": {
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.224388,
+              "mean_fold_uno_c_index": 0.5
+            },
+            "weibull_aft": {
+              "harrell_c_index": 0.743662,
+              "mean_fold_ipcw_ibs": 0.203023,
+              "mean_fold_uno_c_index": 0.708929
+            }
+          },
+          "seed": 33,
+          "selected_model": "cox_ph_l2"
+        }
+      ],
+      "sha256": "0678de7e81cd70a9b280b1d40d6019a77a4c3c17dd2085cd1ea25f90d8e86762",
+      "source": "openml:46169",
+      "status": "EVALUATED",
+      "summary": {
+        "cox_aft_blend": {
+          "mean_harrell_c": 0.746006,
+          "mean_ipcw_ibs": 0.18487,
+          "mean_uno_c": 0.716002
+        },
+        "cox_ph_l2": {
+          "mean_harrell_c": 0.746909,
+          "mean_ipcw_ibs": 0.173211,
+          "mean_uno_c": 0.718062
+        },
+        "kaplan_meier": {
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.224511,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "mean_harrell_c": 0.743357,
+          "mean_ipcw_ibs": 0.203217,
+          "mean_uno_c": 0.71345
+        }
+      }
+    }
+  ],
+  "medical_validity_claim": false,
+  "schema": "amde-v8-external-survival-benchmark/1.0.0"
+}

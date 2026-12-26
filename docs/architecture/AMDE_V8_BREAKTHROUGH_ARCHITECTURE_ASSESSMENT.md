@@ -1,6 +1,6 @@
 # AMDE V8 — Breakthrough Architecture Opportunity Assessment
 
-**Baseline audited:** `lntangu/AMDE-Autonomous-ML-Discovery-Engine` @ `main` (`5d904ab68bdf3688a8eb70db70b92ea23b032315`, post-PR #53).
+**Baseline audited (historical snapshot):** `lntangu/AMDE-Autonomous-ML-Discovery-Engine` @ `main` (`5d904ab68bdf3688a8eb70db70b92ea23b032315`, post-PR #53). *Current reconciled state lives in [`AMDE_V8_MASTER_CAPABILITY_PORTFOLIO_AND_SCOPE_FREEZE.md`](AMDE_V8_MASTER_CAPABILITY_PORTFOLIO_AND_SCOPE_FREEZE.md).*
 **Scope:** Fundamental architectural comparison of **V7.1.1**, **V7.5 Foundation**, and **V8** across all 19 strategic dimensions, unified N-D modality design, and scored selection of the defining V8 breakthrough (`AdaptiveDiscoveryEngine`).
 
 > [!IMPORTANT]

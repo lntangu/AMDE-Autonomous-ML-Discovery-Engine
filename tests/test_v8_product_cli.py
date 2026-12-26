@@ -19,7 +19,7 @@ def test_u6_full_product_cli_workflow_end_to_end(tmp_path: Path, capsys) -> None
     rc, info = _run_cli(["info"], capsys)
     assert rc == 0 and info["slices"]["slice4_advanced_intelligence"] == "QUALIFIED"
     rc, doms = _run_cli(["domain", "validate"], capsys)
-    assert rc == 0 and doms["all_valid"] is True and doms["count"] == 5
+    assert rc == 0 and doms["all_valid"] is True and doms["count"] == 6
 
     # 2. World Model CLI lifecycle + replay + verify
     wm_ws = tmp_path / "wm"

@@ -1,6 +1,6 @@
 # AMDE V8 Breakthrough Architecture Roadmap (3-Level Technical Plan)
 
-**Status:** Post-PR #53 unified baseline (`main @ 5d904ab68bdf3688a8eb70db70b92ea23b032315`) + V8 Breakthrough Expansion (`AdaptiveDiscoveryEngine`).
+**Status:** Post-PR #54 reconciled baseline (`main @ 4e68d92427bb280df32f4202dfd27458e0974bc6`) + Level-2 expansion (`time_series_forecasting`, `artifact_signing`, wheel manifest fix, external Survival eval).
 **Supersedes:** stale PR #45 snapshot status notes in [`AMDE_V8_FULL_ROADMAP.md`](AMDE_V8_FULL_ROADMAP.md) (preserved for historical record).
 
 > [!IMPORTANT]
