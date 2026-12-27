@@ -33,8 +33,11 @@ class TfidfVectorizerLite:
         self.max_features = max_features
         self.vocab_: dict[str, int] = {}
         self.idf_: list[float] = []
+        self._fitted: bool = False
 
     def fit(self, docs: Sequence[str]) -> "TfidfVectorizerLite":
+        if isinstance(self.max_features, bool) or not isinstance(self.max_features, int) or self.max_features < 1:
+            raise ValidationError(f"max_features must be an integer >= 1, got {self.max_features!r}")
         if not docs:
             raise ValidationError("Cannot fit TF-IDF on empty corpus")
         df: Counter[str] = Counter()
@@ -48,10 +51,11 @@ class TfidfVectorizerLite:
         self.vocab_ = {t: i for i, t in enumerate(selected)}
         n_docs = len(docs)
         self.idf_ = [math.log((1.0 + n_docs) / (1.0 + df[t])) + 1.0 for t in selected]
+        self._fitted = True
         return self
 
     def transform(self, docs: Sequence[str]) -> list[list[float]]:
-        if not self.vocab_:
+        if not self._fitted:
             raise ValidationError("TfidfVectorizerLite must be fitted before transform")
         out: list[list[float]] = []
         dim = len(self.vocab_)
@@ -93,7 +97,9 @@ def classify_text(
 
 
 def retrieve_documents(query: str, corpus: Sequence[str], *, top_k: int = 3) -> list[dict[str, Any]]:
-    vec = TfidfVectorizerLite().fit(list(corpus) + [query])
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+        raise ValidationError(f"top_k must be an integer >= 1, got {top_k!r}")
+    vec = TfidfVectorizerLite().fit(list(corpus))
     doc_vecs = vec.transform(corpus)
     q_vec = vec.transform([query])[0]
     scored = [
@@ -101,7 +107,7 @@ def retrieve_documents(query: str, corpus: Sequence[str], *, top_k: int = 3) -> 
         for i, dv in enumerate(doc_vecs)
     ]
     scored.sort(key=lambda r: (-r["score"], r["index"]))
-    return scored[: max(1, top_k)]
+    return scored[:top_k]
 
 
 def detect_text_anomalies(reference_docs: Sequence[str], candidate_docs: Sequence[str]) -> ModalityResult:

@@ -1,0 +1,90 @@
+{
+  "baseline_v1_preserved": "evidence/phase_k_ceiling_challenge_v1.json",
+  "ceiling_verdict": "NEAR_PARETO_FRONTIER_WITHIN_ENVELOPE",
+  "envelope": {
+    "cpu_count": 6,
+    "gpu_tested": false,
+    "mac_hard_ram_cap": "UNSUPPORTED",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "ram_total": "11Gi (7.2Gi available)",
+    "swap_total": "4.0Gi (0B used)",
+    "windows_job_objects": "NOT_IMPLEMENTED_OR_VERIFIED"
+  },
+  "rounds": [
+    {
+      "after": {
+        "ci95_median_ms": [177.821, 186.256],
+        "iqr_ms": 4.235,
+        "median_ms": 180.331,
+        "n": 10,
+        "p95_ms": 187.869
+      },
+      "before": {
+        "ci95_median_ms": [229.421, 258.594],
+        "iqr_ms": 14.272,
+        "median_ms": 234.981,
+        "n": 10,
+        "p95_ms": 268.179
+      },
+      "component": "src/amde_v75/resources.py:ResourceControllerV2.run_scoped_subprocess",
+      "latency_saved_ms": 54.65,
+      "round": "Round-1",
+      "safety_invariant": "Pre-exec memory.max/memory.swap.max/cpu.max(>0) check + parent re-verification + Result=oom-kill preserved; Monitor fallback only on require_hard_limit=False before target_cmd ran.",
+      "speedup_ratio": 1.303,
+      "summary": "Eliminated redundant preflight systemd-run scope launch; retained systemctl show (~33.1 ms) so swallowed grandchild OOM kills remain attributed."
+    },
+    {
+      "exact_parity_verified": true,
+      "results": {
+        "aci": {"after_ms": 104.883, "before_ms": 392.547, "iqr_ms": 6.74, "speedup": 3.74},
+        "aci_scaled": {"after_ms": 104.771, "before_ms": 373.325, "iqr_ms": 3.815, "speedup": 3.56},
+        "rolling_conformal": {"after_ms": 103.848, "before_ms": 427.304, "iqr_ms": 4.859, "speedup": 4.11},
+        "split_conformal": {"after_ms": 98.115, "before_ms": 412.604, "iqr_ms": 3.833, "speedup": 4.21}
+      },
+      "round": "Round-2a",
+      "component": "src/amde_v8/time_series_pack.py:_block_bootstrap_ci + _conformal_quantile_nonneg + trace dict comprehension",
+      "summary": "Replaced O(n_boot * n) element loop (1.6M appends) with O(n) doubled prefix sums keeping rng.randrange(n) for bit-exact RNG/CI/replay_trace_sha256 parity."
+    },
+    {
+      "exact_replay_trace_sha256_verified": true,
+      "results": {
+        "aci": {"after_ms": 67.248, "before_ms": 392.547, "cov_ci_after": [0.945, 0.96], "cov_ci_before": [0.945, 0.9615], "iqr_ms": 1.469, "speedup": 5.84},
+        "aci_scaled": {"after_ms": 69.452, "before_ms": 373.325, "cov_ci_after": [0.924, 0.9435], "cov_ci_before": [0.924, 0.9445], "iqr_ms": 2.367, "speedup": 5.38},
+        "rolling_conformal": {"after_ms": 67.428, "before_ms": 427.304, "iqr_ms": 2.28, "speedup": 6.34},
+        "split_conformal": {"after_ms": 63.045, "before_ms": 412.604, "iqr_ms": 2.29, "speedup": 6.54}
+      },
+      "round": "Round-2b",
+      "component": "src/amde_v8/time_series_pack.py:_block_bootstrap_ci (C-level random() * n)",
+      "summary": "Replaced 228,800 pure-Python randrange/_randbelow_with_getrandbits calls with C-level random()*n (identical uniform discrete distribution, n=15 warm trials, exact replay_trace_sha256/coverage/Winkler parity; bootstrap CIs match within <=0.002 MC error)."
+    },
+    {
+      "after_unprofiled": {
+        "ci95_ms": [16.801, 17.517],
+        "head_sha256": "facdca29e941214660876d8b2c054eb671df52447b9e25954559ba4bfe05ac32",
+        "iqr_ms": 0.716,
+        "median_ms": 17.065
+      },
+      "before_unprofiled": {
+        "ci95_ms": [26.507, 28.141],
+        "head_sha256": "facdca29e941214660876d8b2c054eb671df52447b9e25954559ba4bfe05ac32",
+        "iqr_ms": 1.738,
+        "median_ms": 27.438
+      },
+      "component": "src/amde/aim_ultra/contracts.py + src/amde/aim_ultra/ledger_wal.py:verify_chain_streaming",
+      "exact_head_sha256_parity": true,
+      "forbidden_key_and_tamper_verified": true,
+      "n": 15,
+      "round": "Round-3",
+      "speedup_ratio": 1.61,
+      "summary": "Apples-to-apples unprofiled 500-event streaming verify: added fast type(obj) is dict/list/str/int/bool paths ahead of typing.Mapping ABC __instancecheck__ and avoided redundant second forbidden-key scan after strict_json_loads."
+    }
+  ],
+  "schema": "amde-v8-phase-k-ceiling-challenge/2.0.0",
+  "unexplored_or_rejected": [
+    "Skipping systemctl show on rc==0 (~33.1 ms): REJECTED (breaks swallowed grandchild OOM attribution).",
+    "cold_import_aim_integration (~155 ms): stdlib pathlib/dataclasses dominate (~51 ms in Py3.14); zero heavy ML imported.",
+    "Rust/NumPy conformal bootstrap kernel: unnecessary until >10^5 stream origins.",
+    "GPU/CUDA, dual-T4, Windows Job Objects, macOS hard RAM caps: untested or unsupported in this envelope."
+  ]
+}

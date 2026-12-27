@@ -16,7 +16,6 @@ Hard architectural & honesty invariants:
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-import hashlib
 import importlib.util
 import math
 import os
@@ -39,6 +38,7 @@ from ..contracts import (
     ModelProvenanceKind,
     ProvenanceError,
     SCHEMA_VERSION,
+    SplitRole,
     TamperDetectedError,
     require_finite_float,
     require_int_not_bool,
@@ -63,7 +63,6 @@ from ..ir import (
 )
 from ..ledger_wal import WalEventLedger
 from ..resource_v2 import (
-    GpuDeviceBudget,
     MemoryReport,
     ResourceControllerV2,
     ResourceProfile,
@@ -75,10 +74,8 @@ from .benchmark import (
     BenchmarkTask,
     ModelBenchmarkReport,
     ModelOutput,
-    build_default_amde_benchmark_suite,
     build_expanded_amde_benchmark_suite,
     resolve_cuda_dtype_policy,
-    validate_local_model_path,
 )
 from .lifecycle import ModelLifecycleController
 from .optimization import (
@@ -599,11 +596,14 @@ def _inspect_safetensors_binary(path: Path) -> dict[str, Any]:
         shape = info.get("shape")
         if not isinstance(shape, list):
             raise TamperDetectedError(f"Invalid shape for {name!r} in {path}")
+        elem_bytes = _SAFETENSORS_DTYPE_BYTES[dt]
         elem_count = 1
         for dim in shape:
             if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
                 raise TamperDetectedError(f"Invalid dimension {dim!r} for {name!r} in {path}")
             elem_count *= dim
+            if elem_count * elem_bytes > data_len:
+                raise TamperDetectedError(f"Tensor byte size overflow/exceeds data_len for {name!r} in {path}")
         offsets = info.get("data_offsets")
         if (
             not isinstance(offsets, list)
@@ -1823,10 +1823,14 @@ def distill_student_model(
         with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_cuda_amp):
             s_logits = _extract_logits(student(input_ids))[:, :-1, :].float()
             s_log_probs = F.log_softmax(s_logits / temperature, dim=-1)
-            kd_loss = F.kl_div(s_log_probs, teacher_probs, reduction="batchmean") * (temperature * temperature)
+            shift_labels = labels[:, 1:]
+            valid_mask = shift_labels.ne(-100)
+            per_tok_kl = F.kl_div(s_log_probs, teacher_probs, reduction="none").sum(dim=-1)
+            denom = valid_mask.sum().clamp(min=1)
+            kd_loss = (per_tok_kl * valid_mask.to(per_tok_kl.dtype)).sum() / denom * (temperature * temperature)
             ce_loss = F.cross_entropy(
                 s_logits.contiguous().view(-1, s_logits.shape[-1]),
-                labels[:, 1:].contiguous().view(-1),
+                shift_labels.contiguous().view(-1),
                 ignore_index=-100,
             )
             loss = (alpha_kl * kd_loss) + ((1.0 - alpha_kl) * ce_loss)
@@ -2196,11 +2200,43 @@ def run_local_specialization_and_compression(
     if corpus_manifest is None:
         corpus_manifest = build_amde_corpus_from_sources(c_dir, corpus_id="amde-smoke-corpus-v1", seed=seed)
 
+    train_path = _validate_safe_path(c_dir / "train.jsonl", allow_existing_dir=False)
+    if train_path.is_symlink() or not train_path.is_file():
+        raise TamperDetectedError(f"train.jsonl missing or symlinked: {train_path}")
+    if train_path.stat().st_size > 64 * 1024 * 1024:
+        raise TamperDetectedError(f"train.jsonl exceeds 64 MiB cap: {train_path}")
+    expected_train_sha = corpus_manifest.split_sha256.get("train")
+    if not isinstance(expected_train_sha, str) or len(expected_train_sha) != 64:
+        raise TamperDetectedError("corpus_manifest.split_sha256['train'] missing or malformed")
+    t_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    t_fd = os.open(str(train_path), t_flags)
+    try:
+        chunks: list[bytes] = []
+        total_b = 0
+        h_tr = __import__("hashlib").sha256()
+        while True:
+            blk = os.read(t_fd, 65536)
+            if not blk:
+                break
+            total_b += len(blk)
+            if total_b > 64 * 1024 * 1024:
+                raise TamperDetectedError(f"train.jsonl exceeds 64 MiB cap: {train_path}")
+            h_tr.update(blk)
+            chunks.append(blk)
+        actual_train_sha = h_tr.hexdigest()
+        train_text = b"".join(chunks).decode("utf-8")
+    finally:
+        os.close(t_fd)
+    if actual_train_sha != expected_train_sha:
+        raise TamperDetectedError("train.jsonl SHA-256 mismatch against corpus_manifest")
+
     train_records: list[CorpusRecord] = []
-    for line in (c_dir / "train.jsonl").read_text(encoding="utf-8").splitlines():
+    for line in train_text.splitlines():
         if not line.strip():
             continue
         obj = strict_json_loads(line)
+        if str(obj.get("split_role", "")) != SplitRole.TRAIN.value:
+            raise TamperDetectedError(f"Non-TRAIN row rejected inside train.jsonl: {obj.get('split_role')!r}")
         train_records.append(
             CorpusRecord(
                 record_id=obj["record_id"],

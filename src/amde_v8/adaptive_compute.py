@@ -7,6 +7,7 @@ Never imports `torch` or CUDA (`nvidia-smi` probed via bounded subprocess only).
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import math
 import os
 import platform
 import shutil
@@ -15,6 +16,7 @@ import threading
 import time
 from typing import Any
 
+from amde_v75.core import ValidationError
 from amde_v75.resources import (
     EnforcementLevel,
     HardMemoryEnforcementUnavailableError,
@@ -35,8 +37,13 @@ class CancellationToken:
     """Thread-safe cancellation + deadline propagation handle."""
 
     def __init__(self, *, deadline_s: float | None = None) -> None:
+        import math
+
+        if deadline_s is not None:
+            if isinstance(deadline_s, bool) or not isinstance(deadline_s, (int, float)) or not math.isfinite(float(deadline_s)) or float(deadline_s) < 0.0:
+                raise ValueError(f"deadline_s must be finite and >= 0, got {deadline_s!r}")
         self._event = threading.Event()
-        self._deadline = (time.monotonic() + deadline_s) if deadline_s is not None else None
+        self._deadline = (time.monotonic() + float(deadline_s)) if deadline_s is not None else None
 
     def cancel(self) -> None:
         self._event.set()
@@ -52,6 +59,10 @@ class CancellationToken:
 
 def probe_gpu_bounded(*, timeout_s: float = 3.0) -> dict[str, Any]:
     """Probe NVIDIA GPU presence via `nvidia-smi` without importing torch/CUDA."""
+    import math
+
+    if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or not math.isfinite(float(timeout_s)) or float(timeout_s) <= 0.0:
+        raise ValueError(f"timeout_s must be finite and > 0, got {timeout_s!r}")
     exe = shutil.which("nvidia-smi")
     if not exe:
         return {"available": False, "backend": "none", "reason": "nvidia_smi_not_found"}
@@ -121,6 +132,14 @@ def plan_adaptive_compute(
     require_hard_limit: bool = False,
     deadline_s: float | None = None,
 ) -> ComputePlan:
+    if isinstance(requested_memory_mb, bool) or not math.isfinite(float(requested_memory_mb)) or float(requested_memory_mb) <= 0.0:
+        raise ValidationError("requested_memory_mb must be finite and > 0")
+    if isinstance(configured_limit_mb, bool) or not math.isfinite(float(configured_limit_mb)) or float(configured_limit_mb) <= 0.0:
+        raise ValidationError("configured_limit_mb must be finite and > 0")
+    if max_threads is not None and (isinstance(max_threads, bool) or not isinstance(max_threads, int) or max_threads < 1):
+        raise ValidationError("max_threads must be a non-bool integer >= 1")
+    if deadline_s is not None and (isinstance(deadline_s, bool) or not math.isfinite(float(deadline_s)) or float(deadline_s) < 0.0):
+        raise ValidationError("deadline_s must be finite and >= 0")
     cpus = os.cpu_count() or 1
     threads = max(1, min(cpus, max_threads if max_threads is not None else min(4, cpus)))
     rc = ResourceControllerV2(

@@ -59,21 +59,36 @@ def _prim_safe_reciprocal(x: float, *, eps: float = 1e-8) -> float:
 
 
 def _prim_l2_scale(vec: Sequence[float], *, eps: float = 1e-12) -> list[float]:
-    nrm = math.sqrt(sum(float(v) * float(v) for v in vec))
+    vals = [float(v) for v in vec]
+    if any(not math.isfinite(v) for v in vals):
+        raise ValidationError("l2_normalize requires finite inputs")
+    if not vals:
+        return []
+    scale = max(abs(v) for v in vals)
+    if scale == 0.0:
+        return [0.0 for _ in vals]
+    scaled = [v / scale for v in vals]
+    nrm = scale * math.sqrt(sum(s * s for s in scaled))
     denom = max(nrm, eps)
-    return [float(v) / denom for v in vec]
+    return [s / (denom / scale) for s in scaled]
 
 
 def _prim_rms_scale(vec: Sequence[float], *, eps: float = 1e-8) -> list[float]:
     if not vec:
         return []
-    # Explicit left-to-right sum matching PR-029 / v75-fp64-exact-v1
+    vals = [float(v) for v in vec]
+    if any(not math.isfinite(v) for v in vals):
+        raise ValidationError("rms_normalize requires finite inputs")
+    scale = max(abs(v) for v in vals)
+    if scale == 0.0:
+        return [0.0 for _ in vals]
+    # Explicit left-to-right sum scaled to avoid float64 overflow on values like 1e200
     acc = 0.0
-    for v in vec:
-        fv = float(v)
-        acc += fv * fv
-    rms = math.sqrt(acc / len(vec) + eps)
-    return [float(v) / rms for v in vec]
+    for v in vals:
+        sv = v / scale
+        acc += sv * sv
+    rms_scaled = math.sqrt(acc / len(vals) + (eps / (scale * scale)))
+    return [(v / scale) / rms_scaled for v in vals]
 
 
 _SCALAR_REGISTRY: dict[str, tuple[PrimitiveSpec, Callable[[float], float]]] = {

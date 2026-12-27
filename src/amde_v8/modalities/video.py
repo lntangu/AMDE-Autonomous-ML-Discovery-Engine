@@ -24,8 +24,8 @@ def extract_video_features(
     sample_step: int = 1,
 ) -> tuple[list[float], list[float]]:
     """Extract temporal motion-difference trajectory + mean/std spatial dynamics (NOT unordered images!)."""
-    if len(frames_thwc) < 2 or fps <= 0 or sample_step < 1:
-        raise ValidationError("Video requires >= 2 frames, fps > 0, and sample_step >= 1")
+    if len(frames_thwc) < 2 or isinstance(fps, bool) or not math.isfinite(float(fps)) or float(fps) <= 0 or isinstance(sample_step, bool) or sample_step < 1:
+        raise ValidationError("Video requires >= 2 frames, finite fps > 0, and sample_step >= 1")
     sampled = list(frames_thwc[::sample_step])
     if len(sampled) < 2:
         sampled = [frames_thwc[0], frames_thwc[-1]]
@@ -46,6 +46,8 @@ def extract_video_features(
         prev_f, cur_f = sampled[t - 1], sampled[t]
         h, w = len(cur_f), len(cur_f[0])
         c = len(cur_f[0][0])
+        if len(prev_f) != h or len(prev_f[0]) != w or len(prev_f[0][0]) != c:
+            raise ValidationError(f"Mismatched video frame shape at sampled index {t}")
         diff = 0.0
         for y in range(h):
             for x in range(w):
@@ -66,6 +68,8 @@ def detect_video_events(
     fps: float,
     z_threshold: float = 1.5,
 ) -> ModalityResult:
+    if isinstance(z_threshold, bool) or not math.isfinite(float(z_threshold)) or float(z_threshold) <= 0:
+        raise ValidationError("z_threshold must be finite and > 0")
     _, motion = extract_video_features(frames_thwc, fps=fps)
     mu = sum(motion) / len(motion)
     sd = math.sqrt(sum((m - mu) ** 2 for m in motion) / len(motion))
@@ -88,6 +92,8 @@ def classify_videos(
     fps: float,
     test_labels: Sequence[Any] | None = None,
 ) -> ModalityResult:
+    if not train_videos or len(train_videos) != len(train_labels):
+        raise ValidationError("classify_videos requires non-empty equal-length train_videos and train_labels")
     X_tr = [extract_video_features(v, fps=fps)[0] for v in train_videos]
     X_te = [extract_video_features(v, fps=fps)[0] for v in test_videos]
     centroids = nearest_centroid_fit(X_tr, train_labels)

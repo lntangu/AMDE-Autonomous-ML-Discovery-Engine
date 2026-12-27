@@ -11,7 +11,7 @@ from typing import Any
 
 from amde_v75 import NUMERIC_CONTRACT_VERSION
 from amde_v75.core import DivergenceError, ValidationError
-from amde_v75.ir import ALL_OPS, IRProgram, canonicalize_program_ref, step_program_ref
+from amde_v75.ir import ALL_OPS, CompiledIRProgram, IRProgram, canonicalize_program_ref, compile_program_ref, step_program_ref
 
 
 @dataclass(frozen=True)
@@ -96,15 +96,30 @@ def is_native_core_compatible(mod: Any) -> bool:
     return ok
 
 
+def _classify_native_error(exc: ValueError) -> Exception:
+    msg = str(exc).lower()
+    if any(tok in msg for tok in ("non-finite", "overflow", "diverg")):
+        return DivergenceError(str(exc))
+    return ValidationError(str(exc))
+
+
 def canonicalize_program(prog: IRProgram, *, prefer_native: bool = True) -> tuple[IRProgram, str, str]:
     """Return `(canonical_program, structural_hash, backend_used)`."""
     if prefer_native:
         mod = load_verified_native_core()
         if mod is not None:
-            canon_json, digest = mod.canonicalize_program_json(json.dumps(prog.to_dict()), 4, 512)
+            try:
+                canon_json, digest = mod.canonicalize_program_json(json.dumps(prog.to_dict()), 4, 512)
+            except ValueError as exc:
+                raise _classify_native_error(exc) from exc
             return IRProgram.from_dict(json.loads(canon_json)), str(digest), "rust_native"
     canon, digest = canonicalize_program_ref(prog)
     return canon, digest, "python_reference"
+
+
+def compile_program(prog: IRProgram) -> CompiledIRProgram:
+    """Validate once and compile `prog` for repeated Python-reference rollouts."""
+    return compile_program_ref(prog)
 
 
 def step_program(
@@ -119,6 +134,7 @@ def step_program(
     lr: float,
     *,
     prefer_native: bool = True,
+    compiled: CompiledIRProgram | None = None,
 ) -> tuple[list[float], list[float], list[float], list[float], str]:
     if prefer_native:
         mod = load_verified_native_core()
@@ -126,9 +142,12 @@ def step_program(
             try:
                 nx, nm, nv, nd = mod.step_ir_f64(json.dumps(prog.to_dict()), g, x, m, v, prev_g, prev_x, t, lr)
             except ValueError as exc:
-                raise DivergenceError(str(exc)) from exc
+                raise _classify_native_error(exc) from exc
             return list(nx), list(nm), list(nv), list(nd), "rust_native"
-    nx, nm, nv, nd = step_program_ref(prog, g, x, m, v, prev_g, prev_x, t, lr)
+    if compiled is not None:
+        nx, nm, nv, nd = compiled.step(g, x, m, v, prev_g, prev_x, t, lr)
+    else:
+        nx, nm, nv, nd = step_program_ref(prog, g, x, m, v, prev_g, prev_x, t, lr)
     return nx, nm, nv, nd, "python_reference"
 
 

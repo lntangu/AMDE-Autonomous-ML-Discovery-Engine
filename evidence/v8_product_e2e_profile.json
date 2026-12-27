@@ -1,0 +1,62 @@
+{
+  "base_commit": "3f94a21b81294fc046bc77c06a0e50df0b57ae59",
+  "e2e_tasks": {
+    "adaptive_engine_bc300_ms": 2929.51,
+    "adaptive_verification_status": "VERIFIED",
+    "bundle_replay_verify_ms": 2.2,
+    "cli_discover_bc200_ms": 758.73,
+    "cli_ws_bytes": 91018,
+    "cli_ws_files": 11,
+    "peak_rss_mb": 216.87,
+    "pipeline_first_run_ms": 413.19,
+    "pipeline_second_run_ms": 417.59
+  },
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "schema": "amde-v8-product-e2e-profile/1.0",
+  "startup_and_cli": {
+    "cli_capabilities_classic": {
+      "iqr_ms": 12.02,
+      "max_ms": 183.62,
+      "median_ms": 175.51,
+      "min_ms": 169.64,
+      "trials": 5
+    },
+    "cli_doctor": {
+      "iqr_ms": 7.54,
+      "max_ms": 264.51,
+      "median_ms": 251.39,
+      "min_ms": 247.67,
+      "trials": 5
+    },
+    "cli_domain_validate": {
+      "iqr_ms": 2.97,
+      "max_ms": 176.31,
+      "median_ms": 171.56,
+      "min_ms": 167.8,
+      "trials": 5
+    },
+    "cli_info": {
+      "iqr_ms": 4.78,
+      "max_ms": 173.48,
+      "median_ms": 169.47,
+      "min_ms": 163.86,
+      "trials": 5
+    },
+    "cold_import_amde_v8": {
+      "iqr_ms": 0.66,
+      "max_ms": 44.2,
+      "median_ms": 43.6,
+      "min_ms": 43.14,
+      "trials": 7
+    },
+    "cold_import_replay_contract": {
+      "iqr_ms": 6.65,
+      "max_ms": 149.52,
+      "median_ms": 140.22,
+      "min_ms": 136.21,
+      "trials": 7
+    }
+  },
+  "wheel_size_bytes": 1376796
+}

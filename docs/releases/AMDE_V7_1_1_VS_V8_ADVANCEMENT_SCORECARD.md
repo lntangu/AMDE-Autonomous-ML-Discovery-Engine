@@ -10,7 +10,7 @@
 - Capability matrix (`33` capabilities): [`evidence/AMDE_V8_QUALIFICATION_MATRIX.json`](../../evidence/AMDE_V8_QUALIFICATION_MATRIX.json)
 
 > [!NOTE]
-> Incompatible metrics are **never** collapsed into an arbitrary composite score. All `v711_classic` vs `v8_adaptive_*` comparisons used identical datasets, train/test splits (`75/25`), seeds (`11, 22, 33`), `n_jobs=1`, and `time_budget_s=8.0` on Python `3.14.4` (`Linux-6.18.33.2-microsoft-standard-WSL2-x86_64`). `n = 3` seeds provides directional engineering evidence, not universal statistical superiority.
+> Post-PR #59 Final Campaign snapshot (see [`AMDE_V8_PRE_RELEASE_QUALIFICATION_MATRIX.md`](AMDE_V8_PRE_RELEASE_QUALIFICATION_MATRIX.md) and [`evidence/v8_final_rc_profile.json`](../../evidence/v8_final_rc_profile.json)): **6/6** built-in Domain Packs now emit canonical `amde.verification_receipt/1.0` receipts (`isolated_replay=False` for in-process deterministic replay), all 9 CPU modalities have verified correctness fixes, `time_series_180` improved from `1,518.8 ms` to `1,173.5 ms` via OpenMP `threadpool_limits` hoisting, and opt-in Win32 Job Objects commit containment (`allow_win32_commit_limit=True`) is implemented awaiting Windows CI confirmation. Incompatible metrics remain strictly separated.
 
 ---
 

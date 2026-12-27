@@ -101,10 +101,12 @@ class ConstraintSpec:
     allowed_profiles: tuple[str, ...] = ("classic", "aim", "full")
 
     def validate(self) -> None:
-        if self.max_latency_ms is not None and self.max_latency_ms <= 0:
-            raise ValidationError("max_latency_ms must be > 0")
-        if self.max_memory_mb is not None and self.max_memory_mb <= 0:
-            raise ValidationError("max_memory_mb must be > 0")
+        import math
+
+        if self.max_latency_ms is not None and (isinstance(self.max_latency_ms, bool) or not math.isfinite(float(self.max_latency_ms)) or self.max_latency_ms <= 0):
+            raise ValidationError("max_latency_ms must be finite and > 0")
+        if self.max_memory_mb is not None and (isinstance(self.max_memory_mb, bool) or not math.isfinite(float(self.max_memory_mb)) or self.max_memory_mb <= 0):
+            raise ValidationError("max_memory_mb must be finite and > 0")
         if self.privacy_mode not in ("local_only", "deidentified", "authorized_external"):
             raise ValidationError(f"Invalid privacy_mode: {self.privacy_mode!r}")
         valid_profiles = {"classic", "aim", "full"}
@@ -119,10 +121,12 @@ class BudgetSpec:
     resource_profile: ResourceProfile = field(default_factory=ResourceProfile)
 
     def validate(self) -> None:
-        if self.time_budget_s <= 0:
-            raise ValidationError("time_budget_s must be > 0")
-        if self.max_evaluations < 1:
-            raise ValidationError("max_evaluations must be >= 1")
+        import math
+
+        if isinstance(self.time_budget_s, bool) or not math.isfinite(float(self.time_budget_s)) or self.time_budget_s <= 0:
+            raise ValidationError("time_budget_s must be finite and > 0")
+        if isinstance(self.max_evaluations, bool) or not isinstance(self.max_evaluations, int) or self.max_evaluations < 1:
+            raise ValidationError("max_evaluations must be an integer >= 1")
 
 
 @dataclass(frozen=True)
@@ -157,8 +161,13 @@ class UniversalTaskSpec:
             raise ValidationError(
                 f"TaskFamily {self.task_family.value!r} requires a non-empty target_name"
             )
-        if self.task_family == TaskFamily.MULTIMODAL and len(self.nd_contracts) < 2 and len(self.input_schema.get("modalities", ())) < 2:
-            raise ValidationError("MULTIMODAL task requires at least 2 modalities in nd_contracts or input_schema['modalities']")
+        if self.task_family == TaskFamily.MULTIMODAL:
+            raw_mods = self.input_schema.get("modalities", ())
+            if isinstance(raw_mods, (str, bytes)) or not isinstance(raw_mods, (list, tuple, set)):
+                raise ValidationError("MULTIMODAL input_schema['modalities'] must be a sequence/set of distinct modality names")
+            distinct_mods = {str(m) for m in raw_mods if str(m).strip()}
+            if len(self.nd_contracts) < 2 and len(distinct_mods) < 2:
+                raise ValidationError("MULTIMODAL task requires at least 2 modalities (distinct) in nd_contracts or input_schema['modalities']")
         nd_validations = [c.validate() for c in self.nd_contracts]
         digest = self.spec_sha256()
         return {

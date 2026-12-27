@@ -19,9 +19,13 @@ def build_logistic_regression(
 
     scikit-learn 1.10 deprecated `C` in favor of `alpha = 1 / C` (removal planned for 1.14).
     """
+    import math
+
+    if isinstance(c_value, bool) or not isinstance(c_value, (int, float)):
+        raise ValidationError(f"LogisticRegression regularization C must be > 0 and finite, got {c_value!r}")
     c_num = float(c_value)
-    if c_num <= 0.0:
-        raise ValidationError(f"LogisticRegression regularization C must be > 0, got {c_value!r}")
+    if not math.isfinite(c_num) or c_num <= 0.0:
+        raise ValidationError(f"LogisticRegression regularization C must be > 0 and finite, got {c_value!r}")
     if estimator_cls is None:
         from sklearn.linear_model import LogisticRegression
 

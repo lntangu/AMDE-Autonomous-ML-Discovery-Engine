@@ -132,16 +132,18 @@ class StreamingMeanVariance:
     def update_chunk(self, offset: int, values: Sequence[float], *, reject_nonfinite: bool = True) -> None:
         if offset < self.last_offset:
             raise ValidationError(f"Non-monotonic chunk offset {offset} < {self.last_offset}")
+        cnt, mean, m2 = self.count, self.mean, self.m2
         for raw in values:
             x = float(raw)
             if not math.isfinite(x):
                 if reject_nonfinite:
                     raise ValidationError(f"Non-finite value in stream at offset {offset}: {x!r}")
                 continue
-            self.count += 1
-            delta = x - self.mean
-            self.mean += delta / self.count
-            self.m2 += delta * (x - self.mean)
+            cnt += 1
+            delta = x - mean
+            mean += delta / cnt
+            m2 += delta * (x - mean)
+        self.count, self.mean, self.m2 = cnt, mean, m2
         self.last_offset = offset + len(values)
 
     def checkpoint(self) -> dict[str, Any]:
@@ -149,12 +151,15 @@ class StreamingMeanVariance:
 
     @classmethod
     def from_checkpoint(cls, data: dict[str, Any]) -> "StreamingMeanVariance":
-        return cls(
-            count=int(data["count"]),
-            mean=float(data["mean"]),
-            m2=float(data["m2"]),
-            last_offset=int(data["last_offset"]),
-        )
+        cnt = data["count"]
+        off = data["last_offset"]
+        mean = float(data["mean"])
+        m2 = float(data["m2"])
+        if isinstance(cnt, bool) or not isinstance(cnt, int) or cnt < 0 or isinstance(off, bool) or not isinstance(off, int) or off < 0:
+            raise ValidationError("Invalid StreamingMeanVariance checkpoint count/last_offset")
+        if not (math.isfinite(mean) and math.isfinite(m2)) or m2 < 0.0:
+            raise ValidationError("Invalid StreamingMeanVariance checkpoint mean/m2")
+        return cls(count=cnt, mean=mean, m2=m2, last_offset=off)
 
     def finalize(self, fn_post: Callable[[float], float] | None = None) -> dict[str, Any]:
         var = (self.m2 / (self.count - 1)) if self.count > 1 else 0.0

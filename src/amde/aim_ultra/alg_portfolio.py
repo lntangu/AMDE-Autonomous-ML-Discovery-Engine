@@ -36,6 +36,7 @@ from .contracts import (
     ExperimentProtocolError,
     SCHEMA_VERSION,
     require_finite_float,
+    require_int_not_bool,
     require_non_empty_str,
     scan_forbidden_keys,
 )
@@ -162,6 +163,8 @@ class MultiDomainAlgorithmPortfolio:
         self._arms[arm.arm_id] = arm
         if solver is not None:
             self._solvers[arm.arm_id] = solver
+        elif overwrite:
+            self._solvers.pop(arm.arm_id, None)
 
     def register_track(self, track: Any, *, domain: str = "portfolio_track", matched_budget_units: float = 1.0) -> None:
         contract: ResearchTrackContract = track.track_contract
@@ -259,8 +262,15 @@ class MultiDomainAlgorithmPortfolio:
         max_family_regression: float = 0.02,
         bootstrap_repetitions: int = 2000,
         seed: int = 42,
+        require_power_floor: bool = False,
+        min_families: int = 2,
     ) -> dict[str, Any]:
-        """Matched-budget Holm-Bonferroni + bootstrap CI entry gate for candidate arms."""
+        """Matched-budget Holm-Bonferroni + bootstrap CI entry gate for candidate arms.
+
+        Power honesty: `n>=12` is a minimum heuristic floor, NOT a universal guarantee of
+        80% power under arbitrary variance/MDE. Results below 12 families are explicitly tagged
+        `UNDERPOWERED_EXPLORATORY`.
+        """
         if not candidate_scores_by_arm:
             raise ValueError("candidate_scores_by_arm must be non-empty")
         if baseline_arm_id not in self._arms:
@@ -268,6 +278,7 @@ class MultiDomainAlgorithmPortfolio:
         require_finite_float(alpha, "alpha", min_value=1e-4, max_value=0.25)
         require_finite_float(min_improvement, "min_improvement")
         require_finite_float(max_family_regression, "max_family_regression", min_value=0.0)
+        eff_min = max(12 if require_power_floor else 2, require_int_not_bool(min_families, "min_families", min_value=2))
 
         raw_p: dict[str, float] = {}
         stats_by_arm: dict[str, dict[str, Any]] = {}
@@ -281,13 +292,26 @@ class MultiDomainAlgorithmPortfolio:
             )
             self._validate_matched_budget(c_budget, baseline_budget, label=f"entry:{arm_id}")
             fams, diffs = self._aligned_diffs(scores, baseline_scores_by_family)
+            if len(fams) < eff_min:
+                raise ExperimentProtocolError(
+                    f"Ablation gate requires >= {eff_min} independent benchmark families (got {len(fams)})"
+                )
+            power_tier = (
+                "CONFIRMATORY_POWER_FLOOR_MET"
+                if len(fams) >= 12
+                else "UNDERPOWERED_EXPLORATORY"
+            )
             ci_low, ci_high = bootstrap_mean_ci(diffs, repetitions=bootstrap_repetitions, seed=seed, confidence=0.95)
             test = paired_sign_flip(diffs, alternative="greater", seed=seed)
             raw_p[arm_id] = float(test["p_value"])
             stats_by_arm[arm_id] = {
                 "n_families": len(fams),
+                "power_tier": power_tier,
+                "power_floor_note": "n>=12 is a minimum heuristic floor, not a universal statistical guarantee",
                 "mean_difference": round(sum(diffs) / len(diffs), 6),
                 "min_family_difference": round(min(diffs), 6),
+                "_raw_ci_low": float(ci_low),
+                "_raw_min_diff": float(min(diffs)),
                 "bootstrap_ci_95": [round(ci_low, 6), round(ci_high, 6)],
                 "p_value": round(float(test["p_value"]), 6),
                 "test_method": test["method"],
@@ -297,10 +321,10 @@ class MultiDomainAlgorithmPortfolio:
         decisions: dict[str, Any] = {}
         for arm_id, st in stats_by_arm.items():
             h = holm[arm_id]
-            ci_low = st["bootstrap_ci_95"][0]
-            min_diff = st["min_family_difference"]
+            ci_low = float(st.pop("_raw_ci_low"))
+            min_diff = float(st.pop("_raw_min_diff"))
             holm_reject = bool(h["reject"])
-            no_catastrophic_regression = min_diff >= -max_family_regression
+            no_catastrophic_regression = min_diff >= -max_family_regression - 1e-12
             promoted = bool(holm_reject and ci_low > min_improvement and no_catastrophic_regression)
             arm = self._arms[arm_id]
             if not arm.is_baseline:
@@ -392,8 +416,8 @@ class MultiDomainAlgorithmPortfolio:
             if arm_id not in self._arms:
                 raise KeyError(f"Unknown solver arm: {arm_id!r}")
             arm = self._arms[arm_id]
-            fb = float(full_budgets[arm_id]) if full_budgets and arm_id in full_budgets else 1.0
-            ab = float(ablated_budgets[arm_id]) if ablated_budgets and arm_id in ablated_budgets else 1.0
+            fb = float(full_budgets[arm_id]) if full_budgets and arm_id in full_budgets else arm.matched_budget_units
+            ab = float(ablated_budgets[arm_id]) if ablated_budgets and arm_id in ablated_budgets else arm.matched_budget_units
             self._validate_matched_budget(fb, ab, label=f"removal:{arm_id}")
             if arm.is_baseline:
                 protected.add(arm_id)
@@ -406,6 +430,8 @@ class MultiDomainAlgorithmPortfolio:
                 "n_families": len(fams),
                 "mean_contribution": round(sum(diffs) / len(diffs), 6),
                 "min_family_contribution": round(min(diffs), 6),
+                "_raw_ci_low": float(ci_low),
+                "_raw_min_diff": float(min(diffs)),
                 "bootstrap_ci_95": [round(ci_low, 6), round(ci_high, 6)],
                 "p_value": round(float(test["p_value"]), 6),
                 "test_method": test["method"],
@@ -426,10 +452,10 @@ class MultiDomainAlgorithmPortfolio:
                 continue
             st = stats_by_arm[arm_id]
             h = holm[arm_id]
-            ci_low = st["bootstrap_ci_95"][0]
-            min_diff = st["min_family_contribution"]
+            ci_low = float(st.pop("_raw_ci_low"))
+            min_diff = float(st.pop("_raw_min_diff"))
             holm_reject = bool(h["reject"])
-            retained = bool(holm_reject and ci_low > min_contribution and min_diff >= -max_family_regression_on_keep)
+            retained = bool(holm_reject and ci_low > min_contribution and min_diff >= -max_family_regression_on_keep - 1e-12)
             self._arms[arm_id] = SolverArm(
                 arm_id=arm.arm_id,
                 domain=arm.domain,

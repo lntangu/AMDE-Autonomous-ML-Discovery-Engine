@@ -11,6 +11,8 @@ from dataclasses import asdict, dataclass, field
 import math
 from typing import Any, Sequence
 
+from amde_v75.core import ValidationError
+
 
 @dataclass(frozen=True)
 class ModalityResult:
@@ -29,21 +31,28 @@ class ModalityResult:
 
 
 def l2_normalize(vec: Sequence[float]) -> list[float]:
-    acc = 0.0
-    for x in vec:
-        acc += float(x) * float(x)
+    vals = [float(x) for x in vec]
+    if any(not math.isfinite(x) for x in vals):
+        raise ValidationError("l2_normalize requires all vector entries to be finite")
+    acc = sum(x * x for x in vals)
     norm = math.sqrt(acc)
-    if norm == 0.0 or not math.isfinite(norm):
-        return [0.0 for _ in vec]
-    return [float(x) / norm for x in vec]
+    if norm == 0.0:
+        return [0.0 for _ in vals]
+    if not math.isfinite(norm):
+        raise ValidationError("l2_normalize norm overflowed float64")
+    return [x / norm for x in vals]
 
 
 def cosine_sim(a: Sequence[float], b: Sequence[float]) -> float:
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
+    fa = [float(x) for x in a]
+    fb = [float(y) for y in b]
+    if any(not math.isfinite(x) for x in fa) or any(not math.isfinite(y) for y in fb):
+        raise ValidationError("cosine_sim requires finite vectors")
+    na = math.sqrt(sum(x * x for x in fa))
+    nb = math.sqrt(sum(y * y for y in fb))
     if na == 0.0 or nb == 0.0:
         return 0.0
-    return sum(x * y for x, y in zip(a, b, strict=True)) / (na * nb)
+    return sum(x * y for x, y in zip(fa, fb, strict=True)) / (na * nb)
 
 
 def macro_f1(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:
@@ -67,12 +76,16 @@ def accuracy(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:
 
 
 def nearest_centroid_fit(X: Sequence[Sequence[float]], y: Sequence[Any]) -> dict[Any, list[float]]:
+    if not X or len(X) != len(y):
+        raise ValidationError("nearest_centroid_fit requires non-empty equal-length X and y")
     buckets: dict[Any, list[Sequence[float]]] = {}
     for xi, yi in zip(X, y, strict=True):
         buckets.setdefault(yi, []).append(xi)
     centroids: dict[Any, list[float]] = {}
     for lbl, vecs in buckets.items():
         dim = len(vecs[0])
+        if dim == 0 or any(len(v) != dim for v in vecs):
+            raise ValidationError("nearest_centroid_fit requires non-empty equal-length feature vectors")
         c = [0.0] * dim
         for v in vecs:
             for j in range(dim):
@@ -82,6 +95,8 @@ def nearest_centroid_fit(X: Sequence[Sequence[float]], y: Sequence[Any]) -> dict
 
 
 def nearest_centroid_predict(X: Sequence[Sequence[float]], centroids: dict[Any, list[float]]) -> list[Any]:
+    if not centroids:
+        raise ValidationError("nearest_centroid_predict requires non-empty centroids")
     preds: list[Any] = []
     keys = sorted(centroids.keys(), key=str)
     for xi in X:

@@ -12,8 +12,8 @@ from amde_v8.modalities import ModalityResult, accuracy, macro_f1
 
 class SimpleGraph:
     def __init__(self, num_nodes: int, edges: Sequence[tuple[int, int]], *, directed: bool = False) -> None:
-        if num_nodes < 1:
-            raise ValidationError("num_nodes must be >= 1")
+        if isinstance(num_nodes, bool) or not isinstance(num_nodes, int) or num_nodes < 1:
+            raise ValidationError("num_nodes must be an integer >= 1")
         self.num_nodes = num_nodes
         self.directed = directed
         self.adj: list[set[int]] = [set() for _ in range(num_nodes)]
@@ -46,6 +46,10 @@ class SimpleGraph:
         return comps
 
     def pagerank(self, *, damping: float = 0.85, iters: int = 30) -> list[float]:
+        if isinstance(damping, bool) or not math.isfinite(float(damping)) or not (0.0 < float(damping) < 1.0):
+            raise ValidationError("damping must be finite and in (0, 1)")
+        if isinstance(iters, bool) or not isinstance(iters, int) or iters < 1:
+            raise ValidationError("iters must be an integer >= 1")
         n = self.num_nodes
         pr = [1.0 / n] * n
         for _ in range(iters):
@@ -129,6 +133,8 @@ class SimpleGraph:
     def predict_links_adamic_adar(self, candidate_pairs: Sequence[tuple[int, int]]) -> list[dict[str, Any]]:
         scored: list[dict[str, Any]] = []
         for u, v in candidate_pairs:
+            if not (0 <= u < self.num_nodes and 0 <= v < self.num_nodes):
+                raise ValidationError(f"Candidate pair ({u}, {v}) out of bounds for num_nodes={self.num_nodes}")
             common = self.adj[u] & self.adj[v]
             score = sum(1.0 / math.log(max(2, len(self.adj[w]))) for w in common)
             scored.append({"u": u, "v": v, "score": round(score, 6), "common_neighbors": len(common)})

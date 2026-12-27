@@ -1,0 +1,2178 @@
+{
+  "clustering_and_encoding_audits": {
+    "categorical_encoding_audit": {
+      "lung": {
+        "onehot": {
+          "censoring_rate": 0.281437,
+          "grouped_cv": false,
+          "n_events": 120,
+          "n_features": 23,
+          "n_rows": 167,
+          "per_seed": [
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.622586,
+                  "mean_fold_ipcw_ibs": 0.195868,
+                  "mean_fold_uno_c_index": 0.609,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.625047,
+                  "mean_fold_ipcw_ibs": 0.196005,
+                  "mean_fold_uno_c_index": 0.611758,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.207258,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.622775,
+                  "mean_fold_ipcw_ibs": 0.196931,
+                  "mean_fold_uno_c_index": 0.603234,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 11,
+              "selected_model": "cox_ph_l2",
+              "verification_status": "VERIFIED"
+            },
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.601098,
+                  "mean_fold_ipcw_ibs": 0.210636,
+                  "mean_fold_uno_c_index": 0.593622,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.604317,
+                  "mean_fold_ipcw_ibs": 0.208472,
+                  "mean_fold_uno_c_index": 0.598634,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.211542,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.594377,
+                  "mean_fold_ipcw_ibs": 0.214224,
+                  "mean_fold_uno_c_index": 0.587528,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 22,
+              "selected_model": "cox_ph_l2",
+              "verification_status": "VERIFIED"
+            },
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.619652,
+                  "mean_fold_ipcw_ibs": 0.201964,
+                  "mean_fold_uno_c_index": 0.606836,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.621734,
+                  "mean_fold_ipcw_ibs": 0.201088,
+                  "mean_fold_uno_c_index": 0.609672,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.208247,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.616149,
+                  "mean_fold_ipcw_ibs": 0.204084,
+                  "mean_fold_uno_c_index": 0.60634,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 33,
+              "selected_model": "cox_ph_l2",
+              "verification_status": "VERIFIED"
+            }
+          ],
+          "seed11_baselines_and_ci": {
+            "cox_ph_l2_0.01_seed11_ci95": {
+              "ci95_high": 0.659732,
+              "ci95_low": 0.544,
+              "harrell_c": 0.602139,
+              "n_valid_boot": 500
+            },
+            "cox_ph_l2_0.5_seed11_ci95": {
+              "ci95_high": 0.682936,
+              "ci95_low": 0.56034,
+              "harrell_c": 0.625047,
+              "n_valid_boot": 500
+            },
+            "kaplan_meier_mean_fold_ipcw_ibs": 0.207258,
+            "weibull_aft_l2_0.5_seed11_ci95": {
+              "ci95_high": 0.683768,
+              "ci95_low": 0.558663,
+              "harrell_c": 0.622775,
+              "n_valid_boot": 500
+            }
+          },
+          "summary": {
+            "cox_aft_blend": {
+              "comparable_pairs_seed11": 10564,
+              "mean_harrell_c": 0.614445,
+              "mean_ipcw_ibs": 0.202823,
+              "mean_uno_c": 0.603153
+            },
+            "cox_ph_l2": {
+              "comparable_pairs_seed11": 10564,
+              "mean_harrell_c": 0.617033,
+              "mean_ipcw_ibs": 0.201855,
+              "mean_uno_c": 0.606688
+            },
+            "kaplan_meier": {
+              "comparable_pairs_seed11": 10564,
+              "mean_harrell_c": 0.5,
+              "mean_ipcw_ibs": 0.209016,
+              "mean_uno_c": 0.5
+            },
+            "weibull_aft": {
+              "comparable_pairs_seed11": 10564,
+              "mean_harrell_c": 0.6111,
+              "mean_ipcw_ibs": 0.20508,
+              "mean_uno_c": 0.599034
+            }
+          }
+        },
+        "onehot_feature_names": [
+          "inst==10",
+          "inst==11",
+          "inst==12",
+          "inst==13",
+          "inst==15",
+          "inst==16",
+          "inst==2",
+          "inst==21",
+          "inst==22",
+          "inst==26",
+          "inst==3",
+          "inst==32",
+          "inst==4",
+          "inst==5",
+          "inst==6",
+          "inst==7",
+          "age",
+          "sex==M",
+          "ph.ecog",
+          "ph.karno",
+          "pat.karno",
+          "meal.cal",
+          "wt.loss"
+        ],
+        "ordinal_legacy": {
+          "censoring_rate": 0.281437,
+          "grouped_cv": false,
+          "n_events": 120,
+          "n_features": 8,
+          "n_rows": 167,
+          "per_seed": [
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.619557,
+                  "mean_fold_ipcw_ibs": 0.196679,
+                  "mean_fold_uno_c_index": 0.59665,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.618894,
+                  "mean_fold_ipcw_ibs": 0.19746,
+                  "mean_fold_uno_c_index": 0.5955,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.207258,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.611132,
+                  "mean_fold_ipcw_ibs": 0.196447,
+                  "mean_fold_uno_c_index": 0.593115,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 11,
+              "selected_model": "cox_aft_blend",
+              "verification_status": "VERIFIED"
+            },
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.602518,
+                  "mean_fold_ipcw_ibs": 0.205516,
+                  "mean_fold_uno_c_index": 0.598132,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.602518,
+                  "mean_fold_ipcw_ibs": 0.2056,
+                  "mean_fold_uno_c_index": 0.598432,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.211542,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.593147,
+                  "mean_fold_ipcw_ibs": 0.20605,
+                  "mean_fold_uno_c_index": 0.598249,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 22,
+              "selected_model": "cox_aft_blend",
+              "verification_status": "VERIFIED"
+            },
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.60905,
+                  "mean_fold_ipcw_ibs": 0.200483,
+                  "mean_fold_uno_c_index": 0.596488,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.612363,
+                  "mean_fold_ipcw_ibs": 0.200883,
+                  "mean_fold_uno_c_index": 0.599842,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.208247,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 10564,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.603938,
+                  "mean_fold_ipcw_ibs": 0.20071,
+                  "mean_fold_uno_c_index": 0.59231,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 33,
+              "selected_model": "cox_ph_l2",
+              "verification_status": "VERIFIED"
+            }
+          ],
+          "seed11_baselines_and_ci": {
+            "cox_ph_l2_0.01_seed11_ci95": {
+              "ci95_high": 0.665266,
+              "ci95_low": 0.541355,
+              "harrell_c": 0.603843,
+              "n_valid_boot": 500
+            },
+            "cox_ph_l2_0.5_seed11_ci95": {
+              "ci95_high": 0.676023,
+              "ci95_low": 0.558044,
+              "harrell_c": 0.618894,
+              "n_valid_boot": 500
+            },
+            "kaplan_meier_mean_fold_ipcw_ibs": 0.207258,
+            "weibull_aft_l2_0.5_seed11_ci95": {
+              "ci95_high": 0.669262,
+              "ci95_low": 0.55019,
+              "harrell_c": 0.611132,
+              "n_valid_boot": 500
+            }
+          },
+          "summary": {
+            "cox_aft_blend": {
+              "comparable_pairs_seed11": 10564,
+              "mean_harrell_c": 0.610375,
+              "mean_ipcw_ibs": 0.200893,
+              "mean_uno_c": 0.59709
+            },
+            "cox_ph_l2": {
+              "comparable_pairs_seed11": 10564,
+              "mean_harrell_c": 0.611258,
+              "mean_ipcw_ibs": 0.201314,
+              "mean_uno_c": 0.597925
+            },
+            "kaplan_meier": {
+              "comparable_pairs_seed11": 10564,
+              "mean_harrell_c": 0.5,
+              "mean_ipcw_ibs": 0.209016,
+              "mean_uno_c": 0.5
+            },
+            "weibull_aft": {
+              "comparable_pairs_seed11": 10564,
+              "mean_harrell_c": 0.602739,
+              "mean_ipcw_ibs": 0.201069,
+              "mean_uno_c": 0.594558
+            }
+          }
+        },
+        "parquet_sha256": "5f874eb1ee7fb3bc0787d457d8ef865ff62f7866e23eab70af59aed39255e1a8",
+        "source": "openml:46162"
+      },
+      "veteran": {
+        "onehot": {
+          "censoring_rate": 0.065693,
+          "grouped_cv": false,
+          "n_events": 128,
+          "n_features": 8,
+          "n_rows": 137,
+          "per_seed": [
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.729896,
+                  "mean_fold_ipcw_ibs": 0.16281,
+                  "mean_fold_uno_c_index": 0.737937,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.729328,
+                  "mean_fold_ipcw_ibs": 0.164207,
+                  "mean_fold_uno_c_index": 0.737323,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.205935,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.72433,
+                  "mean_fold_ipcw_ibs": 0.161972,
+                  "mean_fold_uno_c_index": 0.737616,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 11,
+              "selected_model": "cox_aft_blend",
+              "verification_status": "VERIFIED"
+            },
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.726602,
+                  "mean_fold_ipcw_ibs": 0.158476,
+                  "mean_fold_uno_c_index": 0.722727,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.726602,
+                  "mean_fold_ipcw_ibs": 0.159732,
+                  "mean_fold_uno_c_index": 0.721931,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.203007,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.722058,
+                  "mean_fold_ipcw_ibs": 0.157908,
+                  "mean_fold_uno_c_index": 0.720797,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 22,
+              "selected_model": "cox_aft_blend",
+              "verification_status": "VERIFIED"
+            },
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.716833,
+                  "mean_fold_ipcw_ibs": 0.162648,
+                  "mean_fold_uno_c_index": 0.721266,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.719332,
+                  "mean_fold_ipcw_ibs": 0.16432,
+                  "mean_fold_uno_c_index": 0.718698,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.204194,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.712063,
+                  "mean_fold_ipcw_ibs": 0.161546,
+                  "mean_fold_uno_c_index": 0.719998,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 33,
+              "selected_model": "cox_ph_l2",
+              "verification_status": "VERIFIED"
+            }
+          ],
+          "seed11_baselines_and_ci": {
+            "cox_ph_l2_0.01_seed11_ci95": {
+              "ci95_high": 0.770245,
+              "ci95_low": 0.681365,
+              "harrell_c": 0.728419,
+              "n_valid_boot": 500
+            },
+            "cox_ph_l2_0.5_seed11_ci95": {
+              "ci95_high": 0.771629,
+              "ci95_low": 0.680504,
+              "harrell_c": 0.729328,
+              "n_valid_boot": 500
+            },
+            "kaplan_meier_mean_fold_ipcw_ibs": 0.205935,
+            "weibull_aft_l2_0.5_seed11_ci95": {
+              "ci95_high": 0.768323,
+              "ci95_low": 0.673029,
+              "harrell_c": 0.72433,
+              "n_valid_boot": 500
+            }
+          },
+          "summary": {
+            "cox_aft_blend": {
+              "comparable_pairs_seed11": 8804,
+              "mean_harrell_c": 0.724444,
+              "mean_ipcw_ibs": 0.161311,
+              "mean_uno_c": 0.72731
+            },
+            "cox_ph_l2": {
+              "comparable_pairs_seed11": 8804,
+              "mean_harrell_c": 0.725087,
+              "mean_ipcw_ibs": 0.162753,
+              "mean_uno_c": 0.725984
+            },
+            "kaplan_meier": {
+              "comparable_pairs_seed11": 8804,
+              "mean_harrell_c": 0.5,
+              "mean_ipcw_ibs": 0.204379,
+              "mean_uno_c": 0.5
+            },
+            "weibull_aft": {
+              "comparable_pairs_seed11": 8804,
+              "mean_harrell_c": 0.719484,
+              "mean_ipcw_ibs": 0.160475,
+              "mean_uno_c": 0.726137
+            }
+          }
+        },
+        "onehot_feature_names": [
+          "trt==2",
+          "celltype==large",
+          "celltype==smallcell",
+          "celltype==squamous",
+          "karno",
+          "diagtime",
+          "age",
+          "prior==1"
+        ],
+        "ordinal_legacy": {
+          "censoring_rate": 0.065693,
+          "grouped_cv": false,
+          "n_events": 128,
+          "n_features": 6,
+          "n_rows": 137,
+          "per_seed": [
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.696729,
+                  "mean_fold_ipcw_ibs": 0.172723,
+                  "mean_fold_uno_c_index": 0.692855,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.695366,
+                  "mean_fold_ipcw_ibs": 0.173592,
+                  "mean_fold_uno_c_index": 0.692973,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.205935,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.695252,
+                  "mean_fold_ipcw_ibs": 0.172326,
+                  "mean_fold_uno_c_index": 0.69724,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 11,
+              "selected_model": "cox_aft_blend",
+              "verification_status": "VERIFIED"
+            },
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.693889,
+                  "mean_fold_ipcw_ibs": 0.169248,
+                  "mean_fold_uno_c_index": 0.693102,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.69582,
+                  "mean_fold_ipcw_ibs": 0.169702,
+                  "mean_fold_uno_c_index": 0.690828,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.203007,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.685143,
+                  "mean_fold_ipcw_ibs": 0.16942,
+                  "mean_fold_uno_c_index": 0.68879,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 22,
+              "selected_model": "cox_ph_l2",
+              "verification_status": "VERIFIED"
+            },
+            {
+              "cv_metrics": {
+                "cox_aft_blend": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.691617,
+                  "mean_fold_ipcw_ibs": 0.172012,
+                  "mean_fold_uno_c_index": 0.687798,
+                  "metric_status": "OK"
+                },
+                "cox_ph_l2": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.693662,
+                  "mean_fold_ipcw_ibs": 0.172904,
+                  "mean_fold_uno_c_index": 0.691817,
+                  "metric_status": "OK"
+                },
+                "kaplan_meier": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": true,
+                  "harrell_c_index": 0.5,
+                  "mean_fold_ipcw_ibs": 0.204194,
+                  "mean_fold_uno_c_index": 0.5,
+                  "metric_status": "CONSTANT_RISK_SCORE"
+                },
+                "weibull_aft": {
+                  "comparable_pairs": 8804,
+                  "constant_risk_score": false,
+                  "harrell_c_index": 0.679237,
+                  "mean_fold_ipcw_ibs": 0.171654,
+                  "mean_fold_uno_c_index": 0.687073,
+                  "metric_status": "OK"
+                }
+              },
+              "degenerate_input": false,
+              "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+              "medical_validity_status": "NOT_ESTABLISHED",
+              "seed": 33,
+              "selected_model": "cox_ph_l2",
+              "verification_status": "VERIFIED"
+            }
+          ],
+          "seed11_baselines_and_ci": {
+            "cox_ph_l2_0.01_seed11_ci95": {
+              "ci95_high": 0.740649,
+              "ci95_low": 0.647298,
+              "harrell_c": 0.697637,
+              "n_valid_boot": 500
+            },
+            "cox_ph_l2_0.5_seed11_ci95": {
+              "ci95_high": 0.73876,
+              "ci95_low": 0.643331,
+              "harrell_c": 0.695366,
+              "n_valid_boot": 500
+            },
+            "kaplan_meier_mean_fold_ipcw_ibs": 0.205935,
+            "weibull_aft_l2_0.5_seed11_ci95": {
+              "ci95_high": 0.738072,
+              "ci95_low": 0.643704,
+              "harrell_c": 0.695252,
+              "n_valid_boot": 500
+            }
+          },
+          "summary": {
+            "cox_aft_blend": {
+              "comparable_pairs_seed11": 8804,
+              "mean_harrell_c": 0.694078,
+              "mean_ipcw_ibs": 0.171328,
+              "mean_uno_c": 0.691252
+            },
+            "cox_ph_l2": {
+              "comparable_pairs_seed11": 8804,
+              "mean_harrell_c": 0.694949,
+              "mean_ipcw_ibs": 0.172066,
+              "mean_uno_c": 0.691873
+            },
+            "kaplan_meier": {
+              "comparable_pairs_seed11": 8804,
+              "mean_harrell_c": 0.5,
+              "mean_ipcw_ibs": 0.204379,
+              "mean_uno_c": 0.5
+            },
+            "weibull_aft": {
+              "comparable_pairs_seed11": 8804,
+              "mean_harrell_c": 0.686544,
+              "mean_ipcw_ibs": 0.171133,
+              "mean_uno_c": 0.691034
+            }
+          }
+        },
+        "parquet_sha256": "eeeebbf82cd8d01071370646e74283fca8d1de4707ec810da0e827b6c48afa70",
+        "source": "openml:46166"
+      }
+    },
+    "kidney_openml_553": {
+      "delta_cox_c_grouped_minus_row": -0.000846,
+      "n_rows": 76,
+      "n_unique_patients": 38,
+      "parquet_sha256": "3b1dee2414894596b4d2516877f0df6b0fde9c4c822c75a9c920b272dfe1cd83",
+      "patient_grouped_cv": {
+        "censoring_rate": 0.236842,
+        "grouped_cv": true,
+        "n_events": 58,
+        "n_features": 6,
+        "n_rows": 76,
+        "per_seed": [
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.804822,
+                "mean_fold_ipcw_ibs": 0.130864,
+                "mean_fold_uno_c_index": 0.774767,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.799239,
+                "mean_fold_ipcw_ibs": 0.143383,
+                "mean_fold_uno_c_index": 0.770059,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.204263,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.810406,
+                "mean_fold_ipcw_ibs": 0.124789,
+                "mean_fold_uno_c_index": 0.779659,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 11,
+            "selected_model": "weibull_aft",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.803299,
+                "mean_fold_ipcw_ibs": 0.133903,
+                "mean_fold_uno_c_index": 0.783104,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.798223,
+                "mean_fold_ipcw_ibs": 0.145866,
+                "mean_fold_uno_c_index": 0.777373,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.206149,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.800761,
+                "mean_fold_ipcw_ibs": 0.12789,
+                "mean_fold_uno_c_index": 0.784656,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 22,
+            "selected_model": "weibull_aft",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.790102,
+                "mean_fold_ipcw_ibs": 0.137749,
+                "mean_fold_uno_c_index": 0.779909,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.791117,
+                "mean_fold_ipcw_ibs": 0.148935,
+                "mean_fold_uno_c_index": 0.771439,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.212228,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.797716,
+                "mean_fold_ipcw_ibs": 0.132128,
+                "mean_fold_uno_c_index": 0.775847,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 33,
+            "selected_model": "weibull_aft",
+            "verification_status": "VERIFIED"
+          }
+        ],
+        "seed11_baselines_and_ci": {
+          "cox_ph_l2_0.01_seed11_ci95": {
+            "ci95_high": 0.866459,
+            "ci95_low": 0.736042,
+            "harrell_c": 0.808376,
+            "n_valid_boot": 500
+          },
+          "cox_ph_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.867143,
+            "ci95_low": 0.70905,
+            "harrell_c": 0.799239,
+            "n_valid_boot": 500
+          },
+          "kaplan_meier_mean_fold_ipcw_ibs": 0.204263,
+          "weibull_aft_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.870492,
+            "ci95_low": 0.731988,
+            "harrell_c": 0.810406,
+            "n_valid_boot": 500
+          }
+        },
+        "summary": {
+          "cox_aft_blend": {
+            "comparable_pairs_seed11": 1970,
+            "mean_harrell_c": 0.799408,
+            "mean_ipcw_ibs": 0.134172,
+            "mean_uno_c": 0.77926
+          },
+          "cox_ph_l2": {
+            "comparable_pairs_seed11": 1970,
+            "mean_harrell_c": 0.796193,
+            "mean_ipcw_ibs": 0.146061,
+            "mean_uno_c": 0.772957
+          },
+          "kaplan_meier": {
+            "comparable_pairs_seed11": 1970,
+            "mean_harrell_c": 0.5,
+            "mean_ipcw_ibs": 0.207547,
+            "mean_uno_c": 0.5
+          },
+          "weibull_aft": {
+            "comparable_pairs_seed11": 1970,
+            "mean_harrell_c": 0.802961,
+            "mean_ipcw_ibs": 0.128269,
+            "mean_uno_c": 0.780054
+          }
+        }
+      },
+      "row_level_cv_leaks_patients": {
+        "censoring_rate": 0.236842,
+        "grouped_cv": false,
+        "n_events": 58,
+        "n_features": 6,
+        "n_rows": 76,
+        "per_seed": [
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.801523,
+                "mean_fold_ipcw_ibs": 0.140362,
+                "mean_fold_uno_c_index": 0.790849,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.804569,
+                "mean_fold_ipcw_ibs": 0.15213,
+                "mean_fold_uno_c_index": 0.801341,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.217985,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.794416,
+                "mean_fold_ipcw_ibs": 0.134487,
+                "mean_fold_uno_c_index": 0.793223,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 11,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.796954,
+                "mean_fold_ipcw_ibs": 0.13907,
+                "mean_fold_uno_c_index": 0.794412,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.804569,
+                "mean_fold_ipcw_ibs": 0.150066,
+                "mean_fold_uno_c_index": 0.80687,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.222398,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.804569,
+                "mean_fold_ipcw_ibs": 0.134487,
+                "mean_fold_uno_c_index": 0.794962,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 22,
+            "selected_model": "weibull_aft",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.799746,
+                "mean_fold_ipcw_ibs": 0.140458,
+                "mean_fold_uno_c_index": 0.782615,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.78198,
+                "mean_fold_ipcw_ibs": 0.148907,
+                "mean_fold_uno_c_index": 0.762571,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.209916,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 1970,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.776396,
+                "mean_fold_ipcw_ibs": 0.138529,
+                "mean_fold_uno_c_index": 0.78028,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 33,
+            "selected_model": "cox_aft_blend",
+            "verification_status": "VERIFIED"
+          }
+        ],
+        "seed11_baselines_and_ci": {
+          "cox_ph_l2_0.01_seed11_ci95": {
+            "ci95_high": 0.85644,
+            "ci95_low": 0.736678,
+            "harrell_c": 0.80203,
+            "n_valid_boot": 500
+          },
+          "cox_ph_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.865435,
+            "ci95_low": 0.731926,
+            "harrell_c": 0.804569,
+            "n_valid_boot": 500
+          },
+          "kaplan_meier_mean_fold_ipcw_ibs": 0.217985,
+          "weibull_aft_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.855204,
+            "ci95_low": 0.722668,
+            "harrell_c": 0.794416,
+            "n_valid_boot": 500
+          }
+        },
+        "summary": {
+          "cox_aft_blend": {
+            "comparable_pairs_seed11": 1970,
+            "mean_harrell_c": 0.799408,
+            "mean_ipcw_ibs": 0.139963,
+            "mean_uno_c": 0.789292
+          },
+          "cox_ph_l2": {
+            "comparable_pairs_seed11": 1970,
+            "mean_harrell_c": 0.797039,
+            "mean_ipcw_ibs": 0.150368,
+            "mean_uno_c": 0.790261
+          },
+          "kaplan_meier": {
+            "comparable_pairs_seed11": 1970,
+            "mean_harrell_c": 0.5,
+            "mean_ipcw_ibs": 0.216766,
+            "mean_uno_c": 0.5
+          },
+          "weibull_aft": {
+            "comparable_pairs_seed11": 1970,
+            "mean_harrell_c": 0.791794,
+            "mean_ipcw_ibs": 0.135834,
+            "mean_uno_c": 0.789488
+          }
+        }
+      },
+      "source": "openml:553"
+    }
+  },
+  "medical_validity_claim": false,
+  "medical_validity_status": "NOT_ESTABLISHED",
+  "note": "Does not mutate immutable external_survival_benchmark_v1.json or v2_ext.json. C-index is concordance, NOT classification accuracy.",
+  "schema": "amde-v8-external-survival-reconciliation/3.0.0",
+  "seeds": [
+    11,
+    22,
+    33
+  ],
+  "synthetic_99d_benchmark": {
+    "delta_cox_harrell_c_rich_minus_old": -6.6e-05,
+    "medical_validity_claim": false,
+    "medical_validity_status": "NOT_ESTABLISHED",
+    "negative_controls": {
+      "all_nan": {
+        "degenerate_flag": true,
+        "discrimination_status": "DEGENERATE_INPUT",
+        "medical_validity_status": "NOT_ESTABLISHED",
+        "strict_mode_rejected_with_validation_error": true,
+        "verification_status": "VERIFIED"
+      },
+      "no_signal": {
+        "discrimination_status": "NO_DEMONSTRABLE_DISCRIMINATION",
+        "medical_validity_status": "NOT_ESTABLISHED",
+        "selected_harrell_c": 0.513569,
+        "verification_status": "VERIFIED"
+      }
+    },
+    "old_last_count": {
+      "censoring_rate": 0.5375,
+      "grouped_cv": false,
+      "n_events": 481,
+      "n_features": 2,
+      "n_rows": 1040,
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.685174,
+              "mean_fold_ipcw_ibs": 0.185258,
+              "mean_fold_uno_c_index": 0.69028,
+              "metric_status": "OK"
+            },
+            "cox_ph_l2": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.685421,
+              "mean_fold_ipcw_ibs": 0.185794,
+              "mean_fold_uno_c_index": 0.69028,
+              "metric_status": "OK"
+            },
+            "kaplan_meier": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": true,
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.207485,
+              "mean_fold_uno_c_index": 0.5,
+              "metric_status": "CONSTANT_RISK_SCORE"
+            },
+            "weibull_aft": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.68403,
+              "mean_fold_ipcw_ibs": 0.184919,
+              "mean_fold_uno_c_index": 0.69028,
+              "metric_status": "OK"
+            }
+          },
+          "degenerate_input": false,
+          "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+          "medical_validity_status": "NOT_ESTABLISHED",
+          "seed": 11,
+          "selected_model": "cox_ph_l2",
+          "verification_status": "VERIFIED"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.685324,
+              "mean_fold_ipcw_ibs": 0.184014,
+              "mean_fold_uno_c_index": 0.686689,
+              "metric_status": "OK"
+            },
+            "cox_ph_l2": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.685193,
+              "mean_fold_ipcw_ibs": 0.184555,
+              "mean_fold_uno_c_index": 0.686689,
+              "metric_status": "OK"
+            },
+            "kaplan_meier": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": true,
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.206918,
+              "mean_fold_uno_c_index": 0.5,
+              "metric_status": "CONSTANT_RISK_SCORE"
+            },
+            "weibull_aft": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.685294,
+              "mean_fold_ipcw_ibs": 0.183663,
+              "mean_fold_uno_c_index": 0.686689,
+              "metric_status": "OK"
+            }
+          },
+          "degenerate_input": false,
+          "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+          "medical_validity_status": "NOT_ESTABLISHED",
+          "seed": 22,
+          "selected_model": "weibull_aft",
+          "verification_status": "VERIFIED"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.685456,
+              "mean_fold_ipcw_ibs": 0.184167,
+              "mean_fold_uno_c_index": 0.686051,
+              "metric_status": "OK"
+            },
+            "cox_ph_l2": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.685711,
+              "mean_fold_ipcw_ibs": 0.184771,
+              "mean_fold_uno_c_index": 0.686051,
+              "metric_status": "OK"
+            },
+            "kaplan_meier": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": true,
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.206427,
+              "mean_fold_uno_c_index": 0.5,
+              "metric_status": "CONSTANT_RISK_SCORE"
+            },
+            "weibull_aft": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.683003,
+              "mean_fold_ipcw_ibs": 0.183765,
+              "mean_fold_uno_c_index": 0.686051,
+              "metric_status": "OK"
+            }
+          },
+          "degenerate_input": false,
+          "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+          "medical_validity_status": "NOT_ESTABLISHED",
+          "seed": 33,
+          "selected_model": "cox_ph_l2",
+          "verification_status": "VERIFIED"
+        }
+      ],
+      "seed11_baselines_and_ci": {
+        "cox_ph_l2_0.01_seed11_ci95": {
+          "ci95_high": 0.70943,
+          "ci95_low": 0.658076,
+          "harrell_c": 0.685239,
+          "n_valid_boot": 500
+        },
+        "cox_ph_l2_0.5_seed11_ci95": {
+          "ci95_high": 0.709517,
+          "ci95_low": 0.658385,
+          "harrell_c": 0.685421,
+          "n_valid_boot": 500
+        },
+        "kaplan_meier_mean_fold_ipcw_ibs": 0.207485,
+        "weibull_aft_l2_0.5_seed11_ci95": {
+          "ci95_high": 0.707526,
+          "ci95_low": 0.657527,
+          "harrell_c": 0.68403,
+          "n_valid_boot": 500
+        }
+      },
+      "summary": {
+        "cox_aft_blend": {
+          "comparable_pairs_seed11": 258873,
+          "mean_harrell_c": 0.685318,
+          "mean_ipcw_ibs": 0.18448,
+          "mean_uno_c": 0.687673
+        },
+        "cox_ph_l2": {
+          "comparable_pairs_seed11": 258873,
+          "mean_harrell_c": 0.685442,
+          "mean_ipcw_ibs": 0.18504,
+          "mean_uno_c": 0.687673
+        },
+        "kaplan_meier": {
+          "comparable_pairs_seed11": 258873,
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.206943,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "comparable_pairs_seed11": 258873,
+          "mean_harrell_c": 0.684109,
+          "mean_ipcw_ibs": 0.184116,
+          "mean_uno_c": 0.687673
+        }
+      }
+    },
+    "post_landmark_records_dropped": 3200,
+    "rich_dynamics": {
+      "censoring_rate": 0.5375,
+      "grouped_cv": false,
+      "n_events": 481,
+      "n_features": 7,
+      "n_rows": 1040,
+      "per_seed": [
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.683949,
+              "mean_fold_ipcw_ibs": 0.179093,
+              "mean_fold_uno_c_index": 0.689596,
+              "metric_status": "OK"
+            },
+            "cox_ph_l2": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.683644,
+              "mean_fold_ipcw_ibs": 0.17931,
+              "mean_fold_uno_c_index": 0.689557,
+              "metric_status": "OK"
+            },
+            "kaplan_meier": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": true,
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.207485,
+              "mean_fold_uno_c_index": 0.5,
+              "metric_status": "CONSTANT_RISK_SCORE"
+            },
+            "weibull_aft": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.682868,
+              "mean_fold_ipcw_ibs": 0.17901,
+              "mean_fold_uno_c_index": 0.689418,
+              "metric_status": "OK"
+            }
+          },
+          "degenerate_input": false,
+          "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+          "medical_validity_status": "NOT_ESTABLISHED",
+          "seed": 11,
+          "selected_model": "cox_aft_blend",
+          "verification_status": "VERIFIED"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.686561,
+              "mean_fold_ipcw_ibs": 0.176922,
+              "mean_fold_uno_c_index": 0.686964,
+              "metric_status": "OK"
+            },
+            "cox_ph_l2": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.686213,
+              "mean_fold_ipcw_ibs": 0.17716,
+              "mean_fold_uno_c_index": 0.686765,
+              "metric_status": "OK"
+            },
+            "kaplan_meier": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": true,
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.206918,
+              "mean_fold_uno_c_index": 0.5,
+              "metric_status": "CONSTANT_RISK_SCORE"
+            },
+            "weibull_aft": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.68634,
+              "mean_fold_ipcw_ibs": 0.176813,
+              "mean_fold_uno_c_index": 0.687023,
+              "metric_status": "OK"
+            }
+          },
+          "degenerate_input": false,
+          "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+          "medical_validity_status": "NOT_ESTABLISHED",
+          "seed": 22,
+          "selected_model": "weibull_aft",
+          "verification_status": "VERIFIED"
+        },
+        {
+          "cv_metrics": {
+            "cox_aft_blend": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.686371,
+              "mean_fold_ipcw_ibs": 0.177563,
+              "mean_fold_uno_c_index": 0.686695,
+              "metric_status": "OK"
+            },
+            "cox_ph_l2": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.686271,
+              "mean_fold_ipcw_ibs": 0.17786,
+              "mean_fold_uno_c_index": 0.686585,
+              "metric_status": "OK"
+            },
+            "kaplan_meier": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": true,
+              "harrell_c_index": 0.5,
+              "mean_fold_ipcw_ibs": 0.206427,
+              "mean_fold_uno_c_index": 0.5,
+              "metric_status": "CONSTANT_RISK_SCORE"
+            },
+            "weibull_aft": {
+              "comparable_pairs": 258873,
+              "constant_risk_score": false,
+              "harrell_c_index": 0.684706,
+              "mean_fold_ipcw_ibs": 0.177405,
+              "mean_fold_uno_c_index": 0.686975,
+              "metric_status": "OK"
+            }
+          },
+          "degenerate_input": false,
+          "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+          "medical_validity_status": "NOT_ESTABLISHED",
+          "seed": 33,
+          "selected_model": "cox_aft_blend",
+          "verification_status": "VERIFIED"
+        }
+      ],
+      "seed11_baselines_and_ci": {
+        "cox_ph_l2_0.01_seed11_ci95": {
+          "ci95_high": 0.705172,
+          "ci95_low": 0.653962,
+          "harrell_c": 0.681319,
+          "n_valid_boot": 500
+        },
+        "cox_ph_l2_0.5_seed11_ci95": {
+          "ci95_high": 0.707089,
+          "ci95_low": 0.656214,
+          "harrell_c": 0.683644,
+          "n_valid_boot": 500
+        },
+        "kaplan_meier_mean_fold_ipcw_ibs": 0.207485,
+        "weibull_aft_l2_0.5_seed11_ci95": {
+          "ci95_high": 0.706638,
+          "ci95_low": 0.65576,
+          "harrell_c": 0.682868,
+          "n_valid_boot": 500
+        }
+      },
+      "summary": {
+        "cox_aft_blend": {
+          "comparable_pairs_seed11": 258873,
+          "mean_harrell_c": 0.685627,
+          "mean_ipcw_ibs": 0.177859,
+          "mean_uno_c": 0.687752
+        },
+        "cox_ph_l2": {
+          "comparable_pairs_seed11": 258873,
+          "mean_harrell_c": 0.685376,
+          "mean_ipcw_ibs": 0.17811,
+          "mean_uno_c": 0.687636
+        },
+        "kaplan_meier": {
+          "comparable_pairs_seed11": 258873,
+          "mean_harrell_c": 0.5,
+          "mean_ipcw_ibs": 0.206943,
+          "mean_uno_c": 0.5
+        },
+        "weibull_aft": {
+          "comparable_pairs_seed11": 258873,
+          "mean_harrell_c": 0.684638,
+          "mean_ipcw_ibs": 0.177743,
+          "mean_uno_c": 0.687805
+        }
+      }
+    },
+    "subjects_at_risk_gt_99": 1040,
+    "synthetic": true
+  },
+  "whas_46169_reconciliation": {
+    "frozen_121_row_holdout_caveat": "PREVIOUSLY_REVEALED_NOT_FUTURE_BLIND",
+    "lenstay_post_index_audit": {
+      "finding": "POST_INDEX_LEAKAGE_RISK_LENSTAY_IS_DISCHARGE_DURATION_NOT_ADMISSION_BASELINE",
+      "lenstay_eq_time_censored": 1,
+      "lenstay_eq_time_deaths": 86,
+      "lenstay_eq_time_deaths_pct": 34.54,
+      "lenstay_gt_time_count": 0
+    },
+    "medical_validity_claim": false,
+    "medical_validity_status": "NOT_ESTABLISHED",
+    "n_censored": 232,
+    "n_events": 249,
+    "n_rows": 481,
+    "novartis_transfer_claim": false,
+    "parquet_sha256": "e912b920755073777fb0be8ae6afafa6c7c096efbeb31a56cd5a02cb049569d9",
+    "protocols": {
+      "admission_time_no_lenstay": {
+        "censoring_rate": 0.482328,
+        "feature_names": [
+          "age",
+          "chf",
+          "cpk",
+          "miord",
+          "mitype==2",
+          "mitype==3",
+          "sexF",
+          "sho",
+          "year==1978",
+          "year==1981",
+          "year==1984",
+          "year==1986",
+          "year==1988"
+        ],
+        "grouped_cv": false,
+        "n_events": 249,
+        "n_features": 13,
+        "n_rows": 481,
+        "per_seed": [
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.739404,
+                "mean_fold_ipcw_ibs": 0.185711,
+                "mean_fold_uno_c_index": 0.717679,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.739749,
+                "mean_fold_ipcw_ibs": 0.174607,
+                "mean_fold_uno_c_index": 0.716347,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.22472,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.739244,
+                "mean_fold_ipcw_ibs": 0.203074,
+                "mean_fold_uno_c_index": 0.716751,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 11,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.741047,
+                "mean_fold_ipcw_ibs": 0.183785,
+                "mean_fold_uno_c_index": 0.71203,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.741207,
+                "mean_fold_ipcw_ibs": 0.172082,
+                "mean_fold_uno_c_index": 0.712392,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.223193,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.740899,
+                "mean_fold_ipcw_ibs": 0.201765,
+                "mean_fold_uno_c_index": 0.709731,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 22,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.738149,
+                "mean_fold_ipcw_ibs": 0.18453,
+                "mean_fold_uno_c_index": 0.699982,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.737977,
+                "mean_fold_ipcw_ibs": 0.173083,
+                "mean_fold_uno_c_index": 0.699512,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.224114,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.736044,
+                "mean_fold_ipcw_ibs": 0.202366,
+                "mean_fold_uno_c_index": 0.698426,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 33,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          }
+        ],
+        "post_index_leakage": false,
+        "seed11_baselines_and_ci": {
+          "age_only_cox_seed11_ci95": {
+            "ci95_high": 0.69792,
+            "ci95_low": 0.631538,
+            "harrell_c": 0.663621,
+            "n_valid_boot": 500
+          },
+          "cox_ph_l2_0.01_seed11_ci95": {
+            "ci95_high": 0.768489,
+            "ci95_low": 0.702113,
+            "harrell_c": 0.736131,
+            "n_valid_boot": 500
+          },
+          "cox_ph_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.772544,
+            "ci95_low": 0.707351,
+            "harrell_c": 0.739749,
+            "n_valid_boot": 500
+          },
+          "kaplan_meier_mean_fold_ipcw_ibs": 0.22472,
+          "weibull_aft_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.771925,
+            "ci95_low": 0.705784,
+            "harrell_c": 0.739244,
+            "n_valid_boot": 500
+          }
+        },
+        "summary": {
+          "cox_aft_blend": {
+            "comparable_pairs_seed11": 81258,
+            "mean_harrell_c": 0.739533,
+            "mean_ipcw_ibs": 0.184675,
+            "mean_uno_c": 0.709897
+          },
+          "cox_ph_l2": {
+            "comparable_pairs_seed11": 81258,
+            "mean_harrell_c": 0.739644,
+            "mean_ipcw_ibs": 0.173257,
+            "mean_uno_c": 0.709417
+          },
+          "kaplan_meier": {
+            "comparable_pairs_seed11": 81258,
+            "mean_harrell_c": 0.5,
+            "mean_ipcw_ibs": 0.224009,
+            "mean_uno_c": 0.5
+          },
+          "weibull_aft": {
+            "comparable_pairs_seed11": 81258,
+            "mean_harrell_c": 0.738729,
+            "mean_ipcw_ibs": 0.202402,
+            "mean_uno_c": 0.708303
+          }
+        }
+      },
+      "landmark_d30_no_lenstay": {
+        "censoring_rate": 0.596899,
+        "feature_names": [
+          "age",
+          "chf",
+          "cpk",
+          "miord",
+          "mitype==2",
+          "mitype==3",
+          "sexF",
+          "sho",
+          "year==1978",
+          "year==1981",
+          "year==1984",
+          "year==1986",
+          "year==1988"
+        ],
+        "grouped_cv": false,
+        "landmark_time": 30.0,
+        "n_events": 156,
+        "n_features": 13,
+        "n_rows": 387,
+        "per_seed": [
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.681974,
+                "mean_fold_ipcw_ibs": 0.165437,
+                "mean_fold_uno_c_index": 0.664964,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.681877,
+                "mean_fold_ipcw_ibs": 0.164461,
+                "mean_fold_uno_c_index": 0.664659,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.180868,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.679886,
+                "mean_fold_ipcw_ibs": 0.166997,
+                "mean_fold_uno_c_index": 0.666658,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 11,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.680748,
+                "mean_fold_ipcw_ibs": 0.165584,
+                "mean_fold_uno_c_index": 0.662886,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.678612,
+                "mean_fold_ipcw_ibs": 0.164129,
+                "mean_fold_uno_c_index": 0.661979,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.181624,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.679753,
+                "mean_fold_ipcw_ibs": 0.167641,
+                "mean_fold_uno_c_index": 0.662921,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 22,
+            "selected_model": "cox_aft_blend",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.691561,
+                "mean_fold_ipcw_ibs": 0.163755,
+                "mean_fold_uno_c_index": 0.669691,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.692532,
+                "mean_fold_ipcw_ibs": 0.162495,
+                "mean_fold_uno_c_index": 0.669046,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.180712,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 41201,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.690299,
+                "mean_fold_ipcw_ibs": 0.165611,
+                "mean_fold_uno_c_index": 0.670173,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 33,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          }
+        ],
+        "post_index_leakage": false,
+        "seed11_baselines_and_ci": {
+          "age_only_cox_seed11_ci95": {
+            "ci95_high": 0.704501,
+            "ci95_low": 0.609297,
+            "harrell_c": 0.659571,
+            "n_valid_boot": 500
+          },
+          "cox_ph_l2_0.01_seed11_ci95": {
+            "ci95_high": 0.712815,
+            "ci95_low": 0.625381,
+            "harrell_c": 0.670396,
+            "n_valid_boot": 500
+          },
+          "cox_ph_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.722687,
+            "ci95_low": 0.637416,
+            "harrell_c": 0.681877,
+            "n_valid_boot": 500
+          },
+          "kaplan_meier_mean_fold_ipcw_ibs": 0.180868,
+          "weibull_aft_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.721207,
+            "ci95_low": 0.634033,
+            "harrell_c": 0.679886,
+            "n_valid_boot": 500
+          }
+        },
+        "summary": {
+          "cox_aft_blend": {
+            "comparable_pairs_seed11": 41201,
+            "mean_harrell_c": 0.684761,
+            "mean_ipcw_ibs": 0.164925,
+            "mean_uno_c": 0.665847
+          },
+          "cox_ph_l2": {
+            "comparable_pairs_seed11": 41201,
+            "mean_harrell_c": 0.68434,
+            "mean_ipcw_ibs": 0.163695,
+            "mean_uno_c": 0.665228
+          },
+          "kaplan_meier": {
+            "comparable_pairs_seed11": 41201,
+            "mean_harrell_c": 0.5,
+            "mean_ipcw_ibs": 0.181068,
+            "mean_uno_c": 0.5
+          },
+          "weibull_aft": {
+            "comparable_pairs_seed11": 41201,
+            "mean_harrell_c": 0.683313,
+            "mean_ipcw_ibs": 0.16675,
+            "mean_uno_c": 0.666584
+          }
+        }
+      },
+      "with_lenstay_post_index_leakage_ablation": {
+        "censoring_rate": 0.482328,
+        "feature_names": [
+          "age",
+          "chf",
+          "cpk",
+          "lenstay",
+          "miord",
+          "mitype==2",
+          "mitype==3",
+          "sexF",
+          "sho",
+          "year==1978",
+          "year==1981",
+          "year==1984",
+          "year==1986",
+          "year==1988"
+        ],
+        "grouped_cv": false,
+        "n_events": 249,
+        "n_features": 14,
+        "n_rows": 481,
+        "per_seed": [
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.748166,
+                "mean_fold_ipcw_ibs": 0.183453,
+                "mean_fold_uno_c_index": 0.724011,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.750209,
+                "mean_fold_ipcw_ibs": 0.171534,
+                "mean_fold_uno_c_index": 0.726619,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.22472,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.745779,
+                "mean_fold_ipcw_ibs": 0.202221,
+                "mean_fold_uno_c_index": 0.722252,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 11,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.747508,
+                "mean_fold_ipcw_ibs": 0.182142,
+                "mean_fold_uno_c_index": 0.717163,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.74784,
+                "mean_fold_ipcw_ibs": 0.169961,
+                "mean_fold_uno_c_index": 0.719541,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.223193,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.746536,
+                "mean_fold_ipcw_ibs": 0.20115,
+                "mean_fold_uno_c_index": 0.715091,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 22,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          },
+          {
+            "cv_metrics": {
+              "cox_aft_blend": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.747428,
+                "mean_fold_ipcw_ibs": 0.182292,
+                "mean_fold_uno_c_index": 0.709679,
+                "metric_status": "OK"
+              },
+              "cox_ph_l2": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.747736,
+                "mean_fold_ipcw_ibs": 0.17002,
+                "mean_fold_uno_c_index": 0.711429,
+                "metric_status": "OK"
+              },
+              "kaplan_meier": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": true,
+                "harrell_c_index": 0.5,
+                "mean_fold_ipcw_ibs": 0.224114,
+                "mean_fold_uno_c_index": 0.5,
+                "metric_status": "CONSTANT_RISK_SCORE"
+              },
+              "weibull_aft": {
+                "comparable_pairs": 81258,
+                "constant_risk_score": false,
+                "harrell_c_index": 0.743896,
+                "mean_fold_ipcw_ibs": 0.201518,
+                "mean_fold_uno_c_index": 0.706358,
+                "metric_status": "OK"
+              }
+            },
+            "degenerate_input": false,
+            "discrimination_status": "PREDICTIVE_SIGNAL_ESTABLISHED",
+            "medical_validity_status": "NOT_ESTABLISHED",
+            "seed": 33,
+            "selected_model": "cox_ph_l2",
+            "verification_status": "VERIFIED"
+          }
+        ],
+        "post_index_leakage": true,
+        "seed11_baselines_and_ci": {
+          "age_only_cox_seed11_ci95": {
+            "ci95_high": 0.69792,
+            "ci95_low": 0.631538,
+            "harrell_c": 0.663621,
+            "n_valid_boot": 500
+          },
+          "cox_ph_l2_0.01_seed11_ci95": {
+            "ci95_high": 0.774158,
+            "ci95_low": 0.707418,
+            "harrell_c": 0.741361,
+            "n_valid_boot": 500
+          },
+          "cox_ph_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.782914,
+            "ci95_low": 0.717145,
+            "harrell_c": 0.750209,
+            "n_valid_boot": 500
+          },
+          "kaplan_meier_mean_fold_ipcw_ibs": 0.22472,
+          "weibull_aft_l2_0.5_seed11_ci95": {
+            "ci95_high": 0.777908,
+            "ci95_low": 0.71211,
+            "harrell_c": 0.745779,
+            "n_valid_boot": 500
+          }
+        },
+        "summary": {
+          "cox_aft_blend": {
+            "comparable_pairs_seed11": 81258,
+            "mean_harrell_c": 0.747701,
+            "mean_ipcw_ibs": 0.182629,
+            "mean_uno_c": 0.716951
+          },
+          "cox_ph_l2": {
+            "comparable_pairs_seed11": 81258,
+            "mean_harrell_c": 0.748595,
+            "mean_ipcw_ibs": 0.170505,
+            "mean_uno_c": 0.719196
+          },
+          "kaplan_meier": {
+            "comparable_pairs_seed11": 81258,
+            "mean_harrell_c": 0.5,
+            "mean_ipcw_ibs": 0.224009,
+            "mean_uno_c": 0.5
+          },
+          "weibull_aft": {
+            "comparable_pairs_seed11": 81258,
+            "mean_harrell_c": 0.745404,
+            "mean_ipcw_ibs": 0.20163,
+            "mean_uno_c": 0.714567
+          }
+        }
+      }
+    },
+    "source": "openml:46169"
+  }
+}

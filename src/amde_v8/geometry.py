@@ -8,6 +8,7 @@ Zero eager `numpy`/`sklearn` imports at module import time (`PR-010`).
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import math
 import time
 from typing import Any, Callable, Sequence
 
@@ -26,19 +27,41 @@ class DiagnosticMetric:
         return asdict(self)
 
 
+def _reject_booleans_recursive(obj: Any) -> None:
+    if isinstance(obj, bool):
+        raise ValueError("X_tr must not contain booleans")
+    if isinstance(obj, (list, tuple)):
+        for item in obj:
+            _reject_booleans_recursive(item)
+        return
+    if hasattr(obj, "dtype"):
+        kind = getattr(getattr(obj, "dtype", None), "kind", None)
+        if kind == "b":
+            raise ValueError("X_tr must not contain booleans")
+        if kind == "O":
+            for item in obj.flat:
+                _reject_booleans_recursive(item)
+
+
 def estimate_feature_conditioning(X_tr: Sequence[Sequence[float]]) -> DiagnosticMetric:
     """Estimate training design-matrix spectral condition ratio kappa = sigma_max / sigma_min."""
     import numpy as np
 
     t0 = time.perf_counter()
+    _reject_booleans_recursive(X_tr)
+    raw_arr = np.asarray(X_tr)
+    if raw_arr.dtype.kind == "b":
+        raise ValueError("X_tr must not contain booleans")
     X = np.asarray(X_tr, dtype=np.float64)
     if X.ndim != 2 or X.shape[0] < 2 or X.shape[1] < 1:
         raise ValueError("X_tr must be a 2D array with >=2 rows and >=1 column")
+    if not bool(np.isfinite(X).all()):
+        raise ValueError("X_tr must contain only finite values (NaN/Inf rejected)")
     Xc = X - np.mean(X, axis=0, keepdims=True)
     if Xc.shape[1] <= 128:
         sv = np.linalg.svd(Xc, compute_uv=False)
         s_max = float(sv[0])
-        s_min = float(sv[-1]) if len(sv) > 0 else 0.0
+        s_min = 0.0 if Xc.shape[0] < Xc.shape[1] else (float(sv[-1]) if len(sv) > 0 else 0.0)
         method = "exact_centered_svd"
         limit = "Sensitive to near-collinear constant columns; floored at 1e-12."
     else:
@@ -83,6 +106,12 @@ def estimate_objective_geometry(
     """Compute train-only curvature, Lipschitz proxy, gradient norm, and gradient-scale spread."""
     import numpy as np
 
+    if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
+        raise ValueError("dim must be a non-bool integer >= 0")
+    if isinstance(eps_fd, bool) or not math.isfinite(float(eps_fd)) or float(eps_fd) <= 0.0:
+        raise ValueError("eps_fd must be finite and > 0")
+    if isinstance(power_iters, bool) or not isinstance(power_iters, int) or power_iters < 0:
+        raise ValueError("power_iters must be a non-bool integer >= 0")
     t0 = time.perf_counter()
     w = np.zeros(dim, dtype=np.float64) if w0 is None else np.asarray(w0, dtype=np.float64).copy()
     loss0, g0_raw = loss_grad_fn(w.tolist())

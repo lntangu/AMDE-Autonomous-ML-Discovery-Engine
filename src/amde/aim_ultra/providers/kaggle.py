@@ -17,7 +17,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import importlib
 import importlib.util
-import json
 import logging
 import os
 from pathlib import Path
@@ -320,16 +319,21 @@ class KaggleProviderAdapter:
         )
 
     def discover_datasets(self, query: str, *, limit: int = 20) -> list[dict[str, Any]]:
+        import csv
+        import io
+
+        from ..contracts import require_int_not_bool
+
+        lim = require_int_not_bool(limit, "limit", min_value=1, max_value=1000)
         q = _validate_cli_arg_no_flag(query, "query", max_len=200)
         out, _ = self._run_cli(["datasets", "list", "-s", q, "--csv"])
-        lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
-        if len(lines) <= 1:
+        parsed = [row for row in csv.reader(io.StringIO(out)) if any(cell.strip() for cell in row)]
+        if len(parsed) <= 1:
             return []
-        headers = [h.strip() for h in lines[0].split(",")]
+        headers = [h.strip() for h in parsed[0]]
         rows: list[dict[str, Any]] = []
-        for line in lines[1 : max(1, int(limit)) + 1]:
-            cols = [c.strip() for c in line.split(",")]
-            rows.append({headers[i]: (cols[i] if i < len(cols) else "") for i in range(len(headers))})
+        for cols in parsed[1 : lim + 1]:
+            rows.append({headers[i]: (cols[i].strip() if i < len(cols) else "") for i in range(len(headers))})
         return rows
 
     def list_dataset_files(self, dataset_slug: str) -> list[str]:
@@ -373,7 +377,7 @@ class KaggleProviderAdapter:
         if dest.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at bundle_dir: {dest}")
         dest.mkdir(parents=True, exist_ok=True)
-        code_name = validate_safe_relpath(src.name)
+        code_name = validate_safe_relpath(src.name).as_posix()
         target_code = dest / code_name
         if target_code.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at bundle code file: {target_code}")
@@ -441,16 +445,103 @@ class KaggleProviderAdapter:
         )
 
     def _load_submissions(self) -> dict[str, dict[str, Any]]:
-        if self._state_path is None or not self._state_path.exists():
+        if self._state_path is None:
             return {}
-        data = strict_json_loads(self._state_path.read_text(encoding="utf-8"))
+        if self._state_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at Kaggle state path: {self._state_path}")
+        if not self._state_path.exists():
+            return {}
+        import stat
+
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(str(self._state_path), flags)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise TamperDetectedError(f"Kaggle state path is not a regular file: {self._state_path}")
+            chunks: list[bytes] = []
+            while True:
+                blk = os.read(fd, 65536)
+                if not blk:
+                    break
+                chunks.append(blk)
+            raw_text = b"".join(chunks).decode("utf-8")
+        finally:
+            os.close(fd)
+        data = strict_json_loads(raw_text)
         return dict(data) if isinstance(data, Mapping) else {}
 
     def _save_submissions(self, state: Mapping[str, Any]) -> None:
         if self._state_path is None:
             return
+        if self._state_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at Kaggle state path: {self._state_path}")
+        import tempfile
+
         self._state_path.parent.mkdir(parents=True, exist_ok=True)
-        self._state_path.write_text(strict_canonical_json(dict(state)) + "\n", encoding="utf-8", newline="\n")
+        payload = strict_canonical_json(dict(state)) + "\n"
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{self._state_path.name}.", suffix=".tmp", dir=str(self._state_path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(payload)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_name, self._state_path)
+        except BaseException:
+            Path(tmp_name).unlink(missing_ok=True)
+            raise
+
+    def _acquire_state_lock(self) -> Any:
+        from contextlib import contextmanager
+
+        @contextmanager
+        def _lock_ctx() -> Any:
+            if self._state_path is None:
+                yield
+                return
+            self._state_path.parent.mkdir(parents=True, exist_ok=True)
+            lock_path = self._state_path.with_suffix(self._state_path.suffix + ".lock")
+            if lock_path.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at Kaggle lock path: {lock_path}")
+            flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+            fd = os.open(str(lock_path), flags, 0o600)
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    import time as _time
+
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    if os.fstat(fd).st_size == 0:
+                        os.write(fd, b"\0")
+                    deadline = _time.monotonic() + max(30.0, self.timeout_s)
+                    while True:
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        try:
+                            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                            break
+                        except OSError:
+                            if _time.monotonic() >= deadline:
+                                raise TimeoutError(f"Timed out acquiring Kaggle state lock: {lock_path}") from None
+                            _time.sleep(0.05)
+                else:
+                    import fcntl
+
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    if os.name == "nt":
+                        import msvcrt
+
+                        os.lseek(fd, 0, os.SEEK_SET)
+                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                    else:
+                        import fcntl
+
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
+        return _lock_ctx()
 
     def push_kernel(
         self,
@@ -460,53 +551,102 @@ class KaggleProviderAdapter:
         run: bool = True,
         force_resubmit: bool = False,
     ) -> dict[str, Any]:
-        """Upload (and optionally execute) a Kaggle kernel — strictly opt-in!"""
+        """Upload (and optionally execute) a Kaggle kernel — strictly opt-in, locked & staged!"""
         if not allow_mutation:
             raise ProviderApprovalRequiredError(
                 "push_kernel mutates your Kaggle account / may consume quota; pass allow_mutation=True explicitly."
             )
-        subs = self._load_submissions()
-        if not force_resubmit and bundle.bundle_sha256 in subs:
-            prev = subs[bundle.bundle_sha256]
-            return {
-                "status": "DUPLICATE_PREVENTED",
-                "bundle_sha256": bundle.bundle_sha256,
-                "kernel_id": bundle.kernel_id,
-                "previous_submission": prev,
-            }
-        args = ["kernels", "push", "-p", str(bundle.bundle_dir)]
-        if not run:
-            args.append("--no-run")
-        if bundle.accelerator_id is not None:
-            if not _ACCELERATOR_RE.match(bundle.accelerator_id):
-                raise ContractValidationError(f"Unsafe accelerator_id: {bundle.accelerator_id!r}")
-            args.extend(["--accelerator", bundle.accelerator_id])
+        if bundle.accelerator_id is not None and not _ACCELERATOR_RE.match(bundle.accelerator_id):
+            raise ContractValidationError(f"Unsafe accelerator_id: {bundle.accelerator_id!r}")
 
-        out, _ = self._run_cli(args)
-        record = {
-            "status": "SUBMITTED" if run else "UPLOADED_NO_RUN",
-            "kernel_id": bundle.kernel_id,
-            "bundle_sha256": bundle.bundle_sha256,
-            "accelerator_id": bundle.accelerator_id,
-            "run_requested": bool(run),
-            "submitted_at": utc_now_iso(),
-            "provider_output": out.strip()[:500],
-        }
-        subs[bundle.bundle_sha256] = record
-        self._save_submissions(subs)
-        if self.ledger is not None:
-            self.ledger.append(
-                "KAGGLE_KERNEL_PUSHED",
-                {
-                    "kernel_id": bundle.kernel_id,
+        import hashlib
+        import tempfile
+
+        with self._acquire_state_lock():
+            subs = self._load_submissions()
+            if not force_resubmit and bundle.bundle_sha256 in subs:
+                prev = subs[bundle.bundle_sha256]
+                return {
+                    "status": "DUPLICATE_PREVENTED",
                     "bundle_sha256": bundle.bundle_sha256,
-                    "run_requested": bool(run),
-                    "accelerator_id": bundle.accelerator_id,
-                },
-                actor_role=AuthorityRole.CANDIDATE_RUNNER,
-                event_id=f"kaggle_push:{bundle.bundle_sha256}",
-            )
-        return record
+                    "kernel_id": bundle.kernel_id,
+                    "previous_submission": prev,
+                }
+            # Read, hash, and copy verified bytes via O_NOFOLLOW into an immutable temp dir (eliminates TOCTOU, G-16).
+            b_dir = Path(bundle.bundle_dir)
+            if b_dir.is_symlink() or not b_dir.is_dir():
+                raise TamperDetectedError(f"Kaggle bundle directory invalid or symlinked: {b_dir}")
+            b_root = b_dir.resolve()
+            with tempfile.TemporaryDirectory(prefix="amde_kaggle_stage_") as stage_dir:
+                stage_root = Path(stage_dir)
+                for rel_name, expected_sha in sorted(bundle.files_sha256.items()):
+                    safe_rel = validate_safe_relpath(rel_name)
+                    cur_check = b_dir
+                    for part in safe_rel.parts:
+                        cur_check = cur_check / part
+                        if cur_check.is_symlink():
+                            raise TamperDetectedError(f"Symlink rejected in Kaggle bundle path: {rel_name}")
+                    fpath = cur_check
+                    if not fpath.is_file() or not fpath.resolve().is_relative_to(b_root):
+                        raise TamperDetectedError(f"Kaggle bundle file missing or escapes bundle_dir: {rel_name}")
+                    import stat
+
+                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+                    fd = os.open(str(fpath), flags)
+                    try:
+                        if not stat.S_ISREG(os.fstat(fd).st_mode):
+                            raise TamperDetectedError(f"Kaggle bundle entry is not a regular file: {rel_name}")
+                        chunks: list[bytes] = []
+                        h = hashlib.sha256()
+                        while True:
+                            chunk = os.read(fd, 65536)
+                            if not chunk:
+                                break
+                            h.update(chunk)
+                            chunks.append(chunk)
+                        actual_sha = h.hexdigest()
+                        data = b"".join(chunks)
+                    finally:
+                        os.close(fd)
+                    if actual_sha != expected_sha:
+                        raise TamperDetectedError(
+                            f"Kaggle bundle tampered for {rel_name!r}: expected={expected_sha}, actual={actual_sha}"
+                        )
+                    dst = stage_root / safe_rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.write_bytes(data)
+
+                args = ["kernels", "push", "-p", str(stage_root)]
+                if not run:
+                    args.append("--no-run")
+                if bundle.accelerator_id is not None:
+                    args.extend(["--accelerator", bundle.accelerator_id])
+                out, _ = self._run_cli(args)
+
+            record = {
+                "status": "SUBMITTED" if run else "UPLOADED_NO_RUN",
+                "kernel_id": bundle.kernel_id,
+                "bundle_sha256": bundle.bundle_sha256,
+                "accelerator_id": bundle.accelerator_id,
+                "run_requested": bool(run),
+                "submitted_at": utc_now_iso(),
+                "provider_output": out.strip()[:500],
+            }
+            subs[bundle.bundle_sha256] = record
+            self._save_submissions(subs)
+            if self.ledger is not None:
+                self.ledger.append(
+                    "KAGGLE_KERNEL_PUSHED",
+                    {
+                        "kernel_id": bundle.kernel_id,
+                        "bundle_sha256": bundle.bundle_sha256,
+                        "run_requested": bool(run),
+                        "accelerator_id": bundle.accelerator_id,
+                    },
+                    actor_role=AuthorityRole.CANDIDATE_RUNNER,
+                    event_id=f"kaggle_push:{bundle.bundle_sha256}",
+                )
+            return record
 
     def get_job_status(self, target_ref: str) -> ProviderJobStatus:
         kid = _validate_slug(target_ref, "kernel_id", require_slash=True)
@@ -646,7 +786,7 @@ class KaggleProviderAdapter:
         fn = kh.dataset_download if resource_kind == "dataset" else kh.model_download
         kwargs: dict[str, Any] = {}
         if path is not None:
-            kwargs["path"] = validate_safe_relpath(path)
+            kwargs["path"] = validate_safe_relpath(path).as_posix()
         if output_dir is not None:
             kwargs["output_dir"] = str(output_dir)
         local_path = fn(h_clean, **kwargs)

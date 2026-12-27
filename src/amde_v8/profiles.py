@@ -57,7 +57,12 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         ),
         optional_deps=("numpy>=1.24", "scikit-learn>=1.3"),
         deferred_capabilities=("gpu_acceleration", "deep_multimodal_neural_models"),
-        release_scope_note="CPU-first, offline-capable, zero AIM/LLM/GPU dependency.",
+        release_scope_note=(
+            "CPU-first, offline-capable, zero runtime AIM/LLM/GPU import dependency. "
+            "Note: unified wheel `amde-automl==7.1.1` still lists v7.1.1 base deps "
+            "(scipy, lightgbm, xgboost, catboost, pandas, matplotlib, psutil) in `pyproject.toml` "
+            "for backward compatibility; `v8-classic`/`v8-aim`/`v8-full` extras are currently logical selectors."
+        ),
     ),
     PROFILE_AIM: ProfileSpec(
         profile=PROFILE_AIM,
@@ -83,7 +88,10 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         ),
         optional_deps=("numpy>=1.24", "scikit-learn>=1.3"),
         deferred_capabilities=("calibrated_voi_probabilities", "autonomous_self_modification"),
-        release_scope_note="Research/discovery profile with read-only AIM ULTRA GA adapter; VOI stays UNCALIBRATED.",
+        release_scope_note=(
+            "Research/discovery profile with read-only AIM ULTRA GA adapter; VOI stays UNCALIBRATED. "
+            "Unified wheel `amde-automl==7.1.1` keeps v7.1.1 base deps in `pyproject.toml`."
+        ),
     ),
     PROFILE_FULL: ProfileSpec(
         profile=PROFILE_FULL,
@@ -127,12 +135,19 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
             "distributed_multi_gpu_execution",
             "production_field_log_validation",
         ),
-        release_scope_note="Unified Classic + AIM + N-D contracts + optional SciPy L-BFGS-B + Domain Packs.",
+        release_scope_note=(
+            "Unified Classic + AIM + N-D contracts + optional SciPy L-BFGS-B + Domain Packs. "
+            "Unified wheel `amde-automl==7.1.1` keeps v7.1.1 base deps in `pyproject.toml`."
+        ),
     ),
 }
 
 
 def _mod_available(name: str) -> bool:
+    if "." in name:
+        from amde_v8.capability_registry import _module_exists_without_import
+
+        return _module_exists_without_import(name)
     return importlib.util.find_spec(name) is not None
 
 

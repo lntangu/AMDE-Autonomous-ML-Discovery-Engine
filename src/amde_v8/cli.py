@@ -12,6 +12,7 @@ Zero eager heavy-ML imports at CLI startup (`PR-010`). Supports JSON (default) a
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -48,9 +49,68 @@ def _add_human(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
 
 
 def _load_json_arg(raw: str) -> Any:
-    if raw.startswith("@"):
-        return json.loads(Path(raw[1:]).read_text(encoding="utf-8"))
-    return json.loads(raw)
+    try:
+        if raw.startswith("@"):
+            p = Path(raw[1:])
+            if not p.is_file():
+                raise FileNotFoundError(f"JSON input file not found: {p}")
+            return json.loads(p.read_text(encoding="utf-8"))
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValidationError(f"Invalid JSON input ({exc.msg} at line {exc.lineno}, col {exc.colno}). Pass valid JSON or @path/to/file.json.") from exc
+
+
+def _load_csv_dataset(csv_path: Path, target_col: str, task: str) -> tuple[list[list[float]], list[Any], list[str]]:
+    import csv
+    import math
+
+    if not csv_path.is_file():
+        raise FileNotFoundError(f"CSV file not found: {csv_path}")
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        if not reader.fieldnames:
+            raise ValidationError(f"CSV file has no header row: {csv_path}")
+        if target_col not in reader.fieldnames:
+            raise ValidationError(f"Target column {target_col!r} not found; available columns: {list(reader.fieldnames)}")
+        feature_cols = [c for c in reader.fieldnames if c != target_col]
+        if not feature_cols:
+            raise ValidationError("CSV must contain at least one feature column besides target")
+        X_rows: list[list[float]] = []
+        y_vals: list[Any] = []
+        for row_idx, row in enumerate(reader, start=2):
+            raw_t = row.get(target_col)
+            if raw_t is None or raw_t == "":
+                raise ValidationError(f"Missing target value at CSV line {row_idx}")
+            feats: list[float] = []
+            for col in feature_cols:
+                raw_v = row.get(col)
+                if raw_v is None or raw_v == "":
+                    raise ValidationError(f"Missing numeric feature {col!r} at CSV line {row_idx}; impute or clean input first")
+                try:
+                    fv = float(raw_v)
+                except ValueError as exc:
+                    raise ValidationError(f"Non-numeric feature {col!r}={raw_v!r} at CSV line {row_idx}") from exc
+                if not math.isfinite(fv):
+                    raise ValidationError(f"Non-finite feature {col!r}={raw_v!r} at CSV line {row_idx}")
+                feats.append(fv)
+            X_rows.append(feats)
+            if task == "regression":
+                try:
+                    yv = float(raw_t)
+                except ValueError as exc:
+                    raise ValidationError(f"Non-numeric regression target {raw_t!r} at CSV line {row_idx}") from exc
+                if not math.isfinite(yv):
+                    raise ValidationError(f"Non-finite regression target {raw_t!r} at CSV line {row_idx}")
+                y_vals.append(yv)
+            else:
+                try:
+                    iv = int(raw_t)
+                    y_vals.append(iv)
+                except ValueError:
+                    y_vals.append(raw_t.strip())
+    if len(X_rows) < 8:
+        raise ValidationError(f"CSV must have >= 8 data rows for grouped CV, got {len(X_rows)}")
+    return X_rows, y_vals, feature_cols
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -58,8 +118,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="group", required=True)
 
     # U6: info & doctor & profile & modality & operational commands
-    _add_human(sub.add_parser("info", help="Show AMDE V8 version, capability statuses, AGKTI pin, and resource contract"))
-    _add_human(sub.add_parser("doctor", help="Run zero-heavy-ML environment, native core, AGKTI, and AIM ULTRA GA diagnostics"))
+    info_p = _add_human(sub.add_parser("info", help="Show AMDE V8 version, capability statuses, AGKTI pin, and resource contract"))
+    info_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+    doc_p = _add_human(sub.add_parser("doctor", help="Run zero-heavy-ML environment, native core, AGKTI, and AIM ULTRA GA diagnostics"))
+    doc_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+    disc_p = _add_human(sub.add_parser("discover", help="Run end-to-end verified tabular discovery on a user CSV file"))
+    disc_p.add_argument("--csv", type=Path, required=True, help="Input CSV path (numeric feature columns + target)")
+    disc_p.add_argument("--target", required=True, help="Target column name")
+    disc_p.add_argument("--task", choices=("classification", "regression"), required=True)
+    disc_p.add_argument("--out", type=Path, required=True, help="Output workspace directory for CAS, ledger, and report")
+    disc_p.add_argument("--engine", choices=("pipeline", "adaptive"), default="pipeline")
+    disc_p.add_argument("--run-id", default="cli-discover")
+    disc_p.add_argument("--budget", type=int, default=4)
+    disc_p.add_argument("--cv-folds", type=int, default=3)
+    disc_p.add_argument("--seed", type=int, default=42)
+    disc_p.add_argument("--execution-profile", choices=("governed_deterministic", "extreme_performance"), default=None)
+    disc_p.add_argument("--pruning-policy", choices=("conservative", "delayed", "disabled"), default=None)
+    disc_p.add_argument("--time-budget-s", type=float, default=15.0)
+    disc_p.add_argument("--n-jobs", type=int, default=None)
+    disc_p.add_argument("--include-optional-gbdt", action="store_true", default=None)
+    disc_p.add_argument("--enable-feature-evolution", action="store_true", default=None)
+    disc_p.add_argument("--enable-stacking", action="store_true", default=None)
+    disc_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+    _add_human(sub.add_parser("distributed-status", help="List local and optional external distributed backend status"))
     us_p = _add_human(sub.add_parser("unified-status", help="Show unified status across AMDE 7.1.1, AIM ULTRA GA, V7.5, and V8"))
     us_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
     us_p.add_argument("--git-dir", type=Path, default=None)
@@ -139,8 +220,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     kg_val.add_argument("--min-val", type=float, default=None)
     kg_val.add_argument("--max-val", type=float, default=None)
 
-    rp_p = _add_human(sub.add_parser("replay", help="Replay & verify a World Model / WalEventLedger workspace"))
+    rp_p = _add_human(sub.add_parser("replay", help="Replay & verify a discovery bundle or World Model / WalEventLedger workspace"))
     rp_p.add_argument("--ws", type=Path, required=True)
+    rp_p.add_argument("--bundle", default=None, help="Optional report_artifact_sha256 to verify CAS plan/report/WAL/receipt")
 
     ev_p = _add_human(sub.add_parser("evidence", help="Verify pinned AGKTI package and Domain Pack hashes"))
     ev_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
@@ -294,7 +376,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         if args.group == "info":
-            pin_path = Path(__file__).resolve().parents[2] / "vendor" / "AGKTI_PIN.json"
+            pin_path = args.agkti.parent / "AGKTI_PIN.json"
             agkti_pin = json.loads(pin_path.read_text(encoding="utf-8")) if pin_path.is_file() else None
             _emit(
                 {
@@ -306,6 +388,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "slices": V8_SLICE_STATUS,
                     "profiles": ["classic", "aim", "full"],
                     "agkti_pin": agkti_pin,
+                    "agkti_note": None if agkti_pin is not None else "Optional AGKTI knowledge pack not bundled in wheel; pass --agkti <path> when available.",
                     "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
                     "memory": ResourceControllerV2().verify_enforcement().to_dict(),
                 },
@@ -323,13 +406,21 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             nat = load_verified_native_core()
             agkti_ok, agkti_sha = False, None
-            if DEFAULT_AGKTI.is_dir():
+            agkti_dir: Path = args.agkti
+            if agkti_dir.is_dir():
                 try:
-                    kc = AgktiKnowledgeClient(DEFAULT_AGKTI)
+                    kc = AgktiKnowledgeClient(agkti_dir)
                     agkti_ok, agkti_sha = True, kc.manifest.get("package_sha256")
                 except Exception:
                     agkti_ok = False
             au = AimUltraGaAdapter().verify_ga_anchor()
+            notes: dict[str, str] = {}
+            if nat is None:
+                notes["native_core"] = "Optional native Rust core absent; pure-Python v75-fp64-exact-v1 fallback active."
+            if not agkti_ok:
+                notes["agkti"] = f"Optional AGKTI package not found/verified at {agkti_dir}; pass --agkti <path> if using a repo checkout."
+            if not au.ok:
+                notes["aim_ultra_ga"] = "AIM ULTRA GA git anchor verification requires a full git repository checkout (normal for wheel-only installs)."
             _emit(
                 {
                     "version": __version__,
@@ -344,6 +435,81 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "profiles_importable": {p: inspect_profile(p)["all_core_modules_importable"] for p in ("classic", "aim", "full")},
                     "memory": ResourceControllerV2().verify_enforcement().to_dict(),
                     "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
+                    "notes": notes,
+                },
+                human=human,
+            )
+            return 0
+
+        if args.group == "discover":
+            if args.engine == "pipeline":
+                adaptive_only = [
+                    flag
+                    for flag, val in (
+                        ("--execution-profile", args.execution_profile),
+                        ("--pruning-policy", args.pruning_policy),
+                        ("--n-jobs", args.n_jobs),
+                        ("--include-optional-gbdt", args.include_optional_gbdt),
+                        ("--enable-feature-evolution", args.enable_feature_evolution),
+                        ("--enable-stacking", args.enable_stacking),
+                    )
+                    if val is not None
+                ]
+                if adaptive_only:
+                    raise ValidationError(
+                        f"Adaptive-only flags {adaptive_only} are unsupported with --engine pipeline; pass --engine adaptive"
+                    )
+            X_rows, y_vals, cols = _load_csv_dataset(args.csv, args.target, args.task)
+            if args.engine == "pipeline":
+                from amde_v8.pipeline import DiscoveryPipeline
+
+                pipe = DiscoveryPipeline(args.out, agkti_package_dir=args.agkti if args.agkti.is_dir() else None)
+                rep = pipe.run(
+                    X_rows,
+                    y_vals,
+                    cols,
+                    run_id=args.run_id,
+                    dataset_id=args.csv.stem,
+                    task=args.task,
+                    cv_folds=args.cv_folds,
+                    seed=args.seed,
+                    budget=args.budget,
+                )
+                payload = rep.to_dict()
+                payload["next_replay_cmd"] = f"amde-v8 replay --ws {args.out} --bundle {rep.report_artifact_sha256}"
+                _emit(payload, human=human)
+                return 0 if rep.status == "VERIFIED" else 2
+            from amde_v8.discovery_engine import AdaptiveDiscoveryEngine
+
+            eng = AdaptiveDiscoveryEngine(args.out)
+            rep_a = eng.discover_tabular(
+                X_rows,
+                y_vals,
+                feature_columns=cols,
+                task=args.task,
+                run_id=args.run_id,
+                dataset_id=args.csv.stem,
+                time_budget_s=args.time_budget_s,
+                seed=args.seed,
+                n_jobs=args.n_jobs,
+                include_optional_gbdt=args.include_optional_gbdt,
+                execution_profile=args.execution_profile,
+                pruning_policy=args.pruning_policy,
+                enable_feature_evolution=args.enable_feature_evolution,
+                enable_stacking=args.enable_stacking,
+            )
+            payload_a = rep_a.to_dict()
+            payload_a["next_replay_cmd"] = f"amde-v8 replay --ws {args.out} --bundle {rep_a.report_artifact_sha256}"
+            _emit(payload_a, human=human)
+            return 0 if rep_a.verification_status == "VERIFIED" else 2
+
+        if args.group == "distributed-status":
+            from amde_v8.distributed import list_distributed_backends
+
+            _emit(
+                {
+                    "backends": list_distributed_backends(),
+                    "cluster_qualification": "INTERFACE_READY_UNQUALIFIED_NO_CLUSTER",
                 },
                 human=human,
             )
@@ -514,12 +680,44 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0 if res["valid"] else 2
 
         if args.group == "replay":
+            ws_dir: Path = args.ws
+            if not ws_dir.is_dir():
+                raise FileNotFoundError(f"Workspace directory not found: {ws_dir}. Run `amde-v8 discover` or `amde-v8 slice1 run` first.")
+            if args.bundle:
+                from amde_v75.data import ArtifactRegistry
+                from amde_v8.discovery_engine import verify_and_replay_bundle
+                from amde_v8.replay_contract import TaskReplaySpec, VerificationReceipt
+
+                bundle_res = verify_and_replay_bundle(ws_dir, args.bundle)
+                receipt_check: dict[str, Any] = {"present": False}
+                if bundle_res.get("verified"):
+                    raw_rep = ArtifactRegistry(ws_dir / "cas").get_bytes(args.bundle)
+                    rep_doc = json.loads(raw_rep.decode("utf-8"))
+                    if isinstance(rep_doc.get("verification_receipt"), dict) and isinstance(rep_doc.get("replay_spec"), dict):
+                        spec_obj = TaskReplaySpec.from_dict(rep_doc["replay_spec"])
+                        rec_obj = VerificationReceipt.from_dict(rep_doc["verification_receipt"])
+                        r_ok, r_msg = rec_obj.verify_integrity(spec_obj)
+                        if r_ok and rec_obj.verdict != "VERIFIED":
+                            r_ok = False
+                            r_msg = f"receipt_verdict_not_verified:{rec_obj.verdict}"
+                        receipt_check = {"present": True, "valid": r_ok, "reason": r_msg, "verdict": rec_obj.verdict, "receipt_sha256": rec_obj.receipt_sha256}
+                        if not r_ok:
+                            bundle_res["verified"] = False
+                            bundle_res["reason"] = f"receipt_invalid:{r_msg}"
+                bundle_res["receipt_check"] = receipt_check
+                _emit(bundle_res, human=human)
+                return 0 if bundle_res.get("verified") else 2
+            db_path = ws_dir / "ledger.sqlite3"
+            if not db_path.is_file() and (ws_dir / "world_model.sqlite3").is_file():
+                db_path = ws_dir / "world_model.sqlite3"
+            if not db_path.is_file():
+                raise FileNotFoundError(f"No ledger.sqlite3 or world_model.sqlite3 found in {ws_dir}. For discovery bundles pass --bundle <report_artifact_sha256>.")
             from amde_v8.world_model import WorldModelEngine
 
-            with WorldModelEngine(args.ws / "ledger.sqlite3") as wm:
+            with WorldModelEngine(db_path) as wm:
                 rep = wm.replay_changes()
                 ver = wm.validate_consistency()
-            _emit({"replay": rep, "consistency": ver}, human=human)
+            _emit({"db_path": str(db_path), "replay": rep, "consistency": ver}, human=human)
             return 0 if (rep.get("ledger_ok") and ver.get("consistent")) else 2
 
         if args.group == "evidence":
@@ -547,7 +745,37 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if p.is_file():
                     d = json.loads(p.read_text(encoding="utf-8"))
                     found[name] = {k: v["verdict"] for k, v in d.get("verdicts", {}).items()}
-            _emit({"evidence_dir": str(ev_dir), "matrices_found": len(found), "verdicts": found}, human=human)
+            aim_benches = {}
+            for name in (
+                "aim_six_workload_benchmark_v1.json",
+                "aim_six_workload_benchmark_v2.json",
+                "aim_six_workload_benchmark_v3.json",
+                "aim_six_workload_benchmark_v3_reval.json",
+            ):
+                p = ev_dir / name
+                if p.is_file():
+                    d = json.loads(p.read_text(encoding="utf-8"))
+                    aim_benches[name] = {
+                        "schema": d.get("schema") or d.get("schema_version"),
+                        "source_commit": d.get("source_commit") or d.get("git_sha") or d.get("commit"),
+                        "elapsed_s": d.get("elapsed_s") or d.get("total_elapsed_s"),
+                    }
+            phase_k = {}
+            for name in ("phase_k_ceiling_challenge_v2.json", "phase_k_ceiling_challenge_v3.json"):
+                p = ev_dir / name
+                if p.is_file():
+                    d = json.loads(p.read_text(encoding="utf-8"))
+                    phase_k[name] = {"schema": d.get("schema") or d.get("schema_version"), "baseline_sha": d.get("baseline_sha")}
+            out_ba: dict[str, Any] = {
+                "evidence_dir": str(ev_dir),
+                "matrices_found": len(found),
+                "verdicts": found,
+                "aim_benchmarks": aim_benches,
+                "phase_k_reports": phase_k,
+            }
+            if not found and not aim_benches:
+                out_ba["note"] = f"No evidence artifacts found at {ev_dir}; pass --evidence-dir <path> when running outside a repo checkout."
+            _emit(out_ba, human=human)
             return 0
 
         if args.group == "domain":
@@ -657,7 +885,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.cmd in ("approve", "reject"):
                 ev_type = "EVOLUTION_APPROVED_RECORD" if args.cmd == "approve" else "EVOLUTION_REJECTED_RECORD"
                 with WalEventLedger(args.ws / "ledger.sqlite3") as led:
-                    ev = led.append(f"evo:{args.cmd}:{args.sha[:12]}:{len(args.note)}", ev_type, {"proposal_sha256": args.sha, "note": args.note}, actor="human_reviewer")
+                    note_h = hashlib.sha256(args.note.encode("utf-8")).hexdigest()[:8]
+                    ev = led.append(f"evo:{args.cmd}:{args.sha[:12]}:{note_h}", ev_type, {"proposal_sha256": args.sha, "note": args.note}, actor="human_reviewer")
                 _emit({"recorded": ev_type, "proposal_sha256": args.sha, "event_sha256": ev["event_sha256"], "note": "recorded only; no source files modified"}, human=human)
                 return 0
 
@@ -702,8 +931,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 0
 
         return 1
-    except (ValidationError, SecurityBoundaryError, FileNotFoundError) as exc:
-        _emit({"error": type(exc).__name__, "message": str(exc)}, human=human)
+    except (ValidationError, SecurityBoundaryError, FileNotFoundError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        _emit(
+            {
+                "error": type(exc).__name__,
+                "message": str(exc),
+                "hint": "Run `amde-v8 <subcommand> --help` for expected arguments and JSON schema.",
+            },
+            human=human,
+        )
         return 2
 
 

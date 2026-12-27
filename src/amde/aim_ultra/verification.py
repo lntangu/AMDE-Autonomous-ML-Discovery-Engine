@@ -580,7 +580,13 @@ class IndependentVerificationAuthority:
         use_isolated_worker: bool = True,
         cross_check_v6: bool = False,
         cross_check_native: bool = True,
+        task_spec: Mapping[str, Any] | None = None,
     ) -> VerificationReport:
+        import hashlib
+        import json as _json
+        import platform as _platform
+        import sys as _sys
+
         failures: list[str] = []
         policy = self._policy
         cand_hash = program.structural_hash()
@@ -615,6 +621,42 @@ class IndependentVerificationAuthority:
             schema_ok = False
             failures.append("non_finite_task_vectors")
 
+        landscape_kind: str | None = None
+        landscape_loss_fn: Any = None
+        landscape_grad_fn: Any = None
+        landscape_task_seed: int | None = None
+        landscape_params: dict[str, Any] | None = None
+        if task_spec is not None:
+            from .challenger import SUPPORTED_LANDSCAPE_KINDS, reconstruct_diverse_landscape
+
+            if not isinstance(task_spec, Mapping):
+                schema_ok = False
+                failures.append("invalid_task_spec:not_a_mapping")
+            else:
+                lk = task_spec.get("landscape_kind")
+                ts = task_spec.get("task_seed")
+                tp = task_spec.get("params")
+                if not isinstance(lk, str) or lk not in SUPPORTED_LANDSCAPE_KINDS:
+                    schema_ok = False
+                    failures.append(f"unsupported_landscape_kind:{lk!r}")
+                elif isinstance(ts, bool) or not isinstance(ts, int):
+                    schema_ok = False
+                    failures.append(f"invalid_task_seed:{ts!r}")
+                elif not isinstance(tp, Mapping):
+                    schema_ok = False
+                    failures.append("invalid_task_params:not_a_mapping")
+                elif schema_ok:
+                    try:
+                        landscape_params = dict(tp)
+                        built = reconstruct_diverse_landscape(lk, dim=dim, seed=ts, params=landscape_params)
+                        landscape_kind = lk
+                        landscape_task_seed = int(ts)
+                        landscape_loss_fn = built["loss_fn"]
+                        landscape_grad_fn = built["grad_fn"]
+                    except Exception as exc:
+                        schema_ok = False
+                        failures.append(f"landscape_reconstruct_error:{type(exc).__name__}:{exc}")
+
         prog_dict = program.to_dict(include_metadata=False)
         ind_ok = False
         diff_ok = False
@@ -630,8 +672,21 @@ class IndependentVerificationAuthority:
         worker_snap: ResourceSnapshot | None = None
         worker_final_loss: float | None = None
         worker_final_x: list[float] | None = None
+        local_final_loss: float | None = None
+        loss_abs_diff: float | None = None
         optional_v6_checked = False
         native_diff_summary: dict[str, Any] | None = None
+
+        def _eval_loss_fn(xv: np.ndarray) -> float:
+            if landscape_loss_fn is not None:
+                return float(landscape_loss_fn(xv))
+            d_loc = xv - target
+            return float(0.5 * np.sum(weights * d_loc * d_loc))
+
+        def _eval_grad_fn(xv: np.ndarray) -> np.ndarray:
+            if landscape_grad_fn is not None:
+                return np.asarray(landscape_grad_fn(xv), dtype=np.float64)
+            return weights * (xv - target)
 
         if schema_ok and not failures:
             ind_ok = True
@@ -643,18 +698,32 @@ class IndependentVerificationAuthority:
 
             # 1. Isolated subprocess execution + resource lease + compliance
             if use_isolated_worker:
+                if landscape_kind is not None:
+                    worker_req = {
+                        "action": "eval_landscape",
+                        "program": prog_dict,
+                        "backend": requested_backend,
+                        "landscape_kind": landscape_kind,
+                        "task_seed": landscape_task_seed,
+                        "params": landscape_params,
+                        "x0": x0.tolist(),
+                        "steps": steps,
+                        "lr": lr,
+                    }
+                else:
+                    worker_req = {
+                        "action": "eval_quad",
+                        "program": prog_dict,
+                        "backend": requested_backend,
+                        "weights": weights.tolist(),
+                        "target": target.tolist(),
+                        "x0": x0.tolist(),
+                        "steps": steps,
+                        "lr": lr,
+                    }
                 with self.resource_controller.reserve("verifier_worker", threads=1, processes=1):
                     wres = run_isolated_candidate_worker(
-                        {
-                            "action": "eval_quad",
-                            "program": prog_dict,
-                            "backend": requested_backend,
-                            "weights": weights.tolist(),
-                            "target": target.tolist(),
-                            "x0": x0.tolist(),
-                            "steps": steps,
-                            "lr": lr,
-                        },
+                        worker_req,
                         budget=self.resource_controller.budget,
                         resource_controller=self.resource_controller,
                     )
@@ -677,8 +746,8 @@ class IndependentVerificationAuthority:
                 st_a = OptimizerState.zeros_like(x0)
                 st_b = OptimizerState.zeros_like(x0)
                 for _ in range(steps):
-                    ga = weights * (st_a.x - target)
-                    gb = weights * (st_b.x - target)
+                    ga = _eval_grad_fn(st_a.x)
+                    gb = _eval_grad_fn(st_b.x)
                     st_a = runner(program, st_a, ga, lr)
                     st_b = runner(program, st_b, gb, lr)
                 if not (np.array_equal(st_a.x, st_b.x) and np.array_equal(st_a.m, st_b.m) and np.array_equal(st_a.v, st_b.v)):
@@ -705,8 +774,8 @@ class IndependentVerificationAuthority:
                     "t": 0,
                 }
                 for _ in range(steps):
-                    g_np = weights * (st_cand.x - target)
-                    g_ind = [float(weights[i]) * (st_ind["x"][i] - float(target[i])) for i in range(dim)]
+                    g_np = _eval_grad_fn(st_cand.x)
+                    g_ind = [float(v) for v in _eval_grad_fn(np.asarray(st_ind["x"], dtype=np.float64))]
                     nxt_cand = runner(program, st_cand, g_np, lr)
                     nxt_ref_np = step_program_reference(program, st_ref_np, g_np, lr)
                     nxt_ind = independent_scalar_step(
@@ -761,14 +830,15 @@ class IndependentVerificationAuthority:
                 if (not math.isfinite(worst_diff)) or not diff_tol_ok:
                     diff_ok = False
                     failures.append(f"differential_backend_mismatch:{worst_diff!r}")
-                local_d = st_cand.x - target
-                local_loss = float(0.5 * np.sum(weights * local_d * local_d))
+                local_loss = _eval_loss_fn(st_cand.x)
+                local_final_loss = local_loss if math.isfinite(local_loss) else None
                 if not math.isfinite(local_loss):
                     ind_ok = False
                     replay_ok = False
                     failures.append(f"non_finite_local_loss:{local_loss!r}")
                 elif worker_final_loss is not None and worker_final_x is not None:
                     loss_diff = abs(local_loss - worker_final_loss) if math.isfinite(worker_final_loss) else math.inf
+                    loss_abs_diff = loss_diff if math.isfinite(loss_diff) else None
                     x_ok, x_diff = _within_state_tol(
                         {"x": st_cand.x.tolist(), "m": [0.0] * dim, "v": [0.0] * dim},
                         {"x": worker_final_x, "m": [0.0] * dim, "v": [0.0] * dim},
@@ -841,7 +911,7 @@ class IndependentVerificationAuthority:
             try:
                 canon_res = canonicalize_program(program)
                 st0 = OptimizerState.zeros_like(x0)
-                g0 = weights * (st0.x - target)
+                g0 = _eval_grad_fn(st0.x)
                 out_orig = runner(program, st0, g0, lr)
                 out_canon = runner(canon_res.canonical_program, st0, g0, lr)
                 canon_ok, canon_diff = _within_state_tol(
@@ -956,6 +1026,151 @@ class IndependentVerificationAuthority:
         ]
         decision = VerificationDecision.PASS if (all(all_required) and not failures) else VerificationDecision.FAIL
 
+        def _canon_sha(obj: Any) -> str:
+            raw = _json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=True)
+            return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+        safe_lr: float | None = None
+        if not isinstance(lr, bool) and isinstance(lr, (int, float)) and math.isfinite(float(lr)) and float(lr) >= 0.0:
+            safe_lr = float(lr)
+        safe_steps = int(steps) if (not isinstance(steps, bool) and isinstance(steps, int) and 1 <= steps <= 2000) else 1
+        eff_task_id = "eval_quad"
+        if isinstance(task_spec, Mapping):
+            raw_tid = task_spec.get("task_id", "eval_quad")
+            if isinstance(raw_tid, str) and raw_tid.strip():
+                eff_task_id = raw_tid
+            else:
+                schema_ok = False
+                failures.append("invalid_task_id:must_be_non_empty_str")
+
+        safe_landscape_params: dict[str, Any] | None = None
+        if landscape_kind is not None and landscape_params is not None:
+            try:
+                _json.dumps(landscape_params, allow_nan=False)
+                safe_landscape_params = landscape_params
+            except (TypeError, ValueError):
+                schema_ok = False
+                failures.append("non_finite_or_invalid_landscape_params")
+
+        hex64_chars = frozenset("0123456789abcdef")
+        task_binding_obj = {
+            "landscape_kind": landscape_kind or "eval_quad",
+            "weights": None if landscape_kind is not None else (weights.tolist() if np.all(np.isfinite(weights)) else None),
+            "target": None if landscape_kind is not None else (target.tolist() if np.all(np.isfinite(target)) else None),
+            "params": safe_landscape_params,
+            "task_seed": landscape_task_seed,
+            "x0": x0.tolist() if np.all(np.isfinite(x0)) else None,
+        }
+        task_binding_sha = _canon_sha(task_binding_obj)
+        eff_input_sha = task_binding_sha
+        if isinstance(task_spec, Mapping) and "input_digest_sha256" in task_spec and task_spec["input_digest_sha256"] is not None:
+            raw_in_sha = task_spec["input_digest_sha256"]
+            if isinstance(raw_in_sha, str) and len(raw_in_sha) == 64 and all(ch in hex64_chars for ch in raw_in_sha):
+                eff_input_sha = raw_in_sha
+            else:
+                schema_ok = False
+                failures.append("invalid_input_digest_sha256")
+
+        if policy.abs_tol == 0.0 and policy.rel_tol == 0.0:
+            tol_mode = "exact"
+            max_nondet = None
+            tol_just = ""
+        elif policy.abs_tol <= 1e-5 and policy.rel_tol <= 1e-5:
+            tol_mode = "deterministic_fp"
+            max_nondet = None
+            tol_just = ""
+        else:
+            tol_mode = "nondeterministic_bounded"
+            max_nondet = float(max(policy.abs_tol, policy.rel_tol))
+            tol_just = "policy_tolerance"
+
+        replay_spec_doc = {
+            "schema_version": "amde.replay_spec/1.0",
+            "orchestrator_id": "unified_discovery_engine",
+            "task_id": eff_task_id,
+            "objective": f"optimization:{landscape_kind or 'eval_quad'}",
+            "adapter_id": "independent_verification_authority",
+            "adapter_version": SCHEMA_VERSION,
+            "input_digest_sha256": eff_input_sha,
+            "preprocessing_spec": {"kind": "none"},
+            "split_spec": {
+                "kind": "deterministic_objective",
+                "task_kind": landscape_kind or "eval_quad",
+                "task_binding_sha256": task_binding_sha,
+            },
+            "seed": int(landscape_task_seed if landscape_task_seed is not None else policy.property_test_seed),
+            "resource_budget": {"steps": safe_steps, "max_threads": 1},
+            "search_space": {"backend": requested_backend},
+            "constraints": {
+                "lr": safe_lr,
+                "use_isolated_worker": bool(use_isolated_worker),
+                "x0_sha256": _canon_sha(task_binding_obj["x0"]),
+                "params_sha256": _canon_sha(safe_landscape_params if landscape_kind is not None else {"w": task_binding_obj["weights"], "t": task_binding_obj["target"]}),
+            },
+            "environment_fingerprint": {
+                "python_version": f"{_sys.version_info.major}.{_sys.version_info.minor}.{_sys.version_info.micro}",
+                "platform": _platform.system(),
+                "machine": _platform.machine(),
+                "policy_hash": self._policy_hash,
+            },
+            "output_contract": {"metric_id": "final_loss", "direction": "minimize"},
+            "tolerance_policy": {
+                "mode": tol_mode,
+                "abs_tol": float(policy.abs_tol),
+                "rel_tol": float(policy.rel_tol),
+                "max_nondet_tol": max_nondet,
+                "justification": tol_just,
+            },
+        }
+        receipt_checks = [
+            {"check": "schema_and_cost", "ok": bool(schema_ok)},
+            {"check": "resource_compliance", "ok": bool(res_ok) if use_isolated_worker else True},
+            {"check": "determinism", "ok": bool(det_ok)},
+            {"check": "independent_reference", "ok": bool(ind_ok)},
+            {"check": "differential_backend", "ok": bool(diff_ok)},
+            {"check": "isolated_replay", "ok": bool(replay_ok) if use_isolated_worker else True},
+            {"check": "property_tests", "ok": bool(prop_ok)},
+            {"check": "metamorphic_tests", "ok": bool(meta_ok)},
+            {"check": "formal_bounds", "ok": bool(formal_ok)},
+        ]
+        if emp_ok is not None:
+            receipt_checks.append({"check": "empirical_baseline", "ok": bool(emp_ok)})
+        all_required_final = [*all_required, schema_ok and not failures]
+        decision = VerificationDecision.PASS if (all(all_required_final) and not failures) else VerificationDecision.FAIL
+        receipt_verdict = "VERIFIED" if decision == VerificationDecision.PASS else "REJECTED"
+        rep_metric = worker_final_loss if worker_final_loss is not None else local_final_loss
+        rpl_metric = local_final_loss
+        if rep_metric is not None and not math.isfinite(rep_metric):
+            rep_metric = None
+        if rpl_metric is not None and not math.isfinite(rpl_metric):
+            rpl_metric = None
+        r_abs_diff = (
+            abs(float(rpl_metric) - float(rep_metric))
+            if (rep_metric is not None and rpl_metric is not None)
+            else None
+        )
+        receipt_unsigned = {
+            "schema_version": "amde.verification_receipt/1.0",
+            "receipt_id": f"iva:{cand_hash[:12]}:{eff_task_id}",
+            "spec_sha256": _canon_sha(replay_spec_doc),
+            "candidate_id": program.name,
+            "candidate_digest_sha256": cand_hash,
+            "artifact_digest_sha256": None,
+            "verifier_id": "independent-verification-authority",
+            "verifier_version": SCHEMA_VERSION,
+            "verdict": receipt_verdict,
+            "reported_metric": rep_metric,
+            "replayed_metric": rpl_metric,
+            "abs_diff": r_abs_diff,
+            "within_tolerance": bool(replay_ok and ind_ok and diff_ok and r_abs_diff is not None and decision == VerificationDecision.PASS),
+            "tolerance_mode": tol_mode,
+            "checks": receipt_checks,
+            "reason": "verified" if decision == VerificationDecision.PASS else "; ".join(failures)[:400],
+            "source_role": "VERIFIER",
+            "isolated_replay": bool(use_isolated_worker and iso_ok is True),
+        }
+        replay_receipt = {**receipt_unsigned, "receipt_sha256": _canon_sha(receipt_unsigned)}
+
         evidence_ptrs: list[EvidencePointer] = []
         report_draft = VerificationReport(
             decision=decision,
@@ -979,6 +1194,11 @@ class IndependentVerificationAuthority:
                 "steps": steps,
                 "lr": lr,
                 "dim": dim,
+                "landscape_kind": landscape_kind or "eval_quad",
+                "worker_final_loss": worker_final_loss,
+                "local_final_loss": local_final_loss,
+                "replay_spec": replay_spec_doc,
+                "replay_receipt": replay_receipt,
                 "property_trials": policy.property_test_trials,
                 "property_seed": policy.property_test_seed,
                 "use_isolated_worker": use_isolated_worker,

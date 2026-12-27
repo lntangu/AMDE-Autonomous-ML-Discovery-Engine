@@ -179,7 +179,13 @@ class SingleWriterExecutionGate:
                 f"Attestation does not match proposal {proposal.proposal_id!r} digest {expected_sha}"
             )
         ptr = attestation.evidence_pointer
-        if not self.artifact_store.has_blob(ptr.artifact_sha256):
+        # Verify full SHA-256 blob bytes (not merely .exists(), G-04).
+        if hasattr(self.artifact_store, "get_bytes"):
+            try:
+                _ = self.artifact_store.get_bytes(ptr.artifact_sha256)
+            except (FileNotFoundError, KeyError) as exc:
+                raise TamperDetectedError(f"Attestation artifact blob missing: {ptr.artifact_sha256}") from exc
+        elif not self.artifact_store.has_blob(ptr.artifact_sha256):
             raise TamperDetectedError(f"Attestation artifact blob missing: {ptr.artifact_sha256}")
         if ptr.ledger_seq is None or ptr.ledger_event_sha256 is None:
             raise QuarantineBlockedError("Attestation evidence_pointer missing ledger seq/event_sha256")
@@ -197,6 +203,14 @@ class SingleWriterExecutionGate:
             payload.get("sha256"),
         }:
             raise TamperDetectedError("Attestation artifact_sha256 is not bound to verified ledger event")
+        if "verdict" in payload and str(payload.get("verdict")) != "PASS":
+            raise QuarantineBlockedError(
+                f"Attestation ledger event verdict={payload.get('verdict')!r} is not 'PASS'"
+            )
+        if "base_commit_sha" in payload and payload.get("base_commit_sha") != proposal.base_commit_sha:
+            raise TamperDetectedError("Attestation ledger event base_commit_sha mismatch")
+        if "owned_paths" in payload and tuple(payload.get("owned_paths") or ()) != tuple(proposal.owned_paths):
+            raise TamperDetectedError("Attestation ledger event owned_paths mismatch")
         # M1: Bind the verified ledger event directly to THIS proposal_id and proposal_sha256 (anti-replay).
         if payload.get("proposal_id") != proposal.proposal_id or payload.get("proposal_sha256") != expected_sha:
             raise TamperDetectedError(
@@ -211,44 +225,61 @@ class SingleWriterExecutionGate:
         apply_fn: Callable[[ResearchProposal], Any],
         rollback_fn: Callable[[ResearchProposal, BaseException], Any] | None = None,
     ) -> dict[str, Any]:
-        self._verify_attestation(proposal, attestation)
-        p_sha = proposal.proposal_sha256()
+        import copy
+        from dataclasses import replace
+
+        # Snapshot proposal payload before verification so caller mutation cannot cause TOCTOU (G-04).
+        frozen_proposal = replace(
+            proposal,
+            owned_paths=tuple(proposal.owned_paths),
+            patch_payload=copy.deepcopy(proposal.patch_payload),
+        )
+        self._verify_attestation(frozen_proposal, attestation)
+        p_sha = frozen_proposal.proposal_sha256()
 
         with self._lock:
             busy = sorted(
-                p for p in proposal.owned_paths if any(_paths_conflict(p, active) for active in self._in_flight_paths)
+                p for p in frozen_proposal.owned_paths if any(_paths_conflict(p, active) for active in self._in_flight_paths)
             )
             if busy:
                 raise ContractValidationError(f"Owned paths currently locked by active writer: {busy}")
-            self._in_flight_paths.update(proposal.owned_paths)
+            self._in_flight_paths.update(frozen_proposal.owned_paths)
 
         attempt_id = uuid.uuid4().hex[:16]
-        pending_eid = f"agent_exec_pending:{sha256_canonical({'pid': proposal.proposal_id, 'psha': p_sha, 'attempt': attempt_id})[:32]}"
-        committed_eid = f"agent_exec_committed:{sha256_canonical({'pid': proposal.proposal_id, 'psha': p_sha, 'attempt': attempt_id})[:32]}"
+        pending_eid = f"agent_exec_pending:{sha256_canonical({'pid': frozen_proposal.proposal_id, 'psha': p_sha, 'attempt': attempt_id})[:32]}"
+        # Deterministic committed_eid blocks infinite replay of an already-COMMITTED proposal while still allowing retry after rollback!
+        committed_eid = f"agent_exec_committed:{sha256_canonical({'pid': frozen_proposal.proposal_id, 'psha': p_sha})[:32]}"
 
         try:
+            if hasattr(self.ledger, "iter_events"):
+                for ev in self.ledger.iter_events(event_type="AGENT_EXEC_COMMITTED"):
+                    ep = ev.get("payload", {})
+                    if isinstance(ep, Mapping) and ep.get("proposal_id") == frozen_proposal.proposal_id and ep.get("proposal_sha256") == p_sha:
+                        raise TamperDetectedError(
+                            f"Proposal {frozen_proposal.proposal_id!r} ({p_sha[:12]}) was already committed and cannot be replayed"
+                        )
             # Pre-mutation WAL intent commit BEFORE executing apply_fn.
             pending_ev = self.ledger.append(
                 "AGENT_EXEC_COMMIT_PENDING",
                 {
                     "gate_id": self.gate_id,
-                    "proposal_id": proposal.proposal_id,
+                    "proposal_id": frozen_proposal.proposal_id,
                     "proposal_sha256": p_sha,
                     "attempt_id": attempt_id,
-                    "owned_paths": list(proposal.owned_paths),
+                    "owned_paths": list(frozen_proposal.owned_paths),
                     "verifier_seq": attestation.evidence_pointer.ledger_seq,
                 },
                 actor_role=AuthorityRole.PROMOTION_GATE,
                 event_id=pending_eid,
             )
             try:
-                result = apply_fn(proposal)
+                result = apply_fn(frozen_proposal)
             except BaseException as exc:
                 rollback_ok = False
                 rollback_err: str | None = None
                 if rollback_fn is not None:
                     try:
-                        rollback_fn(proposal, exc)
+                        rollback_fn(frozen_proposal, exc)
                         rollback_ok = True
                     except Exception as rb_exc:
                         rollback_err = type(rb_exc).__name__
@@ -257,7 +288,7 @@ class SingleWriterExecutionGate:
                         "AGENT_EXEC_ROLLED_BACK",
                         {
                             "gate_id": self.gate_id,
-                            "proposal_id": proposal.proposal_id,
+                            "proposal_id": frozen_proposal.proposal_id,
                             "proposal_sha256": p_sha,
                             "attempt_id": attempt_id,
                             "pending_seq": pending_ev["seq"],
@@ -274,18 +305,18 @@ class SingleWriterExecutionGate:
                 "AGENT_EXEC_COMMITTED",
                 {
                     "gate_id": self.gate_id,
-                    "proposal_id": proposal.proposal_id,
+                    "proposal_id": frozen_proposal.proposal_id,
                     "proposal_sha256": p_sha,
                     "attempt_id": attempt_id,
                     "pending_seq": pending_ev["seq"],
-                    "owned_paths": list(proposal.owned_paths),
+                    "owned_paths": list(frozen_proposal.owned_paths),
                 },
                 actor_role=AuthorityRole.PROMOTION_GATE,
                 event_id=committed_eid,
             )
             return {
                 "status": "COMMITTED",
-                "proposal_id": proposal.proposal_id,
+                "proposal_id": frozen_proposal.proposal_id,
                 "proposal_sha256": p_sha,
                 "pending_seq": pending_ev["seq"],
                 "committed_seq": committed_ev["seq"],
@@ -293,7 +324,7 @@ class SingleWriterExecutionGate:
             }
         finally:
             with self._lock:
-                self._in_flight_paths.difference_update(proposal.owned_paths)
+                self._in_flight_paths.difference_update(frozen_proposal.owned_paths)
 
 
 __all__ = [

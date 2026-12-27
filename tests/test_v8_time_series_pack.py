@@ -107,6 +107,8 @@ def test_time_series_workflow_canonical_embargo_conformal_and_anomalies(tmp_path
         run_id="ts-e2e",
     )
     assert rep.status == "COMPLETED"
+    assert rep.verification_status == "VERIFIED"
+    assert rep.verification_receipt is not None and rep.verification_receipt["verdict"] == "VERIFIED"
     assert rep.imputed_count == 1
     assert rep.conformal_intervals["gap_embargo"] == 2
     assert 0.0 <= rep.conformal_intervals["empirical_coverage"] <= 1.0

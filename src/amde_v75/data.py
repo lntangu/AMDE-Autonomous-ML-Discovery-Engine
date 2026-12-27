@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import errno
 import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -49,22 +49,60 @@ class DatasetSpec:
         return d
 
 
+def _read_regular_bounded(path: Path, max_bytes: int) -> bytes:
+    import stat
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(str(path), flags)
+    except OSError as exc:
+        if getattr(exc, "errno", None) == errno.ELOOP:
+            raise SecurityBoundaryError(f"Symlink rejected: {path}") from exc
+        raise
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise SecurityBoundaryError(f"Non-regular file rejected: {path}")
+        if st.st_size > max_bytes:
+            raise SecurityBoundaryError(f"Artifact exceeds {max_bytes} byte cap: {path}")
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise SecurityBoundaryError(f"Artifact exceeds {max_bytes} byte cap: {path}")
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
 class ArtifactRegistry:
     """Content-addressed SHA-256 object store with traversal, symlink, and cap enforcement."""
 
     def __init__(self, root_dir: str | Path, *, max_bytes: int = MAX_ARTIFACT_BYTES) -> None:
-        self.root_dir = Path(root_dir).resolve()
+        raw_root = Path(root_dir)
+        if raw_root.is_symlink():
+            raise SecurityBoundaryError(f"CAS root symlink rejected: {raw_root}")
+        self.root_dir = raw_root.resolve()
         self.root_dir.mkdir(parents=True, exist_ok=True)
         self.max_bytes = max_bytes
 
     def _safe_path(self, digest: str) -> Path:
-        if not _HEX64.match(digest):
+        if not isinstance(digest, str) or not _HEX64.match(digest):
             raise SecurityBoundaryError(f"Invalid CAS digest rejected: {digest!r}")
-        p = (self.root_dir / digest[:2] / digest).resolve()
+        raw_dir = self.root_dir / digest[:2]
+        if raw_dir.is_symlink():
+            raise SecurityBoundaryError(f"CAS shard symlink rejected: {raw_dir}")
+        raw_path = raw_dir / digest
+        if raw_path.is_symlink():
+            raise SecurityBoundaryError(f"CAS symlink rejected: {raw_path}")
+        p = raw_path.resolve()
         if not p.is_relative_to(self.root_dir):
             raise SecurityBoundaryError(f"CAS path escape rejected: {p}")
-        if p.is_symlink():
-            raise SecurityBoundaryError(f"CAS symlink rejected: {p}")
         return p
 
     def put_bytes(self, data: bytes) -> str:
@@ -74,7 +112,7 @@ class ArtifactRegistry:
         target = self._safe_path(digest)
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.is_file():
-            if sha256_bytes(target.read_bytes()) != digest:
+            if sha256_bytes(_read_regular_bounded(target, self.max_bytes)) != digest:
                 raise SecurityBoundaryError(f"Existing CAS object corrupted: {digest}")
             return digest
         fd, tmp = tempfile.mkstemp(dir=str(target.parent), prefix=".cas_")
@@ -94,7 +132,7 @@ class ArtifactRegistry:
         target = self._safe_path(digest)
         if not target.is_file():
             raise FileNotFoundError(f"Artifact not found: {digest}")
-        raw = target.read_bytes()
+        raw = _read_regular_bounded(target, self.max_bytes)
         if sha256_bytes(raw) != digest:
             raise SecurityBoundaryError(f"Artifact hash mismatch: {digest}")
         return raw
@@ -103,7 +141,10 @@ class ArtifactRegistry:
         checked = 0
         corrupt: list[str] = []
         for sub in sorted(self.root_dir.iterdir()):
-            if not sub.is_dir() or sub.is_symlink():
+            if sub.is_symlink():
+                corrupt.append(str(sub))
+                continue
+            if not sub.is_dir():
                 continue
             for fp in sorted(sub.iterdir()):
                 if fp.is_symlink() or not fp.is_file():
@@ -111,7 +152,12 @@ class ArtifactRegistry:
                     continue
                 digest = fp.name
                 checked += 1
-                if not _HEX64.match(digest) or sha256_bytes(fp.read_bytes()) != digest:
+                try:
+                    raw = _read_regular_bounded(fp, self.max_bytes)
+                except SecurityBoundaryError:
+                    corrupt.append(digest)
+                    continue
+                if not _HEX64.match(digest) or sha256_bytes(raw) != digest:
                     corrupt.append(digest)
         return (not corrupt), checked, corrupt
 
@@ -123,34 +169,38 @@ class ExperimentStore:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn: sqlite3.Connection | None = sqlite3.connect(str(self.db_path), timeout=15.0)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA journal_mode=WAL")
-        self._conn.execute("PRAGMA synchronous=FULL")
-        self._conn.execute("PRAGMA foreign_keys=ON")
-        with self._conn:
-            self._conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS datasets (
-                    dataset_id TEXT PRIMARY KEY,
-                    version TEXT NOT NULL,
-                    content_sha256 TEXT NOT NULL,
-                    parent_dataset_id TEXT,
-                    spec_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS experiments (
-                    run_id TEXT PRIMARY KEY,
-                    dataset_id TEXT NOT NULL REFERENCES datasets(dataset_id),
-                    pipeline_kind TEXT NOT NULL,
-                    metric_id TEXT NOT NULL,
-                    score REAL NOT NULL,
-                    seed INTEGER NOT NULL,
-                    artifact_sha256 TEXT,
-                    record_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
-                """
-            )
+        try:
+            self._conn.row_factory = sqlite3.Row
+            self._conn.execute("PRAGMA journal_mode=WAL")
+            self._conn.execute("PRAGMA synchronous=FULL")
+            self._conn.execute("PRAGMA foreign_keys=ON")
+            with self._conn:
+                self._conn.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS datasets (
+                        dataset_id TEXT PRIMARY KEY,
+                        version TEXT NOT NULL,
+                        content_sha256 TEXT NOT NULL,
+                        parent_dataset_id TEXT,
+                        spec_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS experiments (
+                        run_id TEXT PRIMARY KEY,
+                        dataset_id TEXT NOT NULL REFERENCES datasets(dataset_id),
+                        pipeline_kind TEXT NOT NULL,
+                        metric_id TEXT NOT NULL,
+                        score REAL NOT NULL,
+                        seed INTEGER NOT NULL,
+                        artifact_sha256 TEXT,
+                        record_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    );
+                    """
+                )
+        except Exception:
+            self.close()
+            raise
 
     def close(self) -> None:
         if self._conn is not None:
@@ -172,7 +222,10 @@ class ExperimentStore:
                 INSERT INTO datasets(dataset_id, version, content_sha256, parent_dataset_id, spec_json, created_at)
                 VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(dataset_id) DO UPDATE SET
-                    version=excluded.version, content_sha256=excluded.content_sha256, spec_json=excluded.spec_json
+                    version=excluded.version,
+                    content_sha256=excluded.content_sha256,
+                    parent_dataset_id=excluded.parent_dataset_id,
+                    spec_json=excluded.spec_json
                 """,
                 (spec.dataset_id, spec.version, spec.content_sha256, spec.parent_dataset_id, strict_json_dumps(spec.to_dict()), utc_now_iso()),
             )
@@ -204,9 +257,21 @@ class ExperimentStore:
 
     def export_jsonl(self, out_path: str | Path) -> str:
         assert self._conn is not None
+        dst = Path(out_path)
+        dst.parent.mkdir(parents=True, exist_ok=True)
         lines = [r["record_json"] for r in self._conn.execute("SELECT record_json FROM experiments ORDER BY run_id ASC").fetchall()]
         raw = ("\n".join(lines) + ("\n" if lines else "")).encode("utf-8")
-        Path(out_path).write_bytes(raw)
+        fd, tmp = tempfile.mkstemp(dir=str(dst.parent), prefix=".exp_")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(raw)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, dst)
+        except Exception:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
         return sha256_bytes(raw)
 
     def backup_to(self, dst_path: str | Path) -> str:
@@ -221,7 +286,11 @@ class ExperimentStore:
                 raise RuntimeError(f"Backup integrity failed: {ic}")
         finally:
             bak.close()
-        return sha256_bytes(dst.read_bytes())
+        digest = hashlib.sha256()
+        with dst.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(65536), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
 
     @staticmethod
     def import_jsonl(store: "ExperimentStore", jsonl_path: str | Path) -> int:
@@ -239,9 +308,15 @@ class ExperimentStore:
         return cnt
 
 
-def load_json_verified(path: str | Path, expected_sha256: str) -> dict[str, Any]:
-    raw = Path(path).read_bytes()
+def load_json_verified(path: str | Path, expected_sha256: str, *, max_bytes: int = MAX_ARTIFACT_BYTES) -> dict[str, Any]:
+    p = Path(path)
+    if p.is_symlink():
+        raise SecurityBoundaryError(f"Symlink rejected: {p}")
+    raw = _read_regular_bounded(p, max_bytes)
     actual = sha256_bytes(raw)
     if actual != expected_sha256:
         raise SecurityBoundaryError(f"SHA-256 mismatch for {path}: expected={expected_sha256} actual={actual}")
-    return dict(json.loads(raw.decode("utf-8")))
+    parsed = strict_json_loads(raw.decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValidationError(f"Expected JSON object in {path}")
+    return parsed

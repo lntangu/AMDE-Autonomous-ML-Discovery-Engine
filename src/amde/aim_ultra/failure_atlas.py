@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 import sqlite3
+import threading
 from typing import Any, Iterator
 
 from .contracts import (
@@ -23,6 +24,7 @@ from .contracts import (
     TamperDetectedError,
     require_non_empty_str,
     sha256_canonical,
+    sha256_text,
     strict_canonical_json,
     strict_json_loads,
     utc_now_iso,
@@ -90,19 +92,61 @@ class FailureAtlas:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         if self.db_path.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at FailureAtlas path: {self.db_path}")
+        for suf in ("-wal", "-shm"):
+            sc = self.db_path.with_name(self.db_path.name + suf)
+            if sc.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at FailureAtlas sidecar path: {sc}")
         self.ledger = ledger
+        self._local = threading.local()
+        self._conns: list[sqlite3.Connection] = []
+        self._conns_lock = threading.Lock()
+        self._closed = False
         self._init_db()
+
+    def close(self) -> None:
+        with self._conns_lock:
+            self._closed = True
+            conns = list(self._conns)
+            self._conns.clear()
+        for c in conns:
+            try:
+                c.close()
+            except Exception:
+                pass
+        if hasattr(self._local, "conn"):
+            delattr(self._local, "conn")
+
+    def __enter__(self) -> "FailureAtlas":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
-        conn.execute("PRAGMA busy_timeout = 30000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        conn.execute("PRAGMA synchronous = FULL;")
-        try:
-            yield conn
-        finally:
-            conn.close()
+        with self._conns_lock:
+            if self._closed:
+                raise RuntimeError("FailureAtlas is closed")
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            if self.db_path.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at FailureAtlas path: {self.db_path}")
+            for suf in ("-wal", "-shm", "-journal"):
+                sc = self.db_path.with_name(self.db_path.name + suf)
+                if sc.is_symlink():
+                    raise TamperDetectedError(f"Symlink rejected at FailureAtlas sidecar path: {sc}")
+            new_conn = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
+            new_conn.execute("PRAGMA busy_timeout = 30000;")
+            new_conn.execute("PRAGMA journal_mode = WAL;")
+            new_conn.execute("PRAGMA synchronous = FULL;")
+            with self._conns_lock:
+                if self._closed:
+                    new_conn.close()
+                    raise RuntimeError("FailureAtlas is closed")
+                self._conns.append(new_conn)
+            self._local.conn = new_conn
+            conn = new_conn
+        yield conn
 
     def _init_db(self) -> None:
         with self._connection() as conn:
@@ -135,7 +179,8 @@ class FailureAtlas:
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_failures_lstatus ON failures(ledger_status);")
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
 
     @staticmethod
@@ -180,7 +225,8 @@ class FailureAtlas:
                 )
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
         return lseq
 
@@ -193,7 +239,7 @@ class FailureAtlas:
           stable bounded idempotency key `self._ledger_event_id(rec.failure_id)`.
         """
         rec_json = strict_canonical_json(rec.to_dict())
-        rec_sha = sha256_canonical(rec.to_dict())
+        rec_sha = sha256_text(rec_json)
         event_id = self._ledger_event_id(rec.failure_id)
         initial_status = "PENDING_LEDGER" if self.ledger is not None else "NO_LEDGER"
         was_existing = False
@@ -240,7 +286,8 @@ class FailureAtlas:
                     )
                     conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
 
         if was_existing:
@@ -331,7 +378,9 @@ class FailureAtlas:
             self._verify_row_integrity(str(fid), cat, comp, tfam, rts, str(rsha), str(rjson))
             self._link_to_ledger(str(fid), str(cat), str(comp), tfam, str(rsha), actor_role)
             reconciled += 1
-        return {"reconciled": reconciled, "remaining_pending": 0}
+        with self._connection() as conn:
+            rem = int(conn.execute("SELECT COUNT(*) FROM failures WHERE ledger_status = 'PENDING_LEDGER';").fetchone()[0])
+        return {"reconciled": reconciled, "remaining_pending": rem}
 
     def query(
         self,
@@ -377,10 +426,17 @@ class FailureAtlas:
 
     def summary(self) -> dict[str, Any]:
         with self._connection() as conn:
-            rows = conn.execute("SELECT category, component, ledger_status FROM failures;").fetchall()
-        by_cat = Counter(r[0] for r in rows)
-        by_comp = Counter(r[1] for r in rows)
-        by_lstat = Counter(r[2] for r in rows)
+            rows = conn.execute(
+                "SELECT failure_id, category, component, task_family, recorded_at, record_sha256, record_json, ledger_status FROM failures;"
+            ).fetchall()
+        by_cat: Counter[str] = Counter()
+        by_comp: Counter[str] = Counter()
+        by_lstat: Counter[str] = Counter()
+        for fid, cat, comp, tfam, rts, rsha, rjson, lstat in rows:
+            self._verify_row_integrity(str(fid), cat, comp, tfam, rts, str(rsha), str(rjson))
+            by_cat[cat] += 1
+            by_comp[comp] += 1
+            by_lstat[lstat] += 1
         return {
             "total": len(rows),
             "by_category": dict(sorted(by_cat.items())),

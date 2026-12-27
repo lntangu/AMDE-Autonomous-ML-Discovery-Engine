@@ -259,7 +259,9 @@ def _run_discovery_vertical_slice_inner(
 
     from .evidence import AppendOnlyEventLedger
 
-    chain_status = ledger.verify_chain(require_anchor=False)
+    chain_status = ledger.verify_chain(
+        require_anchor=(ledger.anchor_path.exists() or ledger.anchor_path.is_symlink())
+    )
     export_info = ledger.export_jsonl(ledger_jsonl)
     jsonl_check = AppendOnlyEventLedger(ledger_jsonl).verify_chain(require_anchor=True)
     chain_status["jsonl_parity_verified"] = bool(
@@ -561,7 +563,9 @@ def _run_amf_vertical_slice_inner(
     )
     from .evidence import AppendOnlyEventLedger
 
-    chain_status = ledger.verify_chain(require_anchor=False)
+    chain_status = ledger.verify_chain(
+        require_anchor=(ledger.anchor_path.exists() or ledger.anchor_path.is_symlink())
+    )
     export_info = ledger.export_jsonl(ledger_jsonl)
     jsonl_check = AppendOnlyEventLedger(ledger_jsonl).verify_chain(require_anchor=True)
     chain_status["jsonl_parity_verified"] = bool(

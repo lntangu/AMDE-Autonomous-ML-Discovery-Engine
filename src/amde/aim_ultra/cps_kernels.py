@@ -332,6 +332,12 @@ def verify_kernel_in_subprocess(
     if meta["kernel_sha256"] != kernel.kernel_sha256:
         raise TamperDetectedError("Kernel digest mismatch before subprocess execution")
     combined_source = library.compose_source(kernel) if library is not None else kernel.source
+    if library is not None:
+        validate_safe_kernel_source(
+            combined_source,
+            entry_fn=kernel.entry_fn,
+            max_nodes=min(2000, 400 * (1 + len(kernel.dependencies))),
+        )
     payload = strict_canonical_json(
         {"source": combined_source, "entry_fn": kernel.entry_fn, "cases": list(cases)}
     ).encode("utf-8")

@@ -24,7 +24,7 @@ from typing import Any, Mapping, Sequence
 
 from amde_v75.core import ValidationError
 from amde_v8.capability_registry import CapabilityManifest
-from amde_v8.modalities import cosine_sim, l2_normalize
+from amde_v8.modalities import l2_normalize
 from amde_v8.nd_engine import OptionalDependencyMissingError
 
 
@@ -187,9 +187,10 @@ class TorchvisionViTB16Provider(_TorchvisionImageBackboneProvider):
 class HuggingFaceTextEncoderProvider:
     """Lazy pretrained Transformer text encoder (`sentence-transformers/all-MiniLM-L6-v2`, Apache-2.0)."""
 
-    def __init__(self, model_id: str = "sentence-transformers/all-MiniLM-L6-v2", *, local_files_only: bool = False) -> None:
+    def __init__(self, model_id: str = "sentence-transformers/all-MiniLM-L6-v2", *, local_files_only: bool = True, revision: str | None = None) -> None:
         self.model_id = model_id
         self.local_files_only = bool(local_files_only)
+        self.revision = revision
         self._tokenizer: Any = None
         self._model: Any = None
         self._device = "cpu"
@@ -200,7 +201,7 @@ class HuggingFaceTextEncoderProvider:
             memory_mb=512.0,
             license_name="Apache-2.0 (model & transformers library)",
             provenance=f"huggingface:{model_id}",
-            known_failure_modes=("optional_dependency_transformers_may_be_missing", "max_token_truncation_512"),
+            known_failure_modes=("optional_dependency_transformers_may_be_missing", "offline_local_files_only_default", "max_token_truncation_512"),
         )
 
     def load(self, *, device: str = "cpu") -> None:
@@ -211,12 +212,17 @@ class HuggingFaceTextEncoderProvider:
 
         if device != "cpu" and not torch.cuda.is_available():
             raise ValidationError(f"Requested device {device!r} unavailable")
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, local_files_only=self.local_files_only)
-        self._model = AutoModel.from_pretrained(self.model_id, local_files_only=self.local_files_only).to(device)
+        kw: dict[str, Any] = {"local_files_only": self.local_files_only}
+        if self.revision is not None:
+            kw["revision"] = self.revision
+        self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, **kw)
+        self._model = AutoModel.from_pretrained(self.model_id, **kw).to(device)
         self._model.eval()
         self._device = device
 
     def predict(self, inputs: Any) -> dict[str, Any]:
+        if isinstance(inputs, (str, bytes)):
+            raise ValidationError("Text input batch must be a sequence of strings, not a bare str/bytes")
         if self._model is None:
             self.load(device=self._device)
         import torch
@@ -250,9 +256,10 @@ class HuggingFaceTextEncoderProvider:
 class HuggingFaceAudioEncoderProvider:
     """Lazy pretrained Wav2Vec2 speech/audio encoder (`facebook/wav2vec2-base-960h`, Apache-2.0)."""
 
-    def __init__(self, model_id: str = "facebook/wav2vec2-base-960h", *, local_files_only: bool = False) -> None:
+    def __init__(self, model_id: str = "facebook/wav2vec2-base-960h", *, local_files_only: bool = True, revision: str | None = None) -> None:
         self.model_id = model_id
         self.local_files_only = bool(local_files_only)
+        self.revision = revision
         self._processor: Any = None
         self._model: Any = None
         self._device = "cpu"
@@ -263,7 +270,7 @@ class HuggingFaceAudioEncoderProvider:
             memory_mb=1024.0,
             license_name="Apache-2.0 (facebook/wav2vec2-base-960h & transformers)",
             provenance=f"huggingface:{model_id}",
-            known_failure_modes=("optional_dependency_transformers_may_be_missing", "expects_16khz_mono_waveform"),
+            known_failure_modes=("optional_dependency_transformers_may_be_missing", "offline_local_files_only_default", "expects_16khz_mono_waveform"),
         )
 
     def load(self, *, device: str = "cpu") -> None:
@@ -280,17 +287,29 @@ class HuggingFaceAudioEncoderProvider:
         self._device = device
 
     def predict(self, inputs: Any) -> dict[str, Any]:
-        if self._model is None:
-            self.load(device=self._device)
-        import torch
+        import math
 
         waves = [list(w) for w in inputs]
         if not waves:
             raise ValidationError("Audio waveform batch must be non-empty")
+        for wi, w in enumerate(waves):
+            if not w or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) for v in w):
+                raise ValidationError(f"Audio waveform[{wi}] must be non-empty and finite numeric")
+        if self._model is None:
+            self.load(device=self._device)
+        import torch
+
         enc = self._processor(waves, sampling_rate=16000, return_tensors="pt", padding=True).to(self._device)
         with torch.no_grad():
             out = self._model(**enc)
-            pooled = torch.nn.functional.normalize(out.last_hidden_state.mean(dim=1), p=2, dim=1)
+            hidden = out.last_hidden_state
+            attn = enc.get("attention_mask")
+            if attn is not None and hasattr(self._model, "_get_feature_vector_attention_mask"):
+                feat_mask = self._model._get_feature_vector_attention_mask(hidden.shape[1], attn).unsqueeze(-1).float()
+                pooled_raw = torch.sum(hidden * feat_mask, dim=1) / torch.clamp(feat_mask.sum(dim=1), min=1e-9)
+            else:
+                pooled_raw = hidden.mean(dim=1)
+            pooled = torch.nn.functional.normalize(pooled_raw, p=2, dim=1)
         rows = [[round(float(v), 6) for v in r] for r in pooled.cpu().tolist()]
         return {
             "provider": self.manifest.capability_id,
@@ -317,18 +336,37 @@ def cross_modal_retrieve_and_fuse(
     secondary_scores: Sequence[Sequence[float]] | None = None,
 ) -> dict[str, Any]:
     """Cross-modal cosine retrieval with optional weighted late-fusion over normalized embeddings."""
+    import math
+
     if not query_embeddings or not gallery_embeddings:
         raise ValidationError("Query and gallery embeddings must be non-empty")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+        raise ValidationError(f"top_k must be an integer >= 1, got {top_k!r}")
+    if modality_weights is not None:
+        if len(modality_weights) < 1:
+            raise ValidationError("modality_weights must be non-empty when provided")
+        for mw in modality_weights:
+            if isinstance(mw, bool) or not isinstance(mw, (int, float)) or not math.isfinite(float(mw)):
+                raise ValidationError(f"modality_weights entries must be finite numbers, got {mw!r}")
+    if secondary_scores is not None:
+        if len(secondary_scores) != len(query_embeddings):
+            raise ValidationError("secondary_scores row count must match query_embeddings")
+        for row in secondary_scores:
+            if len(row) != len(gallery_embeddings):
+                raise ValidationError("secondary_scores column count must match gallery_embeddings")
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) for v in row):
+                raise ValidationError("secondary_scores entries must be finite numbers")
     q_norm = [l2_normalize(q) for q in query_embeddings]
     g_norm = [l2_normalize(g) for g in gallery_embeddings]
     w_prim = 1.0 if modality_weights is None else float(modality_weights[0])
     w_sec = 0.0 if (modality_weights is None or len(modality_weights) < 2) else float(modality_weights[1])
-    k = max(1, min(top_k, len(g_norm)))
+    k = min(top_k, len(g_norm))
     rankings: list[list[dict[str, Any]]] = []
     for qi, q in enumerate(q_norm):
         scored: list[tuple[float, int]] = []
         for gi, g in enumerate(g_norm):
-            sim = w_prim * cosine_sim(q, g)
+            # q and g are already L2-normalized; direct dot product avoids redundant O(D) re-norm.
+            sim = w_prim * sum(a * b for a, b in zip(q, g, strict=True))
             if secondary_scores is not None and w_sec != 0.0:
                 sim += w_sec * float(secondary_scores[qi][gi])
             scored.append((sim, gi))

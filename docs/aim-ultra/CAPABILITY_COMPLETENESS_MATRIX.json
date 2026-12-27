@@ -11,16 +11,18 @@
     "active_denominator": 44,
     "active_total_weight": 114.5,
     "status_counts": {
-      "VERIFIED": 42,
+      "VERIFIED": 43,
       "TESTED": 0,
       "INTEGRATED": 0,
       "EXPERIMENTAL": 1,
-      "BLOCKED": 1,
+      "BLOCKED": 0,
       "NOT_IMPLEMENTED": 0,
       "QUALIFIED_FULL_RELEASE": 0
     },
-    "arithmetic_check": "42 + 0 + 0 + 1 + 1 + 0 = 44 active; 44 + 4 deprecated = 48 total",
-    "note_honest_scope": "Dedicated SLM permanently removed from AIM ULTRA product scope (DEPRECATED_BY_PRODUCT_DECISION; isolated under research/slm_deprecated/). Generic provider-neutral AMF remains active. NO_GO for public stable release pending QUAL-003 (Q-10) external replay and owner approval."
+    "arithmetic_check": "43 + 0 + 0 + 1 + 0 + 0 = 44 active; 44 + 4 deprecated = 48 total",
+    "reconciled_at_utc": "2026-12-26T15:30:00Z",
+    "qual003_reconciliation_note": "Reconciled stale 2026-12-24T08:25Z snapshot with official QUAL003_EXTERNAL_RECEIPT.json (2026-12-24T14:30:41Z, sha256=b094f147..., validator exit=0 valid=true clears_full_q10=true). Limitation preserved: validator verifies contract compliance with the supplied independent-operator attestation and does not cryptographically authenticate human identity. Standalone AIM ULTRA GA remains separate from AMDE V8 full release qualification.",
+    "note_honest_scope": "Dedicated SLM permanently removed from AIM ULTRA product scope (DEPRECATED_BY_PRODUCT_DECISION; isolated under research/slm_deprecated/). Generic provider-neutral AMF remains active. Standalone AIM ULTRA GA achieved aim-ultra-ga-20261224; AMDE V8 full release qualification remains separate."
   },
   "active_exceptions": [
     {
@@ -28,12 +30,6 @@
       "weight": 2.0,
       "status": "EXPERIMENTAL",
       "reason": "Iter #4 verified with honest limitations (fc_ni=0/36, ECA 0.6111-0.6736 vs 0.5000, non-VM OS-process IPC, G=6 CI width, not Q-10)."
-    },
-    {
-      "cap_id": "QUAL-003",
-      "weight": 2.5,
-      "status": "BLOCKED",
-      "reason": "Awaiting independent external host/operator replay of QUAL003_REPLAY_PACKAGE.json."
     }
   ],
   "separate_v8_prototypes_excluded_from_n44": [

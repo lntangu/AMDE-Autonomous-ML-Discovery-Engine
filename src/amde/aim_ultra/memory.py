@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
+import threading
 from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 import numpy as np
@@ -75,6 +76,10 @@ def _validate_snapshot_path(path: str | Path) -> Path:
         if cur.parent == cur:
             break
         cur = cur.parent
+    for suf in ("-wal", "-shm", "-journal"):
+        sc = target.with_name(target.name + suf)
+        if sc.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at snapshot sidecar path: {sc}")
     return target
 
 
@@ -199,18 +204,23 @@ class ContinualKnowledgeStore:
         self._holdout_families: set[str] = set()
         self._holdout_dataset_hashes: set[str] = set()
         self._snapshots: dict[str, MemorySnapshot] = {}
+        self._entries_by_key: dict[str, list[tuple[str, str | None, str]]] = {}
+        self._lock = threading.RLock()
 
     @property
     def version(self) -> int:
-        return self._version
+        with self._lock:
+            return self._version
 
     @property
     def holdout_families(self) -> frozenset[str]:
-        return frozenset(self._holdout_families)
+        with self._lock:
+            return frozenset(self._holdout_families)
 
     @property
     def holdout_dataset_hashes(self) -> frozenset[str]:
-        return frozenset(self._holdout_dataset_hashes)
+        with self._lock:
+            return frozenset(self._holdout_dataset_hashes)
 
     def _verify_evidence_backing(self, entry: KnowledgeEntry) -> None:
         ptr = entry.evidence_pointer
@@ -220,7 +230,12 @@ class ContinualKnowledgeStore:
             raise QuarantineBlockedError(
                 f"ContinualKnowledgeStore requires attached ledger and artifact_store to ingest verified entry {entry.entry_id!r}"
             )
-        if not self.artifact_store.has_blob(ptr.artifact_sha256):
+        if hasattr(self.artifact_store, "get_bytes"):
+            try:
+                _ = self.artifact_store.get_bytes(ptr.artifact_sha256)
+            except (FileNotFoundError, KeyError) as exc:
+                raise TamperDetectedError(f"Artifact blob {ptr.artifact_sha256} missing for entry {entry.entry_id!r}") from exc
+        elif not self.artifact_store.has_blob(ptr.artifact_sha256):
             raise TamperDetectedError(f"Artifact blob {ptr.artifact_sha256} missing for entry {entry.entry_id!r}")
         if ptr.ledger_seq is None or ptr.ledger_event_sha256 is None:
             raise QuarantineBlockedError(f"Verified entry {entry.entry_id!r} missing ledger seq/event_sha256")
@@ -245,6 +260,15 @@ class ContinualKnowledgeStore:
             raise TamperDetectedError(
                 f"Evidence pointer artifact_sha256={ptr.artifact_sha256} is NOT bound to ledger event seq={ptr.ledger_seq}"
             )
+        # Bind entry metadata when present on the verifying ledger event (prevents cross-entry/holdout relabeling, G-05).
+        if "split_role" in payload and str(payload.get("split_role")) != entry.split_role.value:
+            raise TamperDetectedError(
+                f"Entry {entry.entry_id!r} split_role={entry.split_role.value!r} mismatches ledger event split_role={payload.get('split_role')!r}"
+            )
+        if "entry_id" in payload and str(payload.get("entry_id")) != entry.entry_id:
+            raise TamperDetectedError(f"Entry {entry.entry_id!r} mismatches ledger event entry_id={payload.get('entry_id')!r}")
+        if "key" in payload and str(payload.get("key")) != entry.key:
+            raise TamperDetectedError(f"Entry {entry.entry_id!r} key mismatches ledger event key={payload.get('key')!r}")
 
     def ingest(self, entry: KnowledgeEntry) -> dict[str, Any]:
         """Ingest trajectory or knowledge entry with strict verification, dedup, contradiction & quarantine gates."""
@@ -255,6 +279,10 @@ class ContinualKnowledgeStore:
 
         safe_val = copy.deepcopy(entry.value)
         entry_copy = KnowledgeEntry(**{**entry.__dict__, "value": safe_val})
+        with self._lock:
+            return self._ingest_locked(entry_copy)
+
+    def _ingest_locked(self, entry_copy: KnowledgeEntry) -> dict[str, Any]:
 
         # Anti-circular-learning: untrusted roles can NEVER enter verified memory directly (even with verified=True!).
         if entry_copy.source_role in UNTRUSTED_ROLES:
@@ -285,14 +313,16 @@ class ContinualKnowledgeStore:
         if entry_copy.entry_id in self._verified_entries:
             raise TamperDetectedError(f"Duplicate entry_id {entry_copy.entry_id!r} cannot overwrite existing verified record")
 
-        # Contradiction detection on matching key (also detects None-vs-hash mismatch on same key).
-        for existing in self._verified_entries.values():
-            if existing.key == entry_copy.key and (
-                existing.dataset_materialized_sha256 == entry_copy.dataset_materialized_sha256
-                or existing.dataset_materialized_sha256 is None
+        # O(1)-key contradiction detection using cached value SHA-256 (avoids O(N^2) scan, G-25).
+        inc_val_sha = sha256_canonical(entry_copy.value)
+        for ex_id, ex_ds_sha, ex_val_sha in self._entries_by_key.get(entry_copy.key, ()):
+            if (
+                ex_ds_sha == entry_copy.dataset_materialized_sha256
+                or ex_ds_sha is None
                 or entry_copy.dataset_materialized_sha256 is None
             ):
-                if sha256_canonical(existing.value) != sha256_canonical(entry_copy.value):
+                if ex_val_sha != inc_val_sha:
+                    existing = self._verified_entries[ex_id]
                     crec = ContradictionRecord(
                         key=entry_copy.key,
                         dataset_materialized_sha256=entry_copy.dataset_materialized_sha256,
@@ -320,6 +350,9 @@ class ContinualKnowledgeStore:
         stored = KnowledgeEntry(**{**entry_copy.__dict__, "version": self._version})
         self._dedup_keys.add(dk)
         self._verified_entries[stored.entry_id] = stored
+        self._entries_by_key.setdefault(stored.key, []).append(
+            (stored.entry_id, stored.dataset_materialized_sha256, inc_val_sha)
+        )
         if stored.split_role in _FORBIDDEN_TRAINING_SPLITS:
             self._holdout_families.add(stored.generator_family)
             if stored.dataset_materialized_sha256 is not None:
@@ -330,26 +363,30 @@ class ContinualKnowledgeStore:
 
     def export_training_records(self, *, allow_dev_split: bool = False) -> list[KnowledgeEntry]:
         """Return strictly provenance-verified, non-holdout (by split, family, and data hash), non-quarantined records."""
-        out: list[KnowledgeEntry] = []
-        for entry in self._verified_entries.values():
-            if not entry.verified or entry.source_role in UNTRUSTED_ROLES:
-                continue
-            if entry.split_role in _FORBIDDEN_TRAINING_SPLITS:
-                continue
-            if entry.generator_family in self._holdout_families:
-                continue
-            if entry.dataset_materialized_sha256 in self._holdout_dataset_hashes:
-                continue
-            if entry.split_role == SplitRole.DEVELOPMENT and not allow_dev_split:
-                continue
-            if entry.evidence_pointer is None:
-                continue
-            out.append(entry)
-        return sorted(out, key=lambda e: e.version)
+        with self._lock:
+            out: list[KnowledgeEntry] = []
+            for entry in self._verified_entries.values():
+                if not entry.verified or entry.source_role in UNTRUSTED_ROLES:
+                    continue
+                if entry.split_role in _FORBIDDEN_TRAINING_SPLITS:
+                    continue
+                if entry.generator_family in self._holdout_families:
+                    continue
+                if entry.dataset_materialized_sha256 in self._holdout_dataset_hashes:
+                    continue
+                if entry.split_role == SplitRole.DEVELOPMENT and not allow_dev_split:
+                    continue
+                if entry.evidence_pointer is None:
+                    continue
+                out.append(entry)
+            return sorted(out, key=lambda e: e.version)
 
     def assert_no_holdout_in_training_batch(self, entries: Sequence[KnowledgeEntry]) -> None:
+        with self._lock:
+            hf = set(self._holdout_families)
+            hd = set(self._holdout_dataset_hashes)
         for e in entries:
-            if e.split_role in _FORBIDDEN_TRAINING_SPLITS or e.generator_family in self._holdout_families or e.dataset_materialized_sha256 in self._holdout_dataset_hashes:
+            if e.split_role in _FORBIDDEN_TRAINING_SPLITS or e.generator_family in hf or e.dataset_materialized_sha256 in hd:
                 raise DataLeakageError(
                     f"Entry {e.entry_id!r} (split={e.split_role.value}, family={e.generator_family}) cannot be used for training"
                 )
@@ -359,13 +396,16 @@ class ContinualKnowledgeStore:
                 )
 
     def quarantine_items(self) -> list[dict[str, Any]]:
-        return list(self._quarantine)
+        with self._lock:
+            return list(self._quarantine)
 
     def contradictions(self) -> list[ContradictionRecord]:
-        return list(self._contradictions)
+        with self._lock:
+            return list(self._contradictions)
 
     def verified_entries(self) -> list[KnowledgeEntry]:
-        return sorted(self._verified_entries.values(), key=lambda e: e.version)
+        with self._lock:
+            return sorted(self._verified_entries.values(), key=lambda e: e.version)
 
     def set_anchors(self, anchors: Mapping[str, float]) -> None:
         clean: dict[str, float] = {}
@@ -374,7 +414,8 @@ class ContinualKnowledgeStore:
             if not math.isfinite(fv):
                 raise ValueError(f"Non-finite anchor score for {k!r}: {v!r}")
             clean[str(k)] = fv
-        self._anchors = clean
+        with self._lock:
+            self._anchors = clean
 
     def check_forgetting(
         self,
@@ -383,9 +424,11 @@ class ContinualKnowledgeStore:
         max_allowed_drop: float = 0.05,
         higher_is_better: bool = True,
     ) -> dict[str, Any]:
+        with self._lock:
+            anchors_snap = dict(self._anchors)
         drops: dict[str, float] = {}
         missing: list[str] = []
-        for k, anchor in self._anchors.items():
+        for k, anchor in anchors_snap.items():
             if k not in current_scores:
                 missing.append(k)
                 continue
@@ -405,26 +448,27 @@ class ContinualKnowledgeStore:
     def snapshot(self, snapshot_id: str) -> MemorySnapshot:
         require_non_empty_str(snapshot_id, "snapshot_id")
 
-        state = {
-            "version": self._version,
-            "verified_entries": {k: v.to_dict() for k, v in sorted(self._verified_entries.items())},
-            "trajectories": {k: v.to_dict() for k, v in sorted(self._trajectories.items())},
-            "quarantine": copy.deepcopy(self._quarantine),
-            "dedup_keys": sorted(self._dedup_keys),
-            "contradictions": [c.to_dict() for c in self._contradictions],
-            "anchors": dict(sorted(self._anchors.items())),
-            "holdout_families": sorted(self._holdout_families),
-            "holdout_dataset_hashes": sorted(self._holdout_dataset_hashes),
-        }
-        s_json = strict_canonical_json(state)
-        snap = MemorySnapshot(
-            snapshot_id=snapshot_id,
-            version=self._version,
-            state_json=s_json,
-            state_sha256=sha256_canonical(state),
-        )
-        self._snapshots[snapshot_id] = snap
-        return snap
+        with self._lock:
+            state = {
+                "version": self._version,
+                "verified_entries": {k: v.to_dict() for k, v in sorted(self._verified_entries.items())},
+                "trajectories": {k: v.to_dict() for k, v in sorted(self._trajectories.items())},
+                "quarantine": copy.deepcopy(self._quarantine),
+                "dedup_keys": sorted(self._dedup_keys),
+                "contradictions": [c.to_dict() for c in self._contradictions],
+                "anchors": dict(sorted(self._anchors.items())),
+                "holdout_families": sorted(self._holdout_families),
+                "holdout_dataset_hashes": sorted(self._holdout_dataset_hashes),
+            }
+            s_json = strict_canonical_json(state)
+            snap = MemorySnapshot(
+                snapshot_id=snapshot_id,
+                version=self._version,
+                state_json=s_json,
+                state_sha256=sha256_canonical(state),
+            )
+            self._snapshots[snapshot_id] = snap
+            return snap
 
     @staticmethod
     def _rehydrate_entry(raw: Mapping[str, Any]) -> KnowledgeEntry:
@@ -465,6 +509,8 @@ class ContinualKnowledgeStore:
             raise TamperDetectedError(f"Snapshot {snap.snapshot_id!r} state_json is not an object")
         if sha256_canonical(state) != snap.state_sha256:
             raise TamperDetectedError(f"Snapshot {snap.snapshot_id!r} integrity check failed")
+        if strict_canonical_json(state) != snap.state_json:
+            raise TamperDetectedError(f"Snapshot {snap.snapshot_id!r} non-canonical JSON rejected")
         state_version = require_int_not_bool(state.get("version"), "version", min_value=0)
         if state_version != snap.version:
             raise TamperDetectedError(
@@ -503,6 +549,11 @@ class ContinualKnowledgeStore:
 
         self._version = state_version
         self._verified_entries = verified_entries
+        self._entries_by_key = {}
+        for _eid, _ent in verified_entries.items():
+            self._entries_by_key.setdefault(_ent.key, []).append(
+                (_eid, _ent.dataset_materialized_sha256, sha256_canonical(_ent.value))
+            )
         self._trajectories = trajectories
         self._quarantine = quarantine
         self._dedup_keys = dedup_keys
@@ -514,10 +565,11 @@ class ContinualKnowledgeStore:
 
     def rollback_to_snapshot(self, snapshot_id: str) -> None:
         """Atomically restore ALL store state including dedup keys, trajectories, quarantine, holdout sets, and anchors."""
-        snap = self._snapshots.get(snapshot_id)
-        if snap is None:
-            raise TamperDetectedError(f"Snapshot {snapshot_id!r} not found")
-        self._rehydrate_from_snapshot(snap, verify_evidence=False)
+        with self._lock:
+            snap = self._snapshots.get(snapshot_id)
+            if snap is None:
+                raise TamperDetectedError(f"Snapshot {snapshot_id!r} not found")
+            self._rehydrate_from_snapshot(snap, verify_evidence=False)
 
     def save_snapshot_to_sqlite(self, db_path: str | Path, *, snapshot_id: str = "latest") -> MemorySnapshot:
         """Atomically persist a verified MemorySnapshot into a SQLite WAL database."""
@@ -551,7 +603,8 @@ class ContinualKnowledgeStore:
                 )
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
         finally:
             conn.close()
@@ -588,7 +641,8 @@ class ContinualKnowledgeStore:
                 ).fetchone()
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
         finally:
             conn.close()
@@ -603,7 +657,8 @@ class ContinualKnowledgeStore:
         if not isinstance(row_json, str):
             raise TamperDetectedError("Snapshot state_json must be str")
         snap = MemorySnapshot(snapshot_id=sid, version=ver, state_json=row_json, state_sha256=sha)
-        self._rehydrate_from_snapshot(snap, verify_evidence=verify_evidence)
+        with self._lock:
+            self._rehydrate_from_snapshot(snap, verify_evidence=verify_evidence)
         return snap
 
     def save_snapshot_file(self, path: str | Path, *, snapshot_id: str = "latest") -> MemorySnapshot:
@@ -631,6 +686,8 @@ class ContinualKnowledgeStore:
         target = _validate_snapshot_path(path)
         if not target.exists() or not target.is_file():
             raise TamperDetectedError(f"Snapshot file not found: {target}")
+        if target.stat().st_size > 32 * 1024 * 1024:
+            raise TamperDetectedError(f"Snapshot file exceeds 32 MiB cap: {target}")
         raw_text = target.read_text(encoding="utf-8")
         envelope = strict_json_loads(raw_text, max_bytes=32 * 1024 * 1024)
         if not isinstance(envelope, Mapping):
@@ -642,7 +699,8 @@ class ContinualKnowledgeStore:
         if not isinstance(s_json, str):
             raise TamperDetectedError("Snapshot file missing state_json str")
         snap = MemorySnapshot(snapshot_id=sid, version=ver, state_json=s_json, state_sha256=sha)
-        self._rehydrate_from_snapshot(snap, verify_evidence=verify_evidence)
+        with self._lock:
+            self._rehydrate_from_snapshot(snap, verify_evidence=verify_evidence)
         return snap
 
     def persist_entry_to_ledger(
@@ -654,9 +712,10 @@ class ContinualKnowledgeStore:
         """Persist a verified KnowledgeEntry snapshot into the attached event ledger."""
         if self.ledger is None:
             raise QuarantineBlockedError("ContinualKnowledgeStore has no attached ledger")
-        if entry.entry_id not in self._verified_entries:
+        with self._lock:
+            stored = self._verified_entries.get(entry.entry_id)
+        if stored is None:
             raise QuarantineBlockedError(f"Entry {entry.entry_id!r} must be ingested into verified store before persisting")
-        stored = self._verified_entries[entry.entry_id]
         payload = {"entry": stored.to_dict(), "dedup_key": stored.dedup_key()}
         event_id = f"mem_entry:{sha256_canonical({'entry_id': stored.entry_id, 'dk': payload['dedup_key']})[:32]}"
         try:
@@ -679,7 +738,11 @@ class ContinualKnowledgeStore:
             try:
                 params = inspect.signature(self.ledger.verify_chain).parameters
                 if "require_anchor" in params:
-                    self.ledger.verify_chain(require_anchor=False)
+                    has_anc = bool(
+                        hasattr(self.ledger, "anchor_path")
+                        and (self.ledger.anchor_path.exists() or self.ledger.anchor_path.is_symlink())
+                    )
+                    self.ledger.verify_chain(require_anchor=has_anc)
                 else:
                     self.ledger.verify_chain()
             except (TypeError, ValueError):
@@ -693,10 +756,14 @@ class ContinualKnowledgeStore:
 
         recovered = 0
         for ev in events:
+            if str(ev.get("actor_role") or "") not in _TRUSTED_LEDGER_ACTORS:
+                raise TamperDetectedError(f"Untrusted actor_role={ev.get('actor_role')!r} in KNOWLEDGE_ENTRY_PERSISTED")
             payload = ev.get("payload")
             if not isinstance(payload, Mapping) or not isinstance(payload.get("entry"), Mapping):
                 raise TamperDetectedError("Corrupt KNOWLEDGE_ENTRY_PERSISTED payload in ledger")
             entry = self._rehydrate_entry(payload["entry"])
+            if "dedup_key" in payload and str(payload.get("dedup_key")) != entry.dedup_key():
+                raise TamperDetectedError(f"KNOWLEDGE_ENTRY_PERSISTED dedup_key mismatch for {entry.entry_id!r}")
             res = self.ingest(entry)
             if res.get("status") == "INGESTED":
                 recovered += 1

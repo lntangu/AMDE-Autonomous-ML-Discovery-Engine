@@ -17,6 +17,7 @@ from typing import Any, Callable, Sequence
 from amde_v75.compute import (
     assert_bitwise_f64_equal,
     canonicalize_program,
+    compile_program,
     load_verified_native_core,
     step_program,
 )
@@ -27,6 +28,16 @@ from amde_v75.knowledge import AgktiKnowledgeClient
 from amde_v75.ledger import WalEventLedger
 from amde_v75.resources import ResourceControllerV2, ResourceProfile
 from amde_v8.knowledge_atlas import KnowledgeAtlas
+from amde_v8.replay_contract import (
+    TaskReplaySpec,
+    TolerancePolicy,
+    TruthfulVerificationStatus,
+    canonical_digest_sha256,
+    compare_metric_with_tolerance,
+    default_environment_fingerprint,
+    make_verification_receipt,
+    resolve_truthful_status,
+)
 
 
 def _var(name: str, ir_type: str = "vec") -> IRNode:
@@ -180,8 +191,12 @@ def _run_optimizer_on_landscape(prog: IRProgram, spec: LandscapeSpec, *, prefer_
     prev_g = [0.0] * n
     prev_x = list(x)
     init_loss, g = spec.fn(x)
+    compiled = compile_program(prog) if (not prefer_native or load_verified_native_core() is None) else None
     for t in range(1, spec.steps + 1):
-        nx, nm, nv, _nd, _backend = step_program(prog, g, x, m, v, prev_g, prev_x, float(t), spec.lr, prefer_native=prefer_native)
+        nx, nm, nv, _nd, _backend = step_program(
+            prog, g, x, m, v, prev_g, prev_x, float(t), spec.lr,
+            prefer_native=prefer_native, compiled=compiled,
+        )
         prev_g = g
         prev_x = x
         x, m, v = nx, nm, nv
@@ -256,6 +271,8 @@ class AlgorithmDiscoveryReport:
     report_artifact_sha256: str
     ledger_head_seq: int
     elapsed_ms: float
+    replay_spec: dict[str, Any] | None = None
+    verification_receipt: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -281,6 +298,8 @@ class AlgorithmDiscoveryReport:
             "report_artifact_sha256": self.report_artifact_sha256,
             "ledger_head_seq": self.ledger_head_seq,
             "elapsed_ms": self.elapsed_ms,
+            "replay_spec": self.replay_spec,
+            "verification_receipt": self.verification_receipt,
         }
 
 
@@ -362,7 +381,8 @@ class AlgorithmDiscoveryEngine:
             evaluated: list[dict[str, Any]] = []
             diverged: list[dict[str, str]] = []
             sgd_search = 0.0
-            sgd_heldout = 0.0
+            sgd_heldout: float | None = None
+            sgd_heldout_raw: float | None = None
 
             with self.resources.reserve_threads("v8_slice2_eval", 1):
                 for digest, (canon, orig_name) in unique_map.items():
@@ -374,6 +394,7 @@ class AlgorithmDiscoveryEngine:
                         if orig_name == "sgd_base":
                             sgd_search = s_mean
                             sgd_heldout = h_mean
+                            sgd_heldout_raw = h_mean
                         art_sha = registry.put_bytes(canon.canonical_json().encode("utf-8"))
                         store.record_experiment(
                             f"{run_id}:{orig_name}",
@@ -392,6 +413,7 @@ class AlgorithmDiscoveryEngine:
                                 "artifact_sha256": art_sha,
                                 "search_log10": round(s_mean, 4),
                                 "heldout_log10": round(h_mean, 4),
+                                "heldout_log10_raw": h_mean,
                                 "program": canon,
                             }
                         )
@@ -399,8 +421,8 @@ class AlgorithmDiscoveryEngine:
                         diverged.append({"name": orig_name, "error": str(exc)})
                         ledger.append(f"{run_id}:div:{orig_name}", "CANDIDATE_DIVERGED", {"name": orig_name, "error": str(exc)}, actor="amde_v8.algo_discovery")
 
-            # Rank by held-out generalization (not search score alone!)
-            evaluated.sort(key=lambda r: (r["heldout_log10"], r["search_log10"], r["name"]), reverse=True)
+            # Rank strictly by search score so held-out landscapes stay untouched for reporting!
+            evaluated.sort(key=lambda r: (r["search_log10"], r["name"]), reverse=True)
 
             # 3. Independent bitwise Python-vs-Rust verification on top 5
             parity_verified_progs: list[IRProgram] = []
@@ -423,26 +445,45 @@ class AlgorithmDiscoveryEngine:
                 )
 
             winner = evaluated[0] if evaluated else None
-            if winner is not None:
-                beats_sgd = winner["heldout_log10"] > sgd_heldout
-                status = "VERIFIED" if (beats_sgd and winner["parity"]["bitwise_parity_ok"]) else "CHALLENGED"
-                w_node = f"alg:ir:{winner['structural_sha256'][:12]}"
-                atlas.upsert_node(
-                    w_node,
-                    "algorithm",
-                    winner["name"],
-                    status=status,
-                    metadata={"search_log10": winner["search_log10"], "heldout_log10": winner["heldout_log10"], "structural_sha256": winner["structural_sha256"]},
-                    provenance={"run_id": run_id, "artifact_sha256": winner["artifact_sha256"]},
-                )
-                w_json_set = {cj for e in (winner["program"].m_expr, winner["program"].v_expr, winner["program"].delta_expr) for cj, _ in _collect_subs(e)}
-                for prim in extracted:
-                    if prim["canonical_json"] in w_json_set:
-                        atlas.add_edge(w_node, "USES_PRIMITIVE", prim["primitive_id"], evidence={"run_id": run_id})
-            else:
-                beats_sgd = False
-                status = "REJECTED"
 
+            def _ls_digest_entry(sp: LandscapeSpec) -> dict[str, Any]:
+                probes = []
+                for mult in (1.0, 0.5, -0.35):
+                    px = [v * mult + 0.1 * (idx % 3) for idx, v in enumerate(sp.init_x)]
+                    pl, pg = sp.fn(px)
+                    probes.append({"x": px, "loss": pl, "grad": pg})
+                return {"name": sp.name, "init_x": sp.init_x, "lr": sp.lr, "steps": sp.steps, "probes": probes}
+
+            input_digest = canonical_digest_sha256(
+                {
+                    "max_candidates": max(1, int(max_candidates)),
+                    "raw_pool": [c.canonical_json() for c in raw_pool],
+                    "search_landscapes": [_ls_digest_entry(sp) for sp in search_ls],
+                    "heldout_landscapes": [_ls_digest_entry(sp) for sp in heldout_ls],
+                }
+            )
+            replay_spec = TaskReplaySpec(
+                orchestrator_id="amde_v8.algo_discovery",
+                task_id=run_id,
+                objective="heldout_reduction_log10",
+                adapter_id="algorithm_discovery_engine",
+                adapter_version="1.0.0",
+                input_digest_sha256=input_digest,
+                preprocessing_spec={"egraph_canonicalization": "single_pass_v1"},
+                split_spec={
+                    "scheme": "fixed_search_vs_heldout_landscapes",
+                    "search_count": len(search_ls),
+                    "heldout_count": len(heldout_ls),
+                },
+                seed=0,
+                resource_budget={"max_evaluations": max(1, int(max_candidates))},
+                search_space={"pool_size": len(raw_pool), "unique_candidates": len(unique_map)},
+                constraints={"fp_contract": "v75-fp64-exact-v1", "require_beats_sgd": True},
+                environment_fingerprint=default_environment_fingerprint(extra={"native_core_available": native_avail}),
+                output_contract={"metric_id": "heldout_reduction_log10", "direction": "maximize"},
+                tolerance_policy=TolerancePolicy(mode="deterministic_fp", abs_tol=1e-12, rel_tol=1e-12),
+            )
+            replay_spec_dict = replay_spec.to_dict()
             leaderboard = [
                 {
                     "name": e["name"],
@@ -453,6 +494,102 @@ class AlgorithmDiscoveryEngine:
                 }
                 for e in evaluated[:5]
             ]
+            pre_receipt_doc = {
+                "run_id": run_id,
+                "egraph_backend": egraph_backend,
+                "raw_candidates": len(raw_pool),
+                "unique_after_egraph_dedup": len(unique_map),
+                "dedup_log": dedup_log,
+                "diverged": diverged,
+                "leaderboard": leaderboard,
+                "extracted_primitives": extracted,
+                "winner_name": winner["name"] if winner else None,
+                "winner_structural_sha256": winner["structural_sha256"] if winner else None,
+            }
+            plan_sha = registry.put_bytes(strict_json_dumps(pre_receipt_doc).encode("utf-8"))
+
+            receipt_obj = None
+            if winner is not None:
+                beats_sgd = (sgd_heldout_raw is not None) and (winner["heldout_log10_raw"] > sgd_heldout_raw)
+                parity_ok = bool(winner["parity"]["bitwise_parity_ok"])
+                try:
+                    rep_h_scores = [
+                        _run_optimizer_on_landscape(winner["program"], sp, prefer_native=False)["reduction_log10"]
+                        for sp in heldout_ls
+                    ]
+                    rep_h_mean = sum(rep_h_scores) / len(rep_h_scores)
+                    within, abs_diff = compare_metric_with_tolerance(
+                        winner["heldout_log10_raw"], rep_h_mean, replay_spec.tolerance_policy
+                    )
+                    checks = [
+                        {"name": "heldout_metric_replay", "ok": within, "abs_diff": abs_diff},
+                        {"name": "beats_sgd_heldout", "ok": beats_sgd},
+                        {"name": "bitwise_parity", "ok": parity_ok},
+                    ]
+                    all_ok = bool(within and beats_sgd and parity_ok)
+                    receipt_obj = make_verification_receipt(
+                        receipt_id=f"no:{plan_sha[:12]}:{winner['name']}",
+                        spec=replay_spec,
+                        candidate_id=winner["name"],
+                        candidate_digest_sha256=winner["structural_sha256"],
+                        artifact_digest_sha256=plan_sha,
+                        verifier_id="algo-discovery-replay-verifier-v8",
+                        verifier_version="1.0.0",
+                        verdict="VERIFIED" if all_ok else "REJECTED",
+                        reported_metric=winner["heldout_log10_raw"],
+                        replayed_metric=rep_h_mean,
+                        abs_diff=abs_diff,
+                        within_tolerance=within,
+                        checks=checks,
+                        reason="verified" if all_ok else "replay_or_gate_failed",
+                        source_role="VERIFIER",
+                        isolated_replay=False,
+                    )
+                except Exception as exc:
+                    receipt_obj = make_verification_receipt(
+                        receipt_id=f"no:{plan_sha[:12]}:{winner['name']}",
+                        spec=replay_spec,
+                        candidate_id=winner["name"],
+                        candidate_digest_sha256=winner["structural_sha256"],
+                        artifact_digest_sha256=plan_sha,
+                        verifier_id="algo-discovery-replay-verifier-v8",
+                        verifier_version="1.0.0",
+                        verdict="ERROR",
+                        reported_metric=winner["heldout_log10_raw"],
+                        replayed_metric=None,
+                        abs_diff=None,
+                        within_tolerance=False,
+                        checks=[{"name": "replay_exception", "ok": False, "error": str(exc)}],
+                        reason=f"replay_error:{type(exc).__name__}",
+                        source_role="VERIFIER",
+                        isolated_replay=False,
+                    )
+                resolved_st, _ = resolve_truthful_status(
+                    eval_ok=True,
+                    receipt=receipt_obj,
+                    expected_spec=replay_spec,
+                    expected_candidate_digest=winner["structural_sha256"],
+                    expected_artifact_digest=plan_sha,
+                )
+                status = "VERIFIED" if resolved_st == TruthfulVerificationStatus.VERIFIED else "CHALLENGED"
+                w_node = f"alg:ir:{winner['structural_sha256'][:12]}"
+                atlas.upsert_node(
+                    w_node,
+                    "algorithm",
+                    winner["name"],
+                    status=status,
+                    metadata={"search_log10": winner["search_log10"], "heldout_log10": winner["heldout_log10"], "structural_sha256": winner["structural_sha256"], "receipt_sha256": receipt_obj.receipt_sha256},
+                    provenance={"run_id": run_id, "artifact_sha256": winner["artifact_sha256"], "plan_sha256": plan_sha},
+                )
+                w_json_set = {cj for e in (winner["program"].m_expr, winner["program"].v_expr, winner["program"].delta_expr) for cj, _ in _collect_subs(e)}
+                for prim in extracted:
+                    if prim["canonical_json"] in w_json_set:
+                        atlas.add_edge(w_node, "USES_PRIMITIVE", prim["primitive_id"], evidence={"run_id": run_id})
+            else:
+                beats_sgd = False
+                status = "REJECTED"
+
+            receipt_dict = receipt_obj.to_dict() if receipt_obj is not None else None
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             rep_obj = {
                 "run_id": run_id,
@@ -464,10 +601,13 @@ class AlgorithmDiscoveryEngine:
                 "diverged": diverged,
                 "leaderboard": leaderboard,
                 "extracted_primitives": extracted,
+                "plan_artifact_sha256": plan_sha,
+                "replay_spec": replay_spec_dict,
+                "verification_receipt": receipt_dict,
                 "elapsed_ms": elapsed_ms,
             }
             rep_sha = registry.put_bytes(strict_json_dumps(rep_obj).encode("utf-8"))
-            ledger.append(f"{run_id}:done", "ALGO_DISCOVERY_COMPLETED", {"status": status, "report_sha256": rep_sha, "winner": winner["name"] if winner else None}, actor="amde_v8.verifier")
+            ledger.append(f"{run_id}:done", "ALGO_DISCOVERY_COMPLETED", {"status": status, "report_sha256": rep_sha, "plan_sha256": plan_sha, "receipt_sha256": receipt_dict["receipt_sha256"] if receipt_dict else None, "winner": winner["name"] if winner else None}, actor="amde_v8.verifier")
             ok_chain, head_seq, chain_msg = ledger.verify_chain_streaming()
             if not ok_chain:
                 raise RuntimeError(f"WAL ledger verification failed: {chain_msg}")
@@ -483,7 +623,7 @@ class AlgorithmDiscoveryEngine:
             candidates_succeeded=len(evaluated),
             candidates_diverged_or_rejected=len(diverged),
             baseline_sgd_search_log10=round(sgd_search, 4),
-            baseline_sgd_heldout_log10=round(sgd_heldout, 4),
+            baseline_sgd_heldout_log10=round(sgd_heldout, 4) if sgd_heldout is not None else 0.0,
             winner_name=winner["name"] if winner else None,
             winner_structural_sha256=winner["structural_sha256"] if winner else None,
             winner_search_log10=winner["search_log10"] if winner else None,
@@ -495,6 +635,8 @@ class AlgorithmDiscoveryEngine:
             report_artifact_sha256=rep_sha,
             ledger_head_seq=head_seq,
             elapsed_ms=elapsed_ms,
+            replay_spec=replay_spec_dict,
+            verification_receipt=receipt_dict,
         )
 
 

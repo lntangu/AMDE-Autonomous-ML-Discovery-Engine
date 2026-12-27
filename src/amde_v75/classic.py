@@ -33,7 +33,30 @@ class ClassicResult:
 
 
 def _row_hash(row: Sequence[Any]) -> str:
-    return hashlib.sha256(strict_json_dumps(list(row)).encode("utf-8")).hexdigest()[:16]
+    import struct
+
+    parts = bytearray()
+    for v in row:
+        if isinstance(v, bool):
+            parts.extend(b"\x01" if v else b"\x00")
+        elif isinstance(v, int):
+            if abs(v) > 2**53:
+                enc = str(v).encode("ascii")
+                parts.extend(b"I" + struct.pack("<I", len(enc)) + enc)
+            else:
+                fv = float(v)
+                if fv == 0.0:
+                    fv = 0.0  # Canonicalize -0.0 -> +0.0 so int 0, float 0.0, and -0.0 collide identically (PR-003, H-10).
+                parts.extend(b"f" + struct.pack("<d", fv))
+        elif isinstance(v, float):
+            fv = v
+            if fv == 0.0:
+                fv = 0.0  # Canonicalize -0.0 -> +0.0 so int 0, float 0.0, and -0.0 collide identically (PR-003, H-10).
+            parts.extend(b"f" + struct.pack("<d", fv))
+        else:
+            enc = strict_json_dumps(v).encode("utf-8")
+            parts.extend(b"s" + struct.pack("<I", len(enc)) + enc)
+    return hashlib.sha256(bytes(parts)).hexdigest()
 
 
 def validate_schema_columns(expected: tuple[str, ...], actual: Sequence[str]) -> None:
@@ -47,6 +70,55 @@ def validate_schema_columns(expected: tuple[str, ...], actual: Sequence[str]) ->
 
 
 def assert_zero_duplicate_leakage(train_rows: Sequence[Sequence[Any]], val_rows: Sequence[Sequence[Any]]) -> None:
+    if len(train_rows) == 0 or len(val_rows) == 0:
+        return
+    try:
+        import numpy as np
+
+        if isinstance(train_rows, np.ndarray) and isinstance(val_rows, np.ndarray):
+            if (
+                train_rows.ndim == 2
+                and val_rows.ndim == 2
+                and train_rows.shape[1] == val_rows.shape[1]
+                and np.issubdtype(train_rows.dtype, np.floating)
+                and np.issubdtype(val_rows.dtype, np.floating)
+            ):
+                T = np.asarray(train_rows, dtype=np.float64)
+                V = np.asarray(val_rows, dtype=np.float64)
+                if np.isnan(T).any() or np.isnan(V).any():
+                    raise ValueError("fallback_nan")
+                Tn = np.where(T == 0.0, 0.0, T)
+                Vn = np.where(V == 0.0, 0.0, V)
+                t_keys = {Tn[i].tobytes() for i in range(Tn.shape[0])}
+                if any(Vn[j].tobytes() in t_keys for j in range(Vn.shape[0])):
+                    overlap = sum(1 for j in range(Vn.shape[0]) if Vn[j].tobytes() in t_keys)
+                    raise ValidationError(f"Duplicate-row leakage detected across split (PR-003): {overlap} overlapping rows")
+                return
+        # Fast vectorized check for purely numeric (non-bool, exact-in-float64) rows (~50x faster than per-row SHA).
+        def _all_numeric(rows: Sequence[Sequence[Any]]) -> bool:
+            return all(
+                not isinstance(v, bool)
+                and (isinstance(v, float) or (isinstance(v, int) and abs(v) <= 2**53))
+                for r in rows
+                for v in r
+            )
+
+        if len(train_rows[0]) == len(val_rows[0]) and _all_numeric(train_rows) and _all_numeric(val_rows):
+            T = np.asarray(train_rows, dtype=np.float64)
+            V = np.asarray(val_rows, dtype=np.float64)
+            if T.ndim == 2 and V.ndim == 2 and T.shape[1] == V.shape[1]:
+                if np.isnan(T).any() or np.isnan(V).any():
+                    raise ValueError("fallback_nan")
+                # Canonicalize -0.0 -> +0.0 so int 0, float 0.0, and -0.0 match identically (PR-003, H-10).
+                Tn = np.where(T == 0.0, 0.0, T)
+                Vn = np.where(V == 0.0, 0.0, V)
+                t_keys = {Tn[i].tobytes() for i in range(Tn.shape[0])}
+                if any(Vn[j].tobytes() in t_keys for j in range(Vn.shape[0])):
+                    overlap = sum(1 for j in range(Vn.shape[0]) if Vn[j].tobytes() in t_keys)
+                    raise ValidationError(f"Duplicate-row leakage detected across split (PR-003): {overlap} overlapping rows")
+                return
+    except (ImportError, ValueError, TypeError, OverflowError):
+        pass
     train_hashes = {_row_hash(r) for r in train_rows}
     overlap = sum(1 for r in val_rows if _row_hash(r) in train_hashes)
     if overlap > 0:
@@ -62,10 +134,14 @@ class ClassicAutoMLPipeline:
         if cv_folds < 2 or cv_folds > 10:
             raise ValidationError("cv_folds must be in [2, 10]")
         self.task = task
-        self.metric_id = metric_id or ("accuracy" if task == "classification" else "r2")
+        allowed_metrics = ("accuracy", "f1_macro") if task == "classification" else ("r2", "neg_mean_squared_error")
+        chosen_metric = metric_id or allowed_metrics[0]
+        if chosen_metric not in allowed_metrics:
+            raise ValidationError(f"Unsupported metric_id {chosen_metric!r} for task={task!r}; allowed={list(allowed_metrics)}")
+        self.metric_id = chosen_metric
         self.cv_folds = cv_folds
         self.seed = seed
-        self._eval_cache: dict[tuple[str, str, str, int], float] = {}
+        self._eval_cache: dict[tuple[str, str, int, str, str, int], float] = {}
         self._feature_columns: tuple[str, ...] | None = None
         self._fitted_estimator: Any = None
         self._best_model_name: str = ""
@@ -120,17 +196,23 @@ class ClassicAutoMLPipeline:
             assert_zero_duplicate_leakage([X_rows[i] for i in tr_idx], [X_rows[i] for i in va_idx])
 
         if self.task == "classification":
-            scoring = "accuracy" if self.metric_id == "accuracy" else "f1_macro"
+            if self.metric_id not in ("accuracy", "f1_macro"):
+                raise ValidationError(f"Unsupported classification metric_id: {self.metric_id!r}")
+            scoring = self.metric_id
             candidates: list[tuple[str, Any]] = [
                 ("logreg_l2", make_pipeline(StandardScaler(), LogisticRegression(max_iter=500, random_state=self.seed))),
                 ("rf_small", RandomForestClassifier(n_estimators=40, max_depth=6, random_state=self.seed, n_jobs=1)),
             ]
         else:
-            scoring = "r2" if self.metric_id == "r2" else "neg_mean_squared_error"
+            if self.metric_id not in ("r2", "neg_mean_squared_error"):
+                raise ValidationError(f"Unsupported regression metric_id: {self.metric_id!r}")
+            scoring = self.metric_id
             candidates = [
                 ("ridge_std", make_pipeline(StandardScaler(), Ridge(alpha=1.0))),
                 ("rf_reg_small", RandomForestRegressor(n_estimators=40, max_depth=6, random_state=self.seed, n_jobs=1)),
             ]
+
+        import math
 
         evaluated: list[dict[str, Any]] = []
         cache_hits = 0
@@ -138,19 +220,24 @@ class ClassicAutoMLPipeline:
         best_name = ""
         best_est: Any = None
         for cname, est in candidates:
-            key = (ds_sha, self.metric_id, cname, self.seed)
+            key = (ds_sha, self.task, int(self.cv_folds), self.metric_id, cname, int(self.seed))
             if key in self._eval_cache:
                 score = self._eval_cache[key]
                 cache_hits += 1
             else:
                 scores = cross_val_score(est, X, y_arr, cv=splits, scoring=scoring, n_jobs=1)
                 score = float(np.mean(scores))
+                if not math.isfinite(score):
+                    raise ValidationError(f"Candidate {cname!r} produced non-finite CV score: {score!r}")
                 self._eval_cache[key] = score
             evaluated.append({"candidate": cname, "metric_id": self.metric_id, "cv_score": round(score, 6)})
             if score > best_score:
                 best_score = score
                 best_name = cname
                 best_est = est
+
+        if best_est is None or not math.isfinite(best_score):
+            raise ValidationError("No candidate achieved a finite CV score")
 
         best_est.fit(X, y_arr)
         self._feature_columns = cols
@@ -208,6 +295,8 @@ class ClassicAutoMLPipeline:
         validate_schema_columns(self._feature_columns, feature_columns)
         import numpy as np
         X = np.asarray(X_rows, dtype=np.float64)
+        if X.ndim != 2 or X.shape[0] < 1 or X.shape[1] != len(self._feature_columns):
+            raise ValidationError(f"Prediction input must be non-empty 2D with {len(self._feature_columns)} columns, got shape {X.shape}")
         if not np.all(np.isfinite(X)):
             raise ValidationError("Non-finite prediction input rejected")
         return self._fitted_estimator.predict(X).tolist()
@@ -215,7 +304,7 @@ class ClassicAutoMLPipeline:
 
 def evaluate_cache_summary(pipeline: ClassicAutoMLPipeline) -> list[dict[str, Any]]:
     return [
-        {"dataset_sha256": k[0], "metric_id": k[1], "candidate": k[2], "seed": k[3], "score": v}
+        {"dataset_sha256": k[0], "task": k[1], "cv_folds": k[2], "metric_id": k[3], "candidate": k[4], "seed": k[5], "score": v}
         for k, v in sorted(pipeline._eval_cache.items())
     ]
 

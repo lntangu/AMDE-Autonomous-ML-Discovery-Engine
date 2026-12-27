@@ -115,7 +115,13 @@ def _primary_distribution_version() -> str:
 def _verify_agkti_pin(agkti_dir: Path, pin_file: Path) -> dict[str, Any]:
     pin_data: dict[str, Any] | None = None
     if pin_file.is_file():
-        pin_data = json.loads(pin_file.read_text(encoding="utf-8"))
+        try:
+            loaded = json.loads(pin_file.read_text(encoding="utf-8"))
+            if not isinstance(loaded, dict):
+                return {"verified": False, "pin_matched": False, "reason": "corrupt_pin_file_non_dict"}
+            pin_data = loaded
+        except (OSError, ValueError) as exc:
+            return {"verified": False, "pin_matched": False, "reason": f"corrupt_pin_file:{type(exc).__name__}"}
     if not agkti_dir.is_dir():
         return {
             "verified": False,
@@ -124,11 +130,19 @@ def _verify_agkti_pin(agkti_dir: Path, pin_file: Path) -> dict[str, Any]:
             "expected_sha256": pin_data.get("package_sha256") if pin_data else None,
             "reason": "agkti_package_dir_absent",
         }
+    if pin_data is None or not pin_data.get("package_sha256"):
+        return {
+            "verified": False,
+            "pin_matched": False,
+            "package_dir": str(agkti_dir),
+            "pin_file_present": False,
+            "reason": "agkti_pin_file_missing_or_incomplete",
+        }
     try:
         client = AgktiKnowledgeClient(agkti_dir)
         actual_sha = client.manifest.get("package_sha256")
-        expected_sha = pin_data.get("package_sha256") if pin_data else None
-        pin_matched = (expected_sha is None) or (actual_sha == expected_sha)
+        expected_sha = pin_data.get("package_sha256")
+        pin_matched = actual_sha == expected_sha
         return {
             "verified": bool(pin_matched),
             "schema_version": client.manifest.get("schema_version"),
@@ -136,7 +150,7 @@ def _verify_agkti_pin(agkti_dir: Path, pin_file: Path) -> dict[str, Any]:
             "expected_sha256": expected_sha,
             "pin_matched": pin_matched,
             "counts": client.manifest.get("counts"),
-            "agkti_export_commit": pin_data.get("agkti_export_commit") if pin_data else None,
+            "agkti_export_commit": pin_data.get("agkti_export_commit"),
         }
     except (AmdeV75Error, OSError, ValueError, KeyError, RuntimeError) as exc:
         return {

@@ -35,7 +35,10 @@ class SymExpr:
 
     def eval(self, x: Sequence[float]) -> float:
         if self.op == "var":
-            return float(x[int(self.value)])
+            idx = int(self.value)
+            if idx < 0 or idx >= len(x):
+                raise ValidationError(f"Symbolic variable index {idx} out of bounds for len={len(x)}")
+            return float(x[idx])
         if self.op == "const":
             return float(self.value)
         if self.left is None:
@@ -127,12 +130,19 @@ def discover_symbolic_equation(
     pool: list[SymExpr] = [SymExpr("var", j) for j in range(n_vars)]
     # Deterministic quadratic basis seeds improve discovery stability without randomness bloat.
     for i in range(n_vars):
+        if len(pool) >= candidates_n:
+            break
         sq = SymExpr("mul", left=SymExpr("var", i), right=SymExpr("var", i))
         pool.append(sq)
-        pool.append(SymExpr("add", left=sq, right=SymExpr("var", i)))
+        if len(pool) < candidates_n:
+            pool.append(SymExpr("add", left=sq, right=SymExpr("var", i)))
         for j in range(i + 1, n_vars):
+            if len(pool) >= candidates_n:
+                break
             pool.append(SymExpr("add", left=SymExpr("var", i), right=SymExpr("var", j)))
-            pool.append(SymExpr("mul", left=SymExpr("var", i), right=SymExpr("var", j)))
+            if len(pool) < candidates_n:
+                pool.append(SymExpr("mul", left=SymExpr("var", i), right=SymExpr("var", j)))
+    pool = pool[:candidates_n]
     while len(pool) < candidates_n:
         pool.append(_random_expr(rng, n_vars, max_depth))
 
@@ -148,15 +158,14 @@ def discover_symbolic_equation(
             continue
         evaluated.append({"expr": expr, "formula": txt, "size": expr.size(), "train_rmse": tr_rmse, "train_r2": tr_r2})
 
-    # Pareto frontier minimizing (size, train_rmse)
+    # Exact O(K log K) Pareto frontier minimizing (size, train_rmse)
+    evaluated.sort(key=lambda r: (r["size"], r["train_rmse"], r["formula"]))
     pareto: list[dict[str, Any]] = []
+    best_rmse_so_far = math.inf
     for item in evaluated:
-        if any(
-            (o["size"] <= item["size"] and o["train_rmse"] <= item["train_rmse"])
-            and (o["size"] < item["size"] or o["train_rmse"] < item["train_rmse"])
-            for o in evaluated
-        ):
+        if item["train_rmse"] >= best_rmse_so_far:
             continue
+        best_rmse_so_far = item["train_rmse"]
         te_rmse, te_r2 = _score_expr(item["expr"], X_test, y_test)
         pareto.append({
             "formula": item["formula"],

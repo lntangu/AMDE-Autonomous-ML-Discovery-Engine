@@ -18,9 +18,9 @@ permissions:
 
 jobs:
   build-sbom-and-checksums:
-    name: Build Wheel, SBOM & SHA-256
+    name: Build Reproducible Wheel, SBOM, Audits & Dry-Run Verify
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,25 +32,122 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install build tooling
-        run: python -m pip install --upgrade pip build
+      - name: Install build and security-audit tooling
+        run: python -m pip install --upgrade "pip>=25" "setuptools>=84.1.0" "wheel>=0.45" build pip-audit cryptography
 
-      - name: Build pure-Python wheel and sdist
+      - name: Build deterministic pure-Python wheel and sdist (--no-isolation uses setuptools>=84.1.0)
         env:
           AMDE_DISABLE_NATIVE_BUILD: "1"
-        run: python -m build
+          SOURCE_DATE_EPOCH: "1766793600"
+        run: python -m build --no-isolation
 
-      - name: Generate CycloneDX SBOM and supply-chain audit
+      - name: Install built wheel + extras into dedicated audit venv for real SBOM & pip-audit
         run: |
-          python scripts/security_supply_chain_audit.py \
+          python -m venv /tmp/amde_audit_venv
+          WHL=$(ls dist/*.whl)
+          /tmp/amde_audit_venv/bin/python -m pip install --upgrade "pip>=25" pip-audit "cryptography>=50.0.0"
+          /tmp/amde_audit_venv/bin/python -m pip install "${WHL}[v8-full,gbdt,viz,signing]"
+          /tmp/amde_audit_venv/bin/python scripts/security_supply_chain_audit.py \
             --sbom-out dist/amde_v8_sbom.cdx.json \
             --report-out dist/amde_v8_security_report.json
 
-      - name: Generate SHA256SUMS for built artifacts
+      - name: Run pip-audit on AMDE audit venv (fail on scanner crash, capture advisory RC)
+        run: |
+          set +e
+          /tmp/amde_audit_venv/bin/python -m pip_audit --format json --progress-spinner off > dist/pip_audit_report.json
+          PIP_AUDIT_RC=$?
+          set -e
+          python - <<'PY' "$PIP_AUDIT_RC"
+          import json, sys
+          from pathlib import Path
+          rc = int(sys.argv[1])
+          data = json.loads(Path("dist/pip_audit_report.json").read_text(encoding="utf-8"))
+          if "dependencies" not in data:
+              raise SystemExit(f"pip-audit produced invalid JSON payload (rc={rc})")
+          vulns = sum(len(d.get("vulns", [])) for d in data["dependencies"])
+          Path("dist/pip_audit_status.json").write_text(
+              json.dumps({"exit_code": rc, "packages_scanned": len(data["dependencies"]), "vuln_records": vulns}, indent=2),
+              encoding="utf-8",
+          )
+          # Exit code 0 (clean) and 1 (advisories reported in JSON) are valid scans; >=2 is scanner failure.
+          if rc not in (0, 1):
+              raise SystemExit(f"pip-audit scanner execution failed with rc={rc}")
+          PY
+
+      - name: Run pinned cargo-audit on amde_v75_core and legacy Rust locks
+        run: |
+          cargo install --locked cargo-audit --version 0.21.2 --quiet
+          set +e
+          cargo audit --file rust/amde_v75_core/Cargo.lock --json > dist/cargo_audit_v75_core.json
+          V75_RC=$?
+          cargo audit --file rust/Cargo.lock --json > dist/cargo_audit_legacy_acr.json
+          LEG_RC=$?
+          set -e
+          python - <<'PY' "$V75_RC" "$LEG_RC"
+          import json, sys
+          from pathlib import Path
+          v75_rc, leg_rc = int(sys.argv[1]), int(sys.argv[2])
+          for fn in ("dist/cargo_audit_v75_core.json", "dist/cargo_audit_legacy_acr.json"):
+              json.loads(Path(fn).read_text(encoding="utf-8"))
+          Path("dist/cargo_audit_status.json").write_text(
+              json.dumps({"v75_core_rc": v75_rc, "legacy_acr_rc": leg_rc}, indent=2),
+              encoding="utf-8",
+          )
+          # Fail on scanner errors; require v75_core to remain clean (0 advisories).
+          if v75_rc != 0:
+              raise SystemExit(f"cargo-audit amde_v75_core failed or reported advisories (rc={v75_rc})")
+          if leg_rc not in (0, 1):
+              raise SystemExit(f"cargo-audit legacy lock execution error (rc={leg_rc})")
+          PY
+
+      - name: Verify clean-wheel install, lazy imports, 6 Domain Packs, CLI & non-production Ed25519 dry-run
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, sys, tempfile
+          from pathlib import Path
+          whl = next(Path("dist").glob("*.whl"))
+          with tempfile.TemporaryDirectory() as td:
+              subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", "--quiet", "--target", td, str(whl)], check=True)
+              env = dict(os.environ, PYTHONPATH=td)
+              probe = (
+                  "import json, subprocess, sys; "
+                  "b=set(sys.modules); "
+                  "import amde_v8, amde_v8.cli, amde_v8.discovery_engine, amde_v8.distributed, amde_v8.survival, amde_v8.domain_packs, amde_v8.artifact_signing; "
+                  "heavy=sorted(k for k in set(sys.modules)-b if k.split('.')[0] in {'numpy','scipy','sklearn','pandas','torch','lightgbm','xgboost','catboost','PIL','cryptography'}); "
+                  "assert not heavy, heavy; "
+                  "from amde_v8.domain_packs import DomainPackRegistry; "
+                  "assert len(DomainPackRegistry().list_packs()) == 6; "
+                  "r=subprocess.run([sys.executable,'-m','amde_v8.cli','info'], capture_output=True, text=True, check=True); "
+                  "assert json.loads(r.stdout)['heavy_ml_loaded'] is False; "
+                  "from amde_v8.artifact_signing import generate_ed25519_keypair, sign_artifact_bytes, verify_artifact_signature; "
+                  "m=b'amde-dry-run-manifest'; priv,pub=generate_ed25519_keypair(); "
+                  "e=sign_artifact_bytes(m, priv, key_id='ephemeral-nonprod-dry-run', artifact_name='SHA256SUMS.txt'); "
+                  "vr=verify_artifact_signature(m, e, pub); "
+                  "assert vr['verified'] is True and vr['signing_status']=='ED25519_VERIFIED', vr; "
+                  "print('CLEAN_WHEEL_AND_DRY_RUN=PASS')"
+              )
+              subprocess.run([sys.executable, "-c", probe], env=env, check=True)
+          PY
+
+      - name: Generate and verify SHA256SUMS for built artifacts
         run: |
           cd dist
-          sha256sum *.whl *.tar.gz amde_v8_sbom.cdx.json > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          sha256sum *.whl *.tar.gz amde_v8_sbom.cdx.json amde_v8_security_report.json pip_audit_report.json cargo_audit_v75_core.json cargo_audit_legacy_acr.json > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          digest = hashlib.sha256(Path("SHA256SUMS.txt").read_bytes()).hexdigest()
+          Path("dry_run_signing_report.json").write_text(
+              json.dumps({
+                  "status": "SIGNING_DRY_RUN_VERIFIED",
+                  "production_signed": False,
+                  "note": "Ephemeral keypair verified from installed wheel and discarded; NOT a production signature.",
+                  "sha256sums_digest": digest,
+              }, indent=2, sort_keys=True),
+              encoding="utf-8",
+          )
+          PY
 
       - name: Upload unsigned distribution bundle
         uses: actions/upload-artifact@v4
@@ -63,6 +160,7 @@ jobs:
     name: Keyless OIDC + Sigstore Sign & Verify (Opt-In Only)
     needs: build-sbom-and-checksums
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_sigstore_sign == true && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v8.')) }}
+    environment: release-signing
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
@@ -75,8 +173,13 @@ jobs:
           name: v8-supply-chain-bundle
           path: dist/
 
-      - name: Install Sigstore CLI
-        run: python -m pip install --upgrade sigstore
+      - name: Verify downloaded artifact SHA-256 checksums before signing
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Install pinned Sigstore CLI
+        run: python -m pip install "sigstore>=3.6,<4"
 
       - name: Sign artifacts and SBOM with keyless GitHub OIDC identity
         run: |
@@ -85,10 +188,13 @@ jobs:
             dist/*.whl dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt
 
       - name: Independently verify Sigstore bundle
+        env:
+          GH_REPO: ${{ github.repository }}
         run: |
+          ESCAPED_REPO=$(python -c 'import os, re; print(re.escape(os.environ["GH_REPO"]))')
           python -m sigstore verify identity \
             --bundle dist/amde_v8_bundle.sigstore.json \
-            --cert-identity-regexp "^https://github.com/${{ github.repository }}/.github/workflows/v8-supply-chain-sign-prototype.yml@" \
+            --cert-identity-regexp "^https://github\.com/${ESCAPED_REPO}/\.github/workflows/v8-supply-chain-sign-prototype\.yml@refs/(heads/main|tags/v8\..*)$" \
             --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
             dist/*.whl dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt
 

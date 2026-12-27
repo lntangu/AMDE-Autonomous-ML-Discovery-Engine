@@ -37,29 +37,32 @@ class ControlledResearchCoordinator:
         hyps = default_research_hypotheses()
         wm_path = self.workspace_dir / "ledger.sqlite3"
         with WorldModelEngine(wm_path) as wm:
-            wm.create_entity(
-                "domain:optimizer_discovery",
-                "Domain",
-                {"rules_loaded": len(rules), "refuted_loaded": len(refuted)},
-                provenance={"agkti_package_sha256": client.manifest["package_sha256"]},
-                validity_state="ACTIVE",
-            )
-            for h in hyps:
+            if wm.get_entity("domain:optimizer_discovery") is None:
                 wm.create_entity(
-                    f"hyp:{h.hypothesis_id}",
-                    "Hypothesis",
-                    {"statement": h.statement, "falsifiable_prediction": h.falsifiable_prediction},
-                    provenance={"run_id": run_id, "role": "HypothesisAnalyst"},
-                    validity_state="PROPOSED",
-                    confidence_semantics="UNCALIBRATED",
-                )
-                wm.add_relation(
-                    f"hyp:{h.hypothesis_id}",
-                    "BELONGS_TO",
                     "domain:optimizer_discovery",
-                    evidence_refs=[client.manifest["package_sha256"]],
-                    provenance={"run_id": run_id},
+                    "Domain",
+                    {"rules_loaded": len(rules), "refuted_loaded": len(refuted)},
+                    provenance={"agkti_package_sha256": client.manifest["package_sha256"]},
+                    validity_state="ACTIVE",
                 )
+            for h in hyps:
+                hid_ent = f"hyp:{h.hypothesis_id}"
+                if wm.get_entity(hid_ent) is None:
+                    wm.create_entity(
+                        hid_ent,
+                        "Hypothesis",
+                        {"statement": h.statement, "falsifiable_prediction": h.falsifiable_prediction},
+                        provenance={"run_id": run_id, "role": "HypothesisAnalyst"},
+                        validity_state="PROPOSED",
+                        confidence_semantics="UNCALIBRATED",
+                    )
+                    wm.add_relation(
+                        hid_ent,
+                        "BELONGS_TO",
+                        "domain:optimizer_discovery",
+                        evidence_refs=[client.manifest["package_sha256"]],
+                        provenance={"run_id": run_id},
+                    )
 
             # Role 3: ExperimentPlanner via VOI (respects explicit budget & stopping rule)
             voi = ValueOfInformationEngine(cost_penalty_per_ms=0.001, max_threads=2)
@@ -89,35 +92,40 @@ class ControlledResearchCoordinator:
         ver = outcome["verification"]
 
         # Role 6: CriticalReviewer reconciles WorldModel state + retains contradictions
+        win_rates = dict(ver.get("per_landscape_win_rates") or {})
+        verdict = str(ver.get("verdict", "ERROR"))
+        replay_ok = bool(ver.get("replay_ok", False))
         with WorldModelEngine(wm_path) as wm:
             hid = f"hyp:{chosen_hyp.hypothesis_id}"
-            if ver["verdict"] == "VERIFIED":
-                wm.apply_transition(hid, "OBSERVED", attribute_updates={"paired_mean_delta": ver["paired_mean_delta"]}, evidence_refs=[outcome["artifact_sha256"]], provenance={"role": "IndependentVerifier", "run_id": run_id})
-                # Record honest per-landscape contradiction if any split had 0 win rate!
-                for ls_name, wr in ver["per_landscape_win_rates"].items():
+            ev_ref = [outcome["artifact_sha256"]] if outcome.get("artifact_sha256") else []
+            if verdict == "VERIFIED":
+                wm.apply_transition(hid, "OBSERVED", attribute_updates={"paired_mean_delta": ver.get("paired_mean_delta")}, evidence_refs=ev_ref, provenance={"role": "IndependentVerifier", "run_id": run_id})
+                for ls_name, wr in win_rates.items():
                     if wr == 0.0:
-                        wm.record_contradiction(hid, f"0.0 win rate on {ls_name}", evidence_refs=[outcome["artifact_sha256"]], provenance={"role": "CriticalReviewer"})
-            else:
-                wm.apply_transition(hid, "REFUTED", attribute_updates={"reasons": ver["reasons"]}, evidence_refs=[outcome["artifact_sha256"]], provenance={"role": "IndependentVerifier", "run_id": run_id})
+                        wm.record_contradiction(hid, f"0.0 win rate on {ls_name}", evidence_refs=ev_ref, provenance={"role": "CriticalReviewer"})
+            elif verdict == "CONTRADICTED":
+                wm.record_contradiction(hid, f"contradicted:{ver.get('reasons', [])}", evidence_refs=ev_ref, provenance={"role": "IndependentVerifier", "run_id": run_id})
+            elif verdict == "REFUTED":
+                wm.apply_transition(hid, "REFUTED", attribute_updates={"reasons": ver.get("reasons", [])}, evidence_refs=ev_ref, provenance={"role": "IndependentVerifier", "run_id": run_id})
+            # ERROR verdicts MUST NOT mark a scientific hypothesis REFUTED (F-05).
             wm_state = wm.validate_consistency()
             wm_snap = wm.snapshot_state(f"{run_id}_final")
 
         with KnowledgeAtlas(self.workspace_dir / "knowledge_atlas.sqlite3") as atlas:
             atlas_sum = atlas.summary()
 
-        # Measurable research quality metrics (NOT agent count!)
-        contradictions = sum(1 for ls_wr in ver["per_landscape_win_rates"].values() if ls_wr == 0.0)
+        contradictions = sum(1 for ls_wr in win_rates.values() if ls_wr == 0.0)
         quality = {
             "falsifiable_ratio": 1.0,
-            "reproducibility_ok": bool(ver["replay_ok"]),
-            "verification_agreement": bool(ver["replay_ok"]),
+            "reproducibility_ok": replay_ok,
+            "verification_agreement": replay_ok and verdict in ("VERIFIED", "REFUTED", "CONTRADICTED"),
             "contradictions_discovered": contradictions,
             "false_discovery_risk_flag": contradictions > 0,
             "voi_calibration_status": selected["best_score"]["calibration_status"],
         }
         return {
             "run_id": run_id,
-            "status": ver["verdict"],
+            "status": verdict,
             "selected_by_voi": chosen_exp_id,
             "voi_selection": selected,
             "verification": ver,

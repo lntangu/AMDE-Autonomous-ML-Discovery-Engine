@@ -14,23 +14,48 @@ from amde_v8.modalities import ModalityResult
 
 
 def forecast_naive(train: Sequence[float], horizon: int) -> list[float]:
+    if not train or isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValidationError("forecast_naive requires non-empty train and integer horizon >= 1")
+    if isinstance(train[-1], bool) or not math.isfinite(float(train[-1])):
+        raise ValidationError("forecast_naive requires finite non-bool last observation")
     return [float(train[-1])] * horizon
 
 
 def forecast_seasonal_naive(train: Sequence[float], horizon: int, season: int) -> list[float]:
+    if isinstance(season, bool) or not isinstance(season, int):
+        raise ValidationError("season must be a non-bool integer")
     if season < 1 or len(train) < season:
         return forecast_naive(train, horizon)
     tail = [float(x) for x in train[-season:]]
+    if any(isinstance(x, bool) for x in train[-season:]) or any(not math.isfinite(x) for x in tail):
+        raise ValidationError("forecast_seasonal_naive requires finite non-bool values")
     return [tail[i % season] for i in range(horizon)]
 
 
 def forecast_moving_average(train: Sequence[float], horizon: int, window: int = 4) -> list[float]:
-    w = min(len(train), max(1, window))
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValidationError("forecast_moving_average requires integer horizon >= 1")
+    if isinstance(window, bool) or not isinstance(window, int) or window < 1:
+        raise ValidationError("forecast_moving_average requires integer window >= 1")
+    w = min(len(train), window)
+    if w == 0 or any(isinstance(x, bool) or not math.isfinite(float(x)) for x in train[-w:]):
+        raise ValidationError("forecast_moving_average requires non-empty finite non-bool window")
     val = sum(float(x) for x in train[-w:]) / w
     return [val] * horizon
 
 
 def forecast_holt_linear(train: Sequence[float], horizon: int, *, alpha: float = 0.4, beta: float = 0.15) -> list[float]:
+    if not train or isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValidationError("forecast_holt_linear requires non-empty train and integer horizon >= 1")
+    if any(isinstance(x, bool) or not math.isfinite(float(x)) for x in train):
+        raise ValidationError("forecast_holt_linear requires finite non-bool train values")
+    if (
+        isinstance(alpha, bool)
+        or isinstance(beta, bool)
+        or not (math.isfinite(float(alpha)) and math.isfinite(float(beta)))
+        or not (0.0 <= float(alpha) <= 1.0 and 0.0 <= float(beta) <= 1.0)
+    ):
+        raise ValidationError("alpha and beta must be finite in [0, 1]")
     if len(train) < 2:
         return forecast_naive(train, horizon)
     level = float(train[0])
@@ -64,6 +89,14 @@ def _solve_linear_system(A: list[list[float]], b: list[float]) -> list[float]:
 
 
 def forecast_lag_ridge(train: Sequence[float], horizon: int, *, lags: int = 4, alpha: float = 1e-2) -> list[float]:
+    if not train or isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValidationError("forecast_lag_ridge requires non-empty train and integer horizon >= 1")
+    if any(isinstance(x, bool) or not math.isfinite(float(x)) for x in train):
+        raise ValidationError("forecast_lag_ridge requires finite non-bool train values")
+    if isinstance(lags, bool) or not isinstance(lags, int) or lags < 1:
+        raise ValidationError("lags must be an integer >= 1")
+    if isinstance(alpha, bool) or not math.isfinite(float(alpha)) or float(alpha) < 0.0:
+        raise ValidationError("alpha must be finite and >= 0")
     if len(train) <= lags + 2:
         return forecast_holt_linear(train, horizon)
     d = lags + 1  # bias term

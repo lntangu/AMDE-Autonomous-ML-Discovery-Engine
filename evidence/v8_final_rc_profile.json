@@ -1,0 +1,126 @@
+{
+  "schema": "amde-v8-final-rc-profile/1.0",
+  "base_commit": "915afba0a6488798786de877ee66e7dc5aa89544",
+  "python": "3.14.4",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "cpus": 6,
+  "measurement_note": "Quiet host (no background build or pytest). 1 warmup + 5 warm trials without cProfile/tracemalloc.",
+  "cold_imports_ms": {
+    "amde_v8": {
+      "trials": 5,
+      "min_ms": 42.44,
+      "median_ms": 46.25,
+      "iqr_ms": 1.65,
+      "max_ms": 50.92
+    },
+    "amde_v75": {
+      "trials": 5,
+      "min_ms": 39.19,
+      "median_ms": 42.07,
+      "iqr_ms": 1.57,
+      "max_ms": 43.48
+    },
+    "amde_v8.replay_contract": {
+      "trials": 5,
+      "min_ms": 90.26,
+      "median_ms": 99.28,
+      "iqr_ms": 9.14,
+      "max_ms": 102.14
+    }
+  },
+  "cli_ms": {
+    "info": {
+      "trials": 5,
+      "min_ms": 167.14,
+      "median_ms": 171.93,
+      "iqr_ms": 5.68,
+      "max_ms": 175.97
+    },
+    "doctor": {
+      "trials": 5,
+      "min_ms": 235.28,
+      "median_ms": 249.0,
+      "iqr_ms": 21.37,
+      "max_ms": 294.75
+    }
+  },
+  "untimed_warm_final_rc": {
+    "tabular_pipeline_warm": {
+      "trials": 5,
+      "min_ms": 487.96,
+      "median_ms": 506.84,
+      "iqr_ms": 16.91,
+      "max_ms": 535.21
+    },
+    "bundle_replay_verify": {
+      "trials": 5,
+      "min_ms": 1.6,
+      "median_ms": 1.72,
+      "iqr_ms": 0.24,
+      "max_ms": 2.84
+    },
+    "adaptive_engine_bc300": {
+      "trials": 5,
+      "min_ms": 1160.48,
+      "median_ms": 1217.93,
+      "iqr_ms": 87.14,
+      "max_ms": 1677.85
+    },
+    "numerical_optimization": {
+      "trials": 5,
+      "min_ms": 134.83,
+      "median_ms": 140.18,
+      "iqr_ms": 5.79,
+      "max_ms": 174.78
+    },
+    "scientific_exp_4seeds": {
+      "trials": 5,
+      "min_ms": 151.42,
+      "median_ms": 153.37,
+      "iqr_ms": 6.37,
+      "max_ms": 164.51
+    },
+    "ranking_240": {
+      "trials": 5,
+      "min_ms": 55.85,
+      "median_ms": 68.52,
+      "iqr_ms": 7.3,
+      "max_ms": 79.36
+    },
+    "survival_160": {
+      "trials": 5,
+      "min_ms": 95.06,
+      "median_ms": 111.48,
+      "iqr_ms": 20.82,
+      "max_ms": 121.83
+    },
+    "time_series_180": {
+      "trials": 5,
+      "min_ms": 1072.48,
+      "median_ms": 1173.51,
+      "iqr_ms": 176.68,
+      "max_ms": 1318.02
+    },
+    "resource_verify_enforcement": {
+      "trials": 5,
+      "min_ms": 0.5,
+      "median_ms": 0.55,
+      "iqr_ms": 0.01,
+      "max_ms": 0.57
+    },
+    "time_series_180_before_omp_hoist": {
+      "trials": 5,
+      "min_ms": 1463.74,
+      "median_ms": 1518.81,
+      "iqr_ms": 123.85,
+      "max_ms": 1735.99
+    }
+  },
+  "vmhwm_peak_rss_mb": 223.63,
+  "canonical_receipts_domain_packs": "6/6",
+  "voi_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED",
+  "win32_job_objects_status": "IMPLEMENTED_OPT_IN_PENDING_WINDOWS_CI",
+  "optimizations_applied": [
+    "amde_v8/time_series_pack.py: hoist threadpoolctl.threadpool_limits(limits=1, user_api='openmp') out of per-origin loop (eliminates 39/40 /proc/self/maps scans)"
+  ]
+}

@@ -1,0 +1,350 @@
+{
+  "adaptive_engine_evaluation": {
+    "bc300_default_omp_hoisted": {
+      "last_phase_timings_ms": {
+        "feature_evo": 0.0,
+        "oof": 1296.94,
+        "refit_test": 0.0,
+        "replay_verify": 594.42,
+        "screen": 268.12,
+        "stack": 1.84
+      },
+      "median_ms": 2442.59,
+      "trials_ms": [
+        2442.59,
+        2606.52,
+        2228.33
+      ]
+    },
+    "workloads": {
+      "breast_cancer_569": {
+        "extreme_performance": {
+          "candidates_evaluated": 5,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 2972.96,
+          "fe_added_total": 18,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": 0.079503,
+          "stack_l1_oof": 0.09523,
+          "stack_reason": "rejected_no_robust_gain",
+          "test_metrics": {
+            "accuracy": 0.986014,
+            "balanced_accuracy": 0.98501,
+            "brier": 0.017802,
+            "ece": 0.037886,
+            "f1_macro": 0.98501,
+            "log_loss": 0.064491
+          },
+          "verification_status": "VERIFIED"
+        },
+        "governed_deterministic": {
+          "candidates_evaluated": 4,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 3260.32,
+          "fe_added_total": 0,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": null,
+          "stack_l1_oof": null,
+          "stack_reason": "disabled",
+          "test_metrics": {
+            "accuracy": 0.986014,
+            "balanced_accuracy": 0.98501,
+            "brier": 0.017647,
+            "ece": 0.030459,
+            "f1_macro": 0.98501,
+            "log_loss": 0.067295
+          },
+          "verification_status": "VERIFIED"
+        }
+      },
+      "high_dim_250x80": {
+        "extreme_performance": {
+          "candidates_evaluated": 5,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 6403.68,
+          "fe_added_total": 30,
+          "selection_decision": "SELECTED_STACKED_ENSEMBLE",
+          "stack_accepted": true,
+          "stack_baseline_oof": 0.614626,
+          "stack_l1_oof": 0.610866,
+          "stack_reason": "accepted_improves_over_single_and_caruana",
+          "test_metrics": {
+            "accuracy": 0.571429,
+            "balanced_accuracy": 0.570565,
+            "brier": 0.254739,
+            "ece": 0.175249,
+            "f1_macro": 0.569694,
+            "log_loss": 0.711782
+          },
+          "verification_status": "VERIFIED"
+        },
+        "governed_deterministic": {
+          "candidates_evaluated": 4,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 3919.44,
+          "fe_added_total": 0,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": null,
+          "stack_l1_oof": null,
+          "stack_reason": "disabled",
+          "test_metrics": {
+            "accuracy": 0.555556,
+            "balanced_accuracy": 0.555948,
+            "brier": 0.225582,
+            "ece": 0.155437,
+            "f1_macro": 0.555444,
+            "log_loss": 0.63768
+          },
+          "verification_status": "VERIFIED"
+        }
+      },
+      "noisy_300x10_flip25": {
+        "extreme_performance": {
+          "candidates_evaluated": 5,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 4269.62,
+          "fe_added_total": 30,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": 0.662427,
+          "stack_l1_oof": 0.685239,
+          "stack_reason": "rejected_no_robust_gain",
+          "test_metrics": {
+            "accuracy": 0.72,
+            "balanced_accuracy": 0.719417,
+            "brier": 0.195837,
+            "ece": 0.112154,
+            "f1_macro": 0.719201,
+            "log_loss": 0.575351
+          },
+          "verification_status": "VERIFIED"
+        },
+        "governed_deterministic": {
+          "candidates_evaluated": 4,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 2651.8,
+          "fe_added_total": 0,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": null,
+          "stack_l1_oof": null,
+          "stack_reason": "disabled",
+          "test_metrics": {
+            "accuracy": 0.733333,
+            "balanced_accuracy": 0.733286,
+            "brier": 0.207063,
+            "ece": 0.11345,
+            "f1_macro": 0.733286,
+            "log_loss": 0.605719
+          },
+          "verification_status": "VERIFIED"
+        }
+      },
+      "nominal_cat_300_no_hint": {
+        "extreme_performance": {
+          "candidates_evaluated": 5,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 3074.26,
+          "fe_added_total": 18,
+          "selection_decision": "SELECTED_SINGLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": 0.463496,
+          "stack_l1_oof": 0.480778,
+          "stack_reason": "rejected_no_robust_gain",
+          "test_metrics": {
+            "accuracy": 0.866667,
+            "balanced_accuracy": 0.862984,
+            "brier": 0.133004,
+            "ece": 0.142444,
+            "f1_macro": 0.864719,
+            "log_loss": 0.475351
+          },
+          "verification_status": "VERIFIED"
+        },
+        "governed_deterministic": {
+          "candidates_evaluated": 4,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 1763.83,
+          "fe_added_total": 0,
+          "selection_decision": "SELECTED_SINGLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": null,
+          "stack_l1_oof": null,
+          "stack_reason": "disabled",
+          "test_metrics": {
+            "accuracy": 0.88,
+            "balanced_accuracy": 0.875179,
+            "brier": 0.14253,
+            "ece": 0.210444,
+            "f1_macro": 0.877828,
+            "log_loss": 0.487206
+          },
+          "verification_status": "VERIFIED"
+        }
+      },
+      "nominal_cat_300_onehot_declared": {
+        "extreme_performance": {
+          "candidates_evaluated": 5,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 2941.61,
+          "fe_added_total": 12,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": 0.451641,
+          "stack_l1_oof": 0.520549,
+          "stack_reason": "rejected_no_robust_gain",
+          "test_metrics": {
+            "accuracy": 0.853333,
+            "balanced_accuracy": 0.850789,
+            "brier": 0.126986,
+            "ece": 0.113189,
+            "f1_macro": 0.851645,
+            "log_loss": 0.433157
+          },
+          "verification_status": "VERIFIED"
+        },
+        "governed_deterministic": {
+          "candidates_evaluated": 4,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 2118.86,
+          "fe_added_total": 0,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": null,
+          "stack_l1_oof": null,
+          "stack_reason": "disabled",
+          "test_metrics": {
+            "accuracy": 0.866667,
+            "balanced_accuracy": 0.862984,
+            "brier": 0.126889,
+            "ece": 0.098192,
+            "f1_macro": 0.864719,
+            "log_loss": 0.43138
+          },
+          "verification_status": "VERIFIED"
+        }
+      },
+      "nonlinear_interaction_400": {
+        "extreme_performance": {
+          "candidates_evaluated": 5,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 2061.44,
+          "fe_added_total": 24,
+          "selection_decision": "SELECTED_SINGLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": 0.49701,
+          "stack_l1_oof": 0.526259,
+          "stack_reason": "rejected_no_robust_gain",
+          "test_metrics": {
+            "accuracy": 0.69,
+            "balanced_accuracy": 0.69847,
+            "brier": 0.202914,
+            "ece": 0.133814,
+            "f1_macro": 0.689223,
+            "log_loss": 0.579916
+          },
+          "verification_status": "VERIFIED"
+        },
+        "governed_deterministic": {
+          "candidates_evaluated": 4,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 2144.74,
+          "fe_added_total": 0,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": null,
+          "stack_l1_oof": null,
+          "stack_reason": "disabled",
+          "test_metrics": {
+            "accuracy": 0.73,
+            "balanced_accuracy": 0.730676,
+            "brier": 0.20179,
+            "ece": 0.105425,
+            "f1_macro": 0.729323,
+            "log_loss": 0.592433
+          },
+          "verification_status": "VERIFIED"
+        }
+      },
+      "wine_178_3class": {
+        "extreme_performance": {
+          "candidates_evaluated": 5,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 4132.85,
+          "fe_added_total": 29,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": 0.044717,
+          "stack_l1_oof": 0.057063,
+          "stack_reason": "rejected_no_robust_gain",
+          "test_metrics": {
+            "accuracy": 0.977778,
+            "balanced_accuracy": 0.972222,
+            "f1_macro": 0.976498,
+            "log_loss": 0.062554
+          },
+          "verification_status": "VERIFIED"
+        },
+        "governed_deterministic": {
+          "candidates_evaluated": 4,
+          "determinism_class": "NUMERICALLY_EQUIVALENT",
+          "elapsed_ms": 2860.39,
+          "fe_added_total": 0,
+          "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+          "stack_accepted": false,
+          "stack_baseline_oof": null,
+          "stack_l1_oof": null,
+          "stack_reason": "disabled",
+          "test_metrics": {
+            "accuracy": 1.0,
+            "balanced_accuracy": 1.0,
+            "f1_macro": 1.0,
+            "log_loss": 0.044139
+          },
+          "verification_status": "VERIFIED"
+        }
+      }
+    }
+  },
+  "distributed_wal_incremental_after": {
+    "100": {
+      "ms_per_commit": 4.977,
+      "restart_watermark_noop_ms": 2.19,
+      "total_ms": 497.67,
+      "wiped_dedup_full_rebuild_ms": 4.18
+    },
+    "1000": {
+      "ms_per_commit": 4.923,
+      "restart_watermark_noop_ms": 2.02,
+      "total_ms": 4922.85,
+      "wiped_dedup_full_rebuild_ms": 17.18
+    },
+    "300": {
+      "ms_per_commit": 5.145,
+      "restart_watermark_noop_ms": 2.16,
+      "total_ms": 1543.49,
+      "wiped_dedup_full_rebuild_ms": 7.15
+    }
+  },
+  "note": "Default OMP environment (no manual OMP_NUM_THREADS=1 override) to verify engine-level hoist.",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "schema": "amde-v8-round5-hardening-and-profiles/1.0",
+  "survival_fwer_bonferroni_epv": {
+    "pure_noise_n24_50seeds": {
+      "INSUFFICIENT_PAIRS": 2,
+      "NO_DEMONSTRABLE_DISCRIMINATION": 28,
+      "UNCERTAIN_LOW_EPV": 3,
+      "UNCERTAIN_SIGNAL_CI_SPANS_CHANCE": 17
+    },
+    "pure_noise_n80_50seeds": {
+      "NO_DEMONSTRABLE_DISCRIMINATION": 42,
+      "PREDICTIVE_SIGNAL_ESTABLISHED": 1,
+      "UNCERTAIN_SIGNAL_CI_SPANS_CHANCE": 7
+    }
+  },
+  "vmhwm_peak_rss_mb": 224.22
+}

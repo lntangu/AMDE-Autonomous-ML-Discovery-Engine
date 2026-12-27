@@ -1,0 +1,562 @@
+{
+  "distributed_wal_scaling": {
+    "1000": {
+      "dedup_watermark": {
+        "msg": "SYNCED",
+        "ok": true,
+        "seq": 1000
+      },
+      "ms_per_commit": 5.169,
+      "restart_watermark_noop_ms": 1.99,
+      "scale_qualification": "LOCAL_MULTIPROCESS_FILESYSTEM_ONLY_NOT_CLUSTER",
+      "total_ms": 5168.51,
+      "verify_all_ms": 38.96,
+      "wiped_dedup_full_rebuild_with_prev_sha_ms": 17.81
+    },
+    "10000": {
+      "dedup_watermark": {
+        "msg": "SYNCED",
+        "ok": true,
+        "seq": 10000
+      },
+      "ms_per_commit": 5.129,
+      "restart_watermark_noop_ms": 2.05,
+      "scale_qualification": "LOCAL_MULTIPROCESS_FILESYSTEM_ONLY_NOT_CLUSTER",
+      "total_ms": 51292.47,
+      "verify_all_ms": 353.39,
+      "wiped_dedup_full_rebuild_with_prev_sha_ms": 162.6
+    }
+  },
+  "generated_date": "2026-12-27",
+  "live_security_scan_summary": {
+    "python_amde_clean": [
+      "catboost==1.2.10",
+      "flaml==2.8.0",
+      "matplotlib==3.11.2",
+      "networkx==3.6.1",
+      "numpy==2.5.4",
+      "openml==0.15.1",
+      "optuna==5.0.0",
+      "pandas==3.1.0",
+      "psutil==7.2.2",
+      "pyarrow==26.0.1",
+      "pyyaml==6.0.3",
+      "scikit-learn==1.9.1",
+      "scipy==1.18.1",
+      "torch==SKIPPED",
+      "torchvision==0.29.2",
+      "xgboost==2.1.4"
+    ],
+    "python_packages_scanned": 195,
+    "python_scanner": "pip-audit (live PyPI/OSV)",
+    "python_vulnerabilities": [
+      {
+        "fix_versions": [
+          "46.0.6",
+          "46.0.7",
+          "48.0.1",
+          "49.0.0",
+          "50.0.0"
+        ],
+        "name": "cryptography",
+        "scope": "amde_dep_or_extra",
+        "version": "46.0.5",
+        "vuln_ids": [
+          "GHSA-537c-gmf6-5ccf",
+          "PYSEC-2026-35",
+          "PYSEC-2026-3552",
+          "PYSEC-2026-3553",
+          "PYSEC-2026-3554",
+          "PYSEC-2026-36"
+        ]
+      },
+      {
+        "fix_versions": [
+          "0.23.1"
+        ],
+        "name": "docutils",
+        "scope": "host_env_or_build",
+        "version": "0.23",
+        "vuln_ids": [
+          "CVE-2026-144963",
+          "CVE-2026-144966"
+        ]
+      },
+      {
+        "fix_versions": [
+          "0.32.0"
+        ],
+        "name": "httplib2",
+        "scope": "host_env_or_build",
+        "version": "0.22.0",
+        "vuln_ids": [
+          "PYSEC-2026-3444"
+        ]
+      },
+      {
+        "fix_versions": [
+          "6.1.0"
+        ],
+        "name": "jaraco-context",
+        "scope": "host_env_or_build",
+        "version": "6.0.1",
+        "vuln_ids": [
+          "CVE-2026-23949"
+        ]
+      },
+      {
+        "fix_versions": [],
+        "name": "lightgbm",
+        "scope": "amde_dep_or_extra",
+        "version": "4.7.0",
+        "vuln_ids": [
+          "CVE-2026-92786"
+        ]
+      },
+      {
+        "fix_versions": [
+          "4.0.0",
+          "4.0.1"
+        ],
+        "name": "oauthlib",
+        "scope": "host_env_or_build",
+        "version": "3.3.1",
+        "vuln_ids": [
+          "CVE-2026-49272",
+          "PYSEC-2026-4114"
+        ]
+      },
+      {
+        "fix_versions": [],
+        "name": "pillow",
+        "scope": "amde_dep_or_extra",
+        "version": "13.0.0",
+        "vuln_ids": [
+          "CVE-2026-137940"
+        ]
+      },
+      {
+        "fix_versions": [
+          "0.6.4",
+          "0.6.5"
+        ],
+        "name": "pyasn1",
+        "scope": "host_env_or_build",
+        "version": "0.6.3",
+        "vuln_ids": [
+          "CVE-2026-119194",
+          "CVE-2026-119195",
+          "CVE-2026-119196",
+          "CVE-2026-119197",
+          "PYSEC-2026-3455",
+          "PYSEC-2026-3456",
+          "PYSEC-2026-3457"
+        ]
+      },
+      {
+        "fix_versions": [
+          "2.12.0",
+          "2.12.1",
+          "2.13.0",
+          "2.14.0",
+          "2.15.0"
+        ],
+        "name": "pyjwt",
+        "scope": "host_env_or_build",
+        "version": "2.10.1",
+        "vuln_ids": [
+          "GHSA-pxh4-856f-4h89",
+          "PYSEC-2025-183",
+          "PYSEC-2026-120",
+          "PYSEC-2026-175",
+          "PYSEC-2026-176",
+          "PYSEC-2026-177",
+          "PYSEC-2026-178",
+          "PYSEC-2026-179",
+          "PYSEC-2026-4140",
+          "PYSEC-2026-4141",
+          "PYSEC-2026-4144",
+          "PYSEC-2026-4145",
+          "PYSEC-2026-4147",
+          "PYSEC-2026-4148",
+          "PYSEC-2026-4149",
+          "PYSEC-2026-4152",
+          "PYSEC-2026-4183"
+        ]
+      },
+      {
+        "fix_versions": [
+          "26.0.0"
+        ],
+        "name": "pyopenssl",
+        "scope": "host_env_or_build",
+        "version": "25.3.0",
+        "vuln_ids": [
+          "PYSEC-2026-2268",
+          "PYSEC-2026-2269"
+        ]
+      },
+      {
+        "fix_versions": [
+          "83.0.0",
+          "84.1.0"
+        ],
+        "name": "setuptools",
+        "scope": "host_env_or_build",
+        "version": "78.1.1",
+        "vuln_ids": [
+          "GHSA-xmj3-9gf7-h52w",
+          "PYSEC-2026-3447"
+        ]
+      },
+      {
+        "fix_versions": [
+          "26.10.0rc1",
+          "26.4.0",
+          "26.4.0rc2"
+        ],
+        "name": "twisted",
+        "scope": "host_env_or_build",
+        "version": "25.5.0",
+        "vuln_ids": [
+          "CVE-2026-115774",
+          "CVE-2026-115775",
+          "CVE-2026-115776",
+          "CVE-2026-115778",
+          "CVE-2026-115877",
+          "CVE-2026-83813",
+          "GHSA-vpp8-g58w-m8mp",
+          "PYSEC-2026-160",
+          "PYSEC-2026-4304"
+        ]
+      }
+    ],
+    "rust_locks": {
+      "amde_v75_core": {
+        "findings": [],
+        "registry_crates_scanned": 30
+      },
+      "legacy_rust_acr": {
+        "findings": [
+          {
+            "ids": [
+              "RUSTSEC-2024-0436"
+            ],
+            "name": "paste",
+            "version": "1.0.15"
+          }
+        ],
+        "registry_crates_scanned": 151
+      }
+    },
+    "rust_scanner": "api.osv.dev/v1/querybatch (cargo-audit binary not installed locally)",
+    "scan_date": "2026-12-27",
+    "schema": "amde-v8-round6-live-cve-scan/1.0"
+  },
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "reproducible_script": "scripts/run_round6_validation.py",
+  "schema": "amde-v8-round6-release-evidence/1.0",
+  "survival_simulation_study": {
+    "null_n120_hetero_cohorts": {
+      "beta_true": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bonf_ci_above_half_before_epv_count": 2,
+      "clopper_pearson_95ci_completed": [
+        0.0061,
+        0.1692
+      ],
+      "clopper_pearson_95ci_requested_itt": [
+        0.0061,
+        0.1692
+      ],
+      "clopper_pearson_denominator_note": "completed excludes SKIPPED_TOO_FEW_EVENTS; requested_itt uses all requested seeds",
+      "confounding_note": "Cohort B shifts both baseline hazard (+0.5) and X[:,0] (+0.8), inducing marginal covariate correlation across pooled cohorts.",
+      "heterogeneous_cohorts": true,
+      "median_epv": 22.38,
+      "median_events_oof": 89.5,
+      "medical_validity_status": "NOT_ESTABLISHED",
+      "missing_rate": 0.0,
+      "n": 120,
+      "n_seeds_completed": 40,
+      "n_seeds_requested": 40,
+      "p": 4,
+      "predictive_signal_established_count": 2,
+      "predictive_signal_rate": 0.05,
+      "rho": 0.0,
+      "selected_model_counts": {
+        "cox_aft_blend": 8,
+        "cox_ph_l2": 27,
+        "weibull_aft": 5
+      },
+      "statuses": {
+        "NO_DEMONSTRABLE_DISCRIMINATION": 36,
+        "PREDICTIVE_SIGNAL_ESTABLISHED": 2,
+        "UNCERTAIN_SIGNAL_CI_SPANS_CHANCE": 2
+      },
+      "target_censor_rate": 0.3
+    },
+    "null_n120_missing15pct": {
+      "beta_true": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bonf_ci_above_half_before_epv_count": 1,
+      "clopper_pearson_95ci_completed": [
+        0.0006,
+        0.1316
+      ],
+      "clopper_pearson_95ci_requested_itt": [
+        0.0006,
+        0.1316
+      ],
+      "clopper_pearson_denominator_note": "completed excludes SKIPPED_TOO_FEW_EVENTS; requested_itt uses all requested seeds",
+      "confounding_note": null,
+      "heterogeneous_cohorts": false,
+      "median_epv": 21.0,
+      "median_events_oof": 84.0,
+      "medical_validity_status": "NOT_ESTABLISHED",
+      "missing_rate": 0.15,
+      "n": 120,
+      "n_seeds_completed": 40,
+      "n_seeds_requested": 40,
+      "p": 4,
+      "predictive_signal_established_count": 1,
+      "predictive_signal_rate": 0.025,
+      "rho": 0.0,
+      "selected_model_counts": {
+        "cox_aft_blend": 13,
+        "cox_ph_l2": 21,
+        "weibull_aft": 6
+      },
+      "statuses": {
+        "NO_DEMONSTRABLE_DISCRIMINATION": 35,
+        "PREDICTIVE_SIGNAL_ESTABLISHED": 1,
+        "UNCERTAIN_SIGNAL_CI_SPANS_CHANCE": 4
+      },
+      "target_censor_rate": 0.3
+    },
+    "null_n160_corr_rho08": {
+      "beta_true": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "bonf_ci_above_half_before_epv_count": 1,
+      "clopper_pearson_95ci_completed": [
+        0.0006,
+        0.1316
+      ],
+      "clopper_pearson_95ci_requested_itt": [
+        0.0006,
+        0.1316
+      ],
+      "clopper_pearson_denominator_note": "completed excludes SKIPPED_TOO_FEW_EVENTS; requested_itt uses all requested seeds",
+      "confounding_note": null,
+      "heterogeneous_cohorts": false,
+      "median_epv": 18.83,
+      "median_events_oof": 113.0,
+      "medical_validity_status": "NOT_ESTABLISHED",
+      "missing_rate": 0.0,
+      "n": 160,
+      "n_seeds_completed": 40,
+      "n_seeds_requested": 40,
+      "p": 6,
+      "predictive_signal_established_count": 1,
+      "predictive_signal_rate": 0.025,
+      "rho": 0.8,
+      "selected_model_counts": {
+        "cox_aft_blend": 9,
+        "cox_ph_l2": 22,
+        "weibull_aft": 9
+      },
+      "statuses": {
+        "NO_DEMONSTRABLE_DISCRIMINATION": 36,
+        "PREDICTIVE_SIGNAL_ESTABLISHED": 1,
+        "UNCERTAIN_SIGNAL_CI_SPANS_CHANCE": 3
+      },
+      "target_censor_rate": 0.3
+    },
+    "null_n24_high_censor60": {
+      "beta_true": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bonf_ci_above_half_before_epv_count": 0,
+      "clopper_pearson_95ci_completed": [
+        0.0,
+        0.0903
+      ],
+      "clopper_pearson_95ci_requested_itt": [
+        0.0,
+        0.0881
+      ],
+      "clopper_pearson_denominator_note": "completed excludes SKIPPED_TOO_FEW_EVENTS; requested_itt uses all requested seeds",
+      "confounding_note": null,
+      "heterogeneous_cohorts": false,
+      "median_epv": 2.5,
+      "median_events_oof": 10.0,
+      "medical_validity_status": "NOT_ESTABLISHED",
+      "missing_rate": 0.0,
+      "n": 24,
+      "n_seeds_completed": 39,
+      "n_seeds_requested": 40,
+      "p": 4,
+      "predictive_signal_established_count": 0,
+      "predictive_signal_rate": 0.0,
+      "rho": 0.0,
+      "selected_model_counts": {
+        "cox_aft_blend": 4,
+        "cox_ph_l2": 21,
+        "weibull_aft": 14
+      },
+      "statuses": {
+        "INSUFFICIENT_PAIRS": 38,
+        "NO_DEMONSTRABLE_DISCRIMINATION": 1,
+        "SKIPPED_TOO_FEW_EVENTS": 1
+      },
+      "target_censor_rate": 0.6
+    },
+    "null_n80_mod_censor30": {
+      "beta_true": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bonf_ci_above_half_before_epv_count": 2,
+      "clopper_pearson_95ci_completed": [
+        0.0061,
+        0.1692
+      ],
+      "clopper_pearson_95ci_requested_itt": [
+        0.0061,
+        0.1692
+      ],
+      "clopper_pearson_denominator_note": "completed excludes SKIPPED_TOO_FEW_EVENTS; requested_itt uses all requested seeds",
+      "confounding_note": null,
+      "heterogeneous_cohorts": false,
+      "median_epv": 14.0,
+      "median_events_oof": 56.0,
+      "medical_validity_status": "NOT_ESTABLISHED",
+      "missing_rate": 0.0,
+      "n": 80,
+      "n_seeds_completed": 40,
+      "n_seeds_requested": 40,
+      "p": 4,
+      "predictive_signal_established_count": 2,
+      "predictive_signal_rate": 0.05,
+      "rho": 0.0,
+      "selected_model_counts": {
+        "cox_aft_blend": 10,
+        "cox_ph_l2": 20,
+        "weibull_aft": 10
+      },
+      "statuses": {
+        "NO_DEMONSTRABLE_DISCRIMINATION": 33,
+        "PREDICTIVE_SIGNAL_ESTABLISHED": 2,
+        "UNCERTAIN_SIGNAL_CI_SPANS_CHANCE": 5
+      },
+      "target_censor_rate": 0.3
+    },
+    "signal_n120_mod_censor30": {
+      "beta_true": [
+        0.9,
+        -0.7,
+        0.4,
+        0.0
+      ],
+      "bonf_ci_above_half_before_epv_count": 30,
+      "clopper_pearson_95ci_completed": [
+        0.8843,
+        1.0
+      ],
+      "clopper_pearson_95ci_requested_itt": [
+        0.8843,
+        1.0
+      ],
+      "clopper_pearson_denominator_note": "completed excludes SKIPPED_TOO_FEW_EVENTS; requested_itt uses all requested seeds",
+      "confounding_note": null,
+      "heterogeneous_cohorts": false,
+      "median_epv": 20.0,
+      "median_events_oof": 80.0,
+      "medical_validity_status": "NOT_ESTABLISHED",
+      "missing_rate": 0.0,
+      "n": 120,
+      "n_seeds_completed": 30,
+      "n_seeds_requested": 30,
+      "p": 4,
+      "predictive_signal_established_count": 30,
+      "predictive_signal_rate": 1.0,
+      "rho": 0.0,
+      "selected_model_counts": {
+        "cox_aft_blend": 10,
+        "cox_ph_l2": 13,
+        "weibull_aft": 7
+      },
+      "statuses": {
+        "PREDICTIVE_SIGNAL_ESTABLISHED": 30
+      },
+      "target_censor_rate": 0.3
+    },
+    "signal_n80_weak_high_censor55": {
+      "beta_true": [
+        0.5,
+        -0.4,
+        0.0,
+        0.0
+      ],
+      "bonf_ci_above_half_before_epv_count": 20,
+      "clopper_pearson_95ci_completed": [
+        0.4719,
+        0.8271
+      ],
+      "clopper_pearson_95ci_requested_itt": [
+        0.4719,
+        0.8271
+      ],
+      "clopper_pearson_denominator_note": "completed excludes SKIPPED_TOO_FEW_EVENTS; requested_itt uses all requested seeds",
+      "confounding_note": null,
+      "heterogeneous_cohorts": false,
+      "median_epv": 9.0,
+      "median_events_oof": 36.0,
+      "medical_validity_status": "NOT_ESTABLISHED",
+      "missing_rate": 0.0,
+      "n": 80,
+      "n_seeds_completed": 30,
+      "n_seeds_requested": 30,
+      "p": 4,
+      "predictive_signal_established_count": 20,
+      "predictive_signal_rate": 0.6667,
+      "rho": 0.0,
+      "selected_model_counts": {
+        "cox_aft_blend": 7,
+        "cox_ph_l2": 13,
+        "weibull_aft": 10
+      },
+      "statuses": {
+        "NO_DEMONSTRABLE_DISCRIMINATION": 3,
+        "PREDICTIVE_SIGNAL_ESTABLISHED": 20,
+        "UNCERTAIN_SIGNAL_CI_SPANS_CHANCE": 7
+      },
+      "target_censor_rate": 0.55
+    }
+  },
+  "validation_separation": {
+    "clinical_validity": "NOT_ESTABLISHED",
+    "computational_verification": "VERIFIED_BY_REPLAY_RECEIPT",
+    "external_validation": "PRIOR_EXTERNAL_SURVIVAL_V3_ONLY_NO_NEW_COHORT",
+    "predictive_signal": "SIMULATION_ONLY_SYNTHETIC_WITH_CLOPPER_PEARSON_95CI"
+  }
+}

@@ -26,10 +26,14 @@ from amde.v7.compositional import (
 )
 
 from .contracts import (
+    AuthorityRole,
+    ContractValidationError,
     DseChangeType,
     DseClassificationError,
     EvidencePointer,
     InvalidCandidateError,
+    TamperDetectedError,
+    require_finite_float,
     require_int_not_bool,
     require_non_empty_str,
     sha256_canonical,
@@ -250,9 +254,13 @@ class CompositionalMotifLibrary:
         added: list[TypedMotif] = []
         for item in programs:
             if isinstance(item, tuple):
-                prog, score = item[0], float(item[1])
+                if len(item) != 2:
+                    raise ContractValidationError("ingest_programs tuple entries must be (program, score)")
+                prog = item[0]
+                score = require_finite_float(item[1], "ingest_programs.score")
             else:
                 prog, score = item, 1.0
+            validate_program(prog)
             prog_hash = prog.structural_hash()
             for expr in (prog.m_expr, prog.v_expr, prog.delta_expr):
                 for sub in _iter_subtrees(expr, min_nodes=min_nodes, max_nodes=max_nodes):
@@ -484,9 +492,10 @@ def _build_combinator_programs() -> list[tuple[str, DseChangeType, str, AlgIRPro
 class CompositionalDseEngine:
     """Compositional DSE engine implementing SUB-004 and DSE-001 with strict Type 1–5 gating."""
 
-    def __init__(self, *, max_motifs_per_role: int = 16) -> None:
+    def __init__(self, *, max_motifs_per_role: int = 16, ledger: Any = None) -> None:
         self._space_digest = operator_registry_digest()
         self.motif_library = CompositionalMotifLibrary(max_per_role=max_motifs_per_role)
+        self.ledger = ledger
         self._space_history: list[dict[str, Any]] = []
         self._expansion_proposals: list[DseChangeProposal] = []
 
@@ -747,7 +756,8 @@ class CompositionalDseEngine:
                     source_kind="compositional_motif_synthesis",
                     use_egraph=use_egraph,
                 )
-            except Exception:
+            except Exception as exc:
+                _logger.debug("Skipping invalid compositional motif synthesis candidate (%s, mode=%s): %s", raw_sha[:8], mode, exc)
                 continue
 
             if not bundle.dependency_flow.get("valid_dependency_flow", False):
@@ -1022,6 +1032,7 @@ class CompositionalDseEngine:
         independent_verification_ref: EvidencePointer | None = None,
         old_space_witness: Mapping[str, Any] | None = None,
         apply_space_update: bool = False,
+        ledger: Any = None,
     ) -> DseChangeProposal:
         """Propose and verify a DSE space change under strict Type 1–5 + old-space witness rules."""
         require_non_empty_str(proposal_id, "proposal_id")
@@ -1036,14 +1047,41 @@ class CompositionalDseEngine:
 
         if ctype not in non_expressive:
             self._validate_old_space_witness(ctype, old_space_witness)
-            if certificate is None:
+            if not isinstance(certificate, CapabilityGapCertificate):
                 raise DseClassificationError(
                     f"{ctype.value} requires a VCFE CapabilityGapCertificate alongside old_space_witness"
                 )
-            if independent_verification_ref is None:
+            if not isinstance(independent_verification_ref, EvidencePointer):
                 raise DseClassificationError(
-                    f"{ctype.value} requires independent_verification_ref against the old space"
+                    f"{ctype.value} requires independent_verification_ref (EvidencePointer) against the old space"
                 )
+            eff_ledger = ledger if ledger is not None else self.ledger
+            if eff_ledger is not None:
+                trusted_roles = (
+                    AuthorityRole.VERIFIER.value,
+                    AuthorityRole.PROMOTION_GATE.value,
+                    AuthorityRole.HOLDOUT_CUSTODIAN.value,
+                )
+
+                def _check_ptr_in_ledger(ptr: EvidencePointer, label: str, *, require_space_sha: bool) -> None:
+                    if ptr.ledger_seq is None or ptr.ledger_event_sha256 is None:
+                        raise TamperDetectedError(f"Type 3-5 expansion requires ledger-anchored {label}")
+                    ev = eff_ledger.get_verified_event(int(ptr.ledger_seq), str(ptr.ledger_event_sha256))
+                    if ev is None:
+                        raise TamperDetectedError(f"{label} event missing or tampered in ledger")
+                    if ev.get("actor_role") not in trusted_roles:
+                        raise TamperDetectedError(f"Untrusted actor_role on {label}: {ev.get('actor_role')!r}")
+                    ev_pl = ev.get("payload", {})
+                    if not isinstance(ev_pl, Mapping):
+                        raise TamperDetectedError(f"Malformed payload on {label} ledger event")
+                    bound_shas = {ev_pl.get("artifact_sha256"), ev_pl.get("report_sha256"), ev_pl.get("sha256")}
+                    if ptr.artifact_sha256 not in bound_shas:
+                        raise TamperDetectedError(f"{label} artifact_sha256 not bound to ledger event")
+                    if require_space_sha and ev_pl.get("old_space_sha256") != self._space_digest:
+                        raise TamperDetectedError(f"{label} ledger event old_space_sha256 missing or mismatched")
+
+                _check_ptr_in_ledger(independent_verification_ref, "independent_verification_ref", require_space_sha=True)
+                _check_ptr_in_ledger(certificate.evidence_pointer, "certificate.evidence_pointer", require_space_sha=False)
 
         cand_hash: str | None = None
         if candidate_program is not None:
