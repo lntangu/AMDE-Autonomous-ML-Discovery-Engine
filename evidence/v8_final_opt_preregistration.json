@@ -1,0 +1,88 @@
+{
+  "schema_version": "amde.v8.final_opt_preregistration.v1",
+  "work_package_id": "WP-001",
+  "base_commit_sha": "1279c4f66e3670f56e03a58dfc798fd96e1ab2b2",
+  "recorded_utc": "2026-12-27T11:39:00Z",
+  "authorized_scope": "WP-001 through WP-015 (DEC-001B, DEC-002A); WP-016 and WP-017 unauthorized",
+  "non_negotiable_restrictions": {
+    "no_copy_oss_into_core_logic": true,
+    "no_read_holdout_or_new_acceptance_assertions_for_tuning": true,
+    "allow_outbound_downloads_only_in_prep_scripts_into_build_cache": true,
+    "anmc_runtime_allow_auto_download": false,
+    "no_modify_aim_ultra": true,
+    "no_merge_pr_58_59_60": true,
+    "no_push_main_or_develop": true
+  },
+  "data_partition_targets": {
+    "status": "TARGETS_UNTIL_VERIFIED_IN_WP007_WP008",
+    "p_train_families_target": 100,
+    "p_dev_cal_families_target": 56,
+    "p_holdout_locked_families_target": [104, 112],
+    "p_stress_generators_target": 20,
+    "family_overlap_allowed": 0,
+    "dedup_rules": [
+      "canonical generating_family_id alias table (NASA MDP, UCI/OpenML mirrors, wdbc/breast_cancer, kings_county/house_sales)",
+      "schema-Jaccard + quantile-cosine > 0.98 near-duplicate detection"
+    ]
+  },
+  "statistical_protocol": {
+    "experimental_unit": "independent generating_family_id (aggregate seeds/folds within family first)",
+    "primary_test": "paired Wilcoxon signed-rank (two-sided, alpha=0.05)",
+    "multiple_comparison_correction": "Holm-Bonferroni across primary comparisons",
+    "bootstrap_ci": {
+      "resamples": 1000,
+      "confidence_level": 0.95,
+      "seed": 42,
+      "unit": "family_cluster"
+    },
+    "power_targets": {
+      "screening_floor_n": 12,
+      "automl_regression_clf_n_target": 24,
+      "voi_binary_calibration_n_target": 104,
+      "voi_binomial_half_width_at_104": 0.096,
+      "underpowered_verdict": "INCONCLUSIVE"
+    },
+    "regret_formula": "R_norm(f,m) = clip((L(f,m) - L*(f)) / max(L_ref(f) - L*(f), 1e-8), 0, 2)"
+  },
+  "preserved_pr60_speedup_guards": {
+    "noise_tolerance_pct": 5.0,
+    "audio_rfft_speedup_min_x": 18.0,
+    "caruana_greedy_speedup_min_x": 10.0,
+    "caruana_fista_speedup_min_x": 15.0,
+    "distributed_wal_batch_speedup_min_x": 3.5,
+    "lazy_heavy_imports_allowed": [],
+    "cli_cold_start_target_ms": 120.0
+  },
+  "resource_and_concurrency_caps": {
+    "max_concurrent_cpu_intensive_tasks": 2,
+    "omp_num_threads": 2,
+    "openblas_num_threads": 2,
+    "ort_intra_op_num_threads": 2,
+    "ort_inter_op_num_threads": 1,
+    "strict_cgroup_memory_limit_gib": 2.0,
+    "strict_peak_rss_target_gib": 1.5,
+    "build_cache_root": "/home/lnta/AMDE_BUILD_CACHE"
+  },
+  "optional_heavy_models_policy": {
+    "siglip2_base_patch16_224": "OPTIONAL_ONLY_IF_ALIGNED_VL_RETRIEVAL_NEEDED_AND_LIVE_RAM_ALLOWS",
+    "wavlm_base_plus": "OPTIONAL_ONLY_IF_LIVE_RAM_ALLOWS_AND_BEATS_PRIMARY_AUDIO_MODELS",
+    "primary_domain_baselines": ["convnext-tiny-224", "distilhubert", "ast-finetuned-audioset-10-10-0.4593"]
+  },
+  "portfolio_ablation_and_closure_rules": {
+    "anti_redundancy_prune_rule": "Prune or demote to opt-in any specialist with <0.2% target-domain lift and (>10% median wall time or >256 MiB peak RSS).",
+    "single_hotspot_closure_pct": 15.0,
+    "cumulative_overhead_closure_pct": 25.0,
+    "ort_rust_escalation_marshaling_pct": 5.0
+  },
+  "gate_verdict_taxonomy": ["PASS", "FAIL", "BLOCKED", "INCONCLUSIVE"],
+  "lifecycle_taxonomy": [
+    "IMPLEMENTED",
+    "TESTED",
+    "INTEGRATED",
+    "OPTIMIZED",
+    "MODEL_QUALIFIED",
+    "SYSTEM_QUALIFIED",
+    "RELEASE_READY",
+    "PUBLISHED"
+  ]
+}
