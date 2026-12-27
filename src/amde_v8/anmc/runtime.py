@@ -121,10 +121,12 @@ class ANMCSessionPool:
 
     @property
     def resident_mib(self) -> float:
-        return self._resident_mib
+        with self._lock:
+            return self._resident_mib
 
     def resident_ids(self) -> list[tuple[str, str]]:
-        return list(self._sessions.keys())
+        with self._lock:
+            return list(self._sessions.keys())
 
     def unload(self, model_id: str, version: str | None = None) -> bool:
         spec = self.registry.get(model_id, version)
@@ -211,6 +213,10 @@ class ANMCSessionPool:
             raise SecurityBoundaryError(f"No default loader for backend {spec.runtime_backend.value}")
 
         with self._lock:
+            existing = self._sessions.get(key)
+            if existing is not None:
+                self._sessions.move_to_end(key)
+                return existing.handle
             self._evict_for(est_mib)
             self._sessions[key] = _ResidentSession(
                 key=key,

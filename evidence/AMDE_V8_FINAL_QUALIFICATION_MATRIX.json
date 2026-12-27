@@ -19,9 +19,11 @@
       "registered_capabilities_total": 39,
       "anmc_default_mode": "off",
       "cgroup_2g_zero_swap_verified": true,
-      "peak_rss_vm_hwm_mib": 214.43,
+      "parent_vm_hwm_mib": 214.39,
+      "children_ru_maxrss_mib": 210.7,
+      "cgroup_memory_peak_mib": 248.36,
       "limitations": [
-        "CLI cold start 161.7ms (info) / 200.2ms (--help) / 232.0ms (anmc status) exceeds 120ms target on Python 3.14 WSL2",
+        "CLI cold start 152.6ms (info) / 170.1ms (--help) / 222.7ms (anmc status) exceeds 120ms target on Python 3.14 WSL2",
         "Rust wheel built in /home/lnta/AMDE_BUILD_CACHE/cargo/wheels/ (not globally installed; Python fallback verified)"
       ]
     },
@@ -35,7 +37,7 @@
       "limitations": [
         "SPEC-M2 underperforms constant hist_gbdt on P-DEV-CAL (n=46 train); stays gated off",
         "SPEC-M3 OOF Platt Brier delta CI95 upper +0.0514 >= 0.0; stays INSUFFICIENT_EVIDENCE_UNCALIBRATED",
-        "Single-process pytest combining catboost/pyarrow + amde.aim_ultra.isolation fork can segfault in Python 3.14 (6/6 pass alone)"
+        "Single-process pytest combining catboost/pyarrow + amde.aim_ultra.isolation fork can segfault in Python 3.14 (and torch._C import failed inside that combined 262-test process; all 5 torch tests + 6/6 acceptance pass individually)"
       ]
     },
     "FULL": {
@@ -72,7 +74,7 @@
     "WP-012": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_a_domains_v1.json"},
     "WP-013": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_b_portfolio_ablation_v1.json"},
     "WP-014": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/v8_whole_system_opt_closure_v1.json"},
-    "WP-015": {"status": "PENDING_INDEPENDENT_AUDITOR", "evidence": "evidence/anmc_level_c_e2e_benchmark_v1.json"},
+    "WP-015": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_c_e2e_benchmark_v1.json"},
     "WP-016": {"status": "NOT_AUTHORIZED_DEC_003", "evidence": null},
     "WP-017": {"status": "NOT_AUTHORIZED_DEC_004_DEC_005", "evidence": null}
   },

@@ -43,7 +43,7 @@
     },
     "SPEC-M2": {
       "artifact_path": "evidence/anmc_artifacts/spec_m2.json",
-      "artifact_sha256": "a725fdf80915cacb812ea28543207dc876526adcbc14b13ca47c8b2762774b9b",
+      "artifact_sha256": "5837ee0cdfa2fb7e97be79dd175fe804315257335e7b9468257daeec8da1756f",
       "n_train_datasets": 46,
       "n_dev_cal_datasets": 25,
       "best_const_family_from_p_train": "random_forest",
@@ -206,7 +206,8 @@
         "n_rows_checked": 25.0
       },
       "verdict": "INCONCLUSIVE",
-      "verdict_note": "Strictly honest comparison on P-DEV-CAL (negative delta CI95_high < 0 required for PASS over default hist_gbdt and random)."
+      "verdict_note": "Strictly honest comparison on P-DEV-CAL (negative delta CI95_high < 0 required for PASS over default hist_gbdt and random).",
+      "params_calibrated": false
     },
     "SPEC-M3": {
       "artifact_path": "evidence/anmc_artifacts/spec_m3.json",
@@ -259,7 +260,7 @@
     },
     "SPEC-M4": {
       "artifact_path": "evidence/anmc_artifacts/spec_m4.json",
-      "artifact_sha256": "30803ef56076a1bba32bcd0fbe94875ee2a0440d4ddfed19a3c44d578c24892a",
+      "artifact_sha256": "dcd2fc7cf5c1ac2f3d66fd5db07df29289664a54118522af53f208d34a18f784",
       "n_train_traces": 230,
       "n_dev_cal_traces": 125,
       "distinct_host_profiles": 1,

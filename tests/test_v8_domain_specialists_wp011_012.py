@@ -163,6 +163,17 @@ def test_domain_specialist_fallbacks_and_kill_switch(monkeypatch: pytest.MonkeyP
     X_fe, names = openfe_lite_generate_features([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 9.0, 8.0]], max_pairs=4)
     assert len(names) == 4 and len(X_fe[0]) == 7
 
+    from amde_v8.anmc.specialists.tabular_icl import apply_openfe_lite_spec, fit_openfe_lite_spec
+
+    X_tr = [[0.0, 10.0, 1.0], [100.0, 11.0, 1.0], [200.0, 12.0, 1.0]]
+    # Test set flips column variance ordering completely; fitted spec MUST keep train pairs unchanged!
+    X_te = [[1.0, 0.0, 500.0], [1.0, 200.0, 0.0]]
+    spec = fit_openfe_lite_spec(X_tr, max_pairs=3)
+    _, tr_names = apply_openfe_lite_spec(X_tr, spec)
+    _, te_names = apply_openfe_lite_spec(X_te, spec)
+    assert tr_names == te_names
+    assert tr_names[0].startswith("f0_") and "_f1" in tr_names[0]
+
 
 def test_pointwise_hist_gbdt_ranker_opt_in() -> None:
     rng = np.random.default_rng(11)

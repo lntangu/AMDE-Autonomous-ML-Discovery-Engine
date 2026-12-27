@@ -1,7 +1,7 @@
 {
   "schema_version": "amde.v8.anmc_level_b_loso.v1",
   "work_package_id": "WP-013",
-  "generated_utc": "2026-12-27T12:18:01Z",
+  "generated_utc": "2026-12-27T12:23:23Z",
   "partition_evaluated": "P-DEV-CAL",
   "p_holdout_locked_accessed": false,
   "n_datasets": 25,
@@ -22,8 +22,8 @@
     0.003641,
     0.030894
   ],
-  "router_overhead_median_ms": 1.6198,
+  "router_overhead_median_ms": 3.2802,
   "max_ood_mahalanobis": 3.068987,
-  "default_mode_recommendation": "shadow",
+  "default_mode_recommendation": "off",
   "note": "Honest P-DEV-CAL LOSO evaluation; anmc_mode stays 'off' by default unless Level-B lift exceeds noise strictly out-of-sample."
 }

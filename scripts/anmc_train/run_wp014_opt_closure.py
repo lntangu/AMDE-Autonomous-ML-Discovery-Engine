@@ -119,7 +119,7 @@ def _bench_caruana_n24() -> dict[str, Any]:
         "mean_mse_delta_fista_minus_greedy": round(float(np.mean(arr)), 6),
         "ci95_mse_delta": [round(ci_lo, 6), round(ci_hi, 6)],
         "fista_wins_out_of_24": fista_better,
-        "default_promotion_verdict": "PROMOTE_FISTA" if ci_hi < 0.0 else ("KEEP_GREEDY_DEFAULT" if ci_lo > 0.0 else "INCONCLUSIVE_KEEP_GREEDY_DEFAULT_FISTA_OPT_IN"),
+        "default_promotion_verdict": "KEEP_GREEDY_DEFAULT_FISTA_OPT_IN_SYNTHETIC_DGP_ONLY" if ci_hi < 0.0 else ("KEEP_GREEDY_DEFAULT" if ci_lo > 0.0 else "INCONCLUSIVE_KEEP_GREEDY_DEFAULT_FISTA_OPT_IN"),
     }
 
 
@@ -213,7 +213,7 @@ def _bench_cli_and_lazy(n_trials: int = 7) -> dict[str, Any]:
             (
                 "import sys, json; "
                 "import amde_v75, amde_v8, amde_v8.anmc, amde_v8.native_kernels, amde_v8.unified_bridge; "
-                "heavy = [m for m in ('numpy','scipy','sklearn','pandas','torch','torchvision','lightgbm','xgboost','catboost','onnxruntime','transformers','amde.aim_ultra') if m in sys.modules]; "
+                "heavy = [m for m in sys.modules if m == 'amde.aim_ultra' or m.startswith('amde.aim_ultra.') or m in ('numpy','scipy','sklearn','pandas','torch','torchvision','lightgbm','xgboost','catboost','onnxruntime','transformers')]; "
                 "print(json.dumps({'lazy_heavy_or_aim': heavy}))"
             ),
         ],

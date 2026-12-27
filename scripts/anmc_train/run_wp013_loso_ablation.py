@@ -122,6 +122,12 @@ def main() -> int:
             float(rep.get("categorical_count", 0)) / max(1.0, float(n_cols)),
             float(rep.get("duplicate_row_fraction", 0.0)),
         ]
+        # M2 tau_gain & M1 OOD gating
+        m2_tau_ood = float(json.loads(m2_p.read_text(encoding="utf-8")).get("tau_ood", 4.0)) if m2_p.exists() else 4.0
+        m2_tau_gain = float(json.loads(m2_p.read_text(encoding="utf-8")).get("tau_gain", 0.0)) if m2_p.exists() else 0.0
+        m1_ood_ok = ood <= m2_tau_ood and not rec.diversify_fallback
+        m2_gain_ok = rec.expected_gain_vs_default > m2_tau_gain
+        # M3 gating: ONLY override default if SPEC-M3 is genuinely CALIBRATED
         m3_pred = m3.predict(m3_feat)
         m3_allows_override = (m3_pred.calibration_status != UNCALIBRATED_STATUS) and (m3_pred.expected_net_voi > 0.0)
         # M4 resource check
@@ -129,13 +135,13 @@ def main() -> int:
         m4_ok = fc.wall_ms_p90 <= 0.35 * 20000.0 and fc.rss_mib_p95 <= (2048.0 - 384.0)
         overhead_ms_list.append((time.perf_counter() - t0) * 1000.0)
 
-        # Full ANMC portfolio decision (respects M1 OOD, M2 rank, M3 calibration honesty, M4 resource)
-        pick_full = default_fam if (rec.diversify_fallback or not m4_ok or (m3_p.exists() and not m3_allows_override)) else m2_top
-        # LOSO ablations
-        pick_no_m1 = default_fam if (not m4_ok) else m2_top  # without OOD & uncalibrated gate check
+        # Full ANMC portfolio decision (respects M1 OOD, M2 rank/tau_gain, M3 calibration honesty, M4 resource)
+        pick_full = default_fam if (not m1_ood_ok or not m2_gain_ok or not m4_ok or (m3_p.exists() and not m3_allows_override)) else m2_top
+        # LOSO ablations (raw un-gated M2 vs dropping individual guardrails)
+        pick_no_m1 = default_fam if (not m4_ok) else m2_top  # without M1 OOD, tau_gain & M3 calibration check
         pick_no_m2 = default_fam
-        pick_no_m3 = default_fam if (rec.diversify_fallback or not m4_ok) else m2_top
-        pick_no_m4 = default_fam if (rec.diversify_fallback or (m3_p.exists() and not m3_allows_override)) else m2_top
+        pick_no_m3 = default_fam if (not m1_ood_ok or not m4_ok) else m2_top  # tests M2 without M3 calibration or tau_gain gate
+        pick_no_m4 = default_fam if (not m1_ood_ok or not m2_gain_ok or (m3_p.exists() and not m3_allows_override)) else m2_top
 
         regret_full_anmc.append(reg_map[pick_full])
         regret_no_m1_ood.append(reg_map[pick_no_m1])
@@ -165,7 +171,7 @@ def main() -> int:
         "ci95_delta_no_m3_vs_default": _bootstrap_delta_ci(regret_default, regret_no_m3),
         "router_overhead_median_ms": round(statistics.median(overhead_ms_list), 4) if overhead_ms_list else 0.0,
         "max_ood_mahalanobis": round(max(ood_values), 6) if ood_values else 0.0,
-        "default_mode_recommendation": "shadow" if no_m3_mean >= base_mean else "opt_in_active",
+        "default_mode_recommendation": "off" if no_m3_mean >= base_mean else "opt_in_active",
         "note": "Honest P-DEV-CAL LOSO evaluation; anmc_mode stays 'off' by default unless Level-B lift exceeds noise strictly out-of-sample.",
     }
     OUT_PATH.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

@@ -157,23 +157,21 @@ Path(out_p).write_text(json.dumps({
         )
 
 
-def openfe_lite_generate_features(
-    X: Sequence[Sequence[float]],
+def fit_openfe_lite_spec(
+    X_train: Sequence[Sequence[float]],
     *,
     max_pairs: int = 8,
-    eps: float = 1e-6,
-) -> tuple[list[list[float]], list[str]]:
-    """Deterministic OpenFE-lite numeric pair interaction generator (zero leakage; stateless transforms)."""
+) -> list[tuple[str, int, int]]:
+    """Fit deterministic interaction pair specification strictly on training data."""
     import math
 
-    if not X or not X[0]:
-        return [], []
-    n_rows = len(X)
-    n_cols = len(X[0])
-    # Rank columns by variance descending, take top columns for bounded O(k^2) interactions.
+    if not X_train or not X_train[0]:
+        return []
+    n_rows = len(X_train)
+    n_cols = len(X_train[0])
     variances: list[tuple[float, int]] = []
     for j in range(n_cols):
-        vals = [float(X[i][j]) for i in range(n_rows) if math.isfinite(float(X[i][j]))]
+        vals = [float(X_train[i][j]) for i in range(n_rows) if math.isfinite(float(X_train[i][j]))]
         if len(vals) < 2:
             variances.append((0.0, j))
             continue
@@ -182,7 +180,6 @@ def openfe_lite_generate_features(
         variances.append((var, j))
     variances.sort(key=lambda pair: (-pair[0], pair[1]))
     top_cols = [j for _, j in variances[: min(5, n_cols)]]
-    names: list[str] = []
     pairs: list[tuple[str, int, int]] = []
     for a_idx in range(len(top_cols)):
         for b_idx in range(a_idx + 1, len(top_cols)):
@@ -191,15 +188,33 @@ def openfe_lite_generate_features(
                 if len(pairs) >= max_pairs:
                     break
                 pairs.append((op, ca, cb))
-                names.append(f"f{ca}_{op}_f{cb}")
             if len(pairs) >= max_pairs:
                 break
         if len(pairs) >= max_pairs:
             break
+    return pairs
+
+
+def apply_openfe_lite_spec(
+    X: Sequence[Sequence[float]],
+    pair_spec: Sequence[tuple[str, int, int]],
+    *,
+    eps: float = 1e-6,
+) -> tuple[list[list[float]], list[str]]:
+    """Apply a previously fitted OpenFE-lite pair spec unchanged (zero test-set dependence)."""
+    import math
+
+    if not X or not X[0]:
+        return [], []
+    n_rows = len(X)
+    n_cols = len(X[0])
+    names = [f"f{ca}_{op}_f{cb}" for op, ca, cb in pair_spec]
     out: list[list[float]] = []
     for i in range(n_rows):
         row = [float(X[i][j]) for j in range(n_cols)]
-        for op, ca, cb in pairs:
+        for op, ca, cb in pair_spec:
+            if not (0 <= ca < n_cols and 0 <= cb < n_cols):
+                raise ValueError(f"Interaction pair ({op}, {ca}, {cb}) out of bounds for n_cols={n_cols}")
             va, vb = float(X[i][ca]), float(X[i][cb])
             if not (math.isfinite(va) and math.isfinite(vb)):
                 row.append(float("nan"))
@@ -214,9 +229,28 @@ def openfe_lite_generate_features(
     return out, names
 
 
+def openfe_lite_generate_features(
+    X: Sequence[Sequence[float]],
+    *,
+    max_pairs: int = 8,
+    eps: float = 1e-6,
+    pair_spec: Sequence[tuple[str, int, int]] | None = None,
+) -> tuple[list[list[float]], list[str]]:
+    """Deterministic OpenFE-lite interaction generator.
+
+    For train/test splits, fit `pair_spec = fit_openfe_lite_spec(X_train, ...)` on
+    training data and pass `pair_spec=pair_spec` (or call `apply_openfe_lite_spec`)
+    so test features never depend on test-set variance rankings.
+    """
+    spec = list(pair_spec) if pair_spec is not None else fit_openfe_lite_spec(X, max_pairs=max_pairs)
+    return apply_openfe_lite_spec(X, spec, eps=eps)
+
+
 __all__ = [
     "DEFAULT_TABICL_PYTHON",
     "TabularICLResult",
+    "apply_openfe_lite_spec",
+    "fit_openfe_lite_spec",
     "openfe_lite_generate_features",
     "run_tabicl_quarantined",
 ]

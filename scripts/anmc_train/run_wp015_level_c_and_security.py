@@ -228,11 +228,25 @@ with tempfile.TemporaryDirectory(prefix="amde_e2e_") as td:
         "abs_diff": rep2.verification_receipt.get("abs_diff"),
     }
 
+import resource
 vm_hwm_kb = 0
 for line in Path("/proc/self/status").read_text().splitlines():
     if line.startswith("VmHWM:"):
         vm_hwm_kb = int(line.split()[1])
         break
+children_maxrss_kb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+cgroup_peak_mib = None
+try:
+    cg_line = Path("/proc/self/cgroup").read_text().strip().splitlines()[-1]
+    cg_rel = cg_line.split(":", 2)[2].lstrip("/")
+    mp = Path("/sys/fs/cgroup") / cg_rel / "memory.peak"
+    if mp.is_file():
+        cgroup_peak_mib = round(int(mp.read_text().strip()) / (1024.0 * 1024.0), 2)
+except Exception:
+    cgroup_peak_mib = None
+out["parent_vm_hwm_mib"] = round(vm_hwm_kb / 1024.0, 2)
+out["children_ru_maxrss_mib"] = round(children_maxrss_kb / 1024.0, 2)
+out["cgroup_memory_peak_mib"] = cgroup_peak_mib
 out["peak_rss_vm_hwm_mib"] = round(vm_hwm_kb / 1024.0, 2)
 print(json.dumps(out))
 """

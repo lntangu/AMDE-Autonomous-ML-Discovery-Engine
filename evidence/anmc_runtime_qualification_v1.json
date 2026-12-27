@@ -92,7 +92,7 @@
   "wavlm_upstream_license_check": {
     "url": "https://raw.githubusercontent.com/microsoft/UniSpeech/main/LICENSE",
     "status": "VERIFIED",
-    "detected_license": "UNKNOWN",
+    "detected_license": "CC-BY-SA-3.0",
     "header": "Attribution-ShareAlike 3.0 Unported\n\n    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE LEGAL SERVICES. DISTRIBUTION OF THIS LICENSE DOES NOT CREATE AN ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS INFORMATION ON AN \"AS-IS\" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES REGARDING THE INFORMATION PROVIDED, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM ITS USE.\n\nLicense"
   },
   "benchmarks": {

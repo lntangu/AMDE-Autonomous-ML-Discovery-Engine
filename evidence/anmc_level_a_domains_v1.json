@@ -1,7 +1,7 @@
 {
   "schema_version": "amde.v8.anmc_level_a_domains.v1",
   "work_package_id": "WP-011/WP-012",
-  "generated_utc": "2026-12-27T11:53:33Z",
+  "generated_utc": "2026-12-27T12:22:42Z",
   "native_kernel_backend": "rust",
   "p_holdout_locked_accessed": false,
   "domains": {
@@ -12,58 +12,76 @@
           "logistic_scaled": {
             "accuracy": 0.9815,
             "macro_f1": 0.9829,
-            "wall_ms": 13.57
+            "wall_ms": 12.8
           },
           "hist_gbdt": {
             "accuracy": 1.0,
             "macro_f1": 1.0,
-            "wall_ms": 183.78
+            "wall_ms": 190.29
           },
           "random_forest": {
             "accuracy": 1.0,
             "macro_f1": 1.0,
-            "wall_ms": 195.99
+            "wall_ms": 192.7
           },
           "hist_gbdt_openfe_lite": {
             "accuracy": 1.0,
             "macro_f1": 1.0,
-            "wall_ms": 204.48,
-            "n_generated_features": 6
+            "wall_ms": 209.07,
+            "n_generated_features": 6,
+            "generated_feature_names": [
+              "f12_mul_f4",
+              "f12_ratio_f4",
+              "f12_diff_f4",
+              "f12_mul_f3",
+              "f12_ratio_f3",
+              "f12_diff_f3"
+            ],
+            "train_test_feature_aligned": true
           },
           "tabicl_v2_quarantined": {
             "accuracy": 1.0,
             "macro_f1": 1.0,
-            "fit_ms": 3099.95,
-            "predict_ms": 1319.06
+            "fit_ms": 3319.36,
+            "predict_ms": 1216.63
           }
         },
         "breast_cancer_sub250": {
           "logistic_scaled": {
             "accuracy": 0.96,
             "macro_f1": 0.9569,
-            "wall_ms": 10.62
+            "wall_ms": 14.56
           },
           "hist_gbdt": {
             "accuracy": 0.96,
             "macro_f1": 0.9576,
-            "wall_ms": 153.14
+            "wall_ms": 124.94
           },
           "random_forest": {
             "accuracy": 0.9467,
             "macro_f1": 0.9421,
-            "wall_ms": 206.49
+            "wall_ms": 199.79
           },
           "hist_gbdt_openfe_lite": {
             "accuracy": 0.9733,
             "macro_f1": 0.9711,
-            "wall_ms": 141.44,
-            "n_generated_features": 6
+            "wall_ms": 144.0,
+            "n_generated_features": 6,
+            "generated_feature_names": [
+              "f23_mul_f3",
+              "f23_ratio_f3",
+              "f23_diff_f3",
+              "f23_mul_f13",
+              "f23_ratio_f13",
+              "f23_diff_f13"
+            ],
+            "train_test_feature_aligned": true
           },
           "tabicl_v2_quarantined": {
             "accuracy": 0.9867,
             "macro_f1": 0.9856,
-            "fit_ms": 3244.3,
-            "predict_ms": 2557.27
+            "fit_ms": 3318.58,
+            "predict_ms": 2268.89
           }
         }
       },
@@ -91,13 +109,13 @@
       },
       "mobilenet_v3_small": {
         "dim": 576,
-        "embed_240_images_ms": 5226.77,
+        "embed_240_images_ms": 4629.32,
         "linear_probe_accuracy": 0.775,
         "delta_vs_fallback": 0.6
       },
       "resnet18": {
         "dim": 512,
-        "embed_240_images_ms": 16418.68,
+        "embed_240_images_ms": 14167.12,
         "linear_probe_accuracy": 0.825,
         "delta_vs_fallback": 0.65
       },
@@ -115,7 +133,7 @@
           "recall_at_1": 0.0,
           "recall_at_3": 0.25,
           "mrr": 0.208565,
-          "total_24_texts_ms": 1.49
+          "total_24_texts_ms": 1.05
         },
         "minilm_onnx_fp32": {
           "backend": "onnxruntime_cpu",
@@ -123,7 +141,7 @@
           "recall_at_1": 0.75,
           "recall_at_3": 1.0,
           "mrr": 0.861111,
-          "total_24_texts_ms": 1283.04
+          "total_24_texts_ms": 1059.12
         },
         "minilm_onnx_int8_avx2": {
           "backend": "onnxruntime_cpu",
@@ -131,7 +149,7 @@
           "recall_at_1": 0.666667,
           "recall_at_3": 1.0,
           "mrr": 0.819444,
-          "total_24_texts_ms": 602.17
+          "total_24_texts_ms": 561.89
         }
       },
       "verdict": "PASS",
@@ -142,7 +160,7 @@
       "data_source": "synthetic_tone_smoke_330hz_vs_880hz",
       "backend": "fallback_audio_dsp",
       "dim": 13,
-      "batch_20_ms": 35.29,
+      "batch_20_ms": 20.19,
       "distilhubert_safetensors_cached": true,
       "wavlm_policy": "EXCLUDED_CC_BY_SA_3_0",
       "verdict": "PARTIAL_FALLBACK_ONLY",
@@ -153,7 +171,7 @@
       "data_source": "synthetic_3comm_sbm_120_nodes",
       "n_edges": 629,
       "spmm_backend": "rust",
-      "diffusion_ms": 2.398,
+      "diffusion_ms": 1.194,
       "raw_node_accuracy": 0.2917,
       "sign_2hop_accuracy": 0.6875,
       "delta_accuracy": 0.3958,
@@ -202,5 +220,5 @@
       "verdict": "PASS"
     }
   },
-  "total_wall_s": 43.09
+  "total_wall_s": 39.38
 }

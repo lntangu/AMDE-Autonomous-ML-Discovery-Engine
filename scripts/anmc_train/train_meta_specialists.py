@@ -548,7 +548,8 @@ def _fit_spec_m2(
         "tau_gain": best_tau_gain,
         "family_tree_models_json": family_models_json,
         "expected_gain_tree_model_json": gain_mj,
-        "params_calibrated": True,
+        "params_calibrated": False,
+        "calibration_note": "verdict=INCONCLUSIVE vs constant hist_gbdt on P-DEV-CAL; keep params_calibrated=False",
     }
     art_path = artifact_dir / "spec_m2.json"
     sha = _write_json_artifact(art_path, artifact)

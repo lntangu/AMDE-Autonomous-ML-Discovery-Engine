@@ -18,6 +18,7 @@ class EmbeddingBatchResult:
     embedding_space_id: str
     backend: str
     pretrained_used: bool
+    reason: str = "ok"
 
 
 class Vision2DSpecialist:
@@ -91,6 +92,7 @@ class AudioSpecialist:
     def embed_waveforms(self, waveforms: Sequence[Sequence[float]], *, sample_rate: int = 16000, allow_fallback: bool = True) -> EmbeddingBatchResult:
         if not waveforms:
             raise ValueError("waveforms must be non-empty")
+        fb_reason = "anmc_disabled" if is_anmc_disabled() else "ok"
         if not is_anmc_disabled():
             try:
                 from amde_v8.modalities.neural_providers import HuggingFaceAudioEncoderProvider
@@ -109,9 +111,10 @@ class AudioSpecialist:
                     backend="hf_audio_cpu",
                     pretrained_used=True,
                 )
-            except Exception:
+            except Exception as exc:
                 if not allow_fallback:
                     raise
+                fb_reason = f"fallback_after_error:{type(exc).__name__}"
         from amde_v8.modalities.audio import extract_audio_features
 
         feats = [tuple(float(v) for v in extract_audio_features(w, sample_rate_hz=sample_rate)) for w in waveforms]
@@ -121,6 +124,7 @@ class AudioSpecialist:
             embedding_space_id="amde:audio_spectral_dsp_v1",
             backend="fallback_audio_dsp",
             pretrained_used=False,
+            reason=fb_reason,
         )
 
 

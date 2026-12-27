@@ -28,7 +28,11 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 from amde_v8.anmc.specialists.domain_modal import AudioSpecialist, Vision2DSpecialist, fuse_calibrated_multimodal
-from amde_v8.anmc.specialists.tabular_icl import openfe_lite_generate_features, run_tabicl_quarantined
+from amde_v8.anmc.specialists.tabular_icl import (
+    apply_openfe_lite_spec,
+    fit_openfe_lite_spec,
+    run_tabicl_quarantined,
+)
 from amde_v8.anmc.specialists.temporal import TemporalSpecialist
 from amde_v8.anmc.specialists.text import TextEmbeddingSpecialist
 from amde_v8.calibration import brier_score, expected_calibration_error
@@ -72,10 +76,12 @@ def _eval_spec_d1() -> dict[str, Any]:
                 "macro_f1": round(float(f1_score(y_te, pr, average="macro")), 4),
                 "wall_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             }
-        # OpenFE-lite + HistGBDT
+        # OpenFE-lite + HistGBDT (fit interaction pairs strictly on X_tr, apply unchanged to X_te)
         t0 = time.perf_counter()
-        X_tr_fe, fe_names = openfe_lite_generate_features(X_tr.tolist(), max_pairs=6)
-        X_te_fe, _ = openfe_lite_generate_features(X_te.tolist(), max_pairs=6)
+        fe_spec = fit_openfe_lite_spec(X_tr.tolist(), max_pairs=6)
+        X_tr_fe, fe_names = apply_openfe_lite_spec(X_tr.tolist(), fe_spec)
+        X_te_fe, te_names = apply_openfe_lite_spec(X_te.tolist(), fe_spec)
+        assert fe_names == te_names, f"OpenFE-lite train/test mismatch: {fe_names} != {te_names}"
         clf_fe = HistGradientBoostingClassifier(max_depth=4, random_state=42).fit(X_tr_fe, y_tr)
         pr_fe = clf_fe.predict(X_te_fe)
         res["hist_gbdt_openfe_lite"] = {
@@ -83,6 +89,8 @@ def _eval_spec_d1() -> dict[str, Any]:
             "macro_f1": round(float(f1_score(y_te, pr_fe, average="macro")), 4),
             "wall_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             "n_generated_features": len(fe_names),
+            "generated_feature_names": fe_names,
+            "train_test_feature_aligned": fe_names == te_names,
         }
         # TabICLv2 quarantined
         ticl = run_tabicl_quarantined(

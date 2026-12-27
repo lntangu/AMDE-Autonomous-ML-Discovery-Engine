@@ -113,7 +113,8 @@ def _read_wavlm_license() -> dict[str, Any]:
         req = urllib.request.Request(url, headers={"User-Agent": "amde-v8-wp006-audit/1.0"})
         txt = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", errors="replace")
         head = "\n".join(txt.splitlines()[:5]).strip()
-        return {"url": url, "status": "VERIFIED", "detected_license": "MIT" if "MIT License" in txt else "UNKNOWN", "header": head}
+        detected = "MIT" if "MIT License" in txt else ("CC-BY-SA-3.0" if "Attribution-ShareAlike 3.0" in txt else "UNKNOWN")
+        return {"url": url, "status": "VERIFIED", "detected_license": detected, "header": head}
     except Exception as exc:
         return {"url": url, "status": "FETCH_FAILED", "error": f"{type(exc).__name__}: {exc}"}
 
