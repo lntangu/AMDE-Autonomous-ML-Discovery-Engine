@@ -1,0 +1,582 @@
+{
+  "capabilities": [
+    {
+      "action": "requires_isolated_amlb_tabarena_runner",
+      "capability_id": "amde.core.tabular_automl",
+      "evidence_note": "Awaits owner-approved external AMLB/TabArena run",
+      "known_failure_modes": [
+        "windows_stacking_deadline_overhead_time_budget_3s"
+      ],
+      "optimization_disposition": "DEFERRED_EXTERNAL_AMLB",
+      "priority": "HIGH",
+      "qualification_status": "QUALIFIED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "frozen_v75_foundation_read_only",
+      "capability_id": "amde.v75.classic_automl",
+      "evidence_note": "Preserved read-only per governance boundary",
+      "known_failure_modes": [],
+      "optimization_disposition": "PROTECTED_BASELINE",
+      "priority": "LOW",
+      "qualification_status": "QUALIFIED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.adaptive_compute",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "hard_ram_limit_unprivileged_unsupported"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "explicit_cooperative_timeout_reporting",
+      "capability_id": "amde.v8.adaptive_discovery_engine",
+      "evidence_note": "Reports timeout_enforcement=COOPERATIVE_BOUNDARY_CHECKS truthfully",
+      "known_failure_modes": [
+        "unprivileged_cgroup_memory_limit_monitored_only",
+        "multiclass_platt_calibration_not_applicable"
+      ],
+      "optimization_disposition": "HARDENED_THIS_CAMPAIGN",
+      "priority": "MEDIUM",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "c6_egraph_rust_batch_already_optimized",
+      "capability_id": "amde.v8.algo_discovery",
+      "evidence_note": "Rust migration evaluated earlier; Python orchestration dominates",
+      "known_failure_modes": [],
+      "optimization_disposition": "BACKLOG_MEASURED",
+      "priority": "LOW",
+      "qualification_status": "QUALIFIED",
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "vectorized_caruana_and_opt_in_fista_simplex",
+      "capability_id": "amde.v8.algorithm_ecosystem",
+      "evidence_note": "Default greedy_early keeps exact parity; simplex opt-in pending n>=12 real regression datasets",
+      "known_failure_modes": [],
+      "optimization_disposition": "OPTIMIZED_THIS_CAMPAIGN",
+      "priority": "HIGH",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "production_key_and_sigstore_gated",
+      "capability_id": "amde.v8.artifact_signing",
+      "evidence_note": "Stays UNSIGNED_SHA256_VERIFIED_ONLY until release-signing environment approved",
+      "known_failure_modes": [
+        "unsigned_digest_only_when_no_envelope",
+        "cryptography_optional_dependency_missing"
+      ],
+      "optimization_disposition": "DEFERRED_OWNER_AUTH",
+      "priority": "HIGH",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.calibration_and_drift",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "domain_pack_validated",
+      "capability_id": "amde.v8.domain.ranking_recommendation",
+      "evidence_note": "Existing ablation v3 intact",
+      "known_failure_modes": [
+        "within_query_split_leakage",
+        "cold_start_zero_signal"
+      ],
+      "optimization_disposition": "BACKLOG_REAL_DATA",
+      "priority": "LOW",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "clopper_pearson_and_epv_guards_active",
+      "capability_id": "amde.v8.domain.survival_analysis",
+      "evidence_note": "Simulated 7-scenario check done in Round 6; real external cohorts pending",
+      "known_failure_modes": [
+        "ph_assumption_violation",
+        "heavy_censoring_tail_instability",
+        "cohort_shift"
+      ],
+      "optimization_disposition": "BACKLOG_REAL_DATA",
+      "priority": "MEDIUM",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "aci_benchmark_v2_intact",
+      "capability_id": "amde.v8.domain.time_series_forecasting",
+      "evidence_note": "Existing benchmark v2 intact",
+      "known_failure_modes": [
+        "non_stationary_residual_drift",
+        "leading_missing_values",
+        "conformal_exchangeability_violation"
+      ],
+      "optimization_disposition": "BACKLOG_REAL_DATA",
+      "priority": "LOW",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.failure_diagnosis",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "causal_claims_refused_under_unobserved_confounding"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.failure_frontier",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "lazy_numpy_rfft_for_n_gt_128",
+      "capability_id": "amde.v8.modality.audio",
+      "evidence_note": "0 eager NumPy import; exact <1e-12 parity with pure-Python DFT fallback",
+      "known_failure_modes": [
+        "cpu_dft_baseline_only_16bit_pcm"
+      ],
+      "optimization_disposition": "OPTIMIZED_THIS_CAMPAIGN",
+      "priority": "HIGH",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "finite_vector_guard_and_modality_dropout_stress",
+      "capability_id": "amde.v8.modality.cross_modal",
+      "evidence_note": "Explicit scores_calibrated=False",
+      "known_failure_modes": [
+        "uncalibrated_fusion_scores"
+      ],
+      "optimization_disposition": "OPTIMIZED_THIS_CAMPAIGN",
+      "priority": "MEDIUM",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.modality.graph",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "no_gnn_neural_provider_bundled"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.modality.image_2d",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "cpu_sobel_hist_baseline_only_no_cnn_vit"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.modality.optional_providers",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "torch_linear_projection_not_pretrained_foundation_model"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "anisotropic_spacing_ridge_regression_finite_voxel_guard",
+      "capability_id": "amde.v8.modality.spatial_3d",
+      "evidence_note": "Added finite voxel guard & spacing-aware regress_point_clouds",
+      "known_failure_modes": [],
+      "optimization_disposition": "OPTIMIZED_THIS_CAMPAIGN",
+      "priority": "MEDIUM",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "streaming_24d_features_supervised_cls_reg_causal_fc_fifo_fix",
+      "capability_id": "amde.v8.modality.spatiotemporal_4d",
+      "evidence_note": "Fixed MAE typo, TolerancePolicy, TaskReplaySpec, check ok key, FIFO lexists guard; isolated_replay=False honest",
+      "known_failure_modes": [],
+      "optimization_disposition": "OPTIMIZED_THIS_CAMPAIGN",
+      "priority": "HIGH",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "streaming_io",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.modality.text",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "cpu_tfidf_baseline_only_no_neural_transformer"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.modality.timeseries",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.modality.video",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "cpu_motion_energy_baseline_only"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "spatiotemporal_4d_status_sync",
+      "capability_id": "amde.v8.nd_engine",
+      "evidence_note": "Status synced to CPU_SUPERVISED_AND_STREAMING_NEURAL_OPTIONAL",
+      "known_failure_modes": [],
+      "optimization_disposition": "ALIGNED_THIS_CAMPAIGN",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "streaming_io",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.nd_streaming",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "streaming_io",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "optional_provider_lazy_only",
+      "capability_id": "amde.v8.neural.audio.wav2vec2",
+      "evidence_note": "Awaits real labeled audio corpus",
+      "known_failure_modes": [
+        "optional_dependency_transformers_missing_in_default_env",
+        "expects_16khz_mono_waveform"
+      ],
+      "optimization_disposition": "BACKLOG_OPTIONAL_GPU",
+      "priority": "MEDIUM",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": false,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "optional_provider_lazy_only",
+      "capability_id": "amde.v8.neural.cross_modal_fusion",
+      "evidence_note": "Awaits aligned real multimodal corpus",
+      "known_failure_modes": [],
+      "optimization_disposition": "BACKLOG_OPTIONAL_GPU",
+      "priority": "MEDIUM",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "int8_vs_fp32_already_benchmarked",
+      "capability_id": "amde.v8.neural.text.hf_transformer",
+      "evidence_note": "Awaits broader real task eval",
+      "known_failure_modes": [
+        "optional_dependency_transformers_missing_in_default_env",
+        "max_token_truncation_512"
+      ],
+      "optimization_disposition": "BACKLOG_OPTIONAL_GPU",
+      "priority": "MEDIUM",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": false,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "gpu_quadro_p2000_available_optional_only",
+      "capability_id": "amde.v8.neural.vision.pretrained",
+      "evidence_note": "Optional heavy deps stay lazy; CPU-first default",
+      "known_failure_modes": [
+        "imagenet_domain_shift",
+        "requires_cached_or_downloaded_weights"
+      ],
+      "optimization_disposition": "BACKLOG_OPTIONAL_GPU",
+      "priority": "MEDIUM",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.optimizer_router",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "voi_uncalibrated",
+        "shadow_mode_only"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "QUALIFIED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.primitive_library",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.scientific_discovery",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "QUALIFIED",
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.sdk",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.symbolic_regression",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "cpu_bound",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.task_intelligence",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "UNIT_TESTED",
+      "required_profile": "classic",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.unified_bridge",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "INTEGRATION_TESTED",
+      "required_profile": "full",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "action": "retain_existing_verified_impl",
+      "capability_id": "amde.v8.world_model",
+      "evidence_note": "No dominant bottleneck measured in current profiling sweep",
+      "known_failure_modes": [
+        "uncalibrated_multi_domain_prediction"
+      ],
+      "optimization_disposition": "MONITORED_NO_MEASURED_HOTSPOT",
+      "priority": "LOW",
+      "qualification_status": "QUALIFIED",
+      "required_profile": "aim",
+      "requires_gpu": false,
+      "runnable_in_env": true,
+      "runtime_class": "fast_cpu",
+      "verification_status": "VERIFIED"
+    }
+  ],
+  "distributed_wal_addon": {
+    "action": "pathlib_str_cache_and_commit_worker_results_batch",
+    "module": "src/amde_v8/distributed.py",
+    "optimization_disposition": "OPTIMIZED_THIS_CAMPAIGN",
+    "rationale": "cProfile showed SQLite C calls, lstat, and pathlib dominated (SHA-256 not in Top 8).",
+    "rust_migration_verdict": "RUST_MIGRATION_NOT_BENEFICIAL"
+  },
+  "schema_version": "amde.v8.capability_optimization_matrix.v1",
+  "total_registered_capabilities": 37
+}

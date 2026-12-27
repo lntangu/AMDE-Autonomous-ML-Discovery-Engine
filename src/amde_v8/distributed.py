@@ -21,10 +21,12 @@ stale-worker rejection, conflict detection, and recovery are integration-tested 
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
+import errno
 import hashlib
 import importlib.util
 import os
@@ -174,59 +176,94 @@ class LocalPartitionedWalLog:
         # Companion restart-safe dedup index (keeps V7.5 WalEventLedger schema 100% pure).
         self.dedup_db = self.base_dir / "coordinator_dedup.sqlite3"
         self._lock_path = self.base_dir / ".coordinator.lock"
+        # Precompute stringified paths to eliminate per-commit pathlib overhead (cProfile hot spot).
+        self._coord_db_str = str(self.coordinator_db)
+        self._dedup_db_str = str(self.dedup_db)
+        self._lock_path_str = str(self._lock_path)
+        self._coord_sidecars = tuple(f"{self._coord_db_str}{s}" for s in ("", "-wal", "-shm", "-journal"))
+        self._dedup_sidecars = tuple(f"{self._dedup_db_str}{s}" for s in ("", "-wal", "-shm", "-journal"))
         self._commit_lock = threading.Lock()
-        self._reject_symlinks(self.coordinator_db)
-        self._reject_symlinks(self.dedup_db)
+        self._reject_symlinks_str(self._coord_sidecars)
+        self._reject_symlinks_str(self._dedup_sidecars)
         self._ensure_dedup_schema()
 
     @staticmethod
+    def _reject_symlinks_str(candidates: tuple[str, ...]) -> None:
+        for cand in candidates:
+            if os.path.islink(cand):
+                raise SecurityBoundaryError(f"Symlink database/sidecar rejected: {cand}")
+
+    @staticmethod
     def _reject_symlinks(db_path: Path) -> None:
+        base = str(db_path)
         for suffix in ("", "-wal", "-shm", "-journal"):
-            cand = Path(f"{db_path}{suffix}")
-            if cand.is_symlink():
+            cand = f"{base}{suffix}"
+            if os.path.islink(cand):
                 raise SecurityBoundaryError(f"Symlink database/sidecar rejected: {cand}")
 
     @contextmanager
     def _cross_process_lock(self) -> Iterator[None]:
         """Serialize CAS checks & multi-DB commits across threads AND processes (POSIX/Win32)."""
-        self._reject_symlinks(self.coordinator_db)
-        self._reject_symlinks(self.dedup_db)
-        if self._lock_path.is_symlink():
-            raise SecurityBoundaryError(f"Symlink coordinator lock rejected: {self._lock_path}")
-        with self._commit_lock, open(self._lock_path, "a+b") as fh:
-            if os.name == "nt":
-                import msvcrt
-
-                fh.seek(0, os.SEEK_END)
-                if fh.tell() == 0:
-                    fh.write(b"0")
-                    fh.flush()
-                deadline = time.monotonic() + 30.0
-                while True:
-                    try:
-                        fh.seek(0)
-                        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-                        break
-                    except OSError as exc:
-                        if time.monotonic() >= deadline:
-                            raise TimeoutError("Timed out acquiring coordinator cross-process lock") from exc
-                        time.sleep(0.01)
+        self._reject_symlinks_str(self._coord_sidecars)
+        self._reject_symlinks_str(self._dedup_sidecars)
+        if os.path.islink(self._lock_path_str):
+            raise SecurityBoundaryError(f"Symlink coordinator lock rejected: {self._lock_path_str}")
+        lock_flags = (
+            os.O_RDWR
+            | os.O_CREAT
+            | os.O_APPEND
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_BINARY", 0)
+        )
+        with self._commit_lock:
+            try:
+                lock_fd = os.open(self._lock_path_str, lock_flags, 0o600)
+            except OSError as exc:
+                if getattr(exc, "errno", None) == errno.ELOOP:
+                    raise SecurityBoundaryError(f"Symlink coordinator lock rejected: {self._lock_path_str}") from exc
+                raise
+            try:
+                lock_fh = os.fdopen(lock_fd, "a+b")
+            except BaseException:
                 try:
-                    yield
-                finally:
-                    try:
-                        fh.seek(0)
-                        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
-                    except OSError:
-                        pass
-            else:
-                import fcntl
+                    os.close(lock_fd)
+                except OSError:
+                    pass
+                raise
+            with lock_fh as fh:
+                if os.name == "nt":
+                    import msvcrt
 
-                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-                try:
-                    yield
-                finally:
-                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                    fh.seek(0, os.SEEK_END)
+                    if fh.tell() == 0:
+                        fh.write(b"0")
+                        fh.flush()
+                    deadline = time.monotonic() + 30.0
+                    while True:
+                        try:
+                            fh.seek(0)
+                            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                            break
+                        except OSError as exc:
+                            if time.monotonic() >= deadline:
+                                raise TimeoutError("Timed out acquiring coordinator cross-process lock") from exc
+                            time.sleep(0.01)
+                    try:
+                        yield
+                    finally:
+                        try:
+                            fh.seek(0)
+                            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                        except OSError:
+                            pass
+                else:
+                    import fcntl
+
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+                    try:
+                        yield
+                    finally:
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
     def _ensure_dedup_schema(self) -> None:
         self._reject_symlinks(self.dedup_db)
@@ -258,6 +295,8 @@ class LocalPartitionedWalLog:
         rollback or chain divergence at the watermark.
         """
         self._reject_symlinks(self.dedup_db)
+        if not self.dedup_db.exists():
+            self._ensure_dedup_schema()
         coord_seq, coord_head = coord.fast_head()
         with closing(sqlite3.connect(str(self.dedup_db), timeout=30.0)) as conn:
             meta = conn.execute(
@@ -511,6 +550,164 @@ class LocalPartitionedWalLog:
                 "coordinator_head_seq": c_seq,
                 "coordinator_head_sha256": c_head,
             }
+
+    def commit_worker_results_batch(
+        self,
+        results: Sequence[WorkerResultArtifact],
+        *,
+        object_store: ObjectStoreProtocol,
+        seen_task_ids: set[str] | None = None,
+        allow_stale_parent: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Batch-commit verified worker results under one lock & one dedup transaction.
+
+        Preserves full V7.5 `WalEventLedger` `synchronous=FULL` durability, `event_sha256`
+        verification, symlink checks, idempotency, and sequential stale-parent detection.
+        """
+        if not results:
+            return []
+        validated: list[WorkerResultArtifact | dict[str, Any]] = []
+        valid_task_ids: list[str] = []
+        seen_valid_ids: set[str] = set()
+        for res in results:
+            if res.status != "OK":
+                validated.append({"status": "REJECTED_NON_OK_RESULT", "task_id": res.task_id, "worker_status": res.status})
+                continue
+            # Pre-validate partition paths and symlinks before acquiring lock or mutating any WAL.
+            p_db_pre = self.partition_db_path(res.partition_id)
+            self._reject_symlinks(p_db_pre)
+            if not object_store.exists(res.result_artifact_sha256):
+                raise SecurityBoundaryError(f"Result artifact missing from CAS: {res.result_artifact_sha256}")
+            raw = object_store.get_bytes(res.result_artifact_sha256)
+            if sha256_bytes(raw) != res.result_artifact_sha256:
+                raise SecurityBoundaryError("Result artifact SHA-256 mismatch")
+            validated.append(res)
+            if res.task_id not in seen_valid_ids:
+                seen_valid_ids.add(res.task_id)
+                valid_task_ids.append(res.task_id)
+
+        outcomes: list[dict[str, Any]] = []
+        with self._cross_process_lock(), WalEventLedger(self.coordinator_db) as coord:
+            self._reconcile_dedup_from_coordinator_unlocked(coord)
+            with closing(sqlite3.connect(self._dedup_db_str, timeout=30.0)) as dconn:
+                dconn.execute("PRAGMA synchronous=FULL")
+                existing_rows: set[str] = set()
+                for i in range(0, len(valid_task_ids), 500):
+                    chunk = valid_task_ids[i : i + 500]
+                    placeholders = ",".join("?" for _ in chunk)
+                    rows = dconn.execute(
+                        f"SELECT task_id FROM committed_tasks WHERE task_id IN ({placeholders})",
+                        chunk,
+                    ).fetchall()
+                    existing_rows.update(str(r[0]) for r in rows)
+                cur_seq, cur_head = coord.fast_head()
+                pending_dedup: list[tuple[str, str, str, str, str]] = []
+                pending_seen: set[str] = set()
+                last_c_seq, last_c_head = cur_seq, cur_head
+                open_parts: OrderedDict[str, WalEventLedger] = OrderedDict()
+                max_open_parts = 16
+                active_exc = False
+                try:
+                    for item in validated:
+                        if isinstance(item, dict):
+                            outcomes.append(item)
+                            continue
+                        if (seen_task_ids is not None and item.task_id in seen_task_ids) or item.task_id in existing_rows:
+                            pending_seen.add(item.task_id)
+                            outcomes.append({"status": "DUPLICATE_IGNORED", "task_id": item.task_id})
+                            continue
+                        if not allow_stale_parent and (
+                            item.parent_head_seq != cur_seq or item.parent_head_sha256 != cur_head
+                        ):
+                            outcomes.append({
+                                "status": "STALE_REJECTED",
+                                "task_id": item.task_id,
+                                "expected_head": [item.parent_head_seq, item.parent_head_sha256],
+                                "actual_head": [cur_seq, cur_head],
+                            })
+                            continue
+                        p_led = open_parts.get(item.partition_id)
+                        if p_led is not None:
+                            open_parts.move_to_end(item.partition_id)
+                        else:
+                            if len(open_parts) >= max_open_parts:
+                                _, old_led = open_parts.popitem(last=False)
+                                old_led.close()
+                            p_db = self.partition_db_path(item.partition_id)
+                            self._reject_symlinks(p_db)
+                            p_led = WalEventLedger(p_db).__enter__()
+                            open_parts[item.partition_id] = p_led
+                        ev_id = item.event_id()
+                        shard_payload = {
+                            "task_id": item.task_id,
+                            "partition_id": item.partition_id,
+                            "attempt": item.attempt,
+                            "input_payload_sha256": item.input_payload_sha256,
+                            "result_artifact_sha256": item.result_artifact_sha256,
+                            "status": item.status,
+                        }
+                        p_ev = p_led.append(ev_id, "WORKER_RESULT_RECORDED", shard_payload, actor="amde_v8.coordinator")
+                        p_seq, p_head = int(p_ev["seq"]), str(p_ev["event_sha256"])
+                        c_ev = coord.append(
+                            f"merge:{ev_id}",
+                            "PARTITION_CHECKPOINT_COMMITTED",
+                            {
+                                "task_id": item.task_id,
+                                "event_id": ev_id,
+                                "partition_id": item.partition_id,
+                                "partition_head_seq": p_seq,
+                                "partition_head_sha256": p_head,
+                                "result_artifact_sha256": item.result_artifact_sha256,
+                            },
+                            actor="amde_v8.coordinator",
+                        )
+                        cur_seq, cur_head = int(c_ev["seq"]), str(c_ev["event_sha256"])
+                        last_c_seq, last_c_head = cur_seq, cur_head
+                        existing_rows.add(item.task_id)
+                        pending_seen.add(item.task_id)
+                        pending_dedup.append((item.task_id, ev_id, item.result_artifact_sha256, item.partition_id, utc_now_iso()))
+                        outcomes.append({
+                            "status": "COMMITTED",
+                            "task_id": item.task_id,
+                            "partition_head_seq": p_seq,
+                            "coordinator_head_seq": cur_seq,
+                            "coordinator_head_sha256": cur_head,
+                        })
+                except BaseException:
+                    active_exc = True
+                    raise
+                finally:
+                    first_close_err: Exception | None = None
+                    for p_led in open_parts.values():
+                        try:
+                            p_led.close()
+                        except Exception as exc:
+                            if first_close_err is None:
+                                first_close_err = exc
+                    dedup_flushed = True
+                    if pending_dedup:
+                        try:
+                            with dconn:
+                                dconn.executemany(
+                                    "INSERT OR IGNORE INTO committed_tasks(task_id, event_id, artifact_sha256, partition_id, committed_at) "
+                                    "VALUES (?, ?, ?, ?, ?)",
+                                    pending_dedup,
+                                )
+                                dconn.execute(
+                                    "INSERT INTO dedup_meta(id, last_reconciled_seq, last_reconciled_sha256) VALUES (1, ?, ?) "
+                                    "ON CONFLICT(id) DO UPDATE SET last_reconciled_seq=excluded.last_reconciled_seq, "
+                                    "last_reconciled_sha256=excluded.last_reconciled_sha256",
+                                    (last_c_seq, last_c_head),
+                                )
+                        except Exception as exc:
+                            dedup_flushed = False
+                            if first_close_err is None:
+                                first_close_err = exc
+                    if dedup_flushed and seen_task_ids is not None and pending_seen:
+                        seen_task_ids.update(pending_seen)
+                    if not active_exc and first_close_err is not None:
+                        raise first_close_err
+        return outcomes
 
     def verify_all(self) -> dict[str, Any]:
         with self._cross_process_lock():

@@ -9,9 +9,66 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 import math
+import numbers
 from typing import Any, Sequence
 
 from amde_v75.core import ValidationError
+
+
+def require_finite_real(
+    value: Any,
+    label: str = "value",
+    *,
+    positive: bool = False,
+    non_negative: bool = False,
+) -> float:
+    """Validate finite real scalar, rejecting bool/np.bool_/str/bytes/complex and catching overflow."""
+    tv = type(value)
+    if tv is float:
+        if not math.isfinite(value):
+            raise ValidationError(f"{label} must be finite, got {value!r}")
+        if positive and value <= 0.0:
+            raise ValidationError(f"{label} must be > 0, got {value!r}")
+        if non_negative and value < 0.0:
+            raise ValidationError(f"{label} must be >= 0, got {value!r}")
+        return value
+    if tv is int:
+        try:
+            fv = float(value)
+        except OverflowError as exc:
+            raise ValidationError(f"{label} cannot convert to finite float: {exc}") from exc
+        if not math.isfinite(fv):
+            raise ValidationError(f"{label} must be finite, got {fv!r}")
+        if positive and value <= 0:
+            raise ValidationError(f"{label} must be > 0, got {value!r}")
+        if non_negative and value < 0:
+            raise ValidationError(f"{label} must be >= 0, got {value!r}")
+        return fv
+    raw = value
+    if isinstance(raw, (bool, str, bytes)):
+        raise ValidationError(f"{label} must be a real number, got {type(value).__name__}")
+    # Handle NumPy scalar bool/real without eagerly importing numpy (reject ndarrays cleanly).
+    if type(raw).__module__ == "numpy":
+        if type(raw).__name__ == "ndarray" or getattr(raw, "ndim", 0) != 0:
+            raise ValidationError(f"{label} must be a scalar real number, got {type(value).__name__}")
+        if hasattr(raw, "item"):
+            try:
+                raw = raw.item()
+            except (TypeError, ValueError) as exc:
+                raise ValidationError(f"{label} must be a scalar real number, got {type(value).__name__}") from exc
+    if isinstance(raw, (bool, str, bytes)) or not isinstance(raw, numbers.Real):
+        raise ValidationError(f"{label} must be a real number, got {type(value).__name__}")
+    try:
+        fv = float(raw)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValidationError(f"{label} cannot convert to finite float: {exc}") from exc
+    if not math.isfinite(fv):
+        raise ValidationError(f"{label} must be finite, got {fv!r}")
+    if positive and fv <= 0.0:
+        raise ValidationError(f"{label} must be > 0, got {fv!r}")
+    if non_negative and fv < 0.0:
+        raise ValidationError(f"{label} must be >= 0, got {fv!r}")
+    return fv
 
 
 @dataclass(frozen=True)
@@ -30,29 +87,60 @@ class ModalityResult:
         return asdict(self)
 
 
+def _scaled_mean(vals: Sequence[float]) -> float:
+    clean = [require_finite_real(x, "_scaled_mean") for x in vals]
+    if not clean:
+        return 0.0
+    max_abs = max(abs(x) for x in clean)
+    if max_abs == 0.0:
+        return 0.0
+    return max_abs * (sum(x / max_abs for x in clean) / len(clean))
+
+
+def _scaled_rms(vals: Sequence[float]) -> float:
+    clean = [require_finite_real(x, "_scaled_rms") for x in vals]
+    if not clean:
+        return 0.0
+    max_abs = max(abs(x) for x in clean)
+    if max_abs == 0.0:
+        return 0.0
+    return max_abs * math.sqrt(sum((x / max_abs) ** 2 for x in clean) / len(clean))
+
+
 def l2_normalize(vec: Sequence[float]) -> list[float]:
-    vals = [float(x) for x in vec]
-    if any(not math.isfinite(x) for x in vals):
-        raise ValidationError("l2_normalize requires all vector entries to be finite")
-    acc = sum(x * x for x in vals)
-    norm = math.sqrt(acc)
-    if norm == 0.0:
+    vals = [require_finite_real(x, "l2_normalize") for x in vec]
+    if not vals:
+        return []
+    max_abs = max(abs(x) for x in vals)
+    if max_abs == 0.0:
         return [0.0 for _ in vals]
-    if not math.isfinite(norm):
-        raise ValidationError("l2_normalize norm overflowed float64")
-    return [x / norm for x in vals]
+    # Scale-normalize by max(|x|) before squaring so both 1e-200 and 1e308 stay exact & finite.
+    scaled = [x / max_abs for x in vals]
+    scaled_norm = math.sqrt(sum(s * s for s in scaled))
+    if scaled_norm == 0.0 or not math.isfinite(scaled_norm):
+        raise ValidationError("l2_normalize norm is not representable in float64")
+    return [s / scaled_norm for s in scaled]
 
 
 def cosine_sim(a: Sequence[float], b: Sequence[float]) -> float:
-    fa = [float(x) for x in a]
-    fb = [float(y) for y in b]
-    if any(not math.isfinite(x) for x in fa) or any(not math.isfinite(y) for y in fb):
-        raise ValidationError("cosine_sim requires finite vectors")
-    na = math.sqrt(sum(x * x for x in fa))
-    nb = math.sqrt(sum(y * y for y in fb))
+    if len(a) != len(b):
+        raise ValidationError(f"cosine_sim dimension mismatch: {len(a)} != {len(b)}")
+    fa = [require_finite_real(x, "cosine_sim.a") for x in a]
+    fb = [require_finite_real(y, "cosine_sim.b") for y in b]
+    if not fa:
+        return 0.0
+    ma = max(abs(x) for x in fa)
+    mb = max(abs(y) for y in fb)
+    if ma == 0.0 or mb == 0.0:
+        return 0.0
+    sa = [x / ma for x in fa]
+    sb = [y / mb for y in fb]
+    na = math.sqrt(sum(x * x for x in sa))
+    nb = math.sqrt(sum(y * y for y in sb))
     if na == 0.0 or nb == 0.0:
         return 0.0
-    return sum(x * y for x, y in zip(fa, fb, strict=True)) / (na * nb)
+    dot = sum((x / na) * (y / nb) for x, y in zip(sa, sb, strict=True))
+    return max(-1.0, min(1.0, dot))
 
 
 def macro_f1(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:
@@ -86,11 +174,19 @@ def nearest_centroid_fit(X: Sequence[Sequence[float]], y: Sequence[Any]) -> dict
         dim = len(vecs[0])
         if dim == 0 or any(len(v) != dim for v in vecs):
             raise ValidationError("nearest_centroid_fit requires non-empty equal-length feature vectors")
-        c = [0.0] * dim
+        scales = [0.0] * dim
+        svals = [0.0] * dim
         for v in vecs:
             for j in range(dim):
-                c[j] += float(v[j])
-        centroids[lbl] = [val / len(vecs) for val in c]
+                fv = require_finite_real(v[j], "nearest_centroid_fit")
+                av = abs(fv)
+                if av == 0.0:
+                    continue
+                if av > scales[j]:
+                    svals[j] *= (scales[j] / av) if scales[j] > 0.0 else 0.0
+                    scales[j] = av
+                svals[j] += fv / scales[j]
+        centroids[lbl] = [0.0 if scales[j] == 0.0 else scales[j] * (svals[j] / len(vecs)) for j in range(dim)]
     return centroids
 
 
@@ -119,4 +215,5 @@ __all__ = [
     "macro_f1",
     "nearest_centroid_fit",
     "nearest_centroid_predict",
+    "require_finite_real",
 ]

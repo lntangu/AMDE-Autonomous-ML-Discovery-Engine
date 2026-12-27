@@ -1,0 +1,126 @@
+{
+  "medical_validity_status": "NOT_ESTABLISHED",
+  "rows": [
+    {
+      "algorithm": "SELECTED_SINGLE",
+      "data_origin": "real_stdlib_sklearn_diabetes_median_split",
+      "metrics": {
+        "accuracy": 0.747748,
+        "balanced_accuracy": 0.74789,
+        "brier": 0.167302,
+        "ece": 0.067833,
+        "f1_macro": 0.747727,
+        "log_loss": 0.508121
+      },
+      "modality": "tabular_classification",
+      "timeout_enforcement": "COOPERATIVE_BOUNDARY_CHECKS",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "algorithm": "lazy_numpy_rfft_with_pure_python_dft_fallback",
+      "data_origin": "synthetic_dual_tone_16khz",
+      "metrics": {
+        "lazy_numpy_verified": true,
+        "parity_threshold": 1e-12
+      },
+      "modality": "audio_1d_features"
+    },
+    {
+      "algorithm": "amde.v8.spatial3d_geom_ridge",
+      "data_origin": "synthetic_smoke",
+      "metrics": {
+        "baseline_mean_rmse": 1.0,
+        "n_test": 2,
+        "n_train": 6,
+        "rmse": 0.225035,
+        "spacing": [
+          1.0,
+          1.0,
+          2.0
+        ]
+      },
+      "modality": "spatial_3d_point_cloud_regression"
+    },
+    {
+      "algorithm": "amde.v8.spatiotemporal_4d_logreg",
+      "data_origin": "synthetic_smoke",
+      "metrics": {
+        "accuracy": 1.0,
+        "f1_macro": 1.0,
+        "feature_dim": 24,
+        "in_process_replay_verified": true,
+        "isolated_replay": false,
+        "n_test": 2,
+        "n_train": 12,
+        "spacing": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "verification_receipt_sha256": "34e0cbe2b3cbe4164e65696f524f2d46dd2ae0b1617b4edf01e76b83a8710f41",
+        "verification_spec_sha256": "5ed940ce3cf719de42a4ebb56d17af59a8d36f473813057cebbd8272d52ad5e8",
+        "verification_verdict": "VERIFIED"
+      },
+      "modality": "spatiotemporal_4d_classification",
+      "verified_independently": false
+    },
+    {
+      "algorithm": "amde.v8.spatiotemporal_4d_ridge",
+      "data_origin": "synthetic_smoke",
+      "metrics": {
+        "baseline_mean_rmse": 5.377422,
+        "feature_dim": 24,
+        "isolated_replay": false,
+        "mae": 1.663553,
+        "n_test": 3,
+        "n_train": 10,
+        "r2": 0.902111,
+        "rmse": 1.675158
+      },
+      "modality": "spatiotemporal_4d_regression"
+    },
+    {
+      "algorithm": "amde.v8.spatiotemporal_4d_causal_energy_trend",
+      "data_origin": "synthetic_smoke",
+      "metrics": {
+        "coordinate_frame": "grid",
+        "horizon": 1,
+        "origins_evaluated": 7,
+        "rmse_damped_trend": 0.300032,
+        "rmse_naive_persistence": 0.999988,
+        "time_unit": "seconds",
+        "units": "kelvin"
+      },
+      "modality": "spatiotemporal_4d_causal_forecast"
+    },
+    {
+      "algorithm": "hybrid_centroid_fusion",
+      "data_origin": "synthetic_smoke",
+      "metrics": {
+        "full_accuracy": 1.0,
+        "full_f1_macro": 1.0,
+        "fusion": "hybrid",
+        "n_test": 2,
+        "scores_calibrated": false,
+        "single_modality_dropped": {
+          "m1": {
+            "accuracy": 1.0,
+            "accuracy_delta_vs_full": 0.0,
+            "all_missing_fallback_count": 0,
+            "f1_macro": 1.0,
+            "missing_modality_samples_handled": 2
+          },
+          "m2": {
+            "accuracy": 1.0,
+            "accuracy_delta_vs_full": 0.0,
+            "all_missing_fallback_count": 0,
+            "f1_macro": 1.0,
+            "missing_modality_samples_handled": 2
+          }
+        }
+      },
+      "modality": "cross_modal_dropout_stress"
+    }
+  ],
+  "schema_version": "amde.v8.modality_evaluation_matrix.v1"
+}
