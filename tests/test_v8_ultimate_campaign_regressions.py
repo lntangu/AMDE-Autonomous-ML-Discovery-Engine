@@ -17,29 +17,6 @@ import sqlite3
 import numpy as np
 import pytest
 
-from amde.aim_ultra.agent_exec import ResearchProposal, SingleWriterExecutionGate, VerifierAttestation
-from amde.aim_ultra.amf.benchmark import ModelBenchmarkReport
-from amde.aim_ultra.amf.lifecycle import ModelLifecycleController
-from amde.aim_ultra.amf.registry import LicensePolicy, ModelCard, ModelProvenanceKind, ModelRegistry
-from amde.aim_ultra.artifacts import ArtifactStore
-from amde.aim_ultra.contracts import (
-    AuthorityRole,
-    ContractValidationError,
-    EvidencePointer,
-    QuarantineBlockedError,
-    SplitRole,
-    TamperDetectedError,
-)
-from amde.aim_ultra.ledger_wal import WalEventLedger as AimWalEventLedger
-from amde.aim_ultra.memory import ContinualKnowledgeStore, KnowledgeEntry
-from amde.aim_ultra.providers.connectors import (
-    HuggingFaceHubAdapter,
-    McpProviderAdapter,
-    McpServerSpec,
-    _materialize_verified_files,
-)
-from amde.aim_ultra.providers.base import ProviderApprovalRequiredError
-from amde.aim_ultra.world_model import CalibratedDiscoveryWorldModel, DiscoveryPolicyValueModel
 from amde_v75.classic import ClassicAutoMLPipeline, assert_zero_duplicate_leakage
 from amde_v75.core import SecurityBoundaryError, ValidationError, redact_env
 from amde_v75.data import ArtifactRegistry, DatasetSpec, ExperimentStore
@@ -153,6 +130,9 @@ def test_h03_h04_h05_h06_h09_h10_h11_h12_v75_fixes(tmp_path: Path) -> None:
 
 
 def test_g01_g02_aim_wal_anchor_tamper_and_truncation(tmp_path: Path) -> None:
+    from amde.aim_ultra.contracts import AuthorityRole, TamperDetectedError
+    from amde.aim_ultra.ledger_wal import WalEventLedger as AimWalEventLedger
+
     db = tmp_path / "aim.sqlite"
     with AimWalEventLedger(db) as led:
         led.append("E1", {"v": 1}, actor_role=AuthorityRole.VERIFIER, event_id="e1")
@@ -181,35 +161,18 @@ def test_g01_g02_aim_wal_anchor_tamper_and_truncation(tmp_path: Path) -> None:
 
 
 def test_g03_g04_g05_g06_aim_authority_and_nan_gates(tmp_path: Path) -> None:
-    # G-06: NaN ModelBenchmarkReport rejected at construction.
-    with pytest.raises((ContractValidationError, ValueError)):
-        ModelBenchmarkReport(
-            model_id="m1", suite_sha256="a" * 64, provenance_kind=ModelProvenanceKind.FIXTURE_SIMULATED,
-            is_fixture_simulated=True, task_count=1, overall_accuracy=float("nan"), heldout_accuracy=0.5,
-            invalid_output_rate=0.0, brier_score=None, ece_calibration=None, mean_latency_ms=1.0,
-            throughput_tasks_per_s=1.0, peak_rss_mib=None, peak_vram_mib=None, total_tokens=1,
-            total_cost_usd=0.0, context_efficiency=None, subjective_mean_separate=None, per_category={}, results=(),
-        )
-
-    # G-03: Forged LLM_PROPOSER AMF_LIFECYCLE_TRANSITION rejected during reload_from_ledger.
-    with AimWalEventLedger(tmp_path / "lc.sqlite") as led:
-        led.append(
-            "AMF_LIFECYCLE_TRANSITION",
-            {"controller_id": "default", "model_id": "m1", "from_state": None, "to_state": "ACTIVE", "actor_role": "PROMOTION_GATE", "reason": "forged"},
-            actor_role=AuthorityRole.PROPOSER,
-            event_id="forge1",
-        )
-        mreg = ModelRegistry(license_policy=LicensePolicy())
-        mreg.discover(
-            ModelCard(
-                model_id="m1", family="test", architecture="test", version="1.0",
-                source_provider="local", artifact_ref="fixture://m1", license_id="mit",
-                permitted_usage=("research",), provenance_kind=ModelProvenanceKind.FIXTURE_SIMULATED,
-                weight_sha256="b" * 64,
-            )
-        )
-        with pytest.raises(TamperDetectedError):
-            ModelLifecycleController(mreg, ledger=led)
+    from amde.aim_ultra.agent_exec import ResearchProposal, SingleWriterExecutionGate, VerifierAttestation
+    from amde.aim_ultra.artifacts import ArtifactStore
+    from amde.aim_ultra.contracts import (
+        AuthorityRole,
+        ContractValidationError,
+        EvidencePointer,
+        QuarantineBlockedError,
+        SplitRole,
+        TamperDetectedError,
+    )
+    from amde.aim_ultra.ledger_wal import WalEventLedger as AimWalEventLedger
+    from amde.aim_ultra.memory import ContinualKnowledgeStore, KnowledgeEntry
 
     # G-04: VERIFIER event with verdict="FAIL" rejected, and committed proposal cannot replay twice.
     with AimWalEventLedger(tmp_path / "ae.sqlite") as led:
@@ -258,8 +221,54 @@ def test_g03_g04_g05_g06_aim_authority_and_nan_gates(tmp_path: Path) -> None:
         with pytest.raises(TamperDetectedError, match="split_role"):
             ks.ingest(bad_entry)
 
+    # G-03 / G-06 require optional psutil (imported transitively by amf.benchmark -> resource_v2).
+    pytest.importorskip("psutil")
+    from amde.aim_ultra.amf.benchmark import ModelBenchmarkReport
+    from amde.aim_ultra.amf.lifecycle import ModelLifecycleController
+    from amde.aim_ultra.amf.registry import LicensePolicy, ModelCard, ModelProvenanceKind, ModelRegistry
+
+    # G-06: NaN ModelBenchmarkReport rejected at construction.
+    with pytest.raises((ContractValidationError, ValueError)):
+        ModelBenchmarkReport(
+            model_id="m1", suite_sha256="a" * 64, provenance_kind=ModelProvenanceKind.FIXTURE_SIMULATED,
+            is_fixture_simulated=True, task_count=1, overall_accuracy=float("nan"), heldout_accuracy=0.5,
+            invalid_output_rate=0.0, brier_score=None, ece_calibration=None, mean_latency_ms=1.0,
+            throughput_tasks_per_s=1.0, peak_rss_mib=None, peak_vram_mib=None, total_tokens=1,
+            total_cost_usd=0.0, context_efficiency=None, subjective_mean_separate=None, per_category={}, results=(),
+        )
+
+    # G-03: Forged LLM_PROPOSER AMF_LIFECYCLE_TRANSITION rejected during reload_from_ledger.
+    with AimWalEventLedger(tmp_path / "lc.sqlite") as led:
+        led.append(
+            "AMF_LIFECYCLE_TRANSITION",
+            {"controller_id": "default", "model_id": "m1", "from_state": None, "to_state": "ACTIVE", "actor_role": "PROMOTION_GATE", "reason": "forged"},
+            actor_role=AuthorityRole.PROPOSER,
+            event_id="forge1",
+        )
+        mreg = ModelRegistry(license_policy=LicensePolicy())
+        mreg.discover(
+            ModelCard(
+                model_id="m1", family="test", architecture="test", version="1.0",
+                source_provider="local", artifact_ref="fixture://m1", license_id="mit",
+                permitted_usage=("research",), provenance_kind=ModelProvenanceKind.FIXTURE_SIMULATED,
+                weight_sha256="b" * 64,
+            )
+        )
+        with pytest.raises(TamperDetectedError):
+            ModelLifecycleController(mreg, ledger=led)
+
 
 def test_g07_g08_g15_f01_f02_f06_f10_f14_h16_h21_h22_h28(tmp_path: Path) -> None:
+    from amde.aim_ultra.contracts import ContractValidationError, TamperDetectedError
+    from amde.aim_ultra.providers.base import ProviderApprovalRequiredError
+    from amde.aim_ultra.providers.connectors import (
+        HuggingFaceHubAdapter,
+        McpProviderAdapter,
+        McpServerSpec,
+        _materialize_verified_files,
+    )
+    from amde.aim_ultra.world_model import CalibratedDiscoveryWorldModel, DiscoveryPolicyValueModel
+
     # G-07: write-before-verify prevented
     dest = tmp_path / "dl"
     with pytest.raises(TamperDetectedError):
