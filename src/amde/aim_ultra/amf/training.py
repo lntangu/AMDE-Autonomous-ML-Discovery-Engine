@@ -16,7 +16,6 @@ Hard architectural & honesty invariants:
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-import hashlib
 import importlib.util
 import math
 import os
@@ -63,7 +62,6 @@ from ..ir import (
 )
 from ..ledger_wal import WalEventLedger
 from ..resource_v2 import (
-    GpuDeviceBudget,
     MemoryReport,
     ResourceControllerV2,
     ResourceProfile,
@@ -75,10 +73,8 @@ from .benchmark import (
     BenchmarkTask,
     ModelBenchmarkReport,
     ModelOutput,
-    build_default_amde_benchmark_suite,
     build_expanded_amde_benchmark_suite,
     resolve_cuda_dtype_policy,
-    validate_local_model_path,
 )
 from .lifecycle import ModelLifecycleController
 from .optimization import (
@@ -599,11 +595,14 @@ def _inspect_safetensors_binary(path: Path) -> dict[str, Any]:
         shape = info.get("shape")
         if not isinstance(shape, list):
             raise TamperDetectedError(f"Invalid shape for {name!r} in {path}")
+        elem_bytes = _SAFETENSORS_DTYPE_BYTES[dt]
         elem_count = 1
         for dim in shape:
             if isinstance(dim, bool) or not isinstance(dim, int) or dim < 0:
                 raise TamperDetectedError(f"Invalid dimension {dim!r} for {name!r} in {path}")
             elem_count *= dim
+            if elem_count * elem_bytes > data_len:
+                raise TamperDetectedError(f"Tensor byte size overflow/exceeds data_len for {name!r} in {path}")
         offsets = info.get("data_offsets")
         if (
             not isinstance(offsets, list)
@@ -1823,10 +1822,14 @@ def distill_student_model(
         with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_cuda_amp):
             s_logits = _extract_logits(student(input_ids))[:, :-1, :].float()
             s_log_probs = F.log_softmax(s_logits / temperature, dim=-1)
-            kd_loss = F.kl_div(s_log_probs, teacher_probs, reduction="batchmean") * (temperature * temperature)
+            shift_labels = labels[:, 1:]
+            valid_mask = shift_labels.ne(-100)
+            per_tok_kl = F.kl_div(s_log_probs, teacher_probs, reduction="none").sum(dim=-1)
+            denom = valid_mask.sum().clamp(min=1)
+            kd_loss = (per_tok_kl * valid_mask.to(per_tok_kl.dtype)).sum() / denom * (temperature * temperature)
             ce_loss = F.cross_entropy(
                 s_logits.contiguous().view(-1, s_logits.shape[-1]),
-                labels[:, 1:].contiguous().view(-1),
+                shift_labels.contiguous().view(-1),
                 ignore_index=-100,
             )
             loss = (alpha_kl * kd_loss) + ((1.0 - alpha_kl) * ce_loss)

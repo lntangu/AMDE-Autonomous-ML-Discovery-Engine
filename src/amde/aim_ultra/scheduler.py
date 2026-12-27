@@ -19,7 +19,7 @@ from pathlib import Path
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping
 
 from .contracts import (
     AimUltraError,
@@ -350,8 +350,14 @@ class UnifiedJobScheduler:
             cycle = self._detect_cycle_unlocked()
             if cycle is not None:
                 del self._jobs[job.job_id]
+                self._submit_counter -= 1
                 raise SchedulerCycleError(f"Dependency cycle detected: {' -> '.join(cycle)}")
-            self._persist_state_unlocked()
+            try:
+                self._persist_state_unlocked()
+            except BaseException:
+                del self._jobs[job.job_id]
+                self._submit_counter -= 1
+                raise
             return job.job_id
 
     def cancel(self, job_id: str, *, reason: str = "cancelled_by_caller") -> JobExecutionResult:
@@ -364,7 +370,7 @@ class UnifiedJobScheduler:
             st.status = JobStatus.CANCELLED
             st.reason = reason
             self._persist_state_unlocked()
-            return JobExecutionResult(
+            res = JobExecutionResult(
                 job_id=job_id,
                 status=st.status,
                 backend=st.spec.backend,
@@ -373,6 +379,8 @@ class UnifiedJobScheduler:
                 run_seconds=0.0,
                 reason=reason,
             )
+        self._record_outcome_custody(st.spec, res)
+        return res
 
     def _persist_state_unlocked(self) -> None:
         if self.state_path is None:
@@ -381,10 +389,8 @@ class UnifiedJobScheduler:
 
     @staticmethod
     def _bounded_custody_id(job_id: str, status: JobStatus) -> str:
-        raw_id = f"sched:{job_id}:{status.value}".replace(" ", "_")
-        if len(raw_id) <= 128:
-            return raw_id
-        digest = sha256_canonical({"job_id": job_id, "status": status.value})[:16]
+        # Always include a content digest suffix so "a b" and "a_b" never collide (G-18).
+        digest = sha256_canonical({"job_id": job_id, "status": status.value})[:12]
         safe_job = job_id[:64].replace(" ", "_")
         return f"sched:{safe_job}:{status.value}:{digest}"[:128]
 

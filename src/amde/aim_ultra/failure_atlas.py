@@ -339,7 +339,9 @@ class FailureAtlas:
             self._verify_row_integrity(str(fid), cat, comp, tfam, rts, str(rsha), str(rjson))
             self._link_to_ledger(str(fid), str(cat), str(comp), tfam, str(rsha), actor_role)
             reconciled += 1
-        return {"reconciled": reconciled, "remaining_pending": 0}
+        with self._connection() as conn:
+            rem = int(conn.execute("SELECT COUNT(*) FROM failures WHERE ledger_status = 'PENDING_LEDGER';").fetchone()[0])
+        return {"reconciled": reconciled, "remaining_pending": rem}
 
     def query(
         self,
@@ -385,10 +387,17 @@ class FailureAtlas:
 
     def summary(self) -> dict[str, Any]:
         with self._connection() as conn:
-            rows = conn.execute("SELECT category, component, ledger_status FROM failures;").fetchall()
-        by_cat = Counter(r[0] for r in rows)
-        by_comp = Counter(r[1] for r in rows)
-        by_lstat = Counter(r[2] for r in rows)
+            rows = conn.execute(
+                "SELECT failure_id, category, component, task_family, recorded_at, record_sha256, record_json, ledger_status FROM failures;"
+            ).fetchall()
+        by_cat: Counter[str] = Counter()
+        by_comp: Counter[str] = Counter()
+        by_lstat: Counter[str] = Counter()
+        for fid, cat, comp, tfam, rts, rsha, rjson, lstat in rows:
+            self._verify_row_integrity(str(fid), cat, comp, tfam, rts, str(rsha), str(rjson))
+            by_cat[cat] += 1
+            by_comp[comp] += 1
+            by_lstat[lstat] += 1
         return {
             "total": len(rows),
             "by_category": dict(sorted(by_cat.items())),

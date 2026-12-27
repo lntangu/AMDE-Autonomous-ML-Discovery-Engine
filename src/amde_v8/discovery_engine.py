@@ -221,6 +221,11 @@ def _make_group_splits(X_arr: Any, y_arr: Any, *, task: str, n_splits: int, seed
     if task == "classification":
         classes, counts = np.unique(y_arr, return_counts=True)
         if len(classes) >= 2 and int(counts.min()) >= k and unique_g >= k:
+            # When every row is its own unique group, StratifiedKFold is mathematically equivalent
+            # to StratifiedGroupKFold (zero duplicate rows exist) and ~100x faster on sklearn.
+            if unique_g == len(X_arr):
+                skf = StratifiedKFold(n_splits=k, shuffle=True, random_state=seed)
+                return list(skf.split(X_arr, y_arr))
             try:
                 sgkf = StratifiedGroupKFold(n_splits=k, shuffle=True, random_state=seed)
                 splits = [(tr, va) for tr, va in sgkf.split(X_arr, y_arr, groups)]

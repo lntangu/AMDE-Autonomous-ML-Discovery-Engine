@@ -80,7 +80,9 @@ def assess_calibration(
         raise ValidationError("baseline_brier must be finite")
     if isinstance(drift_threshold, bool) or not math.isfinite(float(drift_threshold)) or float(drift_threshold) < 0.0:
         raise ValidationError("drift_threshold must be finite and >= 0")
-    if len(probs) < MIN_CALIBRATION_SAMPLES or len(probs) != len(outcomes):
+    if len(probs) != len(outcomes):
+        raise ValidationError(f"probs and outcomes length mismatch: {len(probs)} != {len(outcomes)}")
+    if len(probs) < MIN_CALIBRATION_SAMPLES:
         return {
             "calibration_status": "UNCALIBRATED",
             "sample_count": len(probs),
@@ -150,9 +152,11 @@ class ValueOfInformationEngine:
     """Transparent, reproducible VOI scorer & budget-aware experiment selector with stopping rules."""
 
     def __init__(self, *, cost_penalty_per_ms: float = 0.001, max_threads: int = 2) -> None:
-        if cost_penalty_per_ms < 0.0 or max_threads < 1:
-            raise ValidationError("Invalid VOI cost/thread settings")
-        self.cost_penalty_per_ms = cost_penalty_per_ms
+        if isinstance(cost_penalty_per_ms, bool) or not math.isfinite(float(cost_penalty_per_ms)) or float(cost_penalty_per_ms) < 0.0:
+            raise ValidationError("Invalid VOI cost_penalty_per_ms (must be finite and >= 0)")
+        if isinstance(max_threads, bool) or not isinstance(max_threads, int) or max_threads < 1:
+            raise ValidationError("Invalid VOI max_threads (must be integer >= 1)")
+        self.cost_penalty_per_ms = float(cost_penalty_per_ms)
         self.max_threads = max_threads
 
     def score_candidate(self, cand: ExperimentCandidateVOI) -> VOIScore:
@@ -179,6 +183,10 @@ class ValueOfInformationEngine:
         remaining_budget_ms: float,
         min_expected_utility: float = 0.0,
     ) -> dict[str, Any]:
+        if isinstance(remaining_budget_ms, bool) or not math.isfinite(float(remaining_budget_ms)) or float(remaining_budget_ms) < 0.0:
+            raise ValidationError("remaining_budget_ms must be finite and >= 0")
+        if isinstance(min_expected_utility, bool) or not math.isfinite(float(min_expected_utility)):
+            raise ValidationError("min_expected_utility must be finite")
         for c in candidates:
             c.validate()
         feasible = [c for c in candidates if c.estimated_cost_ms <= remaining_budget_ms and c.required_threads <= self.max_threads]
@@ -206,25 +214,42 @@ def evaluate_voi_policies(
     realized_value_by_id: dict[str, float],
     *,
     budget_ms: float,
+    max_threads: int = 2,
+    min_expected_utility: float = float("-inf"),
     seed: int = 42,
 ) -> dict[str, Any]:
     """Replay evaluation comparing VOI against random, lowest-cost, highest-uncertainty, and no-experiment."""
-    engine = ValueOfInformationEngine(cost_penalty_per_ms=0.001)
-    best_possible = max((realized_value_by_id.get(c.experiment_id, 0.0) for c in candidates if c.estimated_cost_ms <= budget_ms), default=0.0)
+    if isinstance(budget_ms, bool) or not math.isfinite(float(budget_ms)) or float(budget_ms) < 0.0:
+        raise ValidationError("budget_ms must be finite and >= 0")
+    if isinstance(max_threads, bool) or not isinstance(max_threads, int) or max_threads < 1:
+        raise ValidationError("max_threads must be an integer >= 1")
+    seen_ids: set[str] = set()
+    for c in candidates:
+        c.validate()
+        if c.experiment_id in seen_ids:
+            raise ValidationError(f"Duplicate experiment_id in evaluate_voi_policies: {c.experiment_id!r}")
+        seen_ids.add(c.experiment_id)
+    engine = ValueOfInformationEngine(cost_penalty_per_ms=0.001, max_threads=max_threads)
+    feasible = [c for c in candidates if c.estimated_cost_ms <= budget_ms and c.required_threads <= max_threads]
+    best_possible = max((realized_value_by_id.get(c.experiment_id, 0.0) for c in feasible), default=0.0)
 
-    def _run_greedy(order: list[ExperimentCandidateVOI]) -> dict[str, Any]:
-        rem = budget_ms
+    def _run_greedy(order: list[ExperimentCandidateVOI], *, respect_min_util: bool = False) -> dict[str, Any]:
+        rem = float(budget_ms)
         chosen: list[str] = []
         total_val = 0.0
         total_cost = 0.0
         total_ig = 0.0
         for c in order:
-            if c.estimated_cost_ms <= rem:
-                rem -= c.estimated_cost_ms
-                chosen.append(c.experiment_id)
-                total_cost += c.estimated_cost_ms
-                total_val += realized_value_by_id.get(c.experiment_id, 0.0)
-                total_ig += engine.score_candidate(c).information_gain_bits
+            if c.required_threads > max_threads or c.estimated_cost_ms > rem:
+                continue
+            sc = engine.score_candidate(c)
+            if respect_min_util and sc.expected_utility < min_expected_utility:
+                continue
+            rem -= c.estimated_cost_ms
+            chosen.append(c.experiment_id)
+            total_cost += c.estimated_cost_ms
+            total_val += realized_value_by_id.get(c.experiment_id, 0.0)
+            total_ig += sc.information_gain_bits
         best_chosen = max((realized_value_by_id.get(cid, 0.0) for cid in chosen), default=0.0)
         return {
             "chosen": chosen,
@@ -244,7 +269,7 @@ def evaluate_voi_policies(
     return {
         "best_possible_single_value": round(best_possible, 4),
         "policies": {
-            "voi_utility_per_cost": _run_greedy(voi_order),
+            "voi_utility_per_cost": _run_greedy(voi_order, respect_min_util=True),
             "lowest_cost_first": _run_greedy(cost_order),
             "highest_uncertainty_first": _run_greedy(unc_order),
             "random": _run_greedy(rand_order),

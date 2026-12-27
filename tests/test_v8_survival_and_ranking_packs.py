@@ -104,6 +104,8 @@ def test_survival_workflow_censoring_cohort_and_loco_canonical(tmp_path: Path) -
     ws = tmp_path / "surv_ws"
     rep = SurvivalDiscoveryWorkflow(ws).run(X, times, events, cohorts=cohorts, run_id="surv-e2e", n_splits=4, l2=0.3, seed=42)
     assert rep.status == "COMPLETED"
+    assert rep.verification_status == "VERIFIED"
+    assert rep.verification_receipt is not None and rep.verification_receipt["verdict"] == "VERIFIED"
     assert rep.medical_validity_claim is False
     assert rep.cv_metrics[rep.selected_model]["harrell_c_index"] >= 0.72
     assert "registry" in rep.cohort_metrics and "trial" in rep.cohort_metrics
@@ -143,6 +145,8 @@ def test_ranking_metrics_closed_form_and_pairwise_workflow(tmp_path: Path) -> No
     ws = tmp_path / "rank_ws"
     rep = RankingDiscoveryWorkflow(ws).run(X_all, rels, qids, k=5, n_splits=4, run_id="rank-e2e", seed=77)
     assert rep.status == "COMPLETED"
+    assert rep.verification_status == "VERIFIED"
+    assert rep.verification_receipt is not None and rep.verification_receipt["verdict"] == "VERIFIED"
     assert rep.cv_metrics[rep.selected_model]["ndcg@5"] >= 0.80
     assert ArtifactRegistry(ws / "cas").get_bytes(rep.report_artifact_sha256)
     with WalEventLedger(ws / "ledger.sqlite3") as ledger:

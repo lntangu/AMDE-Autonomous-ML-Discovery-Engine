@@ -17,9 +17,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import importlib.util
-import json
-import os
 from pathlib import Path
+import os
 import re
 import shutil
 from typing import Any, Callable, Mapping, Sequence
@@ -32,7 +31,7 @@ from ..contracts import (
     TamperDetectedError,
     require_non_empty_str,
     require_sha256,
-    sha256_file,
+    sha256_bytes,
     strict_json_loads,
     validate_safe_relpath,
 )
@@ -213,10 +212,13 @@ def _materialize_verified_files(
     files_payload: Mapping[str, bytes],
     expected_sha256_map: Mapping[str, str] | None = None,
 ) -> ArtifactDownloadRecord:
-    """Write downloaded payloads under dest_dir with strict path-safety and SHA-256 checks."""
-    dest_root = Path(dest_dir).resolve()
-    if dest_root.exists() and dest_root.is_symlink():
-        raise ContractValidationError(f"Destination directory must not be a symlink: {dest_root}")
+    """Verify SHA-256 before writing payloads under dest_dir with symlink-safe atomic temp files."""
+    import tempfile
+
+    raw_dest = Path(dest_dir)
+    if raw_dest.is_symlink():
+        raise ContractValidationError(f"Destination directory must not be a symlink: {raw_dest}")
+    dest_root = raw_dest.resolve()
     dest_root.mkdir(parents=True, exist_ok=True)
 
     normalized_expected: dict[str, str] = {}
@@ -225,31 +227,16 @@ def _materialize_verified_files(
             safe_rel = validate_safe_relpath(rel).as_posix()
             normalized_expected[safe_rel] = require_sha256(digest, f"expected_sha256[{safe_rel}]")
 
+    # Verify ALL payloads in memory BEFORE committing any file to disk (prevents partial tampered writes, G-07).
+    staged: list[tuple[str, bytes, str]] = []
     files_sha256: dict[str, str] = {}
     for rel, raw_bytes in sorted(files_payload.items()):
         safe_rel = validate_safe_relpath(rel).as_posix()
         if not isinstance(raw_bytes, (bytes, bytearray)):
             raise ContractValidationError(f"Downloaded payload for {safe_rel!r} must be bytes")
-        out_path = dest_root / Path(*safe_rel.split("/"))
-        # Reject symlink ancestors or target inside dest_root.
-        cur = dest_root
-        for part in safe_rel.split("/")[:-1]:
-            cur = cur / part
-            if cur.exists() and cur.is_symlink():
-                raise ContractValidationError(f"Ancestor symlink rejected: {safe_rel!r}")
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        if out_path.exists() and out_path.is_symlink():
-            raise ContractValidationError(f"Target symlink rejected: {safe_rel!r}")
-        resolved_out = out_path.resolve()
-        try:
-            resolved_out.relative_to(dest_root)
-        except ValueError as exc:
-            raise ContractValidationError(f"Path escapes destination root: {safe_rel!r}") from exc
-
-        tmp_path = out_path.with_name(f".{out_path.name}.tmp")
-        tmp_path.write_bytes(bytes(raw_bytes))
-        os.replace(tmp_path, out_path)
-        actual_sha = sha256_file(out_path)
+        data = bytes(raw_bytes)
+        actual_sha = sha256_bytes(data)
+        staged.append((safe_rel, data, actual_sha))
         files_sha256[safe_rel] = actual_sha
 
     verified = False
@@ -264,6 +251,34 @@ def _materialize_verified_files(
                     f"{provider} SHA-256 mismatch for {rel!r}: expected={exp_sha}, actual={act_sha}"
                 )
         verified = True
+
+    for safe_rel, data, _ in staged:
+        out_path = dest_root / Path(*safe_rel.split("/"))
+        cur = dest_root
+        for part in safe_rel.split("/")[:-1]:
+            cur = cur / part
+            if cur.exists() and cur.is_symlink():
+                raise ContractValidationError(f"Ancestor symlink rejected: {safe_rel!r}")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if out_path.exists() and out_path.is_symlink():
+            raise ContractValidationError(f"Target symlink rejected: {safe_rel!r}")
+        resolved_out = out_path.resolve()
+        try:
+            resolved_out.relative_to(dest_root)
+        except ValueError as exc:
+            raise ContractValidationError(f"Path escapes destination root: {safe_rel!r}") from exc
+
+        fd, tmp_name = tempfile.mkstemp(dir=str(out_path.parent), prefix=".dl_")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_name, out_path)
+        except Exception:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+            raise
 
     return ArtifactDownloadRecord(
         provider=provider,
@@ -293,7 +308,7 @@ def build_governed_dataset_record(
             f"permitted={sorted(allowed_licenses)}"
         )
     if not files_sha256:
-        raise ContractValidationError(f"DatasetGovernanceRecord requires at least one materialized SHA-256 digest")
+        raise ContractValidationError("DatasetGovernanceRecord requires at least one materialized SHA-256 digest")
     safe_map: dict[str, str] = {}
     for rel, dig in sorted(files_sha256.items()):
         safe_rel = validate_safe_relpath(rel).as_posix()
@@ -445,7 +460,7 @@ class HuggingFaceHubAdapter:
         if repo_type not in ("datasets", "models"):
             raise ContractValidationError(f"Unsupported repo_type: {repo_type!r}")
         rev = require_non_empty_str(revision, "revision", max_len=128)
-        if ".." in rev or "/" in rev or "\\" in rev:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._\-]{0,127}", rev) or ".." in rev:
             raise ContractValidationError(f"Unsafe revision: {rev!r}")
         requested = list(filenames) if filenames is not None else list((expected_sha256_map or {}).keys())
         if not requested:
@@ -817,10 +832,19 @@ class McpProviderAdapter:
         spec = self._servers[server_name]
         if tool_name not in spec.allowed_tools:
             raise ContractValidationError(f"MCP tool {tool_name!r} not in allowlist for server {server_name!r}")
-        lowered = tool_name.lower()
-        looks_mutating = any(
-            lowered.startswith(prefix) or f"_{prefix}" in lowered or f".{prefix}" in lowered or f"/{prefix}" in lowered
-            for prefix in _MUTATING_TOOL_PREFIXES
+        tokens = [
+            tok.lower()
+            for tok in re.split(r"[:._/\-\s]+|(?<=[a-z0-9])(?=[A-Z])", tool_name)
+            if tok
+        ]
+        mutating_verbs = set(_MUTATING_TOOL_PREFIXES) | {
+            "write", "push", "delete", "del", "rm", "remove", "put", "post", "patch",
+            "drop", "truncate", "set", "edit", "modify", "update", "save", "upload",
+            "send", "submit", "install", "apply", "reset", "create", "exec", "run",
+            "kill", "cancel", "merge", "deploy", "publish",
+        }
+        looks_mutating = any(tok in mutating_verbs for tok in tokens) or any(
+            tool_name.lower().startswith(prefix) for prefix in _MUTATING_TOOL_PREFIXES
         )
         if looks_mutating and (spec.read_only or not allow_mutation):
             raise ProviderApprovalRequiredError(

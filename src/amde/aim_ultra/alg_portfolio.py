@@ -288,6 +288,8 @@ class MultiDomainAlgorithmPortfolio:
                 "n_families": len(fams),
                 "mean_difference": round(sum(diffs) / len(diffs), 6),
                 "min_family_difference": round(min(diffs), 6),
+                "_raw_ci_low": float(ci_low),
+                "_raw_min_diff": float(min(diffs)),
                 "bootstrap_ci_95": [round(ci_low, 6), round(ci_high, 6)],
                 "p_value": round(float(test["p_value"]), 6),
                 "test_method": test["method"],
@@ -297,10 +299,10 @@ class MultiDomainAlgorithmPortfolio:
         decisions: dict[str, Any] = {}
         for arm_id, st in stats_by_arm.items():
             h = holm[arm_id]
-            ci_low = st["bootstrap_ci_95"][0]
-            min_diff = st["min_family_difference"]
+            ci_low = float(st.pop("_raw_ci_low"))
+            min_diff = float(st.pop("_raw_min_diff"))
             holm_reject = bool(h["reject"])
-            no_catastrophic_regression = min_diff >= -max_family_regression
+            no_catastrophic_regression = min_diff >= -max_family_regression - 1e-12
             promoted = bool(holm_reject and ci_low > min_improvement and no_catastrophic_regression)
             arm = self._arms[arm_id]
             if not arm.is_baseline:
@@ -392,8 +394,8 @@ class MultiDomainAlgorithmPortfolio:
             if arm_id not in self._arms:
                 raise KeyError(f"Unknown solver arm: {arm_id!r}")
             arm = self._arms[arm_id]
-            fb = float(full_budgets[arm_id]) if full_budgets and arm_id in full_budgets else 1.0
-            ab = float(ablated_budgets[arm_id]) if ablated_budgets and arm_id in ablated_budgets else 1.0
+            fb = float(full_budgets[arm_id]) if full_budgets and arm_id in full_budgets else arm.matched_budget_units
+            ab = float(ablated_budgets[arm_id]) if ablated_budgets and arm_id in ablated_budgets else arm.matched_budget_units
             self._validate_matched_budget(fb, ab, label=f"removal:{arm_id}")
             if arm.is_baseline:
                 protected.add(arm_id)
@@ -406,6 +408,8 @@ class MultiDomainAlgorithmPortfolio:
                 "n_families": len(fams),
                 "mean_contribution": round(sum(diffs) / len(diffs), 6),
                 "min_family_contribution": round(min(diffs), 6),
+                "_raw_ci_low": float(ci_low),
+                "_raw_min_diff": float(min(diffs)),
                 "bootstrap_ci_95": [round(ci_low, 6), round(ci_high, 6)],
                 "p_value": round(float(test["p_value"]), 6),
                 "test_method": test["method"],
@@ -426,10 +430,10 @@ class MultiDomainAlgorithmPortfolio:
                 continue
             st = stats_by_arm[arm_id]
             h = holm[arm_id]
-            ci_low = st["bootstrap_ci_95"][0]
-            min_diff = st["min_family_contribution"]
+            ci_low = float(st.pop("_raw_ci_low"))
+            min_diff = float(st.pop("_raw_min_diff"))
             holm_reject = bool(h["reject"])
-            retained = bool(holm_reject and ci_low > min_contribution and min_diff >= -max_family_regression_on_keep)
+            retained = bool(holm_reject and ci_low > min_contribution and min_diff >= -max_family_regression_on_keep - 1e-12)
             self._arms[arm_id] = SolverArm(
                 arm_id=arm.arm_id,
                 domain=arm.domain,

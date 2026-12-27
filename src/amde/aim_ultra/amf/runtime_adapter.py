@@ -512,7 +512,19 @@ class AdvisoryModelAdapter:
 
         def _invoke() -> None:
             try:
-                result_q.put((True, self.predictor.predict(prompt)))
+                if hasattr(self.predictor, "predict"):
+                    res = self.predictor.predict(prompt)
+                else:
+                    from .benchmark import BenchmarkTask
+                    res = self.predictor(
+                        BenchmarkTask(
+                            task_id="advisory_prompt",
+                            category="advisory_text",
+                            prompt=prompt,
+                            expected_answer="",
+                        )
+                    )
+                result_q.put((True, res))
             except Exception as exc:  # pragma: no cover - surfaced to caller queue
                 result_q.put((False, exc))
 

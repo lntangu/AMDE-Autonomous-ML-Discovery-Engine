@@ -39,6 +39,15 @@ from amde_v8.modalities.timeseries import (
     forecast_seasonal_naive,
 )
 from amde_v8.nd_data import NDTensorContract
+from amde_v8.replay_contract import (
+    TaskReplaySpec,
+    TolerancePolicy,
+    canonical_digest_sha256,
+    compare_metric_with_tolerance,
+    default_environment_fingerprint,
+    make_verification_receipt,
+    resolve_truthful_status,
+)
 
 
 @dataclass(frozen=True)
@@ -83,6 +92,8 @@ def causal_impute_series(values: Sequence[float], *, policy: str = "ffill_causal
     imputed = 0
     last_valid: float | None = None
     for v in values:
+        if isinstance(v, bool):
+            raise ValidationError(f"Boolean value rejected in time series: {v!r}")
         fv = float(v) if v is not None else float("nan")
         if math.isfinite(fv):
             out.append(fv)
@@ -366,19 +377,19 @@ def online_conformal_calibrate(
     """Strictly causal horizon-specific conformal calibration with delayed-feedback support.
 
     Zero future leakage invariant: predictions and state updates at origin `s` consume ONLY
-    outcomes whose `feedback_available_at = target_idx + feedback_delay <= s`.
+    outcomes whose `feedback_available_at = target_idx + 1 + feedback_delay <= s`.
     Missing/non-finite outcomes are skipped without updating `alpha_t` or buffers.
     """
     if policy not in SUPPORTED_CALIBRATION_POLICIES:
         raise ValidationError(f"Unsupported calibration policy: {policy!r}")
-    if not (0.01 <= alpha <= 0.50):
-        raise ValidationError("alpha must be in [0.01, 0.50]")
-    if not (0.0 < gamma <= 0.50):
-        raise ValidationError("gamma must be in (0, 0.50]")
-    if rolling_window < 5:
-        raise ValidationError("rolling_window must be >= 5")
-    if feedback_delay < 0:
-        raise ValidationError("feedback_delay must be >= 0")
+    if isinstance(alpha, bool) or not math.isfinite(float(alpha)) or not (0.01 <= alpha <= 0.50):
+        raise ValidationError("alpha must be finite in [0.01, 0.50]")
+    if isinstance(gamma, bool) or not math.isfinite(float(gamma)) or not (0.0 < gamma <= 0.50):
+        raise ValidationError("gamma must be finite in (0, 0.50]")
+    if isinstance(rolling_window, bool) or not isinstance(rolling_window, int) or rolling_window < 5:
+        raise ValidationError("rolling_window must be an integer >= 5")
+    if isinstance(feedback_delay, bool) or not isinstance(feedback_delay, int) or feedback_delay < 0:
+        raise ValidationError("feedback_delay must be an integer >= 0")
     if not (0.0 < alpha_min < alpha_max < 1.0):
         raise ValidationError("alpha_min/alpha_max must satisfy 0 < alpha_min < alpha_max < 1")
     if not (0.0 < scale_decay <= 1.0) or scale_floor <= 0.0:
@@ -453,9 +464,13 @@ def online_conformal_calibrate(
         o_hits = 0
         o_tot = 0
         for h in range(horizon):
-            pt = float(stream_preds[idx][h])
+            raw_pt = stream_preds[idx][h]
+            if isinstance(raw_pt, bool) or not isinstance(raw_pt, (int, float)) or not math.isfinite(float(raw_pt)):
+                raise ValidationError(f"Non-finite or bool prediction in stream_preds at origin={s}, h={h}")
+            pt = float(raw_pt)
             target_idx = int(s) + gap + h
-            fb_at = target_idx + feedback_delay
+            # Target y[target_idx] is NOT known when tr=clean_y[:target_idx]; earliest causal availability is target_idx + 1 (F-01).
+            fb_at = target_idx + 1 + feedback_delay
             s_used = 1.0
             if policy == "split_conformal":
                 q_h = fixed_q[h]
@@ -509,9 +524,8 @@ def online_conformal_calibrate(
             )
         origin_covs.append((o_hits / o_tot) if o_tot else None)
 
-    n_ev = max(1, len(ev_y))
     nominal = round(1.0 - alpha, 4)
-    emp_cov = sum(1 for c in ev_cov if c) / n_ev if ev_cov else 0.0
+    emp_cov: float | None = (sum(1 for c in ev_cov if c) / len(ev_cov)) if ev_cov else None
     sorted_w = sorted(ev_widths) if ev_widths else [0.0]
     med_w = sorted_w[len(sorted_w) // 2] if len(sorted_w) % 2 == 1 else 0.5 * (sorted_w[len(sorted_w) // 2 - 1] + sorted_w[len(sorted_w) // 2])
     block_len = max(horizon, 7)
@@ -524,11 +538,11 @@ def online_conformal_calibrate(
         "policy": policy,
         "alpha": alpha,
         "nominal_coverage": nominal,
-        "empirical_coverage": round(emp_cov, 6),
-        "coverage_gap_pp": round((emp_cov - nominal) * 100.0, 2),
+        "empirical_coverage": round(emp_cov, 6) if emp_cov is not None else None,
+        "coverage_gap_pp": round((emp_cov - nominal) * 100.0, 2) if emp_cov is not None else None,
         "coverage_ci95_block": list(cov_ci),
         "window_coverages": _quantile_window_coverages(ev_cov, n_windows=4),
-        "mean_interval_width": round(sum(ev_widths) / n_ev, 6) if ev_widths else 0.0,
+        "mean_interval_width": round(sum(ev_widths) / len(ev_widths), 6) if ev_widths else 0.0,
         "median_interval_width": round(med_w, 6),
         "width_ci95_block": list(width_ci),
         "mean_winkler_score": round(_winkler_score(ev_y, ev_lo, ev_hi, alpha), 6) if ev_y else 0.0,
@@ -575,6 +589,8 @@ def detect_causal_anomalies(
         raise ValidationError("window must be >= 4 and z_threshold > 0")
     if labels is not None and len(labels) != len(series):
         raise ValidationError("labels length must match series length")
+    if labels is not None and any(isinstance(y, bool) or y not in (0, 1) for y in labels):
+        raise ValidationError("anomaly labels must be binary 0/1 integers (bool rejected)")
     flags: list[int] = [0] * len(series)
     scores: list[float] = [0.0] * len(series)
     for t in range(window, len(series)):
@@ -635,6 +651,10 @@ class TimeSeriesRunReport:
     resource_report: dict[str, Any]
     report_artifact_sha256: str
     ledger_head_seq: int
+    verification_status: str = "EVALUATED_UNVERIFIED"
+    verification_reason: str = "unverified"
+    replay_spec: dict[str, Any] | None = None
+    verification_receipt: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -665,8 +685,20 @@ class TimeSeriesDiscoveryWorkflow:
     ) -> TimeSeriesRunReport:
         clean_y, n_imp = causal_impute_series(series, policy=contract.missing_policy)
         contract.validate(len(clean_y))
-        if exogenous is not None and len(exogenous) != len(clean_y):
-            raise ValidationError("exogenous length must match series length")
+        if exogenous is not None:
+            if len(exogenous) != len(clean_y):
+                raise ValidationError("exogenous length must match series length")
+            expected_w = len(contract.exogenous_names) if contract.exogenous_names else None
+            for t_i, row in enumerate(exogenous):
+                if isinstance(row, (str, bytes)) or not isinstance(row, Sequence):
+                    raise ValidationError(f"exogenous[{t_i}] must be a numeric sequence")
+                if expected_w is None:
+                    expected_w = len(row)
+                if len(row) != expected_w or expected_w == 0:
+                    raise ValidationError(f"exogenous[{t_i}] width {len(row)} != expected {expected_w}")
+                for xv in row:
+                    if isinstance(xv, bool) or not isinstance(xv, (int, float)) or not math.isfinite(float(xv)):
+                        raise ValidationError(f"Non-finite or bool value in exogenous[{t_i}]: {xv!r}")
         H = contract.horizon
         gap = contract.gap
         min_tr = contract.context_window
@@ -759,19 +791,173 @@ class TimeSeriesDiscoveryWorkflow:
         anom = detect_causal_anomalies(clean_y, window=min(12, max(4, min_tr // 2)), labels=anomaly_labels)
         anom_summary = {k: v for k, v in anom.items() if k not in ("flags", "scores")}
         mem_rep = self.resources.verify_enforcement(require_hard_limit=False).to_dict()
-        ds_sha = sha256_bytes(strict_json_dumps({"y": clean_y, "exog": exogenous, "contract": contract.to_dict()}).encode("utf-8"))
+        def _encode_raw_obs(v: Any) -> Any:
+            if v is None:
+                return ["none"]
+            if isinstance(v, bool):
+                raise ValidationError(f"Boolean value rejected in time series: {v!r}")
+            fv = float(v)
+            if math.isnan(fv):
+                return ["nan"]
+            if math.isinf(fv):
+                return ["pos_inf" if fv > 0 else "neg_inf"]
+            return 0.0 if fv == 0.0 else fv
+
+        raw_series_norm = [_encode_raw_obs(v) for v in series]
+        ds_sha = canonical_digest_sha256(
+            {
+                "raw_series": raw_series_norm,
+                "raw_series_len": len(series),
+                "exogenous": None if exogenous is None else [[float(x) for x in r] for r in exogenous],
+                "anomaly_labels": None if anomaly_labels is None else [int(v) for v in anomaly_labels],
+                "contract": contract.to_dict(),
+            }
+        )
+        raw_best_rmse = math.sqrt(
+            sum((y_t - y_p) ** 2 for y_t, y_p in zip(flat_ev_true, [v for row in eval_preds[best_model] for v in row], strict=True))
+            / max(1, len(flat_ev_true))
+        )
+        tol_policy = TolerancePolicy(mode="deterministic_fp", abs_tol=1e-9, rel_tol=1e-9)
+        replay_spec = TaskReplaySpec(
+            orchestrator_id="timeseries_discovery_workflow",
+            task_id=run_id,
+            objective="rmse",
+            adapter_id="amde_v8.time_series_pack",
+            adapter_version="1.0.0",
+            input_digest_sha256=ds_sha,
+            preprocessing_spec={"missing_policy": contract.missing_policy, "imputed_count": int(n_imp)},
+            split_spec={
+                "method": "ExpandingWindowWithGap",
+                "n_splits": int(len(origins)),
+                "cal_origins": int(len(cal_origins)),
+                "eval_origins": int(len(eval_origins)),
+                "context_window": int(contract.context_window),
+                "gap": int(gap),
+                "horizon": int(H),
+            },
+            seed=42,
+            resource_budget={"max_threads": int(self.resources.profile.max_threads)},
+            search_space={"enable_tree_lag": bool(enable_tree_lag), "calibration_policy": calibration_policy, "season": int(contract.season), "lags": int(lags)},
+            constraints={
+                "strict_temporal_order": True,
+                "aci_gamma": float(aci_gamma),
+                "rolling_window": int(rolling_window),
+                "feedback_delay": int(feedback_delay),
+                "alpha": float(contract.alpha),
+            },
+            environment_fingerprint=default_environment_fingerprint(),
+            output_contract={"metric_id": "rmse", "direction": "minimize"},
+            tolerance_policy=tol_policy,
+        )
+        cand_digest = canonical_digest_sha256({"best_model": best_model, "calibration_policy": calibration_policy, "horizon": int(H), "gap": int(gap)})
 
         registry = ArtifactRegistry(self.workspace_dir / "cas")
+        plan_doc = {
+            "run_id": run_id,
+            "dataset_sha256": ds_sha,
+            "best_model": best_model,
+            "contract": contract.to_dict(),
+            "spec_sha256": replay_spec.spec_sha256(),
+            "model_metrics": model_metrics,
+        }
+        plan_sha = registry.put_bytes(strict_json_dumps(plan_doc).encode("utf-8"))
+
+        # Fresh independent replay from RAW series (no shared eval_preds/conformal state).
+        receipt = None
+        replay_err = False
+        try:
+            rp_clean_y, _ = causal_impute_series(series, policy=contract.missing_policy)
+            rp_origins = list(range(min_tr, len(rp_clean_y) - gap - H + 1, H))
+            if len(rp_origins) < 2:
+                rp_origins = list(range(min_tr, len(rp_clean_y) - gap - H + 1))
+            rp_split = len(rp_origins) // 2
+            rp_cal = rp_origins[:rp_split]
+            rp_ev = rp_origins[rp_split:]
+            rp_cal_abs = [[] for _ in range(H)]
+            for s in rp_cal:
+                tr = rp_clean_y[:s]
+                te = rp_clean_y[s + gap : s + gap + H]
+                ex_tr = exogenous[:s] if exogenous is not None else []
+                ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
+                pr = model_fns[best_model](tr, ex_tr, ex_fu)
+                for h in range(H):
+                    rp_cal_abs[h].append(abs(te[h] - pr[h]))
+            rp_ev_trues: list[list[float]] = []
+            rp_ev_preds: list[list[float]] = []
+            for s in rp_ev:
+                tr = rp_clean_y[:s]
+                te = rp_clean_y[s + gap : s + gap + H]
+                ex_tr = exogenous[:s] if exogenous is not None else []
+                ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
+                rp_ev_trues.append(te)
+                rp_ev_preds.append(model_fns[best_model](tr, ex_tr, ex_fu))
+            rp_flat_t = [v for row in rp_ev_trues for v in row]
+            rp_flat_p = [v for row in rp_ev_preds for v in row]
+            rep_rmse = math.sqrt(sum((y_t - y_p) ** 2 for y_t, y_p in zip(rp_flat_t, rp_flat_p, strict=True)) / max(1, len(rp_flat_t)))
+            rp_conf = online_conformal_calibrate(
+                rp_cal_abs,
+                rp_ev,
+                rp_ev_preds,
+                rp_ev_trues,
+                horizon=H,
+                gap=gap,
+                alpha=contract.alpha,
+                policy=calibration_policy,
+                gamma=aci_gamma,
+                rolling_window=rolling_window,
+                feedback_delay=feedback_delay,
+            )
+            within, abs_diff = compare_metric_with_tolerance(raw_best_rmse, rep_rmse, tol_policy)
+            trace_ok = rp_conf.get("replay_trace_sha256") == conformal.get("replay_trace_sha256")
+            checks = [
+                {"check": "plan_cas_integrity", "ok": bool(registry.get_bytes(plan_sha))},
+                {"check": "temporal_embargo_deterministic_replay", "ok": bool(within), "reported": raw_best_rmse, "replayed": rep_rmse, "abs_diff": abs_diff},
+                {"check": "conformal_trace_sha256_match", "ok": bool(trace_ok)},
+            ]
+            all_ok = all(bool(c["ok"]) for c in checks)
+            receipt = make_verification_receipt(
+                receipt_id=f"ts:{plan_sha[:12]}:{best_model}",
+                spec=replay_spec,
+                candidate_id=best_model,
+                candidate_digest_sha256=cand_digest,
+                artifact_digest_sha256=plan_sha,
+                verifier_id="timeseries-replay-verifier-v8",
+                verifier_version="1.0.0",
+                verdict="VERIFIED" if all_ok else "REJECTED",
+                reported_metric=raw_best_rmse,
+                replayed_metric=rep_rmse,
+                abs_diff=abs_diff,
+                within_tolerance=within,
+                checks=checks,
+                reason="verified" if all_ok else "replay_mismatch",
+                source_role="VERIFIER",
+                isolated_replay=False,
+            )
+        except Exception:
+            replay_err = True
+
+        ver_status_enum, ver_reason = resolve_truthful_status(
+            eval_ok=True,
+            receipt=receipt,
+            expected_spec=replay_spec,
+            expected_candidate_digest=cand_digest,
+            expected_artifact_digest=plan_sha,
+            error=replay_err,
+        )
+        ver_status = ver_status_enum.value
+        receipt_dict = receipt.to_dict() if receipt is not None else None
+
         with (
             WalEventLedger(self.workspace_dir / "ledger.sqlite3") as ledger,
             ExperimentStore(self.workspace_dir / "experiments.sqlite3") as store,
         ):
             store.register_dataset(DatasetSpec(dataset_id, "timeseries-v1", (len(clean_y), 1 + len(contract.exogenous_names)), "float64", (contract.target_name,) + contract.exogenous_names, ds_sha))
-            store.record_experiment(f"{run_id}:{best_model}", dataset_id, best_model, "rmse", model_metrics[best_model]["rmse"], 0, {"horizon": H, "gap": gap, "mase": model_metrics[best_model]["mase"], "coverage": conformal["empirical_coverage"]})
+            store.record_experiment(f"{run_id}:{best_model}", dataset_id, best_model, "rmse", raw_best_rmse, 0, {"horizon": H, "gap": gap, "mase": model_metrics[best_model]["mase"], "coverage": conformal["empirical_coverage"], "verification_status": ver_status})
             rep_doc = {
                 "run_id": run_id,
                 "created_at": utc_now_iso(),
                 "dataset_sha256": ds_sha,
+                "plan_artifact_sha256": plan_sha,
                 "contract": contract.to_dict(),
                 "best_model": best_model,
                 "imputed_count": n_imp,
@@ -779,9 +965,25 @@ class TimeSeriesDiscoveryWorkflow:
                 "conformal_intervals": conformal,
                 "anomaly_summary": anom_summary,
                 "resource_report": mem_rep,
+                "verification_status": ver_status,
+                "verification_reason": ver_reason,
+                "replay_spec": replay_spec.to_dict(),
+                "verification_receipt": receipt_dict,
             }
             rep_sha = registry.put_bytes(strict_json_dumps(rep_doc).encode("utf-8"))
-            ledger.append(f"{run_id}:done", "TIMESERIES_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "best_model": best_model}, actor="amde_v8.time_series_pack")
+            ledger.append(
+                f"{run_id}:done",
+                "TIMESERIES_DISCOVERY_COMPLETED",
+                {
+                    "report_sha256": rep_sha,
+                    "plan_artifact_sha256": plan_sha,
+                    "best_model": best_model,
+                    "verification_status": ver_status,
+                    "spec_sha256": replay_spec.spec_sha256(),
+                    "receipt_sha256": receipt.receipt_sha256 if receipt is not None else None,
+                },
+                actor="amde_v8.time_series_pack",
+            )
             ok_chain, head_seq, chain_msg = ledger.verify_chain_streaming()
             if not ok_chain:
                 raise RuntimeError(f"WAL ledger verification failed: {chain_msg}")
@@ -797,6 +999,10 @@ class TimeSeriesDiscoveryWorkflow:
             resource_report=mem_rep,
             report_artifact_sha256=rep_sha,
             ledger_head_seq=head_seq,
+            verification_status=ver_status,
+            verification_reason=ver_reason,
+            replay_spec=replay_spec.to_dict(),
+            verification_receipt=receipt_dict,
         )
 
 

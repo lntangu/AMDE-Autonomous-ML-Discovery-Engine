@@ -26,6 +26,7 @@ import numpy as np
 
 from .contracts import (
     CanonicalRecord,
+    ContractValidationError,
     DataLeakageError,
     SCHEMA_VERSION,
     SplitRole,
@@ -35,8 +36,6 @@ from .contracts import (
 )
 from .data import OptimizationTaskSpec
 from .interfaces import (
-    DiscoveryWorldModelContract,
-    PolicyValueContract,
     PolicyValueEstimate,
     WorldModelPrediction,
 )
@@ -111,11 +110,11 @@ def extract_discovery_features(program: AlgIRProgram, task: OptimizationTaskSpec
     has_tanh = float(op_counts.get("tanh", 0) > 0 or op_counts.get("softsign", 0) > 0)
 
     dim = max(1.0, float(task.x0.size))
-    cond = max(
-        1.0,
-        float(task.params.get("cond", task.params.get("scale", task.params.get("b", 1.0)))),
-    )
-    shift_scale = float(task.params.get("shift_scale", task.params.get("delta", task.params.get("noise_std", 0.5))))
+    raw_cond = task.params.get("cond", task.params.get("scale", task.params.get("b", 1.0)))
+    cond_f = require_finite_float(raw_cond, "cond")
+    cond = max(1.0, cond_f)
+    raw_shift = task.params.get("shift_scale", task.params.get("delta", task.params.get("noise_std", 0.5)))
+    shift_scale = require_finite_float(raw_shift, "shift_scale")
     return np.asarray(
         [
             1.0,  # bias
@@ -673,14 +672,16 @@ class DiscoveryPolicyValueModel:
             return []
         task_fp = str(state_summary.get("task_fingerprint", "default_task"))
         raw_rem = state_summary.get("remaining_budget_s", float("inf"))
-        remaining_s = float("inf") if raw_rem == float("inf") else float(raw_rem)
+        if isinstance(raw_rem, bool):
+            raise ContractValidationError("remaining_budget_s must not be bool")
+        remaining_s = float("inf") if raw_rem == float("inf") else require_finite_float(raw_rem, "remaining_budget_s", min_value=0.0)
         budget_exhausted = bool(state_summary.get("budget_exhausted", False))
         feat_map = state_summary.get("candidate_features")
         prior_map = state_summary.get("candidate_priors")
-        best_score = float(state_summary.get("best_score", 0.0))
+        best_score = require_finite_float(state_summary.get("best_score", 0.0), "best_score")
 
         raw_logits: list[float] = []
-        details: list[tuple[str, CalibratedPrediction, bool]] = []
+        details: list[tuple[str, CalibratedPrediction, bool, float]] = []
         for cand_id in candidates:
             if isinstance(feat_map, Mapping) and cand_id in feat_map:
                 det = self.world_model.predict_detailed_from_features(np.asarray(feat_map[cand_id], dtype=np.float64))
@@ -693,22 +694,24 @@ class DiscoveryPolicyValueModel:
                 and (pred.predicted_cost_s <= remaining_s or math.isinf(remaining_s))
             )
             ema_bonus = self._action_value_ema.get(cand_id, 0.0)
+            # Reuse the same EI for both policy_prior and value_estimate (G-15).
             ei = expected_improvement(pred.predicted_score, pred.uncertainty_std, best_score, xi=0.005)
             val_est = pred.predicted_score + self.exploration_weight * ei + 0.25 * ema_bonus
             logit = val_est / max(0.05, pred.predicted_cost_s if pred.predicted_cost_s < 1.0 else math.sqrt(pred.predicted_cost_s))
             if isinstance(prior_map, Mapping) and cand_id in prior_map:
-                logit += math.log(max(1e-6, float(prior_map[cand_id])))
+                p_val = require_finite_float(prior_map[cand_id], f"candidate_priors[{cand_id}]")
+                logit += math.log(max(1e-6, p_val))
+            if not math.isfinite(logit):
+                raise ContractValidationError(f"Non-finite policy logit for candidate {cand_id!r}: {logit!r}")
             raw_logits.append(max(-20.0, min(20.0, logit)))
-            details.append((cand_id, det, allowed))
+            details.append((cand_id, det, allowed, val_est))
 
         max_l = max(raw_logits)
         exps = [math.exp(l - max_l) for l in raw_logits]
         denom = max(1e-12, sum(exps))
         estimates: list[PolicyValueEstimate] = []
-        for (cand_id, det, allowed), e in zip(details, exps):
+        for (cand_id, det, allowed, val_est), e in zip(details, exps, strict=True):
             pred = det.prediction
-            ema_bonus = self._action_value_ema.get(cand_id, 0.0)
-            val_est = pred.predicted_score + self.exploration_weight * det.expected_improvement + 0.25 * ema_bonus
             estimates.append(
                 PolicyValueEstimate(
                     action_id=str(cand_id),

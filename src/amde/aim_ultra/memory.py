@@ -220,7 +220,12 @@ class ContinualKnowledgeStore:
             raise QuarantineBlockedError(
                 f"ContinualKnowledgeStore requires attached ledger and artifact_store to ingest verified entry {entry.entry_id!r}"
             )
-        if not self.artifact_store.has_blob(ptr.artifact_sha256):
+        if hasattr(self.artifact_store, "get_bytes"):
+            try:
+                _ = self.artifact_store.get_bytes(ptr.artifact_sha256)
+            except (FileNotFoundError, KeyError) as exc:
+                raise TamperDetectedError(f"Artifact blob {ptr.artifact_sha256} missing for entry {entry.entry_id!r}") from exc
+        elif not self.artifact_store.has_blob(ptr.artifact_sha256):
             raise TamperDetectedError(f"Artifact blob {ptr.artifact_sha256} missing for entry {entry.entry_id!r}")
         if ptr.ledger_seq is None or ptr.ledger_event_sha256 is None:
             raise QuarantineBlockedError(f"Verified entry {entry.entry_id!r} missing ledger seq/event_sha256")
@@ -245,6 +250,15 @@ class ContinualKnowledgeStore:
             raise TamperDetectedError(
                 f"Evidence pointer artifact_sha256={ptr.artifact_sha256} is NOT bound to ledger event seq={ptr.ledger_seq}"
             )
+        # Bind entry metadata when present on the verifying ledger event (prevents cross-entry/holdout relabeling, G-05).
+        if "split_role" in payload and str(payload.get("split_role")) != entry.split_role.value:
+            raise TamperDetectedError(
+                f"Entry {entry.entry_id!r} split_role={entry.split_role.value!r} mismatches ledger event split_role={payload.get('split_role')!r}"
+            )
+        if "entry_id" in payload and str(payload.get("entry_id")) != entry.entry_id:
+            raise TamperDetectedError(f"Entry {entry.entry_id!r} mismatches ledger event entry_id={payload.get('entry_id')!r}")
+        if "key" in payload and str(payload.get("key")) != entry.key:
+            raise TamperDetectedError(f"Entry {entry.entry_id!r} key mismatches ledger event key={payload.get('key')!r}")
 
     def ingest(self, entry: KnowledgeEntry) -> dict[str, Any]:
         """Ingest trajectory or knowledge entry with strict verification, dedup, contradiction & quarantine gates."""
@@ -631,6 +645,8 @@ class ContinualKnowledgeStore:
         target = _validate_snapshot_path(path)
         if not target.exists() or not target.is_file():
             raise TamperDetectedError(f"Snapshot file not found: {target}")
+        if target.stat().st_size > 32 * 1024 * 1024:
+            raise TamperDetectedError(f"Snapshot file exceeds 32 MiB cap: {target}")
         raw_text = target.read_text(encoding="utf-8")
         envelope = strict_json_loads(raw_text, max_bytes=32 * 1024 * 1024)
         if not isinstance(envelope, Mapping):
@@ -679,7 +695,11 @@ class ContinualKnowledgeStore:
             try:
                 params = inspect.signature(self.ledger.verify_chain).parameters
                 if "require_anchor" in params:
-                    self.ledger.verify_chain(require_anchor=False)
+                    has_anc = bool(
+                        hasattr(self.ledger, "anchor_path")
+                        and (self.ledger.anchor_path.exists() or self.ledger.anchor_path.is_symlink())
+                    )
+                    self.ledger.verify_chain(require_anchor=has_anc)
                 else:
                     self.ledger.verify_chain()
             except (TypeError, ValueError):
@@ -693,10 +713,14 @@ class ContinualKnowledgeStore:
 
         recovered = 0
         for ev in events:
+            if str(ev.get("actor_role") or "") not in _TRUSTED_LEDGER_ACTORS:
+                raise TamperDetectedError(f"Untrusted actor_role={ev.get('actor_role')!r} in KNOWLEDGE_ENTRY_PERSISTED")
             payload = ev.get("payload")
             if not isinstance(payload, Mapping) or not isinstance(payload.get("entry"), Mapping):
                 raise TamperDetectedError("Corrupt KNOWLEDGE_ENTRY_PERSISTED payload in ledger")
             entry = self._rehydrate_entry(payload["entry"])
+            if "dedup_key" in payload and str(payload.get("dedup_key")) != entry.dedup_key():
+                raise TamperDetectedError(f"KNOWLEDGE_ENTRY_PERSISTED dedup_key mismatch for {entry.entry_id!r}")
             res = self.ingest(entry)
             if res.get("status") == "INGESTED":
                 recovered += 1

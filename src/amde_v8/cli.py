@@ -653,6 +653,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                         spec_obj = TaskReplaySpec.from_dict(rep_doc["replay_spec"])
                         rec_obj = VerificationReceipt.from_dict(rep_doc["verification_receipt"])
                         r_ok, r_msg = rec_obj.verify_integrity(spec_obj)
+                        if r_ok and rec_obj.verdict != "VERIFIED":
+                            r_ok = False
+                            r_msg = f"receipt_verdict_not_verified:{rec_obj.verdict}"
                         receipt_check = {"present": True, "valid": r_ok, "reason": r_msg, "verdict": rec_obj.verdict, "receipt_sha256": rec_obj.receipt_sha256}
                         if not r_ok:
                             bundle_res["verified"] = False

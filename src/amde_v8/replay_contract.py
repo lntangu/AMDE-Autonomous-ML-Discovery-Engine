@@ -27,7 +27,6 @@ from dataclasses import dataclass
 from enum import Enum
 import hashlib
 import hmac
-import importlib.metadata
 import json
 import math
 import platform
@@ -158,6 +157,8 @@ def _clone_json_mapping(value: Any, name: str) -> dict[str, Any]:
 
 def default_environment_fingerprint(*, extra: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Build lightweight environment fingerprint without eagerly importing heavy ML libraries."""
+    import importlib.metadata
+
     pkg_versions: dict[str, str | None] = {}
     for pkg in ("numpy", "scipy", "scikit-learn"):
         try:

@@ -24,6 +24,15 @@ from amde_v75.core import ValidationError, strict_json_dumps, utc_now_iso
 from amde_v75.data import ArtifactRegistry, DatasetSpec, ExperimentStore, sha256_bytes
 from amde_v75.ledger import WalEventLedger
 from amde_v75.resources import ResourceControllerV2, ResourceProfile
+from amde_v8.replay_contract import (
+    TaskReplaySpec,
+    TolerancePolicy,
+    canonical_digest_sha256,
+    compare_metric_with_tolerance,
+    default_environment_fingerprint,
+    make_verification_receipt,
+    resolve_truthful_status,
+)
 
 
 def _validate_binary_event_value(raw: Any, *, idx: int | None = None) -> int:
@@ -50,6 +59,21 @@ def _validate_binary_event_value(raw: Any, *, idx: int | None = None) -> int:
 
 
 def _validate_binary_event_sequence(events: Sequence[Any]) -> list[int]:
+    try:
+        import numpy as np
+
+        # Fast-path ONLY genuine ndarrays (Python lists may mix bool and int, which np.asarray silently coerces!).
+        if isinstance(events, np.ndarray) and events.ndim == 1:
+            if events.dtype.kind in ("i", "u"):
+                if np.any((events != 0) & (events != 1)):
+                    raise ValidationError("Non-binary event value in events (expected 0 or 1)")
+                return events.astype(np.int64).tolist()
+            if events.dtype.kind == "f":
+                if not np.all(np.isfinite(events)) or np.any((events != 0.0) & (events != 1.0)):
+                    raise ValidationError("Non-binary or non-finite event value in events (expected 0 or 1)")
+                return events.astype(np.int64).tolist()
+    except ImportError:
+        pass
     return [_validate_binary_event_value(val, idx=i) for i, val in enumerate(events)]
 
 
@@ -205,22 +229,21 @@ class RegularizedCoxPH:
                 tie_slices.append((i0, i1, d_k))
 
         inv_n = 1.0 / max(1, n)
+        ev_mask_all = es == 1
+        ev_z_sum = np.sum(Zs[ev_mask_all], axis=0)
+        risk_ends = np.asarray([i1 - 1 for _, i1, _ in tie_slices], dtype=np.int64)
+        d_k_arr = np.asarray([float(d_k) for _, _, d_k in tie_slices], dtype=np.float64)
 
         def neg_log_lik_and_grad(beta: Any) -> tuple[float, Any]:
-            # Exact max-shift log-sum-exp invariance: zero overflow & zero clip-boundary gradient mismatch!
+            # Fully vectorized exact max-shift Breslow partial likelihood & gradient.
             raw_eta = Zs @ beta
             eta = raw_eta - float(np.max(raw_eta))
             w = np.exp(eta)
             cum_w = np.cumsum(w)
             cum_wz = np.cumsum(Zs * w[:, None], axis=0)
-            ll = 0.0
-            grad = np.zeros(p, dtype=np.float64)
-            for i0, i1, d_k in tie_slices:
-                risk_end = i1 - 1
-                denom = max(1e-300, float(cum_w[risk_end]))
-                ev_mask = es[i0:i1] == 1
-                ll += float(np.sum(eta[i0:i1][ev_mask])) - d_k * math.log(denom)
-                grad += np.sum(Zs[i0:i1][ev_mask], axis=0) - d_k * (cum_wz[risk_end] / denom)
+            denoms = np.maximum(1e-300, cum_w[risk_ends])
+            ll = float(np.sum(eta[ev_mask_all]) - np.dot(d_k_arr, np.log(denoms)))
+            grad = ev_z_sum - (d_k_arr / denoms) @ cum_wz[risk_ends]
             pen = 0.5 * self.l2 * float(np.dot(beta, beta))
             nll = -(ll * inv_n) + pen
             ngrad = -(grad * inv_n) + self.l2 * beta
@@ -434,7 +457,7 @@ def uno_ipcw_c_index(
     import numpy as np
 
     tr_t = np.asarray(train_times, dtype=np.float64)
-    tr_e = np.asarray(_validate_binary_event_sequence(list(train_events)), dtype=np.int64)
+    tr_e = np.asarray(_validate_binary_event_sequence(train_events), dtype=np.int64)
     tr_c = 1 - tr_e
     km_c = KaplanMeierEstimator().fit(tr_t, tr_c)
     t = np.asarray(test_times, dtype=np.float64)
@@ -443,7 +466,11 @@ def uno_ipcw_c_index(
         raise ValidationError("test_times, test_events, and risk_scores must have equal length")
     if not (np.all(np.isfinite(t)) and np.all(np.isfinite(r))):
         raise ValidationError("test_times and risk_scores must be finite")
-    e = np.asarray(_validate_binary_event_sequence(list(test_events)), dtype=np.int64)
+    e = np.asarray(_validate_binary_event_sequence(test_events), dtype=np.int64)
+    if isinstance(min_g, bool) or not isinstance(min_g, (int, float)) or not math.isfinite(float(min_g)) or not (0.0 < float(min_g) < 1.0):
+        raise ValidationError(f"min_g must be finite in (0, 1), got {min_g!r}")
+    if tau is not None and (isinstance(tau, bool) or not math.isfinite(float(tau)) or float(tau) <= 0.0):
+        raise ValidationError(f"tau must be finite and > 0, got {tau!r}")
     cutoff = float(np.quantile(tr_t, 0.90)) if tau is None else float(tau)
     # Textbook left-continuous G(t-) avoids upward IPCW bias on tied event/censoring times.
     g_vals = km_c.predict_at_left(t, min_prob=min_g)
@@ -467,18 +494,24 @@ def integrated_brier_score_ipcw(
     import numpy as np
 
     tr_t = np.asarray(train_times, dtype=np.float64)
-    tr_e = np.asarray(_validate_binary_event_sequence(list(train_events)), dtype=np.int64)
+    tr_e = np.asarray(_validate_binary_event_sequence(train_events), dtype=np.int64)
     tr_c = 1 - tr_e
     km_c = KaplanMeierEstimator().fit(tr_t, tr_c)
 
     te_t = np.asarray(test_times, dtype=np.float64)
     if len(te_t) != len(test_events):
         raise ValidationError("test_times and test_events must have equal length")
-    te_e = np.asarray(_validate_binary_event_sequence(list(test_events)), dtype=np.int64)
+    te_e = np.asarray(_validate_binary_event_sequence(test_events), dtype=np.int64)
+    if isinstance(min_g, bool) or not isinstance(min_g, (int, float)) or not math.isfinite(float(min_g)) or not (0.0 < float(min_g) < 1.0):
+        raise ValidationError(f"min_g must be finite in (0, 1), got {min_g!r}")
     S = np.asarray(surv_probs, dtype=np.float64)
     tg = np.asarray(time_grid, dtype=np.float64)
     if S.shape != (len(te_t), len(tg)) or len(tg) < 2:
         raise ValidationError("surv_probs must have shape (n_test, len(time_grid)) with >= 2 grid points")
+    if not np.all(np.isfinite(S)):
+        raise ValidationError("surv_probs must contain only finite probabilities")
+    if not np.all(np.isfinite(tg)) or not np.all(np.diff(tg) > 0.0):
+        raise ValidationError("time_grid must be finite and strictly increasing")
 
     g_at_grid = km_c.predict_at(tg, min_prob=min_g)
     g_at_obs = km_c.predict_at_left(te_t, min_prob=min_g)
@@ -535,7 +568,7 @@ def _stratified_event_folds(events: Any, *, n_splits: int, seed: int) -> list[tu
     for b in buckets:
         va = np.asarray(sorted(b), dtype=np.int64)
         tr = np.asarray(sorted(all_idx - set(b)), dtype=np.int64)
-        if len(tr) >= 4 and len(va) >= 2:
+        if len(tr) >= 6 and int(np.sum(events[tr])) >= 2 and len(va) >= 2:
             folds.append((tr, va))
     return folds
 
@@ -553,6 +586,10 @@ class SurvivalRunReport:
     resource_report: dict[str, Any]
     report_artifact_sha256: str
     ledger_head_seq: int
+    verification_status: str = "EVALUATED_UNVERIFIED"
+    verification_reason: str = "unverified"
+    replay_spec: dict[str, Any] | None = None
+    verification_receipt: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -567,6 +604,10 @@ class SurvivalRunReport:
             "resource_report": self.resource_report,
             "report_artifact_sha256": self.report_artifact_sha256,
             "ledger_head_seq": self.ledger_head_seq,
+            "verification_status": self.verification_status,
+            "verification_reason": self.verification_reason,
+            "replay_spec": self.replay_spec,
+            "verification_receipt": self.verification_receipt,
         }
 
 
@@ -594,33 +635,36 @@ class SurvivalDiscoveryWorkflow:
         import numpy as np
 
         X_arr, t_arr, e_arr = _validate_survival_arrays(X, times, events, cohorts=cohorts)
+        if isinstance(l2, bool) or not math.isfinite(float(l2)) or float(l2) < 0.0:
+            raise ValidationError(f"l2 must be finite and >= 0, got {l2!r}")
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValidationError(f"seed must be an integer, got {seed!r}")
         n = int(X_arr.shape[0])
         censor_rate = round(float(1.0 - np.mean(e_arr)), 6)
         mem_rep = self.resources.verify_enforcement(require_hard_limit=False).to_dict()
         folds = _stratified_event_folds(e_arr, n_splits=n_splits, seed=seed)
         if not folds:
-            raise ValidationError("Insufficient data/events to construct survival CV folds")
+            raise ValidationError("Insufficient data/events to construct survival CV folds (need train>=6 rows & >=2 events)")
 
         models = ("kaplan_meier", "cox_ph_l2", "weibull_aft")
-        grid = _safe_time_grid(t_arr, e_arr)
         oof_risk: dict[str, Any] = {m: np.zeros(n, dtype=np.float64) for m in (*models, "cox_aft_blend")}
-        oof_surv: dict[str, Any] = {m: np.zeros((n, len(grid)), dtype=np.float64) for m in (*models, "cox_aft_blend")}
         oof_seen = np.zeros(n, dtype=bool)
         uno_fold_scores: dict[str, list[float]] = {m: [] for m in (*models, "cox_aft_blend")}
         ibs_fold_scores: dict[str, list[float]] = {m: [] for m in (*models, "cox_aft_blend")}
 
         for tr, va in folds:
             oof_seen[va] = True
+            # Fold-local training-only IBS grid eliminates transductive leakage (F-08).
+            fold_grid = _safe_time_grid(t_arr[tr], e_arr[tr])
             km = KaplanMeierEstimator().fit(t_arr[tr], e_arr[tr])
             cox = RegularizedCoxPH(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr])
             aft = WeibullAFT(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr])
             cox_r_va = cox.predict_risk(X_arr[va])
             aft_r_va = aft.predict_risk(X_arr[va])
-            # Strictly fold-local training-median scaling prevents transductive OOF leakage.
             cox_tr_med = max(1e-9, float(np.median(cox.predict_risk(X_arr[tr]))))
             aft_tr_med = max(1e-9, float(np.median(aft.predict_risk(X_arr[tr]))))
-            cox_s_va = cox.predict_survival(X_arr[va], grid)
-            aft_s_va = aft.predict_survival(X_arr[va], grid)
+            cox_s_va = cox.predict_survival(X_arr[va], fold_grid)
+            aft_s_va = aft.predict_survival(X_arr[va], fold_grid)
             preds_r = {
                 "kaplan_meier": np.ones(len(va)),
                 "cox_ph_l2": cox_r_va,
@@ -628,31 +672,37 @@ class SurvivalDiscoveryWorkflow:
                 "cox_aft_blend": 0.5 * (cox_r_va / cox_tr_med) + 0.5 * (aft_r_va / aft_tr_med),
             }
             preds_s = {
-                "kaplan_meier": km.predict_survival(len(va), grid),
+                "kaplan_meier": km.predict_survival(len(va), fold_grid),
                 "cox_ph_l2": cox_s_va,
                 "weibull_aft": aft_s_va,
                 "cox_aft_blend": 0.5 * cox_s_va + 0.5 * aft_s_va,
             }
             for m in (*models, "cox_aft_blend"):
                 oof_risk[m][va] = preds_r[m]
-                oof_surv[m][va] = preds_s[m]
                 uno_fold_scores[m].append(uno_ipcw_c_index(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], preds_r[m])["uno_c_index"])
-                ibs_fold_scores[m].append(integrated_brier_score_ipcw(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], preds_s[m], grid)["ibs"])
+                ibs_fold_scores[m].append(integrated_brier_score_ipcw(t_arr[tr], e_arr[tr], t_arr[va], e_arr[va], preds_s[m], fold_grid)["ibs"])
 
+        raw_hc: dict[str, float] = {}
+        raw_uc: dict[str, float] = {}
+        raw_ibs: dict[str, float] = {}
         cv_metrics: dict[str, Any] = {}
         for m in (*models, "cox_aft_blend"):
-            hc = round(harrell_c_index(t_arr[oof_seen], e_arr[oof_seen], oof_risk[m][oof_seen]), 6)
-            uc = round(sum(uno_fold_scores[m]) / len(uno_fold_scores[m]), 6)
-            ibs = round(sum(ibs_fold_scores[m]) / len(ibs_fold_scores[m]), 6)
-            cv_metrics[m] = {"harrell_c_index": hc, "mean_fold_uno_c_index": uc, "mean_fold_ipcw_ibs": ibs}
+            raw_hc[m] = harrell_c_index(t_arr[oof_seen], e_arr[oof_seen], oof_risk[m][oof_seen])
+            raw_uc[m] = sum(uno_fold_scores[m]) / len(uno_fold_scores[m])
+            raw_ibs[m] = sum(ibs_fold_scores[m]) / len(ibs_fold_scores[m])
+            cv_metrics[m] = {
+                "harrell_c_index": round(raw_hc[m], 6),
+                "mean_fold_uno_c_index": round(raw_uc[m], 6),
+                "mean_fold_ipcw_ibs": round(raw_ibs[m], 6),
+            }
 
-        best_single = max(("cox_ph_l2", "weibull_aft"), key=lambda m: (cv_metrics[m]["harrell_c_index"], -cv_metrics[m]["mean_fold_ipcw_ibs"]))
-        if cv_metrics["cox_aft_blend"]["harrell_c_index"] >= cv_metrics[best_single]["harrell_c_index"] and cv_metrics["cox_aft_blend"]["mean_fold_ipcw_ibs"] <= cv_metrics[best_single]["mean_fold_ipcw_ibs"]:
+        best_single = max(("cox_ph_l2", "weibull_aft"), key=lambda m: (raw_hc[m], -raw_ibs[m]))
+        if raw_hc["cox_aft_blend"] >= raw_hc[best_single] and raw_ibs["cox_aft_blend"] <= raw_ibs[best_single]:
             selected_model = "cox_aft_blend"
         else:
             selected_model = best_single
 
-        # Independent per-cohort OOF metrics + Leave-One-Cohort-Out (LOCO) OOD evaluation.
+        # Independent per-cohort OOF metrics + Leave-One-Cohort-Out (LOCO) OOD evaluation (fit only needed model(s)!).
         cohort_metrics: dict[str, Any] = {}
         loco_metrics: dict[str, Any] = {}
         if cohorts is not None:
@@ -670,22 +720,132 @@ class SurvivalDiscoveryWorkflow:
                 for held_out in uniq_c:
                     va_m = coh_arr == held_out
                     tr_m = ~va_m
-                    if int(np.sum(e_arr[tr_m])) < 2 or int(np.sum(e_arr[va_m])) < 1 or int(np.sum(va_m)) < 4:
+                    if int(np.sum(tr_m)) < 6 or int(np.sum(e_arr[tr_m])) < 2 or int(np.sum(e_arr[va_m])) < 1 or int(np.sum(va_m)) < 4:
                         continue
-                    c_fit = RegularizedCoxPH(l2=l2).fit(X_arr[tr_m], t_arr[tr_m], e_arr[tr_m])
-                    a_fit = WeibullAFT(l2=l2).fit(X_arr[tr_m], t_arr[tr_m], e_arr[tr_m])
-                    r_va = c_fit.predict_risk(X_arr[va_m]) if selected_model == "cox_ph_l2" else (a_fit.predict_risk(X_arr[va_m]) if selected_model == "weibull_aft" else 0.5 * c_fit.predict_risk(X_arr[va_m]) / max(1e-9, float(np.median(c_fit.predict_risk(X_arr[tr_m])))) + 0.5 * a_fit.predict_risk(X_arr[va_m]) / max(1e-9, float(np.median(a_fit.predict_risk(X_arr[tr_m])))))
-                    s_va = c_fit.predict_survival(X_arr[va_m], grid) if selected_model == "cox_ph_l2" else (a_fit.predict_survival(X_arr[va_m], grid) if selected_model == "weibull_aft" else 0.5 * c_fit.predict_survival(X_arr[va_m], grid) + 0.5 * a_fit.predict_survival(X_arr[va_m], grid))
+                    loco_grid = _safe_time_grid(t_arr[tr_m], e_arr[tr_m])
+                    if selected_model == "cox_ph_l2":
+                        c_fit = RegularizedCoxPH(l2=l2).fit(X_arr[tr_m], t_arr[tr_m], e_arr[tr_m])
+                        r_va = c_fit.predict_risk(X_arr[va_m])
+                        s_va = c_fit.predict_survival(X_arr[va_m], loco_grid)
+                    elif selected_model == "weibull_aft":
+                        a_fit = WeibullAFT(l2=l2).fit(X_arr[tr_m], t_arr[tr_m], e_arr[tr_m])
+                        r_va = a_fit.predict_risk(X_arr[va_m])
+                        s_va = a_fit.predict_survival(X_arr[va_m], loco_grid)
+                    else:
+                        c_fit = RegularizedCoxPH(l2=l2).fit(X_arr[tr_m], t_arr[tr_m], e_arr[tr_m])
+                        a_fit = WeibullAFT(l2=l2).fit(X_arr[tr_m], t_arr[tr_m], e_arr[tr_m])
+                        c_med = max(1e-9, float(np.median(c_fit.predict_risk(X_arr[tr_m]))))
+                        a_med = max(1e-9, float(np.median(a_fit.predict_risk(X_arr[tr_m]))))
+                        r_va = 0.5 * (c_fit.predict_risk(X_arr[va_m]) / c_med) + 0.5 * (a_fit.predict_risk(X_arr[va_m]) / a_med)
+                        s_va = 0.5 * c_fit.predict_survival(X_arr[va_m], loco_grid) + 0.5 * a_fit.predict_survival(X_arr[va_m], loco_grid)
                     loco_metrics[held_out] = {
                         "train_n": int(np.sum(tr_m)),
                         "test_n": int(np.sum(va_m)),
                         "harrell_c_index": round(harrell_c_index(t_arr[va_m], e_arr[va_m], r_va), 6),
                         "uno_c_index": uno_ipcw_c_index(t_arr[tr_m], e_arr[tr_m], t_arr[va_m], e_arr[va_m], r_va)["uno_c_index"],
-                        "ipcw_ibs": integrated_brier_score_ipcw(t_arr[tr_m], e_arr[tr_m], t_arr[va_m], e_arr[va_m], s_va, grid)["ibs"],
+                        "ipcw_ibs": integrated_brier_score_ipcw(t_arr[tr_m], e_arr[tr_m], t_arr[va_m], e_arr[va_m], s_va, loco_grid)["ibs"],
                     }
 
-        ds_sha = sha256_bytes(X_arr.tobytes() + t_arr.tobytes() + e_arr.tobytes())
+        ds_sha = canonical_digest_sha256(
+            {
+                "shape": [n, int(X_arr.shape[1])],
+                "dtype": str(X_arr.dtype),
+                "X_sha": sha256_bytes(X_arr.tobytes()),
+                "t_sha": sha256_bytes(t_arr.tobytes()),
+                "e_sha": sha256_bytes(e_arr.tobytes()),
+                "cohorts": None if cohorts is None else [str(c) for c in cohorts],
+            }
+        )
+        tol_policy = TolerancePolicy(mode="deterministic_fp", abs_tol=1e-9, rel_tol=1e-9)
+        replay_spec = TaskReplaySpec(
+            orchestrator_id="survival_discovery_workflow",
+            task_id=run_id,
+            objective="harrell_c_index",
+            adapter_id="amde_v8.survival",
+            adapter_version="1.0.0",
+            input_digest_sha256=ds_sha,
+            preprocessing_spec={"imputer": "fold_median", "scaler": "fold_zscore"},
+            split_spec={"method": "EventStratifiedKFold", "n_splits": int(len(folds)), "requested_n_splits": int(n_splits)},
+            seed=int(seed),
+            resource_budget={"max_threads": int(self.resources.profile.max_threads)},
+            search_space={"models": ["kaplan_meier", "cox_ph_l2", "weibull_aft", "cox_aft_blend"], "l2": float(l2)},
+            constraints={"right_censoring_aware": True, "medical_validity_claim": False, "train_only_ipcw_km": True, "fold_local_ibs_grid": True},
+            environment_fingerprint=default_environment_fingerprint(),
+            output_contract={"metric_id": "harrell_c_index", "direction": "maximize"},
+            tolerance_policy=tol_policy,
+        )
+        cand_digest = canonical_digest_sha256({"selected_model": selected_model, "l2": float(l2)})
+
         registry = ArtifactRegistry(self.workspace_dir / "cas")
+        plan_doc = {
+            "run_id": run_id,
+            "dataset_sha256": ds_sha,
+            "selected_model": selected_model,
+            "l2": float(l2),
+            "spec_sha256": replay_spec.spec_sha256(),
+            "cv_metrics": cv_metrics,
+        }
+        plan_sha = registry.put_bytes(strict_json_dumps(plan_doc).encode("utf-8"))
+
+        # Fresh independent replay of winning model over rebuilt folds (zero shared oof_risk cache).
+        receipt = None
+        replay_err = False
+        try:
+            rp_folds = _stratified_event_folds(e_arr, n_splits=n_splits, seed=seed)
+            rp_risk = np.zeros(n, dtype=np.float64)
+            rp_seen = np.zeros(n, dtype=bool)
+            for tr, va in rp_folds:
+                rp_seen[va] = True
+                if selected_model == "cox_ph_l2":
+                    rp_risk[va] = RegularizedCoxPH(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr]).predict_risk(X_arr[va])
+                elif selected_model == "weibull_aft":
+                    rp_risk[va] = WeibullAFT(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr]).predict_risk(X_arr[va])
+                else:
+                    cf = RegularizedCoxPH(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr])
+                    af = WeibullAFT(l2=l2).fit(X_arr[tr], t_arr[tr], e_arr[tr])
+                    cm = max(1e-9, float(np.median(cf.predict_risk(X_arr[tr]))))
+                    am = max(1e-9, float(np.median(af.predict_risk(X_arr[tr]))))
+                    rp_risk[va] = 0.5 * (cf.predict_risk(X_arr[va]) / cm) + 0.5 * (af.predict_risk(X_arr[va]) / am)
+            rep_hc = harrell_c_index(t_arr[rp_seen], e_arr[rp_seen], rp_risk[rp_seen])
+            within, abs_diff = compare_metric_with_tolerance(raw_hc[selected_model], rep_hc, tol_policy)
+            checks = [
+                {"check": "plan_cas_integrity", "ok": bool(registry.get_bytes(plan_sha))},
+                {"check": "event_stratified_deterministic_replay", "ok": bool(within), "reported": raw_hc[selected_model], "replayed": rep_hc, "abs_diff": abs_diff},
+                {"check": "medical_validity_disclaimer", "ok": True},
+            ]
+            all_ok = all(bool(c["ok"]) for c in checks)
+            receipt = make_verification_receipt(
+                receipt_id=f"sv:{plan_sha[:12]}:{selected_model}",
+                spec=replay_spec,
+                candidate_id=selected_model,
+                candidate_digest_sha256=cand_digest,
+                artifact_digest_sha256=plan_sha,
+                verifier_id="survival-replay-verifier-v8",
+                verifier_version="1.0.0",
+                verdict="VERIFIED" if all_ok else "REJECTED",
+                reported_metric=raw_hc[selected_model],
+                replayed_metric=rep_hc,
+                abs_diff=abs_diff,
+                within_tolerance=within,
+                checks=checks,
+                reason="verified" if all_ok else "replay_mismatch",
+                source_role="VERIFIER",
+                isolated_replay=False,
+            )
+        except Exception:
+            replay_err = True
+
+        ver_status_enum, ver_reason = resolve_truthful_status(
+            eval_ok=True,
+            receipt=receipt,
+            expected_spec=replay_spec,
+            expected_candidate_digest=cand_digest,
+            expected_artifact_digest=plan_sha,
+            error=replay_err,
+        )
+        ver_status = ver_status_enum.value
+        receipt_dict = receipt.to_dict() if receipt is not None else None
+
         with (
             WalEventLedger(self.workspace_dir / "ledger.sqlite3") as ledger,
             ExperimentStore(self.workspace_dir / "experiments.sqlite3") as store,
@@ -696,14 +856,15 @@ class SurvivalDiscoveryWorkflow:
                 dataset_id,
                 selected_model,
                 "harrell_c_index",
-                cv_metrics[selected_model]["harrell_c_index"],
+                raw_hc[selected_model],
                 seed,
-                {"censoring_rate": censor_rate, "medical_validity_claim": False, "ipcw_ibs": cv_metrics[selected_model]["mean_fold_ipcw_ibs"]},
+                {"censoring_rate": censor_rate, "medical_validity_claim": False, "ipcw_ibs": cv_metrics[selected_model]["mean_fold_ipcw_ibs"], "verification_status": ver_status},
             )
             rep_doc = {
                 "run_id": run_id,
                 "created_at": utc_now_iso(),
                 "dataset_sha256": ds_sha,
+                "plan_artifact_sha256": plan_sha,
                 "censoring_rate": censor_rate,
                 "selected_model": selected_model,
                 "cv_metrics": cv_metrics,
@@ -711,9 +872,26 @@ class SurvivalDiscoveryWorkflow:
                 "loco_ood_metrics": loco_metrics,
                 "medical_validity_claim": False,
                 "resource_report": mem_rep,
+                "verification_status": ver_status,
+                "verification_reason": ver_reason,
+                "replay_spec": replay_spec.to_dict(),
+                "verification_receipt": receipt_dict,
             }
             rep_sha = registry.put_bytes(strict_json_dumps(rep_doc).encode("utf-8"))
-            ledger.append(f"{run_id}:done", "SURVIVAL_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "selected_model": selected_model, "medical_validity_claim": False}, actor="amde_v8.survival")
+            ledger.append(
+                f"{run_id}:done",
+                "SURVIVAL_DISCOVERY_COMPLETED",
+                {
+                    "report_sha256": rep_sha,
+                    "plan_artifact_sha256": plan_sha,
+                    "selected_model": selected_model,
+                    "medical_validity_claim": False,
+                    "verification_status": ver_status,
+                    "spec_sha256": replay_spec.spec_sha256(),
+                    "receipt_sha256": receipt.receipt_sha256 if receipt is not None else None,
+                },
+                actor="amde_v8.survival",
+            )
             ok_chain, head_seq, chain_msg = ledger.verify_chain_streaming()
             if not ok_chain:
                 raise RuntimeError(f"WAL ledger verification failed: {chain_msg}")
@@ -730,6 +908,10 @@ class SurvivalDiscoveryWorkflow:
             resource_report=mem_rep,
             report_artifact_sha256=rep_sha,
             ledger_head_seq=head_seq,
+            verification_status=ver_status,
+            verification_reason=ver_reason,
+            replay_spec=replay_spec.to_dict(),
+            verification_receipt=receipt_dict,
         )
 
 

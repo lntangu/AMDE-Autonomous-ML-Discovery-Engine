@@ -1,15 +1,15 @@
-# AMDE V8 — Traceable Adversarial Findings Matrix (Reviewers A, B, C, D & E)
+# AMDE V8 — Traceable Adversarial Findings Matrix (Reviewers A–I)
 
-Reconciles every verified finding across all five independent read-only adversarial audits on PR #59 (`feat/v8-aim-unified-integration-and-ceiling`). Deduplicated overlaps are cross-referenced explicitly without dropping any distinct defect.
+Reconciles every verified finding across all nine independent read-only adversarial audits on PR #59 (`feat/v8-aim-unified-integration-and-ceiling`). Deduplicated overlaps are cross-referenced explicitly without dropping any distinct defect.
 
 ---
 
 ## Summary Status
 
-- **CRITICAL:** 1/1 fixed (`C#1` `ks_two_sample_stat` tie bug).
-- **HIGH:** **20/20 fixed** (`A#1..A#4`, `B#H1..H7`, `C#2..C#7`, `D#H1..H6`). `A#3` verified **`PASS`** by independent read-only **Reviewer E** (`3d33996f`) after closing `#1`–`#11` and residuals `R1`–`R4`.
-- **MEDIUM:** Fixed and regression-tested across Waves 1–6 (including `E#5`–`E#8`, `R1`–`R2`).
-- **LOW:** Highest-ROI security, numerical, durability, and calibration items fixed (`B#L1..L4`, `D#L14..L17`, `E#9`–`E#11`, `R3`–`R4`); cosmetic/platform-deferred items documented explicitly.
+- **CRITICAL:** **9/9 fixed** (`C#1` + Round 1 Campaign `F-01`, `G-01..G-06`, `H-01`).
+- **HIGH:** **20/20** (Reviewers A–E) + Campaign Round 1–4 verified HIGH findings (`F-02..F-07`, `G-07..G-08`, `G-11..G-15`, `H-02..H-08`, `H-10..H-12`, `H-16..H-17`, `R4-01..R4-03`, `F#SOAK-1`) fixed and regression-tested (`G-09` partial: unrounded gating & `matched_budget_units` fixed; `n>=12`/API label deferred; `G-10` deferred). `A#3` verified **`PASS`** by independent read-only **Reviewer E** (`3d33996f`).
+- **MEDIUM / LOW:** High-ROI security, numerical, durability, portability, and receipt findings fixed (`R4-04..R4-10`, `cli.py` `REJECTED` receipt gate, `E#5..E#11`, `R1..R4`, `F#UX-1..3`). Deferred backlog is enumerated explicitly below; no zero-defect claim is made.
+- **Closure Envelope Statement:** `NO_KNOWN_UNMITIGATED_VERIFIED_CRITICAL_OR_HIGH_DEFECTS_WITHIN_DECLARED_TEST_ENVELOPE` (applies only after final local suites and 37/37 cross-platform CI pass on the pushed SHA; excludes explicitly deferred `G-09` (`n>=12` floor)/`G-10` and open upstream optional-provider CVEs).
 
 ---
 
@@ -127,3 +127,61 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | `F#UX-1` | MEDIUM | `src/amde_v8/pipeline.py:DiscoveryPipeline.run` | `report_payload` omitted `"dataset_sha256"`, breaking `verify_and_replay_bundle` on `DiscoveryPipeline` / `slice1` / `discover` bundles | **FIXED** (added `"dataset_sha256": ds_sha` to `report_payload`) | `test_v8_cli_ux_and_replay.py`, `test_v8_soak_and_recovery.py`, `evidence/v8_product_e2e_profile.json` |
 | `F#UX-2` | MEDIUM | `src/amde_v8/cli.py` | Raw tracebacks on bad JSON / missing VOI keys; `replay` silently created ghost empty DB on nonexistent dir; no user CSV workflow | **FIXED** (structured JSON `exit 2` w/ `hint`, fail-closed `replay` + `--bundle`, added `discover --csv`, `--agkti` on `info`/`doctor`, `benchmark-audit` extended) | `test_v8_cli_ux_and_replay.py` |
 | `F#UX-3` | LOW | `src/amde_v8/kaggle_readiness.py` | Stale `CONTRACT_ONLY_BASELINE_DEFERRED` label for `time_series_forecasting` (and missing ranking/survival CPU entries) | **FIXED** (`COMPETITION_TASK_SUPPORT` updated honestly) | `test_cli_doctor_info_agkti_benchmark_audit_and_kaggle_labels` |
+
+---
+
+## Ultimate Total Engineering Campaign — Reviewers F, G, H & I (Post-`351aa95`)
+
+### Wave A — `src/amde_v75/` (Reviewer H `a73fceb6`)
+
+| ID | Severity | File & Symbol | Fix Summary | Status | Evidence |
+|---|---|---|---|---|---|
+| `H-01`, `H-02` | CRIT/HIGH | `knowledge.py` | Traversal/abs/symlink/NUL/colon/size-cap rejection + `O_NOFOLLOW` + verified-bytes cache (no post-verify TOCTOU) | **FIXED** | `test_v8_ultimate_campaign_regressions.py` |
+| `H-03`, `H-24`, `H-25` | HIGH/LOW | `data.py` | Symlink check pre-`.resolve()` + `_read_regular_bounded`; `ExperimentStore` close on init error; atomic `export_jsonl`, streaming `file_digest`, `strict_json_loads` | **FIXED** | `test_v75_*.py`, `test_v8_ultimate_campaign_regressions.py` |
+| `H-04`, `H-29` | HIGH/LOW | `ir.py` | Python↔Rust `-0.0` bitwise parity (`0.0 if x is None else float(x)`); `bool` rejected in `const.value` & depth cap; inlined finite checks & iterative validator | **FIXED** | `test_v75_*.py`, Reviewer I live parity |
+| `H-05..H-08`, `H-29` | HIGH/LOW | `sandbox.py` | Finite/non-`bool` timeouts & caps; strip `Auth`/`Cookie`/`Proxy-Auth` on cross-origin redirect & reject `Host`/`Connection`; POSIX `pgid`/`SIGKILL`; Windows daemon pipe drain w/ cap & `cancel_event`; lowercased `allowed_hosts`, port `0` rejected | **FIXED** | `test_v8_ultimate_campaign_regressions.py` (Windows path code-audited only) |
+| `H-09` | MED | `core.py` | Expanded `redact_env` (`PASS`, `COOKIE`, `SESSION`, `BEARER`, `PRIVATE`, `DATABASE_URL`, `*_PAT`, `LD_PRELOAD`, `PYTHONSTARTUP`, `BASH_ENV`, etc.) | **FIXED** | `test_v8_ultimate_campaign_regressions.py` |
+| `H-10..H-13`, `H-29` | HIGH/MED | `classic.py` | Canonical `-0.0 -> +0.0` SHA-256 `_row_hash` + fast numeric path; cache key includes `(ds_sha, task, cv_folds, metric_id, cname, seed)`; strict `metric_id` allowlist; non-finite CV rejected; 2D/width `predict()` check | **FIXED** | `test_v8_ultimate_campaign_regressions.py` |
+| `H-14`, `H-20` | MED | `compute.py`, `adapters/aim_ultra_ga.py` | Native errors mapped to `DivergenceError`/`ValidationError`; `_git_show_bytes` uses `_run_raw` (4 MiB cap) | **FIXED** | `test_v75_*.py` |
+
+### Wave B — `src/amde/aim_ultra/` (Reviewer G `cbc8a6f3`)
+
+| ID | Severity | File & Symbol | Fix Summary | Status | Evidence |
+|---|---|---|---|---|---|
+| `G-01`, `G-02` | CRIT | `ledger_wal.py` | `_check_anchor_matches_locked` inside `BEGIN IMMEDIATE` + cross-check recovered `ledger_meta` + guarded `in_transaction` `ROLLBACK` + sync anchor post-`COMMIT` (`R4-01`) | **FIXED** | `tests/aim_ultra/`, `test_reviewer_i_round4_regressions` |
+| `G-03`, `G-06`, `G-23` | CRIT/LOW | `amf/lifecycle.py`, `amf/benchmark.py` | Verify `actor_role`, `from_state is None => DISCOVERED`, `slot_updates`, anchor, `model_id`, reject fixture `reference_report`, `rollback_slot` checks `restore_id`; `ModelBenchmarkReport` bounds; bf16 default `False` | **FIXED** | `tests/aim_ultra/`, `test_v8_ultimate_campaign_regressions.py` |
+| `G-04` | CRIT | `agent_exec.py` | CAS SHA-256 verification, `verdict == "PASS"`, `base_commit_sha`/`owned_paths`, deep-copied `frozen_proposal`, deterministic `committed_eid` blocks replay | **FIXED** | `tests/aim_ultra/`, `test_v8_ultimate_campaign_regressions.py` |
+| `G-05`, `G-25` | CRIT/LOW | `memory.py` | CAS SHA-256 + `split_role`/`entry_id`/`key` binding + `recover_verified_entries_from_ledger` checks `actor_role`/`dedup_key`/anchor; 32 MiB snapshot cap | **FIXED** | `tests/aim_ultra/`, `test_v8_ultimate_campaign_regressions.py` |
+| `G-07`, `G-08`, `G-17`, `G-13` | HIGH/MED | `providers/connectors.py`, `providers/kaggle.py` | Pre-write in-memory SHA-256 verification + `mkstemp`/`fsync`/`os.replace` + `raw_dest` symlink guard (`R4-02`); regex-split mutating verbs; strict HF `revision`; `.as_posix()` | **FIXED** | `test_v8_ultimate_campaign_regressions.py`, `test_reviewer_i_round4_regressions` |
+| `G-11`, `G-12`, `G-14`, `G-15`, `G-22`, `G-26` | HIGH/MED | `amf/portfolio.py`, `amf/training.py`, `amf/runtime_adapter.py`, `world_model.py` | Lifecycle re-check + per-task latency; per-token masked KL + safetensors overflow guard; `__call__` fallback; finite/non-`bool` checks & shared `ei` | **FIXED** | `tests/aim_ultra/`, `test_v8_ultimate_campaign_regressions.py` |
+| `G-09`, `G-18`, `G-20` | HIGH/MED | `alg_portfolio.py`, `scheduler.py`, `failure_atlas.py` | Unrounded CI/diff gating (`1e-12` tol) + `arm.matched_budget_units`; SHA suffix & rollback on persist error; live `reconcile_pending()` & row integrity | **PARTIAL** | `tests/aim_ultra/` (`n>=12` floor/label, incremental cycle check, conn reuse deferred) |
+
+### Wave C — `src/amde_v8/` & P1 Canonical Receipts (Reviewer F `314d5fc1` + H)
+
+| ID | Severity | File & Symbol | Fix Summary | Status | Evidence |
+|---|---|---|---|---|---|
+| `F-01`, `F-07`, `F-13` | CRIT/HIGH/MED | `time_series_pack.py` | `fb_at = target_idx + 1 + feedback_delay`; validate `exogenous`/`stream_preds`/`bool`; empty coverage `None`; fixed `len(ev_widths)`; **canonical `amde.verification_receipt/1.0`** | **FIXED** | `test_v8_time_series_pack.py`, `test_v8_ultimate_campaign_regressions.py` |
+| `F-02` | HIGH | `evolution.py` | `posixpath.normpath` + reject abs/`..` + Windows drive letters (`R4-08`) + recompute protected boundary | **FIXED** | `test_v8_ultimate_campaign_regressions.py`, `test_reviewer_i_round4_regressions` |
+| `F-03`, `F-08`, `F-09` | HIGH/MED | `survival.py` | `_stratified_event_folds` (`tr>=6`, `events>=2`), fold-local `_safe_time_grid`, `cohorts` in `ds_sha`, `min_g`/`tau`/finite `S`, vectorized CoxPH; **canonical `amde.verification_receipt/1.0`** | **FIXED** | `test_v8_survival_and_ranking_packs.py`, `test_v8_ultimate_campaign_regressions.py` |
+| `F-04`, `F-05` | HIGH | `research_intelligence.py` | Idempotent `wm.get_entity()`; explicit `VERIFIED`/`CONTRADICTED`/`REFUTED`/`ERROR` branching (never refutes on `ERROR`) | **FIXED** | `test_v8_*.py` |
+| `F-06`, `F-10..F-12` | HIGH/MED | `ranking.py` | Finite ratings, dup `(u,i)` averaging, uniform `item_features`, `evaluate_query_groups` length check, overflow-safe masked sigmoid, `ds_sha` shape/dtype/`query_ids`, unrounded selection; **canonical `amde.verification_receipt/1.0`** | **FIXED** | `test_v8_survival_and_ranking_packs.py`, `test_v8_ultimate_campaign_regressions.py` |
+| `F-14`, `H-16`, `H-17`, `H-19`, `H-21..H-23`, `H-26`, `H-28` | HIGH/MED | `voi.py`, `spatiotemporal_4d.py`, `neural_providers.py`, `text.py`, `task_contract.py`, `compat.py`, `knowledge_atlas.py`, `failure_frontier.py` | Strict length/finite/non-`bool` checks, 4D checkpoint binding, attention-mask audio pooling, `_fitted`/`max_features`/`top_k`, `seen_fm_ids`, atomic rollback | **FIXED** | `test_v8_ultimate_campaign_regressions.py`, `test_v8_*.py` |
+
+### Round 4 Adversarial Diff Review — Reviewer I (`30ba7431`, initial `FAIL` → all 10 + out-of-diff `cli.py` fixed)
+
+| ID | Severity | File & Symbol | Resolution | Regression Test |
+|---|---|---|---|---|
+| `R4-01` | HIGH | `aim_ultra/ledger_wal.py:393-406` | Moved anchor atomic write strictly after `conn.execute("COMMIT;")` | `test_reviewer_i_round4_regressions` |
+| `R4-02` | HIGH | `aim_ultra/providers/connectors.py:223` | Removed OS-ancestor symlink rejection (preserves macOS `/var -> /private/var`); kept `raw_dest` symlink guard | `test_reviewer_i_round4_regressions` |
+| `R4-03` | HIGH | `amde_v8/time_series_pack.py` | Rejected `bool` in `causal_impute_series` & `detect_causal_anomalies`; distinct `ds_sha` tags for `None`/`NaN`/`+inf`/`-inf` | `test_reviewer_i_round4_regressions` |
+| `R4-04` | MED | `amde_v75/classic.py` | Preserved exact int hashing for `abs(v) > 2**53` & caught `OverflowError` on `10**400` | `test_reviewer_i_round4_regressions` |
+| `R4-05` | MED | `amde_v75/{data,knowledge}.py` | Replaced Linux-only `errno == 40` with portable `errno.ELOOP` | Verified cross-platform |
+| `R4-06` | MED | `amde_v8/ranking.py` | Typed `query_ids` in `ds_sha` (`[type(q).__name__, str(q)]`) | `test_reviewer_i_round4_regressions` |
+| `R4-07` | MED | `amde_v75/sandbox.py` | Skip closing pipe streams still held by live daemon reader threads; catch `(OSError, ValueError, RuntimeError)` | Code-verified (Windows) |
+| `R4-08` | LOW | `amde_v8/evolution.py` | Rejected Windows drive-letter absolute paths (`^[A-Za-z]:`) | `test_reviewer_i_round4_regressions` |
+| `R4-09` | LOW | `amde_v8/survival.py` | Added `int(np.sum(tr_m)) < 6` to LOCO skip guard | `test_reviewer_i_round4_regressions` |
+| `R4-10` | LOW | `amde_v8/ranking.py` | Rebuilt `rp_buckets` & folds locally inside receipt replay block | `test_p1_all_three_domain_packs_emit_cli_replayable_receipts` |
+| Out-of-diff | MED | `amde_v8/cli.py:655-659` | `replay --bundle` now requires `rec_obj.verdict == "VERIFIED"` (exits `2` on hash-consistent `REJECTED`) | `test_reviewer_i_round4_regressions` |
+
+### Explicitly Deferred Backlog (Non-Blocking for Current Envelope)
+- `G-09` (`n>=12` power floor enforcement & `status="PROMOTED"` API label), `G-10` (`dse_engine.py` certificate/ledger check), `G-16` (`kaggle.py` `push_kernel` locking/re-hash), `G-18` (incremental cycle check), `G-19` (`memory_index.py` `RLock` + sidecar symlink), `G-20` (connection reuse), `G-21` (`amf/ingestion.py`), `G-22` (`train.jsonl` symlink/hash), `G-24` (`amf/registry.py` symlink), `G-25` (`O(1)` key index + `RLock`), `G-27` (`amf/optimization.py`), `G-28` (`strategic.py`/`workflows.py` minor), `F-15..F-19`, `H-15` (`canonicalize_program_json` docstring / dead export), `H-18`, `H-27`, `agent_exec.py` optional legacy `"verdict"` key, and `discovery_engine.py` `StratifiedKFold` fold ordering vs `StratifiedGroupKFold`.

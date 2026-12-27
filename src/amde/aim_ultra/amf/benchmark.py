@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-import os
 from pathlib import Path
 import time
-from typing import Any, Callable, Mapping, Protocol, Sequence, runtime_checkable
+from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
 from ..contracts import (
     CanonicalRecord,
@@ -116,6 +115,25 @@ class ModelBenchmarkReport(CanonicalRecord):
     schema_version: str = SCHEMA_VERSION
     latency_median_ms: float | None = None
     latency_p95_ms: float | None = None
+
+    def __post_init__(self) -> None:
+        require_int_not_bool(self.task_count, "task_count", min_value=0)
+        require_int_not_bool(self.total_tokens, "total_tokens", min_value=0)
+        require_finite_float(self.overall_accuracy, "overall_accuracy", min_value=0.0, max_value=1.0)
+        if self.heldout_accuracy is not None:
+            require_finite_float(self.heldout_accuracy, "heldout_accuracy", min_value=0.0, max_value=1.0)
+        require_finite_float(self.invalid_output_rate, "invalid_output_rate", min_value=0.0, max_value=1.0)
+        if self.brier_score is not None:
+            require_finite_float(self.brier_score, "brier_score", min_value=0.0, max_value=1.0)
+        if self.ece_calibration is not None:
+            require_finite_float(self.ece_calibration, "ece_calibration", min_value=0.0, max_value=1.0)
+        require_finite_float(self.mean_latency_ms, "mean_latency_ms", min_value=0.0)
+        require_finite_float(self.throughput_tasks_per_s, "throughput_tasks_per_s", min_value=0.0)
+        require_finite_float(self.total_cost_usd, "total_cost_usd", min_value=0.0)
+        for opt_name in ("peak_rss_mib", "peak_vram_mib", "latency_median_ms", "latency_p95_ms"):
+            val = getattr(self, opt_name)
+            if val is not None:
+                require_finite_float(val, opt_name, min_value=0.0)
 
 
 def _score_task(task: BenchmarkTask, out: ModelOutput) -> tuple[bool, bool, float, str]:
@@ -668,7 +686,7 @@ def resolve_cuda_dtype_policy(
                     )
                 resolved = "float16" if norm == "auto" else norm
                 return resolved, effective_allow_bf16
-        effective_allow_bf16 = True if allow_bf16 is None else bool(allow_bf16)
+        effective_allow_bf16 = False if allow_bf16 is None else bool(allow_bf16)
         if norm == "bfloat16" and not effective_allow_bf16:
             raise ContractValidationError("bfloat16 requested while allow_bf16=False")
         if norm == "auto":

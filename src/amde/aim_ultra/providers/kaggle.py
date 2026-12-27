@@ -17,7 +17,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import importlib
 import importlib.util
-import json
 import logging
 import os
 from pathlib import Path
@@ -373,7 +372,7 @@ class KaggleProviderAdapter:
         if dest.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at bundle_dir: {dest}")
         dest.mkdir(parents=True, exist_ok=True)
-        code_name = validate_safe_relpath(src.name)
+        code_name = validate_safe_relpath(src.name).as_posix()
         target_code = dest / code_name
         if target_code.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at bundle code file: {target_code}")
@@ -646,7 +645,7 @@ class KaggleProviderAdapter:
         fn = kh.dataset_download if resource_kind == "dataset" else kh.model_download
         kwargs: dict[str, Any] = {}
         if path is not None:
-            kwargs["path"] = validate_safe_relpath(path)
+            kwargs["path"] = validate_safe_relpath(path).as_posix()
         if output_dir is not None:
             kwargs["output_dir"] = str(output_dir)
         local_path = fn(h_clean, **kwargs)

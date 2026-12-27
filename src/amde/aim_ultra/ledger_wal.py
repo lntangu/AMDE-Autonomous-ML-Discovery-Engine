@@ -238,10 +238,30 @@ class WalEventLedger:
                         "INSERT INTO ledger_meta (id, head_seq, head_sha256, updated_at) VALUES (1, ?, ?, ?);",
                         (count, expected_prev if count > 0 else GENESIS_HASH, utc_now_iso()),
                     )
+                    head_sha_rec = expected_prev if count > 0 else GENESIS_HASH
+                    self._check_anchor_matches_locked(count, head_sha_rec)
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
+
+    def _check_anchor_matches_locked(self, cur_seq: int, cur_sha: str) -> None:
+        if self.anchor_path.is_symlink():
+            raise TamperDetectedError(f"Symlink rejected at anchor sidecar: {self.anchor_path}")
+        if not self.anchor_path.exists():
+            return
+        try:
+            anchor = strict_json_loads(self.anchor_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise TamperDetectedError(f"Malformed anchor sidecar: {exc}") from exc
+        if not isinstance(anchor, dict):
+            raise TamperDetectedError(f"Anchor sidecar must be JSON object, got {type(anchor).__name__}")
+        anc_seq = anchor.get("ledger_seq", -1)
+        if isinstance(anc_seq, bool) or not isinstance(anc_seq, int) or anc_seq != cur_seq or anchor.get("head_sha256") != cur_sha:
+            raise TamperDetectedError(
+                f"Anchor sidecar mismatch against WAL head (anchor=({anc_seq}, {anchor.get('head_sha256')}), db=({cur_seq}, {cur_sha})); refusing to overwrite tamper evidence"
+            )
 
     @staticmethod
     def _event_digest(body: Mapping[str, Any], *, check_forbidden_keys: bool = True) -> str:
@@ -344,8 +364,11 @@ class WalEventLedger:
                 meta = conn.execute("SELECT head_seq, head_sha256 FROM ledger_meta WHERE id = 1;").fetchone()
                 if meta is None:
                     raise BrokenChainError("ledger_meta row missing during append")
-                seq = int(meta[0]) + 1
+                cur_seq = int(meta[0])
                 prev_sha = str(meta[1])
+                had_anchor = self.anchor_path.exists() or self.anchor_path.is_symlink()
+                self._check_anchor_matches_locked(cur_seq, prev_sha)
+                seq = cur_seq + 1
 
                 body = {
                     "schema_version": SCHEMA_VERSION,
@@ -372,6 +395,15 @@ class WalEventLedger:
                 if conn.in_transaction:
                     conn.execute("ROLLBACK;")
                 raise
+            if had_anchor:
+                anchor = {
+                    "schema_version": SCHEMA_VERSION,
+                    "ledger_seq": seq,
+                    "head_sha256": event_sha,
+                    "updated_at": event_ts,
+                    "source_kind": "sqlite_wal",
+                }
+                _atomic_write_text(self.anchor_path, strict_canonical_json(anchor) + "\n")
 
         rec = dict(body)
         rec["event_sha256"] = event_sha
@@ -426,7 +458,8 @@ class WalEventLedger:
                     expected_prev = recomputed
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
 
         head_sha = expected_prev if count > 0 else GENESIS_HASH
@@ -619,15 +652,17 @@ class WalEventLedger:
         return events
 
     def export_anchor(self, target_path: str | Path | None = None) -> dict[str, Any]:
-        """Write atomic head anchor sidecar matching `AppendOnlyEventLedger` fields."""
-        head = self.fast_head()
+        """Verify WAL chain (and existing anchor sidecar) then write atomic head anchor."""
         anchor_target = Path(target_path) if target_path is not None else self.anchor_path
         if anchor_target.is_symlink():
             raise TamperDetectedError(f"Symlink rejected at anchor path: {anchor_target}")
+        verify_res = self.verify_chain_streaming(
+            require_anchor=(anchor_target == self.anchor_path and anchor_target.exists())
+        )
         anchor = {
             "schema_version": SCHEMA_VERSION,
-            "ledger_seq": head["head_seq"],
-            "head_sha256": head["head_sha256"],
+            "ledger_seq": verify_res["count"],
+            "head_sha256": verify_res["head_sha256"],
             "updated_at": utc_now_iso(),
             "source_kind": "sqlite_wal",
         }

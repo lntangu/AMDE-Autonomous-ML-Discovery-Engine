@@ -186,6 +186,11 @@ def check_version_compatible(required_major_minor: str, actual: str) -> bool:
 
 
 def redact_env(env: Mapping[str, str]) -> dict[str, str]:
-    """Strip potential secrets before logging or spawning isolated subprocesses."""
-    deny = ("TOKEN", "KEY", "SECRET", "PASSWORD", "CREDENTIAL", "AUTH")
-    return {k: v for k, v in env.items() if not any(d in k.upper() for d in deny)}
+    """Strip potential secrets and loader-hijacking vars before logging or spawning isolated subprocesses."""
+    deny_substrings = ("TOKEN", "KEY", "SECRET", "PASSWORD", "CREDENTIAL", "AUTH", "PASS", "COOKIE", "SESSION", "BEARER", "PRIVATE", "DATABASE_URL")
+    deny_exact = frozenset({"LD_PRELOAD", "LD_LIBRARY_PATH", "PYTHONSTARTUP", "PYTHONINSPECT", "BASH_ENV", "ENV", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GITHUB_PAT"})
+    return {
+        k: v
+        for k, v in env.items()
+        if k.upper() not in deny_exact and not any(d in k.upper() for d in deny_substrings) and not k.upper().endswith("_PAT")
+    }

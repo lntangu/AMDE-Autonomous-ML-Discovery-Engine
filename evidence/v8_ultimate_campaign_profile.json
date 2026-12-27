@@ -1,0 +1,74 @@
+{
+  "base_commit": "351aa95050bc0a9c10b758fc893e0462598cce97",
+  "cpus": 6,
+  "domain_packs": {
+    "adaptive_engine_bc300": {
+      "first_ms": 1126.52,
+      "verification_status": "VERIFIED",
+      "warm_ms": 1083.46
+    },
+    "numerical_optimization": {
+      "ms": 179.98,
+      "verification_status": "VERIFIED"
+    },
+    "ranking_recommendation": {
+      "ms": 75.28,
+      "receipt_schema": "amde.verification_receipt/1.0",
+      "verification_status": "VERIFIED"
+    },
+    "scientific_experimentation": {
+      "ms": 165.66,
+      "outcomes": 2
+    },
+    "survival_analysis": {
+      "ms": 89.89,
+      "receipt_schema": "amde.verification_receipt/1.0",
+      "verification_status": "VERIFIED"
+    },
+    "tabular_ml_pipeline": {
+      "first_ms": 655.56,
+      "replay_verify_ms": 1.65,
+      "steady_ms": 65.74,
+      "verification_status": "VERIFIED"
+    },
+    "time_series_forecasting": {
+      "ms": 1248.44,
+      "receipt_schema": "amde.verification_receipt/1.0",
+      "verification_status": "VERIFIED"
+    }
+  },
+  "imports_and_cli": {
+    "cli_doctor": {
+      "iqr_ms": 35.84,
+      "max_ms": 283.92,
+      "median_ms": 234.38,
+      "min_ms": 232.16,
+      "trials": 5
+    },
+    "cli_info": {
+      "iqr_ms": 21.34,
+      "max_ms": 193.41,
+      "median_ms": 163.46,
+      "min_ms": 149.75,
+      "trials": 5
+    },
+    "cold_import_amde_v8": {
+      "iqr_ms": 1.8,
+      "max_ms": 53.7,
+      "median_ms": 46.1,
+      "min_ms": 43.84,
+      "trials": 7
+    },
+    "cold_import_replay_contract": {
+      "iqr_ms": 6.32,
+      "max_ms": 105.56,
+      "median_ms": 95.28,
+      "min_ms": 92.65,
+      "trials": 7
+    }
+  },
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "schema": "amde-v8-ultimate-campaign-profile/1.0",
+  "vmhwm_peak_rss_mb": 216.38
+}

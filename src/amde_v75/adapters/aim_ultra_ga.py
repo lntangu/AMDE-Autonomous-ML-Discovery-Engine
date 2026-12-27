@@ -67,16 +67,26 @@ class AimUltraGaAdapter:
         self.timeout_s = timeout_s
 
     def _git_show_bytes(self, spec: str) -> bytes:
-        res = self.runner.run(
-            ["git", "--no-optional-locks", f"--git-dir={self.git_dir}", "show", spec],
-            timeout_s=self.timeout_s,
-            extra_env={"GIT_TERMINAL_PROMPT": "0"},
-        )
+        argv = ["git", "--no-optional-locks", f"--git-dir={self.git_dir}", "show", spec]
+        env = {"GIT_TERMINAL_PROMPT": "0"}
+        if hasattr(self.runner, "_run_raw"):
+            rc, out_b, err_b, timed_out, _, _, _, out_trunc, _, _ = self.runner._run_raw(
+                argv, timeout_s=self.timeout_s, extra_env=env, max_output_bytes=4 * 1024 * 1024
+            )
+            if timed_out:
+                raise TimeoutError(f"git show timed out after {self.timeout_s}s")
+            if out_trunc:
+                raise RuntimeError(f"git show output truncated (>4 MiB) for {spec!r}")
+            if rc != 0:
+                raise RuntimeError(f"git show failed (rc={rc}): {err_b.decode('utf-8', errors='replace').strip()}")
+            return out_b
+        res = self.runner.run(argv, timeout_s=self.timeout_s, extra_env=env, max_output_bytes=4 * 1024 * 1024)
         if res.timed_out:
             raise TimeoutError(f"git show timed out after {self.timeout_s}s")
+        if res.stdout_truncated:
+            raise RuntimeError(f"git show output truncated (>4 MiB) for {spec!r}")
         if res.returncode != 0:
             raise RuntimeError(f"git show failed (rc={res.returncode}): {res.stderr.strip()}")
-        # Preserve raw exact bytes via direct subprocess check only when verifying CRLF receipts
         return res.stdout.encode("utf-8")
 
     def verify_ga_anchor(self) -> AdapterResult:

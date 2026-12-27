@@ -57,7 +57,7 @@ class ModelPortfolio:
         self._history: dict[str, list[tuple[list[str], dict[str, float]]]] = {}
         self._health: dict[str, ModelHealthStatus] = {}
         self._pinned_versions: dict[str, str] = {}
-        self._expected_latency_ms: dict[str, float] = {}
+        self._expected_latency_ms: dict[str, dict[str, float]] = {}
 
     def register_route(
         self,
@@ -79,12 +79,13 @@ class ModelPortfolio:
             self._health.setdefault(mid, ModelHealthStatus.HEALTHY)
         if task_category in self._routes:
             self._history.setdefault(task_category, []).append(
-                (list(self._routes[task_category]), dict(self._expected_latency_ms))
+                (list(self._routes[task_category]), dict(self._expected_latency_ms.get(task_category, {})))
             )
         self._routes[task_category] = list(model_ids)
+        cat_lat = self._expected_latency_ms.setdefault(task_category, {})
         if expected_latency_ms:
             for k, v in expected_latency_ms.items():
-                self._expected_latency_ms[k] = require_finite_float(v, "expected_latency_ms", min_value=0.0)
+                cat_lat[k] = require_finite_float(v, "expected_latency_ms", min_value=0.0)
 
     def set_health(self, model_id: str, status: ModelHealthStatus) -> None:
         self.registry.get(model_id)
@@ -115,8 +116,14 @@ class ModelPortfolio:
             )
 
         skip_reason: str | None = None
+        cat_lat = self._expected_latency_ms.get(task_category, {})
         for idx, mid in enumerate(chain):
             card = self.registry.get(mid)
+            if self.lifecycle_controller is not None:
+                st = self.lifecycle_controller.state_of(mid)
+                if st not in (ModelLifecycleState.QUALIFIED, ModelLifecycleState.ACTIVE):
+                    skip_reason = skip_reason or f"{mid}:lifecycle_{st.value}"
+                    continue
             h_status = self._health.get(mid, ModelHealthStatus.HEALTHY)
             if h_status == ModelHealthStatus.UNHEALTHY:
                 skip_reason = skip_reason or f"{mid}:unhealthy"
@@ -138,7 +145,7 @@ class ModelPortfolio:
                     skip_reason = skip_reason or f"{mid}:ram_exceeded"
                     continue
             if con.max_latency_ms is not None:
-                est_lat = self._expected_latency_ms.get(mid)
+                est_lat = cat_lat.get(mid)
                 if est_lat is None:
                     skip_reason = skip_reason or f"{mid}:latency_unknown"
                     continue
@@ -171,5 +178,5 @@ class ModelPortfolio:
             raise ProvenanceError(f"No prior route snapshot to roll back for {task_category!r}")
         prev_route, prev_lat = hist.pop()
         self._routes[task_category] = prev_route
-        self._expected_latency_ms = prev_lat
+        self._expected_latency_ms[task_category] = prev_lat
         return list(prev_route)

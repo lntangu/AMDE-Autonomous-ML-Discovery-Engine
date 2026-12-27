@@ -48,7 +48,17 @@ class EvolutionProposal:
 
 
 def is_protected_path(rel_path: str) -> bool:
-    norm = rel_path.replace("\\", "/").lstrip("./")
+    import posixpath
+    import re
+
+    raw = rel_path.replace("\\", "/")
+    if raw.startswith("/") or "\x00" in raw or re.match(r"^[A-Za-z]:", raw):
+        return True
+    norm = posixpath.normpath(raw)
+    if norm == ".." or norm.startswith("../"):
+        return True
+    if norm.startswith("./"):
+        norm = norm[2:]
     return any(norm == p or norm.startswith(p) for p in PROTECTED_PATH_PREFIXES)
 
 
@@ -110,5 +120,10 @@ class ControlledSelfEvolution:
             raise SecurityBoundaryError(f"Proposal {proposal.proposal_id} was rejected due to regression")
         if not proposal.independent_verification_passed:
             raise SecurityBoundaryError(f"Proposal {proposal.proposal_id} lacks independent verification")
-        if proposal.requires_human_approval and not human_approved:
+        if proposal.approval_status not in ("READY_FOR_REVIEW", "PENDING_HUMAN_APPROVAL"):
+            raise SecurityBoundaryError(f"Proposal {proposal.proposal_id} approval_status={proposal.approval_status!r} does not permit apply")
+        # Recompute protected-boundary flag from normalized target_paths instead of trusting deserialized flags (F-02).
+        touches_protected = proposal.touches_protected_boundary or any(is_protected_path(p) for p in proposal.target_paths)
+        requires_human = proposal.requires_human_approval or touches_protected or ("security" in proposal.bottleneck_summary.lower())
+        if requires_human and not human_approved:
             raise SecurityBoundaryError(f"Proposal {proposal.proposal_id} touches protected boundary and requires human approval")

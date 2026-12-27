@@ -150,7 +150,11 @@ class ModelLifecycleController:
             try:
                 params = inspect.signature(self.ledger.verify_chain).parameters
                 if "require_anchor" in params:
-                    self.ledger.verify_chain(require_anchor=False)
+                    has_anc = bool(
+                        hasattr(self.ledger, "anchor_path")
+                        and (self.ledger.anchor_path.exists() or self.ledger.anchor_path.is_symlink())
+                    )
+                    self.ledger.verify_chain(require_anchor=has_anc)
                 else:
                     self.ledger.verify_chain()
             except (TypeError, ValueError):
@@ -172,6 +176,9 @@ class ModelLifecycleController:
         for ev in events:
             if not isinstance(ev, Mapping):
                 continue
+            ev_role = str(ev.get("actor_role") or "")
+            if ev_role not in (AuthorityRole.VERIFIER.value, AuthorityRole.PROMOTION_GATE.value):
+                raise TamperDetectedError(f"Untrusted actor_role={ev_role!r} in AMF_LIFECYCLE_TRANSITION event")
             payload = ev.get("payload")
             if not isinstance(payload, Mapping):
                 raise TamperDetectedError("Invalid AMF_LIFECYCLE_TRANSITION payload in ledger")
@@ -191,8 +198,18 @@ class ModelLifecycleController:
             else:
                 step_records = [self._record_from_dict(payload, fallback_ts=fallback_ts)]
 
+            activated_mids: set[str] = set()
             for rec in step_records:
-                if rec.from_state is not None:
+                if rec.actor_role.value != ev_role:
+                    raise TamperDetectedError(
+                        f"Forged payload actor_role={rec.actor_role.value!r} != event actor_role={ev_role!r}"
+                    )
+                if rec.from_state is None:
+                    if rec.to_state != ModelLifecycleState.DISCOVERED:
+                        raise LifecycleTransitionError(
+                            f"Illegal initial ledger transition for {rec.model_id!r}: None -> {rec.to_state.value}"
+                        )
+                else:
                     expected_cur = states.get(rec.model_id, ModelLifecycleState.DISCOVERED)
                     if rec.from_state != expected_cur:
                         raise LifecycleTransitionError(
@@ -204,6 +221,8 @@ class ModelLifecycleController:
                         )
                 states[rec.model_id] = rec.to_state
                 history.append(rec)
+                if rec.to_state == ModelLifecycleState.ACTIVE:
+                    activated_mids.add(rec.model_id)
                 if rec.to_state in (
                     ModelLifecycleState.DEPRECATED,
                     ModelLifecycleState.ARCHIVED,
@@ -231,7 +250,12 @@ class ModelLifecycleController:
                 slot_updates = payload.get("slot_updates")
                 if isinstance(slot_updates, Mapping):
                     for s_key, s_mid in slot_updates.items():
-                        active_by_slot[str(s_key)] = str(s_mid)
+                        smid_s = str(s_mid)
+                        if smid_s not in activated_mids or states.get(smid_s) != ModelLifecycleState.ACTIVE:
+                            raise TamperDetectedError(
+                                f"Unbacked slot_updates entry {s_key!r} -> {smid_s!r} without ACTIVE transition"
+                            )
+                        active_by_slot[str(s_key)] = smid_s
             else:
                 primary_rec = step_records[0]
                 slot_val = payload.get("slot")
@@ -392,6 +416,9 @@ class ModelLifecycleController:
                 raise ProvenanceError(f"Model {model_id!r} evidence_pointer references untrusted ledger actor")
             payload = ev.get("payload", {})
             if isinstance(payload, Mapping):
+                ev_mid = payload.get("model_id")
+                if ev_mid is not None and str(ev_mid) != model_id:
+                    raise ProvenanceError(f"Model {model_id!r} evidence_pointer bound to different model_id {ev_mid!r}")
                 bound = {payload.get("artifact_sha256"), payload.get("report_sha256"), payload.get("sha256")}
                 if evidence_pointer.artifact_sha256 not in bound:
                     # Also allow direct lifecycle pointer references created by rollback/transition events.
@@ -468,6 +495,8 @@ class ModelLifecycleController:
                 )
             if reference_report is not None:
                 require_finite_float(max_regression_drop, "max_regression_drop", min_value=0.0, max_value=1.0)
+                if reference_report.is_fixture_simulated and not allow_fixture_promotion:
+                    raise ProvenanceError("reference_report is FIXTURE_SIMULATED; cannot use for non-fixture qualification")
                 if reference_report.suite_sha256 != benchmark_report.suite_sha256:
                     raise ProvenanceError("reference_report and benchmark_report used different benchmark suites")
                 drop = reference_report.overall_accuracy - benchmark_report.overall_accuracy
@@ -475,6 +504,12 @@ class ModelLifecycleController:
                     raise ModelRegressionError(
                         f"Model {model_id!r} regressed {drop:.4f} vs {reference_report.model_id} (max={max_regression_drop})"
                     )
+                if reference_report.heldout_accuracy is not None and benchmark_report.heldout_accuracy is not None:
+                    ho_drop = reference_report.heldout_accuracy - benchmark_report.heldout_accuracy
+                    if ho_drop > max_regression_drop:
+                        raise ModelRegressionError(
+                            f"Model {model_id!r} heldout_accuracy regressed {ho_drop:.4f} vs {reference_report.model_id} (max={max_regression_drop})"
+                        )
             self._verify_pointer_in_ledger(evidence_pointer, model_id)
 
         if target == ModelLifecycleState.ACTIVE:
@@ -547,11 +582,11 @@ class ModelLifecycleController:
     ) -> str:
         """Roll back an active slot to its previously qualified model (never resurrects ARCHIVED)."""
         assert_authority(role, (AuthorityRole.PROMOTION_GATE, AuthorityRole.VERIFIER), "model_rollback")
-        self._verify_pointer_in_ledger(evidence_pointer, f"slot:{slot}")
         stack = self._previous_active_by_slot.get(slot, [])
         if not stack:
             raise LifecycleTransitionError(f"No previous active model to restore for slot {slot!r}")
         restore_id = stack[-1]
+        self._verify_pointer_in_ledger(evidence_pointer, restore_id)
         restore_state = self._states[restore_id]
         if restore_state == ModelLifecycleState.ARCHIVED:
             raise LifecycleTransitionError(f"Cannot resurrect ARCHIVED model {restore_id!r} via rollback_slot")

@@ -74,9 +74,18 @@ class FailureFrontierStore:
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else None
         self.entries: list[FrontierEntry] = []
-        if self.path and self.path.is_file():
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-            self.entries = [FrontierEntry(**row) for row in raw.get("entries", [])]
+        if self.path and (self.path.is_file() or self.path.is_symlink()):
+            from amde_v75.core import SecurityBoundaryError, strict_json_loads
+
+            if self.path.is_symlink():
+                raise SecurityBoundaryError(f"Symlink rejected at FailureFrontier path: {self.path}")
+            if self.path.stat().st_size > 16 * 1024 * 1024:
+                raise SecurityBoundaryError(f"FailureFrontier exceeds 16 MiB cap: {self.path}")
+            raw = strict_json_loads(self.path.read_text(encoding="utf-8"))
+            loaded = [FrontierEntry(**row) for row in raw.get("entries", [])]
+            for entry in loaded:
+                entry.validate()
+            self.entries = loaded
 
     def save(self) -> None:
         if self.path is None:
@@ -103,7 +112,11 @@ class FailureFrontierStore:
         dup = self.check_repeat_risk(entry.statement, conditions_tag=entry.conditions_tag, domain=entry.domain)
         self.entries.append(entry)
         if persist:
-            self.save()
+            try:
+                self.save()
+            except BaseException:
+                self.entries.pop()
+                raise
         return {"added": entry.entry_id, "repeat_warning": dup}
 
     def check_repeat_risk(
@@ -113,7 +126,7 @@ class FailureFrontierStore:
         conditions_tag: str = "default",
         similarity_threshold: float = 0.65,
         domain: str | None = None,
-        blocking_states: frozenset[str] = frozenset({"FAILED_IMPLEMENTATION", "KNOWN_IMPOSSIBLE", "UNSUPPORTED_ENVIRONMENT", "INSUFFICIENT_EVIDENCE", "DEFERRED_BY_COST"}),
+        blocking_states: frozenset[str] = frozenset({"FAILED_IMPLEMENTATION", "KNOWN_IMPOSSIBLE", "UNSUPPORTED_ENVIRONMENT", "INSUFFICIENT_EVIDENCE"}),
     ) -> dict[str, Any]:
         """Flag near-duplicate prior failure attempts while allowing reconsideration if conditions changed.
 

@@ -151,15 +151,20 @@ class KnowledgeAtlas:
                 provenance=agkti_prov,
             )
             counts["refuted"] += 1
+        seen_fm_ids: set[str] = set()
         for kw in ("float", "taskkill", "leakage", "cache", "fma"):
             for fm in client.query_failure_modes(kw):
-                fmid = f"fm:{fm['id']}"
+                raw_id = str(fm["id"])
+                if raw_id in seen_fm_ids:
+                    continue
+                seen_fm_ids.add(raw_id)
+                fmid = f"fm:{raw_id}"
                 self.upsert_node(
                     fmid,
                     "failure_mode",
-                    str(fm.get("title", fm["id"])),
+                    str(fm.get("title", raw_id)),
                     status=str(fm.get("status", "OBSERVED")),
-                    metadata={"defect_id": fm["id"], "severity": fm.get("severity", ""), "category": fm.get("category", "")},
+                    metadata={"defect_id": raw_id, "severity": fm.get("severity", ""), "category": fm.get("category", "")},
                     provenance=agkti_prov,
                 )
                 pr = fm.get("prevention_rule_id")

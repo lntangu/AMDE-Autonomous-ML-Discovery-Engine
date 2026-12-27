@@ -90,3 +90,24 @@ Correctness fuzz (100 tie-heavy random datasets + finite-difference `scipy.optim
 | `PlattCalibrator` (`method="newton"`) | Replaced fixed-step GD (`lr=0.1, steps=300`) default with Platt (1999) target-smoothed damped Newton + Armijo backtracking in overflow-safe standardized coordinates | Accepted: 5/5 wins on Log-Loss & Brier (`tiny_scale_0.05` LL `3.322→0.592`, `huge_scale_20_b15` LL `0.686→0.610`, `bc_linearsvc` LL `0.179→0.141`); zero `scipy` dep added |
 | `A#3` Benchmark v3 impact | Wave 6 changed only `replay_contract`/verification wrappers & `PlattCalibrator` default — **none** of W1–W6 hot-path kernels (`fit_block_gram`, `batch_ndcg_at_k`, `harrell_c_index`, `uno_ipcw_c_index`, `online_conformal_calibrate`, `run_scoped_subprocess`) were modified | `v1`, `v2`, `v3`, and clean-`bb588b4` `v3_reval` remain valid and untouched |
 | End-to-end product profile (`evidence/v8_product_e2e_profile.json`) | Wheel `1.38 MB` (`14 MB` unpacked), `cold_import_amde_v8=43.6 ms`, `cli_info=169.5 ms`, `cli_doctor=251.4 ms`, `cli_discover_bc200=758.7 ms`, `bundle_replay_verify=2.20 ms`, `adaptive_engine_bc300=2,929.5 ms`, `peak_rss=216.9 MB` | Recorded cleanly; no unnecessary micro-optimizations justified within envelope |
+
+## 7. Ultimate Total Engineering Campaign — Round 1 → Round 4 (`evidence/v8_ultimate_campaign_profile.json`)
+
+Measured against `351aa95` on the same WSL2 host (`6` vCPUs, Python `3.14.4`). `cProfile`-instrumented pairs (`profile_r1_hotspots.py`) are strictly separated from untimed multi-trial runs; earlier `840 MB` `ru_maxrss` came from parent-shell inheritance, so peak memory uses `/proc/self/status` `VmHWM`.
+
+### A. Same-Script `cProfile` Apples-to-Apples (`351aa95` → post-Reviewer-I working tree)
+
+| Workload | `351aa95` `cProfile` (ms) | Post-R4 `cProfile` (ms) | Change | Optimization + Safety Note |
+|---|---:|---:|---:|---|
+| `numerical_optimization` | `1,089.53` | **`633.84`** | **`1.72×` faster** | Inlined `math.isfinite`/`MAX_ABS_VALUE` + iterative `_validate_node_counted` in `amde_v75/ir.py` (`H-04` `-0.0` parity preserved) |
+| `scientific_exp_4seeds` | `1,269.61` | **`700.34`** | **`1.81×` faster** | Same `amde_v75/ir.py` hot path |
+| `adaptive_engine_bc300` | `3,544.41` | **`2,536.27`** (warm `2,133.94`) | **`1.40×` faster** | `StratifiedKFold` fast path when `unique_g == len(X_arr)` + NumPy row-hash fast path in `classic.py` |
+| `survival_160` | `213.21` *(no receipt)* | **`199.19`** *(w/ receipt)* | **`1.07×` faster + receipt** | Vectorized Breslow `RegularizedCoxPH` + skip unused model in LOCO (while adding fresh canonical `amde.verification_receipt/1.0` replay) |
+| `time_series_180` | `1,441.61` *(no receipt)* | **`1,406.17`** *(w/ receipt)* | **`1.03×` faster + receipt** | Added fresh raw-series `amde.verification_receipt/1.0` replay; `HGBR` dominates (`GBR` tested `961.9 ms` vs `HGBR` `945.6 ms`, so kept `HGBR`) |
+
+### B. Clean Untimed Multi-Trial Profile (`evidence/v8_ultimate_campaign_profile.json`)
+
+- **Peak RSS (`VmHWM`):** **`216.38 MB`**
+- **Cold imports (7 trials):** `amde_v8` median **`46.1 ms`** (`IQR 1.80`), `replay_contract` median **`95.28 ms`** (`IQR 6.32`; down from `146.01 ms` on `351aa95` via lazy `importlib.metadata` — **`1.53×` faster**)
+- **CLI (5 trials):** `info` **`163.46 ms`**, `doctor` **`234.38 ms`**
+- **Untimed Domain Packs:** `tabular_ml` first `655.56 ms` / steady `65.74 ms` / replay `1.65 ms`; `adaptive_engine_bc300` first `1,126.52 ms` / warm `1,083.46 ms`; `numerical_optimization` `179.98 ms`; `scientific_experimentation` `165.66 ms`; `ranking_recommendation` `75.28 ms` (`VERIFIED`); `survival_analysis` `89.89 ms` (`VERIFIED`); `time_series_forecasting` `1,248.44 ms` (`VERIFIED`).

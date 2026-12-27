@@ -10,7 +10,7 @@ Tracks are strictly separated. Maturity or CI evidence from one track is **never
 |---|---|---|---|
 | **CLASSIC** (`amde_v8` tabular/classic + `amde_v75`) | **`PRE_RELEASE_QUALIFIED`** *(pending owner merge + signing)* | `37` V8 Registry caps (`6 QUALIFIED`, `11 INTEGRATION_TESTED`, `20 UNIT_TESTED`, `0 BLOCKED`); `6` `VALIDATED` Domain Packs; `amde-v8 discover --csv` & `replay --bundle` verified from clean wheel | Owner PR #58→#59 merge; unified `amde-automl==7.1.1` wheel still carries v7.1.1 base deps (`scipy`, GBDTs, `pandas`, `matplotlib`); signing `UNSIGNED_SHA256_VERIFIED_ONLY` |
 | **AIM Standalone** (`amde.aim_ultra`) | **`PRE_RELEASE_QUALIFIED`** *(GA tag `aim-ultra-ga-20261224` separate)* | `44` active caps (`43 VERIFIED`, `1 EXPERIMENTAL`=`VCFE-003`, `0 BLOCKED`); `A#3` isolated `eval_landscape` replay across all 7 kinds; knowledge-reuse ablation verified `66.7%` eval savings, `0/5` false suppression | Owner decision on `VCFE-003` experimental status; human-attestation caveat on `QUAL-003`; signing `UNSIGNED_SHA256_VERIFIED_ONLY`; Windows Job Objects unimplemented |
-| **FULL Integrated** (CLASSIC + AIM + Multimodal/N-D) | **`DEVELOPMENT_READY`** | Unified bridges, all 9 CPU modality pipelines, optional lazy neural providers, `AdaptiveDiscoveryEngine` tabular+multimodal receipts, Benchmark v3/v3_reval | Unfixed upstream advisories on optional providers (`lightgbm==4.7.0` `CVE-2026-92786`, `pillow==13.0.0` `CVE-2026-137940`); `paste==1.0.15` (`RUSTSEC-2024-0436` via legacy `metal 0.31.0`); neural deep encoders require optional `torch`/`torchvision`/`transformers`; `VOI` remains `INSUFFICIENT_EVIDENCE_UNCALIBRATED` |
+| **FULL Integrated** (CLASSIC + AIM + Multimodal/N-D) | **`DEVELOPMENT_READY`** | Unified bridges, all 9 CPU modality pipelines, optional lazy neural providers, **6/6 Domain Packs emitting canonical `amde.verification_receipt/1.0` receipts**, Benchmark v3/v3_reval | Unfixed upstream advisories on optional providers (`lightgbm==4.7.0` `CVE-2026-92786`, `pillow==13.0.0` `CVE-2026-137940`); `paste==1.0.15` (`RUSTSEC-2024-0436` via legacy `metal 0.31.0`); neural deep encoders require optional `torch`/`torchvision`/`transformers`; `VOI` remains `INSUFFICIENT_EVIDENCE_UNCALIBRATED` |
 
 *No track is marked `RELEASED`. Owner retains sole merge, tag, signing, and publication authority.*
 
@@ -49,25 +49,27 @@ Tracks are strictly separated. Maturity or CI evidence from one track is **never
 | Requirement | Required Evidence | Actual Status | Evidence / Notes |
 |---|---|---|---|
 | AIM ↔ V7.5 ↔ V8 bridges | WAL projection, FailureAtlas→Frontier, advisory WM separation, scoped executor | **PASS** | `test_v8_aim_integration.py`, `test_v8_full_system_acceptance.py` |
-| All 6 Domain Packs | Executed end-to-end vs baselines (below) | **PASS** *(see §3 receipt note)* | `89.5–1,632 ms` |
+| All 6 Domain Packs | Executed end-to-end vs baselines (below) | **PASS** (**6/6** canonical receipts) | `75.3–1,248.4 ms` (untimed Round 4 profile) |
 | 9 CPU modality pipelines | End-to-end tests + zero eager neural imports (below) | **PASS** *(baseline-level)* | See §4 honest matrix |
 | Optional neural providers | Lazy imports; GPU/weights not bundled | **OPTIONAL_PROVIDER_DEPENDENT** | `neural_providers.py`, `optional_providers.py` |
 | VOI probability calibration | Brier CI95 < 0.25 & ECE <= 0.12 across `n>=42..104` clusters | **INSUFFICIENT_EVIDENCE_UNCALIBRATED** | Explicitly tracked in `FF-VOI-CAL-001` |
 | Live dependency CVE closure | `lightgbm`, `pillow`, legacy `metal`/`paste` | **OPEN_UPSTREAM** | `4.7.0` (`2026-07-18`) & `13.0.0` (`2026-10-16`) latest on PyPI (`2026-12-27`); no upstream fix yet |
-| End-to-end product profiling | Cold import, CLI, CSV discover, bundle replay, peak RSS | **PASS** | `evidence/v8_product_e2e_profile.json` |
+| End-to-end product profiling | Cold import, CLI, CSV discover, bundle replay, peak RSS | **PASS** | `evidence/v8_product_e2e_profile.json` + `evidence/v8_ultimate_campaign_profile.json` (`VmHWM=216.38 MB`) |
 
 ---
 
 ## 3. Six Built-In Domain Packs — Honest Product Status
 
-| Domain Pack | Entrypoint | E2E Status | Baseline Check (Measured) | `VerificationReceipt` Emitted |
+All 6 built-in Domain Packs emit canonical **`amde.verification_receipt/1.0`** receipts verified via fresh replay and CLI `amde-v8 replay --bundle` (which fails closed on non-`VERIFIED` verdicts). Round 4 untimed timings come from `evidence/v8_ultimate_campaign_profile.json` (WSL2 CPU-only, Python 3.14.4).
+
+| Domain Pack | Entrypoint | E2E Status (Untimed R4) | Baseline Check (Measured) | `VerificationReceipt` Emitted |
 |---|---|---|---|---|
-| `numerical_optimization` | `amde_v8.algo_discovery:AlgorithmDiscoveryEngine` | **PASS** (`146.2 ms`) | `9` ok, `1` E-Graph dedup vs `sgd_ho=3.0226` | `VERIFIED` (CAS + WAL + parity) |
-| `ranking_recommendation` | `amde_v8.ranking:RankingDiscoveryWorkflow` | **PASS** (`394.3 ms`) | `pointwise_ridge` `0.9636` vs `pairwise_logistic` `0.9609` | `COMPLETED` (CAS + WAL; receipt deferred) |
-| `scientific_experimentation` | `amde_v8.scientific:ScientificDiscoveryEngine` | **PASS** (`344.4 ms`) | `2` paired multi-seed hypothesis tests | `VERIFIED` (replay + bootstrap CI95) |
-| `survival_analysis` | `amde_v8.survival:SurvivalDiscoveryWorkflow` | **PASS** (`89.5 ms`) | `weibull_aft` `C=0.6775` / `IBS=0.1927` vs `KM=0.5000` / `0.2256` | `COMPLETED` (CAS + WAL; no clinical claim) |
-| `tabular_ml` | `amde_v8.pipeline:DiscoveryPipeline` | **PASS** (`1,632.2 ms`) | `logreg_c1.0` `0.9899` vs `dummy=0.4899` | `VERIFIED` (`TaskReplaySpec` + receipt) |
-| `time_series_forecasting` | `amde_v8.time_series_pack:TimeSeriesDiscoveryWorkflow` | **PASS** (`715.6 ms`) | Expanding-window embargo `gap=1`, conformal intervals | `COMPLETED` (CAS + WAL; receipt deferred) |
+| `numerical_optimization` | `amde_v8.algo_discovery:AlgorithmDiscoveryEngine` | **PASS** (`180.0 ms`) | `9` ok, `1` E-Graph dedup vs `sgd_ho=3.0226` | `VERIFIED` (`amde.verification_receipt/1.0`, CAS + WAL + parity) |
+| `ranking_recommendation` | `amde_v8.ranking:RankingDiscoveryWorkflow` | **PASS** (`75.3 ms`) | `pointwise_ridge` vs `pairwise_logistic`, query-group K-fold | `VERIFIED` (`amde.verification_receipt/1.0`, fresh local-fold replay, CLI-verified) |
+| `scientific_experimentation` | `amde_v8.scientific:ScientificDiscoveryEngine` | **PASS** (`165.7 ms`) | `2` paired multi-seed hypothesis tests | `VERIFIED` (`amde.verification_receipt/1.0`, replay + bootstrap CI95) |
+| `survival_analysis` | `amde_v8.survival:SurvivalDiscoveryWorkflow` | **PASS** (`89.9 ms`) | `weibull_aft`/`cox_ph_l2` (vectorized Breslow) vs KM; no clinical claim | `VERIFIED` (`amde.verification_receipt/1.0`, fresh replay, CLI-verified) |
+| `tabular_ml` | `amde_v8.pipeline:DiscoveryPipeline` | **PASS** (`655.6 ms` first / `65.7 ms` steady / `1.65 ms` replay) | `logreg_c1.0` `0.9899` vs `dummy=0.4899` | `VERIFIED` (`amde.verification_receipt/1.0`, `TaskReplaySpec` + receipt) |
+| `time_series_forecasting` | `amde_v8.time_series_pack:TimeSeriesDiscoveryWorkflow` | **PASS** (`1,248.4 ms`) | Expanding-window embargo `gap=1`, conformal intervals (`fb_at = t+1+delay`) | `VERIFIED` (`amde.verification_receipt/1.0`, fresh raw-series replay + trace SHA, CLI-verified) |
 
 ---
 
