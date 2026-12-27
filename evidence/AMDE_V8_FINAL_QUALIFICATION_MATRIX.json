@@ -1,0 +1,92 @@
+{
+  "schema_version": "amde.v8.final_qualification_matrix.v1",
+  "generated_utc": "2026-12-27T12:18:00Z",
+  "branch": "feat/v8-anmc-and-final-opt",
+  "base_commit_pr60": "1279c4f66e3670f56e03a58dfc798fd96e1ab2b2",
+  "worktree": "/home/lnta/AMDE_UNIFICATION_ARCHIVE/work/wt_amde_v8_teamwork",
+  "q4_compliance": {
+    "no_third_party_core_code_copied": true,
+    "p_holdout_locked_accessed_for_training_or_tuning": false,
+    "p_holdout_locked_id_vault_sha256": "135203d97133b6d638c285e0f2020665440848f27fffe62b4015ae48b1f46e23",
+    "p_holdout_locked_family_vault_sha256": "c9ad7d666bbd8a696f8b9401ecc66024d9feeb5f6c1cf9296f486c961a457c44"
+  },
+  "editions": {
+    "CLASSIC": {
+      "status": "PASS_WITH_LIMITATIONS",
+      "aim_ultra_imports": 0,
+      "eager_heavy_ml_imports": 0,
+      "torch_blocked_probe_pass": true,
+      "registered_capabilities_total": 39,
+      "anmc_default_mode": "off",
+      "cgroup_2g_zero_swap_verified": true,
+      "peak_rss_vm_hwm_mib": 214.43,
+      "limitations": [
+        "CLI cold start 161.7ms (info) / 200.2ms (--help) / 232.0ms (anmc status) exceeds 120ms target on Python 3.14 WSL2",
+        "Rust wheel built in /home/lnta/AMDE_BUILD_CACHE/cargo/wheels/ (not globally installed; Python fallback verified)"
+      ]
+    },
+    "AIM": {
+      "status": "PASS_WITH_LIMITATIONS",
+      "amf_bridge_lazy_only": true,
+      "amf_roundtrip_hash_parity": true,
+      "spec_m5_discovery_verdict": "PASS",
+      "spec_m2_meta_router_verdict": "INCONCLUSIVE",
+      "spec_m3_voi_calibration_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED",
+      "limitations": [
+        "SPEC-M2 underperforms constant hist_gbdt on P-DEV-CAL (n=46 train); stays gated off",
+        "SPEC-M3 OOF Platt Brier delta CI95 upper +0.0514 >= 0.0; stays INSUFFICIENT_EVIDENCE_UNCALIBRATED",
+        "Single-process pytest combining catboost/pyarrow + amde.aim_ultra.isolation fork can segfault in Python 3.14 (6/6 pass alone)"
+      ]
+    },
+    "FULL": {
+      "status": "PASS_WITH_LIMITATIONS",
+      "spec_d1_tabular": "PASS_WITH_LIMITATIONS",
+      "spec_d2_temporal": "PARTIAL_FALLBACK_ONLY",
+      "spec_d3_vision_2d": "PASS_WITH_LIMITATIONS",
+      "spec_d4_text_onnx": "PASS",
+      "spec_d5_audio": "PARTIAL_FALLBACK_ONLY",
+      "spec_g_sign_rust_csr": "PASS",
+      "spec_fusion_calibrated": "PASS",
+      "excluded_models": [
+        "microsoft/wavlm-base-plus (UniSpeech LICENSE verified CC-BY-SA-3.0 ShareAlike)"
+      ],
+      "limitations": [
+        "Chronos-Bolt-Tiny & DistilHuBERT safetensors verified on disk; live inference pending optional transformers/chronos env",
+        "ConvNeXt-Tiny unbenchmarked pending transformers/timm env",
+        "3 upstream unfixed advisories remain in supply-chain scan (paste 1.0.15 RUSTSEC-2024-0436, lightgbm 4.7.0 CVE-2026-92786, pillow 13.0.0 CVE-2026-137940)"
+      ]
+    }
+  },
+  "work_packages": {
+    "WP-001": {"status": "PASS", "evidence": "evidence/v8_pre_anmc_baseline_lock.json"},
+    "WP-002": {"status": "PASS", "evidence": "tests/test_v8_security_and_hard_timeout.py"},
+    "WP-003": {"status": "PASS", "evidence": "tests/test_v8_native_kernels_parity.py"},
+    "WP-004": {"status": "PASS", "evidence": "tests/test_v8_anmc_core_and_security.py"},
+    "WP-005": {"status": "PASS", "evidence": "evidence/anmc_upstream_provenance_v1.json"},
+    "WP-006": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_runtime_qualification_v1.json"},
+    "WP-007": {"status": "PARTIAL", "evidence": "evidence/GLOBAL_FAMILY_REGISTRY.json"},
+    "WP-008": {"status": "PARTIAL", "evidence": "evidence/anmc_data_manifests_v1.json"},
+    "WP-009": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_a_meta_v1.json"},
+    "WP-010": {"status": "PASS", "evidence": "tests/test_v8_model008_discovery.py"},
+    "WP-011": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_a_domains_v1.json"},
+    "WP-012": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_a_domains_v1.json"},
+    "WP-013": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_b_portfolio_ablation_v1.json"},
+    "WP-014": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/v8_whole_system_opt_closure_v1.json"},
+    "WP-015": {"status": "PENDING_INDEPENDENT_AUDITOR", "evidence": "evidence/anmc_level_c_e2e_benchmark_v1.json"},
+    "WP-016": {"status": "NOT_AUTHORIZED_DEC_003", "evidence": null},
+    "WP-017": {"status": "NOT_AUTHORIZED_DEC_004_DEC_005", "evidence": null}
+  },
+  "protected_boundaries_intact": {
+    "v7_1_1_release_manifest_byte_identical": true,
+    "v7_1_1_entry_count": 1274,
+    "aim_ultra_source_untouched": true,
+    "pr_58_59_60_untouched": true,
+    "main_develop_untouched": true,
+    "legacy_windows_checkout_untouched": true
+  },
+  "pending_owner_decisions": [
+    "DEC-003 (WP-016 official package identity/manifest migration)",
+    "DEC-004 (production artifact/wheel signing)",
+    "DEC-005 (WP-017 final tagging, PR merge chain #58/#59/#60, publication/PyPI)"
+  ]
+}
