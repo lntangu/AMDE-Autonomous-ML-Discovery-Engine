@@ -22,8 +22,9 @@
       "parent_vm_hwm_mib": 214.39,
       "children_ru_maxrss_mib": 210.7,
       "cgroup_memory_peak_mib": 248.36,
+      "cli_cold_start_ms": {"help": 150.4, "info": 172.28, "anmc_status": 211.28, "telemetry_summary": 146.4, "bare_python3_site": 46.55, "bare_python3_no_site": 14.17},
       "limitations": [
-        "CLI cold start 152.6ms (info) / 170.1ms (--help) / 222.7ms (anmc status) exceeds 120ms target on Python 3.14 WSL2",
+        "CLI cold start 146.4-211.3ms exceeds historical 120ms target on Ubuntu Python 3.14 (bare python3 w/ site=46.55ms, pathlib=37ms, dataclasses/inspect=26ms, argparse=11ms)",
         "Rust wheel built in /home/lnta/AMDE_BUILD_CACHE/cargo/wheels/ (not globally installed; Python fallback verified)"
       ]
     },
@@ -43,19 +44,21 @@
     "FULL": {
       "status": "PASS_WITH_LIMITATIONS",
       "spec_d1_tabular": "PASS_WITH_LIMITATIONS",
-      "spec_d2_temporal": "PARTIAL_FALLBACK_ONLY",
+      "spec_d2_temporal": "PASS_WITH_LIMITATIONS",
       "spec_d3_vision_2d": "PASS_WITH_LIMITATIONS",
       "spec_d4_text_onnx": "PASS",
-      "spec_d5_audio": "PARTIAL_FALLBACK_ONLY",
+      "spec_d5_audio": "PASS_WITH_LIMITATIONS",
       "spec_g_sign_rust_csr": "PASS",
       "spec_fusion_calibrated": "PASS",
       "excluded_models": [
         "microsoft/wavlm-base-plus (UniSpeech LICENSE verified CC-BY-SA-3.0 ShareAlike)"
       ],
       "limitations": [
-        "Chronos-Bolt-Tiny & DistilHuBERT safetensors verified on disk; live inference pending optional transformers/chronos env",
-        "ConvNeXt-Tiny unbenchmarked pending transformers/timm env",
-        "3 upstream unfixed advisories remain in supply-chain scan (paste 1.0.15 RUSTSEC-2024-0436, lightgbm 4.7.0 CVE-2026-92786, pillow 13.0.0 CVE-2026-137940)"
+        "Chronos-Bolt-Tiny (MAE 0.5704 vs naive 1.6743, lag-7 0.5891; 14.96ms warm, 493.74 MiB) verified live in isolated py3.11 venv (synthetic 4-series scope)",
+        "DistilHuBERT (acc 1.000 vs DSP 0.650; 802.56 MiB) verified on synthetic_acoustic_3class (n_test=20); real-world speech eval pending",
+        "ConvNeXt-Tiny-224 (weights_only=True PASS, 0.7625, 1081.8 MiB) slower than mobilenet_v3_small (0.775) & resnet18 (0.825) on upsampled digits; kept optional",
+        "Live pip-audit 2.10.1: lightgbm==4.7.0 (CVE-2026-92786) and pillow==13.0.0 (CVE-2026-137940) have no upstream fix yet; host-only docutils==0.23 and filelock==3.32.3 have fixes",
+        "medical_validity_status: NOT_ESTABLISHED; VCFE-003 experimental; QUAL-003 human-attestation caveat preserved"
       ]
     }
   },
@@ -87,8 +90,14 @@
     "legacy_windows_checkout_untouched": true
   },
   "pending_owner_decisions": [
-    "DEC-003 (WP-016 official package identity/manifest migration)",
-    "DEC-004 (production artifact/wheel signing)",
-    "DEC-005 (WP-017 final tagging, PR merge chain #58/#59/#60, publication/PyPI)"
-  ]
+    "DEC-003 (WP-016 package identity/manifest migration — AUTHORIZED CONDITIONALLY, executing next on chore/v8.0.0-manifest-and-layout-bump)",
+    "DEC-004 (production keyless Sigstore signing — AUTHORIZED CONDITIONALLY pending release-signing env/CI)",
+    "DEC-005 (WP-017 PR #58/#59/#60 merge chain, v8.0.0 tag, GitHub Release, optional PyPI if Trusted Publishing succeeds)"
+  ],
+  "mandatory_transparency_disclosures": {
+    "medical_validity_status": "NOT_ESTABLISHED",
+    "vcfe_003_status": "EXPERIMENTAL",
+    "qual_003_caveat": "HUMAN_ATTESTATION_PENDING",
+    "anmc_default_mode": "off"
+  }
 }

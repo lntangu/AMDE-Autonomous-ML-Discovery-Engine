@@ -3,7 +3,7 @@
 - **Branch:** `feat/v8-anmc-and-final-opt` (stacked cleanly on PR `#60` `1279c4f66e3670f56e03a58dfc798fd96e1ab2b2`)
 - **Worktree:** `/home/lnta/AMDE_UNIFICATION_ARCHIVE/work/wt_amde_v8_teamwork` (linked ext4 worktree of `/home/lnta/AMDE_UNIFICATION_ARCHIVE/work/amde_unified`)
 - **Date:** `2026-12-27`
-- **Scope:** `WP-001` through `WP-015` executed. `WP-016` (`DEC-003`) and `WP-017` (`DEC-004`/`DEC-005`) were **not** executed (unauthorized).
+- **Scope:** `WP-001` through `WP-015` + Phase 1–2 closure executed on `feat/v8-anmc-and-final-opt`. `WP-016` (`DEC-003`) and `WP-017` (`DEC-004`/`DEC-005`) are now conditionally authorized and execute strictly after final independent audit sign-off.
 - **Q4 Compliance:** Zero third-party source code copied into AMDE core logic; `P-HOLDOUT-LOCKED` (`101` datasets, vault SHA-256 `135203d97133b6d638c285e0f2020665440848f27fffe62b4015ae48b1f46e23` / family vault `c9ad7d666bbd8a696f8b9401ecc66024d9feeb5f6c1cf9296f486c961a457c44`) was never downloaded, read, trained on, or tuned against.
 
 ---
@@ -12,9 +12,9 @@
 
 | Edition | Verdict | Key Verification | Primary Remaining Limitations |
 |---|---|---|---|
-| **AMDE V8 CLASSIC** | `PASS_WITH_LIMITATIONS` | `0` `amde.aim_ultra` imports, `0` eager heavy-ML imports, passes `torch`/`torchvision`/`transformers` blocked test, `248.36 MiB` cgroup `memory.peak` (`214.39 MiB` parent `VmHWM`, `210.70 MiB` children `ru_maxrss`) under real `2 GiB` zero-swap cgroup v2 (`CPUQuota=200%`), `39` registered capabilities | CLI cold start `152.6 ms` (`info`) / `170.1 ms` (`--help`) / `222.7 ms` (`anmc status`) > `120 ms` target on Python 3.14 WSL2 (`bare python3 = 32.4 ms`); Rust `.whl` built in ext4 cache rather than global site-packages |
-| **AMDE V8 AIM Standalone** | `PASS_WITH_LIMITATIONS` | Lazy AMF `4.0.0` bridge preserves exact `ModelCard` hash parity; `SPEC-M5` (`MODEL-008`) `PASS`; `SPEC-M3` uncalibrated guard prevented `+0.0164` negative transfer on `P-DEV-CAL` | `SPEC-M2` `INCONCLUSIVE` vs constant `hist_gbdt` (`n=46` train, `params_calibrated=false`); `SPEC-M3` `INSUFFICIENT_EVIDENCE_UNCALIBRATED`; single-process pytest combining `catboost`/`pyarrow` + `amde.aim_ultra.isolation` fork segfaulted and `torch._C` failed inside that 262-test process (all 5 torch tests + `6/6` acceptance pass individually) |
-| **AMDE V8 FULL Integrated** | `PASS_WITH_LIMITATIONS` | `SPEC-D4` MiniLM ONNX FP32 `MRR=0.8611` (`+0.6525` vs hashed-BoW `0.2086`, zero `transformers`); `SPEC-G-SIGN` Rust CSR SpMM `0.6875` (`+0.3958` vs raw `0.2917`, `2.40 ms`); `SPEC-D3` penultimate embeddings `0.775`/`0.825` vs `0.175` fallback; `SPEC-D1` `TabICLv2` quarantined `0.9867` on `breast_cancer_sub250`; `SPEC-FUSION` `CalibratedPredictor` wired | `SPEC-D2` Chronos & `SPEC-D5` DistilHuBERT safetensors SHA-verified on disk (`PARTIAL_FALLBACK_ONLY` pending optional Python 3.11 `transformers`/`chronos` env); `ConvNeXt-Tiny` unbenchmarked; `microsoft/wavlm-base-plus` excluded (`CC-BY-SA-3.0`); 3 upstream unfixed advisories remain |
+| **AMDE V8 CLASSIC** | `PASS_WITH_LIMITATIONS` | `0` `amde.aim_ultra` imports, `0` eager heavy-ML imports, passes `torch`/`torchvision`/`transformers` blocked test, `248.36 MiB` cgroup `memory.peak` (`214.39 MiB` parent `VmHWM`, `210.70 MiB` children `ru_maxrss`) under real `2 GiB` zero-swap cgroup v2 (`CPUQuota=200%`), `39` registered capabilities | CLI cold start `146.4 ms` (`telemetry summary`) / `150.4 ms` (`--help`) / `172.3 ms` (`info`) / `211.3 ms` (`anmc status`) > historical `120 ms` target (`bare python3 = 46.55 ms`, `-S = 14.17 ms`); Rust `.whl` built in ext4 cache |
+| **AMDE V8 AIM Standalone** | `PASS_WITH_LIMITATIONS` | Lazy AMF `4.0.0` bridge preserves exact `ModelCard` hash parity; `SPEC-M5` (`MODEL-008`) `PASS` (`use_var_weights=False` improved `sr_2` `3W/2L → 4W/1L`, `sr_3` `-0.1158`, `sr_4` `-0.1743`); `SPEC-M3` uncalibrated guard prevented `+0.0164` negative transfer on `P-DEV-CAL` | `SPEC-M2` `INCONCLUSIVE` vs constant `hist_gbdt` (`n=46` train, `params_calibrated=false`); `SPEC-M3` `INSUFFICIENT_EVIDENCE_UNCALIBRATED`; single-process pytest combining `catboost`/`pyarrow` + `amde.aim_ultra.isolation` fork segfaulted and `torch._C` failed inside that 262-test process (isolated suites pass) |
+| **AMDE V8 FULL Integrated** | `PASS_WITH_LIMITATIONS` | `SPEC-D4` MiniLM ONNX FP32 `MRR=0.8611` (vs TF-IDF `0.2531`, hashed-BoW `0.2086`); `SPEC-D2` `Chronos-Bolt-Tiny` live verified (`MAE 0.5704` vs naive `1.6743` [4/4] & lag-7 `0.5891` [3/4], `14.96 ms` warm, `493.74 MiB`); `SPEC-D5` `DistilHuBERT` live verified (`1.000` vs DSP `0.650`, `802.56 MiB`); `SPEC-G-SIGN` Rust CSR SpMM `0.6875` (`+0.3958`, `2.40 ms`); `SPEC-D3` `mobilenet_v3_small`/`resnet18` `0.775`/`0.825` (beats `convnext-tiny-224` `0.7625`/`1081.8 MiB` on upsampled digits); `SPEC-D1` `TabICLv2` quarantined `0.9867`; `SPEC-FUSION` `0%`/`50%` dropout test calibration verified | `SPEC-D2`/`D5` evaluated on small synthetic scopes (`n=4` series / `n_test=20` clips); `ConvNeXt-Tiny-224` kept optional; `microsoft/wavlm-base-plus` excluded (`CC-BY-SA-3.0`); live `pip-audit`: `lightgbm==4.7.0` & `pillow==13.0.0` unfixed upstream |
 
 ---
 
@@ -48,10 +48,14 @@
 
 ---
 
-## 4. Stage 7 Readiness & Remaining Owner Decisions
+## 4. Mandatory Transparency Disclosures & Release Sequence
 
-- **Technical Readiness:** Ready for owner review of branch `feat/v8-anmc-and-final-opt` as a **private pre-release engineering candidate with `anmc_mode="off"` default**. Not recommended for un-gated `anmc_mode="active"` meta-routing until `P-TRAIN` expands well beyond `46` datasets and `SPEC-M2`/`M3` beat constant `hist_gbdt` out-of-sample.
-- **Unauthorized Owner Gates Remaining:**
-  1. `DEC-003` (`WP-016`): Official package identity / manifest / layout migration.
-  2. `DEC-004`: Production artifact / wheel cryptographic signing.
-  3. `DEC-005` (`WP-017`): Merging PR `#58/#59/#60` chain, final release tagging, and public/PyPI publication.
+- **Technical Readiness:** Ready for Final Independent Read-Only Auditor (`P0`/`P1`/`P2`/`P3`), followed by `WP-016` (`chore/v8.0.0-manifest-and-layout-bump`) and `WP-017` (`PR #58/#59/#60` dependency-ordered merge, keyless signing if CI environment configured, `v8.0.0` tag, GitHub Release, optional PyPI).
+- **Mandatory Disclosures (Part XIV):**
+  - `anmc_mode="off"` remains the default (do **not** enable un-gated `SPEC-M2`/`M3` routing).
+  - `SPEC-M1`: `PARTIAL` (heuristic proxy leakage target); `SPEC-M2`: `INCONCLUSIVE` (`params_calibrated=false`); `SPEC-M3`: `INSUFFICIENT_EVIDENCE_UNCALIBRATED`; `SPEC-M4`: single-host `DATA-004` (`multi_host_qualified=false`).
+  - `SPEC-D2` (`Chronos-Bolt-Tiny`) & `SPEC-D5` (`DistilHuBERT`) qualified on small synthetic scopes (`n=4` series, `n_test=20` clips); `ConvNeXt-Tiny-224` optional only.
+  - `VCFE-003`: `EXPERIMENTAL`.
+  - `QUAL-003`: human-attestation caveat preserved.
+  - `medical_validity_status: NOT_ESTABLISHED` (AMDE is NOT medically validated).
+  - Live `pip-audit 2.10.1` (`2026-12-27`): `lightgbm==4.7.0` (`CVE-2026-92786`) and `pillow==13.0.0` (`CVE-2026-137940`) have no upstream fix yet; local `cargo-audit` build failed on `ring` compiler flag (must execute inside GitHub Actions `ubuntu-22.04` CI).
