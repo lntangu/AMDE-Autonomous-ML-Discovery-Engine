@@ -191,7 +191,8 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         repo_root = Path(__file__).resolve().parents[2]
         parsed = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
         project = parsed["project"]
-        self.assertEqual(project["version"], "7.1.1")
+        expected_root_ver = "8.0.0" if (repo_root / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file() else "7.1.1"
+        self.assertEqual(project["version"], expected_root_ver)
         self.assertIn("Development Status :: 5 - Production/Stable", project["classifiers"])
         self.assertEqual(project["scripts"]["amde-v7"], "amde.v7.cli:main")
         self.assertEqual(parsed["tool"]["setuptools"]["package-data"]["amde.data"], ["*.json"])

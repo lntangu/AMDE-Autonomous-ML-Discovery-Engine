@@ -48,16 +48,18 @@ class V711OmegaAndPackagingTests(unittest.TestCase):
             import tomli as tomllib  # type: ignore[no-redef]
 
         pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        is_v8_layout = (REPO_ROOT / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file()
         pkg_version = pyproject["project"]["version"]
-        self.assertEqual(pkg_version, "7.1.1")
+        compat_version = "7.1.1"
+        self.assertEqual(pkg_version, "8.0.0" if is_v8_layout else compat_version)
         cargo_ws = tomllib.loads((REPO_ROOT / "rust" / "Cargo.toml").read_text(encoding="utf-8"))
-        self.assertEqual(cargo_ws["workspace"]["package"]["version"], pkg_version)
+        self.assertEqual(cargo_ws["workspace"]["package"]["version"], compat_version)
         amde_py_pyproject = tomllib.loads(
             (REPO_ROOT / "rust" / "crates" / "amde_py" / "pyproject.toml").read_text(encoding="utf-8")
         )
-        self.assertEqual(amde_py_pyproject["project"]["version"], pkg_version)
-        self.assertEqual(amde.__version__, pkg_version)
-        self.assertEqual(amde_v7.__version__, pkg_version)
+        self.assertEqual(amde_py_pyproject["project"]["version"], compat_version)
+        self.assertEqual(amde.__version__, compat_version)
+        self.assertEqual(amde_v7.__version__, compat_version)
         self.assertTrue((REPO_ROOT / "docs" / "releases" / "AMDE_7.1.0_RELEASE_NOTES.md").is_file())
 
     def test_omega_v3_1_runner_and_provenance_contract(self) -> None:

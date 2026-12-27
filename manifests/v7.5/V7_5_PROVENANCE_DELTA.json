@@ -8,7 +8,7 @@
   "v7_1_1_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
   "v7_1_1_manifest_byte_identical": true,
   "v7_1_1_total_entries": 1274,
-  "v7_1_1_unchanged_count": 1256,
+  "v7_1_1_unchanged_count": 1252,
   "v7_1_1_missing_count": 0,
   "release_base_anchor": {
     "branch": "release-amde-automl",
@@ -30,7 +30,7 @@
       }
     }
   },
-  "v7_5_intentional_deltas_count": 18,
+  "v7_5_intentional_deltas_count": 22,
   "v7_5_intentional_deltas": [
     {
       "path": "README.md",
@@ -139,6 +139,30 @@
       "v7_1_1_sha256": "2e5d91d73a59f61889d9814c28762c33db5146e118a4dd406d2f956bee89995d",
       "v7_5_sha256": "2b6067412a41a2722895ca1d12c25f7e451ab57394ae52074ecd2cb1b86251aa",
       "rationale": "DEC-003 WP-016: assert expected root pyproject.toml version (8.0.0 when V8.0.0 manifest marker exists, else 7.1.1)."
+    },
+    {
+      "path": "tests/unit/test_amde4_hardening_regressions.py",
+      "v7_1_1_sha256": "a82d8e089166e11ec0e52e735854f865c4e7ce490d028808340e5a0502ebf6cc",
+      "v7_5_sha256": "47b22deb0b68941482f296cc84f81c89453918bfa45b154168bb585291b4d077",
+      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
+    },
+    {
+      "path": "tests/unit/test_v5_1_1_ci_repair.py",
+      "v7_1_1_sha256": "3907073e07ad7d74be3c3421bb658c6eedceb1f9066ef11b7139ccca7a1f041f",
+      "v7_5_sha256": "b0e07ac2f93d7c5c7988b3865d19a062da6ce1337cf997a2227db43b8be46469",
+      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
+    },
+    {
+      "path": "tests/unit/test_v7_1_1_omega_and_packaging.py",
+      "v7_1_1_sha256": "6cd9e2b8fe24236de03875d6807dfe29eed0d9d9a7d2834e61b458e03fe56174",
+      "v7_5_sha256": "e87f4923ebade031f0122a850adc3ffb2c4c5d91127802b7a8e1b4c8c92a06b2",
+      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
+    },
+    {
+      "path": "tests/unit/test_v7_discovery_and_packaging.py",
+      "v7_1_1_sha256": "a845ce2479dd34dcec8bc99625e35d8f8ab31f41e9ca48c504fd57d4c512bd4e",
+      "v7_5_sha256": "e24a4d82c3d2520fe15665f0066e347a2e596e4b333845d25aeba9558e6d43aa",
+      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
     }
   ],
   "unexpected_deltas": [],
