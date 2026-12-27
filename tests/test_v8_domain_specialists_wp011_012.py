@@ -83,12 +83,14 @@ def test_hf_audio_provider_forwards_pinned_revision() -> None:
     import sys
     import types
 
+    fake_torch = types.ModuleType("torch")
+    fake_torch.__spec__ = importlib.machinery.ModuleSpec("torch", None)
     fake_tf = types.ModuleType("transformers")
     fake_tf.__spec__ = importlib.machinery.ModuleSpec("transformers", None)
     fake_tf.AutoProcessor = _FakeProc  # type: ignore[attr-defined]
     fake_tf.AutoModel = _FakeModel  # type: ignore[attr-defined]
     prov = HuggingFaceAudioEncoderProvider("ntu-spml/distilhubert", local_files_only=True, revision="fa87d96265d6")
-    with patch.dict(sys.modules, {"transformers": fake_tf}):
+    with patch.dict(sys.modules, {"torch": fake_torch, "transformers": fake_tf}):
         prov.load(device="cpu")
     assert calls["proc"][0]["revision"] == "fa87d96265d6"
     assert calls["model"][0]["revision"] == "fa87d96265d6"
