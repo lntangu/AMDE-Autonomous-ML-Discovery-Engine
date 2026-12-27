@@ -341,9 +341,14 @@ class AlgorithmDiscoveryEngine:
         *,
         run_id: str = "v8-slice2-001",
         max_candidates: int = 18,
+        guided_ranker: Any | None = None,
+        candidate_pool: Sequence[IRProgram] | None = None,
     ) -> AlgorithmDiscoveryReport:
         t0 = time.perf_counter()
-        raw_pool = _make_candidate_pool()[: max(1, int(max_candidates))]
+        raw_source = list(candidate_pool) if candidate_pool is not None else _make_candidate_pool()
+        if guided_ranker is not None:
+            raw_source = list(guided_ranker(raw_source))
+        raw_pool = raw_source[: max(1, int(max_candidates))]
         native_avail = load_verified_native_core() is not None
         search_ls, heldout_ls = _default_landscapes()
 
