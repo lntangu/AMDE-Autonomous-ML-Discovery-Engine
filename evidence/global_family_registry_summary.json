@@ -1,0 +1,227 @@
+{
+  "schema_version": "amde.v8.global_family_registry_summary.v1",
+  "work_package_id": "WP-007",
+  "generated_utc": "2026-12-27T11:46:41.815859+00:00",
+  "verdict": "PARTIAL",
+  "verdict_note": "All active partitions are strictly family-isolated (0 cross-partition overlaps, 101/101 v2 strict-dedup holdout families locked in P-HOLDOUT-LOCKED), and all 15 v2 sibling aliases + 2 newly detected candidate duplicates are excluded. Targets 100/56/104-112 remain PARTIAL honestly because pending candidates have not completed raw SHA-256 + human family/target review and 80 brand-new OpenML families still await per-dataset license metadata fetch.",
+  "total_records": 312,
+  "partition_counts": {
+    "P-TRAIN": 69,
+    "P-DEV-CAL": 34,
+    "P-HOLDOUT-LOCKED": 101,
+    "EXCLUDED_DUP": 75,
+    "CANDIDATE_PENDING_HUMAN_REVIEW": 33
+  },
+  "partition_task_breakdown": {
+    "P-TRAIN": {
+      "classification": 30,
+      "regression": 39
+    },
+    "P-DEV-CAL": {
+      "classification": 15,
+      "regression": 19
+    },
+    "P-HOLDOUT-LOCKED": {
+      "classification": 52,
+      "regression": 49
+    },
+    "EXCLUDED_DUP": {
+      "classification": 61,
+      "regression": 13,
+      "unknown": 1
+    },
+    "CANDIDATE_PENDING_HUMAN_REVIEW": {
+      "classification": 18,
+      "regression": 4,
+      "tabular_pending_target_review": 3,
+      "unknown": 8
+    }
+  },
+  "unique_active_families": 204,
+  "cross_partition_family_overlap": 0,
+  "v2_strict_dedup_holdout_preserved": 101,
+  "v2_sibling_aliases_excluded": 15,
+  "new_candidate_duplicates_caught": [
+    "openml_46174",
+    "openml_48196"
+  ],
+  "new_candidate_suspicious_or_synthetic_held": [
+    "openml_46264",
+    "openml_48295",
+    "openml_48591"
+  ],
+  "targets": {
+    "P-TRAIN": 100,
+    "P-DEV-CAL": 56,
+    "P-HOLDOUT-LOCKED_min": 104,
+    "P-HOLDOUT-LOCKED_max": 112
+  },
+  "shortfall_vs_targets": {
+    "P-TRAIN": 31,
+    "P-DEV-CAL": 22,
+    "P-HOLDOUT-LOCKED_vs_104": 3,
+    "P-HOLDOUT-LOCKED_vs_112": 11
+  },
+  "pending_human_review_non_synthetic_count": 29,
+  "potential_if_all_pending_verified_note": "29 non-synthetic CANDIDATE_PENDING_HUMAN_REVIEW records exist (NOT promoted \u2014 require raw download, SHA-256, schema/quantile dedup, and target review).",
+  "license_spdx_vs_non_spdx_by_partition": {
+    "P-TRAIN": {
+      "spdx_verified": 5,
+      "non_spdx_or_pending": 64
+    },
+    "P-DEV-CAL": {
+      "spdx_verified": 0,
+      "non_spdx_or_pending": 34
+    },
+    "P-HOLDOUT-LOCKED": {
+      "spdx_verified": 12,
+      "non_spdx_or_pending": 89
+    },
+    "EXCLUDED_DUP": {
+      "spdx_verified": 59,
+      "non_spdx_or_pending": 16
+    },
+    "CANDIDATE_PENDING_HUMAN_REVIEW": {
+      "spdx_verified": 30,
+      "non_spdx_or_pending": 3
+    }
+  },
+  "license_breakdown_active": {
+    "BSD-3-Clause": 5,
+    "CC-BY-4.0": 10,
+    "CC-BY_UNVERSIONED_NOT_EXACT_SPDX": 1,
+    "CC0-1.0": 2,
+    "GPL-2.0-or-later_NOT_PERMISSIVE": 1,
+    "NA_UNSPECIFIED": 1,
+    "OPENML_PUBLIC_METADATA_NOT_SPDX": 102,
+    "PENDING_PER_DATASET_FETCH": 80,
+    "UNSPECIFIED_SEE_SOURCE": 2
+  },
+  "license_breakdown_all": {
+    "BSD-3-Clause": 5,
+    "CC-BY-4.0": 97,
+    "CC-BY_UNVERSIONED_NOT_EXACT_SPDX": 1,
+    "CC0-1.0": 4,
+    "GPL-2.0-or-later_NOT_PERMISSIVE": 1,
+    "NA_UNSPECIFIED": 1,
+    "OPENML_PUBLIC_METADATA_NOT_SPDX": 116,
+    "PENDING_PER_DATASET_FETCH": 85,
+    "UNSPECIFIED_SEE_SOURCE": 2
+  },
+  "active_shape_collision_flags": [
+    {
+      "a": "openml_37",
+      "b": "openml_43918",
+      "partition_a": "P-TRAIN",
+      "partition_b": "P-TRAIN",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    },
+    {
+      "a": "openml_547",
+      "b": "openml_522",
+      "partition_a": "P-HOLDOUT-LOCKED",
+      "partition_b": "P-HOLDOUT-LOCKED",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    },
+    {
+      "a": "openml_547",
+      "b": "openml_47044",
+      "partition_a": "P-HOLDOUT-LOCKED",
+      "partition_b": "P-TRAIN",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    },
+    {
+      "a": "openml_547",
+      "b": "openml_46732",
+      "partition_a": "P-HOLDOUT-LOCKED",
+      "partition_b": "P-DEV-CAL",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    },
+    {
+      "a": "openml_11",
+      "b": "openml_549",
+      "partition_a": "P-HOLDOUT-LOCKED",
+      "partition_b": "P-HOLDOUT-LOCKED",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    },
+    {
+      "a": "openml_522",
+      "b": "openml_47044",
+      "partition_a": "P-HOLDOUT-LOCKED",
+      "partition_b": "P-TRAIN",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    },
+    {
+      "a": "openml_522",
+      "b": "openml_46732",
+      "partition_a": "P-HOLDOUT-LOCKED",
+      "partition_b": "P-DEV-CAL",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    },
+    {
+      "a": "openml_694",
+      "b": "openml_1523",
+      "partition_a": "P-HOLDOUT-LOCKED",
+      "partition_b": "P-TRAIN",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    },
+    {
+      "a": "openml_47044",
+      "b": "openml_46732",
+      "partition_a": "P-TRAIN",
+      "partition_b": "P-DEV-CAL",
+      "reasons": [
+        "exact_row_near_col_shape_match"
+      ]
+    }
+  ],
+  "vault_integrity": {
+    "p_holdout_locked_id_vault_sha256": "135203d97133b6d638c285e0f2020665440848f27fffe62b4015ae48b1f46e23",
+    "p_holdout_locked_family_vault_sha256": "c9ad7d666bbd8a696f8b9401ecc66024d9feeb5f6c1cf9296f486c961a457c44"
+  },
+  "uci_probe_stats": {
+    "enabled": true,
+    "cache_dir": "/home/lnta/AMDE_BUILD_CACHE/data/uci_probe_cache",
+    "limit_requested": 200,
+    "catalog_total": 690,
+    "openml_catalog_index": {
+      "source": "cache",
+      "count": 6041,
+      "error": null
+    },
+    "pre_skipped_already_audited": 0,
+    "pre_skipped_banned_or_name_overlap": 30,
+    "api_probed": 200,
+    "api_errors": 0,
+    "api_cache_hits": 200,
+    "excluded_not_tabular": 103,
+    "excluded_size_out_of_range": 45,
+    "excluded_task_unsupported": 4,
+    "excluded_missing_data_url": 22,
+    "html_probed": 26,
+    "html_errors": 0,
+    "html_license_missing_or_non_permissive": 3,
+    "html_verified_cc_by_or_cc0": 23,
+    "exact_openml_catalog_mirrors": 9,
+    "fuzzy_openml_catalog_mirrors_verified": 5,
+    "existing_family_aliases": 1,
+    "novel_licensed_candidates_pending_human_review": 8,
+    "error_samples": []
+  }
+}
