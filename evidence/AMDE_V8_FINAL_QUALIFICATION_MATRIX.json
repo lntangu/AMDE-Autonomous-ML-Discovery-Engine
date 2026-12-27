@@ -1,6 +1,6 @@
 {
   "schema_version": "amde.v8.final_qualification_matrix.v1",
-  "generated_utc": "2026-12-27T12:18:00Z",
+  "generated_utc": "2026-12-27T12:43:30Z",
   "branch": "feat/v8-anmc-and-final-opt",
   "base_commit_pr60": "1279c4f66e3670f56e03a58dfc798fd96e1ab2b2",
   "worktree": "/home/lnta/AMDE_UNIFICATION_ARCHIVE/work/wt_amde_v8_teamwork",
@@ -57,7 +57,7 @@
         "Chronos-Bolt-Tiny (MAE 0.5704 vs naive 1.6743, lag-7 0.5891; 14.96ms warm, 493.74 MiB) verified live in isolated py3.11 venv (synthetic 4-series scope)",
         "DistilHuBERT (acc 1.000 vs DSP 0.650; 802.56 MiB) verified on synthetic_acoustic_3class (n_test=20); real-world speech eval pending",
         "ConvNeXt-Tiny-224 (weights_only=True PASS, 0.7625, 1081.8 MiB) slower than mobilenet_v3_small (0.775) & resnet18 (0.825) on upsampled digits; kept optional",
-        "Live pip-audit 2.10.1: lightgbm==4.7.0 (CVE-2026-92786) and pillow==13.0.0 (CVE-2026-137940) have no upstream fix yet; host-only docutils==0.23 and filelock==3.32.3 have fixes",
+        "Live pip-audit 2.10.1: lightgbm==4.7.0 (CVE-2026-92786) and pillow==13.0.0 (CVE-2026-137940) have no upstream fix yet; legacy rust/Cargo.lock paste==1.0.15 (RUSTSEC-2024-0436) pending CI cargo-audit verification; host-only docutils==0.23 and filelock==3.32.3 have fixes",
         "medical_validity_status: NOT_ESTABLISHED; VCFE-003 experimental; QUAL-003 human-attestation caveat preserved"
       ]
     }
@@ -78,8 +78,8 @@
     "WP-013": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_b_portfolio_ablation_v1.json"},
     "WP-014": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/v8_whole_system_opt_closure_v1.json"},
     "WP-015": {"status": "PASS_WITH_LIMITATIONS", "evidence": "evidence/anmc_level_c_e2e_benchmark_v1.json"},
-    "WP-016": {"status": "NOT_AUTHORIZED_DEC_003", "evidence": null},
-    "WP-017": {"status": "NOT_AUTHORIZED_DEC_004_DEC_005", "evidence": null}
+    "WP-016": {"status": "AUTHORIZED_CONDITIONALLY_READY_TO_EXECUTE", "evidence": null},
+    "WP-017": {"status": "AUTHORIZED_CONDITIONALLY_GATED_ON_WP016_AND_CI_CARGO_AUDIT", "evidence": null}
   },
   "protected_boundaries_intact": {
     "v7_1_1_release_manifest_byte_identical": true,

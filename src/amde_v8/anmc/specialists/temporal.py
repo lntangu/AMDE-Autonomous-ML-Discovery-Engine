@@ -79,6 +79,8 @@ class TemporalSpecialist:
     def forecast(self, series: Sequence[float], *, horizon: int = 12, allow_fallback: bool = True) -> TemporalForecastResult:
         if len(series) < 2:
             raise ValueError("series must contain at least 2 observations")
+        if any(isinstance(v, bool) or not math.isfinite(float(v)) for v in series):
+            raise ValueError("series must contain only finite real numbers")
         if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
             raise ValueError(f"horizon must be an integer >= 1, got {horizon!r}")
         if is_anmc_disabled() or self.weights_dir is None or not self.weights_dir.exists():
@@ -97,10 +99,11 @@ class TemporalSpecialist:
                     dtype=torch.float32,
                 )
             ctx = torch.tensor([float(v) for v in series], dtype=torch.float32)
-            import inspect
+            if not hasattr(self, "_uses_inputs_kw"):
+                import inspect
 
-            sig = inspect.signature(self._pipeline.predict_quantiles)
-            if "inputs" in sig.parameters:
+                self._uses_inputs_kw = "inputs" in inspect.signature(self._pipeline.predict_quantiles).parameters
+            if self._uses_inputs_kw:
                 quantiles, _mean = self._pipeline.predict_quantiles(
                     inputs=ctx,
                     prediction_length=horizon,

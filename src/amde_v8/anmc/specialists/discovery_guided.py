@@ -136,6 +136,8 @@ class SubtreePCFG:
         transfer without overfitting to source-task variable indices (root cause of
         prior `sr_2_cos_log1p_add` regression when source elites emphasized noise var).
         """
+        if n_vars < 1:
+            raise ValidationError(f"n_vars must be >= 1, got {n_vars!r}")
         v_w = (
             self.var_weights
             if (use_var_weights and len(self.var_weights) == n_vars)

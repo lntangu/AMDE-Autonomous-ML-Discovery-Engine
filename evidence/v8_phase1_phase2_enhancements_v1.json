@@ -339,5 +339,40 @@
     "pypi",
     "pypi-amde-v7-native",
     "testpypi"
-  ]
+  ],
+  "cli_cold_start_quiet_7trial_ms": {
+    "--help": {
+      "median_ms": 150.4,
+      "iqr_ms": 5.18,
+      "min_ms": 145.83
+    },
+    "info": {
+      "median_ms": 172.28,
+      "iqr_ms": 1.57,
+      "min_ms": 168.34
+    },
+    "anmc status": {
+      "median_ms": 211.28,
+      "iqr_ms": 29.26,
+      "min_ms": 199.19
+    },
+    "telemetry summary": {
+      "median_ms": 146.4,
+      "iqr_ms": 1.76,
+      "min_ms": 145.16
+    },
+    "bare_python3_site": {
+      "median_ms": 46.55
+    },
+    "bare_python3_no_site": {
+      "median_ms": 14.17
+    }
+  },
+  "importtime_top_contributors_ms": {
+    "pathlib": 37.3,
+    "site_apport_distutils": 31.1,
+    "amde_v75_resources_deferred": 31.9,
+    "dataclasses_inspect": 26.2,
+    "argparse": 10.7
+  }
 }
