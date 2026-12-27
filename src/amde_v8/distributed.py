@@ -25,6 +25,7 @@ from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
+import hashlib
 import importlib.util
 import os
 from pathlib import Path
@@ -289,17 +290,29 @@ class LocalPartitionedWalLog:
                             f"Coordinator ledger watermark mismatch at seq={last_seq}"
                         )
                 rows = c_ro.execute(
-                    "SELECT seq, event_type, event_sha256, payload_json, created_at "
+                    "SELECT seq, event_id, event_type, actor, prev_sha256, event_sha256, payload_json, created_at "
                     "FROM events WHERE seq > ? ORDER BY seq ASC",
                     (last_seq,),
                 ).fetchall()
 
             new_seq, new_sha = last_seq, last_sha
             with conn:
-                for seq_v, ev_type, ev_sha, payload_json, created_at in rows:
+                for seq_v, ev_id_row, ev_type, actor_row, prev_sha, ev_sha, payload_json, created_at in rows:
                     if int(seq_v) != new_seq + 1:
                         raise SecurityBoundaryError(
                             f"Non-monotonic sequence gap during dedup reconciliation: expected={new_seq + 1}, got={seq_v}"
+                        )
+                    if str(prev_sha) != new_sha:
+                        raise SecurityBoundaryError(
+                            f"Coordinator ledger prev_sha256 break at seq={seq_v}: "
+                            f"expected={new_sha[:12]}, actual={str(prev_sha)[:12]}"
+                        )
+                    body = f"{seq_v}|{ev_id_row}|{ev_type}|{actor_row}|{created_at}|{prev_sha}|{payload_json}"
+                    recomputed = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                    if recomputed != str(ev_sha):
+                        raise SecurityBoundaryError(
+                            f"Coordinator ledger event_sha256 content tampering at seq={seq_v}: "
+                            f"expected={str(ev_sha)[:12]}, recomputed={recomputed[:12]}"
                         )
                     if ev_type == "PARTITION_CHECKPOINT_COMMITTED":
                         pl = strict_json_loads(payload_json)
@@ -460,7 +473,7 @@ class LocalPartitionedWalLog:
             with WalEventLedger(p_db) as p_led:
                 p_led.append(ev_id, "WORKER_RESULT_RECORDED", shard_payload, actor="amde_v8.coordinator")
                 p_seq, p_head = p_led.fast_head()
-            coord.append(
+            coord_ev = coord.append(
                 f"merge:{ev_id}",
                 "PARTITION_CHECKPOINT_COMMITTED",
                 {
@@ -473,7 +486,8 @@ class LocalPartitionedWalLog:
                 },
                 actor="amde_v8.coordinator",
             )
-            c_seq, c_head = coord.fast_head()
+            # Advance watermark from the exact appended event (not a separate fast_head() read).
+            c_seq, c_head = int(coord_ev["seq"]), str(coord_ev["event_sha256"])
             with closing(sqlite3.connect(str(self.dedup_db), timeout=30.0)) as conn, conn:
                 conn.execute(
                     "INSERT OR IGNORE INTO committed_tasks(task_id, event_id, artifact_sha256, partition_id, committed_at) "
@@ -499,23 +513,64 @@ class LocalPartitionedWalLog:
             }
 
     def verify_all(self) -> dict[str, Any]:
-        parts: dict[str, Any] = {}
-        ok_all = True
-        for p_db in sorted(self.partitions_dir.glob("*.sqlite3")):
-            with WalEventLedger(p_db) as led:
-                ok, cnt, msg = led.verify_chain_streaming()
-                parts[p_db.stem] = {"ok": ok, "count": cnt, "msg": msg}
-                ok_all = ok_all and ok
-        if self.coordinator_db.exists():
-            with WalEventLedger(self.coordinator_db) as coord:
-                c_ok, c_cnt, c_msg = coord.verify_chain_streaming()
-        else:
-            c_ok, c_cnt, c_msg = True, 0, "EMPTY"
-        return {
-            "ok": bool(ok_all and c_ok),
-            "coordinator": {"ok": c_ok, "count": c_cnt, "msg": c_msg},
-            "partitions": parts,
-        }
+        with self._cross_process_lock():
+            parts: dict[str, Any] = {}
+            ok_all = True
+            for p_db in sorted(self.partitions_dir.glob("*.sqlite3")):
+                with WalEventLedger(p_db) as led:
+                    ok, cnt, msg = led.verify_chain_streaming()
+                    parts[p_db.stem] = {"ok": ok, "count": cnt, "msg": msg}
+                    ok_all = ok_all and ok
+            if self.coordinator_db.exists():
+                with WalEventLedger(self.coordinator_db) as coord:
+                    c_ok, c_cnt, c_msg = coord.verify_chain_streaming()
+                    c_seq, c_head = coord.fast_head()
+            else:
+                c_ok, c_cnt, c_msg = True, 0, "EMPTY"
+                c_seq, c_head = 0, GENESIS_HASH
+            dedup_ok, dedup_seq, dedup_msg = True, 0, ("NO_WATERMARK_REBUILD_PENDING:" + str(c_seq) if c_seq > 0 else "EMPTY")
+            if self.dedup_db.exists():
+                try:
+                    self._reject_symlinks(self.dedup_db)
+                    with closing(sqlite3.connect(str(self.dedup_db), timeout=30.0)) as conn:
+                        meta = conn.execute(
+                            "SELECT last_reconciled_seq, last_reconciled_sha256 FROM dedup_meta WHERE id = 1"
+                        ).fetchone()
+                    if meta is not None:
+                        dedup_seq = int(meta[0])
+                        dedup_sha = str(meta[1])
+                        if dedup_seq < 0:
+                            dedup_ok, dedup_msg = False, f"WATERMARK_NEGATIVE:{dedup_seq}"
+                        elif dedup_seq == 0 and dedup_sha != GENESIS_HASH:
+                            dedup_ok, dedup_msg = False, "WATERMARK_GENESIS_MISMATCH"
+                        elif dedup_seq > c_seq:
+                            dedup_ok, dedup_msg = False, f"WATERMARK_AHEAD:{dedup_seq}>{c_seq}"
+                        elif dedup_seq == c_seq and dedup_sha != c_head:
+                            dedup_ok, dedup_msg = False, f"WATERMARK_DIVERGED_AT:{dedup_seq}"
+                        elif dedup_seq < c_seq:
+                            if dedup_seq > 0:
+                                with closing(sqlite3.connect(str(self.coordinator_db), timeout=30.0)) as c_ro:
+                                    wm_row = c_ro.execute(
+                                        "SELECT event_sha256 FROM events WHERE seq = ?", (dedup_seq,)
+                                    ).fetchone()
+                                if wm_row is None or str(wm_row[0]) != dedup_sha:
+                                    dedup_ok, dedup_msg = False, f"WATERMARK_DIVERGED_AT:{dedup_seq}"
+                                else:
+                                    dedup_ok, dedup_msg = True, f"BEHIND_CATCHUP_PENDING:{dedup_seq}<{c_seq}"
+                            else:
+                                dedup_ok, dedup_msg = True, f"BEHIND_CATCHUP_PENDING:{dedup_seq}<{c_seq}"
+                        else:
+                            dedup_ok, dedup_msg = True, "SYNCED"
+                    elif c_seq > 0:
+                        dedup_msg = f"NO_WATERMARK_REBUILD_PENDING:{c_seq}"
+                except (SecurityBoundaryError, sqlite3.Error, ValueError) as exc:
+                    dedup_ok, dedup_msg = False, f"DEDUP_ERROR:{type(exc).__name__}"
+            return {
+                "ok": bool(ok_all and c_ok and dedup_ok),
+                "coordinator": {"ok": c_ok, "count": c_cnt, "msg": c_msg},
+                "dedup_watermark": {"ok": dedup_ok, "seq": dedup_seq, "msg": dedup_msg},
+                "partitions": parts,
+            }
 
 
 def _mp_worker_exec(args: tuple[str, dict[str, Any], str, str, int, str, int, str]) -> dict[str, Any]:
@@ -692,7 +747,7 @@ class SlurmExecutorAdapter:
 
 
 class RedisQueueAdapter:
-    """Optional Redis queue/cache adapter contract."""
+    """Optional Redis queue/cache adapter contract (never silently mocks execution)."""
 
     name = "redis"
 
@@ -706,6 +761,12 @@ class RedisQueueAdapter:
             "qualification_status": "INTERFACE_READY_UNQUALIFIED_NO_CLUSTER",
             "reason": "redis_installed_but_no_broker_configured",
         }
+
+    def execute(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        info = self.probe()
+        if not info["available"]:
+            raise BackendUnavailableError(info["reason"])
+        raise BackendUnavailableError("Redis queue submission requires explicit broker URL and cluster qualification")
 
 
 class S3ObjectStoreAdapter:
@@ -723,6 +784,32 @@ class S3ObjectStoreAdapter:
             "qualification_status": "INTERFACE_READY_UNQUALIFIED_NO_CLUSTER",
             "reason": "boto3_installed_but_no_endpoint_configured",
         }
+
+    def _require_configured(self, op: str) -> None:
+        info = self.probe()
+        if not info["available"]:
+            raise BackendUnavailableError(info["reason"])
+        raise BackendUnavailableError(f"S3 CAS {op} requires explicit bucket/endpoint and conditional IfNoneMatch qualification")
+
+    def put_bytes(self, data: bytes) -> str:
+        self._require_configured("put_bytes")
+        raise AssertionError("unreachable")
+
+    def get_bytes(self, digest: str) -> bytes:
+        self._require_configured("get_bytes")
+        raise AssertionError("unreachable")
+
+    def exists(self, digest: str) -> bool:
+        self._require_configured("exists")
+        raise AssertionError("unreachable")
+
+    def put_if_absent(self, data: bytes) -> tuple[str, bool]:
+        self._require_configured("put_if_absent")
+        raise AssertionError("unreachable")
+
+    def list_digests(self, *, prefix: str = "") -> list[str]:
+        self._require_configured("list_digests")
+        raise AssertionError("unreachable")
 
 
 def list_distributed_backends() -> list[dict[str, Any]]:

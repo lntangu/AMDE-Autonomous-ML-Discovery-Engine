@@ -1,6 +1,6 @@
-# AMDE V8 — Traceable Adversarial Findings Matrix (Reviewers A–I)
+# AMDE V8 — Traceable Adversarial Findings Matrix (Reviewers A–R)
 
-Reconciles every verified finding across all nine independent read-only adversarial audits on PR #59 (`feat/v8-aim-unified-integration-and-ceiling`). Deduplicated overlaps are cross-referenced explicitly without dropping any distinct defect.
+Reconciles verified findings across independent read-only adversarial audits (Reviewers A–E, Campaigns F–P, Round 4 Reviewer Q, and Round 6 Reviewer R) on PR #59 (`feat/v8-aim-unified-integration-and-ceiling`). Deduplicated overlaps are cross-referenced explicitly without dropping any distinct defect.
 
 ---
 
@@ -289,3 +289,21 @@ Independent read-only re-verification by Reviewer Q (`4a824190`) confirmed **`18
 | `R5-SURV` multiplicity + EPV | `amde_v8/survival.py` | Bonferroni `alpha_adj=0.05/3` (`boot_n=240`), `min_events_floor=15`, `min_pairs_floor=50`, Harrell `EPV < 5.0 -> UNCERTAIN_LOW_EPV` (`50`-seed noise: `n=24` `0/50`, `n=80` `1/50`) | `CLOSED_AND_VERIFIED` |
 | `R5-OMP` hoist | `amde_v8/discovery_engine.py` | Exception-safe `ExitStack` OpenMP cap when `eff_n_jobs==1`; `BC300` phase breakdown verified `hist_gbdt` (`548 ms` × 2) dominates, `unaccounted_ms=42.08 ms` | `CLOSED_AND_VERIFIED` |
 | Non-blocking LOW notes | `distributed.py`, `survival.py` | Delta reconciliation checks seq contiguity + watermark/head hashes (`verify_all()` verifies intermediate `prev_sha256` links); percentile bootstrap at tiny `n=24` mildly under-covers without EPV guard; multi-node cluster adapters remain `INTERFACE_READY_UNQUALIFIED_NO_CLUSTER` | `KNOWN_LIMITATIONS` |
+
+---
+
+## Round 6 Final Release Closure — Reviewer R (`7bf52403`, initial `FAIL` → `PASS_WITH_LIMITATIONS`, `11/11` closed)
+
+| ID | Sev. | Path & Symbol | Resolution | Disposition |
+|---|---|---|---|---|
+| `R-01` | HIGH | `amde_v8/distributed.py` | Recompute `event_sha256` from `(seq, event_id, event_type, actor, created_at, prev_sha256, payload_json)` during incremental tail reconciliation (rejects `POISONED` payload tampering) | `FIXED_AND_TESTED` |
+| `R-02` | MED | `amde_v8/distributed.py:verify_all` | Holds `_cross_process_lock()`, rejects negative watermark & genesis mismatch, checks behind-watermark SHA against `events[seq=dedup_seq]`, reports `NO_WATERMARK_REBUILD_PENDING:{c_seq}` when `dedup_db` absent | `FIXED_AND_TESTED` |
+| `R-03` | HIGH | `.github/workflows/v8-supply-chain-sign-prototype.yml` | `--no-isolation` build (`setuptools>=84.1.0`), dedicated audit venv installing built wheel + `[v8-full,gbdt,viz,signing]` before SBOM & `pip-audit`, fail on scanner errors + `v75_core` advisories, pinned `cargo-audit --version 0.21.2` & `sigstore>=3.6,<4`, `environment: release-signing`, `sha256sum -c` before sign, escaped anchored cert regex, wheel-installed Ed25519 dry-run | `FIXED_AND_TESTED` *(owner SHA-pin of Actions noted pre-prod)* |
+| `R-04` | MED | `amde_v8/distributed.py:S3ObjectStoreAdapter` | Added fail-closed `exists`/`put_if_absent`/`list_digests` matching `ObjectStoreProtocol` (`BackendUnavailableError`) | `FIXED_AND_TESTED` |
+| `R-05` | MED | `amde_v8/distributed.py:commit_worker_result` | Advances `dedup_meta` from exact `coord.append(...)` return dict instead of second `fast_head()` read | `FIXED_AND_TESTED` |
+| `R-06` | MED | `amde_v8/modalities/audio.py` | Scaled DFT frame count `min(128, max(2, ceil(n/128)))` eliminating dead gaps up to `n=16384` (tested `[300:1200]` burst on `n=10000`) | `FIXED_AND_TESTED` |
+| `R-07` | MED | `audio.py`, `domain_packs.py`, `spatiotemporal_4d.py` | Added `parent.is_symlink()` + `O_NOFOLLOW` + `O_NONBLOCK` + `O_BINARY` + `fstat(S_ISREG)` + bounded `fd` reads eliminating TOCTOU/FIFO-hang/Windows-text-mode/dir/symlink-parent gaps | `FIXED_AND_TESTED` |
+| `R-08` | MED | `evidence/v8_round6_release_evidence.json`, `scripts/run_round6_validation.py` | Committed reproducible script, disclosed both conditional (`n=39` `[0.0, 0.0903]`) & ITT (`n=40` `[0.0, 0.0881]`) Clopper-Pearson CIs for `null_n24_high_censor60`, and added `confounding_note` on `null_n120_hetero_cohorts` | `FIXED_AND_TESTED` |
+| `R-09` | LOW | `amde_v8/modalities/audio.py:classify_audio` | Emits `metric_status="NO_TEST_SAMPLES"` (omits `accuracy`/`f1_macro`) when `test_clips` is empty with `test_labels=[]` | `FIXED_AND_TESTED` |
+| `R-10` | LOW | `docs/releases/*`, `docs/security/*` | Fixed matrix intro, `pyproject.toml:80`, advisory phrasing (`5 PYSEC-*`, `1 GHSA-*`; 11 raw records), and Round 6 traceability | `FIXED_AND_TESTED` |
+| `R-11` | MED | `manifests/research/SHA256SUMS_AIM_ULTRA.txt` | Regenerated before commit/push (`verify_v7_5_provenance.py` `passed: true`) | `FIXED_BEFORE_COMMIT` |

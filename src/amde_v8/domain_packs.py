@@ -6,9 +6,12 @@ zero eager heavy-ML imports, fail-closed validation, strict lifecycle transition
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
+import os
 from pathlib import Path
+import stat
 from typing import Any, Mapping
 
 from amde_v75.core import SecurityBoundaryError, ValidationError
@@ -88,10 +91,41 @@ class LoadedDomainPack:
 
     def __init__(self, manifest_path: Path) -> None:
         raw_path = Path(manifest_path)
-        if raw_path.is_symlink():
+        if raw_path.is_symlink() or raw_path.parent.is_symlink():
             raise SecurityBoundaryError(f"Symlink Domain Pack manifest rejected: {raw_path}")
+        max_bytes = 1024 * 1024
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_BINARY", 0)
+        )
+        try:
+            fd = os.open(str(raw_path), flags)
+        except OSError as exc:
+            if getattr(exc, "errno", None) == errno.ELOOP:
+                raise SecurityBoundaryError(f"Symlink Domain Pack manifest rejected: {raw_path}") from exc
+            raise
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise SecurityBoundaryError(f"Non-regular Domain Pack manifest rejected: {raw_path}")
+            if st.st_size > max_bytes:
+                raise SecurityBoundaryError(f"Domain Pack manifest exceeds 1 MiB cap: {raw_path}")
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                buf = os.read(fd, min(65536, max_bytes - total + 1))
+                if not buf:
+                    break
+                total += len(buf)
+                if total > max_bytes:
+                    raise SecurityBoundaryError(f"Domain Pack manifest exceeds 1 MiB cap: {raw_path}")
+                chunks.append(buf)
+            raw = b"".join(chunks)
+        finally:
+            os.close(fd)
         self.manifest_path = raw_path.resolve()
-        raw = self.manifest_path.read_bytes()
         self.manifest_sha256 = hashlib.sha256(raw).hexdigest()
         data = json.loads(raw.decode("utf-8"))
         val = validate_manifest(data)

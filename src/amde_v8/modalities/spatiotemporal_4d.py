@@ -56,8 +56,8 @@ def analyze_spatiotemporal_4d(
     start_t = 0
     flux_curve: list[float] = []
     energy_curve: list[float] = []
-    if checkpoint_path and (checkpoint_path.is_file() or checkpoint_path.is_symlink()):
-        if checkpoint_path.is_symlink():
+    if checkpoint_path and (checkpoint_path.is_file() or checkpoint_path.is_symlink() or checkpoint_path.parent.is_symlink()):
+        if checkpoint_path.is_symlink() or checkpoint_path.parent.is_symlink():
             raise ValidationError(f"Symlink rejected at 4D checkpoint path: {checkpoint_path}")
         if checkpoint_path.stat().st_size > 16 * 1024 * 1024:
             raise ValidationError(f"4D checkpoint exceeds 16 MiB cap: {checkpoint_path}")
@@ -108,13 +108,13 @@ def analyze_spatiotemporal_4d(
             )
             flux_curve.append(diff / max(1, ref_d * ref_h * ref_w))
         if checkpoint_path:
-            if checkpoint_path.is_symlink():
+            if checkpoint_path.is_symlink() or checkpoint_path.parent.is_symlink():
                 raise ValidationError(f"Symlink rejected at 4D checkpoint path: {checkpoint_path}")
             checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp_name = tempfile.mkstemp(prefix=f".{checkpoint_path.name}.", suffix=".tmp", dir=str(checkpoint_path.parent))
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                    fh.write(json.dumps({"binding": binding, "next_t": t + 1, "flux_curve": flux_curve, "energy_curve": energy_curve}, sort_keys=True))
+                    fh.write(json.dumps({"binding": binding, "next_t": t + 1, "flux_curve": flux_curve, "energy_curve": energy_curve}, sort_keys=True, allow_nan=False))
                     fh.flush()
                     os.fsync(fh.fileno())
                 os.replace(tmp_name, checkpoint_path)
