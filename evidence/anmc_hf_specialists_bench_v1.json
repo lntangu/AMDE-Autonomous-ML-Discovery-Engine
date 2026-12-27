@@ -1,0 +1,571 @@
+{
+  "schema_version": "amde.v8.wp_phase2_hf_bench.v1",
+  "worker": "Worker G",
+  "generated_utc": "2026-12-27T12:38:56Z",
+  "environment": {
+    "venv_path": "/home/lnta/AMDE_BUILD_CACHE/venv_anmc_hf",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "cpu_count": 6,
+    "omp_num_threads": 2,
+    "openblas_num_threads": 2,
+    "torch_num_threads": 2,
+    "offline_mode": true,
+    "packages": {
+      "python": "3.11.17",
+      "torch": "2.16.0+cpu",
+      "transformers": "5.27.1",
+      "safetensors": "0.8.0",
+      "chronos-forecasting": "3.0.0",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1",
+      "scikit-learn": "1.9.1",
+      "pillow": "13.0.0",
+      "accelerate": "1.16.0",
+      "huggingface-hub": "2.8.0",
+      "tokenizers": "0.23.3",
+      "einops": "0.8.2",
+      "pandas": "3.1.2",
+      "nvidia_or_cuda_packages": []
+    }
+  },
+  "policy_checks": {
+    "wt_amde_v8_teamwork_modified": false,
+    "system_site_packages_modified": false,
+    "tmp_used": false,
+    "wavlm_downloaded_or_touched": false,
+    "p_holdout_locked_accessed": false,
+    "unsafe_pickle_fallback_used": false
+  },
+  "benchmarks": {
+    "SPEC-D2": {
+      "spec_id": "SPEC-D2",
+      "model_id": "amazon/chronos-bolt-tiny",
+      "revision_prefix": "b2a474ce261c",
+      "license": "apache-2.0",
+      "weights_path": "/home/lnta/AMDE_BUILD_CACHE/weights/amazon__chronos-bolt-tiny/b2a474ce261c/model.safetensors",
+      "sha256_expected": "75068728d376d2bec670379eeef4bfb4d24c0cfe24d957451f8d19b447030a32",
+      "sha256_actual": "75068728d376d2bec670379eeef4bfb4d24c0cfe24d957451f8d19b447030a32",
+      "sha256_verified": true,
+      "load_format": "safetensors_offline",
+      "cpu_threads": 2,
+      "torch_cuda_available": false,
+      "load_ms": 272.2,
+      "overall_median_inference_ms": 14.96,
+      "n_trials_per_series": 5,
+      "vm_hwm_mib": 493.74,
+      "aggregate": {
+        "mean_mae_chronos": 0.5704,
+        "mean_mae_naive_last_value": 1.6743,
+        "mean_mae_seasonal_naive_lag7": 0.5891,
+        "mean_rmse_chronos": 0.6887,
+        "mean_rmse_naive_last_value": 1.9144,
+        "mean_rmse_seasonal_naive_lag7": 0.7006,
+        "mean_empirical_80pct_coverage": 0.9464,
+        "wins_vs_naive_mae": 4,
+        "wins_vs_seasonal_naive_mae": 3,
+        "n_series": 4
+      },
+      "series": {
+        "seasonal_plus_trend": {
+          "formula": "10 + 3*sin(2*pi*t/7) + 0.04*t + N(0, 0.35)",
+          "context_len": 132,
+          "horizon": 14,
+          "chronos_bolt_tiny": {
+            "mae": 0.4852,
+            "rmse": 0.6352,
+            "empirical_80pct_coverage": 0.8571,
+            "mean_80pct_interval_width": 2.6644,
+            "median_inference_ms": 14.4,
+            "trial_inference_ms": [
+              106.14,
+              15.7,
+              14.39,
+              14.4,
+              13.48
+            ],
+            "q10": [
+              11.5792,
+              14.0406,
+              16.2117,
+              16.6888,
+              15.2149,
+              12.37,
+              10.7328,
+              11.5463,
+              14.0265,
+              16.1083,
+              16.4917,
+              15.008,
+              12.2035,
+              10.6013
+            ],
+            "q50": [
+              12.6552,
+              15.2174,
+              17.4753,
+              17.9081,
+              16.4277,
+              13.7411,
+              11.9239,
+              12.9541,
+              15.4845,
+              17.6156,
+              18.0327,
+              16.5192,
+              13.8225,
+              12.0203
+            ],
+            "q90": [
+              13.693,
+              16.4676,
+              18.7923,
+              19.2037,
+              17.6749,
+              15.0018,
+              13.1004,
+              14.1695,
+              16.8728,
+              19.0446,
+              19.5554,
+              17.9564,
+              15.2414,
+              13.3517
+            ]
+          },
+          "naive_last_value": {
+            "mae": 3.7146,
+            "rmse": 4.134
+          },
+          "seasonal_naive_lag7": {
+            "mae": 0.6074,
+            "rmse": 0.7523
+          },
+          "future_actual": [
+            13.1568,
+            15.2422,
+            17.1907,
+            17.9693,
+            16.8514,
+            14.4717,
+            13.2941,
+            14.2344,
+            15.745,
+            17.6392,
+            17.8586,
+            17.1154,
+            14.1738,
+            12.7298
+          ],
+          "chronos_beats_naive_mae": true,
+          "chronos_beats_seasonal_naive_mae": true
+        },
+        "abrupt_regime_shift": {
+          "formula": "10 + 1.5*sin(2*pi*t/7) + 8*I[t>=110] + N(0, 0.35)",
+          "context_len": 132,
+          "horizon": 14,
+          "chronos_bolt_tiny": {
+            "mae": 0.7133,
+            "rmse": 0.7766,
+            "empirical_80pct_coverage": 1.0,
+            "mean_80pct_interval_width": 4.3866,
+            "median_inference_ms": 15.51,
+            "trial_inference_ms": [
+              17.72,
+              17.14,
+              15.51,
+              14.09,
+              13.44
+            ],
+            "q10": [
+              14.7801,
+              15.663,
+              16.5053,
+              16.5491,
+              15.6904,
+              14.3534,
+              13.625,
+              13.8052,
+              14.6333,
+              15.3633,
+              15.404,
+              14.5978,
+              13.2705,
+              12.4342
+            ],
+            "q50": [
+              16.224,
+              17.3251,
+              18.4278,
+              18.6185,
+              17.9015,
+              16.747,
+              16.0776,
+              16.4577,
+              17.3868,
+              18.2178,
+              18.4154,
+              17.7443,
+              16.5725,
+              15.8311
+            ],
+            "q90": [
+              17.456,
+              18.7304,
+              20.0096,
+              20.2995,
+              19.6225,
+              18.5601,
+              17.9206,
+              18.3744,
+              19.4261,
+              20.2913,
+              20.5585,
+              19.925,
+              18.8273,
+              18.085
+            ]
+          },
+          "naive_last_value": {
+            "mae": 1.847,
+            "rmse": 2.129
+          },
+          "seasonal_naive_lag7": {
+            "mae": 0.3812,
+            "rmse": 0.484
+          },
+          "future_actual": [
+            17.2442,
+            18.092,
+            19.3408,
+            18.8518,
+            18.9754,
+            17.5082,
+            16.149,
+            16.6622,
+            18.0923,
+            19.1911,
+            19.3601,
+            18.6146,
+            17.261,
+            16.591
+          ],
+          "chronos_beats_naive_mae": true,
+          "chronos_beats_seasonal_naive_mae": false
+        },
+        "damped_oscillation": {
+          "formula": "20 + 8*exp(-0.02*t)*cos(2*pi*t/12) + N(0, 0.25)",
+          "context_len": 132,
+          "horizon": 14,
+          "chronos_bolt_tiny": {
+            "mae": 0.3712,
+            "rmse": 0.4283,
+            "empirical_80pct_coverage": 0.9286,
+            "mean_80pct_interval_width": 2.1528,
+            "median_inference_ms": 15.89,
+            "trial_inference_ms": [
+              13.87,
+              15.7,
+              15.89,
+              17.15,
+              18.6
+            ],
+            "q10": [
+              19.9007,
+              19.7361,
+              19.3595,
+              18.8994,
+              18.382,
+              17.9924,
+              17.769,
+              17.7626,
+              17.9099,
+              18.1989,
+              18.5435,
+              18.8411,
+              18.8891,
+              18.6659
+            ],
+            "q50": [
+              20.5184,
+              20.4836,
+              20.1874,
+              19.7582,
+              19.2994,
+              18.9432,
+              18.7955,
+              18.9279,
+              19.2364,
+              19.6973,
+              20.1528,
+              20.5292,
+              20.6486,
+              20.5217
+            ],
+            "q90": [
+              20.9977,
+              21.0761,
+              20.8077,
+              20.4029,
+              19.9726,
+              19.67,
+              19.6089,
+              19.8486,
+              20.2695,
+              20.8599,
+              21.428,
+              21.9005,
+              22.0924,
+              22.0547
+            ]
+          },
+          "naive_last_value": {
+            "mae": 0.3809,
+            "rmse": 0.4463
+          },
+          "seasonal_naive_lag7": {
+            "mae": 0.4959,
+            "rmse": 0.5778
+          },
+          "future_actual": [
+            20.3489,
+            20.3951,
+            20.4751,
+            20.4302,
+            19.391,
+            19.6509,
+            19.2335,
+            19.6889,
+            19.724,
+            19.5423,
+            20.4658,
+            20.2455,
+            20.3156,
+            20.1138
+          ],
+          "chronos_beats_naive_mae": true,
+          "chronos_beats_seasonal_naive_mae": true
+        },
+        "noisy_step_change": {
+          "formula": "5*(t<50) + 12*(50<=t<100) + 7.5*(t>=100) + N(0, 0.80)",
+          "context_len": 132,
+          "horizon": 14,
+          "chronos_bolt_tiny": {
+            "mae": 0.7119,
+            "rmse": 0.9148,
+            "empirical_80pct_coverage": 1.0,
+            "mean_80pct_interval_width": 4.5928,
+            "median_inference_ms": 13.92,
+            "trial_inference_ms": [
+              16.48,
+              14.39,
+              13.19,
+              13.33,
+              13.92
+            ],
+            "q10": [
+              6.0052,
+              5.7325,
+              5.6198,
+              5.4236,
+              5.2555,
+              5.2233,
+              5.2039,
+              5.1226,
+              4.9819,
+              4.7219,
+              4.4892,
+              4.2434,
+              4.2835,
+              4.7399
+            ],
+            "q50": [
+              7.4345,
+              7.4431,
+              7.6127,
+              7.6636,
+              7.6069,
+              7.6464,
+              7.6975,
+              7.7166,
+              7.7026,
+              7.5685,
+              7.4227,
+              7.2712,
+              7.3918,
+              8.2248
+            ],
+            "q90": [
+              8.7037,
+              8.9281,
+              9.3135,
+              9.523,
+              9.5244,
+              9.6362,
+              9.6982,
+              9.7974,
+              9.8528,
+              9.776,
+              9.717,
+              9.6819,
+              10.0077,
+              11.1847
+            ]
+          },
+          "naive_last_value": {
+            "mae": 0.7547,
+            "rmse": 0.9483
+          },
+          "seasonal_naive_lag7": {
+            "mae": 0.872,
+            "rmse": 0.9881
+          },
+          "future_actual": [
+            6.3415,
+            7.4456,
+            7.7096,
+            6.7802,
+            7.6519,
+            6.3361,
+            8.5689,
+            8.4984,
+            7.298,
+            7.7908,
+            5.5721,
+            6.5749,
+            7.265,
+            6.6423
+          ],
+          "chronos_beats_naive_mae": true,
+          "chronos_beats_seasonal_naive_mae": true
+        }
+      },
+      "status": "OK",
+      "note": "Evaluated strictly offline on 4 deterministic synthetic series (horizon=14); zero P-HOLDOUT-LOCKED data accessed."
+    },
+    "SPEC-D5": {
+      "spec_id": "SPEC-D5",
+      "dataset_label": "synthetic_acoustic_3class",
+      "class_names": [
+        "harmonic_chord",
+        "fm_chirp",
+        "pulsed_bursts"
+      ],
+      "n_clips": 60,
+      "n_train": 40,
+      "n_test": 20,
+      "sample_rate_hz": 16000,
+      "clip_duration_s": 1.0,
+      "model_id": "ntu-spml/distilhubert",
+      "revision_prefix": "fa87d96265d6",
+      "license": "apache-2.0",
+      "weights_path": "/home/lnta/AMDE_BUILD_CACHE/weights/ntu-spml__distilhubert/fa87d96265d6/model.safetensors",
+      "sha256_expected": "77ad8f985c97750d8d27d6950c917800d80732a141370bf316058bded71a6cbe",
+      "sha256_actual": "77ad8f985c97750d8d27d6950c917800d80732a141370bf316058bded71a6cbe",
+      "sha256_verified": true,
+      "load_format": "safetensors_offline",
+      "preprocessing": "per_clip_zero_mean_unit_var_plus_mean_pool_l2_norm",
+      "batch_size": 10,
+      "cpu_threads": 2,
+      "torch_cuda_available": false,
+      "load_ms": 2461.54,
+      "inference_ms": 5191.76,
+      "per_clip_inference_ms": 86.53,
+      "embedding_dim": 768,
+      "distilhubert_linear_probe": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0
+      },
+      "spectral_dsp_baseline": {
+        "source": "amde_v8.modalities.audio.extract_audio_features",
+        "embedding_dim": 13,
+        "extract_60_clips_ms": 356.25,
+        "linear_probe": {
+          "accuracy": 0.65,
+          "macro_f1": 0.6587
+        }
+      },
+      "delta_accuracy_vs_dsp": 0.35,
+      "delta_macro_f1_vs_dsp": 0.3413,
+      "vm_hwm_mib": 802.56,
+      "wavlm_policy": "EXCLUDED_CC_BY_SA_3_0_NOT_TOUCHED",
+      "status": "OK",
+      "note": "Evaluated on synthetic_acoustic_3class (60 clips, 40/20 stratified split) using read-only extract_audio_features baseline; zero P-HOLDOUT-LOCKED data accessed."
+    },
+    "SPEC-D3": {
+      "spec_id": "SPEC-D3",
+      "model_id": "facebook/convnext-tiny-224",
+      "revision": "6166b7613034066690a621d8bf25ffdf181a34f0",
+      "license": "apache-2.0",
+      "weights_path": "/home/lnta/AMDE_BUILD_CACHE/weights/facebook__convnext-tiny-224/6166b7613034/pytorch_model.bin",
+      "sha256_expected": "1fe15b2eba9e355de14c4e244e6365bf61ffef84da7d3442c0afbb2d8564f477",
+      "sha256_actual": "1fe15b2eba9e355de14c4e244e6365bf61ffef84da7d3442c0afbb2d8564f477",
+      "sha256_verified": true,
+      "weights_only_true_loaded": true,
+      "load_mode": "ConvNextForImageClassification.convnext_strict",
+      "missing_keys": [],
+      "unexpected_keys": [],
+      "data_source": "sklearn_digits_upsampled_224x224_rgb",
+      "split": {
+        "train_size": 160,
+        "test_size": 80,
+        "stratified": true,
+        "random_state": 42
+      },
+      "preprocessing": {
+        "image_mean": [
+          0.485,
+          0.456,
+          0.406
+        ],
+        "image_std": [
+          0.229,
+          0.224,
+          0.225
+        ],
+        "embedding": "pooler_output_l2_normalized"
+      },
+      "batch_size": 16,
+      "cpu_threads": 2,
+      "torch_cuda_available": false,
+      "load_ms": 713.88,
+      "embed_240_images_ms": 28076.52,
+      "embedding_dim": 768,
+      "linear_probe_accuracy": 0.7625,
+      "linear_probe_macro_f1": 0.7606,
+      "baselines_reference": {
+        "source": "evidence/anmc_level_a_domains_v1.json",
+        "fallback_channel_stats": {
+          "dim": 12,
+          "accuracy": 0.175
+        },
+        "mobilenet_v3_small": {
+          "dim": 576,
+          "embed_240_images_ms": 4629.32,
+          "linear_probe_accuracy": 0.775
+        },
+        "resnet18": {
+          "dim": 512,
+          "embed_240_images_ms": 14167.12,
+          "linear_probe_accuracy": 0.825
+        }
+      },
+      "delta_vs_fallback_channel_stats": 0.5875,
+      "delta_vs_mobilenet_v3_small": -0.0125,
+      "delta_vs_resnet18": -0.0625,
+      "vm_hwm_mib": 1081.8,
+      "status": "OK",
+      "note": "Loaded strictly with torch.load(..., weights_only=True) after SHA-256 verification; exact same load_digits split and LogisticRegression(C=2.0) probe as eval_level_a_domains.py."
+    }
+  },
+  "compatibility_notes": [
+    "chronos-forecasting 3.0.0 ChronosBoltPipeline.predict_quantiles expects parameter `inputs=` (not `context=`); src/amde_v8/anmc/specialists/temporal.py line 96 currently passes `context=ctx` and should be updated by code owner."
+  ],
+  "limitations": [
+    "All 3 benchmarks executed strictly offline on CPU (OMP_NUM_THREADS=2, OPENBLAS_NUM_THREADS=2, torch.set_num_threads(2)); zero GPU/CUDA used.",
+    "SPEC-D2 evaluated on 4 deterministic synthetic series (horizon=14); does not substitute for multi-dataset real-world forecasting benchmarks (e.g., Monash/Chronos zero-shot suite).",
+    "SPEC-D5 evaluated on synthetic_acoustic_3class (60 clips, 40/20 stratified split) rather than real speech/AudioSet recordings; n_test=20 gives 0.05 accuracy granularity.",
+    "SPEC-D3 evaluated on sklearn.datasets.load_digits (8x8 handwritten digits upsampled bilinearly to 224x224 RGB, 160/80 stratified split) to match eval_level_a_domains.py; n_test=80 gives 0.0125 accuracy granularity.",
+    "microsoft/wavlm-base-plus was NOT downloaded or accessed (CC-BY-SA-3.0 ShareAlike excluded).",
+    "No P-HOLDOUT-LOCKED dataset was accessed."
+  ]
+}

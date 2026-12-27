@@ -97,11 +97,21 @@ class TemporalSpecialist:
                     dtype=torch.float32,
                 )
             ctx = torch.tensor([float(v) for v in series], dtype=torch.float32)
-            quantiles, _mean = self._pipeline.predict_quantiles(
-                context=ctx,
-                prediction_length=horizon,
-                quantile_levels=[0.1, 0.5, 0.9],
-            )
+            import inspect
+
+            sig = inspect.signature(self._pipeline.predict_quantiles)
+            if "inputs" in sig.parameters:
+                quantiles, _mean = self._pipeline.predict_quantiles(
+                    inputs=ctx,
+                    prediction_length=horizon,
+                    quantile_levels=[0.1, 0.5, 0.9],
+                )
+            else:
+                quantiles, _mean = self._pipeline.predict_quantiles(
+                    context=ctx,
+                    prediction_length=horizon,
+                    quantile_levels=[0.1, 0.5, 0.9],
+                )
             q_list = quantiles[0].cpu().tolist()
             return TemporalForecastResult(
                 horizon=horizon,
