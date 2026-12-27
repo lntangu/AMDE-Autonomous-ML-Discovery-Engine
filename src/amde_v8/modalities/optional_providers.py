@@ -13,18 +13,25 @@ from typing import Any, Sequence
 
 from amde_v8.modalities import ModalityResult
 from amde_v8.modalities.graph import SimpleGraph
-from amde_v8.modalities.image_2d import extract_image_features
+from amde_v8.modalities.image_2d import extract_image_features, load_image_rgb_safe
 from amde_v8.nd_engine import OptionalDependencyMissingError
 
 
 _MAX_IMAGE_PIXELS = 16 * 1024 * 1024
 
 
-def load_image_pil_features(path: str | Path, *, resize: tuple[int, int] = (32, 32)) -> ModalityResult:
+def load_image_pil_features(
+    path: str | Path,
+    *,
+    resize: tuple[int, int] = (32, 32),
+    max_pixels: int = _MAX_IMAGE_PIXELS,
+) -> ModalityResult:
     """Load a real image file via optional Pillow (`PIL`) and extract deterministic features.
 
-    Defense-in-depth (`CVE-2026-137940`): caps decoded pixel count (16 MP), strictly converts
-    to RGB, and never invokes `PIL.ImageMath` integer division/modulo on mode-`I` TIFF inputs.
+    Defense-in-depth (`CVE-2026-137940` and EPS/TIFF/PDF 2026 CVEs): delegates to
+    `load_image_rgb_safe`, which enforces `lstat`/`O_NOFOLLOW` symlink rejection, strict
+    `("PNG", "JPEG", "WEBP", "BMP")` decoder allowlist, `max_pixels` bomb guard, RGB
+    conversion, and zero `PIL.ImageMath` / `PIL.ImageCms` usage.
     """
     from amde_v75.core import ValidationError
 
@@ -37,15 +44,7 @@ def load_image_pil_features(path: str | Path, *, resize: tuple[int, int] = (32, 
         raise ValidationError(f"Invalid resize target {resize!r}; expected (w, h) ints in [1, 2048] with area <= 1M")
     if importlib.util.find_spec("PIL") is None:
         raise OptionalDependencyMissingError("Pillow (PIL) is not installed")
-    from PIL import Image
-
-    with Image.open(Path(path)) as img:
-        if int(img.width) * int(img.height) > _MAX_IMAGE_PIXELS:
-            raise ValidationError(f"Image exceeds {_MAX_IMAGE_PIXELS} pixel cap: {img.width}x{img.height}")
-        rgb = img.convert("RGB").resize(resize)
-        w, h = rgb.size
-        px = rgb.load()
-        grid = [[[float(px[x, y][c]) for c in range(3)] for x in range(w)] for y in range(h)]
+    grid = load_image_rgb_safe(path, max_pixels=max_pixels, resize=resize)
     feats = extract_image_features(grid)
     return ModalityResult(
         "image_2d",

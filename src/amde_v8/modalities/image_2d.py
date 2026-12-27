@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import math
+import os
+import stat
+import warnings
+from pathlib import Path
 from typing import Any, Sequence
 
 from amde_v75.core import ValidationError
@@ -129,4 +134,121 @@ def detect_image_anomalies(
     return ModalityResult("image_2d", "anomaly_detection", "amde.v8.image_l2_anomaly", {"max_score": max(scores, default=0.0)}, scores, dim)
 
 
-__all__ = ["classify_images", "detect_image_anomalies", "extract_image_features"]
+_SAFE_IMAGE_FORMATS: tuple[str, ...] = ("PNG", "JPEG", "WEBP", "BMP")
+_MAX_IMAGE_FILE_BYTES = 64 * 1024 * 1024
+
+
+def load_image_rgb_safe(
+    path: str | Path,
+    *,
+    max_pixels: int = 16_000_000,
+    allowed_formats: Sequence[str] = _SAFE_IMAGE_FORMATS,
+    resize: tuple[int, int] | None = None,
+    max_bytes: int = _MAX_IMAGE_FILE_BYTES,
+) -> list[list[list[float]]]:
+    """Safely load an RGB image via lazy Pillow with symlink, format, and pixel-bomb guards.
+
+    Enforces:
+    - Rejects symlinks and non-regular files via `lstat` + `O_NOFOLLOW` + `fstat`.
+    - Restricts Pillow decoders to a strict allowlist subset of `("PNG", "JPEG", "WEBP", "BMP")`,
+      blocking EPS/TIFF/PDF decoders at plugin dispatch time.
+    - Rejects oversized images (`width * height > max_pixels`) and decompression bombs before decode.
+    - Never imports or invokes `PIL.ImageMath` or `PIL.ImageCms`.
+    """
+    if isinstance(max_pixels, bool) or not isinstance(max_pixels, int) or max_pixels < 1 or max_pixels > 128_000_000:
+        raise ValidationError(f"max_pixels must be an integer in [1, 128_000_000], got {max_pixels!r}")
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1 or max_bytes > 256 * 1024 * 1024:
+        raise ValidationError(f"max_bytes must be an integer in [1, 268_435_456], got {max_bytes!r}")
+    if isinstance(allowed_formats, (str, bytes)) or not allowed_formats:
+        raise ValidationError("allowed_formats must be a non-empty sequence of allowed format names")
+    norm_formats: list[str] = []
+    for fmt in allowed_formats:
+        if not isinstance(fmt, str):
+            raise ValidationError(f"Invalid image format entry: {fmt!r}")
+        up = fmt.strip().upper()
+        if up not in _SAFE_IMAGE_FORMATS:
+            raise ValidationError(f"Image format {fmt!r} is disallowed; permitted formats: {_SAFE_IMAGE_FORMATS}")
+        if up not in norm_formats:
+            norm_formats.append(up)
+    if resize is not None:
+        if (
+            not isinstance(resize, tuple)
+            or len(resize) != 2
+            or any(isinstance(d, bool) or not isinstance(d, int) or d < 1 or d > 2048 for d in resize)
+            or resize[0] * resize[1] > 1_048_576
+        ):
+            raise ValidationError(f"Invalid resize target {resize!r}; expected (w, h) ints in [1, 2048] with area <= 1M")
+
+    p = Path(path)
+    try:
+        lst = os.lstat(p)
+    except OSError as exc:
+        raise ValidationError(f"Unable to stat image path {p}: {exc}") from exc
+    if stat.S_ISLNK(lst.st_mode):
+        raise ValidationError(f"Symlink rejected at image path: {p}")
+    if not stat.S_ISREG(lst.st_mode):
+        raise ValidationError(f"Non-regular file rejected at image path: {p}")
+
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
+    try:
+        fd = os.open(str(p), flags)
+    except OSError as exc:
+        if getattr(exc, "errno", None) == errno.ELOOP:
+            raise ValidationError(f"Symlink rejected at image path: {p}") from exc
+        raise ValidationError(f"Unable to open image path {p}: {exc}") from exc
+
+    try:
+        fst = os.fstat(fd)
+        if not stat.S_ISREG(fst.st_mode):
+            raise ValidationError(f"Non-regular file rejected at image path: {p}")
+        if fst.st_size > max_bytes:
+            raise ValidationError(f"Image file exceeds {max_bytes} byte cap: {p}")
+        fh = os.fdopen(fd, "rb")
+        fd = -1
+    except Exception:
+        if fd >= 0:
+            os.close(fd)
+        raise
+
+    try:
+        from PIL import Image, UnidentifiedImageError
+    except ImportError as exc:
+        fh.close()
+        raise ValidationError("Pillow (PIL) is required to load image files") from exc
+
+    fmt_tuple = tuple(norm_formats)
+    fmt_set = set(fmt_tuple)
+    with fh:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(fh, formats=list(fmt_tuple)) as img:
+                    actual_fmt = (img.format or "").upper()
+                    if actual_fmt not in fmt_set:
+                        raise ValidationError(f"Disallowed or unrecognized image format {img.format!r}; allowed={fmt_tuple}")
+                    w, h = int(img.width), int(img.height)
+                    if w <= 0 or h <= 0:
+                        raise ValidationError(f"Invalid image dimensions: {w}x{h}")
+                    if w * h > max_pixels:
+                        raise ValidationError(f"Image exceeds max_pixels cap ({w * h} > {max_pixels}): {w}x{h}")
+                    rgb = img.convert("RGB")
+                    if resize is not None:
+                        rgb = rgb.resize(resize)
+                    rw, rh = rgb.size
+                    px = rgb.load()
+                    return [[[float(px[x, y][c]) for c in range(3)] for x in range(rw)] for y in range(rh)]
+        except ValidationError:
+            raise
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+            raise ValidationError(f"Image rejected by decompression-bomb guard: {exc}") from exc
+        except (UnidentifiedImageError, OSError, ValueError) as exc:
+            raise ValidationError(f"Image rejected (disallowed format or corrupt data): {exc}") from exc
+
+
+__all__ = ["classify_images", "detect_image_anomalies", "extract_image_features", "load_image_rgb_safe"]
