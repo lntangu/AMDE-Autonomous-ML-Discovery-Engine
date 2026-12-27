@@ -1,0 +1,73 @@
+{
+  "schema_version": "amde.v8.anmc_level_c_e2e.v1",
+  "work_package_id": "WP-015",
+  "generated_utc": "2026-12-27T11:57:54Z",
+  "p_holdout_locked_accessed": false,
+  "three_edition_isolation": {
+    "classic": {
+      "ok": true,
+      "bad_imports": []
+    },
+    "aim": {
+      "ok": true
+    },
+    "full": {
+      "ok": true,
+      "capability_count": 39
+    }
+  },
+  "chaos_and_security": {
+    "symlink_nofollow_rejected": true,
+    "zip_slip_rejected": true,
+    "tampered_onnx_sha_rejected": true,
+    "tampered_onnx_graceful_fallback": true,
+    "corrupt_tree_json_rejected": true,
+    "kill_switch_env_honored": true
+  },
+  "cgroup_2g_zero_swap_e2e": {
+    "status": "PASS",
+    "cgroup_enforced": true,
+    "cgroup_args": [
+      "systemd-run",
+      "--user",
+      "--scope",
+      "-p",
+      "MemoryMax=2G",
+      "-p",
+      "MemorySwapMax=0",
+      "-p",
+      "CPUQuota=200%"
+    ],
+    "total_wall_s": 14.0,
+    "clf_wine_4s_hard_timeout": {
+      "outcome": "HARD_TIMEOUT_KILLED_AS_DESIGNED",
+      "wall_s": 4.034,
+      "message": "Subprocess exceeded hard timeout of 4.0s; process group 249556 terminated"
+    },
+    "clf_wine_20s_hard_timeout": {
+      "wall_s": 5.511,
+      "selected_members": {
+        "logreg_c2.0": 1.0
+      },
+      "best_single": "logreg_c2.0",
+      "selected_oof_log_loss": 0.054549,
+      "timeout_enforcement": "SUBPROCESS_PROCESS_GROUP_HARD_KILL",
+      "verification_status": "VERIFIED",
+      "abs_diff": 0.0
+    },
+    "reg_diabetes_30s": {
+      "wall_s": 2.171,
+      "selected_members": {
+        "elastic_net": 0.333333,
+        "extra_trees": 0.333333,
+        "ridge_a1.0": 0.333333
+      },
+      "best_single": "elastic_net",
+      "selected_oof_rmse": 54.627548,
+      "timeout_enforcement": "COOPERATIVE_BOUNDARY_CHECKS",
+      "verification_status": "VERIFIED",
+      "abs_diff": 0.0
+    },
+    "peak_rss_vm_hwm_mib": 214.43
+  }
+}
