@@ -12,7 +12,6 @@ Zero eager heavy-ML imports at CLI startup (`PR-010`). Supports JSON (default) a
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import sys
@@ -20,7 +19,6 @@ from typing import Any, Sequence
 
 from amde_v75 import AIM_ULTRA_GA_COMMIT, AIM_ULTRA_GA_TAG, NUMERIC_CONTRACT_VERSION
 from amde_v75.core import SecurityBoundaryError, ValidationError
-from amde_v75.resources import ResourceControllerV2
 from amde_v8 import V75_BASE_TAG, V8_SLICE_STATUS, __version__
 
 DEFAULT_AGKTI = Path(__file__).resolve().parents[2] / "vendor" / "agkti_eng_pkg_v1.1.0"
@@ -440,6 +438,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         if args.group == "info":
+            from amde_v75.resources import ResourceControllerV2
+
             pin_path = args.agkti.parent / "AGKTI_PIN.json"
             agkti_pin = json.loads(pin_path.read_text(encoding="utf-8")) if pin_path.is_file() else None
             _emit(
@@ -466,6 +466,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             from amde_v75.adapters.aim_ultra_ga import AimUltraGaAdapter
             from amde_v75.compute import load_verified_native_core
             from amde_v75.knowledge import AgktiKnowledgeClient
+            from amde_v75.resources import ResourceControllerV2
             from amde_v8.profiles import inspect_profile
 
             nat = load_verified_native_core()
@@ -955,6 +956,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.cmd in ("approve", "reject"):
                 ev_type = "EVOLUTION_APPROVED_RECORD" if args.cmd == "approve" else "EVOLUTION_REJECTED_RECORD"
                 with WalEventLedger(args.ws / "ledger.sqlite3") as led:
+                    import hashlib
+
                     note_h = hashlib.sha256(args.note.encode("utf-8")).hexdigest()[:8]
                     ev = led.append(f"evo:{args.cmd}:{args.sha[:12]}:{note_h}", ev_type, {"proposal_sha256": args.sha, "note": args.note}, actor="human_reviewer")
                 _emit({"recorded": ev_type, "proposal_sha256": args.sha, "event_sha256": ev["event_sha256"], "note": "recorded only; no source files modified"}, human=human)

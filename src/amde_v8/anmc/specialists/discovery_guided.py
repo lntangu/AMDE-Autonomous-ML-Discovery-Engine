@@ -129,26 +129,34 @@ class SubtreePCFG:
         self.trained_examples += len(elites)
         return self
 
-    def sample(self, rng: random.Random, n_vars: int, max_depth: int) -> SymExpr:
-        """Sample an AST-free `SymExpr` under learned operator and variable weights."""
+    def sample(self, rng: random.Random, n_vars: int, max_depth: int, *, use_var_weights: bool = False) -> SymExpr:
+        """Sample an AST-free `SymExpr` under learned operator weights.
+
+        By default `use_var_weights=False` so cross-task operator-grammar priors
+        transfer without overfitting to source-task variable indices (root cause of
+        prior `sr_2_cos_log1p_add` regression when source elites emphasized noise var).
+        """
+        v_w = (
+            self.var_weights
+            if (use_var_weights and len(self.var_weights) == n_vars)
+            else [1.0 / n_vars] * n_vars
+        )
         if max_depth <= 0:
-            v_w = self.var_weights if len(self.var_weights) == n_vars else [1.0 / n_vars] * n_vars
             idx_str = _weighted_choice(rng, [str(i) for i in range(n_vars)], v_w)
             return SymExpr("var", int(idx_str))
         kinds = ("var", "un", "bin")
         kind = _weighted_choice(rng, kinds, [self.kind_probs.get(k, 0.33) for k in kinds])
         if kind == "var":
-            v_w = self.var_weights if len(self.var_weights) == n_vars else [1.0 / n_vars] * n_vars
             idx_str = _weighted_choice(rng, [str(i) for i in range(n_vars)], v_w)
             return SymExpr("var", int(idx_str))
         if kind == "un":
             op = _weighted_choice(rng, _UN_OPS, [self.un_probs.get(o, 1.0) for o in _UN_OPS])
-            return SymExpr(op, left=self.sample(rng, n_vars, max_depth - 1))
+            return SymExpr(op, left=self.sample(rng, n_vars, max_depth - 1, use_var_weights=use_var_weights))
         op = _weighted_choice(rng, _BIN_OPS, [self.bin_probs.get(o, 1.0) for o in _BIN_OPS])
         return SymExpr(
             op,
-            left=self.sample(rng, n_vars, max_depth - 1),
-            right=self.sample(rng, n_vars, max_depth - 1),
+            left=self.sample(rng, n_vars, max_depth - 1, use_var_weights=use_var_weights),
+            right=self.sample(rng, n_vars, max_depth - 1, use_var_weights=use_var_weights),
         )
 
     def log_prior(self, expr: SymExpr) -> float:
