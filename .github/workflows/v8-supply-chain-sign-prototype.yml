@@ -76,7 +76,7 @@ jobs:
 
       - name: Run pinned cargo-audit on amde_v75_core and legacy Rust locks
         run: |
-          cargo install --locked cargo-audit --version 0.21.2 --quiet
+          cargo install --locked cargo-audit --version 0.23.0 --quiet
           set +e
           cargo audit --file rust/amde_v75_core/Cargo.lock --json > dist/cargo_audit_v75_core.json
           V75_RC=$?
