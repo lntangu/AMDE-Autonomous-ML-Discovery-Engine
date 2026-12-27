@@ -184,4 +184,45 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | Out-of-diff | MED | `amde_v8/cli.py:655-659` | `replay --bundle` now requires `rec_obj.verdict == "VERIFIED"` (exits `2` on hash-consistent `REJECTED`) | `test_reviewer_i_round4_regressions` |
 
 ### Explicitly Deferred Backlog (Non-Blocking for Current Envelope)
-- `G-09` (`n>=12` power floor enforcement & `status="PROMOTED"` API label), `G-10` (`dse_engine.py` certificate/ledger check), `G-16` (`kaggle.py` `push_kernel` locking/re-hash), `G-18` (incremental cycle check), `G-19` (`memory_index.py` `RLock` + sidecar symlink), `G-20` (connection reuse), `G-21` (`amf/ingestion.py`), `G-22` (`train.jsonl` symlink/hash), `G-24` (`amf/registry.py` symlink), `G-25` (`O(1)` key index + `RLock`), `G-27` (`amf/optimization.py`), `G-28` (`strategic.py`/`workflows.py` minor), `F-15..F-19`, `H-15` (`canonicalize_program_json` docstring / dead export), `H-18`, `H-27`, `agent_exec.py` optional legacy `"verdict"` key, and `discovery_engine.py` `StratifiedKFold` fold ordering vs `StratifiedGroupKFold`.
+- `G-09` (`n>=12` power floor enforcement & `status="PROMOTED"` API label), `G-10` (`dse_engine.py` certificate/ledger check), `G-18` (incremental cycle check), `G-19` (`memory_index.py` `RLock` + sidecar symlink), `G-20` (connection reuse), `G-21` (`amf/ingestion.py`), `G-22` (`train.jsonl` symlink/hash), `G-25` (`O(1)` key index + `RLock`), `G-28` (`strategic.py`/`workflows.py` minor), `F-15..F-19`, `H-15` (`canonicalize_program_json` docstring / dead export), `H-18`, `H-27`, `agent_exec.py` optional legacy `"verdict"` key, and `discovery_engine.py` `StratifiedKFold` fold ordering vs `StratifiedGroupKFold`.
+
+---
+
+## Round 2 Authoritative Reconciliation — Dispositions, Closed Items & 24 Silent Exception Sites (Post-`c3cce5a`)
+
+### A. Dispositions Updated in Round 2
+
+| Finding ID | Orig. Sev. | Path & Symbol | Round 2 Fix & Test Evidence | Final Disposition |
+|---|---|---|---|---|
+| `F-01`, `G-01..G-06`, `H-01`, `C#1` | CRIT | Multiple (above) | Verified on `c3cce5a` (`37/37` CI) + `test_v8_ultimate_campaign_regressions.py` + `test_v8_round2_deep_verification.py` | `FIXED_AND_VERIFIED` |
+| `F-02..F-14`, `G-07..G-08`, `G-11..G-15`, `G-17`, `G-23`, `G-26`, `H-02..H-14`, `H-16..H-17`, `H-19..H-26`, `H-28..H-29`, `R4-01..R4-10`, `cli.py:655` | HIGH/MED/LOW | Multiple (above) | Verified via regression suites & `37/37` CI (`R4-07` Windows pipe close code-verified only) | `FIXED_AND_VERIFIED` *(except `R4-07`: `DEFERRED_WITH_MITIGATION` — unexecuted on Windows runtime)* |
+| `G-16` | MED | `aim_ultra/providers/kaggle.py:push_kernel` | Re-verifies every bundle file SHA-256 & rejects symlinks before `kaggle kernels push` (`test_g16_g24_g27_security_and_numerics`; concurrent lock still deferred) | `PARTIALLY_FIXED` |
+| `G-24` | MED | `aim_ultra/amf/registry.py:record_weight_acquisition` | Rejects symlinked or missing/non-regular `local_path` instead of silently setting `acquired=True` (`test_g16_g24_g27_security_and_numerics`) | `FIXED_AND_VERIFIED` |
+| `G-27` | MED | `aim_ultra/amf/optimization.py:{quantize,prune}_weights_numpy` | Rejects `NaN`/`Inf` weights; stable `argsort[:k_drop]` fixes 100% wipe on ties (`test_g16_g24_g27_security_and_numerics`) | `FIXED_AND_VERIFIED` |
+| `G-09`, `G-18`, `G-20` | HIGH/MED | `alg_portfolio.py`, `scheduler.py`, `failure_atlas.py` | Prior Round 1 partial fixes verified; `n>=12` floor/API label (`G-09`), incremental cycle check (`G-18`), conn reuse (`G-20`) remain open | `PARTIALLY_FIXED` |
+| `G-10` | HIGH | `dse_engine.py:propose_dse_expansion` | Certificate/ledger check not yet added | `OPEN` *(mitigated: not on default automated release path)* |
+| `G-19`, `G-21`, `G-22`, `G-25`, `G-28`, `F-15..F-19`, `H-15`, `H-18`, `H-27` | MED/LOW | Listed above | Explicitly deferred; no silent omission | `DEFERRED_WITH_MITIGATION` |
+
+### B. Complete Audit of All 24 Silent `except Exception: pass/continue` Sites (`src/amde/aim_ultra/`)
+
+`0` `except Exception: pass/continue` sites exist in `src/amde_v75/` or `src/amde_v8/` (only narrow `ImportError`/`OSError`/`ValueError`/`TypeError`). All **24** in `src/amde/aim_ultra/` were inspected individually:
+
+| # | Location | Context | Classification & Round 2 Action |
+|---:|---|---|---|
+| 1–2 | `amf/benchmark.py:816,854` | `cuda.empty_cache()`, `reset_peak_memory_stats()` | Safe best-effort CUDA cleanup/telemetry → **updated to `_logger.debug(...)`** |
+| 3 | `amf/benchmark.py:877` | `cuda.synchronize()` before reading outputs | Reliability/diagnostic risk → **updated to `_logger.warning(...)`** |
+| 4 | `amf/training.py:1348` | `cuda.reset_peak_memory_stats()` | Intentionally best-effort telemetry; safe (retained) |
+| 5 | `challenger.py:588` | `verify_solvable_by_reference` candidate rollout | Incorrectly suppressed non-numeric bugs → **narrowed: `(ArithmeticError, ValueError, RuntimeError)` at `debug`, unexpected `Exception` at `warning`** |
+| 6 | `cps_kernels.py:393` | Closing pipe after reader thread exited | Intentionally best-effort cleanup; safe (retained) |
+| 7 | `discovery_loop.py:1008` | WS-CPS warm-start candidate deserialization | Safe only with diagnostics → **updated to `logging.debug(...)`** |
+| 8 | `dse_engine.py:750` | Compositional motif synthesis `_wrap_and_validate` | Safe only with diagnostics → **updated to `_logger.debug(...)`** |
+| 9–10, 12 | `isolation.py:184,188,522` | `job.terminate()`, `job.close()`, `stream.close()` | Intentionally best-effort cleanup; safe (retained) |
+| 11 | `isolation.py:517` | `_drain_pipe` thread loop | Unexpected non-IO fault loses diagnostics → **narrowed: `(OSError, ValueError)` quiet, unexpected `Exception` at `warning`** |
+| 13–15 | `isolation.py:649,669,821` | `proc.wait(timeout=2.0)` post-kill (`_alive_tracked_pids` follows) | Intentionally best-effort cleanup; orphan check still runs (retained) |
+| 16 | `ledger_wal.py:122` | `conn.close()` during teardown | Intentionally best-effort cleanup; safe (retained) |
+| 17–19 | `portfolio_tracks.py:631,767,909` | Archive/trajectory/warm-start deserialization | Safe only with diagnostics → **updated to `_logger.debug(...)`** |
+| 20 | `realworld_challenger.py:237` | Closing pipe after reader thread exited | Intentionally best-effort cleanup; safe (retained) |
+| 21–23 | `vcfe_v3/ipc_v4.py:352,368,375` | Closing `stdin`/`stdout`/`stderr` on teardown | Intentionally best-effort cleanup; safe (retained) |
+| 24 | `vcfe_v3/isolation_ipc.py:277` | `_drain_stderr` thread loop | Unexpected non-IO fault loses diagnostics → **narrowed: `(OSError, ValueError)` quiet, unexpected `Exception` at `warning`** |
+
+*None of the 24 sites can promote a failed verification/persistence check to `VERIFIED`.*

@@ -747,7 +747,8 @@ class CompositionalDseEngine:
                     source_kind="compositional_motif_synthesis",
                     use_egraph=use_egraph,
                 )
-            except Exception:
+            except Exception as exc:
+                _logger.debug("Skipping invalid compositional motif synthesis candidate (%s, mode=%s): %s", raw_sha[:8], mode, exc)
                 continue
 
             if not bundle.dependency_flow.get("valid_dependency_flow", False):

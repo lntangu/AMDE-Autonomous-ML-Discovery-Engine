@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 from dataclasses import dataclass
 import json
+import logging
 import os
 from pathlib import Path
 import shutil
@@ -514,8 +515,10 @@ def _read_stream_bounded(
                 discarded += len(chunk) - remaining
                 continue
             out_buf.extend(chunk)
-    except Exception:
+    except (OSError, ValueError):
         pass
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Unexpected error draining subprocess pipe: %s", exc)
     finally:
         try:
             stream.close()

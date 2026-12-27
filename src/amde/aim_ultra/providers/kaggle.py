@@ -473,6 +473,22 @@ class KaggleProviderAdapter:
                 "kernel_id": bundle.kernel_id,
                 "previous_submission": prev,
             }
+        # Re-verify bundle contents on disk before uploading (blocks post-build tampering/symlinks, G-16).
+        b_dir = Path(bundle.bundle_dir)
+        if b_dir.is_symlink() or not b_dir.is_dir():
+            raise TamperDetectedError(f"Kaggle bundle directory invalid or symlinked: {b_dir}")
+        b_root = b_dir.resolve()
+        for rel_name, expected_sha in sorted(bundle.files_sha256.items()):
+            safe_rel = validate_safe_relpath(rel_name)
+            fpath = b_dir / safe_rel
+            if fpath.is_symlink() or not fpath.is_file() or not fpath.resolve().is_relative_to(b_root):
+                raise TamperDetectedError(f"Kaggle bundle file missing or symlinked: {rel_name}")
+            actual_sha = sha256_file(fpath)
+            if actual_sha != expected_sha:
+                raise TamperDetectedError(
+                    f"Kaggle bundle tampered for {rel_name!r}: expected={expected_sha}, actual={actual_sha}"
+                )
+
         args = ["kernels", "push", "-p", str(bundle.bundle_dir)]
         if not run:
             args.append("--no-run")

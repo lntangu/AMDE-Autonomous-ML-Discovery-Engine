@@ -70,9 +70,30 @@ def validate_schema_columns(expected: tuple[str, ...], actual: Sequence[str]) ->
 
 
 def assert_zero_duplicate_leakage(train_rows: Sequence[Sequence[Any]], val_rows: Sequence[Sequence[Any]]) -> None:
-    if not train_rows or not val_rows:
+    if len(train_rows) == 0 or len(val_rows) == 0:
         return
     try:
+        import numpy as np
+
+        if isinstance(train_rows, np.ndarray) and isinstance(val_rows, np.ndarray):
+            if (
+                train_rows.ndim == 2
+                and val_rows.ndim == 2
+                and train_rows.shape[1] == val_rows.shape[1]
+                and np.issubdtype(train_rows.dtype, np.floating)
+                and np.issubdtype(val_rows.dtype, np.floating)
+            ):
+                T = np.asarray(train_rows, dtype=np.float64)
+                V = np.asarray(val_rows, dtype=np.float64)
+                if np.isnan(T).any() or np.isnan(V).any():
+                    raise ValueError("fallback_nan")
+                Tn = np.where(T == 0.0, 0.0, T)
+                Vn = np.where(V == 0.0, 0.0, V)
+                t_keys = {Tn[i].tobytes() for i in range(Tn.shape[0])}
+                if any(Vn[j].tobytes() in t_keys for j in range(Vn.shape[0])):
+                    overlap = sum(1 for j in range(Vn.shape[0]) if Vn[j].tobytes() in t_keys)
+                    raise ValidationError(f"Duplicate-row leakage detected across split (PR-003): {overlap} overlapping rows")
+                return
         # Fast vectorized check for purely numeric (non-bool, exact-in-float64) rows (~50x faster than per-row SHA).
         def _all_numeric(rows: Sequence[Sequence[Any]]) -> bool:
             return all(
@@ -83,8 +104,6 @@ def assert_zero_duplicate_leakage(train_rows: Sequence[Sequence[Any]], val_rows:
             )
 
         if len(train_rows[0]) == len(val_rows[0]) and _all_numeric(train_rows) and _all_numeric(val_rows):
-            import numpy as np
-
             T = np.asarray(train_rows, dtype=np.float64)
             V = np.asarray(val_rows, dtype=np.float64)
             if T.ndim == 2 and V.ndim == 2 and T.shape[1] == V.shape[1]:

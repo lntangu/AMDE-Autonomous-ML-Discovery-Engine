@@ -1,0 +1,158 @@
+{
+  "schema": "amde-v8-round2-performance-profile/1.0",
+  "baseline_commit": "c3cce5a9ff817372146240578076522b460832c0",
+  "python": "3.14.4",
+  "cpus": 6,
+  "measurement_note": "Quiet host (no background build). cProfile pairs are single-run apples-to-apples comparisons against immutable baseline c3cce5a; untimed tables use 1 warmup + 5 warm trials without cProfile/tracemalloc.",
+  "baseline_cold_imports_ms": {
+    "amde_v8": {
+      "min": 31.78,
+      "median": 36.51,
+      "iqr": 4.61,
+      "max": 46.56,
+      "trials": 7
+    },
+    "amde_v75": {
+      "min": 31.95,
+      "median": 32.59,
+      "iqr": 3.24,
+      "max": 38.45,
+      "trials": 7
+    },
+    "amde_v8.replay_contract": {
+      "min": 76.4,
+      "median": 89.87,
+      "iqr": 15.26,
+      "max": 92.57,
+      "trials": 7
+    }
+  },
+  "baseline_cli_ms": {
+    "info": {
+      "min": 134.83,
+      "median": 139.15,
+      "iqr": 4.98,
+      "max": 164.95,
+      "trials": 5
+    },
+    "doctor": {
+      "min": 222.11,
+      "median": 236.79,
+      "iqr": 2.03,
+      "max": 243.62,
+      "trials": 5
+    }
+  },
+  "ir_2000_steps_dim16_ms": {
+    "baseline_step_program_ref": 174.42,
+    "after_compile_program_ref": {
+      "trials": 5,
+      "min_ms": 114.31,
+      "median_ms": 122.64,
+      "iqr_ms": 17.07,
+      "max_ms": 149.62
+    },
+    "speedup_median": 1.422
+  },
+  "cprofile_pairs_ms": {
+    "adaptive_engine_bc300": {
+      "baseline_c3cce5a_ms": 2081.44,
+      "after_r2_ms": 2418.03,
+      "speedup": 0.861
+    },
+    "numerical_optimization": {
+      "baseline_c3cce5a_ms": 644.54,
+      "after_r2_ms": 510.02,
+      "speedup": 1.264
+    },
+    "scientific_exp_4seeds": {
+      "baseline_c3cce5a_ms": 697.87,
+      "after_r2_ms": 570.07,
+      "speedup": 1.224
+    },
+    "time_series_180": {
+      "baseline_c3cce5a_ms": 1444.93,
+      "after_r2_ms": 1376.64,
+      "speedup": 1.05
+    },
+    "survival_160": {
+      "baseline_c3cce5a_ms": 181.92,
+      "after_r2_ms": 177.19,
+      "speedup": 1.027
+    }
+  },
+  "untimed_warm_after_r2": {
+    "tabular_pipeline_warm": {
+      "trials": 5,
+      "min_ms": 493.62,
+      "median_ms": 532.31,
+      "iqr_ms": 58.42,
+      "max_ms": 684.3
+    },
+    "bundle_replay_verify": {
+      "trials": 5,
+      "min_ms": 1.59,
+      "median_ms": 1.61,
+      "iqr_ms": 0.18,
+      "max_ms": 2.44
+    },
+    "adaptive_engine_bc300": {
+      "trials": 5,
+      "min_ms": 1126.47,
+      "median_ms": 1147.52,
+      "iqr_ms": 37.37,
+      "max_ms": 1207.38
+    },
+    "numerical_optimization": {
+      "trials": 5,
+      "min_ms": 127.9,
+      "median_ms": 140.94,
+      "iqr_ms": 17.22,
+      "max_ms": 163.42
+    },
+    "scientific_exp_4seeds": {
+      "trials": 5,
+      "min_ms": 143.26,
+      "median_ms": 150.96,
+      "iqr_ms": 28.84,
+      "max_ms": 204.69
+    },
+    "ranking_240": {
+      "trials": 5,
+      "min_ms": 42.21,
+      "median_ms": 52.16,
+      "iqr_ms": 13.14,
+      "max_ms": 59.18
+    },
+    "survival_160": {
+      "trials": 5,
+      "min_ms": 87.41,
+      "median_ms": 104.85,
+      "iqr_ms": 18.39,
+      "max_ms": 110.54
+    },
+    "time_series_180": {
+      "trials": 5,
+      "min_ms": 917.6,
+      "median_ms": 928.18,
+      "iqr_ms": 2.08,
+      "max_ms": 985.17
+    },
+    "resource_verify_enforcement": {
+      "trials": 5,
+      "min_ms": 0.5,
+      "median_ms": 0.58,
+      "iqr_ms": 0.2,
+      "max_ms": 0.86
+    }
+  },
+  "vmhwm_peak_rss_mb": 223.17,
+  "optimizations_applied": [
+    "amde_v75/ir.py: CompiledIRProgram post-order bytecode + compile_program_ref (120/120 differential 0-ULP fuzz parity)",
+    "amde_v8/algo_discovery.py: compile_program once per landscape rollout instead of validating per step",
+    "amde_v8/time_series_pack.py: precomputed sliding lag matrix, reusable (1,lags) buffer, OpenMP threadpool_limits=1 for <1024 rows, assume_finite=True on verified finite arrays",
+    "amde_v8/discovery_engine.py + amde_v75/classic.py: eff_n_jobs=1 for small n*d<=200k, ndarray fast path in assert_zero_duplicate_leakage, NumPy row-hash in screening, dataset node status=OBSERVED"
+  ],
+  "receipt_status_note": "4/6 Domain Packs emit canonical amde.verification_receipt/1.0 (tabular_ml, ranking_recommendation, survival_analysis, time_series_forecasting); numerical_optimization and scientific_experimentation verify parity/replay and emit CAS/WAL reports.",
+  "voi_status": "INSUFFICIENT_EVIDENCE_UNCALIBRATED"
+}

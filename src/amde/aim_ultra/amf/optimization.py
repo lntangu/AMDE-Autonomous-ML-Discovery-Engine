@@ -152,6 +152,8 @@ class OptimizationExperimentRecord(CanonicalRecord):
 def quantize_weights_numpy(weights: np.ndarray, mode: str) -> tuple[np.ndarray, WeightTransformMetrics]:
     """Deterministic symmetric quantization + dequantization check on small NumPy fixture weights."""
     w = np.ascontiguousarray(np.asarray(weights, dtype=np.float32))
+    if w.size and not bool(np.isfinite(w).all()):
+        raise ValueError("quantize_weights_numpy received non-finite weights (NaN/Inf)")
     parent_sha = sha256_bytes(w.tobytes(order="C"))
     parent_bytes = int(w.nbytes)
     mode_l = mode.lower()
@@ -204,19 +206,23 @@ def prune_weights_numpy(weights: np.ndarray, sparsity: float, mode: str) -> tupl
     """Apply deterministic magnitude pruning (unstructured or row-structured)."""
     require_finite_float(sparsity, "sparsity", min_value=0.0, max_value=0.99)
     w = np.ascontiguousarray(np.asarray(weights, dtype=np.float32))
+    if w.size and not bool(np.isfinite(w).all()):
+        raise ValueError("prune_weights_numpy received non-finite weights (NaN/Inf)")
     parent_sha = sha256_bytes(w.tobytes(order="C"))
     w_out = w.copy()
     if mode.lower() == "structured" and w.ndim >= 2:
         row_norms = np.linalg.norm(w.reshape(w.shape[0], -1), axis=1)
         k_drop = int(round(sparsity * w.shape[0]))
         if k_drop > 0:
-            drop_idx = np.argsort(row_norms)[:k_drop]
+            drop_idx = np.argsort(row_norms, kind="stable")[:k_drop]
             w_out[drop_idx] = 0.0
     else:
-        flat = np.abs(w.ravel())
-        if flat.size > 0 and sparsity > 0.0:
-            thresh = float(np.quantile(flat, sparsity))
-            w_out[np.abs(w_out) <= thresh] = 0.0
+        flat_abs = np.abs(w.ravel())
+        if flat_abs.size > 0 and sparsity > 0.0:
+            k_drop = int(round(sparsity * flat_abs.size))
+            if k_drop > 0:
+                drop_idx = np.argsort(flat_abs, kind="stable")[:k_drop]
+                w_out.reshape(-1)[drop_idx] = 0.0
 
     diff = w.astype(np.float64) - w_out.astype(np.float64)
     mse = float(np.mean(diff * diff)) if w.size else 0.0

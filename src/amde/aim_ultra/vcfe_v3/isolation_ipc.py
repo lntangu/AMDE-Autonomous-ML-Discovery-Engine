@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass
+import logging
 import os
 from pathlib import Path
 import subprocess
@@ -274,8 +275,10 @@ def run_candidate_subprocess(
                 data = proc.stderr.read(65536)
                 if data:
                     stderr_buf.append(data)
-            except Exception:
+            except (OSError, ValueError):
                 pass
+            except Exception as exc:
+                logging.getLogger(__name__).warning("Unexpected error draining candidate stderr: %s", exc)
 
         t_err = threading.Thread(target=_drain_stderr, daemon=True)
         t_err.start()

@@ -33,6 +33,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 import hashlib
+import logging
 import math
 from pathlib import Path
 import time
@@ -1005,7 +1006,8 @@ class UnifiedDiscoveryEngine:
                 try:
                     prog = AlgIRProgram.from_dict(cand["program_dict"])
                     _add_prog("wscps", i, prog, f"WS-CPS wake-sleep compositional proposal {i}")
-                except Exception:
+                except Exception as exc:
+                    logging.getLogger(__name__).debug("Skipping invalid WS-CPS candidate %d: %s", i, exc)
                     continue
         return extra
 

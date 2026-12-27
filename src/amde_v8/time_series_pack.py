@@ -153,26 +153,53 @@ def forecast_exog_lag_ridge(
     return preds
 
 
-def forecast_tree_lag_gbdt(train_y: Sequence[float], horizon: int, *, lags: int = 6) -> list[float] | None:
+def forecast_tree_lag_gbdt(
+    train_y: Sequence[float],
+    horizon: int,
+    *,
+    lags: int = 6,
+    _precomputed: tuple[Any, Any] | None = None,
+) -> list[float] | None:
     """Optional lazy sklearn HistGradientBoosting recursive lag forecaster (returns None if unavailable)."""
-    if len(train_y) <= lags + 8:
+    n_tr = len(train_y)
+    if n_tr <= lags + 8:
         return None
     try:
+        from contextlib import nullcontext
         import numpy as np
+        from sklearn import config_context
         from sklearn.ensemble import HistGradientBoostingRegressor
     except (ImportError, OSError):
         return None
-    X_rows = [[float(train_y[t - j - 1]) for j in range(lags)] for t in range(lags, len(train_y))]
-    y_rows = [float(train_y[t]) for t in range(lags, len(train_y))]
+    if _precomputed is not None:
+        X_all, y_all = _precomputed
+        X_fit = X_all[: n_tr - lags]
+        y_fit = y_all[: n_tr - lags]
+    else:
+        y_arr = np.asarray(train_y, dtype=np.float64)
+        X_fit = np.column_stack([y_arr[lags - j - 1 : n_tr - j - 1] for j in range(lags)])
+        y_fit = y_arr[lags:]
+    all_fin = bool(np.isfinite(X_fit).all() and np.isfinite(y_fit).all())
+    # Avoid OpenMP thread-barrier overhead on small time series (< 1024 rows) without altering predictions.
+    omp_ctx: Any = nullcontext()
+    if n_tr < 1024:
+        try:
+            from threadpoolctl import threadpool_limits
+
+            omp_ctx = threadpool_limits(limits=1, user_api="openmp")
+        except (ImportError, OSError):
+            pass
     est = HistGradientBoostingRegressor(max_iter=40, max_depth=4, random_state=42)
-    est.fit(np.asarray(X_rows, dtype=np.float64), np.asarray(y_rows, dtype=np.float64))
-    hist = [float(v) for v in train_y]
-    preds: list[float] = []
-    for _ in range(horizon):
-        feat = np.asarray([[hist[-j - 1] for j in range(lags)]], dtype=np.float64)
-        yhat = float(est.predict(feat)[0])
-        preds.append(yhat)
-        hist.append(yhat)
+    with omp_ctx, config_context(assume_finite=all_fin):
+        est.fit(X_fit, y_fit)
+        hist = np.array([[float(train_y[n_tr - j - 1]) for j in range(lags)]], dtype=np.float64)
+        preds: list[float] = []
+        for _ in range(horizon):
+            yhat = float(est.predict(hist)[0])
+            preds.append(yhat)
+            if lags > 1:
+                hist[0, 1:] = hist[0, :-1]
+            hist[0, 0] = yhat
     return preds
 
 
@@ -723,7 +750,16 @@ class TimeSeriesDiscoveryWorkflow:
         if exogenous is not None:
             model_fns["exog_lag_ridge"] = lambda tr, ex_tr, ex_fu: forecast_exog_lag_ridge(tr, ex_tr, ex_fu, H_tot, lags=lags)[gap : H_tot]
         if enable_tree_lag:
-            model_fns["tree_lag_gbdt"] = lambda tr, ex_tr, ex_fu: (lambda p: p[gap : H_tot] if p is not None else None)(forecast_tree_lag_gbdt(tr, H_tot, lags=lags))
+            _lag_pre: tuple[Any, Any] | None = None
+            try:
+                import numpy as _np
+
+                _yc = _np.asarray(clean_y, dtype=_np.float64)
+                if len(_yc) > lags + 8:
+                    _lag_pre = (_np.column_stack([_yc[lags - j - 1 : len(_yc) - j - 1] for j in range(lags)]), _yc[lags:])
+            except (ImportError, OSError):
+                _lag_pre = None
+            model_fns["tree_lag_gbdt"] = lambda tr, ex_tr, ex_fu, _lp=_lag_pre: (lambda p: p[gap : H_tot] if p is not None else None)(forecast_tree_lag_gbdt(tr, H_tot, lags=lags, _precomputed=_lp))
 
         # Split origins chronologically: first half -> model selection & conformal calibration;
         # second half -> untouched temporal test evaluation of point & interval metrics!

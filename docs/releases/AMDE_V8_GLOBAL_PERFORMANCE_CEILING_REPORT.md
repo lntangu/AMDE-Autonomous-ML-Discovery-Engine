@@ -111,3 +111,19 @@ Measured against `351aa95` on the same WSL2 host (`6` vCPUs, Python `3.14.4`). `
 - **Cold imports (7 trials):** `amde_v8` median **`46.1 ms`** (`IQR 1.80`), `replay_contract` median **`95.28 ms`** (`IQR 6.32`; down from `146.01 ms` on `351aa95` via lazy `importlib.metadata` — **`1.53×` faster**)
 - **CLI (5 trials):** `info` **`163.46 ms`**, `doctor` **`234.38 ms`**
 - **Untimed Domain Packs:** `tabular_ml` first `655.56 ms` / steady `65.74 ms` / replay `1.65 ms`; `adaptive_engine_bc300` first `1,126.52 ms` / warm `1,083.46 ms`; `numerical_optimization` `179.98 ms`; `scientific_experimentation` `165.66 ms`; `ranking_recommendation` `75.28 ms` (`VERIFIED`); `survival_analysis` `89.89 ms` (`VERIFIED`); `time_series_forecasting` `1,248.44 ms` (`VERIFIED`).
+
+## 8. Round 2 Deep Optimization & Quiet-Host Profile (`evidence/v8_round2_performance_profile.json`)
+
+Measured against immutable baseline **`c3cce5a9ff817372146240578076522b460832c0`** on the same quiet WSL2 host (`6` vCPUs, Python `3.14.4`). `cProfile` pairs are kept strictly separate from untimed 5-warm-trial medians (no `tracemalloc` or `cProfile`).
+
+| Workload | Baseline `c3cce5a` (ms) | Post-R2 (ms) | Speedup | Optimization & Verification |
+|---|---:|---:|---:|---|
+| `ir_2000_steps_dim16` (untimed) | `174.42` | **`122.64`** (`IQR 17.07`) | **`1.422×`** | `CompiledIRProgram` flat post-order bytecode (`compile_program_ref`); **120/120 differential 0-ULP fuzz parity** + 20/20 exception parity |
+| `numerical_optimization` (`cProfile`) | `644.54` | **`510.02`** | **`1.264×`** *(~`2.14×` vs `351aa95`)* | `algo_discovery.py` compiles once per landscape rollout instead of validating per step |
+| `scientific_exp_4seeds` (`cProfile`) | `697.87` | **`570.07`** | **`1.224×`** *(~`2.23×` vs `351aa95`)* | Same compiled IR path |
+| `time_series_180` (`cProfile` / untimed) | `1,444.93` *(R4 untimed `1,248.44`)* | **`1,376.64`** *(untimed `928.18`)* | **`1.05×` `cProfile`** *(`1.34×` untimed vs R4)* | Precomputed lag matrix, reusable `(1,lags)` buffer, `threadpool_limits(1, "openmp")` for `<1024` rows, `assume_finite=True` on finite-verified arrays (**0-ULP bitwise parity**) |
+| `survival_160` (`cProfile`) | `181.92` | **`177.19`** | `1.027×` | Already near scipy L-BFGS-B floor |
+| `adaptive_engine_bc300` (`cProfile` / untimed) | `2,081.44` | `2,418.03` *(untimed `1,147.52`)* | `NOISE_PARITY` (default `n_jobs=1`) | Default `n_jobs=1` already runs sklearn `SequentialBackend` (~`1.08–1.15 s` for 450 trees + screening + replay); `eff_n_jobs=1` protects `n_jobs>1` callers on `n*d<=200k`; `ndarray` leakage fast path + dataset node `status="OBSERVED"` |
+
+- **Additional Round 2 untimed warm medians (5 trials):** `tabular_pipeline_warm=532.31 ms`, `bundle_replay_verify=1.61 ms`, `numerical_optimization=140.94 ms`, `scientific_exp_4seeds=150.96 ms`, `ranking_240=52.16 ms`, `survival_160=104.85 ms`, `resource_verify_enforcement=0.58 ms`, `VmHWM=223.17 MB`.
+- **Correctness Note on Prior Profile:** `r2_baseline_c3cce5a.json` `untimed` rows included `tracemalloc` overhead (~2.5×); therefore Round 2 compares `cProfile`-to-`cProfile` and quiet untimed medians separately.

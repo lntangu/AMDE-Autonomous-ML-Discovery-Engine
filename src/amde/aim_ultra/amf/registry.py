@@ -241,8 +241,13 @@ class ModelRegistry:
                 raise ProvenanceError(f"Authorized acquisition for {model_id!r} requires expected and verified weight_sha256")
             if card.weight_sha256 != verified_weight_sha256:
                 raise ProvenanceError(f"Acquired weight SHA-256 mismatch for {model_id!r}")
-            if local_path is not None and Path(local_path).is_file():
-                actual_file_sha = sha256_file(local_path)
+            if local_path is not None and not (mode == "fixture_materialized" and local_path == "in-memory-fixture"):
+                lp = Path(local_path)
+                if lp.is_symlink():
+                    raise ProvenanceError(f"Symlink rejected for local weight path: {local_path}")
+                if not lp.is_file():
+                    raise ProvenanceError(f"Local weight file missing or non-regular: {local_path}")
+                actual_file_sha = sha256_file(lp)
                 if actual_file_sha != verified_weight_sha256:
                     raise ProvenanceError(f"Local weight file SHA-256 mismatch for {model_id!r}: {actual_file_sha}")
         rec = WeightAcquisitionRecord(

@@ -628,7 +628,8 @@ class CeOceArchiveTrack(_TrackAblationMixin):
                 try:
                     prog = AlgIRProgram.from_dict(ent["program_dict"])
                     self.observe_elite(prog, float(ent["fitness"]), operator="external_ingest")
-                except Exception:
+                except Exception as exc:
+                    _logger.debug("Skipping invalid archive entry in propose_open_ended: %s", exc)
                     continue
         self._ensure_seeded()
 
@@ -764,7 +765,8 @@ class WsCpsTrack(_TrackAblationMixin):
                 score = float(traj.get("score", traj.get("improvement_score", 0.1)))
                 if not math.isfinite(score):
                     continue
-            except Exception:
+            except Exception as exc:
+                _logger.debug("Skipping malformed trajectory in motif abstraction: %s", exc)
                 continue
 
             for expr in (prog.m_expr, prog.v_expr, prog.delta_expr):
@@ -906,7 +908,8 @@ class WsCpsTrack(_TrackAblationMixin):
                 continue
             try:
                 prog = _safe_validate_canonicalize(AlgIRProgram.from_dict(raw_prog))
-            except Exception:
+            except Exception as exc:
+                _logger.debug("Skipping invalid warm-start candidate in WS-CPS: %s", exc)
                 continue
             if prog is None:
                 continue

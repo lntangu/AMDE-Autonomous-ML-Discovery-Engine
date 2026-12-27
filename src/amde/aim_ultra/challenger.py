@@ -18,8 +18,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import logging
 import math
 from typing import Any, Callable, Mapping, Sequence
+
+_logger = logging.getLogger(__name__)
 
 import numpy as np
 
@@ -585,7 +588,11 @@ class DiverseChallengerEnv:
                 )
                 if math.isfinite(ro["final_loss"]) and ro["final_loss"] < ro["initial_loss"] * 0.99:
                     return True
-            except Exception:
+            except (ArithmeticError, ValueError, RuntimeError) as exc:
+                _logger.debug("Reference solver diverged on %s: %s", task.task_id, exc)
+                continue
+            except Exception as exc:
+                _logger.warning("Unexpected error in reference solver on %s: %s", task.task_id, exc)
                 continue
         return False
 

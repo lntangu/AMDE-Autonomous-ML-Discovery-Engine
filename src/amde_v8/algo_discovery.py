@@ -17,6 +17,7 @@ from typing import Any, Callable, Sequence
 from amde_v75.compute import (
     assert_bitwise_f64_equal,
     canonicalize_program,
+    compile_program,
     load_verified_native_core,
     step_program,
 )
@@ -180,8 +181,12 @@ def _run_optimizer_on_landscape(prog: IRProgram, spec: LandscapeSpec, *, prefer_
     prev_g = [0.0] * n
     prev_x = list(x)
     init_loss, g = spec.fn(x)
+    compiled = compile_program(prog) if (not prefer_native or load_verified_native_core() is None) else None
     for t in range(1, spec.steps + 1):
-        nx, nm, nv, _nd, _backend = step_program(prog, g, x, m, v, prev_g, prev_x, float(t), spec.lr, prefer_native=prefer_native)
+        nx, nm, nv, _nd, _backend = step_program(
+            prog, g, x, m, v, prev_g, prev_x, float(t), spec.lr,
+            prefer_native=prefer_native, compiled=compiled,
+        )
         prev_g = g
         prev_x = x
         x, m, v = nx, nm, nv

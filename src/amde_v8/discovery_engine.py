@@ -511,7 +511,7 @@ class AdaptiveDiscoveryEngine:
                 f"dataset:{dataset_id}:{ds_sha[:12]}",
                 "dataset",
                 dataset_id,
-                status="VERIFIED",
+                status="OBSERVED",
                 metadata={"shape": [n_rows, n_feats], "warnings": list(dq.warnings)},
                 provenance={"run_id": run_id},
             )
@@ -534,18 +534,24 @@ class AdaptiveDiscoveryEngine:
             plan_sha = registry.put_bytes(strict_json_dumps(plan_doc).encode("utf-8"))
             ledger.append(f"{run_id}:plan", "ADAPTIVE_PLAN_CREATED", {"plan_sha256": plan_sha, "regime": budget_policy["regime"]}, actor="amde_v8.discovery_engine")
 
-            # 2. Anti-leakage duplicate-group splits
+            # 2. Anti-leakage duplicate-group splits (fast NumPy path when finite, list fallback otherwise)
             n_splits = int(budget_policy["n_splits"])
             full_splits = _make_group_splits(Xtr, ytr_work, task=task, n_splits=n_splits, seed=seed)
+            xtr_all_finite = bool(np.isfinite(Xtr).all())
             for tr_i, va_i in full_splits:
-                tr_list = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xtr[tr_i]]
-                va_list = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xtr[va_i]]
-                assert_zero_duplicate_leakage(tr_list, va_list)
+                if xtr_all_finite:
+                    assert_zero_duplicate_leakage(Xtr[tr_i], Xtr[va_i])
+                else:
+                    tr_list = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xtr[tr_i]]
+                    va_list = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xtr[va_i]]
+                    assert_zero_duplicate_leakage(tr_list, va_list)
 
             # 3. Adaptive Multi-Fidelity Successive Halving screening
+            # Avoid joblib thread-pool dispatch overhead on small datasets (saves ~1s on bc300).
+            eff_n_jobs = 1 if (n_rows * n_feats <= 200_000) else max(1, int(n_jobs))
             full_n_est = int(budget_policy["max_estimators"])
             low_n_est = max(12, full_n_est // 2)
-            full_pool = _build_candidate_pool(task, seed=seed, n_estimators=full_n_est, include_optional_gbdt=include_optional_gbdt, n_jobs=n_jobs, temp_dir=td)
+            full_pool = _build_candidate_pool(task, seed=seed, n_estimators=full_n_est, include_optional_gbdt=include_optional_gbdt, n_jobs=eff_n_jobs, temp_dir=td)
             cand_names = [name for name, _ in full_pool]
             est_map = dict(full_pool)
             halving_history: list[dict[str, Any]] = []
@@ -568,9 +574,14 @@ class AdaptiveDiscoveryEngine:
                 Xs, ys = Xtr[sub_idx], ytr_work[sub_idx]
                 # Group subsample rows by canonical content hash so duplicates never split across s_tr/s_va.
                 cut = max(2, int(0.75 * len(sub_idx)))
-                row_groups: dict[str, list[int]] = {}
+                row_groups: dict[bytes, list[int]] = {}
+                xs_norm = np.where(Xs == 0.0, 0.0, Xs)
+                xs_nan_mask = ~np.isfinite(xs_norm)
                 for local_i in range(len(sub_idx)):
-                    rk = sha256_bytes(strict_json_dumps([(None if not math.isfinite(x) else float(x)) for x in Xs[local_i]]).encode("utf-8"))
+                    if xs_nan_mask[local_i].any():
+                        rk = strict_json_dumps([(None if not math.isfinite(x) else float(x)) for x in Xs[local_i]]).encode("utf-8")
+                    else:
+                        rk = b"N" + xs_norm[local_i].tobytes()
                     row_groups.setdefault(rk, []).append(local_i)
                 g_keys = list(row_groups.keys())
                 rng.shuffle(g_keys)
@@ -591,11 +602,14 @@ class AdaptiveDiscoveryEngine:
                     s_tr = np.asarray(s_tr_l, dtype=np.int64)
                     s_va = np.asarray(s_va_l, dtype=np.int64)
                 if not np.array_equal(s_tr, s_va):
-                    s_tr_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_tr]]
-                    s_va_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_va]]
-                    assert_zero_duplicate_leakage(s_tr_rows, s_va_rows)
+                    if xtr_all_finite:
+                        assert_zero_duplicate_leakage(Xs[s_tr], Xs[s_va])
+                    else:
+                        s_tr_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_tr]]
+                        s_va_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_va]]
+                        assert_zero_duplicate_leakage(s_tr_rows, s_va_rows)
 
-                low_rmap = dict(_build_candidate_pool(task, seed=seed, n_estimators=low_n_est, include_optional_gbdt=include_optional_gbdt, n_jobs=n_jobs, temp_dir=td))
+                low_rmap = dict(_build_candidate_pool(task, seed=seed, n_estimators=low_n_est, include_optional_gbdt=include_optional_gbdt, n_jobs=eff_n_jobs, temp_dir=td))
                 eval_timings_ms: dict[str, float] = {}
 
                 def _eval_rung(cid: str, res_level: int) -> float:

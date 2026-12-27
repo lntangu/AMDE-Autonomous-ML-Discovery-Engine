@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import logging
 import math
 from pathlib import Path
 import time
 from typing import Any, Callable, Protocol, Sequence, runtime_checkable
+
+_logger = logging.getLogger(__name__)
 
 from ..contracts import (
     CanonicalRecord,
@@ -813,8 +816,8 @@ class LocalTransformersPredictor:
             try:
                 if self._torch.cuda.is_available():
                     self._torch.cuda.empty_cache()
-            except Exception:
-                pass
+            except Exception as exc:
+                _logger.debug("torch.cuda.empty_cache failed on device %s: %s", self._device_index, exc)
 
     def _format_prompt(self, prompt: str) -> str:
         if self.use_chat_template and hasattr(self._tokenizer, "apply_chat_template"):
@@ -851,8 +854,8 @@ class LocalTransformersPredictor:
         if is_cuda:
             try:
                 torch.cuda.reset_peak_memory_stats(self._device_index)
-            except Exception:
-                pass
+            except Exception as exc:
+                _logger.debug("torch.cuda.reset_peak_memory_stats failed on device %s: %s", self._device_index, exc)
 
         gen_kwargs: dict[str, Any] = {
             "max_new_tokens": self.max_new_tokens,
@@ -874,8 +877,8 @@ class LocalTransformersPredictor:
         if is_cuda:
             try:
                 torch.cuda.synchronize(self._device_index)
-            except Exception:
-                pass
+            except Exception as exc:
+                _logger.warning("torch.cuda.synchronize failed on device %s: %s", self._device_index, exc)
 
         seq = outputs[0]
         gen_ids = seq[tokens_in:] if int(seq.shape[-1]) >= tokens_in else seq

@@ -536,3 +536,234 @@ def step_program_ref(
             raise DivergenceError(f"non-finite/overflow new_x: {nx!r}")
         new_x.append(nx)
     return new_x, new_m, new_v, delta
+
+
+def _compile_expr(root: IRNode) -> tuple[tuple[Any, ...], ...]:
+    """Flatten a validated IRNode AST into post-order stack instructions (exact left-to-right semantics)."""
+    insns: list[tuple[Any, ...]] = []
+    # Explicit post-order walk preserving exact argument evaluation order.
+    stack: list[tuple[IRNode, bool]] = [(root, False)]
+    while stack:
+        node, ready = stack.pop()
+        op = node.op
+        if op == "const":
+            insns.append(("const", 0.0 if node.value is None else float(node.value)))
+        elif op == "var":
+            insns.append(("var", node.name))
+        elif ready:
+            insns.append((op, len(node.args)))
+        else:
+            stack.append((node, True))
+            for a in reversed(node.args):
+                stack.append((a, False))
+    return tuple(insns)
+
+
+def _exec_compiled_expr(
+    insns: tuple[tuple[Any, ...], ...],
+    env: Mapping[str, float | list[float]],
+    dim: int,
+) -> float | list[float]:
+    isf = _ISFINITE
+    mav = _MAX_ABS
+    stk: list[float | list[float]] = []
+    push = stk.append
+    pop = stk.pop
+    for insn in insns:
+        op = insn[0]
+        if op == "const":
+            val = insn[1]
+            if not isf(val) or val > mav or val < -mav:
+                raise DivergenceError(f"non-finite/overflow const: {val!r}")
+            push(val)
+        elif op == "var":
+            name = insn[1]
+            v = env[name]
+            if isinstance(v, list):
+                for x in v:
+                    if not isf(x) or x > mav or x < -mav:
+                        raise DivergenceError(f"non-finite/overflow {name or 'var'}: {x!r}")
+                push(list(v))
+            else:
+                if not isf(v) or v > mav or v < -mav:
+                    raise DivergenceError(f"non-finite/overflow {name or 'var'}: {v!r}")
+                push(v)
+        elif op in UNARY_OPS:
+            u = pop()
+            if isinstance(u, list):
+                push([_eval_unary_scalar(op, x) for x in u])
+            else:
+                push(_eval_unary_scalar(op, u))
+        elif op in REDUCTION_OPS:
+            raw_u = pop()
+            uv = raw_u if isinstance(raw_u, list) else [raw_u] * dim
+            if not uv:
+                push(0.0)
+                continue
+            for x in uv:
+                if not isf(x) or x > mav or x < -mav:
+                    raise DivergenceError(f"non-finite/overflow {op}: {x!r}")
+            if op == "rms_norm":
+                acc = 0.0
+                for x in uv:
+                    acc += x * x
+                r = math.sqrt(acc / len(uv) + EPS)
+            elif op == "mean_abs":
+                acc = 0.0
+                for x in uv:
+                    acc += abs(x)
+                r = acc / len(uv)
+            else:
+                acc = 0.0
+                for x in uv:
+                    ax = abs(x)
+                    if acc < ax:
+                        acc = ax
+                r = acc
+            if not isf(r) or r > mav or r < -mav:
+                raise DivergenceError(f"non-finite/overflow {op}: {r!r}")
+            push(r)
+        elif op == "mean_dot":
+            raw_b = pop()
+            raw_a = pop()
+            av = raw_a if isinstance(raw_a, list) else [raw_a] * dim
+            bv = raw_b if isinstance(raw_b, list) else [raw_b] * dim
+            if not av:
+                push(0.0)
+                continue
+            s = 0.0
+            for a_i, b_i in zip(av, bv, strict=True):
+                if not isf(a_i) or a_i > mav or a_i < -mav or not isf(b_i) or b_i > mav or b_i < -mav:
+                    raise DivergenceError("non-finite/overflow mean_dot")
+                s += a_i * b_i
+            r = s / len(av)
+            if not isf(r) or r > mav or r < -mav:
+                raise DivergenceError(f"non-finite/overflow mean_dot: {r!r}")
+            push(r)
+        elif op in BINARY_OPS:
+            b = pop()
+            a = pop()
+            if isinstance(a, list) or isinstance(b, list):
+                av = a if isinstance(a, list) else [a] * dim
+                bv = b if isinstance(b, list) else [b] * dim
+                push([_eval_binary_scalar(op, av[i], bv[i]) for i in range(dim)])
+            else:
+                push(_eval_binary_scalar(op, a, b))
+        elif op == "lerp":
+            wf_raw = pop()
+            b = pop()
+            a = pop()
+            wf = float(wf_raw)  # type: ignore[arg-type]
+            if not isf(wf) or wf > mav or wf < -mav:
+                raise DivergenceError(f"non-finite/overflow lerp.w: {wf!r}")
+            w = 0.0 if wf < 0.0 else (1.0 if wf > 1.0 else wf)
+            one_m_w = 1.0 - w
+            if isinstance(a, list) or isinstance(b, list):
+                av = a if isinstance(a, list) else [a] * dim
+                bv = b if isinstance(b, list) else [b] * dim
+                out: list[float] = []
+                for i in range(dim):
+                    ai = av[i]
+                    bi = bv[i]
+                    if not isf(ai) or ai > mav or ai < -mav or not isf(bi) or bi > mav or bi < -mav:
+                        raise DivergenceError("non-finite/overflow lerp")
+                    rv = one_m_w * ai + w * bi
+                    if not isf(rv) or rv > mav or rv < -mav:
+                        raise DivergenceError(f"non-finite/overflow lerp: {rv!r}")
+                    out.append(rv)
+                push(out)
+            else:
+                if not isf(a) or a > mav or a < -mav or not isf(b) or b > mav or b < -mav:
+                    raise DivergenceError("non-finite/overflow lerp")
+                rv = one_m_w * a + w * b
+                if not isf(rv) or rv > mav or rv < -mav:
+                    raise DivergenceError(f"non-finite/overflow lerp: {rv!r}")
+                push(rv)
+        else:
+            raise ValidationError(f"Unhandled op: {op!r}")
+    return stk[0]
+
+
+@dataclass(frozen=True)
+class CompiledIRProgram:
+    """Validated flat-bytecode representation of an immutable `IRProgram` (0-ULP parity with `step_program_ref`)."""
+
+    program: IRProgram
+    m_insns: tuple[tuple[Any, ...], ...]
+    v_insns: tuple[tuple[Any, ...], ...]
+    delta_insns: tuple[tuple[Any, ...], ...]
+
+    def step(
+        self,
+        g: list[float],
+        x: list[float],
+        m: list[float],
+        v: list[float],
+        prev_g: list[float],
+        prev_x: list[float],
+        t: float,
+        lr: float,
+    ) -> tuple[list[float], list[float], list[float], list[float]]:
+        dim = len(x)
+        if len(g) != dim or len(m) != dim or len(v) != dim or len(prev_g) != dim or len(prev_x) != dim:
+            raise ValidationError("input vector length mismatch")
+        isf = _ISFINITE
+        mav = _MAX_ABS
+        for lbl, arr in (("g", g), ("x", x), ("m", m), ("v", v), ("prev_g", prev_g), ("prev_x", prev_x)):
+            for val in arr:
+                if not isf(val) or val > mav or val < -mav:
+                    raise DivergenceError(f"non-finite/overflow {lbl}: {val!r}")
+        if not isf(t) or t > mav or t < -mav:
+            raise DivergenceError(f"non-finite/overflow t: {t!r}")
+        if not isf(lr) or lr > mav or lr < -mav:
+            raise DivergenceError(f"non-finite/overflow lr: {lr!r}")
+        if dim == 0:
+            gn = math.sqrt(EPS)
+            xn = gn
+        else:
+            gs = 0.0
+            for u in g:
+                gs += u * u
+            xs = 0.0
+            for u in x:
+                xs += u * u
+            gn = math.sqrt(gs / dim + EPS)
+            xn = math.sqrt(xs / dim + EPS)
+        env: dict[str, float | list[float]] = {
+            "g": g, "x": x, "m": m, "v": v, "prev_g": prev_g, "prev_x": prev_x, "t": t, "lr": lr, "gn": gn, "xn": xn,
+        }
+        new_m_raw = _exec_compiled_expr(self.m_insns, env, dim)
+        new_m = new_m_raw if isinstance(new_m_raw, list) else [new_m_raw] * dim
+        new_v_raw = _exec_compiled_expr(self.v_insns, env, dim)
+        new_v = new_v_raw if isinstance(new_v_raw, list) else [new_v_raw] * dim
+        for val in new_m:
+            if not isf(val) or val > mav or val < -mav:
+                raise DivergenceError(f"non-finite/overflow new_m: {val!r}")
+        for val in new_v:
+            if not isf(val) or val > mav or val < -mav:
+                raise DivergenceError(f"non-finite/overflow new_v: {val!r}")
+        env["m"] = new_m
+        env["v"] = new_v
+        delta_raw = _exec_compiled_expr(self.delta_insns, env, dim)
+        delta = delta_raw if isinstance(delta_raw, list) else [delta_raw] * dim
+        new_x: list[float] = []
+        for i in range(dim):
+            dv = delta[i]
+            if not isf(dv) or dv > mav or dv < -mav:
+                raise DivergenceError(f"non-finite/overflow delta: {dv!r}")
+            nx = x[i] - lr * dv
+            if not isf(nx) or nx > mav or nx < -mav:
+                raise DivergenceError(f"non-finite/overflow new_x: {nx!r}")
+            new_x.append(nx)
+        return new_x, new_m, new_v, delta
+
+
+def compile_program_ref(prog: IRProgram) -> CompiledIRProgram:
+    """Validate once and compile an immutable `IRProgram` for fast zero-drift repeated rollouts."""
+    prog.validate()
+    return CompiledIRProgram(
+        program=prog,
+        m_insns=_compile_expr(prog.m_expr),
+        v_insns=_compile_expr(prog.v_expr),
+        delta_insns=_compile_expr(prog.delta_expr),
+    )
