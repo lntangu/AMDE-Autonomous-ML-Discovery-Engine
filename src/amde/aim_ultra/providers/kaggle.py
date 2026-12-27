@@ -453,7 +453,7 @@ class KaggleProviderAdapter:
             return {}
         import stat
 
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
         fd = os.open(str(self._state_path), flags)
         try:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
@@ -502,7 +502,7 @@ class KaggleProviderAdapter:
             lock_path = self._state_path.with_suffix(self._state_path.suffix + ".lock")
             if lock_path.is_symlink():
                 raise TamperDetectedError(f"Symlink rejected at Kaggle lock path: {lock_path}")
-            flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+            flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
             fd = os.open(str(lock_path), flags, 0o600)
             try:
                 if os.name == "nt":
@@ -591,7 +591,7 @@ class KaggleProviderAdapter:
                         raise TamperDetectedError(f"Kaggle bundle file missing or escapes bundle_dir: {rel_name}")
                     import stat
 
-                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
                     fd = os.open(str(fpath), flags)
                     try:
                         if not stat.S_ISREG(os.fstat(fd).st_mode):

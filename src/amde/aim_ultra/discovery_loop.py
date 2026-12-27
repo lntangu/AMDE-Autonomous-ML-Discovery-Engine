@@ -556,6 +556,7 @@ class UnifiedDiscoveryEngine:
         self._runtime_sha = sha256_canonical({"protocol": _PROTOCOL_VERSION, "schema": SCHEMA_VERSION})
 
     def close(self) -> None:
+        self.failure_atlas.close()
         self.ledger.close()
 
     def __enter__(self) -> UnifiedDiscoveryEngine:

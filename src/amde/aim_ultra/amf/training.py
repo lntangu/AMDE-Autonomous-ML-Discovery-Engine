@@ -2208,7 +2208,7 @@ def run_local_specialization_and_compression(
     expected_train_sha = corpus_manifest.split_sha256.get("train")
     if not isinstance(expected_train_sha, str) or len(expected_train_sha) != 64:
         raise TamperDetectedError("corpus_manifest.split_sha256['train'] missing or malformed")
-    t_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    t_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     t_fd = os.open(str(train_path), t_flags)
     try:
         chunks: list[bytes] = []
