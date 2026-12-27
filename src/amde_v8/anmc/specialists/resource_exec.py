@@ -76,32 +76,39 @@ class ResourceExecSpecialist:
         base_rss_mib = (96.0 + (cells * 8.0 * 4.0) / (1024.0 * 1024.0)) * (2.5 if hw.is_neural else 1.0)
         wall_p50 = base_wall_ms
         wall_p90 = base_wall_ms * 1.65
+        rss_p50 = base_rss_mib
+        rss_p90 = base_rss_mib * 1.2
         rss_p95 = base_rss_mib * 1.35
         conformal_q_wall = 0.0
         conformal_q_rss = 0.0
-        coverage = 0.0
-        cal_flag = False
+        source = "heuristic_fallback"
         if self._artifact is not None:
             vec = hw.to_vector()
             wmj = self._artifact.get("wall_log1p_tree_model_json")
             rmj = self._artifact.get("rss_log1p_tree_model_json")
             conformal_q_wall = max(0.0, float(self._artifact.get("conformal_q90_wall_log1p", 0.0)))
             conformal_q_rss = max(0.0, float(self._artifact.get("conformal_q95_rss_log1p", 0.0)))
-            coverage = float(self._artifact.get("empirical_coverage_wall_p90", 0.0))
             if isinstance(wmj, str) and wmj:
                 pred_log = float(eval_tree_ensemble_f64(wmj, [vec])[0])
                 wall_p50 = max(1.0, math.expm1(max(0.0, pred_log)))
                 wall_p90 = max(wall_p50, math.expm1(max(0.0, pred_log + conformal_q_wall)))
-                cal_flag = self.multi_host_qualified
+                source = "spec_m4_native_tree_json_multi_host" if self.multi_host_qualified else "spec_m4_native_tree_json_single_host"
             if isinstance(rmj, str) and rmj:
                 pred_rlog = float(eval_tree_ensemble_f64(rmj, [vec])[0])
-                rss_p95 = max(16.0, math.expm1(max(0.0, pred_rlog + conformal_q_rss)))
+                rss_p50 = max(16.0, math.expm1(max(0.0, pred_rlog)))
+                rss_p90 = max(rss_p50, math.expm1(max(0.0, pred_rlog + 0.8 * conformal_q_rss)))
+                rss_p95 = max(rss_p90, math.expm1(max(0.0, pred_rlog + conformal_q_rss)))
+        oom_risk = min(1.0, max(0.0, (rss_p95 / max(1.0, hw.available_ram_mib)) ** 2)) if hw.available_ram_mib > 0 else 1.0
         return ResourceForecast(
+            candidate_id=f"family_{hw.model_family_code}",
             wall_ms_p50=round(wall_p50, 3),
             wall_ms_p90=round(wall_p90, 3),
+            rss_mib_p50=round(rss_p50, 3),
+            rss_mib_p90=round(rss_p90, 3),
             rss_mib_p95=round(rss_p95, 3),
-            conformal_coverage=round(coverage, 4),
-            calibrated_on_multi_host=cal_flag,
+            recommended_threads=threads,
+            oom_risk_prob=round(oom_risk, 6),
+            source=source,
         )
 
 
