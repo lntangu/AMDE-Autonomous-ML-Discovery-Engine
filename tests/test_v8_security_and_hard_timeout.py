@@ -11,7 +11,6 @@ import time
 from pathlib import Path
 
 import pytest
-from PIL import Image
 from sklearn.datasets import load_iris
 
 from amde_v75.core import ValidationError
@@ -47,6 +46,7 @@ def _synth_4d_volume(t_len: int, d: int, h: int, w: int, base: float, slope: flo
 
 
 def test_image_safe_loader_allowlist_symlink_and_bomb_guard(tmp_path: Path) -> None:
+    Image = pytest.importorskip("PIL.Image")
     # Allowed formats succeed (PNG, JPEG, WEBP, BMP) via both load_image_rgb_safe and load_image_pil_features.
     img = Image.new("RGB", (8, 6), color=(120, 40, 200))
     for ext, fmt in (("png", "PNG"), ("jpg", "JPEG"), ("webp", "WEBP"), ("bmp", "BMP")):
