@@ -83,10 +83,6 @@ def _cross_process_anchor_lock(anchor_path: Path, timeout_s: float = 30.0) -> It
                             raise TimeoutError(f"Timed out acquiring WAL anchor lock: {lock_path}") from None
                         time.sleep(0.005)
             elif _msvcrt is not None:
-                fh.seek(0, os.SEEK_END)
-                if fh.tell() == 0:
-                    fh.write(b"\0")
-                    fh.flush()
                 deadline = time.monotonic() + timeout_s
                 while True:
                     try:
@@ -98,6 +94,12 @@ def _cross_process_anchor_lock(anchor_path: Path, timeout_s: float = 30.0) -> It
                         if time.monotonic() >= deadline:
                             raise TimeoutError(f"Timed out acquiring WAL anchor lock: {lock_path}") from None
                         time.sleep(0.005)
+                # Only initialize the 1-byte lock file while holding the lock so concurrent
+                # openers cannot hit PermissionError (Errno 13) on a mandatory locked byte 0.
+                fh.seek(0, os.SEEK_END)
+                if fh.tell() == 0:
+                    fh.write(b"\0")
+                    fh.flush()
             yield
         finally:
             if locked:

@@ -1,5 +1,5 @@
-9cd6ac9302c2cbb8cf1cb4cbcf38d284631470d21dcde17d5c666611b1d27cbc  dist/amde_automl-8.0.0-py3-none-any.whl
-54483cab90e47bdfd53146481af527160af6b723b982273c50b7836611b95a3a  dist/amde_automl-8.0.0.tar.gz
+986d5f50ddafe30a58b52f9d4587b0a28e1a5fb5e129d14276e178d896efc058  dist/amde_automl-8.0.0-py3-none-any.whl
+83d30ffaadf3cb3e61d244d2b7226fbe6aa36f6b8efdc028039eb87ceecb2418  dist/amde_automl-8.0.0.tar.gz
 02579d638ac9e9e627b246a6927d8639dbe4202fe4d88eb7f4a4d0a1675b3237  dist/native/amde_v75_core-7.5.0a1-cp310-abi3-manylinux_2_34_x86_64.whl
 e55786001c612347158eacb79c2d699b8f43c3978188d7a4d0440ee3aa6ae058  MANIFEST.in
 45739bb2dacc70e3278aff056692d14c5d2a2a3b452c528696b79ec3fde013b9  manifests/v8.0.0/ANMC_MODEL_PROVENANCE.json

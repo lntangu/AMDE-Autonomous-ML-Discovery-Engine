@@ -168,3 +168,38 @@ def test_corrupt_anchors_and_symlinks_rejected(tmp_path: Path) -> None:
             pytest.skip("OS policy forbids unprivileged symlink creation")
         with pytest.raises(TamperDetectedError):
             WalEventLedger(db_p)
+
+
+def test_windows_msvcrt_lock_acquired_before_zero_byte_init(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression guard: lock byte 0 before initializing an empty lock file to avoid Win32 Errno 13."""
+    import types
+    import amde_v75.ledger as ledger_mod
+
+    anchor = tmp_path / "win_race.anchor.json"
+    lock_path = anchor.with_suffix(anchor.suffix + ".lock")
+    events: list[str] = []
+
+    class _FakeMsvcrt:
+        LK_NBLCK = 1
+        LK_UNLCK = 2
+
+        @staticmethod
+        def locking(fd: int, mode: int, nbytes: int) -> None:
+            assert nbytes == 1
+            if mode == _FakeMsvcrt.LK_NBLCK:
+                # Confirm lock file is still 0 bytes when acquiring byte 0 lock (no pre-lock write/flush).
+                events.append(f"lock_size={os.fstat(fd).st_size}")
+                if events.count("busy") == 0:
+                    events.append("busy")
+                    raise PermissionError(13, "Permission denied")
+            elif mode == _FakeMsvcrt.LK_UNLCK:
+                events.append(f"unlock_size={os.fstat(fd).st_size}")
+
+    monkeypatch.setattr(ledger_mod, "_fcntl", None)
+    monkeypatch.setattr(ledger_mod, "_msvcrt", _FakeMsvcrt)
+    monkeypatch.setattr(ledger_mod, "time", types.SimpleNamespace(monotonic=time.monotonic, sleep=lambda _s: None))
+
+    with _cross_process_anchor_lock(anchor, timeout_s=2.0):
+        events.append(f"inside_size={lock_path.stat().st_size}")
+
+    assert events == ["lock_size=0", "busy", "lock_size=0", "inside_size=1", "unlock_size=1"]
