@@ -178,25 +178,34 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS.txt
 
+      - name: Set up Python 3.12 for Sigstore
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install pinned Sigstore CLI
-        run: python -m pip install "sigstore>=3.6,<4"
+        run: python -m pip install --upgrade "pip>=25" "sigstore>=3.6,<4"
 
       - name: Sign artifacts and SBOM with keyless GitHub OIDC identity
         run: |
-          python -m sigstore sign \
-            --bundle dist/amde_v8_bundle.sigstore.json \
-            dist/*.whl dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt
+          for f in dist/*.whl dist/*.tar.gz dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt; do
+            echo "Signing $f -> ${f}.sigstore.json"
+            python -m sigstore sign --bundle "${f}.sigstore.json" "$f"
+          done
 
-      - name: Independently verify Sigstore bundle
+      - name: Independently verify each Sigstore bundle
         env:
           GH_REPO: ${{ github.repository }}
         run: |
           ESCAPED_REPO=$(python -c 'import os, re; print(re.escape(os.environ["GH_REPO"]))')
-          python -m sigstore verify identity \
-            --bundle dist/amde_v8_bundle.sigstore.json \
-            --cert-identity-regexp "^https://github\.com/${ESCAPED_REPO}/\.github/workflows/v8-supply-chain-sign-prototype\.yml@refs/(heads/main|tags/v8\..*)$" \
-            --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
-            dist/*.whl dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt
+          for f in dist/*.whl dist/*.tar.gz dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt; do
+            echo "Verifying $f with ${f}.sigstore.json"
+            python -m sigstore verify identity \
+              --bundle "${f}.sigstore.json" \
+              --cert-identity-regexp "^https://github\.com/${ESCAPED_REPO}/\.github/workflows/v8-supply-chain-sign-prototype\.yml@refs/(heads/main|tags/v8\..*)$" \
+              --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
+              "$f"
+          done
 
       - name: Upload signed bundle (prototype)
         uses: actions/upload-artifact@v4
