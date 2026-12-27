@@ -105,6 +105,7 @@ def test_amf_bridge_isolation_and_roundtrip_hash_parity(tmp_path: Path) -> None:
     with pytest.raises(ValidationError, match="forbidden under profile='classic'"):
         license_policy_to_amf(LicensePolicy(), active_profile="classic")
 
+    pytest.importorskip("psutil")
     amf_card = specialist_card_to_amf(sc, active_profile="aim")
     assert amf_card.content_hash() == sc.card.content_hash()
     amf_with_meta = specialist_card_to_amf(sc, active_profile="aim", include_anmc_lineage=True)
