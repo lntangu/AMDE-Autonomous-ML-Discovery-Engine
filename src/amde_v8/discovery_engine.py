@@ -601,6 +601,7 @@ class AdaptiveDiscoveryEngine:
             allow_gpu=prof.allow_gpu,
         )
         mem_rep = self.resources.verify_enforcement(require_hard_limit=False).to_dict()
+        mem_rep["timeout_enforcement"] = "COOPERATIVE_BOUNDARY_CHECKS"
         # Sequential non-overlapping phase budgets summing <= time_budget_s,
         # capped globally by monotonic run_deadline so total budget cannot silently overshoot.
         run_deadline = time.monotonic() + float(time_budget_s)
@@ -1532,6 +1533,7 @@ class AdaptiveDiscoveryEngine:
             c.validate()
 
         mem_rep = self.resources.verify_enforcement(require_hard_limit=False).to_dict()
+        mem_rep["timeout_enforcement"] = "COOPERATIVE_BOUNDARY_CHECKS"
         ds_sha = sha256_bytes(
             strict_json_dumps(
                 {

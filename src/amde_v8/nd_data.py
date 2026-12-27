@@ -32,8 +32,8 @@ MODALITY_SPECS: dict[str, dict[str, Any]] = {
     "time_series": {"expected_axes": (("T", "F"), ("N", "T", "F")), "required_semantics": ("time_unit", "sampling_policy"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
     "graph": {"expected_axes": (("V", "F"), ("E", "2")), "required_semantics": ("directed", "node_count"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
     "scientific_array": {"expected_axes": (), "required_semantics": ("units",), "model_pipeline_status": "CONTRACT_AND_STREAMING_CPU"},
-    "spatial_3d": {"expected_axes": (("D", "H", "W"), ("D", "H", "W", "C"), ("N", "3")), "required_semantics": ("units", "coordinate_frame"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
-    "spatiotemporal_4d": {"expected_axes": (("T", "D", "H", "W"), ("T", "D", "H", "W", "C")), "required_semantics": ("units", "coordinate_frame", "time_unit"), "model_pipeline_status": "CPU_BASELINE_IMPLEMENTED_NEURAL_OPTIONAL"},
+    "spatial_3d": {"expected_axes": (("D", "H", "W"), ("D", "H", "W", "C"), ("N", "3")), "required_semantics": ("units", "coordinate_frame"), "model_pipeline_status": "CPU_SUPERVISED_AND_BASELINE_NEURAL_OPTIONAL"},
+    "spatiotemporal_4d": {"expected_axes": (("T", "D", "H", "W"), ("T", "D", "H", "W", "C")), "required_semantics": ("units", "coordinate_frame", "time_unit"), "model_pipeline_status": "CPU_SUPERVISED_AND_STREAMING_NEURAL_OPTIONAL"},
 }
 
 

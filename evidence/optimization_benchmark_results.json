@@ -1,0 +1,192 @@
+{
+  "audio_spectral_dft": {
+    "audio_10000": {
+      "lazy_numpy_rfft_ms": {
+        "iqr": 0.0546,
+        "max": 3.7837,
+        "median": 3.5845,
+        "median_ci95_boot": [
+          3.5257,
+          3.6289
+        ],
+        "min": 3.4338,
+        "p95": 3.7256,
+        "trials": 10
+      },
+      "max_abs_parity_diff": 3.084e-15,
+      "pure_python_dft_ms": {
+        "iqr": 0.5861,
+        "max": 62.1223,
+        "median": 60.7654,
+        "median_ci95_boot": [
+          60.5002,
+          61.133
+        ],
+        "min": 60.2604,
+        "p95": 61.7213,
+        "trials": 10
+      },
+      "speedup_median_x": 16.95
+    },
+    "audio_16000": {
+      "lazy_numpy_rfft_ms": {
+        "iqr": 0.1328,
+        "max": 6.3222,
+        "median": 5.7488,
+        "median_ci95_boot": [
+          5.6631,
+          5.8617
+        ],
+        "min": 5.5,
+        "p95": 6.1404,
+        "trials": 10
+      },
+      "max_abs_parity_diff": 2.998e-15,
+      "pure_python_dft_ms": {
+        "iqr": 10.8599,
+        "max": 118.5769,
+        "median": 96.7996,
+        "median_ci95_boot": [
+          95.2016,
+          108.3544
+        ],
+        "min": 94.8766,
+        "p95": 116.8886,
+        "trials": 10
+      },
+      "speedup_median_x": 16.84
+    }
+  },
+  "caruana_weight_solver": {
+    "fista_simplex_ms": {
+      "iqr": 0.6659,
+      "max": 33.0178,
+      "median": 10.3887,
+      "median_ci95_boot": [
+        9.6829,
+        21.6184
+      ],
+      "min": 9.5518,
+      "p95": 32.966,
+      "trials": 10
+    },
+    "matrix_shape": [
+      5000,
+      8
+    ],
+    "max_abs_parity_diff": 0.0,
+    "max_steps": 50,
+    "pure_python_ms": {
+      "iqr": 8.4071,
+      "max": 201.4994,
+      "median": 149.5228,
+      "median_ci95_boot": [
+        148.4641,
+        166.5187
+      ],
+      "min": 147.4468,
+      "p95": 193.3219,
+      "trials": 10
+    },
+    "speedup_vec_vs_py_x": 10.33,
+    "vectorized_greedy_ms": {
+      "iqr": 0.1187,
+      "max": 14.6178,
+      "median": 14.4789,
+      "median_ci95_boot": [
+        14.4031,
+        14.5336
+      ],
+      "min": 14.3607,
+      "p95": 14.5827,
+      "trials": 10
+    }
+  },
+  "distributed_wal": {
+    "distributed_1000_commits": {
+      "batch_commit_ms": {
+        "iqr": 41.6706,
+        "max": 1307.0833,
+        "median": 1267.2639,
+        "median_ci95_boot": [
+          1223.742,
+          1307.0833
+        ],
+        "min": 1223.742,
+        "p95": 1303.1014,
+        "trials": 3
+      },
+      "batch_ms_per_commit": 1.2673,
+      "durability_note": "Both keep SQLite synchronous=FULL, SHA-256 event chain, CAS verification, and SYNCED dedup watermark.",
+      "single_commit_ms": {
+        "iqr": 60.4028,
+        "max": 5156.0293,
+        "median": 5049.9122,
+        "median_ci95_boot": [
+          5035.2237,
+          5156.0293
+        ],
+        "min": 5035.2237,
+        "p95": 5145.4176,
+        "trials": 3
+      },
+      "single_ms_per_commit": 5.0499,
+      "speedup_median_x": 3.98
+    },
+    "distributed_200_commits": {
+      "batch_commit_ms": {
+        "iqr": 3.1313,
+        "max": 281.2543,
+        "median": 253.834,
+        "median_ci95_boot": [
+          244.9989,
+          281.2543
+        ],
+        "min": 244.9989,
+        "p95": 276.1344,
+        "trials": 5
+      },
+      "batch_ms_per_commit": 1.2692,
+      "durability_note": "Both keep SQLite synchronous=FULL, SHA-256 event chain, CAS verification, and SYNCED dedup watermark.",
+      "single_commit_ms": {
+        "iqr": 2.5496,
+        "max": 954.385,
+        "median": 936.0771,
+        "median_ci95_boot": [
+          910.1687,
+          954.385
+        ],
+        "min": 910.1687,
+        "p95": 950.8025,
+        "trials": 5
+      },
+      "single_ms_per_commit": 4.6804,
+      "speedup_median_x": 3.69
+    }
+  },
+  "environment": {
+    "cpu_count": 6,
+    "git_head": "eb01ab09a7aefd5664f9b9332e576d0fa0df4d5d",
+    "mkl_num_threads": "1",
+    "omp_num_threads": "1",
+    "openblas_num_threads": "1",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4"
+  },
+  "prior_baseline_eb01ab0_ref": "evidence/performance_baseline.json",
+  "schema_version": "amde.v8.optimization_benchmark_results.v1",
+  "spatiotemporal_4d": {
+    "spatiotemporal_4d_12x4x4x4_ms": {
+      "iqr": 4.5363,
+      "max": 6.2004,
+      "median": 5.9613,
+      "median_ci95_boot": [
+        1.5476,
+        6.1084
+      ],
+      "min": 1.5016,
+      "p95": 6.1737,
+      "trials": 10
+    }
+  }
+}

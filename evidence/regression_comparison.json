@@ -1,0 +1,226 @@
+{
+  "datasets": [
+    {
+      "n_features": 10,
+      "n_rows": 442,
+      "name": "sklearn_diabetes_efron2004",
+      "origin": "real_stdlib",
+      "summary": {
+        "best_single": {
+          "rmse_mean": 60.29439,
+          "rmse_std": 1.29652
+        },
+        "greedy_50": {
+          "rmse_mean": 57.82628,
+          "rmse_std": 0.86198
+        },
+        "greedy_early": {
+          "rmse_mean": 57.96234,
+          "rmse_std": 0.98308
+        },
+        "simplex_fista": {
+          "rmse_mean": 57.83015,
+          "rmse_std": 0.85314
+        }
+      }
+    },
+    {
+      "n_features": 12,
+      "n_rows": 600,
+      "name": "friedman1_n600",
+      "origin": "synthetic_stress",
+      "summary": {
+        "best_single": {
+          "rmse_mean": 1.66759,
+          "rmse_std": 0.05611
+        },
+        "greedy_50": {
+          "rmse_mean": 1.6397,
+          "rmse_std": 0.06574
+        },
+        "greedy_early": {
+          "rmse_mean": 1.64048,
+          "rmse_std": 0.06677
+        },
+        "simplex_fista": {
+          "rmse_mean": 1.63962,
+          "rmse_std": 0.06592
+        }
+      }
+    },
+    {
+      "n_features": 4,
+      "n_rows": 600,
+      "name": "friedman2_n600",
+      "origin": "synthetic_stress",
+      "summary": {
+        "best_single": {
+          "rmse_mean": 17.80519,
+          "rmse_std": 2.05663
+        },
+        "greedy_50": {
+          "rmse_mean": 17.77092,
+          "rmse_std": 2.06483
+        },
+        "greedy_early": {
+          "rmse_mean": 17.80519,
+          "rmse_std": 2.05663
+        },
+        "simplex_fista": {
+          "rmse_mean": 17.76367,
+          "rmse_std": 2.13759
+        }
+      }
+    },
+    {
+      "n_features": 4,
+      "n_rows": 600,
+      "name": "friedman3_n600",
+      "origin": "synthetic_stress",
+      "summary": {
+        "best_single": {
+          "rmse_mean": 0.06897,
+          "rmse_std": 0.00945
+        },
+        "greedy_50": {
+          "rmse_mean": 0.06926,
+          "rmse_std": 0.0087
+        },
+        "greedy_early": {
+          "rmse_mean": 0.06947,
+          "rmse_std": 0.0088
+        },
+        "simplex_fista": {
+          "rmse_mean": 0.06927,
+          "rmse_std": 0.00872
+        }
+      }
+    },
+    {
+      "n_features": 12,
+      "n_rows": 500,
+      "name": "collinear_interaction_n500",
+      "origin": "synthetic_stress",
+      "summary": {
+        "best_single": {
+          "rmse_mean": 0.91724,
+          "rmse_std": 0.05929
+        },
+        "greedy_50": {
+          "rmse_mean": 0.87279,
+          "rmse_std": 0.05555
+        },
+        "greedy_early": {
+          "rmse_mean": 0.87698,
+          "rmse_std": 0.05481
+        },
+        "simplex_fista": {
+          "rmse_mean": 0.87257,
+          "rmse_std": 0.05552
+        }
+      }
+    },
+    {
+      "n_features": 8,
+      "n_rows": 500,
+      "name": "heteroscedastic_t4_n500",
+      "origin": "synthetic_stress",
+      "summary": {
+        "best_single": {
+          "rmse_mean": 1.9015,
+          "rmse_std": 0.20115
+        },
+        "greedy_50": {
+          "rmse_mean": 1.91127,
+          "rmse_std": 0.21435
+        },
+        "greedy_early": {
+          "rmse_mean": 1.91189,
+          "rmse_std": 0.20899
+        },
+        "simplex_fista": {
+          "rmse_mean": 1.91213,
+          "rmse_std": 0.2145
+        }
+      }
+    },
+    {
+      "n_features": 8,
+      "n_rows": 500,
+      "name": "piecewise_smooth_n500",
+      "origin": "synthetic_stress",
+      "summary": {
+        "best_single": {
+          "rmse_mean": 0.59216,
+          "rmse_std": 0.02541
+        },
+        "greedy_50": {
+          "rmse_mean": 0.58977,
+          "rmse_std": 0.02759
+        },
+        "greedy_early": {
+          "rmse_mean": 0.58942,
+          "rmse_std": 0.02765
+        },
+        "simplex_fista": {
+          "rmse_mean": 0.5897,
+          "rmse_std": 0.02761
+        }
+      }
+    }
+  ],
+  "historical_10x5_real_reference": {
+    "mean_rank": {
+      "amde_oof_caruana_full": 1.889,
+      "amde_oof_caruana_full_ra": 2.5,
+      "amde_oof_caruana_sklearn": 4.571,
+      "amde_oof_caruana_sklearn_ra": 6.4,
+      "amde_unweighted_voting_reg": 7.6,
+      "autogluon_tabular": 3.9,
+      "catboost": 7.6,
+      "hist_gradient_boosting": 6.1,
+      "lightgbm": 7.3,
+      "random_forest": 9.2,
+      "ridge": 10.2,
+      "xgboost": 7.6
+    },
+    "ra_total_crashes": 0,
+    "ra_total_oom_kills": 0,
+    "ra_total_timeouts": 0,
+    "wins_5of5": {
+      "amde_oof_caruana_full": 1,
+      "amde_oof_caruana_full_ra": 4,
+      "amde_unweighted_voting_reg": 1,
+      "autogluon_tabular": 3,
+      "ridge": 1
+    }
+  },
+  "n_clusters_real": 1,
+  "n_clusters_synthetic": 6,
+  "n_clusters_total": 7,
+  "paired_vs_greedy_early": {
+    "greedy_50": {
+      "exact_two_sided_sign_flip_p": 0.04688,
+      "mean_rmse_delta": -0.025111,
+      "n": 7,
+      "wins": 6
+    },
+    "simplex_fista": {
+      "exact_two_sided_sign_flip_p": 0.10938,
+      "mean_rmse_delta": -0.025523,
+      "n": 7,
+      "wins": 5
+    }
+  },
+  "power_floor_note": "n=7 clusters (only 1 real dataset offline) < mandatory n>=12 real confirmatory floor; default remains greedy_early for backwards compatibility.",
+  "schema_version": "amde.v8.regression_comparison.v1",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "statistical_unit": "dataset_cluster_mean_over_5_seeds",
+  "verdict": "INCONCLUSIVE_UNDERPOWERED_FOR_DEFAULT_PROMOTION"
+}

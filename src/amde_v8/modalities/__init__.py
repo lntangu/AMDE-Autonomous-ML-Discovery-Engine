@@ -9,9 +9,60 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 import math
+import numbers
 from typing import Any, Sequence
 
 from amde_v75.core import ValidationError
+
+
+def require_finite_real(
+    value: Any,
+    label: str = "value",
+    *,
+    positive: bool = False,
+    non_negative: bool = False,
+) -> float:
+    """Validate finite real scalar, rejecting bool/np.bool_/str/bytes/complex and catching overflow."""
+    tv = type(value)
+    if tv is float:
+        if not math.isfinite(value):
+            raise ValidationError(f"{label} must be finite, got {value!r}")
+        if positive and value <= 0.0:
+            raise ValidationError(f"{label} must be > 0, got {value!r}")
+        if non_negative and value < 0.0:
+            raise ValidationError(f"{label} must be >= 0, got {value!r}")
+        return value
+    if tv is int:
+        try:
+            fv = float(value)
+        except OverflowError as exc:
+            raise ValidationError(f"{label} cannot convert to finite float: {exc}") from exc
+        if not math.isfinite(fv):
+            raise ValidationError(f"{label} must be finite, got {fv!r}")
+        if positive and value <= 0:
+            raise ValidationError(f"{label} must be > 0, got {value!r}")
+        if non_negative and value < 0:
+            raise ValidationError(f"{label} must be >= 0, got {value!r}")
+        return fv
+    raw = value
+    if isinstance(raw, (bool, str, bytes)):
+        raise ValidationError(f"{label} must be a real number, got {type(value).__name__}")
+    # Handle NumPy scalar bool/real without eagerly importing numpy
+    if type(raw).__module__ == "numpy" and hasattr(raw, "item"):
+        raw = raw.item()
+    if isinstance(raw, (bool, str, bytes)) or not isinstance(raw, numbers.Real):
+        raise ValidationError(f"{label} must be a real number, got {type(value).__name__}")
+    try:
+        fv = float(raw)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValidationError(f"{label} cannot convert to finite float: {exc}") from exc
+    if not math.isfinite(fv):
+        raise ValidationError(f"{label} must be finite, got {fv!r}")
+    if positive and fv <= 0.0:
+        raise ValidationError(f"{label} must be > 0, got {fv!r}")
+    if non_negative and fv < 0.0:
+        raise ValidationError(f"{label} must be >= 0, got {fv!r}")
+    return fv
 
 
 @dataclass(frozen=True)

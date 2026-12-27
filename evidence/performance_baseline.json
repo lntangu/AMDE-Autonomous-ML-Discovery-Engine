@@ -1,0 +1,62 @@
+{
+  "baseline_eb01ab0": {
+    "audio_10k_dft_ms": {
+      "iqr": 4.873,
+      "max": 73.401,
+      "median": 63.855,
+      "min": 61.488,
+      "p95": 73.401,
+      "trials": 10
+    },
+    "audio_10k_ref_feature": [
+      0.299884396777,
+      0.063579035005,
+      0.071087740267,
+      0.04182578023,
+      0.066265715791,
+      0.082715172072,
+      0.938638942213,
+      0.060297075903,
+      0.03640284199,
+      0.027016397762,
+      0.02239980523,
+      0.019979151635,
+      0.018880565699
+    ],
+    "audio_16k_dft_ms": {
+      "iqr": 40.899,
+      "max": 263.829,
+      "median": 118.483,
+      "min": 97.058,
+      "p95": 263.829,
+      "trials": 10
+    },
+    "baseline_sha": "eb01ab09a7aefd5664f9b9332e576d0fa0df4d5d",
+    "distributed_200_commits_ms": {
+      "iqr": 68.216,
+      "max": 1060.178,
+      "median": 1012.192,
+      "min": 991.962,
+      "p95": 1060.178,
+      "trials": 3
+    },
+    "spatiotemporal_4d_12x4x4x4_ms": {
+      "iqr": 0.076,
+      "max": 0.915,
+      "median": 0.838,
+      "min": 0.8,
+      "p95": 0.915,
+      "trials": 10
+    }
+  },
+  "environment": {
+    "cpu_count": 6,
+    "git_head": "eb01ab09a7aefd5664f9b9332e576d0fa0df4d5d",
+    "mkl_num_threads": "1",
+    "omp_num_threads": "1",
+    "openblas_num_threads": "1",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.4"
+  },
+  "schema_version": "amde.v8.performance_baseline.v1"
+}

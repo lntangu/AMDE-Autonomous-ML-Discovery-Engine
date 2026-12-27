@@ -50,10 +50,10 @@ def fuse_multimodal_classify(
         if not present:
             raise ValidationError(f"Modality {m!r} has no non-missing training samples")
         mod_dims[m] = len(present[0][0])
-        if any(len(x) != mod_dims[m] for x, _ in present):
-            raise ValidationError(f"Inconsistent training feature dimension in modality {m!r}")
-        if any(x is not None and len(x) != mod_dims[m] for x in test_modalities[m]):
-            raise ValidationError(f"Test feature dimension mismatch in modality {m!r}; expected {mod_dims[m]}")
+        if any(len(x) != mod_dims[m] or any(not math.isfinite(float(v)) for v in x) for x, _ in present):
+            raise ValidationError(f"Inconsistent or non-finite training feature vector in modality {m!r}")
+        if any(x is not None and (len(x) != mod_dims[m] or any(not math.isfinite(float(v)) for v in x)) for x in test_modalities[m]):
+            raise ValidationError(f"Test feature dimension mismatch or non-finite value in modality {m!r}; expected {mod_dims[m]}")
         centroids_per_mod[m] = nearest_centroid_fit(
             [l2_normalize(x) for x, _ in present],
             [y for _, y in present],
@@ -143,4 +143,52 @@ def cross_modal_retrieval(
     return {"top_k": top_k, "recall_at_k": round(hits / n, 6), "mrr": round(mrr / n, 6), "n_queries": n}
 
 
-__all__ = ["cross_modal_retrieval", "fuse_multimodal_classify"]
+def evaluate_modality_dropout(
+    train_modalities: Mapping[str, Sequence[Sequence[float] | None]],
+    train_labels: Sequence[Any],
+    test_modalities: Mapping[str, Sequence[Sequence[float] | None]],
+    test_labels: Sequence[Any],
+    *,
+    fusion: str = "hybrid",
+    weights: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Stress-test fusion robustness by dropping each modality in turn against full-modality baseline."""
+    full_res = fuse_multimodal_classify(
+        train_modalities, train_labels, test_modalities, test_labels, fusion=fusion, weights=weights
+    )
+    n_te = int(full_res.metrics.get("n_test", 0))
+    mod_names = sorted(train_modalities.keys())
+    dropped: dict[str, dict[str, Any]] = {}
+    for m in mod_names:
+        masked = {k: ([None] * len(v) if k == m else v) for k, v in test_modalities.items()}
+        r = fuse_multimodal_classify(
+            train_modalities, train_labels, masked, test_labels, fusion=fusion, weights=weights
+        )
+        entry: dict[str, Any] = {
+            "missing_modality_samples_handled": int(r.metrics.get("missing_modality_samples_handled", 0)),
+            "all_missing_fallback_count": int(r.metrics.get("all_missing_fallback_count", 0)),
+        }
+        if n_te == 0:
+            entry["metric_status"] = "NO_TEST_SAMPLES"
+        else:
+            entry["accuracy"] = r.metrics.get("accuracy")
+            entry["f1_macro"] = r.metrics.get("f1_macro")
+            entry["accuracy_delta_vs_full"] = round(
+                float(r.metrics.get("accuracy", 0.0)) - float(full_res.metrics.get("accuracy", 0.0)), 6
+            )
+        dropped[m] = entry
+    out: dict[str, Any] = {
+        "fusion": fusion,
+        "n_test": n_te,
+        "scores_calibrated": False,
+        "single_modality_dropped": dropped,
+    }
+    if n_te == 0:
+        out["metric_status"] = "NO_TEST_SAMPLES"
+    else:
+        out["full_accuracy"] = full_res.metrics.get("accuracy")
+        out["full_f1_macro"] = full_res.metrics.get("f1_macro")
+    return out
+
+
+__all__ = ["cross_modal_retrieval", "evaluate_modality_dropout", "fuse_multimodal_classify"]

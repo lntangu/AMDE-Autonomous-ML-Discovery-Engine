@@ -1,0 +1,99 @@
+{
+  "nodes": [
+    {
+      "depends_on": [],
+      "id": "OPT-01",
+      "status": "IMPLEMENTED",
+      "title": "Audio lazy NumPy rfft acceleration"
+    },
+    {
+      "depends_on": [],
+      "id": "OPT-02",
+      "status": "IMPLEMENTED",
+      "title": "Distributed WAL pathlib cache + batch commit"
+    },
+    {
+      "depends_on": [
+        "OPT-04"
+      ],
+      "id": "OPT-03",
+      "status": "IMPLEMENTED",
+      "title": "4D spatiotemporal streaming features + supervised cls/reg/causal + FIFO/receipt fixes"
+    },
+    {
+      "depends_on": [],
+      "id": "OPT-04",
+      "status": "IMPLEMENTED",
+      "title": "3D spatial anisotropic spacing + Ridge regression + finite voxel guard"
+    },
+    {
+      "depends_on": [],
+      "id": "OPT-05",
+      "status": "IMPLEMENTED",
+      "title": "Cross-modal finite guard + modality dropout stress"
+    },
+    {
+      "depends_on": [],
+      "id": "OPT-06",
+      "status": "IMPLEMENTED",
+      "title": "Caruana regression weight vectorization + opt-in FISTA simplex"
+    },
+    {
+      "depends_on": [],
+      "id": "OPT-07",
+      "status": "IMPLEMENTED",
+      "title": "DiscoveryEngine cooperative timeout transparency"
+    },
+    {
+      "depends_on": [
+        "OPT-06"
+      ],
+      "id": "OPT-08",
+      "status": "GATED_ON_N12_REAL_REGRESSION",
+      "title": "Promote FISTA simplex or non-early Caruana to default"
+    },
+    {
+      "depends_on": [
+        "OPT-03"
+      ],
+      "id": "OPT-09",
+      "status": "BACKLOG",
+      "title": "Subprocess-isolated 4D/multimodal replay verification"
+    },
+    {
+      "depends_on": [
+        "OPT-02"
+      ],
+      "id": "OPT-10",
+      "status": "BACKLOG_INFRA",
+      "title": "Multi-node distributed WAL / S3 live integration tests"
+    },
+    {
+      "depends_on": [
+        "OPT-01",
+        "OPT-03",
+        "OPT-04",
+        "OPT-05"
+      ],
+      "id": "OPT-11",
+      "status": "BACKLOG_DATA",
+      "title": "Real labeled audio/3D/4D external corpora evaluation"
+    },
+    {
+      "depends_on": [],
+      "id": "OPT-12",
+      "status": "GATED_OWNER_APPROVAL",
+      "title": "V8.0.0 manifest bump (split extras, cryptography>=50, root clutter cleanup)"
+    },
+    {
+      "depends_on": [
+        "OPT-06",
+        "OPT-07"
+      ],
+      "id": "OPT-13",
+      "status": "GATED_OWNER_COMPUTE",
+      "title": "External AMLB & TabArena full benchmark execution"
+    }
+  ],
+  "schema_version": "amde.v8.optimization_dependency_graph.v1"
+}
