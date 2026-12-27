@@ -22,10 +22,10 @@ def build_logistic_regression(
     import math
 
     if isinstance(c_value, bool) or not isinstance(c_value, (int, float)):
-        raise ValidationError(f"LogisticRegression regularization C must be finite number > 0, got {c_value!r}")
+        raise ValidationError(f"LogisticRegression regularization C must be > 0 and finite, got {c_value!r}")
     c_num = float(c_value)
     if not math.isfinite(c_num) or c_num <= 0.0:
-        raise ValidationError(f"LogisticRegression regularization C must be finite and > 0, got {c_value!r}")
+        raise ValidationError(f"LogisticRegression regularization C must be > 0 and finite, got {c_value!r}")
     if estimator_cls is None:
         from sklearn.linear_model import LogisticRegression
 
