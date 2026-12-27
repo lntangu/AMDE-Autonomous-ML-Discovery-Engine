@@ -154,7 +154,7 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | `G-05`, `G-25` | CRIT/LOW | `memory.py` | CAS SHA-256 + `split_role`/`entry_id`/`key` binding + `recover_verified_entries_from_ledger` checks `actor_role`/`dedup_key`/anchor; 32 MiB snapshot cap | **FIXED** | `tests/aim_ultra/`, `test_v8_ultimate_campaign_regressions.py` |
 | `G-07`, `G-08`, `G-17`, `G-13` | HIGH/MED | `providers/connectors.py`, `providers/kaggle.py` | Pre-write in-memory SHA-256 verification + `mkstemp`/`fsync`/`os.replace` + `raw_dest` symlink guard (`R4-02`); regex-split mutating verbs; strict HF `revision`; `.as_posix()` | **FIXED** | `test_v8_ultimate_campaign_regressions.py`, `test_reviewer_i_round4_regressions` |
 | `G-11`, `G-12`, `G-14`, `G-15`, `G-22`, `G-26` | HIGH/MED | `amf/portfolio.py`, `amf/training.py`, `amf/runtime_adapter.py`, `world_model.py` | Lifecycle re-check + per-task latency; per-token masked KL + safetensors overflow guard; `__call__` fallback; finite/non-`bool` checks & shared `ei` | **FIXED** | `tests/aim_ultra/`, `test_v8_ultimate_campaign_regressions.py` |
-| `G-09`, `G-18`, `G-20` | HIGH/MED | `alg_portfolio.py`, `scheduler.py`, `failure_atlas.py` | Unrounded CI/diff gating (`1e-12` tol) + `arm.matched_budget_units`; SHA suffix & rollback on persist error; live `reconcile_pending()` & row integrity | **PARTIAL** | `tests/aim_ultra/` (`n>=12` floor/label, incremental cycle check, conn reuse deferred) |
+| `G-09`, `G-18`, `G-20` | HIGH/MED | `alg_portfolio.py`, `scheduler.py`, `failure_atlas.py` | Unrounded CI/diff gating (`1e-12` tol) + `arm.matched_budget_units`; SHA suffix & rollback on persist error; live `reconcile_pending()` & row integrity | **FIXED** *(superseded by Final Campaign section below)* | `tests/aim_ultra/` |
 
 ### Wave C — `src/amde_v8/` & P1 Canonical Receipts (Reviewer F `314d5fc1` + H)
 
@@ -183,8 +183,8 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | `R4-10` | LOW | `amde_v8/ranking.py` | Rebuilt `rp_buckets` & folds locally inside receipt replay block | `test_p1_all_three_domain_packs_emit_cli_replayable_receipts` |
 | Out-of-diff | MED | `amde_v8/cli.py:655-659` | `replay --bundle` now requires `rec_obj.verdict == "VERIFIED"` (exits `2` on hash-consistent `REJECTED`) | `test_reviewer_i_round4_regressions` |
 
-### Explicitly Deferred Backlog (Non-Blocking for Current Envelope)
-- `G-09` (`n>=12` power floor enforcement & `status="PROMOTED"` API label), `G-10` (`dse_engine.py` certificate/ledger check), `G-18` (incremental cycle check), `G-19` (`memory_index.py` `RLock` + sidecar symlink), `G-20` (connection reuse), `G-21` (`amf/ingestion.py`), `G-22` (`train.jsonl` symlink/hash), `G-25` (`O(1)` key index + `RLock`), `G-28` (`strategic.py`/`workflows.py` minor), `F-15..F-19`, `H-15` (`canonicalize_program_json` docstring / dead export), `H-18`, `H-27`, `agent_exec.py` optional legacy `"verdict"` key, and `discovery_engine.py` `StratifiedKFold` fold ordering vs `StratifiedGroupKFold`.
+### Explicitly Deferred Backlog (Historical Snapshot — Closed Items Reconciled Below)
+- *Historical Round 1 note superseded by the Final Campaign Reconciliation table below:* `G-09`, `G-10`, `G-16`, `G-18..G-22`, `G-25`, `G-28`, `F-15..F-19`, `H-15`, `H-18`, and `H-27` were subsequently closed and verified (`FIXED_AND_VERIFIED`). Remaining non-blocking notes: `agent_exec.py` optional legacy `"verdict"` key and `discovery_engine.py` `StratifiedKFold` vs `StratifiedGroupKFold` note when `unique_g == len(X_arr)`.
 
 ---
 
@@ -199,9 +199,9 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | `G-16` | MED | `aim_ultra/providers/kaggle.py:push_kernel` | Re-verifies every bundle file SHA-256 & rejects symlinks before `kaggle kernels push` (`test_g16_g24_g27_security_and_numerics`; concurrent lock still deferred) | `PARTIALLY_FIXED` |
 | `G-24` | MED | `aim_ultra/amf/registry.py:record_weight_acquisition` | Rejects symlinked or missing/non-regular `local_path` instead of silently setting `acquired=True` (`test_g16_g24_g27_security_and_numerics`) | `FIXED_AND_VERIFIED` |
 | `G-27` | MED | `aim_ultra/amf/optimization.py:{quantize,prune}_weights_numpy` | Rejects `NaN`/`Inf` weights; stable `argsort[:k_drop]` fixes 100% wipe on ties (`test_g16_g24_g27_security_and_numerics`) | `FIXED_AND_VERIFIED` |
-| `G-09`, `G-18`, `G-20` | HIGH/MED | `alg_portfolio.py`, `scheduler.py`, `failure_atlas.py` | Prior Round 1 partial fixes verified; `n>=12` floor/API label (`G-09`), incremental cycle check (`G-18`), conn reuse (`G-20`) remain open | `PARTIALLY_FIXED` |
-| `G-10` | HIGH | `dse_engine.py:propose_dse_expansion` | Certificate/ledger check not yet added | `OPEN` *(mitigated: not on default automated release path)* |
-| `G-19`, `G-21`, `G-22`, `G-25`, `G-28`, `F-15..F-19`, `H-15`, `H-18`, `H-27` | MED/LOW | Listed above | Explicitly deferred; no silent omission | `DEFERRED_WITH_MITIGATION` |
+| `G-09`, `G-18`, `G-20` | HIGH/MED | `alg_portfolio.py`, `scheduler.py`, `failure_atlas.py` | Superseded by Final Campaign section below | `FIXED_AND_VERIFIED` |
+| `G-10` | HIGH | `dse_engine.py:propose_dse_expansion` | Superseded by Final Campaign section below | `FIXED_AND_VERIFIED` |
+| `G-19`, `G-21`, `G-22`, `G-25`, `G-28`, `F-15..F-19`, `H-15`, `H-18`, `H-27` | MED/LOW | Listed above | Superseded by Final Campaign section below | `FIXED_AND_VERIFIED` |
 
 ### B. Complete Audit of All 24 Silent `except Exception: pass/continue` Sites (`src/amde/aim_ultra/`)
 
@@ -247,5 +247,30 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | `H-15`, `H-18`, `H-27` | LOW/MED | `rust/amde_v75_core/src/lib.rs`, `neural_providers.py`, `optional_providers.py` | Honest single-pass docstring; `local_files_only=True` default + `revision`; 16 MP cap, `resize` bounds, `fork_rng` | `FIXED_AND_VERIFIED` |
 | `Modalities & CPS` | MED | `spatiotemporal_4d.py`, `image_2d.py`, `text.py`, `cross_modal.py`, `cps_kernels.py` | Raw RMS energy curve, uniform image scaling, corpus-only IDF, `all_missing_fallback_count`, composed-source AST validation scaled by helper count | `FIXED_AND_VERIFIED` |
 | `Canonical Receipts 6/6` | HIGH | `algo_discovery.py`, `scientific.py` | Added `amde.verification_receipt/1.0` (`isolated_replay=False`), multi-point landscape digest, fail-closed identity/`seeds`/`paired_deltas` (Reviewer M fixes), `REFUTED`/`CONTRADICTED` → receipt `REJECTED` | `FIXED_AND_VERIFIED` |
-| `Win32 Job Objects` | MED | `src/amde_v75/_win32_job.py`, `resources.py` | Opt-in suspended-assigned commit-charge backend (`allow_win32_commit_limit=True`, `ENFORCED_COMMIT_ONLY`, `limit_kind="win32_job_commit_bytes"`, env/limit/read-back/FD-leak fixes from Reviewer M) | `IMPLEMENTED_OPT_IN_PENDING_WINDOWS_CI` |
+| `Win32 Job Objects` | MED | `src/amde_v75/_win32_job.py`, `resources.py` | Opt-in suspended-assigned commit-charge backend (`allow_win32_commit_limit=True`, `ENFORCED_COMMIT_ONLY`, `limit_kind="win32_job_commit_bytes"`; live-verified on `windows-latest / py3.12`, run `52051116226`) | `VERIFIED_ON_WINDOWS_CI` |
 | `amde2.py` & `v7-rust-acr.yml` | MED | `src/amde/runtime/amde2.py`, `.github/workflows/v7-rust-acr.yml` | Reverted after `verify_v7_5_provenance.py` confirmed both are frozen in immutable V7.1.1 `SHA256SUMS.txt` (`1,259` unchanged entries) | `DEFERRED_PROTECTED_BY_V711_RELEASE_MANIFEST` |
+
+---
+
+## Round 4 / Full-Spectrum Evolution Campaign — Reviewer Q (`4a824190`, initial `FAIL` → `18/18` fixed)
+
+| ID | Sev. | Path & Symbol | Resolution | Disposition |
+|---|---|---|---|---|
+| `Q-01` | CRIT | `amde_v8/distributed.py` | Cross-process file lock (`flock`/`msvcrt.locking`), `coordinator_ledger.sqlite3` dedup reconciliation on commit, deterministic shard payload, `GENESIS_HASH="0"*64`, sequential parent head in `LocalMultiProcessCoordinator` | `FIXED_AND_VERIFIED` |
+| `Q-02` | HIGH | `amde_v8/stacking.py` | Replaced outer `oof_l1` reuse with **true nested inner CV** strictly inside each outer `tr` fold | `FIXED_AND_VERIFIED` |
+| `Q-03` | HIGH | `amde_v8/stacking.py` | Validated `task`, remapped arbitrary labels (`[-1, 1]`) to `0..K-1`, validated `oof_by_member` shapes & disjoint splits | `FIXED_AND_VERIFIED` |
+| `Q-04` | HIGH | `amde_v8/discovery_engine.py` | Marked truncated `fe`/`stack` runs incomplete; exact unrounded baselines + `accepted`/layer parity check in replay; `TolerancePolicy` aligned to `determinism_class` | `FIXED_AND_VERIFIED` |
+| `Q-05` | HIGH | `amde_v8/feature_evolution.py` | Modified Gram-Schmidt orthonormal basis initialized from raw numeric columns; orthogonal complement residual scoring & update | `FIXED_AND_VERIFIED` |
+| `Q-06` | HIGH | `amde_v8/feature_evolution.py` | `apply_feature_evolution` fails closed when `medians` is missing or length-mismatched (explicit `allow_self_impute=True` opt-in only) | `FIXED_AND_VERIFIED` |
+| `Q-07` | HIGH | `amde_v8/discovery_engine.py` | Clamped `eff_n_jobs` to `self.resources.profile.max_threads` BEFORE constructing candidate pools | `FIXED_AND_VERIFIED` |
+| `Q-08` | MED | `amde_v8/feature_evolution.py`, `discovery_engine.py` | Label-permutation-invariant multiclass one-vs-rest scoring; refit deadline token passed | `FIXED_AND_VERIFIED` |
+| `Q-09` | MED | `amde_v8/distributed.py` | Symlink guards on `coordinator_dedup.sqlite3` (`-wal`/`-shm`/`-journal`), lock file, and CAS shard directory | `FIXED_AND_VERIFIED` |
+| `Q-10` | MED | `amde_v8/execution_profiles.py`, `discovery_engine.py` | Validated `cpu_budget`/`gpu_budget`, proportional rescale in `resolve_execution_profile`, floor-rounded `allocate_sequential_budgets`, global `run_deadline` token cap | `FIXED_AND_VERIFIED` |
+| `Q-11` | MED | `amde_v8/survival.py` | Deterministic 100-resample bootstrap lower 5th-percentile `> 0.50` check (`UNCERTAIN_SIGNAL_CI_SPANS_CHANCE` on noisy small samples) | `FIXED_AND_VERIFIED` |
+| `Q-12` | MED | `amde_v8/survival.py` | Portable `_is_bool_scalar` rejecting Python `bool` and `np.bool_` without eager NumPy import | `FIXED_AND_VERIFIED` |
+| `Q-13` | MED | `amde_v8/survival.py` | `uno_ipcw_c_index` computes `g_clipped_count` and `weight_ess` strictly over `(e == 1) & (t < cutoff)` | `FIXED_AND_VERIFIED` |
+| `Q-14` | MED | `amde_v8/survival.py` | Explicit `< 2` event-groups `ValidationError`; exposed `oof_coverage_frac`, `folds_dropped`, `all_optimizers_converged` | `FIXED_AND_VERIFIED` |
+| `Q-15` | MED | `amde_v8/knowledge_atlas.py`, `discovery_engine.py` | Matched `n_classes` in transfer priors; keyed experiment nodes `exp:{run_id}:{ds_sha[:12]}`; removed fabricated `1/K` stack edge weights | `FIXED_AND_VERIFIED` |
+| `Q-16` | LOW | `amde_v8/feature_evolution.py` | Validated `complexity_penalty`/`min_score_gain` finite `>= 0`; scanned `object` arrays for `bool`/`np.bool_` | `FIXED_AND_VERIFIED` |
+| `Q-17` | LOW | `amde_v8/survival.py` | Checked `pid_key not in known_pids` before post-landmark cutoff; rejected numerical dynamics (`slope/delta/mean/median/std`) on categoricals | `FIXED_AND_VERIFIED` |
+| `Q-18` | LOW | `amde_v8/cli.py` | Fail-fast `ValidationError` when adaptive-only flags are passed with `--engine pipeline` | `FIXED_AND_VERIFIED` |

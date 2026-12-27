@@ -24,7 +24,9 @@ python3 -m pip wheel --no-deps --no-build-isolation -w dist/ .
 python3 -m pip install --no-deps dist/amde_automl-7.1.1-*.whl
 ```
 
-Optional read-only AGKTI knowledge package (`vendor/agkti_eng_pkg_v1.1.0`, ~776 KB) is **not** copied into the wheel. Pass `--agkti <path>` when running from a repository checkout or with an external copy. Note that the wheel is ~`1.40 MB`, whereas the source distribution (`sdist` `.tar.gz`) is ~`80.7 MB` because it preserves repository evidence and historical fixtures.
+Optional read-only AGKTI knowledge package (`vendor/agkti_eng_pkg_v1.1.0`, ~776 KB) is **not** copied into the wheel. Pass `--agkti <path>` when running from a repository checkout or with an external copy. Note that the wheel is ~`1.40 MB`. A clean-checkout source distribution (`sdist` `.tar.gz`) is ~`1.8 MB`; building from a dirty checkout with an untracked `rust/amde_v75_core/target/` directory inflates the tarball to ~`80.7 MB` because frozen `MANIFEST.in:5-6` runs `graft rust` + `prune rust/target` without pruning `rust/amde_v75_core/target/` (`evidence/` and `vendor/` contribute `0` entries to `SOURCES.txt`). Always pass `CARGO_TARGET_DIR=/tmp/...` when building from source or build `sdist` from a clean detached worktree.
+
+> **Versioning Note:** On this V7.1.1-provenance-anchored branch, the unified root distribution remains pinned at `amde-automl==7.1.1` (`pyproject.toml` is pinned in `V7_5_PROVENANCE_DELTA.json`), while the subpackages report `amde_v8.__version__ == "8.0.0rc1"` and `amde_v75.__version__ == "7.5.0a1"`. Future split-profile packaging manifests live under `packaging/profiles/{classic,aim,full}/pyproject.toml` (`8.0.0rc1`).
 
 ## Quickstart CLI Commands (`amde-v8`)
 
@@ -52,13 +54,28 @@ amde-v8 discover \
 # 3. Independently verify the saved CAS plan, report, WAL ledger, AND VerificationReceipt
 amde-v8 replay --ws ./out_run --bundle <report_artifact_sha256>
 
-# 4. Run adaptive ensemble + calibration engine
+# 4. Run adaptive ensemble + calibration engine (default: governed_deterministic)
 amde-v8 discover \
   --csv my_data.csv \
   --target label \
   --task classification \
   --out ./out_adaptive \
   --engine adaptive
+
+# 4b. Opt-in extreme_performance profile (broader search, fold-local feature evolution,
+#     cross-fitted nested stacking, strict verification preserved; adaptive engine only)
+amde-v8 discover \
+  --csv my_data.csv \
+  --target label \
+  --task classification \
+  --out ./out_extreme \
+  --engine adaptive \
+  --execution-profile extreme_performance \
+  --pruning-policy delayed \
+  --time-budget-s 60
+
+# 4c. Inspect local and optional external distributed backends (honest qualification status)
+amde-v8 distributed-status
 
 # 5. Built-in synthetic slices (numeric optimization, scientific hypotheses, tabular)
 amde-v8 slice1 run --out ./out_s1 --budget 4

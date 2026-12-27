@@ -132,7 +132,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     disc_p.add_argument("--budget", type=int, default=4)
     disc_p.add_argument("--cv-folds", type=int, default=3)
     disc_p.add_argument("--seed", type=int, default=42)
+    disc_p.add_argument("--execution-profile", choices=("governed_deterministic", "extreme_performance"), default=None)
+    disc_p.add_argument("--pruning-policy", choices=("conservative", "delayed", "disabled"), default=None)
+    disc_p.add_argument("--time-budget-s", type=float, default=15.0)
+    disc_p.add_argument("--n-jobs", type=int, default=None)
+    disc_p.add_argument("--include-optional-gbdt", action="store_true", default=None)
+    disc_p.add_argument("--enable-feature-evolution", action="store_true", default=None)
+    disc_p.add_argument("--enable-stacking", action="store_true", default=None)
     disc_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
+    _add_human(sub.add_parser("distributed-status", help="List local and optional external distributed backend status"))
     us_p = _add_human(sub.add_parser("unified-status", help="Show unified status across AMDE 7.1.1, AIM ULTRA GA, V7.5, and V8"))
     us_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
     us_p.add_argument("--git-dir", type=Path, default=None)
@@ -434,6 +442,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         if args.group == "discover":
+            if args.engine == "pipeline":
+                adaptive_only = [
+                    flag
+                    for flag, val in (
+                        ("--execution-profile", args.execution_profile),
+                        ("--pruning-policy", args.pruning_policy),
+                        ("--n-jobs", args.n_jobs),
+                        ("--include-optional-gbdt", args.include_optional_gbdt),
+                        ("--enable-feature-evolution", args.enable_feature_evolution),
+                        ("--enable-stacking", args.enable_stacking),
+                    )
+                    if val is not None
+                ]
+                if adaptive_only:
+                    raise ValidationError(
+                        f"Adaptive-only flags {adaptive_only} are unsupported with --engine pipeline; pass --engine adaptive"
+                    )
             X_rows, y_vals, cols = _load_csv_dataset(args.csv, args.target, args.task)
             if args.engine == "pipeline":
                 from amde_v8.pipeline import DiscoveryPipeline
@@ -464,12 +489,31 @@ def main(argv: Sequence[str] | None = None) -> int:
                 task=args.task,
                 run_id=args.run_id,
                 dataset_id=args.csv.stem,
+                time_budget_s=args.time_budget_s,
                 seed=args.seed,
+                n_jobs=args.n_jobs,
+                include_optional_gbdt=args.include_optional_gbdt,
+                execution_profile=args.execution_profile,
+                pruning_policy=args.pruning_policy,
+                enable_feature_evolution=args.enable_feature_evolution,
+                enable_stacking=args.enable_stacking,
             )
             payload_a = rep_a.to_dict()
             payload_a["next_replay_cmd"] = f"amde-v8 replay --ws {args.out} --bundle {rep_a.report_artifact_sha256}"
             _emit(payload_a, human=human)
             return 0 if rep_a.verification_status == "VERIFIED" else 2
+
+        if args.group == "distributed-status":
+            from amde_v8.distributed import list_distributed_backends
+
+            _emit(
+                {
+                    "backends": list_distributed_backends(),
+                    "cluster_qualification": "INTERFACE_READY_UNQUALIFIED_NO_CLUSTER",
+                },
+                human=human,
+            )
+            return 0
 
         if args.group == "unified-status":
             from amde_v8.unified_bridge import build_unified_platform_status

@@ -1,0 +1,218 @@
+{
+  "cli_ms": {
+    "distributed-status": {
+      "iqr_ms": 28.32,
+      "max_ms": 398.96,
+      "median_ms": 378.7,
+      "min_ms": 365.14,
+      "trials": 5
+    },
+    "doctor": {
+      "iqr_ms": 9.83,
+      "max_ms": 442.72,
+      "median_ms": 239.24,
+      "min_ms": 213.75,
+      "trials": 5
+    },
+    "info": {
+      "iqr_ms": 6.04,
+      "max_ms": 156.23,
+      "median_ms": 142.88,
+      "min_ms": 135.04,
+      "trials": 5
+    }
+  },
+  "cold_imports_ms": {
+    "amde_v75": {
+      "iqr_ms": 0.63,
+      "max_ms": 48.23,
+      "median_ms": 45.37,
+      "min_ms": 45.22,
+      "trials": 5
+    },
+    "amde_v8": {
+      "iqr_ms": 5.3,
+      "max_ms": 48.13,
+      "median_ms": 44.76,
+      "min_ms": 40.54,
+      "trials": 5
+    },
+    "amde_v8.distributed": {
+      "iqr_ms": 0.65,
+      "max_ms": 186.64,
+      "median_ms": 170.92,
+      "min_ms": 163.51,
+      "trials": 5
+    },
+    "amde_v8.execution_profiles": {
+      "iqr_ms": 4.4,
+      "max_ms": 149.42,
+      "median_ms": 143.97,
+      "min_ms": 140.47,
+      "trials": 5
+    }
+  },
+  "cpus": 6,
+  "governed_vs_extreme_comparison": {
+    "breast_cancer_569": {
+      "extreme_performance": {
+        "effective_n_jobs": 1,
+        "elapsed_ms": 2586.89,
+        "fe_added_total": 18,
+        "phase_timings_ms": {
+          "feature_evo": 123.58,
+          "oof": 1618.73,
+          "refit_test": 62.0,
+          "replay_verify": 211.92,
+          "screen": 345.18,
+          "stack": 165.71
+        },
+        "pruning_policy": "delayed",
+        "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+        "stack_accepted": false,
+        "test_metrics": {
+          "accuracy": 0.986014,
+          "balanced_accuracy": 0.98501,
+          "brier": 0.017802,
+          "ece": 0.037886,
+          "f1_macro": 0.98501,
+          "log_loss": 0.064491
+        },
+        "verification_status": "VERIFIED"
+      },
+      "governed_deterministic": {
+        "effective_n_jobs": 1,
+        "elapsed_ms": 3100.8,
+        "fe_added_total": 0,
+        "phase_timings_ms": {
+          "feature_evo": 0.0,
+          "oof": 1215.26,
+          "refit_test": 342.09,
+          "replay_verify": 1192.24,
+          "screen": 275.96,
+          "stack": 5.4
+        },
+        "pruning_policy": "conservative",
+        "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+        "stack_accepted": false,
+        "test_metrics": {
+          "accuracy": 0.986014,
+          "balanced_accuracy": 0.98501,
+          "brier": 0.017647,
+          "ece": 0.030459,
+          "f1_macro": 0.98501,
+          "log_loss": 0.067295
+        },
+        "verification_status": "VERIFIED"
+      }
+    },
+    "nonlinear_interaction_400": {
+      "extreme_performance": {
+        "effective_n_jobs": 1,
+        "elapsed_ms": 2336.3,
+        "fe_added_total": 23,
+        "phase_timings_ms": {
+          "feature_evo": 38.7,
+          "oof": 1219.86,
+          "refit_test": 106.97,
+          "replay_verify": 377.55,
+          "screen": 356.06,
+          "stack": 203.85
+        },
+        "pruning_policy": "delayed",
+        "selection_decision": "SELECTED_CARUANA_ENSEMBLE",
+        "stack_accepted": false,
+        "test_metrics": {
+          "accuracy": 0.75,
+          "balanced_accuracy": 0.7493,
+          "brier": 0.182651,
+          "ece": 0.150541,
+          "f1_macro": 0.749373,
+          "log_loss": 0.562702
+        },
+        "verification_status": "VERIFIED"
+      },
+      "governed_deterministic": {
+        "effective_n_jobs": 1,
+        "elapsed_ms": 1771.37,
+        "fe_added_total": 0,
+        "phase_timings_ms": {
+          "feature_evo": 0.0,
+          "oof": 1144.86,
+          "refit_test": 85.42,
+          "replay_verify": 308.28,
+          "screen": 198.53,
+          "stack": 0.94
+        },
+        "pruning_policy": "conservative",
+        "selection_decision": "SELECTED_SINGLE",
+        "stack_accepted": false,
+        "test_metrics": {
+          "accuracy": 0.69,
+          "balanced_accuracy": 0.689676,
+          "brier": 0.21404,
+          "ece": 0.058,
+          "f1_macro": 0.689721,
+          "log_loss": 0.623833
+        },
+        "verification_status": "VERIFIED"
+      }
+    }
+  },
+  "measurement_note": "Quiet host (no background pytest/cargo). 1 warmup + 5 warm trials without cProfile/tracemalloc.",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "schema": "amde-v8-round4-performance-profile/1.0",
+  "untimed_warm_round4": {
+    "adaptive_engine_bc300": {
+      "iqr_ms": 61.4,
+      "max_ms": 3387.07,
+      "median_ms": 2369.95,
+      "min_ms": 2168.84,
+      "trials": 5
+    },
+    "bundle_replay_verify": {
+      "iqr_ms": 0.07,
+      "max_ms": 1.64,
+      "median_ms": 1.59,
+      "min_ms": 1.55,
+      "trials": 5
+    },
+    "ranking_240": {
+      "iqr_ms": 10.12,
+      "max_ms": 126.59,
+      "median_ms": 83.56,
+      "min_ms": 59.36,
+      "trials": 5
+    },
+    "resource_verify_enforcement": {
+      "iqr_ms": 0.09,
+      "max_ms": 4.87,
+      "median_ms": 0.73,
+      "min_ms": 0.65,
+      "trials": 5
+    },
+    "survival_160": {
+      "iqr_ms": 15.36,
+      "max_ms": 118.44,
+      "median_ms": 98.9,
+      "min_ms": 97.91,
+      "trials": 5
+    },
+    "tabular_pipeline_warm": {
+      "iqr_ms": 67.6,
+      "max_ms": 582.09,
+      "median_ms": 549.87,
+      "min_ms": 475.67,
+      "trials": 5
+    },
+    "time_series_180": {
+      "iqr_ms": 55.41,
+      "max_ms": 1239.04,
+      "median_ms": 1121.9,
+      "min_ms": 1095.36,
+      "trials": 5
+    }
+  },
+  "vmhwm_peak_rss_mb": 221.36
+}

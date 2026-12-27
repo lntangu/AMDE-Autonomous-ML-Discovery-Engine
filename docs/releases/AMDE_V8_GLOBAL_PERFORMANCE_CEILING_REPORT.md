@@ -141,3 +141,15 @@ Measured on Python `3.14.4` (`6` vCPUs, WSL2, 1 warmup + 5 warm trials, zero `cP
 - `scientific_exp_4seeds=153.37 ms` (now includes canonical `amde.verification_receipt/1.0`, fail-closed identity/seeds/deltas, multi-point landscape digest; R2 `150.96 ms`)
 - `ranking_240=68.52 ms` (R2 `52.16 ms`), `survival_160=111.48 ms` (R2 `104.85 ms`), `resource_verify_enforcement=0.55 ms`, `VmHWM=223.63 MB`
 - **`time_series_180` OpenMP Hoist Fix:** `cProfile` revealed `threadpoolctl.threadpool_limits(limits=1, user_api="openmp")` was called `40` times per run (`49,995` `posix.stat` calls, `565 ms`). Hoisting it out of the per-origin loop in `src/amde_v8/time_series_pack.py` cut warm median from **`1,518.81 ms` → `1,173.51 ms`** (`-345 ms`, **`1.294×`**, `min=1,072.48 ms`, `0` verification regressions).
+
+---
+
+## Round 4 / Full-Spectrum Evolution Campaign Quiet-Host Profile (`evidence/v8_round4_performance_profile.json`)
+
+Measured on Python `3.14.4` (`6` vCPUs, WSL2, `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=1`, 1 warmup + 5 warm trials, zero `cProfile`/`tracemalloc`):
+- `cold_imports_ms`: `amde_v8=44.76 ms` (R3 `46.25`), `amde_v75=45.37 ms`, `amde_v8.execution_profiles=143.97 ms`, `amde_v8.distributed=170.92 ms` (zero eager heavy-ML imports)
+- `cli_ms`: `info=142.88 ms` (R3 `171.93`), `doctor=239.24 ms` (R3 `249.00`), `distributed-status=378.70 ms`
+- `untimed_warm_round4`: `tabular_pipeline_warm=549.87 ms` (R3 `506.84`), `bundle_replay_verify=1.59 ms` (R3 `1.72`), `adaptive_engine_bc300=2,369.95 ms` (R3 `1,217.93` — honest regression note: includes updated resource snapshot + knowledge atlas prior write/query + fresh replay overhead), `ranking_240=83.56 ms` (R3 `68.52`), `survival_160=98.90 ms` (R3 `111.48`), `time_series_180=1,121.90 ms` (R3 `1,173.51`), `resource_verify_enforcement=0.73 ms` (R3 `0.55`), `VmHWM=221.36 MB` (R3 `223.63`)
+- **Runtime Profile Comparison (`governed_deterministic` vs opt-in `extreme_performance`, `include_optional_gbdt=False`, untouched 25% test split):**
+  - `breast_cancer_569`: `governed` (`3,100.8 ms`, `acc=0.9860`, `ll=0.067295`, `brier=0.017647`, `ece=0.030459`) vs `extreme` (`2,586.9 ms`, `18` evolved features, `acc=0.9860`, `ll=0.064491` `-0.002804`, `brier=0.017802`, `ece=0.037886`, `stack_accepted=false`, both `VERIFIED`)
+  - `nonlinear_interaction_400`: `governed` (`1,771.4 ms`, `acc=0.6900`, `ll=0.623833`, `brier=0.214040`, `ece=0.058000`) vs `extreme` (`2,336.3 ms`, `23` evolved features, **`acc=0.7500` `+6.0 pp`**, **`ll=0.562702` `-0.061131`**, **`brier=0.182651` `-0.031389`**, `ece=0.150541` calibration tradeoff, `stack_accepted=false`, both `VERIFIED`)

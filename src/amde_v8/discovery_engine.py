@@ -52,7 +52,19 @@ from amde_v8.calibration import (
 )
 from amde_v8.capability_registry import build_default_capability_registry
 from amde_v8.compat import build_logistic_regression
+from amde_v8.execution_profiles import (
+    ExecutionProfileSpec,
+    allocate_sequential_budgets,
+    detect_process_resources,
+    resolve_effective_threads,
+    resolve_execution_profile,
+)
 from amde_v8.failure_frontier import FailureFrontierStore, seed_default_v8_frontier
+from amde_v8.feature_evolution import (
+    apply_feature_evolution,
+    compute_train_medians,
+    fit_feature_evolution,
+)
 from amde_v8.knowledge_atlas import KnowledgeAtlas
 from amde_v8.modalities import accuracy as mod_accuracy
 from amde_v8.modalities import cosine_sim, l2_normalize, macro_f1 as mod_macro_f1, nearest_centroid_fit
@@ -69,6 +81,7 @@ from amde_v8.replay_contract import (
     make_verification_receipt,
     resolve_truthful_status,
 )
+from amde_v8.stacking import StackedEnsembleConfig, evaluate_crossfitted_stacking
 from amde_v8.task_intelligence import analyze_tabular_rows
 
 
@@ -97,6 +110,16 @@ class AdaptiveDiscoveryReport:
     elapsed_ms: float
     verification_status: str = "EVALUATED_UNVERIFIED"
     verification_receipt: dict[str, Any] | None = None
+    execution_profile: str = "governed_deterministic"
+    determinism_class: str = "NUMERICALLY_EQUIVALENT"
+    pruning_policy: str = "conservative"
+    effective_n_jobs: int = 1
+    phase_budgets_s: dict[str, float] | None = None
+    phase_timings_ms: dict[str, float] | None = None
+    feature_evolution_summary: dict[str, Any] | None = None
+    stacking_summary: dict[str, Any] | None = None
+    transfer_priors_summary: dict[str, Any] | None = None
+    resource_budget_snapshot: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -123,6 +146,16 @@ class AdaptiveDiscoveryReport:
             "elapsed_ms": self.elapsed_ms,
             "verification_status": self.verification_status,
             "verification_receipt": self.verification_receipt,
+            "execution_profile": self.execution_profile,
+            "determinism_class": self.determinism_class,
+            "pruning_policy": self.pruning_policy,
+            "effective_n_jobs": self.effective_n_jobs,
+            "phase_budgets_s": self.phase_budgets_s,
+            "phase_timings_ms": self.phase_timings_ms,
+            "feature_evolution_summary": self.feature_evolution_summary,
+            "stacking_summary": self.stacking_summary,
+            "transfer_priors_summary": self.transfer_priors_summary,
+            "resource_budget_snapshot": self.resource_budget_snapshot,
         }
 
 
@@ -420,11 +453,16 @@ class AdaptiveDiscoveryEngine:
         dataset_id: str = "tabular_dataset",
         time_budget_s: float = 15.0,
         seed: int = 42,
-        include_optional_gbdt: bool = False,
+        include_optional_gbdt: bool | None = None,
         enable_multi_fidelity: bool = True,
         enable_calibration_gate: bool = True,
         caruana_max_steps: int = 20,
-        n_jobs: int = 1,
+        n_jobs: int | None = None,
+        execution_profile: ExecutionProfileSpec | str | None = None,
+        pruning_policy: str | None = None,
+        enable_feature_evolution: bool | None = None,
+        enable_stacking: bool | None = None,
+        knowledge_atlas_path: str | Path | None = None,
     ) -> AdaptiveDiscoveryReport:
         import tempfile
         import numpy as np
@@ -434,6 +472,14 @@ class AdaptiveDiscoveryEngine:
         t0 = time.perf_counter()
         if task not in ("classification", "regression"):
             raise ValidationError(f"Unsupported task: {task!r}")
+        if isinstance(time_budget_s, bool) or not math.isfinite(float(time_budget_s)) or float(time_budget_s) <= 0.0:
+            raise ValidationError(f"time_budget_s must be finite and > 0, got {time_budget_s!r}")
+        prof = resolve_execution_profile(execution_profile, pruning_policy=pruning_policy)
+        use_gbdt = prof.include_optional_gbdt if include_optional_gbdt is None else bool(include_optional_gbdt)
+        use_fe_evo = prof.enable_feature_evolution if enable_feature_evolution is None else bool(enable_feature_evolution)
+        use_stacking = prof.enable_multi_layer_stacking if enable_stacking is None else bool(enable_stacking)
+        eff_pruning = prof.pruning_policy if enable_multi_fidelity else "disabled"
+
         Xtr = np.asarray(X_train, dtype=np.float64)
         ytr = np.asarray(y_train)
         if Xtr.ndim != 2 or Xtr.shape[0] < 8 or len(ytr) != Xtr.shape[0]:
@@ -450,6 +496,22 @@ class AdaptiveDiscoveryEngine:
             raise ValidationError("feature_columns length must match X_train columns")
 
         # 1. Data & Task Intelligence (leak-free: inspects training split ONLY)
+        res_snap = detect_process_resources(
+            requested_memory_mb=self.resources.profile.requested_memory_mb,
+            configured_limit_mb=self.resources.profile.configured_limit_mb,
+            allow_gpu=prof.allow_gpu,
+            max_threads_cap=self.resources.profile.max_threads,
+        )
+        eff_n_jobs = min(
+            self.resources.profile.max_threads,
+            resolve_effective_threads(
+                prof,
+                requested_n_jobs=n_jobs,
+                n_rows=n_rows,
+                n_feats=n_feats,
+                resources=res_snap,
+            ),
+        )
         sample_n = min(n_rows, 500)
         sample_rows = [
             {cols[j]: (None if not math.isfinite(Xtr[i, j]) else float(Xtr[i, j])) for j in range(n_feats)} | {"__target__": (int(ytr[i]) if task == "classification" and np.issubdtype(ytr.dtype, np.integer) else float(ytr[i]) if np.issubdtype(ytr.dtype, np.number) else str(ytr[i]))}
@@ -461,16 +523,24 @@ class AdaptiveDiscoveryEngine:
             n_feats,
             time_budget_s=time_budget_s,
             memory_limit_mb=self.resources.profile.configured_limit_mb,
-            n_candidates=8 if include_optional_gbdt else 5,
+            n_candidates=8 if use_gbdt else 5,
         )
         cplan = plan_adaptive_compute(
             configured_limit_mb=self.resources.profile.configured_limit_mb,
-            max_threads=max(1, int(n_jobs)),
+            max_threads=eff_n_jobs,
+            allow_gpu=prof.allow_gpu,
         )
         mem_rep = self.resources.verify_enforcement(require_hard_limit=False).to_dict()
-        # Reserve wall-clock headroom for final refit, calibration gate, drift check, and WAL/CAS commit.
-        oof_token = CancellationToken(deadline_s=max(0.5, 0.72 * float(time_budget_s)))
-        screen_token = CancellationToken(deadline_s=max(0.3, 0.25 * float(time_budget_s)))
+        # Sequential non-overlapping phase budgets summing <= time_budget_s,
+        # capped globally by monotonic run_deadline so total budget cannot silently overshoot.
+        run_deadline = time.monotonic() + float(time_budget_s)
+        phase_budgets_s = allocate_sequential_budgets(float(time_budget_s), prof)
+        phase_timings_ms: dict[str, float] = {}
+
+        def _phase_token(phase_key: str) -> CancellationToken:
+            rem = max(0.01, run_deadline - time.monotonic())
+            alloc = float(phase_budgets_s.get(phase_key) or 0.0)
+            return CancellationToken(deadline_s=min(alloc if alloc > 0.0 else rem, rem))
         ff = FailureFrontierStore()
         ff.entries = seed_default_v8_frontier()
         reg_summary = build_default_capability_registry().query(allowed_profiles=("classic",))
@@ -499,20 +569,35 @@ class AdaptiveDiscoveryEngine:
             if has_test:
                 yte_work = np.asarray([c_to_i.get(v, -1) for v in yte], dtype=np.int64)
 
+        missing_rate = float(np.mean(~np.isfinite(Xtr))) if Xtr.size > 0 else 0.0
+        ds_fp = KnowledgeAtlas.compute_dataset_fingerprint(
+            task=task,
+            n_rows=n_rows,
+            n_feats=n_feats,
+            missing_rate=missing_rate,
+            n_classes=len(classes) if task == "classification" else None,
+            modality="tabular",
+        )
+        atlas_db = Path(knowledge_atlas_path) if knowledge_atlas_path is not None else (self.workspace_dir / "knowledge_atlas.sqlite3")
+        transfer_priors: dict[str, Any] = {"advisory_only": True, "enabled": bool(prof.enable_knowledge_transfer), "suggested_members": []}
+
         registry = ArtifactRegistry(self.workspace_dir / "cas")
         with (
             WalEventLedger(self.workspace_dir / "ledger.sqlite3") as ledger,
             ExperimentStore(self.workspace_dir / "experiments.sqlite3") as store,
-            KnowledgeAtlas(self.workspace_dir / "knowledge_atlas.sqlite3") as atlas,
+            KnowledgeAtlas(atlas_db) as atlas,
             tempfile.TemporaryDirectory(prefix="amde_disc_") as td,
         ):
             store.register_dataset(DatasetSpec(dataset_id, "v8-adaptive", (n_rows, n_feats), "float64", cols, ds_sha))
+            if prof.enable_knowledge_transfer:
+                transfer_priors = atlas.retrieve_transfer_priors(fingerprint=ds_fp, exclude_dataset_sha256=ds_sha)
+                transfer_priors["enabled"] = True
             atlas.upsert_node(
                 f"dataset:{dataset_id}:{ds_sha[:12]}",
                 "dataset",
                 dataset_id,
                 status="OBSERVED",
-                metadata={"shape": [n_rows, n_feats], "warnings": list(dq.warnings)},
+                metadata={"shape": [n_rows, n_feats], "warnings": list(dq.warnings), "dataset_sha256": ds_sha, "fingerprint": ds_fp},
                 provenance={"run_id": run_id},
             )
             plan_doc = {
@@ -522,17 +607,24 @@ class AdaptiveDiscoveryEngine:
                 "task": task,
                 "dataset_id": dataset_id,
                 "dataset_sha256": ds_sha,
+                "execution_profile": prof.to_dict(),
+                "phase_budgets_s": phase_budgets_s,
+                "pruning_policy": eff_pruning,
+                "effective_n_jobs": eff_n_jobs,
                 "budget_policy": budget_policy,
                 "compute_plan": cplan.to_dict(),
                 "data_quality": dq.to_dict(),
                 "classic_capabilities_count": len(reg_summary),
                 "failure_frontier_count": len(ff.entries),
-                "include_optional_gbdt": bool(include_optional_gbdt),
-                "enable_multi_fidelity": bool(enable_multi_fidelity),
+                "include_optional_gbdt": use_gbdt,
+                "enable_multi_fidelity": eff_pruning != "disabled",
+                "enable_feature_evolution": use_fe_evo,
+                "enable_stacking": use_stacking,
+                "transfer_priors": transfer_priors,
                 "seed": seed,
             }
             plan_sha = registry.put_bytes(strict_json_dumps(plan_doc).encode("utf-8"))
-            ledger.append(f"{run_id}:plan", "ADAPTIVE_PLAN_CREATED", {"plan_sha256": plan_sha, "regime": budget_policy["regime"]}, actor="amde_v8.discovery_engine")
+            ledger.append(f"{run_id}:plan", "ADAPTIVE_PLAN_CREATED", {"plan_sha256": plan_sha, "regime": budget_policy["regime"], "execution_profile": prof.name, "pruning_policy": eff_pruning}, actor="amde_v8.discovery_engine")
 
             # 2. Anti-leakage duplicate-group splits (fast NumPy path when finite, list fallback otherwise)
             n_splits = int(budget_policy["n_splits"])
@@ -546,18 +638,21 @@ class AdaptiveDiscoveryEngine:
                     va_list = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xtr[va_i]]
                     assert_zero_duplicate_leakage(tr_list, va_list)
 
-            # 3. Adaptive Multi-Fidelity Successive Halving screening
-            # Avoid joblib thread-pool dispatch overhead on small datasets (saves ~1s on bc300).
-            eff_n_jobs = 1 if (n_rows * n_feats <= 200_000) else max(1, int(n_jobs))
+            # 3. Adaptive Multi-Fidelity Successive Halving screening (sequential budget + pruning policy)
             full_n_est = int(budget_policy["max_estimators"])
             low_n_est = max(12, full_n_est // 2)
-            full_pool = _build_candidate_pool(task, seed=seed, n_estimators=full_n_est, include_optional_gbdt=include_optional_gbdt, n_jobs=eff_n_jobs, temp_dir=td)
+            full_pool = _build_candidate_pool(task, seed=seed, n_estimators=full_n_est, include_optional_gbdt=use_gbdt, n_jobs=eff_n_jobs, temp_dir=td)
             cand_names = [name for name, _ in full_pool]
+            # Advisory ordering from verified cross-domain KnowledgeAtlas priors (never skips evaluation).
+            prior_suggested = set(transfer_priors.get("suggested_members") or ())
+            if prior_suggested:
+                cand_names.sort(key=lambda cid: (0 if cid in prior_suggested else 1, cand_names.index(cid)))
             est_map = dict(full_pool)
             halving_history: list[dict[str, Any]] = []
             screened_names = list(cand_names)
-
-            if enable_multi_fidelity and len(cand_names) >= 4 and n_rows >= 80:
+            screen_t0 = time.perf_counter()
+            if eff_pruning != "disabled" and len(cand_names) >= 4 and n_rows >= 80:
+                screen_token = _phase_token("screen")
                 rng = np.random.default_rng(seed)
                 # Fast stratified/random subsample for low-fidelity screening rung.
                 sub_n = min(n_rows, max(80, int(0.45 * n_rows)))
@@ -609,7 +704,7 @@ class AdaptiveDiscoveryEngine:
                         s_va_rows = [[(None if not math.isfinite(x) else float(x)) for x in row] for row in Xs[s_va]]
                         assert_zero_duplicate_leakage(s_tr_rows, s_va_rows)
 
-                low_rmap = dict(_build_candidate_pool(task, seed=seed, n_estimators=low_n_est, include_optional_gbdt=include_optional_gbdt, n_jobs=eff_n_jobs, temp_dir=td))
+                low_rmap = dict(_build_candidate_pool(task, seed=seed, n_estimators=low_n_est, include_optional_gbdt=use_gbdt, n_jobs=eff_n_jobs, temp_dir=td))
                 eval_timings_ms: dict[str, float] = {}
 
                 def _eval_rung(cid: str, res_level: int) -> float:
@@ -628,15 +723,18 @@ class AdaptiveDiscoveryEngine:
                     eval_timings_ms[cid] = (time.perf_counter() - st0) * 1000.0
                     return val
 
-                # Single fast low-fidelity screening rung (eta >= n_cands) avoids burning the
-                # OOF budget re-fitting the same subsample across redundant higher rungs.
-                hist = successive_halving(cand_names, _eval_rung, min_resource=1, eta=len(cand_names), maximize=True)
+                # `conservative` uses 1 fast screening rung; `delayed` runs multi-rung halving (eta=2).
+                halving_eta = 2 if eff_pruning == "delayed" else len(cand_names)
+                hist = successive_halving(cand_names, _eval_rung, min_resource=1, eta=halving_eta, maximize=True)
                 halving_history = hist
                 first_res = [r for r in hist[0]["results"] if r["score"] > -1e8]
                 if not first_res:
                     screened_names = list(cand_names)
                 else:
-                    keep_k = max(min(4, len(cand_names)), (len(first_res) + 1) // 2)
+                    if eff_pruning == "delayed":
+                        keep_k = max(min(6, len(cand_names)), (len(first_res) * 3 + 3) // 4)
+                    else:
+                        keep_k = max(min(4, len(cand_names)), (len(first_res) + 1) // 2)
                     screened_names = [row["id"] for row in first_res[:keep_k]]
                     # Guarantee a fast linear/calibrated anchor survives screening so tight budgets
                     # never collapse to a lone uncalibrated tree or underfitted boosted model.
@@ -645,9 +743,10 @@ class AdaptiveDiscoveryEngine:
                         screened_names.append(anchor)
                     # Evaluate cheaper survivors first so budgets always retain strong diverse members.
                     screened_names.sort(key=lambda cid: (0 if cid.startswith(("logreg_", "ridge_")) else 1, eval_timings_ms.get(cid, 1e9), cid))
-                ledger.append(f"{run_id}:halving", "MULTI_FIDELITY_SCREENED", {"input": cand_names, "survivors": screened_names, "screen_timings_ms": {k: round(v, 2) for k, v in eval_timings_ms.items()}}, actor="amde_v8.discovery_engine")
+                ledger.append(f"{run_id}:halving", "MULTI_FIDELITY_SCREENED", {"pruning_policy": eff_pruning, "eta": halving_eta, "input": cand_names, "survivors": screened_names, "screen_timings_ms": {k: round(v, 2) for k, v in eval_timings_ms.items()}}, actor="amde_v8.discovery_engine")
+            phase_timings_ms["screen"] = round((time.perf_counter() - screen_t0) * 1000.0, 2)
 
-            # 4. Full-fidelity OOF evaluation (bounded by CancellationToken)
+            # 4. Full-fidelity OOF evaluation (sequential budget, per-fold cancellation, optional fold-local evolution)
             oof_scores_by_member: dict[str, dict[str, Any]] = {}
             raw_oof_metric_by_member: dict[str, float] = {}
             oof_preds_reg: dict[str, list[float]] = {}
@@ -666,23 +765,83 @@ class AdaptiveDiscoveryEngine:
                 X_oof, y_oof = Xtr, ytr_work
                 oof_splits = full_splits
 
-            with self.resources.reserve_threads("v8_adaptive_oof", 1):
+            # Optional fold-local evolutionary/symbolic feature synthesis (zero leakage!).
+            fe_summary: dict[str, Any] | None = None
+            fe_truncated = False
+            fold_xy_cache: list[tuple[Any, Any]] | None = None
+            fe_task = "multiclass" if (task == "classification" and len(classes) > 2) else ("binary" if task == "classification" else "regression")
+            fe_t0 = time.perf_counter()
+            if use_fe_evo and n_feats >= 2:
+                fe_token = _phase_token("feature_evo")
+                fold_xy_cache = []
+                fold_recipes: list[dict[str, Any]] = []
+                total_evals = 0
+                total_added = 0
+                for f_idx, (tr_i, va_i) in enumerate(oof_splits):
+                    if fe_token.is_cancelled():
+                        fe_truncated = True
+                        break
+                    evo_res = fit_feature_evolution(
+                        X_oof[tr_i],
+                        y_oof[tr_i].astype(np.float64),
+                        task=fe_task,
+                        allow_symbolic_mutation=prof.enable_symbolic_mutation,
+                        seed=seed + f_idx,
+                        deadline_token=fe_token,
+                    )
+                    if fe_token.is_cancelled():
+                        fe_truncated = True
+                        break
+                    tr_meds = compute_train_medians(X_oof[tr_i])
+                    X_tr_aug = apply_feature_evolution(X_oof[tr_i], evo_res, medians=tr_meds)
+                    X_va_aug = apply_feature_evolution(X_oof[va_i], evo_res, medians=tr_meds)
+                    fold_xy_cache.append((X_tr_aug, X_va_aug))
+                    total_evals += evo_res.candidates_evaluated
+                    total_added += len(evo_res.selected)
+                    fold_recipes.append({"fold": f_idx, "added": len(evo_res.selected), "recipe_sha256": evo_res.recipe_sha256, "formulas": [s.formula for s in evo_res.selected]})
+                if fe_truncated:
+                    fold_xy_cache = None
+                fe_summary = {
+                    "enabled": True,
+                    "fold_local": True,
+                    "truncated_by_budget": fe_truncated,
+                    "folds": len(fold_recipes),
+                    "candidates_evaluated_total": total_evals,
+                    "features_added_total": total_added,
+                    "recipes": fold_recipes,
+                    "recipes_digest_sha256": canonical_digest_sha256(fold_recipes),
+                }
+            phase_timings_ms["feature_evo"] = round((time.perf_counter() - fe_t0) * 1000.0, 2)
+
+            oof_t0 = time.perf_counter()
+            oof_token = _phase_token("oof")
+            budget_exhausted = bool(fe_truncated)
+            reserve_threads = max(1, min(eff_n_jobs, self.resources.profile.max_threads))
+            with self.resources.reserve_threads("v8_adaptive_oof", reserve_threads):
                 for cid in screened_names:
                     if oof_scores_by_member and oof_token.is_cancelled():
                         budget_exhausted = True
                         break
                     mt0 = time.perf_counter()
+                    cand_cancelled = False
                     if task == "classification":
                         oof_p = np.zeros((len(y_oof), len(classes)), dtype=np.float64)
-                        for tr_i, va_i in oof_splits:
+                        for f_idx, (tr_i, va_i) in enumerate(oof_splits):
+                            if oof_scores_by_member and oof_token.is_cancelled():
+                                cand_cancelled = True
+                                budget_exhausted = True
+                                break
+                            X_tr_f, X_va_f = fold_xy_cache[f_idx] if fold_xy_cache is not None else (X_oof[tr_i], X_oof[va_i])
                             est = clone(est_map[cid])
-                            est.fit(X_oof[tr_i], y_oof[tr_i])
-                            pr = np.asarray(est.predict_proba(X_oof[va_i]), dtype=np.float64)
+                            est.fit(X_tr_f, y_oof[tr_i])
+                            pr = np.asarray(est.predict_proba(X_va_f), dtype=np.float64)
                             if pr.shape[1] == len(classes):
                                 oof_p[va_i] = pr
                             else:
                                 for col_i, cls_label in enumerate(est.classes_):
                                     oof_p[va_i, int(cls_label)] = pr[:, col_i]
+                        if cand_cancelled:
+                            break
                         el_ms = round((time.perf_counter() - mt0) * 1000.0, 2)
                         ll = _multiclass_log_loss(oof_p.tolist(), y_oof.tolist())
                         y_hat = np.argmax(oof_p, axis=1)
@@ -694,10 +853,17 @@ class AdaptiveDiscoveryEngine:
                         store.record_experiment(f"{run_id}:{cid}", dataset_id, cid, "log_loss", ll, seed, {"accuracy": acc, "elapsed_ms": el_ms})
                     else:
                         oof_r = np.zeros(len(y_oof), dtype=np.float64)
-                        for tr_i, va_i in oof_splits:
+                        for f_idx, (tr_i, va_i) in enumerate(oof_splits):
+                            if oof_scores_by_member and oof_token.is_cancelled():
+                                cand_cancelled = True
+                                budget_exhausted = True
+                                break
+                            X_tr_f, X_va_f = fold_xy_cache[f_idx] if fold_xy_cache is not None else (X_oof[tr_i], X_oof[va_i])
                             est = clone(est_map[cid])
-                            est.fit(X_oof[tr_i], y_oof[tr_i])
-                            oof_r[va_i] = np.asarray(est.predict(X_oof[va_i]), dtype=np.float64)
+                            est.fit(X_tr_f, y_oof[tr_i])
+                            oof_r[va_i] = np.asarray(est.predict(X_va_f), dtype=np.float64)
+                        if cand_cancelled:
+                            break
                         el_ms = round((time.perf_counter() - mt0) * 1000.0, 2)
                         rmse = math.sqrt(float(mean_squared_error(y_oof, oof_r)))
                         r2 = float(r2_score(y_oof, oof_r))
@@ -706,10 +872,15 @@ class AdaptiveDiscoveryEngine:
                         oof_scores_by_member[cid] = {"rmse": round(rmse, 6), "r2": round(r2, 6), "elapsed_ms": el_ms}
                         pareto_inputs.append({"id": cid, "loss": round(rmse, 6), "elapsed_ms": el_ms})
                         store.record_experiment(f"{run_id}:{cid}", dataset_id, cid, "rmse", rmse, seed, {"r2": r2, "elapsed_ms": el_ms})
+            phase_timings_ms["oof"] = round((time.perf_counter() - oof_t0) * 1000.0, 2)
 
             front = pareto_frontier(pareto_inputs, keys_minimize=("loss", "elapsed_ms"))
 
-            # 5. Leak-free OOF Caruana Ensemble Selection (keep only if >= best single)
+            # 5. Leak-free OOF Caruana Ensemble Selection + optional Multi-Layer Cross-Fitted Stacking
+            stack_summary: dict[str, Any] | None = None
+            stack_res: dict[str, Any] | None = None
+            stack_members: list[str] = []
+            stack_t0 = time.perf_counter()
             if task == "classification":
                 best_single = min(raw_oof_metric_by_member, key=lambda k: raw_oof_metric_by_member[k])
                 ens_weights = _caruana_clf_logloss_weights(oof_probas_clf, y_oof.tolist(), max_steps=caruana_max_steps)
@@ -723,16 +894,41 @@ class AdaptiveDiscoveryEngine:
                     selection_decision = "SELECTED_CARUANA_ENSEMBLE"
                     selected_weights = {k: v for k, v in ens_weights.items() if v > 0.0}
                     selected_oof_p = ens_oof_p
+                    selected_exact_oof = ens_ll
                 else:
                     selection_decision = "SELECTED_SINGLE"
                     selected_weights = {best_single: 1.0}
                     selected_oof_p = oof_probas_clf[best_single]
+                    selected_exact_oof = best_ll
+                if use_stacking and not budget_exhausted and len(oof_probas_clf) >= 2:
+                    stack_token = _phase_token("stack")
+                    stack_members = sorted(oof_probas_clf.keys())
+                    stack_res = evaluate_crossfitted_stacking(
+                        task="classification",
+                        members=stack_members,
+                        oof_by_member=oof_probas_clf,
+                        y_true=y_oof,
+                        splits=oof_splits,
+                        n_classes=len(classes),
+                        config=StackedEnsembleConfig(max_layers=prof.max_stack_layers),
+                        best_single_score=best_ll,
+                        caruana_score=ens_ll,
+                        deadline_token=stack_token,
+                    )
+                    stack_summary = {k: v for k, v in stack_res.items() if k not in ("oof_preds", "fit_l1", "fit_l2", "predict_test_fn")}
+                    stack_summary["members"] = list(stack_members)
+                    if stack_res["accepted"] and not stack_token.is_cancelled():
+                        selection_decision = "SELECTED_STACKED_ENSEMBLE"
+                        selected_weights = {m: 0.0 for m in stack_members}
+                        selected_oof_p = stack_res["oof_preds"]
+                        selected_exact_oof = float(stack_res["best_stack_score_raw"])
                 cv_summary = {
                     "oof_rows": int(len(y_oof)),
                     "members": oof_scores_by_member,
                     "best_single": best_single,
                     "best_single_log_loss": round(best_ll, 6),
                     "ensemble_oof_log_loss": round(ens_ll, 6),
+                    "selected_oof_log_loss": round(selected_exact_oof, 6),
                 }
             else:
                 best_single = min(raw_oof_metric_by_member, key=lambda k: raw_oof_metric_by_member[k])
@@ -746,16 +942,40 @@ class AdaptiveDiscoveryEngine:
                 if sum(1 for w in ens_weights.values() if w > 0.0) >= 2 and ens_rmse <= best_rmse + 1e-9:
                     selection_decision = "SELECTED_CARUANA_ENSEMBLE"
                     selected_weights = {k: v for k, v in ens_weights.items() if v > 0.0}
+                    selected_exact_oof = ens_rmse
                 else:
                     selection_decision = "SELECTED_SINGLE"
                     selected_weights = {best_single: 1.0}
+                    selected_exact_oof = best_rmse
+                if use_stacking and not budget_exhausted and len(oof_preds_reg) >= 2:
+                    stack_token = _phase_token("stack")
+                    stack_members = sorted(oof_preds_reg.keys())
+                    stack_res = evaluate_crossfitted_stacking(
+                        task="regression",
+                        members=stack_members,
+                        oof_by_member=oof_preds_reg,
+                        y_true=y_oof,
+                        splits=oof_splits,
+                        config=StackedEnsembleConfig(max_layers=prof.max_stack_layers),
+                        best_single_score=best_rmse,
+                        caruana_score=ens_rmse,
+                        deadline_token=stack_token,
+                    )
+                    stack_summary = {k: v for k, v in stack_res.items() if k not in ("oof_preds", "fit_l1", "fit_l2", "predict_test_fn")}
+                    stack_summary["members"] = list(stack_members)
+                    if stack_res["accepted"] and not stack_token.is_cancelled():
+                        selection_decision = "SELECTED_STACKED_ENSEMBLE"
+                        selected_weights = {m: 0.0 for m in stack_members}
+                        selected_exact_oof = float(stack_res["best_stack_score_raw"])
                 cv_summary = {
                     "oof_rows": int(len(y_oof)),
                     "members": oof_scores_by_member,
                     "best_single": best_single,
                     "best_single_rmse": round(best_rmse, 6),
                     "ensemble_oof_rmse": round(ens_rmse, 6),
+                    "selected_oof_rmse": round(selected_exact_oof, 6),
                 }
+            phase_timings_ms["stack"] = round((time.perf_counter() - stack_t0) * 1000.0, 2)
 
             # 6. Cross-fitted out-of-fold Platt calibration gate (binary classification ONLY)
             cal_decision = "NOT_APPLICABLE"
@@ -790,21 +1010,54 @@ class AdaptiveDiscoveryEngine:
                     cal_decision = "CALIBRATION_REJECTED_WORSENED_BRIER"
 
             # 7. Refit selected member(s) on full X_train; evaluate untouched X_test if supplied
+            refit_t0 = time.perf_counter()
             test_metrics: dict[str, Any] = {}
             drift_summary: dict[str, Any] = {}
             if has_test:
                 drift_summary = _sample_feature_drift(Xtr, Xte, cols)
+                Xtr_fit, Xte_fit = Xtr, Xte
+                if use_fe_evo and n_feats >= 2 and not fe_truncated:
+                    refit_token = _phase_token("refit_reserve")
+                    full_evo = fit_feature_evolution(
+                        Xtr,
+                        ytr_work.astype(np.float64),
+                        task=fe_task,
+                        allow_symbolic_mutation=prof.enable_symbolic_mutation,
+                        seed=seed,
+                        deadline_token=refit_token,
+                    )
+                    full_meds = compute_train_medians(Xtr)
+                    Xtr_fit = apply_feature_evolution(Xtr, full_evo, medians=full_meds)
+                    Xte_fit = apply_feature_evolution(Xte, full_evo, medians=full_meds)
+                    if fe_summary is not None:
+                        fe_summary["full_train_added"] = len(full_evo.selected)
+                        fe_summary["full_train_recipe_sha256"] = full_evo.recipe_sha256
                 if task == "classification":
-                    test_p = np.zeros((len(yte_work), len(classes)), dtype=np.float64)
-                    for cid, w in selected_weights.items():
-                        est = clone(est_map[cid])
-                        est.fit(Xtr, ytr_work)
-                        pr = np.asarray(est.predict_proba(Xte), dtype=np.float64)
-                        if pr.shape[1] == len(classes):
-                            test_p += w * pr
-                        else:
-                            for col_i, cls_label in enumerate(est.classes_):
-                                test_p[:, int(cls_label)] += w * pr[:, col_i]
+                    if selection_decision == "SELECTED_STACKED_ENSEMBLE" and stack_res is not None and stack_res["predict_test_fn"] is not None:
+                        test_by_member: dict[str, Any] = {}
+                        for cid in stack_members:
+                            est = clone(est_map[cid])
+                            est.fit(Xtr_fit, ytr_work)
+                            pr = np.asarray(est.predict_proba(Xte_fit), dtype=np.float64)
+                            if pr.shape[1] == len(classes):
+                                test_by_member[cid] = pr
+                            else:
+                                aligned = np.zeros((len(yte_work), len(classes)), dtype=np.float64)
+                                for col_i, cls_label in enumerate(est.classes_):
+                                    aligned[:, int(cls_label)] = pr[:, col_i]
+                                test_by_member[cid] = aligned
+                        test_p = np.asarray(stack_res["predict_test_fn"](test_by_member), dtype=np.float64)
+                    else:
+                        test_p = np.zeros((len(yte_work), len(classes)), dtype=np.float64)
+                        for cid, w in selected_weights.items():
+                            est = clone(est_map[cid])
+                            est.fit(Xtr_fit, ytr_work)
+                            pr = np.asarray(est.predict_proba(Xte_fit), dtype=np.float64)
+                            if pr.shape[1] == len(classes):
+                                test_p += w * pr
+                            else:
+                                for col_i, cls_label in enumerate(est.classes_):
+                                    test_p[:, int(cls_label)] += w * pr[:, col_i]
                     if final_cal is not None and len(classes) == 2:
                         cp1 = np.asarray(final_cal.predict_proba([_logit(float(p)) for p in test_p[:, 1]]), dtype=np.float64)
                         test_p = np.column_stack([1.0 - cp1, cp1])
@@ -820,44 +1073,68 @@ class AdaptiveDiscoveryEngine:
                         test_metrics["brier"] = round(brier_score(test_p[valid_mask, 1].tolist(), [int(v) for v in yte_work[valid_mask].tolist()]), 6)
                         test_metrics["ece"] = round(expected_calibration_error(test_p[valid_mask, 1].tolist(), [int(v) for v in yte_work[valid_mask].tolist()], n_bins=8), 6)
                 else:
-                    pred_r = np.zeros(len(yte_work), dtype=np.float64)
-                    for cid, w in selected_weights.items():
-                        est = clone(est_map[cid])
-                        est.fit(Xtr, ytr_work)
-                        pred_r += w * np.asarray(est.predict(Xte), dtype=np.float64)
+                    if selection_decision == "SELECTED_STACKED_ENSEMBLE" and stack_res is not None and stack_res["predict_test_fn"] is not None:
+                        test_by_m_reg: dict[str, Any] = {}
+                        for cid in stack_members:
+                            est = clone(est_map[cid])
+                            est.fit(Xtr_fit, ytr_work)
+                            test_by_m_reg[cid] = np.asarray(est.predict(Xte_fit), dtype=np.float64)
+                        pred_r = np.asarray(stack_res["predict_test_fn"](test_by_m_reg), dtype=np.float64)
+                    else:
+                        pred_r = np.zeros(len(yte_work), dtype=np.float64)
+                        for cid, w in selected_weights.items():
+                            est = clone(est_map[cid])
+                            est.fit(Xtr_fit, ytr_work)
+                            pred_r += w * np.asarray(est.predict(Xte_fit), dtype=np.float64)
                     test_metrics = {
                         "rmse": round(math.sqrt(float(mean_squared_error(yte_work, pred_r))), 6),
                         "mae": round(float(mean_absolute_error(yte_work, pred_r)), 6),
                         "r2": round(float(r2_score(yte_work, pred_r)), 6),
                     }
+            phase_timings_ms["refit_test"] = round((time.perf_counter() - refit_t0) * 1000.0, 2)
 
-            elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             status = "PARTIAL_BUDGET_EXHAUSTED" if budget_exhausted else "COMPLETED"
 
             # 8. Independent Replay Verification (zero shared cache/fitted estimators with selection step!)
+            replay_t0 = time.perf_counter()
             metric_id = "log_loss" if task == "classification" else "rmse"
-            reported_oof_metric = float(
-                (cv_summary["ensemble_oof_log_loss"] if selection_decision == "SELECTED_CARUANA_ENSEMBLE" else cv_summary["best_single_log_loss"])
-                if task == "classification"
-                else (cv_summary["ensemble_oof_rmse"] if selection_decision == "SELECTED_CARUANA_ENSEMBLE" else cv_summary["best_single_rmse"])
+            exact_reported_oof = float(selected_exact_oof)
+            reported_oof_metric = round(exact_reported_oof, 6)
+            tol_policy = (
+                TolerancePolicy(
+                    mode="nondeterministic_bounded",
+                    abs_tol=1e-4,
+                    rel_tol=1e-4,
+                    max_nondet_tol=1e-4,
+                    justification="nondeterministic_backend_or_gpu_profile",
+                )
+                if prof.determinism_class.value == "NONDETERMINISTIC"
+                else TolerancePolicy(mode="deterministic_fp", abs_tol=1e-9, rel_tol=1e-9)
             )
-            # Use full-precision metric captured before rounding in cv_summary.
-            exact_reported_oof = float(ens_ll if (task == "classification" and selection_decision == "SELECTED_CARUANA_ENSEMBLE") else (best_ll if task == "classification" else (ens_rmse if selection_decision == "SELECTED_CARUANA_ENSEMBLE" else best_rmse)))
-            # Note: cv_summary stores rounded(6) for display; compare against exact float in receipt.
-            tol_policy = TolerancePolicy(mode="deterministic_fp", abs_tol=1e-9, rel_tol=1e-9)
             replay_spec = TaskReplaySpec(
                 orchestrator_id="adaptive_discovery_engine",
                 task_id=run_id,
                 objective=f"{task}:{metric_id}",
                 adapter_id="adaptive_discovery_engine",
-                adapter_version="8.0.0",
+                adapter_version="8.1.0",
                 input_digest_sha256=ds_sha,
-                preprocessing_spec={"kind": "SimpleImputer(median)+StandardScaler(linear)", "feature_columns": list(cols)},
+                preprocessing_spec={
+                    "kind": "SimpleImputer(median)+StandardScaler(linear)",
+                    "feature_columns": list(cols),
+                    "feature_evolution_enabled": use_fe_evo,
+                    "feature_evolution_digest": fe_summary["recipes_digest_sha256"] if fe_summary else None,
+                },
                 split_spec={"method": "StratifiedGroupKFold_or_GroupKFold", "n_splits": int(n_splits), "oof_rows": int(len(y_oof))},
                 seed=int(seed),
-                resource_budget={"time_budget_s": float(max(1e-3, time_budget_s)), "max_threads": int(max(1, n_jobs))},
-                search_space={"members": sorted(selected_weights.keys()), "include_optional_gbdt": bool(include_optional_gbdt)},
-                constraints={"caruana_max_steps": int(caruana_max_steps), "enable_multi_fidelity": bool(enable_multi_fidelity)},
+                resource_budget={"time_budget_s": float(max(1e-3, time_budget_s)), "max_threads": int(eff_n_jobs)},
+                search_space={"members": sorted(selected_weights.keys()), "include_optional_gbdt": use_gbdt, "execution_profile": prof.name},
+                constraints={
+                    "caruana_max_steps": int(caruana_max_steps),
+                    "enable_multi_fidelity": eff_pruning != "disabled",
+                    "pruning_policy": eff_pruning,
+                    "determinism_class": prof.determinism_class.value,
+                    "stacking_topology_sha256": stack_summary["topology_sha256"] if stack_summary else None,
+                },
                 environment_fingerprint=default_environment_fingerprint(),
                 output_contract={"metric_id": metric_id, "direction": "minimize"},
                 tolerance_policy=tol_policy,
@@ -868,14 +1145,79 @@ class AdaptiveDiscoveryEngine:
             if not budget_exhausted:
                 try:
                     fresh_splits = _make_group_splits(X_oof, y_oof, task=task, n_splits=n_splits, seed=seed)
-                    cand_digest = canonical_digest_sha256({"members": selected_weights, "selection_decision": selection_decision})
-                    if task == "classification":
+                    fresh_fold_xy: list[tuple[Any, Any]] | None = None
+                    if use_fe_evo and n_feats >= 2 and not fe_truncated:
+                        fresh_fold_xy = []
+                        for f_idx, (tr_i, va_i) in enumerate(fresh_splits):
+                            evo_r = fit_feature_evolution(
+                                X_oof[tr_i],
+                                y_oof[tr_i].astype(np.float64),
+                                task=fe_task,
+                                allow_symbolic_mutation=prof.enable_symbolic_mutation,
+                                seed=seed + f_idx,
+                            )
+                            tm = compute_train_medians(X_oof[tr_i])
+                            fresh_fold_xy.append(
+                                (apply_feature_evolution(X_oof[tr_i], evo_r, medians=tm), apply_feature_evolution(X_oof[va_i], evo_r, medians=tm))
+                            )
+                    cand_digest = canonical_digest_sha256(
+                        {
+                            "members": selected_weights,
+                            "selection_decision": selection_decision,
+                            "stacking_topology_sha256": stack_summary["topology_sha256"] if stack_summary else None,
+                            "fe_digest": fe_summary["recipes_digest_sha256"] if fe_summary else None,
+                        }
+                    )
+                    stack_replay_ok = True
+                    if selection_decision == "SELECTED_STACKED_ENSEMBLE" and stack_res is not None:
+                        rpl_l0: dict[str, Any] = {}
+                        for cid in stack_members:
+                            if task == "classification":
+                                rp = np.zeros((len(y_oof), len(classes)), dtype=np.float64)
+                                for f_idx, (tr_i, va_i) in enumerate(fresh_splits):
+                                    xf_tr, xf_va = fresh_fold_xy[f_idx] if fresh_fold_xy is not None else (X_oof[tr_i], X_oof[va_i])
+                                    est = clone(est_map[cid])
+                                    est.fit(xf_tr, y_oof[tr_i])
+                                    pr = np.asarray(est.predict_proba(xf_va), dtype=np.float64)
+                                    if pr.shape[1] == len(classes):
+                                        rp[va_i] = pr
+                                    else:
+                                        for col_i, cls_label in enumerate(est.classes_):
+                                            rp[va_i, int(cls_label)] = pr[:, col_i]
+                                rpl_l0[cid] = rp
+                            else:
+                                rr = np.zeros(len(y_oof), dtype=np.float64)
+                                for f_idx, (tr_i, va_i) in enumerate(fresh_splits):
+                                    xf_tr, xf_va = fresh_fold_xy[f_idx] if fresh_fold_xy is not None else (X_oof[tr_i], X_oof[va_i])
+                                    est = clone(est_map[cid])
+                                    est.fit(xf_tr, y_oof[tr_i])
+                                    rr[va_i] = np.asarray(est.predict(xf_va), dtype=np.float64)
+                                rpl_l0[cid] = rr
+                        exact_bs = float(best_ll if task == "classification" else best_rmse)
+                        exact_cs = float(ens_ll if task == "classification" else ens_rmse)
+                        rpl_stack = evaluate_crossfitted_stacking(
+                            task=task,
+                            members=stack_members,
+                            oof_by_member=rpl_l0,
+                            y_true=y_oof,
+                            splits=fresh_splits,
+                            n_classes=len(classes) if task == "classification" else None,
+                            config=StackedEnsembleConfig(max_layers=prof.max_stack_layers),
+                            best_single_score=exact_bs,
+                            caruana_score=exact_cs,
+                        )
+                        stack_replay_ok = bool(rpl_stack["accepted"]) and (
+                            rpl_stack["selected_layers"] == stack_summary["selected_layers"]
+                        )
+                        replayed_metric = float(rpl_stack["best_stack_score_raw"])
+                    elif task == "classification":
                         rpl_p = np.zeros((len(y_oof), len(classes)), dtype=np.float64)
                         for cid, w in selected_weights.items():
-                            for tr_i, va_i in fresh_splits:
+                            for f_idx, (tr_i, va_i) in enumerate(fresh_splits):
+                                xf_tr, xf_va = fresh_fold_xy[f_idx] if fresh_fold_xy is not None else (X_oof[tr_i], X_oof[va_i])
                                 est = clone(est_map[cid])
-                                est.fit(X_oof[tr_i], y_oof[tr_i])
-                                pr = np.asarray(est.predict_proba(X_oof[va_i]), dtype=np.float64)
+                                est.fit(xf_tr, y_oof[tr_i])
+                                pr = np.asarray(est.predict_proba(xf_va), dtype=np.float64)
                                 if pr.shape[1] == len(classes):
                                     rpl_p[va_i] += w * pr
                                 else:
@@ -885,15 +1227,17 @@ class AdaptiveDiscoveryEngine:
                     else:
                         rpl_r = np.zeros(len(y_oof), dtype=np.float64)
                         for cid, w in selected_weights.items():
-                            for tr_i, va_i in fresh_splits:
+                            for f_idx, (tr_i, va_i) in enumerate(fresh_splits):
+                                xf_tr, xf_va = fresh_fold_xy[f_idx] if fresh_fold_xy is not None else (X_oof[tr_i], X_oof[va_i])
                                 est = clone(est_map[cid])
-                                est.fit(X_oof[tr_i], y_oof[tr_i])
-                                rpl_r[va_i] += w * np.asarray(est.predict(X_oof[va_i]), dtype=np.float64)
+                                est.fit(xf_tr, y_oof[tr_i])
+                                rpl_r[va_i] += w * np.asarray(est.predict(xf_va), dtype=np.float64)
                         replayed_metric = math.sqrt(float(mean_squared_error(y_oof, rpl_r)))
                     within_tol, abs_diff = compare_metric_with_tolerance(exact_reported_oof, replayed_metric, tol_policy)
                     r_checks = [
                         {"check": "fresh_oof_replay_match", "ok": within_tol, "reported": exact_reported_oof, "replayed": replayed_metric, "abs_diff": abs_diff},
                         {"check": "reported_summary_rounded_consistency", "ok": abs(round(exact_reported_oof, 6) - reported_oof_metric) <= 1e-6},
+                        {"check": "stack_replay_topology_match", "ok": bool(stack_replay_ok)},
                     ]
                     ver_receipt = make_verification_receipt(
                         receipt_id=f"ade:{run_id}:{replay_spec.spec_sha256()[:12]}",
@@ -902,7 +1246,7 @@ class AdaptiveDiscoveryEngine:
                         candidate_digest_sha256=cand_digest,
                         artifact_digest_sha256=plan_sha,
                         verifier_id="adaptive-engine-independent-replay-v8",
-                        verifier_version="1.0.0",
+                        verifier_version="1.1.0",
                         verdict="VERIFIED" if all(c["ok"] for c in r_checks) else "REJECTED",
                         reported_metric=exact_reported_oof,
                         replayed_metric=replayed_metric,
@@ -923,17 +1267,22 @@ class AdaptiveDiscoveryEngine:
                 except Exception as exc:
                     ver_status = TruthfulVerificationStatus.ERROR
                     ver_reason = f"replay_error:{type(exc).__name__}:{exc}"
+            phase_timings_ms["replay_verify"] = round((time.perf_counter() - replay_t0) * 1000.0, 2)
+            elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
             ver_receipt_dict = None if ver_receipt is None else ver_receipt.to_dict()
+            exp_node_id = f"exp:{run_id}:{ds_sha[:12]}"
             atlas.upsert_node(
-                f"exp:{run_id}",
+                exp_node_id,
                 "experiment",
                 f"{run_id}:{selection_decision}",
                 status=ver_status.value,
                 metadata={
                     "members": selected_weights,
+                    "member_role": "stack_l0_member" if selection_decision == "SELECTED_STACKED_ENSEMBLE" else "blend_weight",
                     "calibration_decision": cal_decision,
                     "test_metrics": test_metrics,
+                    "execution_profile": prof.name,
                     "independent_replay_verified": ver_status == TruthfulVerificationStatus.VERIFIED,
                     "verification_reason": ver_reason,
                     "replay_spec_sha256": replay_spec.spec_sha256(),
@@ -941,7 +1290,20 @@ class AdaptiveDiscoveryEngine:
                 },
                 provenance={"plan_artifact_sha256": plan_sha},
             )
-            atlas.add_edge(f"exp:{run_id}", "EVALUATED_ON", f"dataset:{dataset_id}:{ds_sha[:12]}", evidence={"task": task})
+            atlas.add_edge(exp_node_id, "EVALUATED_ON", f"dataset:{dataset_id}:{ds_sha[:12]}", evidence={"task": task})
+            if ver_status == TruthfulVerificationStatus.VERIFIED:
+                atlas.record_run_prior(
+                    run_id=run_id,
+                    dataset_id=dataset_id,
+                    dataset_sha256=ds_sha,
+                    fingerprint=ds_fp,
+                    selected_members=selected_weights,
+                    verification_status=ver_status.value,
+                    metric_name=metric_id,
+                    metric_value=exact_reported_oof,
+                    exp_node_id=exp_node_id,
+                    member_role="stack_l0_member" if selection_decision == "SELECTED_STACKED_ENSEMBLE" else "blend_weight",
+                )
             report_doc = {
                 "run_id": run_id,
                 "mode": "tabular",
@@ -960,6 +1322,16 @@ class AdaptiveDiscoveryEngine:
                 "drift_summary": drift_summary,
                 "missing_modality_stress": {},
                 "resource_report": mem_rep,
+                "resource_budget_snapshot": res_snap.to_dict(),
+                "execution_profile": prof.name,
+                "determinism_class": prof.determinism_class.value,
+                "pruning_policy": eff_pruning,
+                "effective_n_jobs": eff_n_jobs,
+                "phase_budgets_s": phase_budgets_s,
+                "phase_timings_ms": phase_timings_ms,
+                "feature_evolution_summary": fe_summary,
+                "stacking_summary": stack_summary,
+                "transfer_priors_summary": transfer_priors,
                 "plan_artifact_sha256": plan_sha,
                 "replay_spec": replay_spec.to_dict(),
                 "verification_status": ver_status.value,
@@ -967,7 +1339,7 @@ class AdaptiveDiscoveryEngine:
                 "elapsed_ms": elapsed_ms,
             }
             rep_sha = registry.put_bytes(strict_json_dumps(report_doc).encode("utf-8"))
-            ledger.append(f"{run_id}:done", "ADAPTIVE_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "selection": selection_decision, "status": status, "verification_status": ver_status.value}, actor="amde_v8.discovery_engine")
+            ledger.append(f"{run_id}:done", "ADAPTIVE_DISCOVERY_COMPLETED", {"report_sha256": rep_sha, "selection": selection_decision, "status": status, "verification_status": ver_status.value, "execution_profile": prof.name}, actor="amde_v8.discovery_engine")
             ok_chain, head_seq, chain_msg = ledger.verify_chain_streaming()
             if not ok_chain:
                 raise RuntimeError(f"WAL ledger verification failed: {chain_msg}")
@@ -996,6 +1368,16 @@ class AdaptiveDiscoveryEngine:
             elapsed_ms=elapsed_ms,
             verification_status=ver_status.value,
             verification_receipt=ver_receipt_dict,
+            execution_profile=prof.name,
+            determinism_class=prof.determinism_class.value,
+            pruning_policy=eff_pruning,
+            effective_n_jobs=eff_n_jobs,
+            phase_budgets_s=phase_budgets_s,
+            phase_timings_ms=phase_timings_ms,
+            feature_evolution_summary=fe_summary,
+            stacking_summary=stack_summary,
+            transfer_priors_summary=transfer_priors,
+            resource_budget_snapshot=res_snap.to_dict(),
         )
 
     def discover_multimodal(

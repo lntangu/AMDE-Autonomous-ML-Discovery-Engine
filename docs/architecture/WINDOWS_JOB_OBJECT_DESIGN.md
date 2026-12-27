@@ -1,6 +1,6 @@
-# Windows Job Objects Hard-Resource Containment Design (UNIMPLEMENTED)
+# Windows Job Objects Hard-Resource Containment Design (Opt-In Commit Charge)
 
-- **Status:** `IMPLEMENTED_OPT_IN_PENDING_WINDOWS_CI` (`src/amde_v75/_win32_job.py`, wired via `ResourceControllerV2.run_scoped_subprocess(..., allow_win32_commit_limit=True)`).
+- **Status:** `VERIFIED_ON_WINDOWS_CI` (`src/amde_v75/_win32_job.py`, wired via `ResourceControllerV2.run_scoped_subprocess(..., allow_win32_commit_limit=True)`; live-verified on `windows-latest / py3.12`, workflow run `52051116226`, `5/5 SUCCESS`).
 - **Current Runtime Behavior (`src/amde_v75/resources.py`):** `verify_enforcement()` continues to report `EnforcementLevel.UNSUPPORTED` for physical RSS (`backend="windows_no_rss_backend"`, `memory_limit_enforced=False`), and calling `run_scoped_subprocess(..., require_hard_limit=True)` with default `allow_win32_commit_limit=False` still fails closed with `HardMemoryEnforcementUnavailableError`. Passing `allow_win32_commit_limit=True` on Windows invokes the race-free suspended-assigned Win32 Job Object backend, labeling verified results `EnforcementLevel.ENFORCED_COMMIT_ONLY` and `limit_kind="win32_job_commit_bytes"` (`swap_max_mb_ignored_win32=True`).
 
 ## Why Commit Charge ≠ Physical RSS
