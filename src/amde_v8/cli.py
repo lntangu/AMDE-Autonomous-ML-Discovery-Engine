@@ -424,6 +424,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     s3_rep.add_argument("--ws", type=Path, required=True)
     s3_rep.add_argument("--out", type=Path, required=True)
 
+    anmc_p = sub.add_parser("anmc", help="Inspect ANMC specialist core status and security diagnostics")
+    anmc_sub = anmc_p.add_subparsers(dest="cmd", required=True)
+    _add_human(anmc_sub.add_parser("status"))
+    anmc_doc = _add_human(anmc_sub.add_parser("doctor"))
+    anmc_doc.add_argument("--weights-dir", type=Path, default=Path("/home/lnta/AMDE_BUILD_CACHE/weights"))
+
+    tel_p = sub.add_parser("telemetry", help="Summarize local ANMC execution ledger (zero network upload)")
+    tel_sub = tel_p.add_subparsers(dest="cmd", required=True)
+    tel_sum = _add_human(tel_sub.add_parser("summary"))
+    tel_sum.add_argument("--ledger", type=Path, default=Path("evidence/anmc_execution_ledger.jsonl"))
+
     args = parser.parse_args(argv)
     human = bool(getattr(args, "human", False))
 
@@ -987,6 +998,71 @@ def main(argv: Sequence[str] | None = None) -> int:
                 data = json.loads((args.ws / "scientific_report.json").read_text(encoding="utf-8"))
                 args.out.write_text(ScientificDiscoveryEngine.render_markdown_report(data), encoding="utf-8")
                 _emit({"wrote": str(args.out)}, human=human)
+                return 0
+
+        if args.group == "anmc":
+            from amde_v8.anmc import ANMC_DISABLE_ENV, ANMC_VERSION, is_anmc_disabled
+            from amde_v8.anmc.runtime import check_onnxruntime_safe_version
+            from amde_v8.native_kernels import backend_used
+
+            if args.cmd == "status":
+                ok_ort, ort_info = check_onnxruntime_safe_version()
+                _emit(
+                    {
+                        "anmc_version": ANMC_VERSION,
+                        "kill_switch_env": ANMC_DISABLE_ENV,
+                        "disabled": is_anmc_disabled(),
+                        "allow_auto_download": False,
+                        "native_kernels_backend": backend_used(),
+                        "onnxruntime_safe": ok_ort,
+                        "onnxruntime_info": ort_info,
+                        "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
+                    },
+                    human=human,
+                )
+                return 0
+            if args.cmd == "doctor":
+                ok_ort, ort_info = check_onnxruntime_safe_version()
+                wdir: Path = args.weights_dir
+                cached = sorted(p.name for p in wdir.iterdir() if p.is_dir()) if wdir.is_dir() else []
+                _emit(
+                    {
+                        "anmc_version": ANMC_VERSION,
+                        "disabled": is_anmc_disabled(),
+                        "allow_auto_download": False,
+                        "native_kernels_backend": backend_used(),
+                        "onnxruntime_safe": ok_ort,
+                        "onnxruntime_info": ort_info,
+                        "weights_dir": str(wdir),
+                        "weights_dir_exists": wdir.is_dir(),
+                        "cached_model_dirs": cached,
+                        "policy_excluded_models": ["microsoft/wavlm-base-plus:CC-BY-SA-3.0"],
+                        "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
+                    },
+                    human=human,
+                )
+                return 0
+
+        if args.group == "telemetry":
+            if args.cmd == "summary":
+                lpath: Path = args.ledger
+                if not lpath.is_file():
+                    raise FileNotFoundError(f"Ledger not found: {lpath}")
+                rows = [json.loads(line) for line in lpath.read_text(encoding="utf-8").splitlines() if line.strip()]
+                verdicts: dict[str, int] = {}
+                for r in rows:
+                    v = str(r.get("gate_verdict", "UNKNOWN"))
+                    verdicts[v] = verdicts.get(v, 0) + 1
+                _emit(
+                    {
+                        "ledger": str(lpath),
+                        "entries": len(rows),
+                        "wp_ids": [r.get("wp_id") for r in rows],
+                        "verdict_counts": verdicts,
+                        "network_upload": False,
+                    },
+                    human=human,
+                )
                 return 0
 
         return 1

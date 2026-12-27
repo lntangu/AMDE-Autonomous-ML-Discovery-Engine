@@ -183,12 +183,20 @@ def build_unified_platform_status(
     pack_validation = DomainPackRegistry().validate_all()
     frontier_count = len(seed_default_v8_frontier())
 
+    from amde_v8.anmc import ANMC_VERSION, is_anmc_disabled
+
     return {
         "schema_version": UNIFIED_STATUS_SCHEMA,
         "package_authority": "amde-automl",
         "primary_distribution_version": _primary_distribution_version(),
         "v75_version": V75_VERSION,
         "v8_version": V8_VERSION,
+        "anmc": {
+            "version": ANMC_VERSION,
+            "disabled": is_anmc_disabled(),
+            "allow_auto_download": False,
+            "amf_bridge_lazy_only": True,
+        },
         "ir_schema_version": IR_SCHEMA_VERSION,
         "numeric_contract_version": NUMERIC_CONTRACT_VERSION,
         "v8_slice_status": dict(V8_SLICE_STATUS),
