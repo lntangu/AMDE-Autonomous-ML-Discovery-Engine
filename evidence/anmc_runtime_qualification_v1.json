@@ -1,0 +1,161 @@
+{
+  "schema_version": "amde.v8.anmc_runtime_qualification.v1",
+  "work_package_id": "WP-006",
+  "generated_utc": "2026-12-27T11:51:25Z",
+  "thread_policy": {
+    "OMP_NUM_THREADS": 2,
+    "OPENBLAS_NUM_THREADS": 2,
+    "ort_intra_op": 2,
+    "ort_inter_op": 1
+  },
+  "weights_cache_root": "/home/lnta/AMDE_BUILD_CACHE/weights",
+  "downloads_verified": {
+    "sentence-transformers/all-MiniLM-L6-v2": {
+      "revision_sha": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "files": [
+        {
+          "file": "onnx/model.onnx",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/onnx/model.onnx",
+          "bytes": 90405214,
+          "sha256": "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "onnx/model_quint8_avx2.onnx",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/onnx/model_quint8_avx2.onnx",
+          "bytes": 23046789,
+          "sha256": "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "tokenizer.json",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/tokenizer.json",
+          "bytes": 466247,
+          "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "vocab.txt",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/vocab.txt",
+          "bytes": 231508,
+          "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "config.json",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/config.json",
+          "bytes": 612,
+          "sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+          "status": "DOWNLOADED_VERIFIED"
+        }
+      ]
+    },
+    "amazon/chronos-bolt-tiny": {
+      "revision_sha": "b2a474ce261ca45f27a2113e01fc731cf34f9095",
+      "files": [
+        {
+          "file": "model.safetensors",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/amazon__chronos-bolt-tiny/b2a474ce261c/model.safetensors",
+          "bytes": 34622352,
+          "sha256": "75068728d376d2bec670379eeef4bfb4d24c0cfe24d957451f8d19b447030a32",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "config.json",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/amazon__chronos-bolt-tiny/b2a474ce261c/config.json",
+          "bytes": 1120,
+          "sha256": "278f0086733031635fb1c861cb01c1bad6477420c7fcb19381a2993e335785e0",
+          "status": "DOWNLOADED_VERIFIED"
+        }
+      ]
+    },
+    "ntu-spml/distilhubert": {
+      "revision_sha": "fa87d96265d6b7af66e112faff6ff44df419cec9",
+      "files": [
+        {
+          "file": "model.safetensors",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/ntu-spml__distilhubert/fa87d96265d6/model.safetensors",
+          "bytes": 93973272,
+          "sha256": "77ad8f985c97750d8d27d6950c917800d80732a141370bf316058bded71a6cbe",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "config.json",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/ntu-spml__distilhubert/fa87d96265d6/config.json",
+          "bytes": 1302,
+          "sha256": "0427043d1c4c8d58298d2050420a0c2ce85c8b92ec3865eaecc62c3fc5a97006",
+          "status": "DOWNLOADED_VERIFIED"
+        }
+      ]
+    }
+  },
+  "wavlm_upstream_license_check": {
+    "url": "https://raw.githubusercontent.com/microsoft/UniSpeech/main/LICENSE",
+    "status": "VERIFIED",
+    "detected_license": "UNKNOWN",
+    "header": "Attribution-ShareAlike 3.0 Unported\n\n    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE LEGAL SERVICES. DISTRIBUTION OF THIS LICENSE DOES NOT CREATE AN ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS INFORMATION ON AN \"AS-IS\" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES REGARDING THE INFORMATION PROVIDED, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM ITS USE.\n\nLicense"
+  },
+  "benchmarks": {
+    "all_minilm_l6_v2_onnx": {
+      "fp32_onnx": {
+        "status": "OK",
+        "load_ms": 350.816,
+        "median_ms": 49.313,
+        "iqr_ms": 2.592,
+        "vm_hwm_mib": 201.7,
+        "batch_size": 8,
+        "embedding_dim": 384
+      },
+      "int8_avx2_onnx": {
+        "status": "OK",
+        "load_ms": 148.956,
+        "median_ms": 48.564,
+        "iqr_ms": 20.064,
+        "vm_hwm_mib": 115.28,
+        "batch_size": 8,
+        "embedding_dim": 384
+      },
+      "speedup_int8_vs_fp32": 1.015,
+      "size_ratio_fp32_over_int8": 3.923,
+      "cosine_fidelity_min": 0.989908,
+      "cosine_fidelity_mean": 0.991692,
+      "fidelity_pass_099": false
+    },
+    "torchvision_cpu_penultimate": {
+      "mobilenet_v3_small": {
+        "status": "OK",
+        "load_ms": 1985.682,
+        "median_ms": 36.185,
+        "iqr_ms": 5.294,
+        "vm_hwm_mib": 391.62,
+        "batch_size": 4,
+        "embedding_dim": 576,
+        "embedding_source": "penultimate_l2_normalized",
+        "embedding_space_id": "torchvision:mobilenet_v3_small:penultimate_v1"
+      },
+      "resnet18": {
+        "status": "OK",
+        "load_ms": 1996.357,
+        "median_ms": 190.063,
+        "iqr_ms": 63.444,
+        "vm_hwm_mib": 483.9,
+        "batch_size": 4,
+        "embedding_dim": 512,
+        "embedding_source": "penultimate_l2_normalized",
+        "embedding_space_id": "torchvision:resnet18:penultimate_v1"
+      }
+    },
+    "tabicl_v2_quarantined_env": {
+      "status": "OK",
+      "fit_ms": 13018.94,
+      "predict_ms": 560.64,
+      "iris_holdout_acc": 0.8667,
+      "vm_hwm_mib": 628.0
+    }
+  },
+  "runtime_notes": [
+    "System Python 3.14 lacks transformers/tokenizers/chronos; official ONNX + stdlib WordPiece qualified for all-MiniLM-L6-v2 zero-transformers path.",
+    "chronos-bolt-tiny and distilhubert safetensors are SHA-256 verified in ext4 cache; runtime inference requires optional transformers/chronos env (e.g. Python 3.11 venv).",
+    "torchvision 0.29.2+cu132 vs torch 2.14.1+cpu mismatch tested directly on CPU via cached mobilenet_v3_small and resnet18 checkpoints."
+  ]
+}

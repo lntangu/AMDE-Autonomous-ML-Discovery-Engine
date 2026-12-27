@@ -1097,10 +1097,43 @@ class RankingDiscoveryWorkflow:
         )
 
 
+class PointwiseHistGBDTRanker:
+    """Opt-in GBDT pointwise ranker with query-group z-normalization (zero extra deps)."""
+
+    def __init__(self, *, max_depth: int = 4, max_iter: int = 60, learning_rate: float = 0.08, seed: int = 42) -> None:
+        self.max_depth = int(max_depth)
+        self.max_iter = int(max_iter)
+        self.learning_rate = float(learning_rate)
+        self.seed = int(seed)
+        self._model: Any = None
+
+    def fit(self, X: Any, relevances: Sequence[float], query_ids: Sequence[Any]) -> "PointwiseHistGBDTRanker":
+        import numpy as np
+        from sklearn.ensemble import HistGradientBoostingRegressor
+
+        Xn = _query_standardize(X, query_ids)
+        y = np.asarray(relevances, dtype=np.float64)
+        self._model = HistGradientBoostingRegressor(
+            max_depth=self.max_depth,
+            max_iter=self.max_iter,
+            learning_rate=self.learning_rate,
+            random_state=self.seed,
+        )
+        self._model.fit(Xn, y)
+        return self
+
+    def predict(self, X: Any, query_ids: Sequence[Any]) -> Any:
+        if self._model is None:
+            raise ValidationError("PointwiseHistGBDTRanker is not fitted")
+        Xn = _query_standardize(X, query_ids)
+        return self._model.predict(Xn)
+
+
 __all__ = [
     "HybridRecommender",
     "ItemPopularityRanker",
     "PairwiseLogisticRanker",
+    "PointwiseHistGBDTRanker",
     "PointwiseRidgeRanker",
     "RankingDiscoveryWorkflow",
     "RankingRunReport",
