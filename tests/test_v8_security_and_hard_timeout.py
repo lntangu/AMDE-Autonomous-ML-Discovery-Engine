@@ -217,7 +217,13 @@ def test_hard_timeout_subprocess_enforcement_and_kill(tmp_path: Path) -> None:
         time_budget_s=20.0,
         hard_timeout_subprocess=True,
     )
+    import signal
+
+    has_setsid = hasattr(os, "setsid") and hasattr(os, "killpg") and hasattr(signal, "SIGTERM")
     assert rep_hard.verification_status == "VERIFIED"
+    if not has_setsid:
+        assert rep_hard.resource_report["timeout_enforcement"] == "COOPERATIVE_BOUNDARY_CHECKS"
+        pytest.skip("OS lacks setsid/killpg; cooperative fallback label verified")
     assert rep_hard.resource_report["timeout_enforcement"] == "SUBPROCESS_PROCESS_GROUP_HARD_KILL"
 
     # Blocking child that ignores SIGTERM MUST be killed via SIGKILL promptly with zero orphan PID left.
