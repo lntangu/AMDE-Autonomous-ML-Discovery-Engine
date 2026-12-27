@@ -434,6 +434,7 @@ def online_conformal_calibrate(
     alpha_max: float = 0.99,
     scale_decay: float = 0.20,
     scale_floor: float = 1e-6,
+    bootstrap_block_len: int | None = None,
     return_trace: bool = False,
 ) -> dict[str, Any]:
     """Strictly causal horizon-specific conformal calibration with delayed-feedback support.
@@ -605,7 +606,11 @@ def online_conformal_calibrate(
     emp_cov: float | None = (sum(1 for c in ev_cov if c) / len(ev_cov)) if ev_cov else None
     sorted_w = sorted(ev_widths) if ev_widths else [0.0]
     med_w = sorted_w[len(sorted_w) // 2] if len(sorted_w) % 2 == 1 else 0.5 * (sorted_w[len(sorted_w) // 2 - 1] + sorted_w[len(sorted_w) // 2])
-    block_len = max(horizon, 7)
+    if bootstrap_block_len is not None and (
+        isinstance(bootstrap_block_len, bool) or not isinstance(bootstrap_block_len, int) or bootstrap_block_len < 1
+    ):
+        raise ValidationError("bootstrap_block_len must be an integer >= 1 when provided")
+    block_len = int(bootstrap_block_len) if bootstrap_block_len is not None else max(horizon, 7)
     cov_ci = _block_bootstrap_ci([1.0 if c else 0.0 for c in ev_cov], block_len=block_len)
     width_ci = _block_bootstrap_ci(ev_widths, block_len=block_len)
     trace_payload = strict_json_dumps(trace_dicts).encode("utf-8")

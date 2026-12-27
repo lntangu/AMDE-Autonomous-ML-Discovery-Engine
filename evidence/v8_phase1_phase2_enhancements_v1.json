@@ -1,0 +1,378 @@
+{
+  "schema_version": "amde.v8.phase1_phase2_enhancements.v1",
+  "generated_utc": "2026-12-27T12:37:47Z",
+  "pip_audit_live_2026_12_27": {
+    "scanner": "pip-audit 2.10.1 (isolated venv_audit)",
+    "packages_with_vulns": {
+      "docutils==0.23": {
+        "count": 2,
+        "sample_fix_versions": [
+          "0.23.1"
+        ]
+      },
+      "filelock==3.32.3": {
+        "count": 39,
+        "sample_fix_versions": [
+          "4.0.9",
+          "4.2.1",
+          "4.2.12",
+          "4.3.0"
+        ]
+      },
+      "lightgbm==4.7.0": {
+        "count": 1,
+        "sample_fix_versions": []
+      },
+      "pillow==13.0.0": {
+        "count": 1,
+        "sample_fix_versions": []
+      }
+    },
+    "disposition": {
+      "docutils==0.23": "HOST_ENV_ONLY_NOT_AMDE_DEP (fixed in 0.23.1)",
+      "filelock==3.32.3": "HOST_ENV_ONLY_NOT_AMDE_DEP (fixed in 4.3.0; pin filelock>=4.3.0 if optional HF extra used)",
+      "lightgbm==4.7.0": "CVE-2026-92786_NO_UPSTREAM_FIX (move out of core dependencies into [gbdt] in WP-016)",
+      "pillow==13.0.0": "CVE-2026-137940_NO_UPSTREAM_FIX (mitigated via load_image_rgb_safe at optional_providers.py:47)"
+    },
+    "live_pypi_upgrades_available": {
+      "cryptography": "51.0.1 (bump [signing] extra >=50.0.0 in WP-016)",
+      "setuptools": "84.2.1 (bump build-system >=84.1.0 in WP-016)"
+    }
+  },
+  "cargo_audit_local_status": "BUILD_FAILED_ON_RING_CC_TARGET_FLAG (will execute in GitHub Actions ubuntu-22.04 CI / cargo-audit 0.21.2)",
+  "spec_m5_pcfg_transfer_fix": {
+    "change": "SubtreePCFG.sample(use_var_weights=False) default prevents overfitting source-task noise variable indices",
+    "sr_2_before": {
+      "median_rmse": 0.489084,
+      "wins": 3,
+      "losses": 2
+    },
+    "sr_2_after": {
+      "workload_id": "sr_2_cos_log1p_add",
+      "kind": "symbolic_regression",
+      "control_mismatch": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "unguided_rmse": {
+        "median": 0.46335,
+        "iqr": 0.088693,
+        "min": 0.46335,
+        "max": 0.569986
+      },
+      "guided_rmse": {
+        "median": 0.476549,
+        "iqr": 0.043581,
+        "min": 0.294795,
+        "max": 0.489084
+      },
+      "unguided_wall_ms": {
+        "median": 4.958,
+        "iqr": 0.2776,
+        "min": 4.5512,
+        "max": 5.2889
+      },
+      "guided_wall_ms": {
+        "median": 4.0311,
+        "iqr": 0.375701,
+        "min": 3.4731,
+        "max": 4.4758
+      },
+      "guided_seed_wins_ties_losses": {
+        "wins": 4,
+        "ties": 0,
+        "losses": 1
+      },
+      "guided_median_delta_rmse": 0.013199
+    },
+    "all_workloads_after": {
+      "workloads_total": 6,
+      "symbolic_regression_workloads": [
+        {
+          "workload_id": "sr_1_sin_sqrt_add",
+          "kind": "symbolic_regression",
+          "control_mismatch": false,
+          "seeds": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "unguided_rmse": {
+            "median": 0.797316,
+            "iqr": 0.184434,
+            "min": 0.675516,
+            "max": 0.927786
+          },
+          "guided_rmse": {
+            "median": 0.680975,
+            "iqr": 0.213131,
+            "min": 0.0,
+            "max": 1.014385
+          },
+          "unguided_wall_ms": {
+            "median": 5.0693,
+            "iqr": 0.669,
+            "min": 4.5901,
+            "max": 5.4854
+          },
+          "guided_wall_ms": {
+            "median": 4.1189,
+            "iqr": 0.2178,
+            "min": 3.9896,
+            "max": 4.4616
+          },
+          "guided_seed_wins_ties_losses": {
+            "wins": 2,
+            "ties": 0,
+            "losses": 3
+          },
+          "guided_median_delta_rmse": -0.116341
+        },
+        {
+          "workload_id": "sr_2_cos_log1p_add",
+          "kind": "symbolic_regression",
+          "control_mismatch": false,
+          "seeds": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "unguided_rmse": {
+            "median": 0.46335,
+            "iqr": 0.088693,
+            "min": 0.46335,
+            "max": 0.569986
+          },
+          "guided_rmse": {
+            "median": 0.476549,
+            "iqr": 0.043581,
+            "min": 0.294795,
+            "max": 0.489084
+          },
+          "unguided_wall_ms": {
+            "median": 4.958,
+            "iqr": 0.2776,
+            "min": 4.5512,
+            "max": 5.2889
+          },
+          "guided_wall_ms": {
+            "median": 4.0311,
+            "iqr": 0.375701,
+            "min": 3.4731,
+            "max": 4.4758
+          },
+          "guided_seed_wins_ties_losses": {
+            "wins": 4,
+            "ties": 0,
+            "losses": 1
+          },
+          "guided_median_delta_rmse": 0.013199
+        },
+        {
+          "workload_id": "sr_3_mul_sin",
+          "kind": "symbolic_regression",
+          "control_mismatch": false,
+          "seeds": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "unguided_rmse": {
+            "median": 0.422908,
+            "iqr": 0.145594,
+            "min": 0.0,
+            "max": 0.422908
+          },
+          "guided_rmse": {
+            "median": 0.307144,
+            "iqr": 0.148838,
+            "min": 0.0,
+            "max": 0.422908
+          },
+          "unguided_wall_ms": {
+            "median": 4.8008,
+            "iqr": 0.0865,
+            "min": 4.647,
+            "max": 5.2526
+          },
+          "guided_wall_ms": {
+            "median": 3.6094,
+            "iqr": 0.7044,
+            "min": 3.2043,
+            "max": 4.1332
+          },
+          "guided_seed_wins_ties_losses": {
+            "wins": 2,
+            "ties": 1,
+            "losses": 2
+          },
+          "guided_median_delta_rmse": -0.115764
+        },
+        {
+          "workload_id": "sr_4_mismatch_control",
+          "kind": "symbolic_regression",
+          "control_mismatch": true,
+          "seeds": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "unguided_rmse": {
+            "median": 0.537471,
+            "iqr": 0.0,
+            "min": 0.326963,
+            "max": 0.634175
+          },
+          "guided_rmse": {
+            "median": 0.363127,
+            "iqr": 0.200805,
+            "min": 0.326963,
+            "max": 0.537471
+          },
+          "unguided_wall_ms": {
+            "median": 4.9152,
+            "iqr": 0.3024,
+            "min": 4.6395,
+            "max": 5.4346
+          },
+          "guided_wall_ms": {
+            "median": 3.5726,
+            "iqr": 0.4399,
+            "min": 3.3152,
+            "max": 4.3811
+          },
+          "guided_seed_wins_ties_losses": {
+            "wins": 3,
+            "ties": 2,
+            "losses": 0
+          },
+          "guided_median_delta_rmse": -0.174344
+        }
+      ],
+      "ir_discovery_workloads": [
+        {
+          "workload_id": "ir_1_default_pool_cap6",
+          "kind": "ir_algorithm_discovery",
+          "max_candidates": 6,
+          "unguided": {
+            "candidates_succeeded": 6,
+            "candidates_diverged_or_rejected": 0,
+            "best_heldout_log10_loss": 3.1962,
+            "best_candidate": "momentum_0.7_dup_add",
+            "wall_ms": 62.367
+          },
+          "guided": {
+            "candidates_succeeded": 5,
+            "candidates_diverged_or_rejected": 0,
+            "best_heldout_log10_loss": 3.6835,
+            "best_candidate": "hybrid_blend_a",
+            "wall_ms": 66.575
+          }
+        },
+        {
+          "workload_id": "ir_2_adversarial_trap_first_cap8",
+          "kind": "ir_algorithm_discovery",
+          "max_candidates": 8,
+          "unguided": {
+            "candidates_succeeded": 6,
+            "candidates_diverged_or_rejected": 1,
+            "best_heldout_log10_loss": 3.6043,
+            "best_candidate": "norm_mom_rms",
+            "wall_ms": 69.802
+          },
+          "guided": {
+            "candidates_succeeded": 7,
+            "candidates_diverged_or_rejected": 0,
+            "best_heldout_log10_loss": 3.6043,
+            "best_candidate": "norm_mom_rms",
+            "wall_ms": 73.708
+          }
+        }
+      ],
+      "matched_sr_improved_or_tied_count": 2,
+      "matched_sr_total": 3,
+      "ir_guided_zero_divergences": true,
+      "advisory_only": true,
+      "can_certify": false,
+      "verdict": "PASS",
+      "verdict_note": "Includes 3 matched-family SR workloads, 1 deliberate mismatched-operator control (sr_4_mismatch_control), and 2 IR workloads (including diverging_overflow_trap placed first)."
+    }
+  },
+  "spec_d4_tfidf_baseline_12pair": {
+    "recall_at_1": 0.083333,
+    "recall_at_3": 0.166667,
+    "mrr": 0.253145,
+    "minilm_fp32_mrr": 0.861111,
+    "delta_vs_tfidf": 0.607966
+  },
+  "spec_fusion_dropout_calibration": {
+    "drop_0pct": {
+      "accuracy": 0.666667,
+      "test_pre_brier": 0.23446,
+      "test_post_brier": 0.15864,
+      "test_pre_ece": 0.29626,
+      "test_post_ece": 0.15424
+    },
+    "drop_50pct": {
+      "accuracy": 0.6875,
+      "missing_handled": 24,
+      "test_pre_brier": 0.27247,
+      "test_post_brier": 0.2225,
+      "test_pre_ece": 0.29552,
+      "test_post_ece": 0.18299
+    }
+  },
+  "github_deployment_environments": [
+    "copilot",
+    "pypi",
+    "pypi-amde-v7-native",
+    "testpypi"
+  ],
+  "cli_cold_start_quiet_7trial_ms": {
+    "--help": {
+      "median_ms": 150.4,
+      "iqr_ms": 5.18,
+      "min_ms": 145.83
+    },
+    "info": {
+      "median_ms": 172.28,
+      "iqr_ms": 1.57,
+      "min_ms": 168.34
+    },
+    "anmc status": {
+      "median_ms": 211.28,
+      "iqr_ms": 29.26,
+      "min_ms": 199.19
+    },
+    "telemetry summary": {
+      "median_ms": 146.4,
+      "iqr_ms": 1.76,
+      "min_ms": 145.16
+    },
+    "bare_python3_site": {
+      "median_ms": 46.55
+    },
+    "bare_python3_no_site": {
+      "median_ms": 14.17
+    }
+  },
+  "importtime_top_contributors_ms": {
+    "pathlib": 37.3,
+    "site_apport_distutils": 31.1,
+    "amde_v75_resources_deferred": 31.9,
+    "dataclasses_inspect": 26.2,
+    "argparse": 10.7
+  }
+}

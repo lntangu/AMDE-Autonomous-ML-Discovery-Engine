@@ -266,6 +266,7 @@ __all__ = [
     "extract_4d_spatiotemporal_features",
     "forecast_4d_energy_causal",
     "regress_spatiotemporal_4d",
+    "verify_4d_replay_isolated",
 ]
 
 
@@ -574,14 +575,213 @@ def classify_spatiotemporal_4d(
         )
         spec_path = ws / f"st4d_spec_{run_tag}.json"
         rcpt_path = ws / f"st4d_receipt_{run_tag}.json"
+        payload_path = ws / f"st4d_payload_{run_tag}.json"
         _atomic_write_json(spec_path, spec.to_dict())
         _atomic_write_json(rcpt_path, rec.to_dict())
+        _atomic_write_json(
+            payload_path,
+            {
+                "task_id": run_tag,
+                "train_volumes": train_volumes,
+                "train_labels": list(train_labels),
+                "test_volumes": test_volumes,
+                "test_labels": list(test_labels),
+                "spacing": validated_spacing,
+                "model": model,
+                "seed": seed,
+            },
+        )
         metrics["in_process_replay_verified"] = (rec.verdict == "VERIFIED")
         metrics["verification_receipt_sha256"] = rec.receipt_sha256
         metrics["verification_spec_sha256"] = spec.spec_sha256()
         metrics["verification_verdict"] = rec.verdict
-    # Honest boundary: isolated subprocess replay is NOT implemented here.
+    # Honest boundary: isolated subprocess replay is NOT run inline (use verify_4d_replay_isolated).
     return ModalityResult("spatiotemporal_4d", "classification", chosen_algo, metrics, preds, len(X_tr[0]), verified_independently=False)
+
+
+def verify_4d_replay_isolated(
+    spec_path: str | Path,
+    receipt_path: str | Path,
+    *,
+    payload_path: str | Path | None = None,
+    timeout_s: float = 30.0,
+    max_bytes: int = 16 * 1024 * 1024,
+) -> dict[str, Any]:
+    """Replay a written 4D spec+receipt bundle from disk inside a fresh isolated Python subprocess.
+
+    Sets `isolated_replay=True` ONLY when the fresh subprocess re-loads the spec, receipt, and
+    raw volume payload from disk, re-extracts features, refits the classifier, verifies both input
+    and candidate SHA-256 digests, and matches the reported metric within the spec tolerance policy.
+    """
+    import signal
+    import subprocess
+    import sys
+    import tempfile
+
+    if isinstance(timeout_s, bool) or not math.isfinite(float(timeout_s)) or float(timeout_s) <= 0.0:
+        raise ValidationError(f"timeout_s must be finite and > 0, got {timeout_s!r}")
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1024:
+        raise ValidationError(f"max_bytes must be an integer >= 1024, got {max_bytes!r}")
+
+    sp = Path(spec_path)
+    rp = Path(receipt_path)
+    for label, p in (("spec_path", sp), ("receipt_path", rp)):
+        if p.is_symlink() or p.parent.is_symlink():
+            raise ValidationError(f"Symlink rejected at {label}: {p}")
+    pp: Path | None = None
+    if payload_path is not None:
+        pp = Path(payload_path)
+        if pp.is_symlink() or pp.parent.is_symlink():
+            raise ValidationError(f"Symlink rejected at payload_path: {pp}")
+
+    # Pre-validate spec/receipt exist as non-symlink regular JSON files via _read_checkpoint_safe.
+    spec_doc_pre = _read_checkpoint_safe(sp, max_bytes=max_bytes)
+    _read_checkpoint_safe(rp, max_bytes=max_bytes)
+    if pp is None:
+        task_id = spec_doc_pre.get("task_id")
+        if isinstance(task_id, str) and task_id and "/" not in task_id and "\\" not in task_id and ".." not in task_id:
+            candidate_pp = sp.parent / f"st4d_payload_{task_id}.json"
+            if candidate_pp.is_symlink():
+                raise ValidationError(f"Symlink rejected at auto-discovered payload_path: {candidate_pp}")
+            if candidate_pp.exists():
+                pp = candidate_pp
+
+    src_root = str(Path(__file__).resolve().parents[2])
+    worker_code = (
+        "import json, os, sys\n"
+        "from pathlib import Path\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from amde_v8.modalities import accuracy, nearest_centroid_fit, nearest_centroid_predict\n"
+        "from amde_v8.modalities.spatiotemporal_4d import _read_checkpoint_safe, extract_4d_spatiotemporal_features\n"
+        "from amde_v8.replay_contract import TaskReplaySpec, VerificationReceipt, canonical_digest_sha256, compare_metric_with_tolerance, make_verification_receipt\n"
+        "sp = Path(sys.argv[2]); rp = Path(sys.argv[3]); pp_raw = sys.argv[4]; max_b = int(sys.argv[5]); out_p = Path(sys.argv[6])\n"
+        "res = {'verified': False, 'isolated_replay': False, 'subprocess_pid': os.getpid()}\n"
+        "try:\n"
+        "    spec_doc = _read_checkpoint_safe(sp, max_bytes=max_b)\n"
+        "    rcpt_doc = _read_checkpoint_safe(rp, max_bytes=max_b)\n"
+        "    spec = TaskReplaySpec.from_dict(spec_doc)\n"
+        "    rcpt = VerificationReceipt.from_dict(rcpt_doc)\n"
+        "    int_ok, int_msg = rcpt.verify_integrity(spec, require_isolated=False)\n"
+        "    res['integrity_ok'] = bool(int_ok)\n"
+        "    res['integrity_msg'] = str(int_msg)\n"
+        "    res['spec_sha256'] = spec.spec_sha256()\n"
+        "    if not int_ok:\n"
+        "        res['reason'] = f'bundle_integrity_failed:{int_msg}'\n"
+        "    elif not pp_raw:\n"
+        "        res['reason'] = 'raw_volume_payload_missing_for_execution_replay'\n"
+        "    else:\n"
+        "        payload = _read_checkpoint_safe(Path(pp_raw), max_bytes=max_b)\n"
+        "        spacing = list(payload['spacing'])\n"
+        "        train_vols = payload['train_volumes']\n"
+        "        train_labels = payload['train_labels']\n"
+        "        test_vols = payload['test_volumes']\n"
+        "        test_labels = payload['test_labels']\n"
+        "        seed = int(payload['seed'])\n"
+        "        X_tr_r = [extract_4d_spatiotemporal_features(v, spacing=spacing) for v in train_vols]\n"
+        "        X_te_r = [extract_4d_spatiotemporal_features(v, spacing=spacing) for v in test_vols]\n"
+        "        input_dig = canonical_digest_sha256({'X_tr': X_tr_r, 'train_labels': list(train_labels), 'X_te': X_te_r, 'test_labels': list(test_labels), 'spacing': spacing})\n"
+        "        input_ok = (input_dig == spec.input_digest_sha256)\n"
+        "        if spec.adapter_id.endswith('logreg'):\n"
+        "            import numpy as np\n"
+        "            from amde_v8.compat import build_logistic_regression\n"
+        "            clf_r = build_logistic_regression(c_value=1.0, max_iter=500, random_state=seed)\n"
+        "            clf_r.fit(np.asarray(X_tr_r, dtype=np.float64), np.asarray(train_labels))\n"
+        "            preds_r = clf_r.predict(np.asarray(X_te_r, dtype=np.float64)).tolist()\n"
+        "        else:\n"
+        "            preds_r = nearest_centroid_predict(X_te_r, nearest_centroid_fit(X_tr_r, train_labels))\n"
+        "        cand_dig = canonical_digest_sha256({'preds': preds_r})\n"
+        "        cand_ok = (cand_dig == rcpt.candidate_digest_sha256)\n"
+        "        rep_acc = round(accuracy(test_labels, preds_r), 6)\n"
+        "        reported = float(rcpt.reported_metric) if rcpt.reported_metric is not None else float('nan')\n"
+        "        tol_ok, abs_diff = compare_metric_with_tolerance(reported, float(rep_acc), spec.tolerance_policy)\n"
+        "        all_ok = bool(int_ok and input_ok and cand_ok and tol_ok)\n"
+        "        new_rcpt = make_verification_receipt(\n"
+        "            receipt_id=f'rcpt_iso_{spec.task_id}_{cand_dig[:12]}',\n"
+        "            spec=spec,\n"
+        "            candidate_id=spec.adapter_id,\n"
+        "            candidate_digest_sha256=cand_dig,\n"
+        "            verifier_id='amde.v8.spatiotemporal_4d.subprocess_isolated_replay',\n"
+        "            verdict='VERIFIED' if all_ok else 'REJECTED',\n"
+        "            reported_metric=reported,\n"
+        "            replayed_metric=float(rep_acc),\n"
+        "            abs_diff=abs_diff,\n"
+        "            within_tolerance=tol_ok,\n"
+        "            checks=[\n"
+        "                {'name': 'bundle_integrity', 'ok': bool(int_ok)},\n"
+        "                {'name': 'input_digest_match', 'ok': bool(input_ok)},\n"
+        "                {'name': 'candidate_digest_match', 'ok': bool(cand_ok)},\n"
+        "                {'name': 'metric_within_tolerance', 'ok': bool(tol_ok)},\n"
+        "            ],\n"
+        "            reason='Fresh subprocess isolated replay verified' if all_ok else 'Subprocess isolated replay mismatch',\n"
+        "            source_role='VERIFIER',\n"
+        "            isolated_replay=bool(all_ok),\n"
+        "        )\n"
+        "        res.update({\n"
+        "            'verified': all_ok,\n"
+        "            'isolated_replay': bool(all_ok),\n"
+        "            'input_digest_matched': bool(input_ok),\n"
+        "            'candidate_digest_matched': bool(cand_ok),\n"
+        "            'reported_metric': reported,\n"
+        "            'replayed_metric': float(rep_acc),\n"
+        "            'abs_diff': float(abs_diff),\n"
+        "            'receipt_sha256': new_rcpt.receipt_sha256,\n"
+        "            'receipt': new_rcpt.to_dict(),\n"
+        "            'reason': new_rcpt.reason,\n"
+        "        })\n"
+        "except Exception as exc:\n"
+        "    res['reason'] = f'{type(exc).__name__}: {exc}'\n"
+        "out_p.write_text(json.dumps(res), encoding='utf-8')\n"
+    )
+
+    with tempfile.TemporaryDirectory(prefix="amde_st4d_iso_") as tmp_dir:
+        out_path = Path(tmp_dir) / "result.json"
+        err_path = Path(tmp_dir) / "stderr.txt"
+        popen_kwargs: dict[str, Any] = {"stdout": subprocess.DEVNULL}
+        if hasattr(os, "setsid"):
+            popen_kwargs["start_new_session"] = True
+        with err_path.open("wb") as err_fh:
+            proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    worker_code,
+                    src_root,
+                    str(sp.resolve()),
+                    str(rp.resolve()),
+                    str(pp.resolve()) if pp is not None else "",
+                    str(max_bytes),
+                    str(out_path),
+                ],
+                stderr=err_fh,
+                **popen_kwargs,
+            )
+            try:
+                proc.wait(timeout=float(timeout_s))
+            except subprocess.TimeoutExpired as exc:
+                if hasattr(os, "killpg") and hasattr(os, "setsid"):
+                    try:
+                        os.killpg(proc.pid, signal.SIGTERM)
+                        proc.wait(timeout=0.5)
+                    except (ProcessLookupError, subprocess.TimeoutExpired):
+                        try:
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        proc.wait(timeout=5.0)
+                else:
+                    proc.kill()
+                    proc.wait(timeout=5.0)
+                raise TimeoutError(f"4D isolated replay subprocess exceeded timeout_s={timeout_s}") from exc
+        if not out_path.is_file():
+            err_tail = err_path.read_text(encoding="utf-8", errors="replace")[-1000:]
+            raise RuntimeError(f"4D isolated replay subprocess failed (rc={proc.returncode}): {err_tail}")
+        data = json.loads(out_path.read_text(encoding="utf-8"))
+        data["parent_pid"] = os.getpid()
+        if data.get("subprocess_pid") == os.getpid():
+            data["verified"] = False
+            data["isolated_replay"] = False
+            data["reason"] = "subprocess_pid_matched_parent"
+        return data
 
 
 def regress_spatiotemporal_4d(

@@ -19,7 +19,17 @@ VALID_NODE_KINDS = frozenset(
     {"algorithm", "operator", "failure_mode", "prevention_rule", "refuted_claim", "experiment", "evidence", "primitive", "hypothesis", "dataset"}
 )
 VALID_EDGE_KINDS = frozenset(
-    {"MITIGATES", "DERIVED_FROM", "VERIFIED_BY", "REFUTED_BY", "USES_PRIMITIVE", "EVALUATED_ON", "APPLIES_RULE", "CHALLENGED_BY"}
+    {
+        "MITIGATES",
+        "DERIVED_FROM",
+        "VERIFIED_BY",
+        "REFUTED_BY",
+        "CONTRADICTED_BY",
+        "USES_PRIMITIVE",
+        "EVALUATED_ON",
+        "APPLIES_RULE",
+        "CHALLENGED_BY",
+    }
 )
 
 

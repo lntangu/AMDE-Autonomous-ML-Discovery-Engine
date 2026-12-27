@@ -1,0 +1,72 @@
+{
+  "schema_version": "amde.v8.whole_system_opt_closure.v1",
+  "work_package_id": "WP-014",
+  "generated_utc": "2026-12-27T12:23:23Z",
+  "rust_native_kernels": {
+    "active_backend": "rust",
+    "wp003_smoke": "PASS"
+  },
+  "audio_fft": {
+    "fast_extract_4096": {
+      "median_ms": 1.4612,
+      "iqr_ms": 0.0333,
+      "n": 10
+    },
+    "ref_strided_dft_512_proxy": {
+      "median_ms": 15.1602,
+      "iqr_ms": 0.1761,
+      "n": 10
+    },
+    "speedup_vs_proxy": 10.38
+  },
+  "caruana_n24_power_test": {
+    "n_problems": 24,
+    "greedy": {
+      "median_ms": 1.4671,
+      "iqr_ms": 0.9156,
+      "n": 24
+    },
+    "simplex_fista": {
+      "median_ms": 6.5456,
+      "iqr_ms": 0.9767,
+      "n": 24
+    },
+    "speedup_fista_vs_greedy": 0.22,
+    "mean_mse_delta_fista_minus_greedy": -0.005366,
+    "ci95_mse_delta": [
+      -0.008321,
+      -0.002894
+    ],
+    "fista_wins_out_of_24": 21,
+    "default_promotion_verdict": "KEEP_GREEDY_DEFAULT_FISTA_OPT_IN_SYNTHETIC_DGP_ONLY"
+  },
+  "wal_batching": {
+    "n_records": 200,
+    "single_ok": true,
+    "batch_ok": true,
+    "single_ms": 1003.25,
+    "batch_ms": 262.74,
+    "speedup": 3.82
+  },
+  "cli_cold_start_and_lazy_audit": {
+    "--help": {
+      "median_ms": 170.1114,
+      "iqr_ms": 18.7263,
+      "n": 7
+    },
+    "info": {
+      "median_ms": 152.5982,
+      "iqr_ms": 14.146,
+      "n": 7
+    },
+    "anmc status": {
+      "median_ms": 222.7218,
+      "iqr_ms": 23.1722,
+      "n": 7
+    },
+    "lazy_import_audit": {
+      "lazy_heavy_or_aim": []
+    }
+  },
+  "note": "PR #60 historical benchmark JSONs untouched; fresh Wave-2 measurements recorded cleanly."
+}

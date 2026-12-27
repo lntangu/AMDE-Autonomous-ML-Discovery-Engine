@@ -136,11 +136,58 @@ class _TorchvisionImageBackboneProvider:
         with torch.no_grad():
             return self._model(x)
 
-    def predict(self, inputs: Any) -> dict[str, Any]:
+    def _extract_penultimate(self, batch: Any) -> Any:
+        import torch
+
+        x = torch.as_tensor(batch, dtype=torch.float32, device=self._device)
+        if x.ndim != 4 or x.shape[1] != 3:
+            raise ValidationError(f"Expected [N, 3, H, W] image tensor, got shape {tuple(x.shape)}")
+        mean = torch.tensor([0.485, 0.456, 0.406], dtype=torch.float32, device=self._device).view(1, 3, 1, 1)
+        std = torch.tensor([0.229, 0.224, 0.225], dtype=torch.float32, device=self._device).view(1, 3, 1, 1)
+        x = (x - mean) / std
+        with torch.no_grad():
+            if self._ARCH == "resnet18":
+                z = self._model.conv1(x)
+                z = self._model.bn1(z)
+                z = self._model.relu(z)
+                z = self._model.maxpool(z)
+                z = self._model.layer1(z)
+                z = self._model.layer2(z)
+                z = self._model.layer3(z)
+                z = self._model.layer4(z)
+                z = self._model.avgpool(z)
+                return torch.flatten(z, 1)
+            if self._ARCH == "mobilenet_v3_small":
+                z = self._model.features(x)
+                z = self._model.avgpool(z)
+                return torch.flatten(z, 1)
+            if self._ARCH == "vit_b_16":
+                z = self._model._process_input(x)
+                batch_class_token = self._model.class_token.expand(z.shape[0], -1, -1)
+                z = torch.cat([batch_class_token, z], dim=1)
+                z = self._model.encoder(z)
+                return z[:, 0]
+            return self._model(x)
+
+    def predict(self, inputs: Any, *, return_embeddings: bool = False) -> dict[str, Any]:
         if not self._loaded:
             self.load(device=self._device)
         import torch
 
+        if return_embeddings:
+            feats = self._extract_penultimate(inputs)
+            normed = torch.nn.functional.normalize(feats.float(), p=2, dim=-1)
+            rows = [[round(float(v), 6) for v in r] for r in normed.cpu().tolist()]
+            return {
+                "provider": self.manifest.capability_id,
+                "arch": self._ARCH,
+                "pretrained_weights_loaded": bool(self.pretrained or self.weights_path),
+                "device": self._device,
+                "embeddings": rows,
+                "embedding_dim": int(feats.shape[-1]),
+                "embedding_source": "penultimate_l2_normalized",
+                "embedding_space_id": f"torchvision:{self._ARCH}:penultimate_v1",
+            }
         logits = self._encode_tensor(inputs)
         probs = torch.softmax(logits, dim=-1)
         top_probs, top_ids = torch.topk(probs, k=min(5, probs.shape[-1]), dim=-1)
@@ -157,7 +204,7 @@ class _TorchvisionImageBackboneProvider:
     def run(self, data: Any, *, task: str = "classification", config: Mapping[str, Any] | None = None) -> dict[str, Any]:
         if task not in ("classification", "embedding", "feature_extraction"):
             raise ValidationError(f"Unsupported task {task!r} for {self.manifest.capability_id}")
-        res = self.predict(data)
+        res = self.predict(data, return_embeddings=(task in ("embedding", "feature_extraction")))
         res["task"] = task
         res["optional_neural_provider_used"] = True
         return res
@@ -281,8 +328,11 @@ class HuggingFaceAudioEncoderProvider:
 
         if device != "cpu" and not torch.cuda.is_available():
             raise ValidationError(f"Requested device {device!r} unavailable")
-        self._processor = AutoProcessor.from_pretrained(self.model_id, local_files_only=self.local_files_only)
-        self._model = AutoModel.from_pretrained(self.model_id, local_files_only=self.local_files_only).to(device)
+        kw: dict[str, Any] = {"local_files_only": self.local_files_only}
+        if self.revision is not None:
+            kw["revision"] = self.revision
+        self._processor = AutoProcessor.from_pretrained(self.model_id, **kw)
+        self._model = AutoModel.from_pretrained(self.model_id, **kw).to(device)
         self._model.eval()
         self._device = device
 
@@ -334,41 +384,70 @@ def cross_modal_retrieve_and_fuse(
     top_k: int = 3,
     modality_weights: Sequence[float] | None = None,
     secondary_scores: Sequence[Sequence[float]] | None = None,
+    extra_score_matrices: Sequence[Sequence[Sequence[float]]] | None = None,
+    query_embedding_space_id: str | None = None,
+    gallery_embedding_space_id: str | None = None,
 ) -> dict[str, Any]:
-    """Cross-modal cosine retrieval with optional weighted late-fusion over normalized embeddings."""
+    """Cross-modal cosine retrieval with optional multi-modality weighted late-fusion."""
     import math
 
     if not query_embeddings or not gallery_embeddings:
         raise ValidationError("Query and gallery embeddings must be non-empty")
+    if (query_embedding_space_id is not None) != (gallery_embedding_space_id is not None):
+        raise ValidationError("Both query_embedding_space_id and gallery_embedding_space_id must be provided together")
+    if query_embedding_space_id is not None and query_embedding_space_id != gallery_embedding_space_id:
+        raise ValidationError(
+            f"Incompatible embedding_space_id: query={query_embedding_space_id!r} != gallery={gallery_embedding_space_id!r}"
+        )
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
         raise ValidationError(f"top_k must be an integer >= 1, got {top_k!r}")
+
+    aux_matrices: list[Sequence[Sequence[float]]] = []
+    if secondary_scores is not None:
+        aux_matrices.append(secondary_scores)
+    if extra_score_matrices is not None:
+        aux_matrices.extend(extra_score_matrices)
+    for mi, mat in enumerate(aux_matrices):
+        if len(mat) != len(query_embeddings):
+            raise ValidationError(f"score matrix[{mi}] row count must match query_embeddings")
+        for row in mat:
+            if len(row) != len(gallery_embeddings):
+                raise ValidationError(f"score matrix[{mi}] column count must match gallery_embeddings")
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) for v in row):
+                raise ValidationError(f"score matrix[{mi}] entries must be finite numbers")
+
     if modality_weights is not None:
         if len(modality_weights) < 1:
             raise ValidationError("modality_weights must be non-empty when provided")
         for mw in modality_weights:
             if isinstance(mw, bool) or not isinstance(mw, (int, float)) or not math.isfinite(float(mw)):
                 raise ValidationError(f"modality_weights entries must be finite numbers, got {mw!r}")
-    if secondary_scores is not None:
-        if len(secondary_scores) != len(query_embeddings):
-            raise ValidationError("secondary_scores row count must match query_embeddings")
-        for row in secondary_scores:
-            if len(row) != len(gallery_embeddings):
-                raise ValidationError("secondary_scores column count must match gallery_embeddings")
-            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) for v in row):
-                raise ValidationError("secondary_scores entries must be finite numbers")
+        if len(modality_weights) > 1 + len(aux_matrices):
+            raise ValidationError(
+                f"modality_weights length ({len(modality_weights)}) exceeds provided modalities "
+                f"({1 + len(aux_matrices)}); pass extra_score_matrices instead of ignoring trailing weights"
+            )
     q_norm = [l2_normalize(q) for q in query_embeddings]
     g_norm = [l2_normalize(g) for g in gallery_embeddings]
-    w_prim = 1.0 if modality_weights is None else float(modality_weights[0])
-    w_sec = 0.0 if (modality_weights is None or len(modality_weights) < 2) else float(modality_weights[1])
+    if len(q_norm[0]) != len(g_norm[0]):
+        raise ValidationError(f"Embedding dimension mismatch: query={len(q_norm[0])} != gallery={len(g_norm[0])}")
+    eff_weights: list[float] = [1.0 if modality_weights is None else float(modality_weights[0])]
+    for mi in range(len(aux_matrices)):
+        idx = mi + 1
+        if modality_weights is not None and idx < len(modality_weights):
+            eff_weights.append(float(modality_weights[idx]))
+        else:
+            eff_weights.append(0.0)
     k = min(top_k, len(g_norm))
     rankings: list[list[dict[str, Any]]] = []
     for qi, q in enumerate(q_norm):
         scored: list[tuple[float, int]] = []
         for gi, g in enumerate(g_norm):
-            # q and g are already L2-normalized; direct dot product avoids redundant O(D) re-norm.
-            sim = w_prim * sum(a * b for a, b in zip(q, g, strict=True))
-            if secondary_scores is not None and w_sec != 0.0:
-                sim += w_sec * float(secondary_scores[qi][gi])
+            sim = eff_weights[0] * sum(a * b for a, b in zip(q, g, strict=True))
+            for mi, mat in enumerate(aux_matrices):
+                w = eff_weights[mi + 1]
+                if w != 0.0:
+                    sim += w * float(mat[qi][gi])
             scored.append((sim, gi))
         scored.sort(key=lambda pair: (-pair[0], pair[1]))
         rankings.append([{"gallery_index": gi, "score": round(s, 6)} for s, gi in scored[:k]])
@@ -376,7 +455,9 @@ def cross_modal_retrieve_and_fuse(
         "schema": "amde-v8-cross-modal-retrieval/1.0.0",
         "top_k": k,
         "rankings": rankings,
-        "modality_weights": [w_prim, w_sec],
+        "modality_weights": eff_weights,
+        "scores_calibrated": False,
+        "embedding_space_id": query_embedding_space_id,
     }
 
 

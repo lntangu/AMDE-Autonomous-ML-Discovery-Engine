@@ -752,12 +752,756 @@ fn step_ir_f64(
     step_program_f64(&prog, &g, &x, &m, &v, &prev_g, &prev_x, t, lr).map_err(PyValueError::new_err)
 }
 
+// ---------------------------------------------------------------------------
+// AMDE V8 Additive Safe Kernels (WP-003)
+// ---------------------------------------------------------------------------
+
+const TREE_MAX_JSON_BYTES: usize = 16 * 1024 * 1024;
+const TREE_MAX_COUNT: usize = 10_000;
+const TREE_MAX_DEPTH: usize = 64;
+const TREE_MAX_TOTAL_NODES: usize = 200_000;
+const SPMM_MAX_OUTPUT_ELEMS: usize = 64 * 1024 * 1024;
+
+fn default_tree_objective() -> String {
+    "identity".to_string()
+}
+
+#[derive(Debug, Deserialize)]
+struct TreeModel {
+    #[serde(default)]
+    base_score: f64,
+    #[serde(default = "default_tree_objective")]
+    objective: String,
+    trees: Vec<TreeNode>,
+}
+
+#[derive(Debug, Deserialize)]
+struct TreeNode {
+    split_feature: Option<usize>,
+    threshold: Option<f64>,
+    decision_type: Option<String>,
+    left: Option<Box<TreeNode>>,
+    right: Option<Box<TreeNode>>,
+    default_left: Option<bool>,
+    leaf_value: Option<f64>,
+}
+
+fn stable_sigmoid(z: f64) -> f64 {
+    if z >= 0.0 {
+        let ez = (-z).exp();
+        1.0 / (1.0 + ez)
+    } else {
+        let ez = z.exp();
+        ez / (1.0 + ez)
+    }
+}
+
+fn validate_tree_node_iter(root: &TreeNode, n_feats: Option<usize>) -> Result<usize, String> {
+    let mut stack: Vec<(&TreeNode, usize)> = vec![(root, 0)];
+    let mut node_count: usize = 0;
+    while let Some((cur, depth)) = stack.pop() {
+        if depth > TREE_MAX_DEPTH {
+            return Err(format!(
+                "Tree depth exceeds maximum allowed ({})",
+                TREE_MAX_DEPTH
+            ));
+        }
+        node_count = node_count
+            .checked_add(1)
+            .ok_or_else(|| "Tree node count overflow".to_string())?;
+        if node_count > TREE_MAX_TOTAL_NODES {
+            return Err(format!(
+                "Tree node count exceeds maximum allowed ({})",
+                TREE_MAX_TOTAL_NODES
+            ));
+        }
+        let has_any_split = cur.split_feature.is_some()
+            || cur.threshold.is_some()
+            || cur.decision_type.is_some()
+            || cur.left.is_some()
+            || cur.right.is_some()
+            || cur.default_left.is_some();
+        if let Some(lv) = cur.leaf_value {
+            if has_any_split {
+                return Err("Leaf node must not define split fields".to_string());
+            }
+            if !lv.is_finite() {
+                return Err(format!("leaf_value must be finite, got {}", lv));
+            }
+        } else {
+            let sf = cur
+                .split_feature
+                .ok_or_else(|| "Internal tree node missing split_feature".to_string())?;
+            let th = cur
+                .threshold
+                .ok_or_else(|| "Internal tree node missing threshold".to_string())?;
+            let left = cur
+                .left
+                .as_deref()
+                .ok_or_else(|| "Internal tree node missing left child".to_string())?;
+            let right = cur
+                .right
+                .as_deref()
+                .ok_or_else(|| "Internal tree node missing right child".to_string())?;
+            if let Some(nf) = n_feats {
+                if sf >= nf {
+                    return Err(format!(
+                        "split_feature {} out of bounds for feature width {}",
+                        sf, nf
+                    ));
+                }
+            }
+            if !th.is_finite() {
+                return Err(format!("threshold must be finite, got {}", th));
+            }
+            if let Some(dt) = cur.decision_type.as_deref() {
+                if dt != "<=" && dt != "<" {
+                    return Err(format!(
+                        "Unsupported decision_type {:?}; allowed: '<=' or '<'",
+                        dt
+                    ));
+                }
+            }
+            let next_depth = depth
+                .checked_add(1)
+                .ok_or_else(|| "Tree depth overflow".to_string())?;
+            stack.push((right, next_depth));
+            stack.push((left, next_depth));
+        }
+    }
+    Ok(node_count)
+}
+
+fn eval_tree_ensemble_impl(model_json: &str, features: &[Vec<f64>]) -> Result<Vec<f64>, String> {
+    if model_json.len() > TREE_MAX_JSON_BYTES {
+        return Err(format!(
+            "model_json exceeds {} byte limit",
+            TREE_MAX_JSON_BYTES
+        ));
+    }
+    let model: TreeModel =
+        serde_json::from_str(model_json).map_err(|e| format!("Malformed model JSON: {}", e))?;
+    if !model.base_score.is_finite() {
+        return Err(format!(
+            "base_score must be finite, got {}",
+            model.base_score
+        ));
+    }
+    if model.objective != "identity" && model.objective != "sigmoid" {
+        return Err(format!(
+            "Unsupported objective {:?}; allowed: 'identity' or 'sigmoid'",
+            model.objective
+        ));
+    }
+    if model.trees.len() > TREE_MAX_COUNT {
+        return Err(format!(
+            "Tree count {} exceeds maximum allowed ({})",
+            model.trees.len(),
+            TREE_MAX_COUNT
+        ));
+    }
+
+    let mut n_feats: Option<usize> = None;
+    for (r_idx, row) in features.iter().enumerate() {
+        match n_feats {
+            None => n_feats = Some(row.len()),
+            Some(nf) if row.len() != nf => {
+                return Err(format!(
+                    "Ragged features row {}: {} != {}",
+                    r_idx,
+                    row.len(),
+                    nf
+                ));
+            }
+            Some(_) => {}
+        }
+        for (c_idx, &v) in row.iter().enumerate() {
+            if v.is_infinite() {
+                return Err(format!(
+                    "features[{}][{}] must not be infinite, got {}",
+                    r_idx, c_idx, v
+                ));
+            }
+        }
+    }
+
+    let mut total_nodes: usize = 0;
+    for tree in &model.trees {
+        let cnt = validate_tree_node_iter(tree, n_feats)?;
+        total_nodes = total_nodes
+            .checked_add(cnt)
+            .ok_or_else(|| "Total tree node count overflow".to_string())?;
+        if total_nodes > TREE_MAX_TOTAL_NODES {
+            return Err(format!(
+                "Total tree nodes exceed maximum allowed ({})",
+                TREE_MAX_TOTAL_NODES
+            ));
+        }
+    }
+
+    if features.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let use_sigmoid = model.objective == "sigmoid";
+    let mut out = Vec::with_capacity(features.len());
+    for row in features {
+        let mut acc = model.base_score;
+        for tree in &model.trees {
+            let mut cur = tree;
+            loop {
+                if let Some(lv) = cur.leaf_value {
+                    acc += lv;
+                    break;
+                }
+                let sf = cur
+                    .split_feature
+                    .ok_or_else(|| "Internal tree node missing split_feature".to_string())?;
+                let th = cur
+                    .threshold
+                    .ok_or_else(|| "Internal tree node missing threshold".to_string())?;
+                let val = *row
+                    .get(sf)
+                    .ok_or_else(|| format!("split_feature {} out of bounds", sf))?;
+                let go_left = if val.is_nan() {
+                    cur.default_left.unwrap_or(true)
+                } else {
+                    match cur.decision_type.as_deref().unwrap_or("<=") {
+                        "<=" => val <= th,
+                        "<" => val < th,
+                        other => return Err(format!("Unsupported decision_type {:?}", other)),
+                    }
+                };
+                cur = if go_left {
+                    cur.left
+                        .as_deref()
+                        .ok_or_else(|| "Internal tree node missing left child".to_string())?
+                } else {
+                    cur.right
+                        .as_deref()
+                        .ok_or_else(|| "Internal tree node missing right child".to_string())?
+                };
+            }
+        }
+        if !acc.is_finite() {
+            return Err("Tree ensemble raw score overflowed to non-finite value".to_string());
+        }
+        out.push(if use_sigmoid {
+            stable_sigmoid(acc)
+        } else {
+            acc
+        });
+    }
+    Ok(out)
+}
+
+fn nd_chunk_stats_impl(values: &[f64]) -> Result<(f64, f64, f64, f64, f64), String> {
+    let n = values.len();
+    if n == 0 {
+        return Err("values must be non-empty".to_string());
+    }
+    let mut min_v = f64::INFINITY;
+    let mut max_v = f64::NEG_INFINITY;
+    let mut max_abs = 0.0_f64;
+    for (i, &v) in values.iter().enumerate() {
+        if !v.is_finite() {
+            return Err(format!("values[{}] must be finite, got {}", i, v));
+        }
+        if v < min_v {
+            min_v = v;
+        }
+        if v > max_v {
+            max_v = v;
+        }
+        let av = v.abs();
+        if av > max_abs {
+            max_abs = av;
+        }
+    }
+    if max_abs == 0.0 {
+        return Ok((0.0, 0.0, min_v, max_v, 0.0));
+    }
+    let inv_n = 1.0 / (n as f64);
+    let mut sum_u = 0.0_f64;
+    let mut sum_u2 = 0.0_f64;
+    for &v in values {
+        let u = v / max_abs;
+        sum_u += u;
+        sum_u2 += u * u;
+    }
+    let mean_u = sum_u * inv_n;
+    let rms_u = (sum_u2 * inv_n).sqrt();
+    let mut var_u = 0.0_f64;
+    for &v in values {
+        let d = (v / max_abs) - mean_u;
+        var_u += d * d;
+    }
+    let std_u = (var_u * inv_n).sqrt();
+    let mean = mean_u * max_abs;
+    let std = std_u * max_abs;
+    let rms = rms_u * max_abs;
+    if !(mean.is_finite()
+        && std.is_finite()
+        && min_v.is_finite()
+        && max_v.is_finite()
+        && rms.is_finite())
+    {
+        return Err("Computed chunk statistics overflowed to non-finite value".to_string());
+    }
+    Ok((mean, std, min_v, max_v, rms))
+}
+
+fn log_mag(v: f64) -> f64 {
+    let av = v.abs();
+    if av == 0.0 {
+        return 0.0;
+    }
+    ((av.log10() + 324.0) / 632.0).clamp(0.0, 1.0)
+}
+
+fn slog_mag(v: f64) -> f64 {
+    if v == 0.0 {
+        return 0.0;
+    }
+    let mag = log_mag(v);
+    if v > 0.0 {
+        mag
+    } else {
+        -mag
+    }
+}
+
+fn clamp_finite(v: f64, lo: f64, hi: f64) -> f64 {
+    if !v.is_finite() {
+        0.0
+    } else {
+        v.clamp(lo, hi)
+    }
+}
+
+fn quantile_sorted(sorted_vals: &[f64], q: f64) -> f64 {
+    let n = sorted_vals.len();
+    if n == 0 {
+        return 0.0;
+    }
+    if n == 1 {
+        return sorted_vals[0];
+    }
+    let pos = ((n - 1) as f64) * q;
+    let lo = pos.floor() as usize;
+    let hi = (lo + 1).min(n - 1);
+    let frac = pos - (lo as f64);
+    sorted_vals[lo] + frac * (sorted_vals[hi] - sorted_vals[lo])
+}
+
+fn summary8(vals: &[f64]) -> Result<[f64; 8], String> {
+    if vals.is_empty() {
+        return Ok([0.0; 8]);
+    }
+    let mut s = vals.to_vec();
+    s.sort_by(|a, b| a.total_cmp(b));
+    let (mean, std, min_v, max_v, rms) = nd_chunk_stats_impl(&s)?;
+    Ok([
+        mean,
+        std,
+        min_v,
+        quantile_sorted(&s, 0.25),
+        quantile_sorted(&s, 0.50),
+        quantile_sorted(&s, 0.75),
+        max_v,
+        rms,
+    ])
+}
+
+fn scaled_moments(vals: &[f64]) -> (f64, f64, f64, f64, f64, f64, f64) {
+    let n = vals.len();
+    if n == 0 {
+        return (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    }
+    let mut min_v = vals[0];
+    let mut max_v = vals[0];
+    let mut max_abs = 0.0_f64;
+    for &v in vals {
+        if v < min_v {
+            min_v = v;
+        }
+        if v > max_v {
+            max_v = v;
+        }
+        let av = v.abs();
+        if av > max_abs {
+            max_abs = av;
+        }
+    }
+    if max_abs == 0.0 {
+        return (0.0, 0.0, min_v, max_v, 0.0, 0.0, 0.0);
+    }
+    let inv_n = 1.0 / (n as f64);
+    let mut sum_u = 0.0_f64;
+    let mut sum_u2 = 0.0_f64;
+    for &v in vals {
+        let u = v / max_abs;
+        sum_u += u;
+        sum_u2 += u * u;
+    }
+    let mean_u = sum_u * inv_n;
+    let rms_u = (sum_u2 * inv_n).sqrt();
+    let mut m2 = 0.0_f64;
+    let mut m3 = 0.0_f64;
+    let mut m4 = 0.0_f64;
+    for &v in vals {
+        let d = (v / max_abs) - mean_u;
+        let d2 = d * d;
+        m2 += d2;
+        m3 += d2 * d;
+        m4 += d2 * d2;
+    }
+    m2 *= inv_n;
+    m3 *= inv_n;
+    m4 *= inv_n;
+    let std_u = m2.sqrt();
+    let (skew, kurt) = if std_u == 0.0 || m2 == 0.0 {
+        (0.0, 0.0)
+    } else {
+        (
+            clamp_finite(m3 / (m2 * std_u), -100.0, 100.0),
+            clamp_finite((m4 / (m2 * m2)) - 3.0, -100.0, 1000.0),
+        )
+    };
+    (
+        mean_u * max_abs,
+        std_u * max_abs,
+        min_v,
+        max_v,
+        skew,
+        kurt,
+        rms_u * max_abs,
+    )
+}
+
+fn scaled_abs_pearson(xs: &[f64], ys: &[f64]) -> f64 {
+    let n = xs.len();
+    if n < 2 || ys.len() != n {
+        return 0.0;
+    }
+    let max_x = xs.iter().fold(0.0_f64, |acc, v| acc.max(v.abs()));
+    let max_y = ys.iter().fold(0.0_f64, |acc, v| acc.max(v.abs()));
+    if max_x == 0.0 || max_y == 0.0 {
+        return 0.0;
+    }
+    let inv_n = 1.0 / (n as f64);
+    let mx = xs.iter().map(|v| v / max_x).sum::<f64>() * inv_n;
+    let my = ys.iter().map(|v| v / max_y).sum::<f64>() * inv_n;
+    let mut sxy = 0.0_f64;
+    let mut sxx = 0.0_f64;
+    let mut syy = 0.0_f64;
+    for (&x, &y) in xs.iter().zip(ys.iter()) {
+        let dx = (x / max_x) - mx;
+        let dy = (y / max_y) - my;
+        sxy += dx * dy;
+        sxx += dx * dx;
+        syy += dy * dy;
+    }
+    if sxx == 0.0 || syy == 0.0 {
+        return 0.0;
+    }
+    clamp_finite((sxy / (sxx * syy).sqrt()).abs(), 0.0, 1.0)
+}
+
+fn dataset_fingerprint_impl(rows: &[Vec<f64>], y: &[f64]) -> Result<Vec<f64>, String> {
+    let n_rows = rows.len();
+    if n_rows == 0 {
+        return Err("rows must be non-empty".to_string());
+    }
+    if y.len() != n_rows {
+        return Err(format!("rows/y length mismatch: {} != {}", n_rows, y.len()));
+    }
+    let n_cols = rows[0].len();
+    if n_cols == 0 {
+        return Err("rows must have at least one feature column".to_string());
+    }
+    for (r_idx, row) in rows.iter().enumerate() {
+        if row.len() != n_cols {
+            return Err(format!("Ragged row {}: {} != {}", r_idx, row.len(), n_cols));
+        }
+        for (c_idx, &v) in row.iter().enumerate() {
+            if v.is_infinite() {
+                return Err(format!(
+                    "rows[{}][{}] must not be infinite, got {}",
+                    r_idx, c_idx, v
+                ));
+            }
+        }
+    }
+    for (i, &v) in y.iter().enumerate() {
+        if v.is_infinite() {
+            return Err(format!("y[{}] must not be infinite, got {}", i, v));
+        }
+    }
+
+    let total_cells = n_rows
+        .checked_mul(n_cols)
+        .ok_or_else(|| "Dataset cell count overflow".to_string())? as f64;
+    let mut total_nan: usize = 0;
+    let mut all_nan_cols: usize = 0;
+    let mut const_cols: usize = 0;
+    let mut any_nan_cols: usize = 0;
+    let mut complete_cols: usize = 0;
+    let mut fin_fracs = Vec::with_capacity(n_cols);
+    let mut col_means = Vec::new();
+    let mut col_stds = Vec::new();
+    let mut col_skews = Vec::new();
+    let mut col_kurts = Vec::new();
+    let mut abs_corrs = Vec::new();
+
+    for c_idx in 0..n_cols {
+        let mut col_vals = Vec::with_capacity(n_rows);
+        let mut pair_x = Vec::with_capacity(n_rows);
+        let mut pair_y = Vec::with_capacity(n_rows);
+        let mut nan_cnt: usize = 0;
+        for (r_idx, row) in rows.iter().enumerate() {
+            let v = row[c_idx];
+            if v.is_nan() {
+                nan_cnt += 1;
+            } else {
+                col_vals.push(v);
+                let yv = y[r_idx];
+                if !yv.is_nan() {
+                    pair_x.push(v);
+                    pair_y.push(yv);
+                }
+            }
+        }
+        total_nan += nan_cnt;
+        if nan_cnt > 0 {
+            any_nan_cols += 1;
+        } else {
+            complete_cols += 1;
+        }
+        fin_fracs.push((col_vals.len() as f64) / (n_rows as f64));
+        if col_vals.is_empty() {
+            all_nan_cols += 1;
+            const_cols += 1;
+            continue;
+        }
+        let (mean, std, min_v, max_v, skew, kurt, _) = scaled_moments(&col_vals);
+        if min_v == max_v {
+            const_cols += 1;
+        }
+        col_means.push(slog_mag(mean));
+        col_stds.push(log_mag(std));
+        col_skews.push(skew);
+        col_kurts.push(kurt);
+        abs_corrs.push(scaled_abs_pearson(&pair_x, &pair_y));
+    }
+
+    let y_fin: Vec<f64> = y.iter().copied().filter(|v| !v.is_nan()).collect();
+    let y_nan_rate = ((n_rows - y_fin.len()) as f64) / (n_rows as f64);
+    let (y_mean, y_std, y_min, y_max, y_skew, y_kurt, y_rms) = scaled_moments(&y_fin);
+    let y_uniq_ratio = if y_fin.is_empty() {
+        0.0
+    } else {
+        let mut y_sorted = y_fin.clone();
+        y_sorted.sort_by(|a, b| a.total_cmp(b));
+        let mut uniq: usize = 1;
+        for i in 1..y_sorted.len() {
+            if y_sorted[i] != y_sorted[i - 1] {
+                uniq += 1;
+            }
+        }
+        (uniq as f64) / (y_fin.len() as f64)
+    };
+
+    let mut row_rms_mags = Vec::with_capacity(n_rows);
+    for row in rows {
+        let r_fin: Vec<f64> = row.iter().copied().filter(|v| !v.is_nan()).collect();
+        if r_fin.is_empty() {
+            row_rms_mags.push(0.0);
+        } else {
+            let (_, _, _, _, rms) = nd_chunk_stats_impl(&r_fin)?;
+            row_rms_mags.push(log_mag(rms));
+        }
+    }
+
+    let mut ff_sum = summary8(&fin_fracs)?;
+    ff_sum[7] = (complete_cols as f64) / (n_cols as f64);
+    let corr_s = summary8(&abs_corrs)?;
+    let row_s = summary8(&row_rms_mags)?;
+
+    let mut fp = Vec::with_capacity(64);
+    fp.extend_from_slice(&[
+        (n_rows as f64).ln_1p(),
+        (n_cols as f64).ln_1p(),
+        ((n_rows as f64) / (n_cols as f64)).ln_1p(),
+        (total_nan as f64) / total_cells,
+        (all_nan_cols as f64) / (n_cols as f64),
+        (const_cols as f64) / (n_cols as f64),
+        (any_nan_cols as f64) / (n_cols as f64),
+        y_nan_rate,
+    ]);
+    fp.extend_from_slice(&ff_sum);
+    fp.extend_from_slice(&summary8(&col_means)?);
+    fp.extend_from_slice(&summary8(&col_stds)?);
+    fp.extend_from_slice(&summary8(&col_skews)?);
+    fp.extend_from_slice(&summary8(&col_kurts)?);
+    fp.extend_from_slice(&[
+        slog_mag(y_mean),
+        log_mag(y_std),
+        slog_mag(y_min),
+        slog_mag(y_max),
+        y_skew,
+        y_kurt,
+        log_mag(y_rms),
+        y_uniq_ratio,
+    ]);
+    fp.extend_from_slice(&[corr_s[0], corr_s[1], corr_s[6], corr_s[4]]);
+    fp.extend_from_slice(&[row_s[0], row_s[1], row_s[2], row_s[6]]);
+    Ok(fp)
+}
+
+fn sparse_csr_spmm_impl(
+    n_rows: usize,
+    indptr: &[usize],
+    indices: &[usize],
+    data: &[f64],
+    x: &[Vec<f64>],
+) -> Result<Vec<Vec<f64>>, String> {
+    let expected_indptr = n_rows
+        .checked_add(1)
+        .ok_or_else(|| "n_rows overflow".to_string())?;
+    if indptr.len() != expected_indptr {
+        return Err(format!(
+            "indptr length {} != n_rows + 1 ({})",
+            indptr.len(),
+            expected_indptr
+        ));
+    }
+    let nnz = data.len();
+    if indices.len() != nnz {
+        return Err(format!(
+            "indices length {} != data length {}",
+            indices.len(),
+            nnz
+        ));
+    }
+    if indptr[0] != 0 || indptr[n_rows] != nnz {
+        return Err(format!(
+            "CSR indptr endpoints invalid: indptr[0]={}, indptr[{}]={}, nnz={}",
+            indptr[0], n_rows, indptr[n_rows], nnz
+        ));
+    }
+    for r in 0..n_rows {
+        if indptr[r] > indptr[r + 1] {
+            return Err(format!(
+                "CSR indptr not monotonic at row {}: {} > {}",
+                r,
+                indptr[r],
+                indptr[r + 1]
+            ));
+        }
+    }
+    let n_cols = x.len();
+    for (i, &v) in data.iter().enumerate() {
+        if !v.is_finite() {
+            return Err(format!("data[{}] must be finite, got {}", i, v));
+        }
+    }
+    for (i, &c) in indices.iter().enumerate() {
+        if c >= n_cols {
+            return Err(format!(
+                "CSR column index {} at position {} out of bounds for x height {}",
+                c, i, n_cols
+            ));
+        }
+    }
+    let k = if n_cols > 0 { x[0].len() } else { 0 };
+    let out_elems = n_rows
+        .checked_mul(k)
+        .ok_or_else(|| "Output matrix element count overflow".to_string())?;
+    let out_bytes = out_elems
+        .checked_mul(std::mem::size_of::<f64>())
+        .ok_or_else(|| "Output matrix byte size overflow".to_string())?;
+    if out_elems > SPMM_MAX_OUTPUT_ELEMS || out_bytes > (isize::MAX as usize) {
+        return Err(format!(
+            "Output matrix size {}x{} exceeds cap ({})",
+            n_rows, k, SPMM_MAX_OUTPUT_ELEMS
+        ));
+    }
+    for (r_i, row) in x.iter().enumerate() {
+        if row.len() != k {
+            return Err(format!("Ragged x row {}: {} != {}", r_i, row.len(), k));
+        }
+        for (j, &v) in row.iter().enumerate() {
+            if !v.is_finite() {
+                return Err(format!("x[{}][{}] must be finite, got {}", r_i, j, v));
+            }
+        }
+    }
+    if k == 0 {
+        return Ok(vec![Vec::new(); n_rows]);
+    }
+
+    let mut out = Vec::with_capacity(n_rows);
+    for r in 0..n_rows {
+        let mut acc = vec![0.0_f64; k];
+        let start = indptr[r];
+        let end = indptr[r + 1];
+        for p in start..end {
+            let a_val = data[p];
+            let xr = &x[indices[p]];
+            for (acc_j, &xj) in acc.iter_mut().zip(xr.iter()) {
+                *acc_j += a_val * xj;
+            }
+        }
+        for (j, &val) in acc.iter().enumerate() {
+            if !val.is_finite() {
+                return Err(format!(
+                    "CSR SpMM output overflowed to non-finite value at ({},{})",
+                    r, j
+                ));
+            }
+        }
+        out.push(acc);
+    }
+    Ok(out)
+}
+
+#[pyfunction]
+fn eval_tree_ensemble_f64(model_json: &str, features: Vec<Vec<f64>>) -> PyResult<Vec<f64>> {
+    eval_tree_ensemble_impl(model_json, &features).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn dataset_fingerprint_f64(rows: Vec<Vec<f64>>, y: Vec<f64>) -> PyResult<Vec<f64>> {
+    dataset_fingerprint_impl(&rows, &y).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn nd_chunk_stats_f64(values: Vec<f64>) -> PyResult<(f64, f64, f64, f64, f64)> {
+    nd_chunk_stats_impl(&values).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn sparse_csr_spmm_f64(
+    n_rows: usize,
+    indptr: Vec<usize>,
+    indices: Vec<usize>,
+    data: Vec<f64>,
+    x: Vec<Vec<f64>>,
+) -> PyResult<Vec<Vec<f64>>> {
+    sparse_csr_spmm_impl(n_rows, &indptr, &indices, &data, &x).map_err(PyValueError::new_err)
+}
+
 #[pymodule]
 fn _amde_v75_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(egraph_contract_version, m)?)?;
     m.add_function(wrap_pyfunction!(sha256_bytes, m)?)?;
     m.add_function(wrap_pyfunction!(canonicalize_program_json, m)?)?;
     m.add_function(wrap_pyfunction!(step_ir_f64, m)?)?;
+    m.add_function(wrap_pyfunction!(eval_tree_ensemble_f64, m)?)?;
+    m.add_function(wrap_pyfunction!(dataset_fingerprint_f64, m)?)?;
+    m.add_function(wrap_pyfunction!(nd_chunk_stats_f64, m)?)?;
+    m.add_function(wrap_pyfunction!(sparse_csr_spmm_f64, m)?)?;
     Ok(())
 }
 
@@ -925,5 +1669,86 @@ mod tests {
             name: None,
         };
         assert!(bad.validate(1).is_err());
+    }
+
+    #[test]
+    fn wp003_tree_ensemble_nan_routing_and_limits() {
+        let model = r#"{
+            "base_score": 0.5,
+            "objective": "sigmoid",
+            "trees": [{
+                "split_feature": 0,
+                "threshold": 1.0,
+                "decision_type": "<=",
+                "default_left": false,
+                "left": {"leaf_value": -1.5},
+                "right": {"leaf_value": 2.0}
+            }]
+        }"#;
+        let preds =
+            eval_tree_ensemble_impl(model, &[vec![1.0], vec![1.5], vec![f64::NAN]]).unwrap();
+        assert!((preds[0] - stable_sigmoid(-1.0)).abs() < 1e-15);
+        assert!((preds[1] - stable_sigmoid(2.5)).abs() < 1e-15);
+        assert!((preds[2] - stable_sigmoid(2.5)).abs() < 1e-15); // default_left=false -> right
+        assert!(
+            eval_tree_ensemble_impl(r#"{"base_score":0,"objective":"bad","trees":[]}"#, &[])
+                .is_err()
+        );
+        assert!(eval_tree_ensemble_impl(model, &[vec![f64::INFINITY]]).is_err());
+    }
+
+    #[test]
+    fn wp003_nd_chunk_stats_and_fingerprint_extremes() {
+        let (m1, s1, mn1, mx1, r1) = nd_chunk_stats_impl(&[1e-320, 1e-320, 1e-320]).unwrap();
+        assert_eq!(mn1, 1e-320);
+        assert_eq!(mx1, 1e-320);
+        assert!((m1 - 1e-320).abs() <= 1e-323);
+        assert_eq!(s1, 0.0);
+        assert!((r1 - 1e-320).abs() <= 1e-323);
+
+        let (m2, s2, mn2, mx2, r2) = nd_chunk_stats_impl(&[-1e307, 1e307]).unwrap();
+        assert_eq!(m2, 0.0);
+        assert_eq!(s2, 1e307);
+        assert_eq!(mn2, -1e307);
+        assert_eq!(mx2, 1e307);
+        assert_eq!(r2, 1e307);
+        assert!(nd_chunk_stats_impl(&[]).is_err());
+        assert!(nd_chunk_stats_impl(&[1.0, f64::NAN]).is_err());
+
+        let rows = vec![
+            vec![1e-320, 5.0, f64::NAN],
+            vec![2e-320, 5.0, f64::NAN],
+            vec![1e307, 5.0, f64::NAN],
+            vec![-1e307, 5.0, f64::NAN],
+        ];
+        let y = vec![1.0, 2.0, 3.0, 4.0];
+        let fp = dataset_fingerprint_impl(&rows, &y).unwrap();
+        assert_eq!(fp.len(), 64);
+        assert!(fp.iter().all(|v| v.is_finite()));
+        assert!(dataset_fingerprint_impl(&rows, &[1.0]).is_err());
+    }
+
+    #[test]
+    fn wp003_sparse_csr_spmm_parity_and_bounds() {
+        let out = sparse_csr_spmm_impl(
+            2,
+            &[0, 2, 3],
+            &[0, 2, 1],
+            &[2.0, -1.0, 3.0],
+            &[vec![1.0, 4.0], vec![2.0, 5.0], vec![3.0, 6.0]],
+        )
+        .unwrap();
+        assert_eq!(out, vec![vec![-1.0, 2.0], vec![6.0, 15.0]]);
+        assert!(sparse_csr_spmm_impl(
+            2,
+            &[0, 2, 3],
+            &[0, 5, 1],
+            &[1.0, 1.0, 1.0],
+            &vec![vec![1.0]; 3]
+        )
+        .is_err());
+        assert!(
+            sparse_csr_spmm_impl(2, &[0, 2, 1], &[0, 1], &[1.0, 1.0], &vec![vec![1.0]; 2]).is_err()
+        );
     }
 }

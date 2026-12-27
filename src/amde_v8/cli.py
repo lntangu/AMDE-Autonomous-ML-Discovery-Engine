@@ -12,7 +12,6 @@ Zero eager heavy-ML imports at CLI startup (`PR-010`). Supports JSON (default) a
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import sys
@@ -20,7 +19,6 @@ from typing import Any, Sequence
 
 from amde_v75 import AIM_ULTRA_GA_COMMIT, AIM_ULTRA_GA_TAG, NUMERIC_CONTRACT_VERSION
 from amde_v75.core import SecurityBoundaryError, ValidationError
-from amde_v75.resources import ResourceControllerV2
 from amde_v8 import V75_BASE_TAG, V8_SLICE_STATUS, __version__
 
 DEFAULT_AGKTI = Path(__file__).resolve().parents[2] / "vendor" / "agkti_eng_pkg_v1.1.0"
@@ -113,6 +111,49 @@ def _load_csv_dataset(csv_path: Path, target_col: str, task: str) -> tuple[list[
     return X_rows, y_vals, feature_cols
 
 
+def _parse_categorical_indices(raw: str) -> tuple[int, ...]:
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValidationError("--categorical-indices must be a non-empty comma-separated list of non-negative integers")
+    out: list[int] = []
+    seen: set[int] = set()
+    for part in raw.split(","):
+        tok = part.strip()
+        if not tok or not tok.isascii() or not tok.isdigit():
+            raise ValidationError(
+                f"Invalid index {part!r} in --categorical-indices; expected unique non-negative ASCII integers (no bools/floats/empty tokens)"
+            )
+        idx = int(tok)
+        if idx in seen:
+            raise ValidationError(f"Duplicate index {idx} in --categorical-indices")
+        seen.add(idx)
+        out.append(idx)
+    return tuple(out)
+
+
+def _parse_categorical_kinds(raw: str) -> dict[int, str]:
+    valid_kinds = ("nominal", "ordinal", "binary")
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValidationError("--categorical-kinds must be a non-empty comma-separated list of idx:kind pairs (e.g. 0:nominal,2:ordinal)")
+    out: dict[int, str] = {}
+    for part in raw.split(","):
+        tok = part.strip()
+        if not tok or tok.count(":") != 1:
+            raise ValidationError(
+                f"Invalid entry {part!r} in --categorical-kinds; expected idx:kind (e.g. 0:nominal,2:ordinal)"
+            )
+        idx_s, kind_s = (s.strip() for s in tok.split(":", 1))
+        if not idx_s or not idx_s.isascii() or not idx_s.isdigit():
+            raise ValidationError(f"Invalid column index {idx_s!r} in --categorical-kinds; expected non-negative ASCII integer")
+        idx = int(idx_s)
+        if idx in out:
+            raise ValidationError(f"Duplicate column index {idx} in --categorical-kinds")
+        kind = kind_s.lower()
+        if kind not in valid_kinds:
+            raise ValidationError(f"Unsupported categorical kind {kind_s!r} at index {idx}; allowed={valid_kinds}")
+        out[idx] = kind
+    return out
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="amde-v8", description="AMDE V8 Autonomous ML Discovery Engine CLI")
     sub = parser.add_subparsers(dest="group", required=True)
@@ -139,6 +180,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     disc_p.add_argument("--include-optional-gbdt", action="store_true", default=None)
     disc_p.add_argument("--enable-feature-evolution", action="store_true", default=None)
     disc_p.add_argument("--enable-stacking", action="store_true", default=None)
+    disc_p.add_argument(
+        "--categorical-indices",
+        default=None,
+        help="Comma-separated non-negative column indices (e.g. 0,2); adaptive engine only",
+    )
+    disc_p.add_argument(
+        "--categorical-kinds",
+        default=None,
+        help="Comma-separated idx:kind pairs (nominal|ordinal|binary, e.g. 0:nominal,2:ordinal); adaptive engine only",
+    )
     disc_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
     _add_human(sub.add_parser("distributed-status", help="List local and optional external distributed backend status"))
     us_p = _add_human(sub.add_parser("unified-status", help="Show unified status across AMDE 7.1.1, AIM ULTRA GA, V7.5, and V8"))
@@ -371,11 +422,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     s3_rep.add_argument("--ws", type=Path, required=True)
     s3_rep.add_argument("--out", type=Path, required=True)
 
+    anmc_p = sub.add_parser("anmc", help="Inspect ANMC specialist core status and security diagnostics")
+    anmc_sub = anmc_p.add_subparsers(dest="cmd", required=True)
+    _add_human(anmc_sub.add_parser("status"))
+    anmc_doc = _add_human(anmc_sub.add_parser("doctor"))
+    anmc_doc.add_argument("--weights-dir", type=Path, default=Path("/home/lnta/AMDE_BUILD_CACHE/weights"))
+
+    tel_p = sub.add_parser("telemetry", help="Summarize local ANMC execution ledger (zero network upload)")
+    tel_sub = tel_p.add_subparsers(dest="cmd", required=True)
+    tel_sum = _add_human(tel_sub.add_parser("summary"))
+    tel_sum.add_argument("--ledger", type=Path, default=Path("evidence/anmc_execution_ledger.jsonl"))
+
     args = parser.parse_args(argv)
     human = bool(getattr(args, "human", False))
 
     try:
         if args.group == "info":
+            from amde_v75.resources import ResourceControllerV2
+
             pin_path = args.agkti.parent / "AGKTI_PIN.json"
             agkti_pin = json.loads(pin_path.read_text(encoding="utf-8")) if pin_path.is_file() else None
             _emit(
@@ -402,6 +466,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             from amde_v75.adapters.aim_ultra_ga import AimUltraGaAdapter
             from amde_v75.compute import load_verified_native_core
             from amde_v75.knowledge import AgktiKnowledgeClient
+            from amde_v75.resources import ResourceControllerV2
             from amde_v8.profiles import inspect_profile
 
             nat = load_verified_native_core()
@@ -452,6 +517,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         ("--include-optional-gbdt", args.include_optional_gbdt),
                         ("--enable-feature-evolution", args.enable_feature_evolution),
                         ("--enable-stacking", args.enable_stacking),
+                        ("--categorical-indices", args.categorical_indices),
+                        ("--categorical-kinds", args.categorical_kinds),
                     )
                     if val is not None
                 ]
@@ -459,6 +526,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     raise ValidationError(
                         f"Adaptive-only flags {adaptive_only} are unsupported with --engine pipeline; pass --engine adaptive"
                     )
+            cat_indices = _parse_categorical_indices(args.categorical_indices) if args.categorical_indices is not None else None
+            cat_kinds = _parse_categorical_kinds(args.categorical_kinds) if args.categorical_kinds is not None else None
             X_rows, y_vals, cols = _load_csv_dataset(args.csv, args.target, args.task)
             if args.engine == "pipeline":
                 from amde_v8.pipeline import DiscoveryPipeline
@@ -497,6 +566,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 pruning_policy=args.pruning_policy,
                 enable_feature_evolution=args.enable_feature_evolution,
                 enable_stacking=args.enable_stacking,
+                categorical_indices=cat_indices,
+                categorical_kinds=cat_kinds,
             )
             payload_a = rep_a.to_dict()
             payload_a["next_replay_cmd"] = f"amde-v8 replay --ws {args.out} --bundle {rep_a.report_artifact_sha256}"
@@ -885,6 +956,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.cmd in ("approve", "reject"):
                 ev_type = "EVOLUTION_APPROVED_RECORD" if args.cmd == "approve" else "EVOLUTION_REJECTED_RECORD"
                 with WalEventLedger(args.ws / "ledger.sqlite3") as led:
+                    import hashlib
+
                     note_h = hashlib.sha256(args.note.encode("utf-8")).hexdigest()[:8]
                     ev = led.append(f"evo:{args.cmd}:{args.sha[:12]}:{note_h}", ev_type, {"proposal_sha256": args.sha, "note": args.note}, actor="human_reviewer")
                 _emit({"recorded": ev_type, "proposal_sha256": args.sha, "event_sha256": ev["event_sha256"], "note": "recorded only; no source files modified"}, human=human)
@@ -928,6 +1001,71 @@ def main(argv: Sequence[str] | None = None) -> int:
                 data = json.loads((args.ws / "scientific_report.json").read_text(encoding="utf-8"))
                 args.out.write_text(ScientificDiscoveryEngine.render_markdown_report(data), encoding="utf-8")
                 _emit({"wrote": str(args.out)}, human=human)
+                return 0
+
+        if args.group == "anmc":
+            from amde_v8.anmc import ANMC_DISABLE_ENV, ANMC_VERSION, is_anmc_disabled
+            from amde_v8.anmc.runtime import check_onnxruntime_safe_version
+            from amde_v8.native_kernels import backend_used
+
+            if args.cmd == "status":
+                ok_ort, ort_info = check_onnxruntime_safe_version()
+                _emit(
+                    {
+                        "anmc_version": ANMC_VERSION,
+                        "kill_switch_env": ANMC_DISABLE_ENV,
+                        "disabled": is_anmc_disabled(),
+                        "allow_auto_download": False,
+                        "native_kernels_backend": backend_used(),
+                        "onnxruntime_safe": ok_ort,
+                        "onnxruntime_info": ort_info,
+                        "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
+                    },
+                    human=human,
+                )
+                return 0
+            if args.cmd == "doctor":
+                ok_ort, ort_info = check_onnxruntime_safe_version()
+                wdir: Path = args.weights_dir
+                cached = sorted(p.name for p in wdir.iterdir() if p.is_dir()) if wdir.is_dir() else []
+                _emit(
+                    {
+                        "anmc_version": ANMC_VERSION,
+                        "disabled": is_anmc_disabled(),
+                        "allow_auto_download": False,
+                        "native_kernels_backend": backend_used(),
+                        "onnxruntime_safe": ok_ort,
+                        "onnxruntime_info": ort_info,
+                        "weights_dir": str(wdir),
+                        "weights_dir_exists": wdir.is_dir(),
+                        "cached_model_dirs": cached,
+                        "policy_excluded_models": ["microsoft/wavlm-base-plus:CC-BY-SA-3.0"],
+                        "heavy_ml_loaded": any(m in sys.modules for m in ("numpy", "sklearn", "torch", "lightgbm")),
+                    },
+                    human=human,
+                )
+                return 0
+
+        if args.group == "telemetry":
+            if args.cmd == "summary":
+                lpath: Path = args.ledger
+                if not lpath.is_file():
+                    raise FileNotFoundError(f"Ledger not found: {lpath}")
+                rows = [json.loads(line) for line in lpath.read_text(encoding="utf-8").splitlines() if line.strip()]
+                verdicts: dict[str, int] = {}
+                for r in rows:
+                    v = str(r.get("gate_verdict", "UNKNOWN"))
+                    verdicts[v] = verdicts.get(v, 0) + 1
+                _emit(
+                    {
+                        "ledger": str(lpath),
+                        "entries": len(rows),
+                        "wp_ids": [r.get("wp_id") for r in rows],
+                        "verdict_counts": verdicts,
+                        "network_upload": False,
+                    },
+                    human=human,
+                )
                 return 0
 
         return 1

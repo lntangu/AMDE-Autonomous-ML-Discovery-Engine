@@ -121,6 +121,7 @@ def discover_symbolic_equation(
     candidates_n: int = 240,
     max_depth: int = 2,
     seed: int = 42,
+    candidate_sampler: Any | None = None,
 ) -> dict[str, Any]:
     """Bounded AST-free symbolic search with complexity-vs-RMSE Pareto & held-out validation."""
     if not X_train or not X_test or len(X_train) != len(y_train) or len(X_test) != len(y_test):
@@ -144,7 +145,10 @@ def discover_symbolic_equation(
                 pool.append(SymExpr("mul", left=SymExpr("var", i), right=SymExpr("var", j)))
     pool = pool[:candidates_n]
     while len(pool) < candidates_n:
-        pool.append(_random_expr(rng, n_vars, max_depth))
+        if candidate_sampler is not None:
+            pool.append(candidate_sampler(rng, n_vars, max_depth))
+        else:
+            pool.append(_random_expr(rng, n_vars, max_depth))
 
     evaluated: list[dict[str, Any]] = []
     seen: set[str] = set()

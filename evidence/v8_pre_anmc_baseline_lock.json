@@ -1,0 +1,192 @@
+{
+  "schema_version": "amde.v8.pre_anmc_baseline_lock.v1",
+  "work_package_id": "WP-001",
+  "recorded_utc": "2026-12-27T11:39:00Z",
+  "repository": {
+    "remote_origin": "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine.git",
+    "canonical_root": "/home/lnta/AMDE_UNIFICATION_ARCHIVE/work/amde_unified",
+    "coordinator_worktree": "/home/lnta/AMDE_UNIFICATION_ARCHIVE/work/wt_amde_v8_teamwork",
+    "git_common_dir": "/home/lnta/AMDE_UNIFICATION_ARCHIVE/work/amde_unified/.git",
+    "execution_branch": "feat/v8-anmc-and-final-opt",
+    "base_commit_sha": "1279c4f66e3670f56e03a58dfc798fd96e1ab2b2",
+    "protected_refs": {
+      "origin_main": "c79afb30c049de85ce6cd64ea0576d9778b7f097",
+      "origin_develop": "c79afb30c049de85ce6cd64ea0576d9778b7f097"
+    },
+    "build_cache_root": "/home/lnta/AMDE_BUILD_CACHE"
+  },
+  "github_pr_stack_live": [
+    {
+      "number": 58,
+      "state": "OPEN",
+      "base": "main",
+      "base_sha": "c79afb30c049de85ce6cd64ea0576d9778b7f097",
+      "head": "feat/v8-post-pr57-reliability-and-discovery",
+      "head_sha": "d9948ef13bbed1aeaf3d3591e9d5062c3707f94e",
+      "mergeable": "MERGEABLE",
+      "merge_state_status": "CLEAN",
+      "checks_total": 38,
+      "checks_ok": 38,
+      "checks_fail": 0
+    },
+    {
+      "number": 59,
+      "state": "OPEN",
+      "base": "feat/v8-post-pr57-reliability-and-discovery",
+      "base_sha": "d9948ef13bbed1aeaf3d3591e9d5062c3707f94e",
+      "head": "feat/v8-aim-unified-integration-and-ceiling",
+      "head_sha": "eb01ab09a7aefd5664f9b9332e576d0fa0df4d5d",
+      "mergeable": "MERGEABLE",
+      "merge_state_status": "CLEAN",
+      "checks_total": 33,
+      "checks_ok": 33,
+      "checks_fail": 0
+    },
+    {
+      "number": 60,
+      "state": "OPEN",
+      "base": "feat/v8-aim-unified-integration-and-ceiling",
+      "base_sha": "eb01ab09a7aefd5664f9b9332e576d0fa0df4d5d",
+      "head": "feat/v8-systematic-opt-and-nd-completion",
+      "head_sha": "1279c4f66e3670f56e03a58dfc798fd96e1ab2b2",
+      "mergeable": "MERGEABLE",
+      "merge_state_status": "CLEAN",
+      "checks_total": 33,
+      "checks_ok": 33,
+      "checks_fail": 0
+    }
+  ],
+  "branch_protection_and_rulesets": {
+    "classic_branch_protection_main": "HTTP_404_NOT_CONFIGURED",
+    "classic_branch_protection_develop": "HTTP_404_NOT_CONFIGURED",
+    "active_repository_rulesets": [
+      {
+        "id": 26504880,
+        "name": "AMDE",
+        "enforcement": "active",
+        "include": [],
+        "rules": ["deletion", "non_fast_forward", "copilot_code_review"]
+      },
+      {
+        "id": 30416981,
+        "name": "amde-v7-5-foundation-protection",
+        "enforcement": "active",
+        "include": ["refs/heads/amde/v7.5-foundation"],
+        "rules": ["deletion", "non_fast_forward"]
+      },
+      {
+        "id": 30416979,
+        "name": "release-amde-automl-protection",
+        "enforcement": "active",
+        "include": ["refs/heads/release-amde-automl"],
+        "rules": ["deletion", "non_fast_forward", "pull_request", "required_status_checks"]
+      },
+      {
+        "id": 30495101,
+        "name": "unified-five-branch-protection",
+        "enforcement": "active",
+        "include": [
+          "refs/heads/main",
+          "refs/heads/develop",
+          "refs/heads/experiment",
+          "refs/heads/docs",
+          "refs/heads/failure-knowledge"
+        ],
+        "rules": ["deletion", "non_fast_forward"]
+      }
+    ],
+    "note": "Do NOT infer lack of protection from classic branch-protection HTTP 404 alone; active repository rulesets protect main, develop, experiment, docs, failure-knowledge, amde/v7.5-foundation, and release-amde-automl."
+  },
+  "hardware_and_resource_snapshot": {
+    "observation_date_utc": "2026-12-27",
+    "note": "Dated live observation; re-probe before expensive jobs.",
+    "cpu_model": "Intel(R) Core(TM) i7-8850H CPU @ 2.60GHz",
+    "hypervisor": "Microsoft",
+    "wsl_visible_cores": 3,
+    "wsl_threads_per_core": 2,
+    "wsl_logical_cpus": 6,
+    "cpuset_cpus_effective": "0-5",
+    "cgroup_cpu_max": "ABSENT",
+    "cgroup_memory_max": "ABSENT",
+    "cgroup_memory_swap_max": "ABSENT",
+    "ram_total": "11Gi",
+    "ram_available": "5.6Gi",
+    "swap_total": "4.0Gi",
+    "root_ext4_avail": "831G",
+    "tmp_tmpfs_avail": "1.6G",
+    "gpu": {
+      "name": "Quadro P2000",
+      "compute_capability": "6.1",
+      "driver_version": "582.78",
+      "vram_total_mib": 4096,
+      "vram_free_mib": 3897,
+      "sys_python_torch": "2.14.1+cpu (cuda=False)",
+      "apex_env_torch": "2.14.1+cu130 (cuda=True, matmul FAILED: cudaErrorNoKernelImageForDevice)"
+    }
+  },
+  "baseline_checks": {
+    "verify_v7_5_provenance": {
+      "command": "python3 scripts/aim_ultra/verify_v7_5_provenance.py --mode branch --historical-tag v7.1.1 --json",
+      "exit_code": 0,
+      "passed": true,
+      "release_manifest_byte_identical": true,
+      "release_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+      "v7_1_1_total_entries": 1274,
+      "v7_1_1_unchanged_count": 1259,
+      "v7_5_verified_deltas": 15,
+      "research_entry_count": 5504,
+      "tracked_count": 6780
+    },
+    "validate_governance": {
+      "command": "python3 scripts/validate_governance.py --repo-root . --require-failure-records",
+      "exit_code": 0,
+      "summary": "GOVERNANCE_STATUS=PASS errors=0 fk=OK(18) tags=PASS branches=SKIPPED"
+    },
+    "ruff_check": {
+      "command": "ruff check src/amde_v75 src/amde_v8 tests/test_*.py scripts/validate_governance.py --select F,B,E9",
+      "exit_code": 0,
+      "summary": "All checks passed!"
+    },
+    "lazy_import_and_classic_isolation": {
+      "command": "PYTHONPATH=src python3 -c \"import sys, amde_v75, amde_v8; ...\"",
+      "exit_code": 0,
+      "lazy_bad": []
+    },
+    "cargo_fmt_and_test_locked": {
+      "command": "cargo fmt --manifest-path rust/amde_v75_core/Cargo.toml -- --check && cargo test --manifest-path rust/amde_v75_core/Cargo.toml --locked -j 3",
+      "cargo_target_dir": "/home/lnta/AMDE_BUILD_CACHE/cargo",
+      "exit_code": 0,
+      "passed": 4,
+      "failed": 0
+    },
+    "pytest_v75_foundation": {
+      "command": "PYTHONPATH=src python3 -m pytest tests/test_v75_foundation.py -q",
+      "exit_code": 0,
+      "passed": 13,
+      "skipped": 1,
+      "failed": 0,
+      "duration_s": 5.56
+    }
+  },
+  "preserved_evidence_sha256": {
+    "evidence/AMDE_V8_QUALIFICATION_MATRIX.json": "154a60fe09fd91679aec1bedf8a80a10b12e0789be26d7e3eefa38ddf7fd91c1",
+    "evidence/optimization_benchmark_results.json": "0527cc2ab0cab068d66258e263c5c6e2fe3c82daf7969a0466341f110e56e7b3",
+    "evidence/performance_baseline.json": "37ee1ad7b100d1453a554b288b9c10e62cbf6554e5c67c8e51d81b8bc72ae878",
+    "evidence/regression_comparison.json": "9132a99c136d3c6a251b3340519b3c23cb21b55c81fcee609d7014490b817f3f",
+    "evidence/resource_efficiency_report.json": "7f06d9d10e82d46aa2796dd4458d90246786403ce967ab365adc476f428cde47",
+    "evidence/modality_evaluation_matrix.json": "fa32933d8d23fe717909ec30fa9c577f01742f8b17fb4d586c05c72e65be1153",
+    "evidence/external_automl_benchmark_v3.json": "dd3c1ed8f6c6da48a0e23f5ac2d90cb40ded461827f049377dcf633e5832c253",
+    "evidence/voi_world_model_calibration_v2_104plus.json": "5070b6692500d879c5cf206ecbfbabe6ec4f5914e0811ee3d18979858260c1cb",
+    "evidence/neural_fp32_vs_int8_eval_v1.json": "d61028ff23c8974be1a1b1ae3e1e3264e2e224bd12922dd0be560b747d05922c",
+    "evidence/aim_v3_candidate_inventory_and_shortfall.json": "f55996db199ff0c73a5b109a325f1064ae2e75517832dc6e355b695fea058ea2"
+  },
+  "unresolved_baseline_limitations": [
+    "Quadro P2000 (sm_61) is incompatible with torch 2.14.1+cu130 in /home/lnta/apex_env; CPU-first default remains mandatory.",
+    "Root cgroup exposes cpuset.cpus.effective=0-5 without cpu.max/memory.max caps; strict 2 GiB cgroup-v2 tests must be invoked explicitly via systemd-run.",
+    "VOI calibration remains UNCALIBRATED (v2 Brier 0.25382 vs constant 0.24972 on 116 holdout, 101 strict dedup).",
+    "Tabular regression ensemble mean rank remains 6.0 vs AutoGluon 2.4 on external_automl_benchmark_v3; Caruana simplex_fista underpowered (n=7 clusters).",
+    "Upstream unfixed CVEs remain tracked: lightgbm==4.7.0 (CVE-2026-92786), pillow==13.0.0 (CVE-2026-137940 and 2026 EPS/TIFF/CMS CVEs).",
+    "Signing remains UNSIGNED_SHA256_VERIFIED_ONLY; DEC-003/004/005 (WP-016/017) remain unauthorized."
+  ],
+  "gate_verdict": "PASS"
+}
