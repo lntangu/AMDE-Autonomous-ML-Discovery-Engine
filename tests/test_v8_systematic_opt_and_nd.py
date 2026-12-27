@@ -99,6 +99,27 @@ def test_audio_rfft_matches_pure_python_fallback_and_is_lazy(monkeypatch: pytest
 
     with pytest.raises(ValidationError):
         extract_audio_features([0.0] * 200 + [float("nan")] + [0.0] * 20, 16000)
+    with pytest.raises(ValidationError):
+        extract_audio_features([True] * 16, 16000)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        extract_audio_features(["0.1"] * 16, 16000)  # type: ignore[arg-type]
+    # Phase 1: extreme-value finite audio (1e-320, 1e-200, 1e150, 1e200, 3e306, 1e307, 1e308) + parity
+    for scale in (1e-320, 1e-200, 1e-100, 1e150, 1e200, 3e306, 1e307, 1e308):
+        s_ext = [scale * math.sin(2.0 * math.pi * 440.0 * i / 16000.0) for i in range(256)]
+        f_ext = extract_audio_features(s_ext, 16000)
+        assert all(math.isfinite(v) for v in f_ext)
+        assert abs(math.sqrt(sum(v * v for v in f_ext)) - 1.0) < 1e-9
+        monkeypatch.setattr(builtins, "__import__", _block_numpy)
+        f_ext_py = extract_audio_features(s_ext, 16000)
+        monkeypatch.setattr(builtins, "__import__", real_import)
+        assert max(abs(a - b) for a, b in zip(f_ext, f_ext_py, strict=True)) < 1e-12
+    # DC 1e-100 parity check (U-02: exact FFT vs naive-DFT floor rounding is ~1.8e-12 across scales including 1.0)
+    s_dc = [1e-100] * 1024
+    f_dc_fast = extract_audio_features(s_dc, 16000)
+    monkeypatch.setattr(builtins, "__import__", _block_numpy)
+    f_dc_py = extract_audio_features(s_dc, 16000)
+    monkeypatch.setattr(builtins, "__import__", real_import)
+    assert max(abs(a - b) for a, b in zip(f_dc_fast, f_dc_py, strict=True)) < 1e-11
 
     proc = subprocess.run(
         [sys.executable, "-c", "import sys, amde_v8.modalities.audio; assert 'numpy' not in sys.modules"],
@@ -178,6 +199,47 @@ def test_distributed_batch_commit_semantics_and_symlink_guard(tmp_path: Path) ->
     assert v_lru["ok"] is True
     assert v_lru["dedup_watermark"]["msg"] == "SYNCED"
     assert len(v_lru["partitions"]) >= 20
+
+    # Phase 2.1: multi-thread concurrent batch commits + deleted dedup_db recovery + synchronous=FULL check
+    import threading
+    wal_cc = LocalPartitionedWalLog(tmp_path / "wal_cc")
+    cas_cc = LocalCasObjectStore(tmp_path / "cas_cc")
+    dig_cc = cas_cc.put_bytes(b'{"cc":1}')
+    errs: list[Exception] = []
+
+    def _worker(wid: int) -> None:
+        try:
+            batch = [_make_worker_art(f"cc_{wid}_{j}", f"p{wid % 3}", 0, GENESIS_HASH, dig_cc) for j in range(15)]
+            out_cc = wal_cc.commit_worker_results_batch(batch, object_store=cas_cc, allow_stale_parent=True)
+            assert all(o["status"] == "COMMITTED" for o in out_cc)
+        except Exception as exc:
+            errs.append(exc)
+
+    threads = [threading.Thread(target=_worker, args=(w,)) for w in range(4)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert not errs, errs
+    assert wal_cc.verify_all()["coordinator"]["count"] == 60
+    assert wal_cc.verify_all()["dedup_watermark"]["msg"] == "SYNCED"
+
+    # U-12: verify PRAGMA synchronous==2 (FULL) on coordinator and dedup DBs + restart recovery after dedup_db loss
+    import sqlite3
+    from contextlib import closing
+    for dbp in (wal_cc.coordinator_db, wal_cc.dedup_db):
+        with closing(sqlite3.connect(str(dbp))) as _c:
+            assert _c.execute("PRAGMA synchronous").fetchone()[0] == 2
+    wal_cc.dedup_db.unlink()
+    wal_restarted = LocalPartitionedWalLog(tmp_path / "wal_cc")
+    dup_out = wal_restarted.commit_worker_results_batch(
+        [_make_worker_art("cc_0_0", "p0", 0, GENESIS_HASH, dig_cc)],
+        object_store=cas_cc,
+        allow_stale_parent=True,
+    )
+    assert dup_out[0]["status"] == "DUPLICATE_IGNORED"
+    v_rec = wal_restarted.verify_all()
+    assert v_rec["ok"] is True and v_rec["dedup_watermark"]["msg"] == "SYNCED"
 
     # Symlink sidecar guard via _reject_symlinks_str
     sym_target = tmp_path / "target"
@@ -288,6 +350,81 @@ def test_spatiotemporal_4d_features_supervised_and_causal(tmp_path: Path) -> Non
     assert all(math.isfinite(p) for p in r_big.predictions)
     assert math.isfinite(r_big.metrics["rmse_damped_trend"])
 
+    # Phase 1.1: extreme-value 4D feature extraction, analyze_spatiotemporal_4d, l2_normalize, cosine_sim
+    from amde_v8.modalities import cosine_sim, l2_normalize
+    for sc in (1e-200, 1e100, 1e150, 1e200):
+        ve = [[[[sc * (1.0 + 0.1 * t), sc * 0.8], [sc * 0.5, sc * 1.2]], [[sc * 0.9, sc * 1.1], [sc * 0.7, sc * 1.3]]] for t in range(4)]
+        fe = extract_4d_spatiotemporal_features(ve)
+        assert len(fe) == 24 and all(math.isfinite(x) for x in fe)
+        assert abs(math.sqrt(sum(x * x for x in fe)) - 1.0) < 1e-9
+        assert extract_4d_spatiotemporal_features(ve) == fe  # deterministic
+        assert all(math.isfinite(x) for x in l2_normalize([sc, -sc, 0.5 * sc]))
+        assert abs(cosine_sim([sc, 2.0 * sc], [sc, 2.0 * sc]) - 1.0) < 1e-12
+    # Near-float64-max constant volume succeeds; extreme opposite-signed difference raises ValidationError
+    v_max = [[[[1e307, 1e307], [1e307, 1e307]]] for _ in range(3)]
+    fe_max = extract_4d_spatiotemporal_features(v_max)
+    assert len(fe_max) == 24 and all(math.isfinite(x) for x in fe_max)
+    v_opp = [[[[1e308, -1e308], [0.0, 0.0]]] for _ in range(3)]
+    with pytest.raises(ValidationError):
+        extract_4d_spatiotemporal_features(v_opp)
+    v_opp_t = [[[[1e308]]], [[[-1e308]]], [[[0.0]]]]
+    with pytest.raises(ValidationError):
+        analyze_spatiotemporal_4d(v_opp_t)
+    # Mixed extreme magnitude + analyze_spatiotemporal_4d 1e200 succeeds cleanly
+    an_big = analyze_spatiotemporal_4d(big_vol)
+    assert math.isfinite(an_big.metrics["mean_flux"]) and math.isfinite(an_big.metrics["max_flux"])
+    # Scale-covariant indices (excluding dimensionless pk_f=9, occ_m=14, occ_delta=15) preserve direction across 1.0 vs 1e150
+    v_1 = [[[[1.0 + 0.1 * t, 0.5], [0.2, 1.3]]] for t in range(4)]
+    v_150 = [[[[1e150 * (1.0 + 0.1 * t), 1e150 * 0.5], [1e150 * 0.2, 1e150 * 1.3]]] for t in range(4)]
+    f_1 = extract_4d_spatiotemporal_features(v_1, threshold=0.0)
+    f_150 = extract_4d_spatiotemporal_features(v_150, threshold=0.0)
+    cov_idx = [i for i in range(24) if i not in (9, 14, 15)]
+    assert abs(cosine_sim([f_1[i] for i in cov_idx], [f_150[i] for i in cov_idx]) - 1.0) < 1e-12
+    # StreamingMeanVariance strict type & overflow checks
+    from amde_v8.nd_data import StreamingMeanVariance
+    smv = StreamingMeanVariance()
+    with pytest.raises(ValidationError):
+        smv.update_chunk(0, [True, 1.0])  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        smv.update_chunk(0, [1e200, -1e200])
+    smv.update_chunk(0, [float("nan"), 2.0, 4.0], reject_nonfinite=False)
+    assert smv.count == 2 and abs(smv.mean - 3.0) < 1e-12
+    with pytest.raises(ValidationError):
+        smv.update_chunk(3, [np.bool_(True)], reject_nonfinite=False)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        smv.update_chunk(3, [np.array([1.0, 2.0])], reject_nonfinite=False)  # type: ignore[arg-type]
+    # U-03: dimensionless radial_contrast / mu_i ratio invariant across 1e-300..1e308 spacing (zero clamp/overflow)
+    v4 = [[[[float(z == 1 or z == 2) for x in range(4)] for y in range(4)] for z in range(4)] for _ in range(2)]
+    f_sp1 = extract_4d_spatiotemporal_features(v4, spacing=(1.0, 1.0, 1.0))
+    f_tiny = extract_4d_spatiotemporal_features(v4, spacing=(1e-300, 1e-300, 1e-300))
+    f_huge = extract_4d_spatiotemporal_features(v4, spacing=(1e308, 1e308, 1e308))
+    ratio_1 = f_sp1[13] / f_sp1[0]
+    assert f_tiny[13] > 0.0 and abs((f_tiny[13] / f_tiny[0]) - ratio_1) < 1e-12
+    assert f_huge[13] > 0.0 and abs((f_huge[13] / f_huge[0]) - ratio_1) < 1e-12
+    # U-04: negative checkpoint state & bool volume with next_t==T rejected; 1e-15 anomaly detected
+    ck_neg = tmp_path / "ck_neg.json"
+    v_ok2 = [[[[1.0]]], [[[2.0]]]]
+    analyze_spatiotemporal_4d(v_ok2, checkpoint_path=ck_neg)
+    ck_obj = json.loads(ck_neg.read_text(encoding="utf-8"))
+    ck_obj["flux_curve"] = [-999.0]
+    ck_neg.write_text(json.dumps(ck_obj), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        analyze_spatiotemporal_4d(v_ok2, checkpoint_path=ck_neg)
+    v_anom_15 = [[[[0.0]]], [[[1e-15]]], [[[2e-15]]], [[[3e-15]]], [[[1e-13]]]]
+    assert analyze_spatiotemporal_4d(v_anom_15).metrics["anomaly_timesteps"] == [4]
+    # U-09: constant 1e308 causal forecast stays finite
+    v_308 = [[[[1e308]]] for _ in range(5)]
+    r_308 = forecast_4d_energy_causal(v_308, horizon=1, min_train=3)
+    assert all(math.isfinite(p) for p in r_308.predictions)
+    # U-07: ndarray rejected as ValidationError (never ValueError)
+    with pytest.raises(ValidationError):
+        l2_normalize([np.array([1.0, 2.0])])  # type: ignore[list-item]
+    # Verify non-finite & inf rejection in 4D
+    bad_inf = _synth_4d_volume(3, 2, 2, 2, 1.0, 0.1)
+    bad_inf[0][0][0][0] = float("-inf")
+    with pytest.raises(ValidationError):
+        extract_4d_spatiotemporal_features(bad_inf)
+
     # Causal forecast beats naive on linear ramp AND obeys strict no-future-lookahead
     ramp = _synth_4d_volume(10, 2, 2, 2, 1.0, 1.0)
     r_fc = forecast_4d_energy_causal(ramp, horizon=1, min_train=3)
@@ -328,6 +465,25 @@ def test_spatial_3d_anisotropy_and_regression() -> None:
         regress_point_clouds(tr_c, tr_y, te_c, l2="0.1")  # type: ignore[arg-type]
     with pytest.raises(ValidationError):
         extract_point_cloud_features(pts, spacing=("1.0", "2.0", "3.0"))  # type: ignore[arg-type]
+    # Phase 1.3: extreme-value 3D point cloud & voxel safety
+    pts_big = [(1e200 * x, 1e200 * y, 1e200 * z) for x, y, z in pts]
+    fb = extract_point_cloud_features(pts_big)
+    assert all(math.isfinite(v) for v in fb)
+    with pytest.raises(ValidationError):
+        extract_voxel_features([[[1.0]]], threshold=True)  # type: ignore[arg-type]
+    assert all(math.isfinite(v) for v in extract_voxel_features([[[1e307, 1e307]]]))
+    # U-01: detect_point_cloud_outliers raises ValidationError instead of returning NaN on 1.5e308 hypot overflow
+    from amde_v8.modalities.spatial_3d import detect_point_cloud_outliers
+    with pytest.raises(ValidationError):
+        detect_point_cloud_outliers([(1.5e308, 1.5e308, 0.0), (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0)])
+    # U-05: 1e-200 aspect ratio preserved & 100-cluster + 1.5e308 outlier stays finite
+    from amde_v8.modalities import cosine_sim
+    f_tiny = extract_point_cloud_features([(0.0, 0.0, 0.0), (1e-200, 0.0, 0.0), (0.0, 1e-200, 0.0), (0.0, 0.0, 1e-200)])
+    f_unit = extract_point_cloud_features([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)])
+    assert abs(cosine_sim(f_tiny[:6], f_unit[:6]) - 1.0) < 1e-12
+    assert f_tiny[3] > 0.4 and f_tiny[4] > 0.4  # non-collapsed aspect ratios
+    pts_out = [(0.0, 0.0, 0.0)] * 100 + [(1.5e308, 1.5e308, 0.0)]
+    assert all(math.isfinite(v) for v in extract_point_cloud_features(pts_out))
 
 
 def test_cross_modal_nan_guard_and_dropout() -> None:
@@ -350,6 +506,24 @@ def test_cross_modal_nan_guard_and_dropout() -> None:
     bad_te = {"m1": [[float("nan"), 0.0], [0.0, 1.0]], "m2": te["m2"]}
     with pytest.raises(ValidationError):
         fuse_multimodal_classify(tr, ty, bad_te, [0, 1])
+
+    # Phase 1.2: strict cross-modal type rejection (bool, np.bool_, str, bytes, complex, inf) in train/test/weights
+    for bad_val in (True, np.bool_(False), "1.0", b"1.0", complex(1.0, 0.0), float("inf"), float("-inf")):
+        bad_tr = {"m1": [[bad_val, 0.0], [1.1, 0.1], [0.0, 1.0], [0.1, 1.1]], "m2": tr["m2"]}
+        with pytest.raises(ValidationError):
+            fuse_multimodal_classify(bad_tr, ty, te, [0, 1])
+        bad_t = {"m1": [[bad_val, 0.0], [0.0, 1.0]], "m2": te["m2"]}
+        with pytest.raises(ValidationError):
+            fuse_multimodal_classify(tr, ty, bad_t, [0, 1])
+    with pytest.raises(ValidationError):
+        fuse_multimodal_classify(tr, ty, te, [0, 1], weights={"m1": True, "m2": 1.0})  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        fuse_multimodal_classify(tr, ty, te, [0, 1], weights={"m1": "1.0", "m2": 1.0})  # type: ignore[arg-type]
+    # U-06 & U-10: 1e308 weights do not overflow w_sum; unknown weight keys rejected
+    r_wbig = fuse_multimodal_classify(tr, ty, te, [0, 1], weights={"m1": 1e308, "m2": 1e308})
+    assert r_wbig.metrics["accuracy"] == 1.0
+    with pytest.raises(ValidationError):
+        fuse_multimodal_classify(tr, ty, te, [0, 1], weights={"m1": 1.0, "m2": 1.0, "unknown": 1.0})
 
 
 def test_caruana_vectorized_parity_and_simplex_asymmetric_blend(monkeypatch: pytest.MonkeyPatch) -> None:

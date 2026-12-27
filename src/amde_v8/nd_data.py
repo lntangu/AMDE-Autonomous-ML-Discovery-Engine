@@ -132,17 +132,38 @@ class StreamingMeanVariance:
     def update_chunk(self, offset: int, values: Sequence[float], *, reject_nonfinite: bool = True) -> None:
         if offset < self.last_offset:
             raise ValidationError(f"Non-monotonic chunk offset {offset} < {self.last_offset}")
+        from amde_v8.modalities import require_finite_real
+
         cnt, mean, m2 = self.count, self.mean, self.m2
-        for raw in values:
-            x = float(raw)
-            if not math.isfinite(x):
+        for i, raw in enumerate(values):
+            try:
+                x = require_finite_real(raw, f"stream[{offset + i}]")
+            except ValidationError:
                 if reject_nonfinite:
-                    raise ValidationError(f"Non-finite value in stream at offset {offset}: {x!r}")
-                continue
+                    raise
+                # Only skip NaN/Inf real floats when reject_nonfinite=False; reject ndarrays/bool/np.bool_/str/etc.
+                cand = raw
+                if type(raw).__module__ == "numpy":
+                    if type(raw).__name__ == "ndarray" or getattr(raw, "ndim", 0) != 0:
+                        raise
+                    if hasattr(raw, "item"):
+                        try:
+                            cand = raw.item()
+                        except (TypeError, ValueError):
+                            raise
+                if isinstance(cand, float) and not math.isfinite(cand):
+                    continue
+                raise
             cnt += 1
             delta = x - mean
+            if not math.isfinite(delta):
+                raise ValidationError(f"StreamingMeanVariance delta overflowed float64 at offset {offset + i}")
             mean += delta / cnt
-            m2 += delta * (x - mean)
+            delta2 = x - mean
+            inc = delta * delta2
+            if not math.isfinite(inc) or not math.isfinite(m2 + inc):
+                raise ValidationError(f"StreamingMeanVariance variance accumulator overflowed float64 at offset {offset + i}")
+            m2 += inc
         self.count, self.mean, self.m2 = cnt, mean, m2
         self.last_offset = offset + len(values)
 

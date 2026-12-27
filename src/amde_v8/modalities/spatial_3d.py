@@ -8,6 +8,7 @@ from typing import Any, Sequence
 from amde_v75.core import ValidationError
 from amde_v8.modalities import (
     ModalityResult,
+    _scaled_mean,
     accuracy,
     l2_normalize,
     macro_f1,
@@ -42,38 +43,53 @@ def extract_point_cloud_features(
             require_finite_real(p[1], "point.y") * sy,
             require_finite_real(p[2], "point.z") * sz,
         ))
-    cx = sum(p[0] for p in pts_scaled) / n
-    cy = sum(p[1] for p in pts_scaled) / n
-    cz = sum(p[2] for p in pts_scaled) / n
+    if any(not math.isfinite(c) for p in pts_scaled for c in p):
+        raise ValidationError("Scaled 3D point coordinates overflowed float64 range")
+    cx = _scaled_mean([p[0] for p in pts_scaled])
+    cy = _scaled_mean([p[1] for p in pts_scaled])
+    cz = _scaled_mean([p[2] for p in pts_scaled])
     centered = [(p[0] - cx, p[1] - cy, p[2] - cz) for p in pts_scaled]
+    if any(not math.isfinite(c) for p in centered for c in p):
+        raise ValidationError("Centered 3D point coordinates overflowed float64 range")
 
-    var_x = sum(p[0] ** 2 for p in centered) / n
-    var_y = sum(p[1] ** 2 for p in centered) / n
-    var_z = sum(p[2] ** 2 for p in centered) / n
+    max_c = max((abs(c) for p in centered for c in p), default=0.0)
+    c_scale = max_c if max_c > 0.0 else 1.0
+    var_x = sum((p[0] / c_scale) ** 2 for p in centered) / n
+    var_y = sum((p[1] / c_scale) ** 2 for p in centered) / n
+    var_z = sum((p[2] / c_scale) ** 2 for p in centered) / n
     ext_x = max(p[0] for p in centered) - min(p[0] for p in centered)
     ext_y = max(p[1] for p in centered) - min(p[1] for p in centered)
     ext_z = max(p[2] for p in centered) - min(p[2] for p in centered)
+    if not (math.isfinite(ext_x) and math.isfinite(ext_y) and math.isfinite(ext_z)):
+        raise ValidationError("3D point-cloud extents overflowed float64 range")
 
-    radii = [math.sqrt(p[0] ** 2 + p[1] ** 2 + p[2] ** 2) for p in centered]
-    r_mean = sum(radii) / n
-    r_std = math.sqrt(sum((r - r_mean) ** 2 for r in radii) / n)
+    # Compute radii in c_scale-normalized space (immune to 1.5e308 hypot overflow & 1e-200 underflow).
+    radii_s = [math.hypot(p[0] / c_scale, p[1] / c_scale, p[2] / c_scale) for p in centered]
+    r_mean_s = _scaled_mean(radii_s)
+    r_max_s = max(abs(r - r_mean_s) for r in radii_s)
+    r_std_s = 0.0 if r_max_s == 0.0 else r_max_s * math.sqrt(sum(((r - r_mean_s) / r_max_s) ** 2 for r in radii_s) / n)
+    r_cv = 0.0 if r_mean_s == 0.0 else r_std_s / r_mean_s
 
     # Sorted axis variances approximate PCA linearity/planarity/sphericity proxies
     eigs = sorted((var_x, var_y, var_z), reverse=True)
-    e_sum = sum(eigs) + 1e-12
-    linearity = (eigs[0] - eigs[1]) / e_sum
-    planarity = (eigs[1] - eigs[2]) / e_sum
-    sphericity = eigs[2] / e_sum
+    e_sum = sum(eigs)
+    if e_sum == 0.0:
+        linearity = planarity = sphericity = 0.0
+    else:
+        linearity = (eigs[0] - eigs[1]) / e_sum
+        planarity = (eigs[1] - eigs[2]) / e_sum
+        sphericity = eigs[2] / e_sum
 
     exts = sorted((ext_x, ext_y, ext_z), reverse=True)
-    ext_scale = exts[0] + 1e-12
+    ext_ratio_1 = 0.0 if exts[0] == 0.0 else exts[1] / exts[0]
+    ext_ratio_2 = 0.0 if exts[0] == 0.0 else exts[2] / exts[0]
     return l2_normalize([
         linearity,
         planarity,
         sphericity,
-        exts[1] / ext_scale,
-        exts[2] / ext_scale,
-        r_std / (r_mean + 1e-12),
+        ext_ratio_1,
+        ext_ratio_2,
+        r_cv,
         ext_x,
         ext_y,
         ext_z,
@@ -81,6 +97,7 @@ def extract_point_cloud_features(
 
 
 def extract_voxel_features(voxels_dhw: Sequence[Sequence[Sequence[float]]], *, threshold: float = 0.0) -> list[float]:
+    thr = require_finite_real(threshold, "threshold")
     d = len(voxels_dhw)
     if d == 0 or not voxels_dhw[0] or not voxels_dhw[0][0]:
         raise ValidationError("Empty 3D voxel volume")
@@ -89,23 +106,35 @@ def extract_voxel_features(voxels_dhw: Sequence[Sequence[Sequence[float]]], *, t
         if len(plane) != h or any(len(row) != w for row in plane):
             raise ValidationError(f"Inconsistent 3D voxel slice shape at z={z}; expected ({h}, {w})")
     occ = 0
-    total_val = 0.0
     max_val = -math.inf
     z_prof = [0.0] * d
+    t_scale = 0.0
+    t_sval = 0.0
     for z in range(d):
-        s_z = 0.0
+        z_scale = 0.0
+        z_sval = 0.0
         for y in range(h):
             for x in range(w):
                 val = require_finite_real(voxels_dhw[z][y][x], f"voxel({z},{y},{x})")
-                s_z += val
-                total_val += val
-                if val > threshold:
+                av = abs(val)
+                if av > z_scale:
+                    z_sval = z_sval * (z_scale / av if z_scale > 0.0 else 0.0)
+                    z_scale = av
+                if z_scale > 0.0:
+                    z_sval += val / z_scale
+                if av > t_scale:
+                    t_sval = t_sval * (t_scale / av if t_scale > 0.0 else 0.0)
+                    t_scale = av
+                if t_scale > 0.0:
+                    t_sval += val / t_scale
+                if val > thr:
                     occ += 1
                 if val > max_val:
                     max_val = val
-        z_prof[z] = s_z / (h * w)
+        z_prof[z] = 0.0 if z_scale == 0.0 else z_scale * (z_sval / (h * w))
     total = d * h * w
-    return l2_normalize([occ / total, total_val / total, max_val] + z_prof[:8])
+    mean_val = 0.0 if t_scale == 0.0 else t_scale * (t_sval / total)
+    return l2_normalize([occ / total, mean_val, max_val] + z_prof[:8])
 
 
 def classify_point_clouds(
@@ -133,16 +162,36 @@ def detect_point_cloud_outliers(points_xyz: Sequence[Sequence[float]], *, k: int
     n = len(points_xyz)
     if n <= k:
         raise ValidationError(f"Need > k ({k}) points for kNN outlier scoring")
-    if any(len(p) < 3 or any(not math.isfinite(float(p[c])) for c in range(3)) for p in points_xyz):
+    pts_clean = [
+        (
+            require_finite_real(p[0], "point[0]"),
+            require_finite_real(p[1], "point[1]"),
+            require_finite_real(p[2], "point[2]"),
+        )
+        for p in points_xyz
+        if len(p) >= 3
+    ]
+    if len(pts_clean) != n:
         raise ValidationError("Each 3D point must contain 3 finite (x, y, z) coordinates")
     scores: list[float] = []
     for i in range(n):
-        dists = sorted(
-            math.sqrt(sum((float(points_xyz[i][c]) - float(points_xyz[j][c])) ** 2 for c in range(3)))
-            for j in range(n)
-            if j != i
-        )
-        scores.append(round(sum(dists[:k]) / k, 6))
+        pi = pts_clean[i]
+        dists: list[float] = []
+        for j in range(n):
+            if j == i:
+                continue
+            pj = pts_clean[j]
+            dx, dy, dz = pi[0] - pj[0], pi[1] - pj[1], pi[2] - pj[2]
+            if not (math.isfinite(dx) and math.isfinite(dy) and math.isfinite(dz)):
+                raise ValidationError("3D kNN distance difference overflowed float64 range")
+            dist = math.hypot(dx, dy, dz)
+            if not math.isfinite(dist):
+                raise ValidationError("3D kNN Euclidean distance overflowed float64 range")
+            dists.append(dist)
+        dists.sort()
+        kd = dists[:k]
+        m_d = max(kd)
+        scores.append(round(0.0 if m_d == 0.0 else m_d * (sum(d / m_d for d in kd) / k), 6))
     return ModalityResult("spatial_3d", "anomaly_detection", "amde.v8.spatial3d_knn_outlier", {"max_score": max(scores)}, scores, 3)
 
 

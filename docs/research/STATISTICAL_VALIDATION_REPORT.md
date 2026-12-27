@@ -37,7 +37,7 @@ Why:
 2. `n=7` clusters is strictly below the mandatory `n >= 12` independent real-dataset confirmatory power floor required to survive Holm-Bonferroni (`m=5`, `alpha=0.05`).
 3. `greedy_50` (`p = 0.04688` unadjusted) does not clear Holm-adjusted significance across multiple comparisons, and `simplex_fista` yields `p = 0.10938`.
 
-Decision: keep `mode="greedy", early_stop=True` as the backwards-compatible default (accelerated `10.33×` with `0.0` parity diff), expose `mode="simplex"` and `early_stop=False` as opt-in, and gate default promotion on `OPT-08` (`n >= 12` real regression families).
+Decision: keep `mode="greedy", early_stop=True` as the backwards-compatible default (accelerated `10.04×` with `0.0` parity diff), expose `mode="simplex"` and `early_stop=False` as opt-in, and gate default promotion on `OPT-08` (`n >= 12` real regression families).
 
 ## Historical 10×5 Real Reference (`evidence/classic_regression_ensemble_eval_v2_ra.json`)
 

@@ -22,6 +22,7 @@ from amde_v8.modalities import (
     macro_f1,
     nearest_centroid_fit,
     nearest_centroid_predict,
+    require_finite_real,
 )
 
 
@@ -121,10 +122,21 @@ def extract_audio_features(samples: Sequence[float], sample_rate_hz: int, *, n_b
         raise ValidationError("Audio requires >= 8 samples and sample_rate_hz > 0")
     if isinstance(n_bands, bool) or not isinstance(n_bands, int) or n_bands < 1:
         raise ValidationError("n_bands must be an integer >= 1")
-    if any(not math.isfinite(float(x)) for x in samples):
-        raise ValidationError("Audio samples must be finite")
-    rms = math.sqrt(sum(float(x) * float(x) for x in samples) / n)
-    zc = sum(1 for i in range(1, n) if (samples[i - 1] >= 0.0) != (samples[i] >= 0.0)) / (n - 1)
+    # C-speed fast path for pure float sequences (zero copy, exact strict validation).
+    if all(type(x) is float for x in samples):
+        if not all(map(math.isfinite, samples)):
+            raise ValidationError("Audio samples must be finite")
+        clean: Sequence[float] = samples
+    else:
+        clean = [require_finite_real(x, "audio_sample") for x in samples]
+    max_abs = max(map(abs, clean))
+    if max_abs == 0.0:
+        rms = 0.0
+    elif 1e-100 <= max_abs <= 1e100:
+        rms = math.sqrt(sum(map(mul, clean, clean)) / n)
+    else:
+        rms = max_abs * math.sqrt(sum((x / max_abs) ** 2 for x in clean) / n)
+    zc = sum(1 for i in range(1, n) if (clean[i - 1] >= 0.0) != (clean[i] >= 0.0)) / (n - 1)
 
     # Multi-frame Hamming + DFT (zero eager NumPy import per PR-010):
     # - Uses vectorized lazy numpy.fft.rfft when n > 128 and NumPy is installed (~20-60x faster, <1e-12 parity).
@@ -143,13 +155,17 @@ def extract_audio_features(samples: Sequence[float], sample_rate_hz: int, *, n_b
     sr_over_m = sample_rate_hz / m
     freqs = [k * sr_over_m for k in range(half)]
     mags: list[float] | None = None
+    scale_in = max_abs if (max_abs > 0.0 and (max_abs <= 1e-100 or max_abs >= 1e100)) else 1.0
     if n > m:
         try:
             import numpy as np  # lazy optional acceleration
 
-            frames = np.asarray([samples[st : st + m] for st in starts], dtype=np.float64)
+            frames = np.asarray([clean[st : st + m] for st in starts], dtype=np.float64)
             win_np = 0.54 - 0.46 * np.cos(2.0 * np.pi * np.arange(m, dtype=np.float64) / max(1, m - 1))
-            spec = np.abs(np.fft.rfft(frames * win_np[None, :], axis=1))[:, :half]
+            if scale_in != 1.0:
+                spec = np.abs(np.fft.rfft((frames / scale_in) * win_np[None, :], axis=1))[:, :half]
+            else:
+                spec = np.abs(np.fft.rfft(frames * win_np[None, :], axis=1))[:, :half]
             mags = np.mean(spec, axis=0).tolist()
         except ImportError:
             mags = None
@@ -157,7 +173,11 @@ def extract_audio_features(samples: Sequence[float], sample_rate_hz: int, *, n_b
         win_basis, rows = _dft_twiddles(m)
         mag_acc = [0.0] * half
         for st in starts:
-            win = [float(samples[st + i]) * win_basis[i] for i in range(m)]
+            win = (
+                [(clean[st + i] / scale_in) * win_basis[i] for i in range(m)]
+                if scale_in != 1.0
+                else [clean[st + i] * win_basis[i] for i in range(m)]
+            )
             for k, (cs, sn) in enumerate(rows):
                 re = sum(map(mul, win, cs))
                 im = sum(map(mul, win, sn))
@@ -165,22 +185,39 @@ def extract_audio_features(samples: Sequence[float], sample_rate_hz: int, *, n_b
         inv_nf = 1.0 / len(starts)
         mags = [v * inv_nf for v in mag_acc]
 
-    mag_sum = sum(mags) + 1e-12
-    centroid = sum(f * mg for f, mg in zip(freqs, mags, strict=True)) / mag_sum
-    bandwidth = math.sqrt(sum(((f - centroid) ** 2) * mg for f, mg in zip(freqs, mags, strict=True)) / mag_sum)
-    cum = 0.0
-    rolloff = freqs[-1]
-    for f, mg in zip(freqs, mags, strict=True):
-        cum += mg
-        if cum >= 0.85 * mag_sum:
-            rolloff = f
-            break
+    max_mag = max(mags, default=0.0)
+    if max_mag == 0.0:
+        centroid = 0.0
+        bandwidth = 0.0
+        rolloff = freqs[-1]
+    else:
+        smags = [mg / max_mag for mg in mags]
+        mag_sum = sum(smags) + 1e-12
+        centroid = sum(f * mg for f, mg in zip(freqs, smags, strict=True)) / mag_sum
+        bandwidth = math.sqrt(sum(((f - centroid) ** 2) * mg for f, mg in zip(freqs, smags, strict=True)) / mag_sum)
+        cum = 0.0
+        rolloff = freqs[-1]
+        for f, mg in zip(freqs, smags, strict=True):
+            cum += mg
+            if cum >= 0.85 * mag_sum:
+                rolloff = f
+                break
 
     band_size = max(1, half // n_bands)
-    bands = [
-        math.log1p(sum(mags[b * band_size : (b + 1) * band_size]) / max(1, band_size))
-        for b in range(n_bands)
-    ]
+    bands: list[float] = []
+    for b in range(n_bands):
+        s_mean = sum(mags[b * band_size : (b + 1) * band_size]) / max(1, band_size)
+        if s_mean <= 0.0:
+            bands.append(0.0)
+        elif scale_in == 1.0:
+            bands.append(math.log1p(s_mean))
+        else:
+            raw_b = s_mean * scale_in
+            if math.isfinite(raw_b):
+                bands.append(math.log1p(raw_b))
+            else:
+                # Exact overflow-safe log(1 + s_mean * scale_in) for extreme >= 3e306 signals.
+                bands.append(math.log(scale_in) + math.log(s_mean))
     nyq = sample_rate_hz / 2.0
     return l2_normalize([rms, zc, centroid / nyq, bandwidth / nyq, rolloff / nyq] + bands)
 

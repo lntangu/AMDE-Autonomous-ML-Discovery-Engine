@@ -222,7 +222,15 @@ class LocalPartitionedWalLog:
                 if getattr(exc, "errno", None) == errno.ELOOP:
                     raise SecurityBoundaryError(f"Symlink coordinator lock rejected: {self._lock_path_str}") from exc
                 raise
-            with os.fdopen(lock_fd, "a+b") as fh:
+            try:
+                lock_fh = os.fdopen(lock_fd, "a+b")
+            except BaseException:
+                try:
+                    os.close(lock_fd)
+                except OSError:
+                    pass
+                raise
+            with lock_fh as fh:
                 if os.name == "nt":
                     import msvcrt
 
@@ -287,6 +295,8 @@ class LocalPartitionedWalLog:
         rollback or chain divergence at the watermark.
         """
         self._reject_symlinks(self.dedup_db)
+        if not self.dedup_db.exists():
+            self._ensure_dedup_schema()
         coord_seq, coord_head = coord.fast_head()
         with closing(sqlite3.connect(str(self.dedup_db), timeout=30.0)) as conn:
             meta = conn.execute(

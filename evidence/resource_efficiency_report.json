@@ -1,7 +1,7 @@
 {
   "cgroup_v2_2g_noswap_available": true,
   "cpu_count": 6,
-  "gpu_detected": "Quadro P2000, 4096 MiB, 3883 MiB",
+  "gpu_detected": "Quadro P2000, 4096 MiB, 3964 MiB",
   "gpu_status_note": "GPU present on host; CPU-first defaults preserved and neural GPU paths remain optional.",
   "os": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
   "python_version": "3.14.4",
@@ -9,30 +9,30 @@
   "workloads": {
     "audio_16k_rfft": {
       "cgroup_2g_noswap": false,
-      "elapsed_ms": 209.3,
+      "elapsed_ms": 209.49,
       "peak_rss_mb": 30.12,
       "returncode": 0
     },
     "diabetes_tabular_discovery_cgroup_2g": {
       "cgroup_2g_noswap": true,
-      "elapsed_ms": 3349.76,
-      "peak_rss_mb": 212.07,
+      "elapsed_ms": 3625.58,
+      "peak_rss_mb": 211.93,
       "returncode": 0,
       "timeout_enforcement": "COOPERATIVE_BOUNDARY_CHECKS",
       "verdict": "VERIFIED"
     },
     "distributed_1000_batch_commit": {
       "cgroup_2g_noswap": false,
-      "elapsed_ms": 1473.54,
-      "peak_rss_mb": 28.89,
+      "elapsed_ms": 1508.96,
+      "peak_rss_mb": 28.83,
       "returncode": 0,
       "verify_ok": true
     },
     "spatiotemporal_4d_stream_and_classify": {
       "accuracy": 1.0,
       "cgroup_2g_noswap": false,
-      "elapsed_ms": 2013.68,
-      "peak_rss_mb": 194.91,
+      "elapsed_ms": 2037.65,
+      "peak_rss_mb": 195.05,
       "returncode": 0
     }
   }

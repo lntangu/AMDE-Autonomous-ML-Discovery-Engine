@@ -57,8 +57,8 @@
           1.0,
           1.0
         ],
-        "verification_receipt_sha256": "078dba74fb6034cdb64fde9e4093ab0fcbb89aca542700b901a2339b0215e011",
-        "verification_spec_sha256": "41bdebe1f5342d24bf1dee8b96582c7907bfc20ddb01e466ebf86b5b73f45931",
+        "verification_receipt_sha256": "34e0cbe2b3cbe4164e65696f524f2d46dd2ae0b1617b4edf01e76b83a8710f41",
+        "verification_spec_sha256": "5ed940ce3cf719de42a4ebb56d17af59a8d36f473813057cebbd8272d52ad5e8",
         "verification_verdict": "VERIFIED"
       },
       "modality": "spatiotemporal_4d_classification",

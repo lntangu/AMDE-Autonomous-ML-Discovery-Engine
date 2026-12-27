@@ -2,72 +2,72 @@
   "audio_spectral_dft": {
     "audio_10000": {
       "lazy_numpy_rfft_ms": {
-        "iqr": 0.0546,
-        "max": 3.7837,
-        "median": 3.5845,
+        "iqr": 0.2242,
+        "max": 3.4086,
+        "median": 3.19,
         "median_ci95_boot": [
-          3.5257,
-          3.6289
+          3.0624,
+          3.2996
         ],
-        "min": 3.4338,
-        "p95": 3.7256,
+        "min": 3.0472,
+        "p95": 3.3688,
         "trials": 10
       },
-      "max_abs_parity_diff": 3.084e-15,
+      "max_abs_parity_diff": 3.081e-15,
       "pure_python_dft_ms": {
-        "iqr": 0.5861,
-        "max": 62.1223,
-        "median": 60.7654,
+        "iqr": 1.127,
+        "max": 63.1412,
+        "median": 60.0295,
         "median_ci95_boot": [
-          60.5002,
-          61.133
+          59.6725,
+          61.0209
         ],
-        "min": 60.2604,
-        "p95": 61.7213,
+        "min": 59.5751,
+        "p95": 62.4991,
         "trials": 10
       },
-      "speedup_median_x": 16.95
+      "speedup_median_x": 18.82
     },
     "audio_16000": {
       "lazy_numpy_rfft_ms": {
-        "iqr": 0.1328,
-        "max": 6.3222,
-        "median": 5.7488,
+        "iqr": 0.129,
+        "max": 5.1434,
+        "median": 4.9224,
         "median_ci95_boot": [
-          5.6631,
-          5.8617
+          4.8297,
+          5.0211
         ],
-        "min": 5.5,
-        "p95": 6.1404,
+        "min": 4.7558,
+        "p95": 5.1276,
         "trials": 10
       },
       "max_abs_parity_diff": 2.998e-15,
       "pure_python_dft_ms": {
-        "iqr": 10.8599,
-        "max": 118.5769,
-        "median": 96.7996,
+        "iqr": 1.524,
+        "max": 115.7899,
+        "median": 96.314,
         "median_ci95_boot": [
-          95.2016,
-          108.3544
+          94.9997,
+          96.9199
         ],
-        "min": 94.8766,
-        "p95": 116.8886,
+        "min": 94.5905,
+        "p95": 107.4459,
         "trials": 10
       },
-      "speedup_median_x": 16.84
+      "speedup_median_x": 19.57
     }
   },
   "caruana_weight_solver": {
     "fista_simplex_ms": {
-      "iqr": 0.6659,
-      "max": 33.0178,
-      "median": 10.3887,
+      "iqr": 0.1851,
+      "max": 10.5836,
+      "median": 10.234,
       "median_ci95_boot": [
-        9.6829,
-        21.6184
+        10.0852,
+        10.3302
       ],
-      "min": 9.5518,
-      "p95": 32.966,
+      "min": 9.9176,
+      "p95": 10.5017,
       "trials": 10
     },
     "matrix_shape": [
@@ -77,96 +77,96 @@
     "max_abs_parity_diff": 0.0,
     "max_steps": 50,
     "pure_python_ms": {
-      "iqr": 8.4071,
-      "max": 201.4994,
-      "median": 149.5228,
+      "iqr": 6.7322,
+      "max": 168.8009,
+      "median": 156.1119,
       "median_ci95_boot": [
-        148.4641,
-        166.5187
+        150.829,
+        159.7974
       ],
-      "min": 147.4468,
-      "p95": 193.3219,
+      "min": 149.693,
+      "p95": 165.767,
       "trials": 10
     },
-    "speedup_vec_vs_py_x": 10.33,
+    "speedup_vec_vs_py_x": 10.04,
     "vectorized_greedy_ms": {
-      "iqr": 0.1187,
-      "max": 14.6178,
-      "median": 14.4789,
+      "iqr": 1.0693,
+      "max": 35.6584,
+      "median": 15.5488,
       "median_ci95_boot": [
-        14.4031,
-        14.5336
+        14.7854,
+        17.1837
       ],
-      "min": 14.3607,
-      "p95": 14.5827,
+      "min": 14.579,
+      "p95": 27.926,
       "trials": 10
     }
   },
   "distributed_wal": {
     "distributed_1000_commits": {
       "batch_commit_ms": {
-        "iqr": 41.6706,
-        "max": 1307.0833,
-        "median": 1267.2639,
+        "iqr": 93.4682,
+        "max": 1425.4842,
+        "median": 1241.4234,
         "median_ci95_boot": [
-          1223.742,
-          1307.0833
+          1238.5478,
+          1425.4842
         ],
-        "min": 1223.742,
-        "p95": 1303.1014,
+        "min": 1238.5478,
+        "p95": 1407.0782,
         "trials": 3
       },
-      "batch_ms_per_commit": 1.2673,
+      "batch_ms_per_commit": 1.2414,
       "durability_note": "Both keep SQLite synchronous=FULL, SHA-256 event chain, CAS verification, and SYNCED dedup watermark.",
       "single_commit_ms": {
-        "iqr": 60.4028,
-        "max": 5156.0293,
-        "median": 5049.9122,
+        "iqr": 228.0639,
+        "max": 5238.1969,
+        "median": 4881.8395,
         "median_ci95_boot": [
-          5035.2237,
-          5156.0293
+          4782.069,
+          5238.1969
         ],
-        "min": 5035.2237,
-        "p95": 5145.4176,
+        "min": 4782.069,
+        "p95": 5202.5612,
         "trials": 3
       },
-      "single_ms_per_commit": 5.0499,
-      "speedup_median_x": 3.98
+      "single_ms_per_commit": 4.8818,
+      "speedup_median_x": 3.93
     },
     "distributed_200_commits": {
       "batch_commit_ms": {
-        "iqr": 3.1313,
-        "max": 281.2543,
-        "median": 253.834,
+        "iqr": 17.1381,
+        "max": 297.774,
+        "median": 258.2719,
         "median_ci95_boot": [
-          244.9989,
-          281.2543
+          244.6121,
+          297.774
         ],
-        "min": 244.9989,
-        "p95": 276.1344,
+        "min": 244.6121,
+        "p95": 290.7081,
         "trials": 5
       },
-      "batch_ms_per_commit": 1.2692,
+      "batch_ms_per_commit": 1.2914,
       "durability_note": "Both keep SQLite synchronous=FULL, SHA-256 event chain, CAS verification, and SYNCED dedup watermark.",
       "single_commit_ms": {
-        "iqr": 2.5496,
-        "max": 954.385,
-        "median": 936.0771,
+        "iqr": 25.0059,
+        "max": 990.1775,
+        "median": 922.8944,
         "median_ci95_boot": [
-          910.1687,
-          954.385
+          907.1031,
+          990.1775
         ],
-        "min": 910.1687,
-        "p95": 950.8025,
+        "min": 907.1031,
+        "p95": 981.3563,
         "trials": 5
       },
-      "single_ms_per_commit": 4.6804,
-      "speedup_median_x": 3.69
+      "single_ms_per_commit": 4.6145,
+      "speedup_median_x": 3.57
     }
   },
   "environment": {
     "cpu_count": 6,
-    "git_head": "eb01ab09a7aefd5664f9b9332e576d0fa0df4d5d",
+    "git_head": "401b9c295adfe183be282a89f404955398db412d",
     "mkl_num_threads": "1",
     "omp_num_threads": "1",
     "openblas_num_threads": "1",
@@ -177,15 +177,15 @@
   "schema_version": "amde.v8.optimization_benchmark_results.v1",
   "spatiotemporal_4d": {
     "spatiotemporal_4d_12x4x4x4_ms": {
-      "iqr": 4.5363,
-      "max": 6.2004,
-      "median": 5.9613,
+      "iqr": 0.189,
+      "max": 3.665,
+      "median": 2.4427,
       "median_ci95_boot": [
-        1.5476,
-        6.1084
+        2.4029,
+        2.6338
       ],
-      "min": 1.5016,
-      "p95": 6.1737,
+      "min": 2.3381,
+      "p95": 3.2025,
       "trials": 10
     }
   }

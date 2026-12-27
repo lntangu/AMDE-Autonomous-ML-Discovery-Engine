@@ -6,7 +6,15 @@ import math
 from typing import Any, Mapping, Sequence
 
 from amde_v75.core import ValidationError
-from amde_v8.modalities import ModalityResult, accuracy, cosine_sim, l2_normalize, macro_f1, nearest_centroid_fit
+from amde_v8.modalities import (
+    ModalityResult,
+    accuracy,
+    cosine_sim,
+    l2_normalize,
+    macro_f1,
+    nearest_centroid_fit,
+    require_finite_real,
+)
 
 
 def _modality_confidence_scores(vec: Sequence[float], centroids: dict[Any, list[float]]) -> dict[Any, float]:
@@ -50,17 +58,32 @@ def fuse_multimodal_classify(
         if not present:
             raise ValidationError(f"Modality {m!r} has no non-missing training samples")
         mod_dims[m] = len(present[0][0])
-        if any(len(x) != mod_dims[m] or any(not math.isfinite(float(v)) for v in x) for x, _ in present):
-            raise ValidationError(f"Inconsistent or non-finite training feature vector in modality {m!r}")
-        if any(x is not None and (len(x) != mod_dims[m] or any(not math.isfinite(float(v)) for v in x)) for x in test_modalities[m]):
-            raise ValidationError(f"Test feature dimension mismatch or non-finite value in modality {m!r}; expected {mod_dims[m]}")
+        if mod_dims[m] == 0:
+            raise ValidationError(f"Modality {m!r} feature vectors must be non-empty")
+        clean_tr_x: list[list[float]] = []
+        clean_tr_y: list[Any] = []
+        for x, y in present:
+            if len(x) != mod_dims[m]:
+                raise ValidationError(f"Inconsistent training feature dimension in modality {m!r}")
+            clean_tr_x.append([require_finite_real(v, f"train.{m}") for v in x])
+            clean_tr_y.append(y)
+        for x in test_modalities[m]:
+            if x is not None:
+                if len(x) != mod_dims[m]:
+                    raise ValidationError(f"Test feature dimension mismatch in modality {m!r}; expected {mod_dims[m]}")
+                for v in x:
+                    require_finite_real(v, f"test.{m}")
         centroids_per_mod[m] = nearest_centroid_fit(
-            [l2_normalize(x) for x, _ in present],
-            [y for _, y in present],
+            [l2_normalize(x) for x in clean_tr_x],
+            clean_tr_y,
         )
-    w_map = {m: float((weights or {}).get(m, 1.0)) for m in mod_names}
-    if any(not math.isfinite(w) or w <= 0.0 for w in w_map.values()):
-        raise ValidationError(f"Modality fusion weights must be finite and > 0: {w_map}")
+    extra_w = sorted(set(weights or ()) - set(mod_names))
+    if extra_w:
+        raise ValidationError(f"Unknown modality fusion weights: {extra_w}")
+    w_raw = {m: require_finite_real((weights or {}).get(m, 1.0), f"weights[{m!r}]", positive=True) for m in mod_names}
+    # Scale positive weights by max so w_sum stays bounded in [1.0, len(mod_names)] (immune to 1e308 overflow).
+    w_max = max(w_raw.values())
+    w_map = {m: w / w_max for m, w in w_raw.items()}
     classes = sorted(set(train_labels), key=str)
 
     def _concat_early(sample_idx: int, src: Mapping[str, Sequence[Sequence[float] | None]]) -> list[float]:

@@ -22,7 +22,49 @@ from amde_v8.modalities import (
     nearest_centroid_predict,
     require_finite_real,
 )
-from amde_v8.modalities.spatial_3d import extract_voxel_features
+
+
+class _ScaledAcc:
+    """Single-pass streaming accumulator immune to float64 sum/sum-of-squares overflow & underflow."""
+
+    __slots__ = ("count", "scale", "s_val", "s_sq")
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.scale = 0.0
+        self.s_val = 0.0
+        self.s_sq = 0.0
+
+    def add(self, v: float) -> None:
+        self.count += 1
+        av = abs(v)
+        if av == 0.0:
+            return
+        if av > self.scale:
+            ratio = self.scale / av if self.scale > 0.0 else 0.0
+            self.s_val *= ratio
+            self.s_sq *= ratio * ratio
+            self.scale = av
+        u = v / self.scale
+        self.s_val += u
+        self.s_sq += u * u
+
+    def mean(self) -> float:
+        if self.count == 0 or self.scale == 0.0:
+            return 0.0
+        return self.scale * (self.s_val / self.count)
+
+    def rms(self) -> float:
+        if self.count == 0 or self.scale == 0.0:
+            return 0.0
+        return self.scale * math.sqrt(self.s_sq / self.count)
+
+
+def _abs_diff_finite(a: float, b: float, label: str) -> float:
+    d = abs(a - b)
+    if not math.isfinite(d):
+        raise ValidationError(f"{label} overflowed float64 range")
+    return d
 
 
 def _validate_spacing_3d(spacing: Sequence[float]) -> tuple[float, float, float]:
@@ -106,8 +148,7 @@ def analyze_spatiotemporal_4d(
         raise ValidationError("4D spatiotemporal sequence requires >= 2 time steps")
     if not (units and coordinate_frame and time_unit):
         raise ValidationError("4D data requires explicit units, coordinate_frame, and time_unit")
-    if isinstance(z_threshold, bool) or not isinstance(z_threshold, (int, float)) or not math.isfinite(float(z_threshold)) or float(z_threshold) <= 0.0:
-        raise ValidationError(f"z_threshold must be finite and > 0, got {z_threshold!r}")
+    z_thr = require_finite_real(z_threshold, "z_threshold", positive=True)
 
     ref_d = len(volumes_tdhw[0])
     ref_h = len(volumes_tdhw[0][0]) if ref_d > 0 else 0
@@ -120,6 +161,10 @@ def analyze_spatiotemporal_4d(
     for t_idx, vol in enumerate(volumes_tdhw):
         if len(vol) != ref_d or any(len(plane) != ref_h or any(len(row) != ref_w for row in plane) for plane in vol):
             raise ValidationError(f"Inconsistent 4D volume shape at t={t_idx}; expected {ref_shape}")
+        for z in range(ref_d):
+            for y in range(ref_h):
+                for x in range(ref_w):
+                    require_finite_real(vol[z][y][x], f"volume[{(t_idx, z, y, x)}]")
         hasher.update(json.dumps(vol, allow_nan=False).encode("utf-8"))
     binding = {
         "shape": full_shape,
@@ -147,33 +192,31 @@ def analyze_spatiotemporal_4d(
             or not isinstance(raw_energy, list)
             or len(raw_energy) != raw_next_t
             or len(raw_flux) != max(0, raw_next_t - 1)
-            or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)) for v in raw_flux + raw_energy)
         ):
             raise ValidationError(f"Invalid 4D checkpoint state in {checkpoint_path}")
+        flux_curve = [require_finite_real(v, "checkpoint.flux", non_negative=True) for v in raw_flux]
+        energy_curve = [require_finite_real(v, "checkpoint.energy", non_negative=True) for v in raw_energy]
         start_t = raw_next_t
-        flux_curve = [float(v) for v in raw_flux]
-        energy_curve = [float(v) for v in raw_energy]
 
     for t in range(start_t, len(volumes_tdhw)):
         vol = volumes_tdhw[t]
-        _ = extract_voxel_features(vol)  # validates finite 3D shape/elements
-        n_vox = max(1, ref_d * ref_h * ref_w)
-        raw_sq = sum(
-            float(vol[z][y][x]) * float(vol[z][y][x])
-            for z in range(ref_d)
-            for y in range(ref_h)
-            for x in range(ref_w)
-        )
-        energy_curve.append(round(math.sqrt(raw_sq / n_vox), 6))
-        if t > 0:
-            prev = volumes_tdhw[t - 1]
-            diff = sum(
-                abs(float(vol[z][y][x]) - float(prev[z][y][x]))
-                for z in range(ref_d)
-                for y in range(ref_h)
-                for x in range(ref_w)
-            )
-            flux_curve.append(diff / max(1, ref_d * ref_h * ref_w))
+        e_acc = _ScaledAcc()
+        f_acc = _ScaledAcc()
+        prev = volumes_tdhw[t - 1] if t > 0 else None
+        for z in range(ref_d):
+            for y in range(ref_h):
+                for x in range(ref_w):
+                    v = require_finite_real(vol[z][y][x], f"volume[{(t, z, y, x)}]")
+                    e_acc.add(v)
+                    if prev is not None:
+                        pv = require_finite_real(prev[z][y][x], f"volume[{(t - 1, z, y, x)}]")
+                        f_acc.add(_abs_diff_finite(v, pv, "4D temporal flux difference"))
+        rms_t = e_acc.rms()
+        if not math.isfinite(rms_t):
+            raise ValidationError(f"4D energy RMS overflowed float64 at t={t}")
+        energy_curve.append(rms_t)
+        if prev is not None:
+            flux_curve.append(f_acc.mean())
         if checkpoint_path:
             if checkpoint_path.is_symlink() or checkpoint_path.parent.is_symlink():
                 raise ValidationError(f"Symlink rejected at 4D checkpoint path: {checkpoint_path}")
@@ -189,17 +232,24 @@ def analyze_spatiotemporal_4d(
                 Path(tmp_name).unlink(missing_ok=True)
                 raise
 
-    mu = sum(flux_curve) / max(1, len(flux_curve))
-    sd = math.sqrt(sum((f - mu) ** 2 for f in flux_curve) / max(1, len(flux_curve)))
-    anomalies = [i + 1 for i, f in enumerate(flux_curve) if sd > 1e-12 and (f - mu) / sd >= z_threshold]
+    mu_acc = _ScaledAcc()
+    for f in flux_curve:
+        mu_acc.add(f)
+    mu = mu_acc.mean()
+    sd_acc = _ScaledAcc()
+    for f in flux_curve:
+        sd_acc.add(_abs_diff_finite(f, mu, "4D flux anomaly deviation"))
+    sd = sd_acc.rms()
+    sd_floor = 1e-12 * abs(mu) if mu != 0.0 else 0.0
+    anomalies = [i + 1 for i, f in enumerate(flux_curve) if sd > sd_floor and (f - mu) / sd >= z_thr]
     return ModalityResult(
         "spatiotemporal_4d",
         "anomaly_detection",
         "amde.v8.spatiotemporal_4d_flux",
         {
             "timesteps": len(volumes_tdhw),
-            "mean_flux": round(mu, 6),
-            "max_flux": round(max(flux_curve, default=0.0), 6),
+            "mean_flux": mu,
+            "max_flux": max(flux_curve, default=0.0),
             "anomaly_timesteps": anomalies,
             "units": units,
             "coordinate_frame": coordinate_frame,
@@ -251,86 +301,137 @@ def extract_4d_spatiotemporal_features(
         raise ValidationError("4D volume dimensions (D, H, W) must all be > 0")
     n_vox = d * h * w
     cz, cy, cx = (d - 1) * 0.5, (h - 1) * 0.5, (w - 1) * 0.5
-    max_r = max(1e-12, math.sqrt((cz * dz) ** 2 + (cy * dy) ** 2 + (cx * dx) ** 2))
+    # Normalize spacing for dimensionless radial distance (immune to 1e-300 clamp & 1e308 overflow).
+    s_max = max(dz, dy, dx)
+    sdz, sdy, sdx = dz / s_max, dy / s_max, dx / s_max
+    max_r = math.hypot(cz * sdz, cy * sdy, cx * sdx)
 
     means: list[float] = []
     rms_e: list[float] = []
     occ_fracs: list[float] = []
     flux: list[float] = []
-    gz_sum = gy_sum = gx_sum = 0.0
-    gz_cnt = gy_cnt = gx_cnt = 0
-    center_sum = border_sum = 0.0
-    center_cnt = border_cnt = 0
+    gz_acc = _ScaledAcc()
+    gy_acc = _ScaledAcc()
+    gx_acc = _ScaledAcc()
+    center_acc = _ScaledAcc()
+    border_acc = _ScaledAcc()
 
-    prev_vol: Sequence[Sequence[Sequence[float]]] | None = None
+    prev_vals: list[list[list[float]]] | None = None
     for t_idx, vol in enumerate(volumes_tdhw):
         if len(vol) != d or any(len(pl) != h or any(len(row) != w for row in pl) for pl in vol):
             raise ValidationError(f"Inconsistent 4D volume shape at t={t_idx}; expected {(d, h, w)}")
-        s_val = s_sq = f_sum = 0.0
+        e_acc = _ScaledAcc()
+        f_acc = _ScaledAcc()
         occ = 0
+        # Keep only the validated current volume (O(D*H*W), never full T*D*H*W) for backward gradients & flux.
+        cur_vals: list[list[list[float]]] = []
         for z in range(d):
             pl = vol[z]
+            cur_pl: list[list[float]] = []
+            z_off = (z - cz) * sdz
             for y in range(h):
                 row = pl[y]
+                cur_row: list[float] = []
+                y_off = (y - cy) * sdy
                 for x in range(w):
                     v = require_finite_real(row[x], f"volume[{(t_idx, z, y, x)}]")
-                    s_val += v
-                    s_sq += v * v
+                    cur_row.append(v)
+                    e_acc.add(v)
                     if v > thr:
                         occ += 1
-                    if prev_vol is not None:
-                        f_sum += abs(v - float(prev_vol[z][y][x]))
-                    if z + 1 < d:
-                        gz_sum += abs(float(vol[z + 1][y][x]) - v) / dz
-                        gz_cnt += 1
-                    if y + 1 < h:
-                        gy_sum += abs(float(pl[y + 1][x]) - v) / dy
-                        gy_cnt += 1
-                    if x + 1 < w:
-                        gx_sum += abs(float(row[x + 1]) - v) / dx
-                        gx_cnt += 1
-                    r_norm = math.sqrt(((z - cz) * dz) ** 2 + ((y - cy) * dy) ** 2 + ((x - cx) * dx) ** 2) / max_r
+                    if prev_vals is not None:
+                        f_acc.add(_abs_diff_finite(v, prev_vals[z][y][x], "4D temporal flux difference"))
+                    # Backward adjacent differences ensure every neighbor is already strictly validated.
+                    if z > 0:
+                        gz = _abs_diff_finite(v, cur_vals[z - 1][y][x], "4D z-gradient difference") / dz
+                        if not math.isfinite(gz):
+                            raise ValidationError("4D z-gradient magnitude overflowed float64 range")
+                        gz_acc.add(gz)
+                    if y > 0:
+                        gy = _abs_diff_finite(v, cur_pl[y - 1][x], "4D y-gradient difference") / dy
+                        if not math.isfinite(gy):
+                            raise ValidationError("4D y-gradient magnitude overflowed float64 range")
+                        gy_acc.add(gy)
+                    if x > 0:
+                        gx = _abs_diff_finite(v, cur_row[x - 1], "4D x-gradient difference") / dx
+                        if not math.isfinite(gx):
+                            raise ValidationError("4D x-gradient magnitude overflowed float64 range")
+                        gx_acc.add(gx)
+                    r_norm = 0.0 if max_r == 0.0 else math.hypot(z_off, y_off, (x - cx) * sdx) / max_r
                     if r_norm <= 0.5:
-                        center_sum += v
-                        center_cnt += 1
+                        center_acc.add(v)
                     else:
-                        border_sum += v
-                        border_cnt += 1
-        means.append(s_val / n_vox)
-        rms_e.append(math.sqrt(s_sq / n_vox))
+                        border_acc.add(v)
+                cur_pl.append(cur_row)
+            cur_vals.append(cur_pl)
+        means.append(e_acc.mean())
+        rms_e.append(e_acc.rms())
         occ_fracs.append(occ / n_vox)
-        if prev_vol is not None:
-            flux.append(f_sum / n_vox)
-        prev_vol = vol
+        if prev_vals is not None:
+            flux.append(f_acc.mean())
+        prev_vals = cur_vals
 
-    mu_i = sum(means) / t_len
-    sd_i = math.sqrt(sum((v - mu_i) ** 2 for v in means) / t_len)
+    def _safe_mean(seq: Sequence[float]) -> float:
+        m = _ScaledAcc()
+        for val in seq:
+            m.add(val)
+        return m.mean()
+
+    def _safe_std(seq: Sequence[float], mu: float, label: str) -> float:
+        s = _ScaledAcc()
+        for val in seq:
+            s.add(_abs_diff_finite(val, mu, label))
+        return s.rms()
+
+    mu_i = _safe_mean(means)
+    sd_i = _safe_std(means, mu_i, "4D intensity std deviation")
     t_mid = (t_len - 1) * 0.5
     t_var = sum((i - t_mid) ** 2 for i in range(t_len)) + 1e-12
-    slope_i = sum((i - t_mid) * (means[i] - mu_i) for i in range(t_len)) / t_var
+    dev_i: list[float] = []
+    max_dev_i = 0.0
+    for val in means:
+        dv = val - mu_i
+        if not math.isfinite(dv):
+            raise ValidationError("4D intensity slope deviation overflowed float64 range")
+        dev_i.append(dv)
+        if abs(dv) > max_dev_i:
+            max_dev_i = abs(dv)
+    if max_dev_i == 0.0:
+        slope_i = 0.0
+    else:
+        slope_i = max_dev_i * (sum((i - t_mid) * (dev_i[i] / max_dev_i) for i in range(t_len)) / t_var)
+        if not math.isfinite(slope_i):
+            raise ValidationError("4D intensity slope overflowed float64 range")
     half = t_len // 2
-    dir_delta = (sum(means[half:]) / max(1, t_len - half)) - (sum(means[:half]) / max(1, half))
+    hi_mean = _safe_mean(means[half:])
+    lo_mean = _safe_mean(means[:half])
+    dir_delta = hi_mean - lo_mean
+    if not math.isfinite(dir_delta):
+        raise ValidationError("4D intensity half-delta overflowed float64 range")
 
-    mu_f = sum(flux) / len(flux)
-    sd_f = math.sqrt(sum((v - mu_f) ** 2 for v in flux) / len(flux))
+    mu_f = _safe_mean(flux)
+    sd_f = _safe_std(flux, mu_f, "4D flux std deviation")
     mx_f = max(flux)
     pk_f = flux.index(mx_f) / max(1, len(flux) - 1) if len(flux) > 1 else 0.0
 
-    gz_m = gz_sum / gz_cnt if gz_cnt else 0.0
-    gy_m = gy_sum / gy_cnt if gy_cnt else 0.0
-    gx_m = gx_sum / gx_cnt if gx_cnt else 0.0
-    c_m = center_sum / center_cnt if center_cnt else 0.0
-    b_m = border_sum / border_cnt if border_cnt else 0.0
-    radial_contrast = (c_m - b_m) if (center_cnt and border_cnt) else 0.0
+    gz_m = gz_acc.mean()
+    gy_m = gy_acc.mean()
+    gx_m = gx_acc.mean()
+    if center_acc.count and border_acc.count:
+        radial_contrast = center_acc.mean() - border_acc.mean()
+        if not math.isfinite(radial_contrast):
+            raise ValidationError("4D radial contrast overflowed float64 range")
+    else:
+        radial_contrast = 0.0
     occ_m = sum(occ_fracs) / t_len
     occ_delta = occ_fracs[-1] - occ_fracs[0]
 
-    # 8-bin temporal RMS energy envelope
+    # 8-bin temporal RMS energy envelope (scale-normalized average per bin)
     bins = [0.0] * 8
     for bi in range(8):
         lo = (bi * t_len) // 8
         hi = max(lo + 1, ((bi + 1) * t_len) // 8)
-        bins[bi] = sum(rms_e[lo:hi]) / max(1, min(t_len, hi) - lo)
+        bins[bi] = _safe_mean(rms_e[lo:min(t_len, hi)])
 
     return l2_normalize([
         mu_i, sd_i, min(means), max(means), slope_i, dir_delta,
@@ -609,9 +710,19 @@ def forecast_4d_energy_causal(
         hist = energy[:origin]
         k = len(hist)
         t_mu = (k - 1) * 0.5
-        y_mu = sum(hist) / k
-        denom = sum((i - t_mu) ** 2 for i in range(k)) + 1e-12
-        slope = sum((i - t_mu) * (hist[i] - y_mu) for i in range(k)) / denom
+        ym_acc = _ScaledAcc()
+        for val in hist:
+            ym_acc.add(val)
+        y_mu = ym_acc.mean()
+        devs = [val - y_mu for val in hist]
+        if any(not math.isfinite(dv) for dv in devs):
+            raise ValidationError("Non-finite deviation in causal 4D forecast")
+        max_dev = max(abs(dv) for dv in devs)
+        if max_dev == 0.0:
+            slope = 0.0
+        else:
+            denom = sum((i - t_mu) ** 2 for i in range(k)) + 1e-12
+            slope = max_dev * (sum((i - t_mu) * (devs[i] / max_dev) for i in range(k)) / denom)
         # Damped linear trend (0.7) prevents overshoot on noisy volumes
         pred_t = hist[-1] + 0.7 * slope * horizon
         if not math.isfinite(pred_t):
@@ -619,8 +730,13 @@ def forecast_4d_energy_causal(
         preds_trend.append(pred_t)
         preds_naive.append(hist[-1])
         actuals.append(energy[origin + horizon - 1])
-    rmse_t = math.sqrt(sum((p - a) ** 2 for p, a in zip(preds_trend, actuals, strict=True)) / len(actuals))
-    rmse_n = math.sqrt(sum((p - a) ** 2 for p, a in zip(preds_naive, actuals, strict=True)) / len(actuals))
+    rt_acc = _ScaledAcc()
+    rn_acc = _ScaledAcc()
+    for p, pn, a in zip(preds_trend, preds_naive, actuals, strict=True):
+        rt_acc.add(_abs_diff_finite(p, a, "4D forecast trend error"))
+        rn_acc.add(_abs_diff_finite(pn, a, "4D forecast naive error"))
+    rmse_t = rt_acc.rms()
+    rmse_n = rn_acc.rms()
     return ModalityResult(
         "spatiotemporal_4d",
         "forecasting",

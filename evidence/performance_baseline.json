@@ -51,7 +51,7 @@
   },
   "environment": {
     "cpu_count": 6,
-    "git_head": "eb01ab09a7aefd5664f9b9332e576d0fa0df4d5d",
+    "git_head": "401b9c295adfe183be282a89f404955398db412d",
     "mkl_num_threads": "1",
     "omp_num_threads": "1",
     "openblas_num_threads": "1",
