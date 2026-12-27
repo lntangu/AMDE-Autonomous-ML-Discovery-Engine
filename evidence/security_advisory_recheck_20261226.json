@@ -1,0 +1,54 @@
+{
+  "schema": "amde-v8-security-advisory-recheck/1.0.0",
+  "checked_utc": "2026-12-26T14:20:00Z",
+  "authoritative_source": "https://api.osv.dev/v1/query",
+  "signing_status": "UNSIGNED_SHA256_VERIFIED_ONLY",
+  "sigstore_workflow_status": "PROTOTYPE_ADDED_MANUAL_DISPATCH_ONLY_NOT_YET_RUN",
+  "advisories": [
+    {
+      "ecosystem": "PyPI",
+      "package": "lightgbm",
+      "version": "4.7.0",
+      "osv_id": "GHSA-fhjh-xqqj-cjf5",
+      "aliases": ["CVE-2026-92786"],
+      "fixed_versions": [],
+      "profile_scope": "optional_gbdt_and_v7_1_1_default_only",
+      "absent_from_v8_minimal_core_and_aim": true,
+      "mitigation": "No patched release upstream; isolated from V8 minimal core/AIM when base deps move to optional [gbdt] in v8.0.0."
+    },
+    {
+      "ecosystem": "PyPI",
+      "package": "pillow",
+      "version": "13.0.0",
+      "osv_id": "GHSA-rr9w-vmjp-9cg9",
+      "aliases": ["CVE-2026-137940"],
+      "fixed_versions": [],
+      "profile_scope": "optional_viz_full_vision_and_v7_1_1_default_only",
+      "absent_from_v8_minimal_core_and_aim": true,
+      "mitigation": "No patched release upstream; isolated from V8 minimal core/AIM/[signing]/[full-audio] when matplotlib moves to optional [viz] in v8.0.0."
+    },
+    {
+      "ecosystem": "crates.io",
+      "package": "paste",
+      "version": "1.0.15",
+      "osv_id": "RUSTSEC-2024-0436",
+      "aliases": [],
+      "fixed_versions": [],
+      "location": "rust/Cargo.lock:680",
+      "absent_from_amde_v75_core_cargo_lock": true,
+      "mitigation": "Legacy unmaintained proc-macro dependency only; absent from rust/amde_v75_core/Cargo.lock."
+    }
+  ],
+  "github_workflow_permissions_audit": {
+    "workflows_audited": 13,
+    "top_level_permissions_present": 12,
+    "write_all_count": 0,
+    "pull_request_target_count": 0,
+    "missing_top_level_permissions": [
+      {
+        "file": ".github/workflows/v7-rust-acr.yml",
+        "reason_not_modified": "File is pinned inside immutable v7.1.1 SHA256SUMS.txt anchor (6ba8998adc0e8499076c0e3cd426f80923c9649296f736b38a0095f4eb36387d); modifying it would break historical v7.1.1 release integrity. Do not alter without an explicit major-release provenance migration."
+      }
+    ]
+  }
+}

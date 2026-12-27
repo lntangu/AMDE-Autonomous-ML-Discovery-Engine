@@ -14,12 +14,19 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
+import json
 import os
 from pathlib import Path
 import platform
 import shutil
+import signal
+import subprocess
+import sys
+import tempfile
 import threading
+import time
 from typing import Any, Iterator, Sequence
+import uuid
 
 try:
     import resource as _posix_resource  # type: ignore[import-not-found]
@@ -177,6 +184,48 @@ def _probe_cgroup_v2() -> tuple[bool, float | None, float | None, str]:
     return True, usage_mb, None, "cgroup_v2_writable_but_memory_max_unset"
 
 
+@dataclass(frozen=True)
+class ScopedRunResult:
+    """Structured outcome of an isolated subprocess executed via `ResourceControllerV2`."""
+
+    returncode: int | None
+    stdout: str
+    stderr: str
+    timed_out: bool
+    oom_killed: bool
+    enforcement_level: EnforcementLevel
+    memory_limit_enforced: bool
+    requested_memory_mb: int
+    os_enforced_limit_mb: float | None
+    elapsed_ms: float
+    reason: str
+    termination_cause: str = "unknown"
+    scope_verified: bool = False
+    systemd_result: str | None = None
+    verified_cgroup_limits: dict[str, Any] | None = None
+    unit_name: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "returncode": self.returncode,
+            "stdout": self.stdout,
+            "stderr": self.stderr,
+            "timed_out": self.timed_out,
+            "oom_killed": self.oom_killed,
+            "enforcement_level": self.enforcement_level.value,
+            "memory_limit_enforced": self.memory_limit_enforced,
+            "requested_memory_mb": self.requested_memory_mb,
+            "os_enforced_limit_mb": self.os_enforced_limit_mb,
+            "elapsed_ms": round(self.elapsed_ms, 2),
+            "reason": self.reason,
+            "termination_cause": self.termination_cause,
+            "scope_verified": self.scope_verified,
+            "systemd_result": self.systemd_result,
+            "verified_cgroup_limits": self.verified_cgroup_limits,
+            "unit_name": self.unit_name,
+        }
+
+
 class ResourceControllerV2:
     """Thread-safe admission controller & truthful OS-capability memory reporter."""
 
@@ -286,6 +335,7 @@ class ResourceControllerV2:
         memory_mb: int,
         cpu_quota_pct: int | None = None,
         swap_max_mb: int = 0,
+        unit_name: str | None = None,
     ) -> list[str]:
         """Wrap a subprocess command in a delegated Linux systemd-run cgroup v2 scope.
 
@@ -312,14 +362,319 @@ class ResourceControllerV2:
             "--user",
             "--scope",
             "-q",
-            "-p",
-            f"MemoryMax={int(memory_mb)}M",
-            "-p",
-            f"MemorySwapMax={int(swap_max_mb)}M",
         ]
+        if unit_name:
+            wrapped.append(f"--unit={unit_name}")
+        wrapped.extend(
+            [
+                "-p",
+                "OOMPolicy=kill",
+                "-p",
+                f"MemoryMax={int(memory_mb)}M",
+                "-p",
+                f"MemorySwapMax={int(swap_max_mb)}M",
+            ]
+        )
         if cpu_quota_pct is not None:
             if int(cpu_quota_pct) < 1:
                 raise ValidationError("cpu_quota_pct must be >= 1")
             wrapped.extend(["-p", f"CPUQuota={int(cpu_quota_pct)}%"])
         wrapped.extend(str(part) for part in command)
         return wrapped
+
+    @staticmethod
+    def _query_systemd_unit_result(unit_name: str) -> str | None:
+        sc = shutil.which("systemctl")
+        if not sc or not unit_name:
+            return None
+        try:
+            proc = subprocess.run(
+                [sc, "--user", "show", unit_name, "-p", "Result", "--value"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            val = proc.stdout.strip()
+            return val if (proc.returncode == 0 and val) else None
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+    @staticmethod
+    def _reset_failed_systemd_unit(unit_name: str) -> None:
+        sc = shutil.which("systemctl")
+        if not sc or not unit_name:
+            return
+        try:
+            subprocess.run(
+                [sc, "--user", "reset-failed", unit_name],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    @staticmethod
+    def _terminate_process_group(proc: subprocess.Popen[str]) -> None:
+        if proc.poll() is not None:
+            return
+        if platform.system() != "Windows":
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                return
+            except OSError:
+                proc.kill()
+        else:
+            proc.kill()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+
+    @classmethod
+    def run_scoped_subprocess(
+        cls,
+        command: Sequence[str],
+        *,
+        memory_mb: int,
+        timeout_s: float = 30.0,
+        cpu_quota_pct: int | None = None,
+        swap_max_mb: int = 0,
+        require_hard_limit: bool = True,
+        cwd: str | Path | None = None,
+        env: dict[str, str] | None = None,
+    ) -> ScopedRunResult:
+        """Execute a subprocess under real OS cgroup v2 containment with verified cause attribution.
+
+        Key invariants:
+        - Uses the exact requested `memory_mb`, `swap_max_mb`, `cpu_quota_pct`, and `OOMPolicy=kill`
+          properties in an in-cgroup exec trampoline that reads `/proc/self/cgroup` (`memory.max`,
+          `memory.swap.max`, `cpu.max`) to a sideband receipt file before `os.execvp(command)`.
+        - Never sets `memory_limit_enforced=True` from configuration intent alone: requires receipt
+          verification of the actual payload PID's cgroup limits.
+        - Never infers `oom_killed=True` from `returncode in (-9, 137)` alone: requires authoritative
+          systemd/kernel `Result=oom-kill` (distinguishing external `SIGKILL` from kernel OOM).
+        - Fails closed with `HardMemoryEnforcementUnavailableError` when `require_hard_limit=True`
+          and delegated cgroup v2 is unavailable.
+        """
+        if not command:
+            raise ValidationError("command must be non-empty")
+        if int(memory_mb) < 16 or timeout_s <= 0:
+            raise ValidationError("memory_mb must be >= 16 and timeout_s > 0")
+        if int(swap_max_mb) < 0:
+            raise ValidationError("swap_max_mb must be >= 0")
+        if cpu_quota_pct is not None and int(cpu_quota_pct) < 1:
+            raise ValidationError("cpu_quota_pct must be >= 1")
+
+        req_mem_bytes = int(memory_mb) * 1024 * 1024
+        req_swap_bytes = int(swap_max_mb) * 1024 * 1024
+        target_cmd = [str(p) for p in command]
+        enforced_mode = False
+        reason = ""
+        unit_name: str | None = None
+        receipt_path: Path | None = None
+        argv: list[str]
+        level: EnforcementLevel
+        os_limit: float | None = None
+
+        if platform.system() == "Linux" and shutil.which("systemd-run"):
+            unit_name = f"amde-rc-{uuid.uuid4().hex[:12]}.scope"
+            with tempfile.NamedTemporaryFile(prefix="amde_rc_rcpt_", suffix=".json", delete=False) as tf:
+                receipt_path = Path(tf.name)
+            trampoline = (
+                "import json,os,pathlib,sys\n"
+                "rcpt=pathlib.Path(sys.argv[1]); cmd=sys.argv[2:]\n"
+                "cg_rel=None\n"
+                "for ln in pathlib.Path('/proc/self/cgroup').read_text(errors='ignore').splitlines():\n"
+                " if ln.startswith('0::'): cg_rel=ln[3:].strip().lstrip('/')\n"
+                "info={'cg_rel':cg_rel,'memory_max':None,'memory_swap_max':None,'cpu_max':None,'memory_events_before':None,'exec_error':None}\n"
+                "if cg_rel:\n"
+                " d=pathlib.Path('/sys/fs/cgroup')/cg_rel\n"
+                " for k,fn in (('memory_max','memory.max'),('memory_swap_max','memory.swap.max'),('cpu_max','cpu.max'),('memory_events_before','memory.events')):\n"
+                "  p=d/fn\n"
+                "  if p.is_file():\n"
+                "   try: info[k]=p.read_text(errors='ignore').strip()\n"
+                "   except OSError: pass\n"
+                "rcpt.write_text(json.dumps(info),encoding='utf-8')\n"
+                "try: os.execvp(cmd[0],cmd)\n"
+                "except OSError as exc:\n"
+                " info['exec_error']=f'{type(exc).__name__}:{exc}'\n"
+                " rcpt.write_text(json.dumps(info),encoding='utf-8')\n"
+                " sys.stderr.write(info['exec_error']+'\\n')\n"
+                " sys.exit(127)\n"
+            )
+            # Preflight probe uses the EXACT same runtime properties (memory, swap, CPU, OOMPolicy).
+            probe_unit = f"amde-rc-probe-{uuid.uuid4().hex[:10]}.scope"
+            probe_cmd = cls.build_scoped_memory_command(
+                [sys.executable, "-c", "import pathlib; print(pathlib.Path('/proc/self/cgroup').read_text().strip())"],
+                memory_mb=memory_mb,
+                cpu_quota_pct=cpu_quota_pct,
+                swap_max_mb=swap_max_mb,
+                unit_name=probe_unit,
+            )
+            try:
+                probe = subprocess.run(probe_cmd, capture_output=True, text=True, timeout=10, check=False)
+            finally:
+                cls._reset_failed_systemd_unit(probe_unit)
+            if probe.returncode == 0:
+                argv = cls.build_scoped_memory_command(
+                    [sys.executable, "-c", trampoline, str(receipt_path), *target_cmd],
+                    memory_mb=memory_mb,
+                    cpu_quota_pct=cpu_quota_pct,
+                    swap_max_mb=swap_max_mb,
+                    unit_name=unit_name,
+                )
+                enforced_mode = True
+                level = EnforcementLevel.ENFORCED
+                os_limit = float(int(memory_mb))
+                reason = f"systemd_run_user_scope_memory_max_{int(memory_mb)}M_swap_{int(swap_max_mb)}M" + (
+                    f"_cpu_{int(cpu_quota_pct)}pct" if cpu_quota_pct is not None else ""
+                )
+            else:
+                receipt_path.unlink(missing_ok=True)
+                receipt_path = None
+                unit_name = None
+                reason = f"NOT_AVAILABLE_IN_RUNNER:systemd_user_scope_failed:{probe.stderr.strip()[:120]}"
+                if require_hard_limit:
+                    raise HardMemoryEnforcementUnavailableError(reason)
+                argv = target_cmd
+                level = EnforcementLevel.MONITORED
+        else:
+            sys_name = platform.system()
+            reason = (
+                "win32_job_object_backend_not_implemented_or_verified"
+                if sys_name == "Windows"
+                else f"delegated_cgroup_v2_unavailable_on_{sys_name.lower()}"
+            )
+            if require_hard_limit:
+                raise HardMemoryEnforcementUnavailableError(reason)
+            argv = target_cmd
+            level = EnforcementLevel.MONITORED if sys_name == "Linux" else EnforcementLevel.UNSUPPORTED
+
+        t0 = time.perf_counter()
+        timed_out = False
+        stdout_s = ""
+        stderr_s = ""
+        popen_kwargs: dict[str, Any] = {
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+            "cwd": str(cwd) if cwd is not None else None,
+            "env": env,
+        }
+        if platform.system() != "Windows":
+            popen_kwargs["start_new_session"] = True
+        proc = subprocess.Popen(argv, **popen_kwargs)
+        try:
+            stdout_s, stderr_s = proc.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            cls._terminate_process_group(proc)
+            try:
+                stdout_s, stderr_s = proc.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                stdout_s, stderr_s = "", ""
+        except BaseException:
+            cls._terminate_process_group(proc)
+            if receipt_path is not None:
+                receipt_path.unlink(missing_ok=True)
+            if unit_name is not None:
+                cls._reset_failed_systemd_unit(unit_name)
+            raise
+
+        el_ms = (time.perf_counter() - t0) * 1000.0
+        rc = proc.returncode
+
+        receipt_info: dict[str, Any] | None = None
+        if receipt_path is not None:
+            try:
+                raw_txt = receipt_path.read_text(encoding="utf-8").strip()
+                if raw_txt:
+                    receipt_info = json.loads(raw_txt)
+            except (OSError, json.JSONDecodeError):
+                receipt_info = None
+            finally:
+                receipt_path.unlink(missing_ok=True)
+
+        systemd_res: str | None = None
+        if unit_name is not None:
+            systemd_res = cls._query_systemd_unit_result(unit_name)
+            cls._reset_failed_systemd_unit(unit_name)
+
+        # Verify actual cgroup v2 limits observed inside the payload PID before execvp!
+        scope_verified = False
+        actual_mem_mb: float | None = os_limit
+        if enforced_mode and receipt_info is not None:
+            raw_mm = str(receipt_info.get("memory_max") or "")
+            raw_ms = str(receipt_info.get("memory_swap_max") or "")
+            mm_ok = raw_mm.isdigit() and int(raw_mm) <= req_mem_bytes
+            ms_ok = (raw_ms.isdigit() and int(raw_ms) <= req_swap_bytes) if raw_ms else True
+            cpu_ok = True
+            if cpu_quota_pct is not None:
+                raw_cpu = str(receipt_info.get("cpu_max") or "").split()
+                cpu_ok = len(raw_cpu) == 2 and raw_cpu[0].isdigit() and raw_cpu[1].isdigit()
+            scope_verified = bool(mm_ok and ms_ok and cpu_ok)
+            if raw_mm.isdigit():
+                actual_mem_mb = int(raw_mm) / (1024.0 * 1024.0)
+
+        actual_enforced = bool(enforced_mode and scope_verified)
+        if not actual_enforced and enforced_mode:
+            level = EnforcementLevel.MONITORED
+            actual_mem_mb = None
+            reason = f"scope_setup_or_limit_verification_failed:{reason}"
+
+        # Authoritative termination cause attribution (NEVER infer OOM solely from rc in (-9, 137)!).
+        if timed_out:
+            cause = "timeout"
+            oom = False
+        elif enforced_mode and not scope_verified:
+            cause = "scope_setup_error"
+            oom = False
+        elif systemd_res == "oom-kill":
+            cause = "oom_killed"
+            oom = True
+        elif receipt_info is not None and receipt_info.get("exec_error"):
+            cause = "exec_error"
+            oom = False
+        elif rc == 0:
+            cause = "success"
+            oom = False
+        elif rc in (-9, 137):
+            cause = "external_sigkill"
+            oom = False
+        elif rc is not None and rc < 0:
+            cause = "external_signal"
+            oom = False
+        elif rc is not None and rc > 0:
+            cause = "nonzero_exit"
+            oom = False
+        else:
+            cause = "unknown"
+            oom = False
+
+        if enforced_mode and not actual_enforced and require_hard_limit and not timed_out:
+            raise HardMemoryEnforcementUnavailableError(
+                f"Requested hard limit scope was not verified inside payload PID: unit={unit_name}, receipt={receipt_info}, stderr={stderr_s[:160]}"
+            )
+
+        return ScopedRunResult(
+            returncode=rc,
+            stdout=stdout_s,
+            stderr=stderr_s,
+            timed_out=timed_out,
+            oom_killed=oom,
+            enforcement_level=level,
+            memory_limit_enforced=actual_enforced,
+            requested_memory_mb=int(memory_mb),
+            os_enforced_limit_mb=actual_mem_mb,
+            elapsed_ms=el_ms,
+            reason=reason,
+            termination_cause=cause,
+            scope_verified=scope_verified,
+            systemd_result=systemd_res,
+            verified_cgroup_limits=receipt_info,
+            unit_name=unit_name,
+        )

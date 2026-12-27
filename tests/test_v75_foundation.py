@@ -169,6 +169,84 @@ def test_resource_controller_v2_scoped_cgroup_v2_real_enforcement() -> None:
     oom = _sp.run(oom_cmd, capture_output=True, text=True, timeout=15, check=False)
     assert oom.returncode in (-9, 137)
 
+    # Scoped subprocess API: success, OOM kill, external SIGKILL (non-OOM), nonzero exit,
+    # exec_error, and timeout cleanup — verifying exact OS-level cause attribution!
+    ok_res = ResourceControllerV2.run_scoped_subprocess(
+        [_sys.executable, "-c", "print('contained_ok')"],
+        memory_mb=64,
+        cpu_quota_pct=100,
+        timeout_s=10,
+        require_hard_limit=True,
+    )
+    assert ok_res.returncode == 0 and ok_res.memory_limit_enforced is True and ok_res.scope_verified is True
+    assert ok_res.oom_killed is False and ok_res.termination_cause == "success"
+    assert ok_res.stdout.strip() == "contained_ok" and ok_res.os_enforced_limit_mb == 64.0
+    assert ok_res.verified_cgroup_limits is not None
+    assert ok_res.verified_cgroup_limits["memory_max"] == str(64 * 1024 * 1024)
+    assert ok_res.verified_cgroup_limits["memory_swap_max"] == "0"
+
+    oom_res = ResourceControllerV2.run_scoped_subprocess(
+        [_sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.call([sys.executable, '-c', 'b=bytearray(160*1024*1024)']))"],
+        memory_mb=64,
+        timeout_s=15,
+        swap_max_mb=0,
+        require_hard_limit=True,
+    )
+    assert oom_res.memory_limit_enforced is True and oom_res.scope_verified is True
+    assert oom_res.oom_killed is True and oom_res.termination_cause == "oom_killed"
+    assert oom_res.systemd_result == "oom-kill" and oom_res.timed_out is False
+
+    # External SIGKILL WITHOUT an OOM event must NOT be misclassified as OOM!
+    kill_res = ResourceControllerV2.run_scoped_subprocess(
+        [_sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"],
+        memory_mb=64,
+        timeout_s=10,
+        require_hard_limit=True,
+    )
+    assert kill_res.memory_limit_enforced is True and kill_res.scope_verified is True
+    assert kill_res.returncode in (-9, 137)
+    assert kill_res.oom_killed is False
+    assert kill_res.termination_cause == "external_sigkill"
+    assert kill_res.systemd_result != "oom-kill"
+
+    nz_res = ResourceControllerV2.run_scoped_subprocess(
+        [_sys.executable, "-c", "import sys; sys.exit(7)"],
+        memory_mb=64,
+        timeout_s=10,
+        require_hard_limit=True,
+    )
+    assert nz_res.returncode == 7 and nz_res.scope_verified is True
+    assert nz_res.oom_killed is False and nz_res.termination_cause == "nonzero_exit"
+
+    exec_err = ResourceControllerV2.run_scoped_subprocess(
+        ["/nonexistent/amde_no_such_binary"],
+        memory_mb=64,
+        timeout_s=10,
+        require_hard_limit=True,
+    )
+    assert exec_err.scope_verified is True and exec_err.oom_killed is False
+    assert exec_err.termination_cause == "exec_error" and exec_err.returncode == 127
+
+    to_res = ResourceControllerV2.run_scoped_subprocess(
+        [_sys.executable, "-c", "import time; time.sleep(30)"],
+        memory_mb=64,
+        timeout_s=0.6,
+        require_hard_limit=True,
+    )
+    assert to_res.timed_out is True and to_res.oom_killed is False
+    assert to_res.termination_cause == "timeout" and to_res.elapsed_ms < 8000.0
+
+
+def test_resource_controller_v2_run_scoped_fails_closed_when_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    import shutil as _shutil
+    import sys as _sys
+
+    monkeypatch.setattr(_shutil, "which", lambda _name: None)
+    with pytest.raises(HardMemoryEnforcementUnavailableError):
+        ResourceControllerV2.run_scoped_subprocess([_sys.executable, "-c", "print(1)"], memory_mb=64, require_hard_limit=True)
+    mon_res = ResourceControllerV2.run_scoped_subprocess([_sys.executable, "-c", "print('mon')"], memory_mb=64, require_hard_limit=False)
+    assert mon_res.memory_limit_enforced is False and mon_res.returncode == 0 and mon_res.stdout.strip() == "mon"
+
 
 def test_cas_artifacts_lineage_export_backup(tmp_path: Path) -> None:
     reg = ArtifactRegistry(tmp_path / "cas")
