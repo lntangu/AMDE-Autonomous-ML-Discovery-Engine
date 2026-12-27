@@ -1,0 +1,277 @@
+{
+  "bomFormat": "CycloneDX",
+  "component": {
+    "name": "amde-v8-unified",
+    "type": "application"
+  },
+  "components_count": 44,
+  "python_components": [
+    {
+      "ecosystem": "pypi",
+      "name": "amde-automl",
+      "type": "library",
+      "version": "6.0.0b1"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "numpy",
+      "type": "library",
+      "version": "2.5.4"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "scipy",
+      "type": "library",
+      "version": "1.18.1"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "pandas",
+      "type": "library",
+      "version": "3.1.0"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "scikit-learn",
+      "type": "library",
+      "version": "1.9.1"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "psutil",
+      "type": "library",
+      "version": "7.2.2"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "pyarrow",
+      "type": "library",
+      "version": "26.0.1"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "pillow",
+      "type": "library",
+      "version": "13.0.0"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "networkx",
+      "type": "library",
+      "version": "3.6.1"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "torch",
+      "type": "library",
+      "version": "2.14.1+cpu"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "xgboost",
+      "type": "library",
+      "version": "2.1.4"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "catboost",
+      "type": "library",
+      "version": "1.2.10"
+    },
+    {
+      "ecosystem": "pypi",
+      "name": "lightgbm",
+      "type": "library",
+      "version": "4.7.0"
+    }
+  ],
+  "rust_components": [
+    {
+      "ecosystem": "crates.io",
+      "name": "amde_v75_core",
+      "type": "library",
+      "version": "7.5.0-alpha.1"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "block-buffer",
+      "type": "library",
+      "version": "0.10.4"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "cfg-if",
+      "type": "library",
+      "version": "1.0.5"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "cpufeatures",
+      "type": "library",
+      "version": "0.2.17"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "crypto-common",
+      "type": "library",
+      "version": "0.1.7"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "digest",
+      "type": "library",
+      "version": "0.10.7"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "generic-array",
+      "type": "library",
+      "version": "0.14.7"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "heck",
+      "type": "library",
+      "version": "0.5.0"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "itoa",
+      "type": "library",
+      "version": "1.0.19"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "libc",
+      "type": "library",
+      "version": "0.2.191"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "memchr",
+      "type": "library",
+      "version": "2.8.4"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "once_cell",
+      "type": "library",
+      "version": "1.21.4"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "portable-atomic",
+      "type": "library",
+      "version": "1.15.0"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "proc-macro2",
+      "type": "library",
+      "version": "1.0.107"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "pyo3",
+      "type": "library",
+      "version": "0.30.1"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "pyo3-build-config",
+      "type": "library",
+      "version": "0.30.1"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "pyo3-ffi",
+      "type": "library",
+      "version": "0.30.1"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "pyo3-macros",
+      "type": "library",
+      "version": "0.30.1"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "pyo3-macros-backend",
+      "type": "library",
+      "version": "0.30.1"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "quote",
+      "type": "library",
+      "version": "1.0.47"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "serde",
+      "type": "library",
+      "version": "1.0.230"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "serde_core",
+      "type": "library",
+      "version": "1.0.230"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "serde_derive",
+      "type": "library",
+      "version": "1.0.230"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "serde_json",
+      "type": "library",
+      "version": "1.0.157"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "sha2",
+      "type": "library",
+      "version": "0.10.9"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "syn",
+      "type": "library",
+      "version": "3.0.10"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "target-lexicon",
+      "type": "library",
+      "version": "0.13.6"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "typenum",
+      "type": "library",
+      "version": "1.20.1"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "unicode-ident",
+      "type": "library",
+      "version": "1.0.27"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "version_check",
+      "type": "library",
+      "version": "0.9.5"
+    },
+    {
+      "ecosystem": "crates.io",
+      "name": "zmij",
+      "type": "library",
+      "version": "1.0.23"
+    }
+  ],
+  "specVersion": "1.5"
+}

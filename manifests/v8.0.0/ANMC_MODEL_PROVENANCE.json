@@ -1,0 +1,416 @@
+{
+  "schema_version": "amde.v8.0.0.model_provenance.v1",
+  "release_version": "8.0.0",
+  "allow_auto_download_runtime": false,
+  "upstream_pins_count": 9,
+  "upstream_pins": [
+    {
+      "spec_id": "SPEC-D1",
+      "repo_id": "jingang/TabICL",
+      "api_url": "https://huggingface.co/api/models/jingang/TabICL?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "4dcd344ece2c00be9e831fdd35bed57b5ad83e19",
+      "gated": false,
+      "card_license": "bsd-3-clause",
+      "tags_license": [
+        "license:bsd-3-clause"
+      ],
+      "license_policy_status": "ALLOWED",
+      "last_modified": "2026-02-18T09:58:04.000Z",
+      "library_name": "tabicl",
+      "onnx_files_present": [],
+      "artifacts": [
+        {
+          "filename": "tabicl-classifier-v2-20260212.ckpt",
+          "size_bytes": 110368038,
+          "lfs_sha256": "bdc7dbd5e4ff21f8f0456fcf90c6b7cdf72dbea960f2d05b19bec19f9b3d4ed0",
+          "blob_id": "1c122d99beb749fb2c313a66bf069229d98aa970"
+        },
+        {
+          "filename": "tabicl-regressor-v2-20260212.ckpt",
+          "size_bytes": 114324594,
+          "lfs_sha256": "0db9cb538f114e79026bf08f45f41ad8dd7ad2de2aaca9a5ca8cd3bd9748ae7a",
+          "blob_id": "344d778912a87ff22560770a044c77ff5fd6e5c1"
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-D2",
+      "repo_id": "amazon/chronos-bolt-tiny",
+      "api_url": "https://huggingface.co/api/models/amazon/chronos-bolt-tiny?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "b2a474ce261ca45f27a2113e01fc731cf34f9095",
+      "gated": false,
+      "card_license": "apache-2.0",
+      "tags_license": [
+        "license:apache-2.0"
+      ],
+      "license_policy_status": "ALLOWED",
+      "last_modified": "2026-12-17T18:59:29.000Z",
+      "library_name": "chronos-forecasting",
+      "onnx_files_present": [],
+      "artifacts": [
+        {
+          "filename": "model.safetensors",
+          "size_bytes": 34622352,
+          "lfs_sha256": "75068728d376d2bec670379eeef4bfb4d24c0cfe24d957451f8d19b447030a32",
+          "blob_id": "6a1433fbd9e9a67c208c7a96ca1164fd1360e600"
+        },
+        {
+          "filename": "config.json",
+          "size_bytes": 1120,
+          "lfs_sha256": null,
+          "blob_id": "d57acc2ef40d0a0d71be5ecdeeec067256b59cc8"
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-D2",
+      "repo_id": "amazon/chronos-bolt-mini",
+      "api_url": "https://huggingface.co/api/models/amazon/chronos-bolt-mini?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "45d786f01ea3f5a3aa89da750b4ffc276122e111",
+      "gated": false,
+      "card_license": "apache-2.0",
+      "tags_license": [
+        "license:apache-2.0"
+      ],
+      "license_policy_status": "ALLOWED",
+      "last_modified": "2026-12-17T18:59:26.000Z",
+      "library_name": "chronos-forecasting",
+      "onnx_files_present": [],
+      "artifacts": [
+        {
+          "filename": "model.safetensors",
+          "size_bytes": 84956096,
+          "lfs_sha256": "1a1a4297f132b808c5c7da24e3cce549d519c01ff5c2661fcad404baba018f24",
+          "blob_id": "099c099f106050ba94f4796a29710344352b54e8"
+        },
+        {
+          "filename": "config.json",
+          "size_bytes": 1120,
+          "lfs_sha256": null,
+          "blob_id": "40ff13b0845337298878ba4e81dc13183e57046c"
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-D3",
+      "repo_id": "facebook/convnext-tiny-224",
+      "api_url": "https://huggingface.co/api/models/facebook/convnext-tiny-224?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "6166b7613034066690a621d8bf25ffdf181a34f0",
+      "gated": false,
+      "card_license": "apache-2.0",
+      "tags_license": [
+        "license:apache-2.0"
+      ],
+      "license_policy_status": "ALLOWED",
+      "last_modified": "2023-06-13T19:40:31.000Z",
+      "library_name": "transformers",
+      "onnx_files_present": [],
+      "artifacts": [
+        {
+          "filename": "pytorch_model.bin",
+          "size_bytes": 114423189,
+          "lfs_sha256": "1fe15b2eba9e355de14c4e244e6365bf61ffef84da7d3442c0afbb2d8564f477",
+          "blob_id": "f877012f7ce82e52a20ee65930db576081927f8d"
+        },
+        {
+          "filename": "config.json",
+          "size_bytes": 69640,
+          "lfs_sha256": null,
+          "blob_id": "67c1cd1b4a631348c9832b598647796857a49dac"
+        },
+        {
+          "filename": "preprocessor_config.json",
+          "size_bytes": 266,
+          "lfs_sha256": null,
+          "blob_id": "9a46cca81138ce49069d63f688ae5750882df07e"
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-D3-OPT",
+      "repo_id": "google/siglip2-base-patch16-224",
+      "api_url": "https://huggingface.co/api/models/google/siglip2-base-patch16-224?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+      "gated": false,
+      "card_license": "apache-2.0",
+      "tags_license": [
+        "license:apache-2.0"
+      ],
+      "license_policy_status": "ALLOWED",
+      "last_modified": "2025-02-21T04:03:35.000Z",
+      "library_name": "transformers",
+      "onnx_files_present": [],
+      "artifacts": [
+        {
+          "filename": "model.safetensors",
+          "size_bytes": 1500800904,
+          "lfs_sha256": "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b",
+          "blob_id": "aff60bf4990ccd2fc9de54afb14d8bd3580cdf8a"
+        },
+        {
+          "filename": "config.json",
+          "size_bytes": 253,
+          "lfs_sha256": null,
+          "blob_id": "c8cd2a20e58a738f44f267ae19f9568ff1095698"
+        },
+        {
+          "filename": "tokenizer.json",
+          "size_bytes": 34363039,
+          "lfs_sha256": "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322",
+          "blob_id": "16d02f7b98cf1fe1ee9bf04143543b2f188f2788"
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-D4",
+      "repo_id": "sentence-transformers/all-MiniLM-L6-v2",
+      "api_url": "https://huggingface.co/api/models/sentence-transformers/all-MiniLM-L6-v2?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "gated": false,
+      "card_license": "apache-2.0",
+      "tags_license": [
+        "license:apache-2.0"
+      ],
+      "license_policy_status": "ALLOWED",
+      "last_modified": "2026-06-01T06:29:13.000Z",
+      "library_name": "sentence-transformers",
+      "onnx_files_present": [
+        "onnx/model.onnx",
+        "onnx/model_O1.onnx",
+        "onnx/model_O2.onnx",
+        "onnx/model_O3.onnx",
+        "onnx/model_O4.onnx",
+        "onnx/model_qint8_arm64.onnx",
+        "onnx/model_qint8_avx512.onnx",
+        "onnx/model_qint8_avx512_vnni.onnx",
+        "onnx/model_quint8_avx2.onnx"
+      ],
+      "artifacts": [
+        {
+          "filename": "model.safetensors",
+          "size_bytes": 90868376,
+          "lfs_sha256": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db",
+          "blob_id": "d49eff1e4a6f0e3ba5069f21c6d20aad156dd2c9"
+        },
+        {
+          "filename": "onnx/model.onnx",
+          "size_bytes": 90405214,
+          "lfs_sha256": "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452",
+          "blob_id": "7d35d33d315a1ce897ce7cca38d42234e1d55add"
+        },
+        {
+          "filename": "onnx/model_quint8_avx2.onnx",
+          "size_bytes": 23046789,
+          "lfs_sha256": "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
+          "blob_id": "7e0ad450c70c457e3d1fb2164d5efd251939d8cb"
+        },
+        {
+          "filename": "tokenizer.json",
+          "size_bytes": 466247,
+          "lfs_sha256": null,
+          "blob_id": "cb202bfe2e3c98645018a6d12f182a434c9d3e02"
+        },
+        {
+          "filename": "config.json",
+          "size_bytes": 612,
+          "lfs_sha256": null,
+          "blob_id": "72b987fd805cfa2b58c4c8c952b274a11bfd5a00"
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-D5",
+      "repo_id": "ntu-spml/distilhubert",
+      "api_url": "https://huggingface.co/api/models/ntu-spml/distilhubert?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "fa87d96265d6b7af66e112faff6ff44df419cec9",
+      "gated": false,
+      "card_license": "apache-2.0",
+      "tags_license": [
+        "license:apache-2.0"
+      ],
+      "license_policy_status": "ALLOWED",
+      "last_modified": "2023-07-24T18:30:45.000Z",
+      "library_name": "transformers",
+      "onnx_files_present": [],
+      "artifacts": [
+        {
+          "filename": "model.safetensors",
+          "size_bytes": 93973272,
+          "lfs_sha256": "77ad8f985c97750d8d27d6950c917800d80732a141370bf316058bded71a6cbe",
+          "blob_id": "b4c0ef6caa289c81250e33adb678c8de5b318db6"
+        },
+        {
+          "filename": "pytorch_model.bin",
+          "size_bytes": 93985618,
+          "lfs_sha256": "6d7fb982c1365c60aae4e1a7af329ec0bbe50aec47ffafa9647e17e375009de6",
+          "blob_id": "5d5686309b619c226ae2cccb11cbe8a71d687907"
+        },
+        {
+          "filename": "config.json",
+          "size_bytes": 1302,
+          "lfs_sha256": null,
+          "blob_id": "eae0052978543142ad7d9d792a89fe874de4b6aa"
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-D5",
+      "repo_id": "MIT/ast-finetuned-audioset-10-10-0.4593",
+      "api_url": "https://huggingface.co/api/models/MIT/ast-finetuned-audioset-10-10-0.4593?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "f826b80d28226b62986cc218e5cec390b1096902",
+      "gated": false,
+      "card_license": "bsd-3-clause",
+      "tags_license": [
+        "license:bsd-3-clause"
+      ],
+      "license_policy_status": "ALLOWED",
+      "last_modified": "2023-09-06T14:49:15.000Z",
+      "library_name": "transformers",
+      "onnx_files_present": [],
+      "artifacts": [
+        {
+          "filename": "model.safetensors",
+          "size_bytes": 346404948,
+          "lfs_sha256": "ae0c1e2ad4e1381d851fa9bf298ba13ebc9c5a914cdee2dbe427a6583869924d",
+          "blob_id": "a6e9d047f6cfa26e74738362a75d97ee5e5fde0e"
+        },
+        {
+          "filename": "pytorch_model.bin",
+          "size_bytes": 346445675,
+          "lfs_sha256": "9ca280ba0276a0d2243f7dd561c72b10cc7c3955a2b1f12e42e93983f24b8ca4",
+          "blob_id": "dfeab5102735f04eb2bd661868d4f7a63422d845"
+        },
+        {
+          "filename": "config.json",
+          "size_bytes": 26763,
+          "lfs_sha256": null,
+          "blob_id": "9b822c630bc1a61312ac702cca4d8fb5a524e729"
+        }
+      ]
+    },
+    {
+      "spec_id": "SPEC-D5-OPT",
+      "repo_id": "microsoft/wavlm-base-plus",
+      "api_url": "https://huggingface.co/api/models/microsoft/wavlm-base-plus?blobs=true",
+      "status": "VERIFIED_METADATA",
+      "revision_sha": "4c66d4806a428f2e922ccfa1a962776e232d487b",
+      "gated": false,
+      "card_license": null,
+      "tags_license": [],
+      "license_policy_status": "NEEDS_UPSTREAM_LICENSE_FILE_CHECK",
+      "last_modified": "2021-12-22T17:23:24.000Z",
+      "library_name": "transformers",
+      "onnx_files_present": [],
+      "artifacts": [
+        {
+          "filename": "pytorch_model.bin",
+          "size_bytes": 377617425,
+          "lfs_sha256": "3bb273a6ace99408b50cfc81afdbb7ef2de02da2eab0234e18db608ce692fe51",
+          "blob_id": "a8bf334ae0e26f3e95a5eb7e34cf45fe1369e753"
+        },
+        {
+          "filename": "config.json",
+          "size_bytes": 2232,
+          "lfs_sha256": null,
+          "blob_id": "b7b4e5f6c410f71283a59e26250e40855ca99310"
+        }
+      ]
+    }
+  ],
+  "local_weights_verified": {
+    "sentence-transformers/all-MiniLM-L6-v2": {
+      "revision_sha": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "files": [
+        {
+          "file": "onnx/model.onnx",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/onnx/model.onnx",
+          "bytes": 90405214,
+          "sha256": "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "onnx/model_quint8_avx2.onnx",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/onnx/model_quint8_avx2.onnx",
+          "bytes": 23046789,
+          "sha256": "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "tokenizer.json",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/tokenizer.json",
+          "bytes": 466247,
+          "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "vocab.txt",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/vocab.txt",
+          "bytes": 231508,
+          "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "config.json",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/sentence-transformers__all-MiniLM-L6-v2/1110a243fdf4/config.json",
+          "bytes": 612,
+          "sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+          "status": "DOWNLOADED_VERIFIED"
+        }
+      ]
+    },
+    "amazon/chronos-bolt-tiny": {
+      "revision_sha": "b2a474ce261ca45f27a2113e01fc731cf34f9095",
+      "files": [
+        {
+          "file": "model.safetensors",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/amazon__chronos-bolt-tiny/b2a474ce261c/model.safetensors",
+          "bytes": 34622352,
+          "sha256": "75068728d376d2bec670379eeef4bfb4d24c0cfe24d957451f8d19b447030a32",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "config.json",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/amazon__chronos-bolt-tiny/b2a474ce261c/config.json",
+          "bytes": 1120,
+          "sha256": "278f0086733031635fb1c861cb01c1bad6477420c7fcb19381a2993e335785e0",
+          "status": "DOWNLOADED_VERIFIED"
+        }
+      ]
+    },
+    "ntu-spml/distilhubert": {
+      "revision_sha": "fa87d96265d6b7af66e112faff6ff44df419cec9",
+      "files": [
+        {
+          "file": "model.safetensors",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/ntu-spml__distilhubert/fa87d96265d6/model.safetensors",
+          "bytes": 93973272,
+          "sha256": "77ad8f985c97750d8d27d6950c917800d80732a141370bf316058bded71a6cbe",
+          "status": "DOWNLOADED_VERIFIED"
+        },
+        {
+          "file": "config.json",
+          "path": "/home/lnta/AMDE_BUILD_CACHE/weights/ntu-spml__distilhubert/fa87d96265d6/config.json",
+          "bytes": 1302,
+          "sha256": "0427043d1c4c8d58298d2050420a0c2ce85c8b92ec3865eaecc62c3fc5a97006",
+          "status": "DOWNLOADED_VERIFIED"
+        }
+      ]
+    }
+  },
+  "excluded_models": [
+    {
+      "repo_id": "microsoft/wavlm-base-plus",
+      "license_detected": "CC-BY-SA-3.0",
+      "reason": "ShareAlike incompatible with permissive default portfolio"
+    }
+  ],
+  "convnext_tiny_verification": "see evidence/anmc_hf_specialists_bench_v1.json"
+}

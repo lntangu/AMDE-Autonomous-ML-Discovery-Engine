@@ -4,6 +4,7 @@ prune docs/launch/video
 prune docs/launch/screenshots
 graft rust
 prune rust/target
+prune rust/amde_v75_core/target
 graft config
 include setup.py
 global-exclude *.mp4 *.webm *.mkv *.avi *.mov *.wav *.pyc __pycache__
