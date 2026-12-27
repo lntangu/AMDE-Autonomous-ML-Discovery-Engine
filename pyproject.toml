@@ -1,11 +1,11 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=84.1.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "amde-automl"
-version = "7.1.1"
-description = "AMDE: Reproducible Tabular AutoML (Classification & Regression), SHA-256 Audit Ledger & Method Discovery Engine"
+version = "8.0.0"
+description = "AMDE V8: Unified Autonomous ML Discovery Engine, ANMC Specialist Core, SHA-256 Audit Ledger & Verified Replay"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
 license = "MIT"
@@ -44,17 +44,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-dependencies = [
-    "psutil>=5.9",
-    "numpy>=1.24",
-    "scipy>=1.10",
-    "scikit-learn>=1.3",
-    "lightgbm>=4.0",
-    "xgboost>=2.0.0",
-    "catboost>=1.2.0",
-    "pandas>=2.0",
-    "matplotlib>=3.7",
-]
+dependencies = []
 
 [project.optional-dependencies]
 v6 = ["numpy>=1.24", "scipy>=1.10", "psutil>=5.9"]
@@ -71,16 +61,24 @@ arena-statistics = ["scipy>=1.10", "numpy>=1.24", "pandas>=2.0"]
 arena-all = ["pyyaml>=6.0", "psutil>=5.9", "numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.3", "pandas>=2.0", "lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.2.0", "flaml>=2.1.0", "optuna>=3.6.0", "openml>=0.14.0"]
 v75 = []
 v8 = []
-v8-classic = ["numpy>=1.24", "scikit-learn>=1.3"]
-v8-aim = []
-v8-full = ["numpy>=1.24", "scikit-learn>=1.3", "scipy>=1.10"]
+v8-classic = ["numpy>=1.24", "scikit-learn>=1.3", "psutil>=5.9"]
+v8-aim = ["psutil>=5.9"]
+v8-full = ["numpy>=1.24", "scikit-learn>=1.3", "scipy>=1.10", "psutil>=5.9"]
 gbdt = ["lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.2.0"]
 viz = ["matplotlib>=3.7", "pandas>=2.0"]
-v7-compat = ["lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.2.0", "pandas>=2.0", "matplotlib>=3.7"]
-signing = ["cryptography>=42.0"]
+v7-compat = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.3", "psutil>=5.9", "lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.2.0", "pandas>=2.0", "matplotlib>=3.7"]
+anmc-onnx = ["onnx>=1.17", "onnxruntime>=1.22.0", "numpy>=1.24"]
+anmc-tabicl = ["tabicl>=0.1", "torch>=2.1", "numpy>=1.24", "scikit-learn>=1.3"]
+anmc-tabm = ["torch>=2.1", "numpy>=1.24", "scikit-learn>=1.3"]
+anmc-temporal = ["chronos-forecasting>=1.4", "torch>=2.1", "safetensors>=0.4", "filelock>=4.3.0"]
+anmc-vision = ["torch>=2.1", "torchvision>=0.16", "pillow>=10.0", "safetensors>=0.4"]
+anmc-text = ["onnx>=1.17", "onnxruntime>=1.22.0", "numpy>=1.24"]
+anmc-audio = ["torch>=2.1", "transformers>=4.40", "safetensors>=0.4", "filelock>=4.3.0"]
+anmc-train = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.3", "openml>=0.14.0", "pandas>=2.0"]
+signing = ["cryptography>=50.0.0"]
 full-vision = ["torch>=2.1", "torchvision>=0.16"]
 full-audio = ["torch>=2.1", "transformers>=4.40"]
-all = ["openml>=0.14.0", "pyarrow>=14.0", "optuna>=3.6.0", "flaml>=2.1.0", "xgboost>=2.0.0", "catboost>=1.2.0", "matplotlib>=3.7", "pandas>=2.0", "pyyaml>=6.0"]
+all = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.3", "psutil>=5.9", "lightgbm>=4.0", "openml>=0.14.0", "pyarrow>=14.0", "optuna>=3.6.0", "flaml>=2.1.0", "xgboost>=2.0.0", "catboost>=1.2.0", "matplotlib>=3.7", "pandas>=2.0", "pyyaml>=6.0"]
 dev = ["pytest>=7", "psutil>=5.9", "ruff>=0.5", "coverage>=7", "build>=1.0", "nbformat>=5.9", "tomli>=2; python_version < '3.11'"]
 
 [project.urls]

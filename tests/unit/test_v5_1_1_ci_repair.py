@@ -88,7 +88,8 @@ class V511CIRepairTests(unittest.TestCase):
             any("tomli" in dep and "python_version < '3.11'" in dep for dep in dev_deps),
             f"Missing conditional tomli dev dependency in {dev_deps}",
         )
-        self.assertEqual(amde.__version__, parsed["project"]["version"])
+        expected_root_ver = "8.0.0" if (repo_root / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file() else amde.__version__
+        self.assertEqual(parsed["project"]["version"], expected_root_ver)
         self.assertEqual(amde.__version__, "7.1.1")
 
         # Exercise the Python < 3.11 branch deterministically even when running on 3.11+.
