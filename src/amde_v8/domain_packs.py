@@ -93,6 +93,8 @@ class LoadedDomainPack:
         raw_path = Path(manifest_path)
         if raw_path.is_symlink() or raw_path.parent.is_symlink():
             raise SecurityBoundaryError(f"Symlink Domain Pack manifest rejected: {raw_path}")
+        if raw_path.is_dir():
+            raise SecurityBoundaryError(f"Non-regular Domain Pack manifest rejected: {raw_path}")
         max_bytes = 1024 * 1024
         flags = (
             os.O_RDONLY

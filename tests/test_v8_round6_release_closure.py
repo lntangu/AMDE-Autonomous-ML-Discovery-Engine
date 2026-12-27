@@ -243,16 +243,25 @@ def test_domain_pack_size_cap_and_4d_checkpoint_strict_json(tmp_path: Path) -> N
 
 
 def test_signing_workflow_least_privilege_and_ed25519_dry_run() -> None:
-    import yaml
-
     wf_path = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "v8-supply-chain-sign-prototype.yml"
-    wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
-    assert wf["permissions"] == {"contents": "read"}
-    on_block = wf.get("on") if "on" in wf else wf[True]
-    assert on_block["workflow_dispatch"]["inputs"]["enable_sigstore_sign"]["default"] is False
-    sign_job = wf["jobs"]["sign-keyless-sigstore-prototype"]
-    assert sign_job["permissions"] == {"contents": "read", "id-token": "write"}
     txt = wf_path.read_text(encoding="utf-8")
+    try:
+        import yaml  # type: ignore[import-untyped]
+    except ModuleNotFoundError:
+        yaml = None
+    if yaml is not None:
+        wf = yaml.safe_load(txt)
+        assert wf["permissions"] == {"contents": "read"}
+        on_block = wf.get("on") if "on" in wf else wf[True]
+        assert on_block["workflow_dispatch"]["inputs"]["enable_sigstore_sign"]["default"] is False
+        sign_job = wf["jobs"]["sign-keyless-sigstore-prototype"]
+        assert sign_job["permissions"] == {"contents": "read", "id-token": "write"}
+        assert sign_job["environment"] == "release-signing"
+    else:
+        assert "permissions:\n  contents: read\n" in txt
+        assert "default: false" in txt
+        assert "id-token: write" in txt
+        assert "environment: release-signing" in txt
     for token in ("SOURCE_DATE_EPOCH", "pip_audit", "cargo audit", "SIGNING_DRY_RUN_VERIFIED", "sha256sum -c"):
         assert token in txt, f"Missing {token!r} in signing workflow"
 

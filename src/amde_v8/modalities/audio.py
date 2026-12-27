@@ -47,6 +47,8 @@ def _read_wav_bytes_safe(wav_path: Path, max_bytes: int) -> bytes:
     """Open regular non-symlink WAV via O_NOFOLLOW + fstat(S_ISREG) and read bounded bytes."""
     if wav_path.is_symlink() or wav_path.parent.is_symlink():
         raise ValidationError(f"Symlink rejected at WAV input path: {wav_path}")
+    if wav_path.is_dir():
+        raise ValidationError(f"Non-regular file rejected at WAV input path: {wav_path}")
     flags = (
         os.O_RDONLY
         | getattr(os, "O_NOFOLLOW", 0)
