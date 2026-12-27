@@ -286,8 +286,11 @@ class ExperimentStore:
                 raise RuntimeError(f"Backup integrity failed: {ic}")
         finally:
             bak.close()
+        digest = hashlib.sha256()
         with dst.open("rb") as fh:
-            return hashlib.file_digest(fh, "sha256").hexdigest()
+            for chunk in iter(lambda: fh.read(65536), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
 
     @staticmethod
     def import_jsonl(store: "ExperimentStore", jsonl_path: str | Path) -> int:
