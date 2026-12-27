@@ -825,7 +825,7 @@ def build_default_capability_registry() -> CapabilityRegistry:
             supported_modalities=("tabular", "time_series", "image_2d", "text", "audio", "multimodal"),
             required_profile="classic",
             required_deps=(),
-            optional_deps=("onnxruntime", "torch", "torchvision"),
+            optional_deps=(),
             estimated_memory_mb=64.0,
             runtime_class="fast_cpu",
             known_failure_modes=("offline_only_no_auto_download", "router_kill_switch_AMDE_ANMC_DISABLE"),
