@@ -696,6 +696,11 @@ fn sha256_bytes(data: &[u8]) -> String {
     sha256_hex(data)
 }
 
+/// Canonicalize an IR program JSON and return `(canonical_json, sha256_hex)`.
+///
+/// NOTE (H-15): The current canonicalizer performs a deterministic single-pass
+/// algebraic normalization rather than iterative e-graph saturation; `max_iters`
+/// and `max_eclasses` are retained and bounds-checked for ABI compatibility.
 #[pyfunction]
 fn canonicalize_program_json(
     prog_json: &str,

@@ -99,7 +99,7 @@ def classify_text(
 def retrieve_documents(query: str, corpus: Sequence[str], *, top_k: int = 3) -> list[dict[str, Any]]:
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
         raise ValidationError(f"top_k must be an integer >= 1, got {top_k!r}")
-    vec = TfidfVectorizerLite().fit(list(corpus) + [query])
+    vec = TfidfVectorizerLite().fit(list(corpus))
     doc_vecs = vec.transform(corpus)
     q_vec = vec.transform([query])[0]
     scored = [

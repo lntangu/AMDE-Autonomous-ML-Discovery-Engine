@@ -178,7 +178,7 @@ def inspect_model_artifact_dir(
     ready = len(missing) == 0
     return ModelArtifactInspectionReport(
         artifact_dir=str(root_resolved),
-        provenance_kind="REAL_OPEN_WEIGHT" if checkpoint_complete and license_permissive else "INCOMPLETE_ARTIFACT",
+        provenance_kind="REAL_OPEN_WEIGHT" if ready else "INCOMPLETE_ARTIFACT",
         architecture=architecture,
         base_model_id=base_model_id,
         pinned_revision=pinned_revision,
@@ -254,14 +254,14 @@ def run_local_host_qual001_l(
     provider_status = registry.inspect_all_auth_status()
 
     # 2. Genuine local closed-loop discovery + verification + WAL + ArtifactStore
-    engine = UnifiedDiscoveryEngine(root / "ude_run")
-    cycle_summary = engine.run_cycle(round_id="qual001_l_r1", max_evals=4, seed=42)
-    try:
-        engine.ledger.verify_chain_streaming()
-        wal_ok, wal_errs = True, []
-    except Exception as exc:
-        wal_ok, wal_errs = False, [f"{type(exc).__name__}: {exc}"]
-    store_ok, store_errs = engine.artifact_store.verify_all()
+    with UnifiedDiscoveryEngine(root / "ude_run") as engine:
+        cycle_summary = engine.run_cycle(round_id="qual001_l_r1", max_evals=4, seed=42)
+        try:
+            engine.ledger.verify_chain_streaming()
+            wal_ok, wal_errs = True, []
+        except Exception as exc:
+            wal_ok, wal_errs = False, [f"{type(exc).__name__}: {exc}"]
+        store_ok, store_errs = engine.artifact_store.verify_all()
 
     # 3. Deterministic ReplayManifest vertical slice verification
     slice_res = run_discovery_vertical_slice(root / "replay_slice", seed=42)

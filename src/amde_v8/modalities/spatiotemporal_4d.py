@@ -89,8 +89,15 @@ def analyze_spatiotemporal_4d(
 
     for t in range(start_t, len(volumes_tdhw)):
         vol = volumes_tdhw[t]
-        vf = extract_voxel_features(vol)
-        energy_curve.append(round(math.sqrt(sum(x * x for x in vf)), 6))
+        _ = extract_voxel_features(vol)  # validates finite 3D shape/elements
+        n_vox = max(1, ref_d * ref_h * ref_w)
+        raw_sq = sum(
+            float(vol[z][y][x]) * float(vol[z][y][x])
+            for z in range(ref_d)
+            for y in range(ref_h)
+            for x in range(ref_w)
+        )
+        energy_curve.append(round(math.sqrt(raw_sq / n_vox), 6))
         if t > 0:
             prev = volumes_tdhw[t - 1]
             diff = sum(

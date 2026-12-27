@@ -112,6 +112,9 @@
 
 ## 3. Remaining Owner Decisions & External Blockers
 - Review & merge order: **PR #58 → PR #59** (both left `OPEN`).
-- Wait for `macos-latest` capacity & final CI checks on latest PR #59 head.
-- Upstream fixes awaited for `lightgbm` (`CVE-2026-92786`) and `pillow` (`CVE-2026-137940`); decide whether to modernize legacy `metal 0.31.0` (`paste`).
-- Production OIDC/Sigstore signing ceremony, GitHub ruleset application, and Windows Job Object hard-RAM containment require dedicated owner authorization/Windows CI verification.
+- Live verification of opt-in Win32 Job Objects commit containment (`src/amde_v75/_win32_job.py`, `allow_win32_commit_limit=True`, `ENFORCED_COMMIT_ONLY`, `limit_kind="win32_job_commit_bytes"`) runs on `windows-latest / py3.12` CI (physical RSS stays `UNSUPPORTED`).
+- Upstream fixes awaited for `lightgbm==4.7.0` (`CVE-2026-92786`, base dep) and `pillow==13.0.0` (`CVE-2026-137940`, lazy optional only); decide whether to modernize legacy `metal 0.31.0` (`paste==1.0.15` in `rust/crates/amde_acr`).
+- Owner-authorized V7.1.1 release-manifest bump required to land deferred hardening on frozen `src/amde/runtime/amde2.py` (backup zip-bomb caps) and `.github/workflows/v7-rust-acr.yml` (`permissions: contents: read`).
+- `sdist` tarball size (`80.7 MB` vs `1.40 MB` wheel) reflects preserved `evidence/`/`vendor/` tree.
+- Production OIDC/Sigstore signing ceremony (`UNSIGNED_SHA256_VERIFIED_ONLY`) and GitHub ruleset application remain owner-controlled.
+- Final Campaign closures (post-`915afba`): `G-09`, `G-10`, `G-16`, `G-18..G-22`, `G-25`, `G-28`, `F-15..F-19`, `H-15`, `H-18`, `H-27`, `VOI` power/unit-weight disclosure (`INSUFFICIENT_EVIDENCE_UNCALIBRATED`), 4 CPU modality fixes + `cps_kernels` composed-source validation, **6/6** Domain Packs emitting canonical `amde.verification_receipt/1.0`, Reviewer M round-3 fixes, and `time_series_180` OpenMP hoist (`1.294×` speedup).

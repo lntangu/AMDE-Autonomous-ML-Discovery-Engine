@@ -187,9 +187,10 @@ class TorchvisionViTB16Provider(_TorchvisionImageBackboneProvider):
 class HuggingFaceTextEncoderProvider:
     """Lazy pretrained Transformer text encoder (`sentence-transformers/all-MiniLM-L6-v2`, Apache-2.0)."""
 
-    def __init__(self, model_id: str = "sentence-transformers/all-MiniLM-L6-v2", *, local_files_only: bool = False) -> None:
+    def __init__(self, model_id: str = "sentence-transformers/all-MiniLM-L6-v2", *, local_files_only: bool = True, revision: str | None = None) -> None:
         self.model_id = model_id
         self.local_files_only = bool(local_files_only)
+        self.revision = revision
         self._tokenizer: Any = None
         self._model: Any = None
         self._device = "cpu"
@@ -200,7 +201,7 @@ class HuggingFaceTextEncoderProvider:
             memory_mb=512.0,
             license_name="Apache-2.0 (model & transformers library)",
             provenance=f"huggingface:{model_id}",
-            known_failure_modes=("optional_dependency_transformers_may_be_missing", "max_token_truncation_512"),
+            known_failure_modes=("optional_dependency_transformers_may_be_missing", "offline_local_files_only_default", "max_token_truncation_512"),
         )
 
     def load(self, *, device: str = "cpu") -> None:
@@ -211,8 +212,11 @@ class HuggingFaceTextEncoderProvider:
 
         if device != "cpu" and not torch.cuda.is_available():
             raise ValidationError(f"Requested device {device!r} unavailable")
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, local_files_only=self.local_files_only)
-        self._model = AutoModel.from_pretrained(self.model_id, local_files_only=self.local_files_only).to(device)
+        kw: dict[str, Any] = {"local_files_only": self.local_files_only}
+        if self.revision is not None:
+            kw["revision"] = self.revision
+        self._tokenizer = AutoTokenizer.from_pretrained(self.model_id, **kw)
+        self._model = AutoModel.from_pretrained(self.model_id, **kw).to(device)
         self._model.eval()
         self._device = device
 
@@ -252,9 +256,10 @@ class HuggingFaceTextEncoderProvider:
 class HuggingFaceAudioEncoderProvider:
     """Lazy pretrained Wav2Vec2 speech/audio encoder (`facebook/wav2vec2-base-960h`, Apache-2.0)."""
 
-    def __init__(self, model_id: str = "facebook/wav2vec2-base-960h", *, local_files_only: bool = False) -> None:
+    def __init__(self, model_id: str = "facebook/wav2vec2-base-960h", *, local_files_only: bool = True, revision: str | None = None) -> None:
         self.model_id = model_id
         self.local_files_only = bool(local_files_only)
+        self.revision = revision
         self._processor: Any = None
         self._model: Any = None
         self._device = "cpu"
@@ -265,7 +270,7 @@ class HuggingFaceAudioEncoderProvider:
             memory_mb=1024.0,
             license_name="Apache-2.0 (facebook/wav2vec2-base-960h & transformers)",
             provenance=f"huggingface:{model_id}",
-            known_failure_modes=("optional_dependency_transformers_may_be_missing", "expects_16khz_mono_waveform"),
+            known_failure_modes=("optional_dependency_transformers_may_be_missing", "offline_local_files_only_default", "expects_16khz_mono_waveform"),
         )
 
     def load(self, *, device: str = "cpu") -> None:

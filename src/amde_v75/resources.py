@@ -143,6 +143,7 @@ from amde_v75.core import AmdeV75Error, ValidationError
 
 class EnforcementLevel(str, Enum):
     ENFORCED = "ENFORCED"
+    ENFORCED_COMMIT_ONLY = "ENFORCED_COMMIT_ONLY"
     MONITORED = "MONITORED"
     ESTIMATED = "ESTIMATED"
     UNSUPPORTED = "UNSUPPORTED"
@@ -309,6 +310,7 @@ class ScopedRunResult:
     systemd_result: str | None = None
     verified_cgroup_limits: dict[str, Any] | None = None
     unit_name: str | None = None
+    limit_kind: str = "none"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -328,6 +330,7 @@ class ScopedRunResult:
             "systemd_result": self.systemd_result,
             "verified_cgroup_limits": self.verified_cgroup_limits,
             "unit_name": self.unit_name,
+            "limit_kind": self.limit_kind,
         }
 
 
@@ -364,7 +367,11 @@ class ResourceControllerV2:
                 reason=reason,
             )
         elif sys_name == "Windows":
-            # Win32 Job Objects cap commit charge (not physical RSS) and are not wired into V7.5 core yet.
+            # Win32 Job Objects cap commit charge (not physical RSS). Physical-RSS enforcement stays
+            # UNSUPPORTED here; commit-charge containment is opt-in via allow_win32_commit_limit=True.
+            from amde_v75._win32_job import probe_win32_job_available
+
+            win_ok, win_reason = probe_win32_job_available()
             report = MemoryReport(
                 platform_system=sys_name,
                 backend="windows_no_rss_backend",
@@ -377,7 +384,11 @@ class ResourceControllerV2:
                 cgroup_v2_writable=False,
                 enforcement_level=EnforcementLevel.UNSUPPORTED,
                 memory_limit_enforced=False,
-                reason="win32_job_object_caps_commit_not_physical_rss_and_not_initialized",
+                reason=(
+                    "win32_job_object_caps_commit_not_physical_rss:opt_in_via_allow_win32_commit_limit"
+                    if win_ok
+                    else f"win32_job_object_unavailable:{win_reason}"
+                ),
             )
         else:
             # macOS and other POSIX systems: do not emulate cgroups.
@@ -568,6 +579,7 @@ class ResourceControllerV2:
         cpu_quota_pct: int | None = None,
         swap_max_mb: int = 0,
         require_hard_limit: bool = True,
+        allow_win32_commit_limit: bool = False,
         cwd: str | Path | None = None,
         env: dict[str, str] | None = None,
     ) -> ScopedRunResult:
@@ -679,10 +691,59 @@ class ResourceControllerV2:
             reason = f"systemd_run_user_scope_memory_max_{int(memory_mb)}M_swap_{int(swap_max_mb)}M" + (
                 f"_cpu_{int(cpu_quota_pct)}pct" if cpu_quota_pct is not None else ""
             )
+        elif platform.system() == "Windows" and allow_win32_commit_limit:
+            from amde_v75._win32_job import run_win32_job_subprocess
+
+            w_res = run_win32_job_subprocess(
+                target_cmd,
+                memory_mb=int(memory_mb),
+                timeout_s=float(timeout_s),
+                cpu_quota_pct=cpu_quota_pct,
+                max_stdio_bytes=_MAX_STDIO_BYTES,
+                cwd=str(cwd) if cwd is not None else None,
+                env=env,
+                start_capped_reader=_start_capped_reader,
+                finalize_stream=_finalize_stream,
+            )
+            limits_ok = bool(w_res["verified_limits"].get("limits_ok"))
+            preserve_kill = bool(limits_ok and (w_res["oom_killed"] or w_res["timed_out"]))
+            if require_hard_limit and not w_res["scope_verified"] and not preserve_kill:
+                raise HardMemoryEnforcementUnavailableError(
+                    f"Win32 Job Object commit containment could not be verified: {w_res['verified_limits']}"
+                )
+            eff_enforced = bool(w_res["scope_verified"] or preserve_kill)
+            return ScopedRunResult(
+                returncode=w_res["returncode"],
+                stdout=w_res["stdout"],
+                stderr=w_res["stderr"],
+                timed_out=w_res["timed_out"],
+                oom_killed=w_res["oom_killed"],
+                enforcement_level=(
+                    EnforcementLevel.ENFORCED_COMMIT_ONLY
+                    if eff_enforced
+                    else EnforcementLevel.UNSUPPORTED
+                ),
+                memory_limit_enforced=eff_enforced,
+                requested_memory_mb=int(memory_mb),
+                os_enforced_limit_mb=w_res["os_enforced_limit_mb"] if eff_enforced else None,
+                elapsed_ms=w_res["elapsed_ms"],
+                reason=(
+                    f"win32_job_object_commit_limit_{int(memory_mb)}M"
+                    + (f"_cpu_{int(cpu_quota_pct)}pct" if cpu_quota_pct is not None else "")
+                    + ":commit_charge_not_physical_rss"
+                    + ("" if w_res["active_process_zero_observed"] else ":active_process_zero_unobserved")
+                ),
+                termination_cause=w_res["termination_cause"],
+                scope_verified=bool(w_res["scope_verified"]),
+                systemd_result=None,
+                verified_cgroup_limits=w_res["verified_limits"],
+                unit_name=None,
+                limit_kind="win32_job_commit_bytes" if eff_enforced else "none",
+            )
         else:
             sys_name = platform.system()
             reason = (
-                "win32_job_object_backend_not_implemented_or_verified"
+                "win32_job_object_caps_commit_not_physical_rss:pass_allow_win32_commit_limit_true"
                 if sys_name == "Windows"
                 else f"delegated_cgroup_v2_unavailable_on_{sys_name.lower()}"
             )
@@ -924,4 +985,5 @@ class ResourceControllerV2:
             systemd_result=systemd_res,
             verified_cgroup_limits=receipt_info,
             unit_name=unit_name,
+            limit_kind="cgroup_v2_rss_max" if actual_enforced else "none",
         )

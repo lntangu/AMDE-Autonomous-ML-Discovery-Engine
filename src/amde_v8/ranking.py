@@ -28,17 +28,33 @@ from amde_v8.replay_contract import (
 )
 
 
+def _as_finite_float_list(vals: Sequence[float], label: str) -> list[float]:
+    out: list[float] = []
+    for x in vals:
+        if isinstance(x, bool) or x is None:
+            raise ValidationError(f"Boolean/None value rejected in {label}: {x!r}")
+        fx = float(x)
+        if not math.isfinite(fx):
+            raise ValidationError(f"Non-finite value rejected in {label}: {x!r}")
+        out.append(fx)
+    return out
+
+
+def _require_non_bool_int(val: Any, label: str, *, min_value: int = 1) -> int:
+    if isinstance(val, bool) or not isinstance(val, int) or val < min_value:
+        raise ValidationError(f"{label} must be an integer >= {min_value} (bool rejected), got {val!r}")
+    return val
+
+
 def ndcg_at_k(relevances: Sequence[float], scores: Sequence[float], *, k: int = 10) -> float:
     """Graded NDCG@k for a single query/user group."""
     if len(relevances) != len(scores) or len(relevances) == 0:
         raise ValidationError("relevances and scores must be non-empty and equal length")
-    rels = [float(r) for r in relevances]
-    scs = [float(s) for s in scores]
-    if any(not math.isfinite(x) for x in rels) or any(not math.isfinite(x) for x in scs):
-        raise ValidationError("relevances and scores must be finite")
+    rels = _as_finite_float_list(relevances, "relevances")
+    scs = _as_finite_float_list(scores, "scores")
     if any(x < 0.0 or x > 1000.0 for x in rels):
         raise ValidationError("relevances must be in [0, 1000] to avoid negative/overflow gains")
-    kk = min(max(1, int(k)), len(rels))
+    kk = min(_require_non_bool_int(k, "k", min_value=1), len(rels))
     order = sorted(range(len(scs)), key=lambda i: (-scs[i], i))[:kk]
     ideal = sorted(rels, reverse=True)[:kk]
     dcg = sum(((2.0 ** rels[i]) - 1.0) / math.log2(rank + 2) for rank, i in enumerate(order))
@@ -72,15 +88,17 @@ def batch_ndcg_at_k(relevances_2d: Any, scores_2d: Any, *, k: int = 10) -> Any:
 def average_precision_at_k(relevances: Sequence[float], scores: Sequence[float], *, k: int = 10) -> float:
     if len(relevances) != len(scores) or len(relevances) == 0:
         raise ValidationError("relevances and scores must be non-empty and equal length")
-    total_rel = sum(1 for r in relevances if float(r) > 0.0)
+    rels = _as_finite_float_list(relevances, "relevances")
+    scs = _as_finite_float_list(scores, "scores")
+    total_rel = sum(1 for r in rels if r > 0.0)
     if total_rel == 0:
         return 0.0
-    kk = min(max(1, int(k)), len(relevances))
-    order = sorted(range(len(scores)), key=lambda i: (-float(scores[i]), i))[:kk]
+    kk = min(_require_non_bool_int(k, "k", min_value=1), len(rels))
+    order = sorted(range(len(scs)), key=lambda i: (-scs[i], i))[:kk]
     hits = 0
     acc = 0.0
     for rank, i in enumerate(order, start=1):
-        if float(relevances[i]) > 0.0:
+        if rels[i] > 0.0:
             hits += 1
             acc += hits / rank
     return float(acc / min(total_rel, kk))
@@ -89,9 +107,11 @@ def average_precision_at_k(relevances: Sequence[float], scores: Sequence[float],
 def reciprocal_rank(relevances: Sequence[float], scores: Sequence[float]) -> float:
     if len(relevances) != len(scores) or not relevances:
         raise ValidationError("relevances and scores must be non-empty and equal length")
-    order = sorted(range(len(scores)), key=lambda i: (-float(scores[i]), i))
+    rels = _as_finite_float_list(relevances, "relevances")
+    scs = _as_finite_float_list(scores, "scores")
+    order = sorted(range(len(scs)), key=lambda i: (-scs[i], i))
     for rank, i in enumerate(order, start=1):
-        if float(relevances[i]) > 0.0:
+        if rels[i] > 0.0:
             return float(1.0 / rank)
     return 0.0
 
@@ -146,19 +166,19 @@ def _evaluate_query_groups_unrounded(
 
 
 def bootstrap_query_ci(values: Sequence[float], *, n_boot: int = 500, seed: int = 42) -> tuple[float, float]:
-    if isinstance(n_boot, bool) or n_boot < 1:
-        raise ValidationError("n_boot must be an integer >= 1")
-    n = len(values)
+    n_boot = _require_non_bool_int(n_boot, "n_boot", min_value=1)
+    vals = _as_finite_float_list(values, "values")
+    n = len(vals)
     if n == 0:
         return (0.0, 0.0)
     if n == 1:
-        v = round(float(values[0]), 6)
+        v = round(vals[0], 6)
         return (v, v)
     if n_boot * n >= 2000:
         try:
             import numpy as np
 
-            arr = np.asarray(values, dtype=np.float64)
+            arr = np.asarray(vals, dtype=np.float64)
             rng = np.random.default_rng(seed)
             # Chunked to cap temporary index RAM (< 16 MiB) even for large cohorts.
             chunk = max(1, 2_000_000 // n)
@@ -197,6 +217,10 @@ def evaluate_query_groups_detailed(
     seed: int = 42,
 ) -> dict[str, Any]:
     """Query-group metrics with clustered 95% bootstrap CIs and optional top-k catalog coverage."""
+    _require_non_bool_int(k, "k", min_value=1)
+    _require_non_bool_int(n_boot, "n_boot", min_value=1)
+    if catalog_size is not None:
+        _require_non_bool_int(catalog_size, "catalog_size", min_value=1)
     if item_ids is not None and len(item_ids) != len(query_ids):
         raise ValidationError("item_ids length must match query_ids length")
     groups: dict[Any, list[int]] = {}
@@ -277,13 +301,18 @@ def parse_kamishima_sushi_label_ranking(
     n_tied = 0
     n_out_of_range = 0
     n_non_perm = 0
-    limit = len(rows) if max_users is None else min(len(rows), int(max_users))
+    if max_users is not None:
+        _require_non_bool_int(max_users, "max_users", min_value=1)
+    limit = len(rows) if max_users is None else min(len(rows), max_users)
 
+    n_feat_imputed = 0
     for row in rows[:limit]:
         raw_ranks: list[float] = []
         missing_in_row = False
         for li in label_idxs:
             val = row[li]
+            if isinstance(val, bool):
+                raise ValidationError(f"Boolean rank value rejected in SUSHI parser: {val!r}")
             try:
                 rv = float(val)
             except (TypeError, ValueError):
@@ -309,11 +338,19 @@ def parse_kamishima_sushi_label_ranking(
             continue
         uf: list[float] = []
         for fi in feat_idxs:
+            raw_fv = row[fi]
+            if isinstance(raw_fv, bool):
+                raise ValidationError(f"Boolean feature value rejected in SUSHI parser: {raw_fv!r}")
             try:
-                fv = float(row[fi])
-                uf.append(fv if math.isfinite(fv) else 0.0)
+                fv = float(raw_fv)
+                if math.isfinite(fv):
+                    uf.append(fv)
+                else:
+                    uf.append(0.0)
+                    n_feat_imputed += 1
             except (TypeError, ValueError):
                 uf.append(0.0)
+                n_feat_imputed += 1
         user_features.append(uf)
         ranks_matrix.append(raw_ranks)
         # Strictly monotone graded relevance: rank 1 (most preferred) -> (n_items - 1), rank n_items -> 0.
@@ -333,6 +370,7 @@ def parse_kamishima_sushi_label_ranking(
         "n_rows_out_of_range_dropped": n_out_of_range,
         "n_rows_non_permutation_dropped": n_non_perm,
         "n_rows_with_ties": n_tied,
+        "n_features_imputed_zero": n_feat_imputed,
         "allow_ties": allow_ties,
         "user_features": user_features,
         "ranks_matrix": ranks_matrix,
@@ -415,11 +453,10 @@ class ItemPopularityRanker:
         sums: dict[Any, float] = {}
         cnts: dict[Any, int] = {}
         tot = 0.0
-        for it, r in zip(item_ids, y, strict=True):
-            fv = float(r)
-            sums[it] = sums.get(it, 0.0) + fv
+        for it, r in zip(item_ids, _as_finite_float_list(y, "y"), strict=True):
+            sums[it] = sums.get(it, 0.0) + r
             cnts[it] = cnts.get(it, 0) + 1
-            tot += fv
+            tot += r
         self.global_mean_ = tot / len(y)
         self.item_means_ = {it: sums[it] / cnts[it] for it in sums}
         return self

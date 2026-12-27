@@ -127,3 +127,17 @@ Measured against immutable baseline **`c3cce5a9ff817372146240578076522b460832c0`
 
 - **Additional Round 2 untimed warm medians (5 trials):** `tabular_pipeline_warm=532.31 ms`, `bundle_replay_verify=1.61 ms`, `numerical_optimization=140.94 ms`, `scientific_exp_4seeds=150.96 ms`, `ranking_240=52.16 ms`, `survival_160=104.85 ms`, `resource_verify_enforcement=0.58 ms`, `VmHWM=223.17 MB`.
 - **Correctness Note on Prior Profile:** `r2_baseline_c3cce5a.json` `untimed` rows included `tracemalloc` overhead (~2.5×); therefore Round 2 compares `cProfile`-to-`cProfile` and quiet untimed medians separately.
+
+---
+
+## Final Campaign Quiet-Host Profile (`evidence/v8_final_rc_profile.json`, Post-`915afba`)
+
+Measured on Python `3.14.4` (`6` vCPUs, WSL2, 1 warmup + 5 warm trials, zero `cProfile`/`tracemalloc`):
+- `cold_imports_ms`: `amde_v8=46.25 ms`, `amde_v75=42.07 ms`, `amde_v8.replay_contract=99.28 ms`
+- `cli_ms`: `info=171.93 ms`, `doctor=249.0 ms`
+- `tabular_pipeline_warm=506.84 ms` (R2 `532.31 ms`), `bundle_replay_verify=1.72 ms` (R2 `1.61 ms`)
+- `adaptive_engine_bc300=1,217.93 ms` (R2 `1,147.52 ms`, IQR `87.14 ms`)
+- `numerical_optimization=140.18 ms` (now includes canonical `amde.verification_receipt/1.0`, fresh `prefer_native=False` replay, multi-point landscape digest; R2 `140.94 ms`)
+- `scientific_exp_4seeds=153.37 ms` (now includes canonical `amde.verification_receipt/1.0`, fail-closed identity/seeds/deltas, multi-point landscape digest; R2 `150.96 ms`)
+- `ranking_240=68.52 ms` (R2 `52.16 ms`), `survival_160=111.48 ms` (R2 `104.85 ms`), `resource_verify_enforcement=0.55 ms`, `VmHWM=223.63 MB`
+- **`time_series_180` OpenMP Hoist Fix:** `cProfile` revealed `threadpoolctl.threadpool_limits(limits=1, user_api="openmp")` was called `40` times per run (`49,995` `posix.stat` calls, `565 ms`). Hoisting it out of the per-origin loop in `src/amde_v8/time_series_pack.py` cut warm median from **`1,518.81 ms` → `1,173.51 ms`** (`-345 ms`, **`1.294×`**, `min=1,072.48 ms`, `0` verification regressions).

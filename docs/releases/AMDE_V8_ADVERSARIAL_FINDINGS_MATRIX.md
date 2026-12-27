@@ -226,3 +226,26 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | 24 | `vcfe_v3/isolation_ipc.py:277` | `_drain_stderr` thread loop | Unexpected non-IO fault loses diagnostics → **narrowed: `(OSError, ValueError)` quiet, unexpected `Exception` at `warning`** |
 
 *None of the 24 sites can promote a failed verification/persistence check to `VERIFIED`.*
+
+---
+
+## Final Campaign Reconciliation — Reviewers J, K, L & M (Post-`915afba`)
+
+| ID | Orig. Sev. | Path & Symbol | Final Campaign Resolution | Disposition |
+|---|---|---|---|---|
+| `G-09` | HIGH | `aim_ultra/alg_portfolio.py` | Added `require_power_floor`, `require_int_not_bool(min_families, ..., min_value=2)`, `power_tier` (`UNDERPOWERED_EXPLORATORY` vs `CONFIRMATORY_POWER_FLOOR_MET`), `power_floor_note`, cleared stale `_solvers` on overwrite | `FIXED_AND_VERIFIED` |
+| `G-10` | HIGH | `aim_ultra/dse_engine.py` | Optional `ledger` in `__init__`; binds `ev_pl` `artifact_sha256`, requires `ev_pl["old_space_sha256"] == self._space_digest`, verifies `certificate.evidence_pointer` (Reviewer M bypass closed) | `FIXED_AND_VERIFIED` *(optional `ledger=None` unit mode retained)* |
+| `G-16` | MED | `aim_ultra/providers/kaggle.py` | Cross-process `.lock` (`flock` / retry-loop `msvcrt.LK_NBLCK`), `O_NOFOLLOW` + parent-dir symlink + `S_ISREG` + staging copy, atomic `mkstemp`+`fsync`+`os.replace`, `O_NOFOLLOW` state read | `FIXED_AND_VERIFIED` |
+| `G-18` | MED | `aim_ultra/scheduler.py` | Incremental `_detect_cycle_from_unlocked`, cancel rollback on persist failure, `[A-Za-z0-9_.-]` sanitized custody ID | `FIXED_AND_VERIFIED` |
+| `G-19` | MED | `aim_ultra/memory_index.py` | `RLock` across mutations, `search()`, `stats()`, and `load_from_sqlite()` swap; `-wal`/`-shm`/`-journal` symlink checks (Reviewer M race closed) | `FIXED_AND_VERIFIED` |
+| `G-20` | MED | `aim_ultra/failure_atlas.py` | `threading.local()` connection cache, `_closed` check + append under `_conns_lock` (Reviewer M race closed), `-wal`/`-shm`/`-journal` sidecar checks, `close()` / context manager | `FIXED_AND_VERIFIED` |
+| `G-21` | LOW | `aim_ultra/amf/ingestion.py` | `provenance_kind="REAL_OPEN_WEIGHT" if ready else "INCOMPLETE_ARTIFACT"`; `with UnifiedDiscoveryEngine(...)` | `FIXED_AND_VERIFIED` |
+| `G-22` | MED | `aim_ultra/amf/training.py` | Required 64-hex `split_sha256["train"]`, `O_NOFOLLOW` + 64 MiB streaming SHA-256 read, per-row `split_role == TRAIN` check | `FIXED_AND_VERIFIED` |
+| `G-25` | MED | `aim_ultra/memory.py` | `RLock` across all read/write/snapshot/rollback/persist methods (Reviewer M gap closed), O(1) `_entries_by_key`, `-wal`/`-shm`/`-journal` checks, canonical JSON check | `FIXED_AND_VERIFIED` |
+| `G-28` | LOW | `kaggle.py`, `dse_engine.py`, `workflows.py`, `strategic.py` | `csv.reader`, `ingest_programs` len/finite/validate, `exists() or is_symlink()` anchor check (Reviewer M fix), `selected_models.append` post-budget check | `FIXED_AND_VERIFIED` |
+| `F-15..F-19` | MED/LOW | `geometry.py`, `ranking.py`, `time_series_pack.py`, `modalities/timeseries.py`, `survival.py`, `adaptive_compute.py` | Recursive mixed-`bool` & `np.bool_` rejection (Reviewer M), strict non-`bool` int/finite checks, `n_features_imputed_zero` counter | `FIXED_AND_VERIFIED` |
+| `H-15`, `H-18`, `H-27` | LOW/MED | `rust/amde_v75_core/src/lib.rs`, `neural_providers.py`, `optional_providers.py` | Honest single-pass docstring; `local_files_only=True` default + `revision`; 16 MP cap, `resize` bounds, `fork_rng` | `FIXED_AND_VERIFIED` |
+| `Modalities & CPS` | MED | `spatiotemporal_4d.py`, `image_2d.py`, `text.py`, `cross_modal.py`, `cps_kernels.py` | Raw RMS energy curve, uniform image scaling, corpus-only IDF, `all_missing_fallback_count`, composed-source AST validation scaled by helper count | `FIXED_AND_VERIFIED` |
+| `Canonical Receipts 6/6` | HIGH | `algo_discovery.py`, `scientific.py` | Added `amde.verification_receipt/1.0` (`isolated_replay=False`), multi-point landscape digest, fail-closed identity/`seeds`/`paired_deltas` (Reviewer M fixes), `REFUTED`/`CONTRADICTED` → receipt `REJECTED` | `FIXED_AND_VERIFIED` |
+| `Win32 Job Objects` | MED | `src/amde_v75/_win32_job.py`, `resources.py` | Opt-in suspended-assigned commit-charge backend (`allow_win32_commit_limit=True`, `ENFORCED_COMMIT_ONLY`, `limit_kind="win32_job_commit_bytes"`, env/limit/read-back/FD-leak fixes from Reviewer M) | `IMPLEMENTED_OPT_IN_PENDING_WINDOWS_CI` |
+| `amde2.py` & `v7-rust-acr.yml` | MED | `src/amde/runtime/amde2.py`, `.github/workflows/v7-rust-acr.yml` | Reverted after `verify_v7_5_provenance.py` confirmed both are frozen in immutable V7.1.1 `SHA256SUMS.txt` (`1,259` unchanged entries) | `DEFERRED_PROTECTED_BY_V711_RELEASE_MANIFEST` |

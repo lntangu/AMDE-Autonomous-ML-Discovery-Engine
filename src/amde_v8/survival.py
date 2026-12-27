@@ -430,8 +430,17 @@ def harrell_c_index(times: Sequence[float], events: Sequence[int], risk_scores: 
     """Exact O(n log n) Harrell's concordance index (higher risk => earlier event)."""
     import numpy as np
 
-    t = np.asarray(times, dtype=np.float64)
-    r = np.asarray(risk_scores, dtype=np.float64)
+    raw_t = np.asarray(times)
+    raw_r = np.asarray(risk_scores)
+    if (
+        raw_t.dtype.kind == "b"
+        or raw_r.dtype.kind == "b"
+        or any(isinstance(x, (bool, np.bool_)) for x in times)
+        or any(isinstance(x, (bool, np.bool_)) for x in risk_scores)
+    ):
+        raise ValidationError("Boolean values rejected in times/risk_scores")
+    t = np.asarray(raw_t, dtype=np.float64)
+    r = np.asarray(raw_r, dtype=np.float64)
     if len(t) != len(events) or len(t) != len(r):
         raise ValidationError("times, events, and risk_scores must have equal length")
     if len(t) == 0:
@@ -456,12 +465,24 @@ def uno_ipcw_c_index(
     """Uno's O(n log n) IPCW C-index using training-only left-continuous G(t-)."""
     import numpy as np
 
-    tr_t = np.asarray(train_times, dtype=np.float64)
+    raw_tr_t = np.asarray(train_times)
+    if raw_tr_t.dtype.kind == "b" or any(isinstance(x, (bool, np.bool_)) for x in train_times):
+        raise ValidationError("Boolean values rejected in train_times")
+    tr_t = np.asarray(raw_tr_t, dtype=np.float64)
     tr_e = np.asarray(_validate_binary_event_sequence(train_events), dtype=np.int64)
     tr_c = 1 - tr_e
     km_c = KaplanMeierEstimator().fit(tr_t, tr_c)
-    t = np.asarray(test_times, dtype=np.float64)
-    r = np.asarray(risk_scores, dtype=np.float64)
+    raw_t = np.asarray(test_times)
+    raw_r = np.asarray(risk_scores)
+    if (
+        raw_t.dtype.kind == "b"
+        or raw_r.dtype.kind == "b"
+        or any(isinstance(x, (bool, np.bool_)) for x in test_times)
+        or any(isinstance(x, (bool, np.bool_)) for x in risk_scores)
+    ):
+        raise ValidationError("Boolean values rejected in test_times/risk_scores")
+    t = np.asarray(raw_t, dtype=np.float64)
+    r = np.asarray(raw_r, dtype=np.float64)
     if len(t) != len(test_events) or len(t) != len(r):
         raise ValidationError("test_times, test_events, and risk_scores must have equal length")
     if not (np.all(np.isfinite(t)) and np.all(np.isfinite(r))):
@@ -922,8 +943,8 @@ def validate_longitudinal_feature_times(
     feature_names: Sequence[str] | None = None,
 ) -> None:
     """Fail-closed guard forbidding ANY post-landmark feature measurement timestamp."""
-    if not math.isfinite(float(landmark_time)) or float(landmark_time) < 0.0:
-        raise ValidationError("landmark_time must be finite and >= 0")
+    if isinstance(landmark_time, bool) or landmark_time is None or not math.isfinite(float(landmark_time)) or float(landmark_time) < 0.0:
+        raise ValidationError("landmark_time must be finite and >= 0 (bool rejected)")
     cutoff = float(landmark_time)
     for idx, ts in enumerate(feature_timestamps):
         label = feature_names[idx] if (feature_names and idx < len(feature_names)) else f"col_{idx}"
@@ -964,6 +985,8 @@ def build_landmark_cohort(
         raise ValidationError("patient_ids, event_or_censor_times, events, and optional cohorts must align")
     if len(set(patient_ids)) != n:
         raise ValidationError("patient_ids must be unique per subject in landmark risk-set table")
+    if isinstance(landmark_time, bool) or landmark_time is None:
+        raise ValidationError("landmark_time must be finite and >= 0 (bool rejected)")
     cutoff = float(landmark_time)
     if not math.isfinite(cutoff) or cutoff < 0.0:
         raise ValidationError("landmark_time must be finite and >= 0")

@@ -11,7 +11,7 @@ Three logical product profiles (`classic`, `aim`, `full`) share one unified code
 | Platform | Python | Status | Hard RAM Cap |
 |---|---|---|---|
 | Linux x86_64 | 3.10, 3.12, 3.14 (3.11/3.13 on `AMDE CI`) | CI-verified | Delegated systemd cgroup v2 (`ENFORCED`); unprivileged POSIX reports `MONITORED` |
-| Windows x86_64 | 3.12 (3.10–3.14 on `AMDE CI`) | CI-verified | `UNSUPPORTED` (Win32 Job Objects design: [WINDOWS_JOB_OBJECT_DESIGN.md](../architecture/WINDOWS_JOB_OBJECT_DESIGN.md)) |
+| Windows x86_64 | 3.12 (3.10–3.14 on `AMDE CI`) | CI-verified | Physical RSS `UNSUPPORTED`; opt-in commit-charge containment via `allow_win32_commit_limit=True` (`ENFORCED_COMMIT_ONLY`, `limit_kind="win32_job_commit_bytes"`, see [WINDOWS_JOB_OBJECT_DESIGN.md](../architecture/WINDOWS_JOB_OBJECT_DESIGN.md)) |
 | macOS ARM64 | 3.12 | CI-verified | `UNSUPPORTED` |
 
 ## Build & Install From Wheel (Offline-Capable)
@@ -24,7 +24,7 @@ python3 -m pip wheel --no-deps --no-build-isolation -w dist/ .
 python3 -m pip install --no-deps dist/amde_automl-7.1.1-*.whl
 ```
 
-Optional read-only AGKTI knowledge package (`vendor/agkti_eng_pkg_v1.1.0`, ~776 KB) is **not** copied into the wheel. Pass `--agkti <path>` when running from a repository checkout or with an external copy.
+Optional read-only AGKTI knowledge package (`vendor/agkti_eng_pkg_v1.1.0`, ~776 KB) is **not** copied into the wheel. Pass `--agkti <path>` when running from a repository checkout or with an external copy. Note that the wheel is ~`1.40 MB`, whereas the source distribution (`sdist` `.tar.gz`) is ~`80.7 MB` because it preserves repository evidence and historical fixtures.
 
 ## Quickstart CLI Commands (`amde-v8`)
 

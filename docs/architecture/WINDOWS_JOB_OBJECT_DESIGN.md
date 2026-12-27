@@ -1,7 +1,7 @@
 # Windows Job Objects Hard-Resource Containment Design (UNIMPLEMENTED)
 
-- **Status:** `UNIMPLEMENTED_REQUIRES_WINDOWS_CI`
-- **Current Runtime Behavior (`src/amde_v75/resources.py`):** Reports `EnforcementLevel.UNSUPPORTED` (`backend="windows_no_rss_backend"`, `memory_limit_enforced=False`, `reason="win32_job_object_caps_commit_not_physical_rss_and_not_initialized"`). Calling `run_scoped_subprocess(..., require_hard_limit=True)` on Windows fails closed with `HardMemoryEnforcementUnavailableError`.
+- **Status:** `IMPLEMENTED_OPT_IN_PENDING_WINDOWS_CI` (`src/amde_v75/_win32_job.py`, wired via `ResourceControllerV2.run_scoped_subprocess(..., allow_win32_commit_limit=True)`).
+- **Current Runtime Behavior (`src/amde_v75/resources.py`):** `verify_enforcement()` continues to report `EnforcementLevel.UNSUPPORTED` for physical RSS (`backend="windows_no_rss_backend"`, `memory_limit_enforced=False`), and calling `run_scoped_subprocess(..., require_hard_limit=True)` with default `allow_win32_commit_limit=False` still fails closed with `HardMemoryEnforcementUnavailableError`. Passing `allow_win32_commit_limit=True` on Windows invokes the race-free suspended-assigned Win32 Job Object backend, labeling verified results `EnforcementLevel.ENFORCED_COMMIT_ONLY` and `limit_kind="win32_job_commit_bytes"` (`swap_max_mb_ignored_win32=True`).
 
 ## Why Commit Charge ≠ Physical RSS
 Win32 `JOBOBJECT_EXTENDED_LIMIT_INFORMATION.JobMemoryLimit` enforces **committed virtual memory (pagefile-backed commit charge)**, not Linux cgroup v2 `memory.max` (physical working-set RSS + kernel slab). Receipts on Windows must therefore distinguish:

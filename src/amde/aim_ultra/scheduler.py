@@ -347,7 +347,7 @@ class UnifiedJobScheduler:
                 submit_seq=self._submit_counter,
                 submitted_mono=time.perf_counter(),
             )
-            cycle = self._detect_cycle_unlocked()
+            cycle = self._detect_cycle_from_unlocked(job.job_id)
             if cycle is not None:
                 del self._jobs[job.job_id]
                 self._submit_counter -= 1
@@ -367,9 +367,15 @@ class UnifiedJobScheduler:
                 raise ContractValidationError(f"Unknown job_id: {job_id!r}")
             if st.status != JobStatus.PENDING:
                 raise ContractValidationError(f"Cannot cancel job {job_id!r} in status {st.status.value}")
+            prev_status, prev_reason = st.status, st.reason
             st.status = JobStatus.CANCELLED
             st.reason = reason
-            self._persist_state_unlocked()
+            try:
+                self._persist_state_unlocked()
+            except BaseException:
+                st.status = prev_status
+                st.reason = prev_reason
+                raise
             res = JobExecutionResult(
                 job_id=job_id,
                 status=st.status,
@@ -387,12 +393,41 @@ class UnifiedJobScheduler:
             return
         _atomic_write_json(self.state_path, self._metrics_unlocked())
 
+    def _detect_cycle_from_unlocked(self, start_id: str) -> list[str] | None:
+        # Incremental reachability DFS checking if start_id is reachable from its dependencies (O(reached)).
+        visiting: dict[str, int] = {}
+        stack: list[str] = []
+
+        def _dfs(node: str) -> list[str] | None:
+            st = visiting.get(node, 0)
+            if st == 1:
+                idx = stack.index(node)
+                return stack[idx:] + [node]
+            if st == 2:
+                return None
+            jstate = self._jobs.get(node)
+            if jstate is None:
+                return None
+            visiting[node] = 1
+            stack.append(node)
+            for dep in jstate.spec.dependencies:
+                cyc = _dfs(dep)
+                if cyc is not None:
+                    return cyc
+            stack.pop()
+            visiting[node] = 2
+            return None
+
+        return _dfs(start_id)
+
     @staticmethod
     def _bounded_custody_id(job_id: str, status: JobStatus) -> str:
-        # Always include a content digest suffix so "a b" and "a_b" never collide (G-18).
+        # Always include a content digest suffix & allowlist [A-Za-z0-9_.-] (G-18).
+        import re
+
         digest = sha256_canonical({"job_id": job_id, "status": status.value})[:12]
-        safe_job = job_id[:64].replace(" ", "_")
-        return f"sched:{safe_job}:{status.value}:{digest}"[:128]
+        safe_job = re.sub(r"[^A-Za-z0-9_.-]", "_", job_id)[:64]
+        return f"sched:{safe_job}:{status.value}:{digest}"
 
     def _record_outcome_custody(self, spec: ScheduledJobSpec, result: JobExecutionResult) -> None:
         custody_id = self._bounded_custody_id(spec.job_id, result.status)

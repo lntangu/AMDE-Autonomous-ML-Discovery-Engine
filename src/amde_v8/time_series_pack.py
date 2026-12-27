@@ -64,10 +64,23 @@ class TemporalTaskContract:
     time_unit: str = "step"
 
     def validate(self, n_steps: int) -> None:
-        if self.horizon < 1 or self.context_window < 4 or self.gap < 0:
-            raise ValidationError("Invalid horizon/context_window/gap in TemporalTaskContract")
-        if not (0.01 <= self.alpha <= 0.50):
-            raise ValidationError("alpha must be in [0.01, 0.50]")
+        if (
+            isinstance(self.horizon, bool)
+            or not isinstance(self.horizon, int)
+            or isinstance(self.context_window, bool)
+            or not isinstance(self.context_window, int)
+            or isinstance(self.gap, bool)
+            or not isinstance(self.gap, int)
+            or isinstance(self.season, bool)
+            or not isinstance(self.season, int)
+            or isinstance(n_steps, bool)
+            or not isinstance(n_steps, int)
+        ):
+            raise ValidationError("horizon/context_window/gap/season/n_steps must be non-bool integers")
+        if self.horizon < 1 or self.context_window < 4 or self.gap < 0 or self.season < 1:
+            raise ValidationError("Invalid horizon/context_window/gap/season in TemporalTaskContract")
+        if isinstance(self.alpha, bool) or not math.isfinite(float(self.alpha)) or not (0.01 <= float(self.alpha) <= 0.50):
+            raise ValidationError("alpha must be finite in [0.01, 0.50]")
         if self.missing_policy not in ("ffill_causal", "reject"):
             raise ValidationError(f"Unsupported causal missing_policy: {self.missing_policy!r}")
         if n_steps < self.context_window + self.gap + self.horizon:
@@ -109,6 +122,10 @@ def causal_impute_series(values: Sequence[float], *, policy: str = "ffill_causal
 
 
 def forecast_drift(train: Sequence[float], horizon: int) -> list[float]:
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValidationError("forecast_drift requires integer horizon >= 1")
+    if any(isinstance(v, bool) or not math.isfinite(float(v)) for v in train):
+        raise ValidationError("forecast_drift requires finite non-bool train values")
     if len(train) < 2:
         return forecast_naive(train, horizon)
     slope = (float(train[-1]) - float(train[0])) / float(len(train) - 1)
@@ -125,6 +142,12 @@ def forecast_exog_lag_ridge(
     alpha: float = 0.05,
 ) -> list[float]:
     """Causal multivariate lag-ridge using past target lags + lagged exogenous covariates."""
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValidationError("forecast_exog_lag_ridge requires integer horizon >= 1")
+    if isinstance(lags, bool) or not isinstance(lags, int) or lags < 1:
+        raise ValidationError("forecast_exog_lag_ridge requires integer lags >= 1")
+    if isinstance(alpha, bool) or not math.isfinite(float(alpha)) or float(alpha) < 0.0:
+        raise ValidationError("forecast_exog_lag_ridge requires finite alpha >= 0")
     if len(train_y) <= lags + 2 or not train_exog or len(train_exog) != len(train_y):
         return forecast_lag_ridge(train_y, horizon, lags=lags)
     k_ex = len(train_exog[0])
@@ -159,6 +182,7 @@ def forecast_tree_lag_gbdt(
     *,
     lags: int = 6,
     _precomputed: tuple[Any, Any] | None = None,
+    _omp_managed: bool = False,
 ) -> list[float] | None:
     """Optional lazy sklearn HistGradientBoosting recursive lag forecaster (returns None if unavailable)."""
     n_tr = len(train_y)
@@ -182,7 +206,7 @@ def forecast_tree_lag_gbdt(
     all_fin = bool(np.isfinite(X_fit).all() and np.isfinite(y_fit).all())
     # Avoid OpenMP thread-barrier overhead on small time series (< 1024 rows) without altering predictions.
     omp_ctx: Any = nullcontext()
-    if n_tr < 1024:
+    if n_tr < 1024 and not _omp_managed:
         try:
             from threadpoolctl import threadpool_limits
 
@@ -206,17 +230,28 @@ def forecast_tree_lag_gbdt(
 def pinball_loss(y_true: Sequence[float], q_pred: Sequence[float], q: float) -> float:
     if not y_true or len(y_true) != len(q_pred):
         raise ValidationError("Invalid inputs to pinball_loss")
+    if isinstance(q, bool) or not math.isfinite(float(q)) or not (0.0 < float(q) < 1.0):
+        raise ValidationError("pinball_loss quantile q must be finite in (0, 1)")
     acc = 0.0
     for y, p in zip(y_true, q_pred, strict=True):
-        diff = float(y) - float(p)
-        acc += max(q * diff, (q - 1.0) * diff)
+        if isinstance(y, bool) or isinstance(p, bool):
+            raise ValidationError("Boolean values rejected in pinball_loss")
+        yv, pv = float(y), float(p)
+        if not (math.isfinite(yv) and math.isfinite(pv)):
+            raise ValidationError("Non-finite values rejected in pinball_loss")
+        diff = yv - pv
+        acc += max(float(q) * diff, (float(q) - 1.0) * diff)
     return acc / len(y_true)
 
 
 def conformal_quantile(abs_residuals: Sequence[float], alpha: float) -> float:
     """Exact finite-sample split-conformal quantile at rank ceil((n+1)*(1-alpha))."""
+    if isinstance(alpha, bool) or not math.isfinite(float(alpha)) or not (0.0 < float(alpha) < 1.0):
+        raise ValidationError("conformal_quantile alpha must be finite in (0, 1)")
     if not abs_residuals:
         return 0.0
+    if any(isinstance(r, bool) for r in abs_residuals):
+        raise ValidationError("Boolean values rejected in conformal_quantile")
     vals = sorted(abs(float(r)) for r in abs_residuals if math.isfinite(float(r)))
     if not vals:
         return 0.0
@@ -417,9 +452,24 @@ def online_conformal_calibrate(
         raise ValidationError("rolling_window must be an integer >= 5")
     if isinstance(feedback_delay, bool) or not isinstance(feedback_delay, int) or feedback_delay < 0:
         raise ValidationError("feedback_delay must be an integer >= 0")
-    if not (0.0 < alpha_min < alpha_max < 1.0):
-        raise ValidationError("alpha_min/alpha_max must satisfy 0 < alpha_min < alpha_max < 1")
-    if not (0.0 < scale_decay <= 1.0) or scale_floor <= 0.0:
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValidationError("horizon must be an integer >= 1")
+    if isinstance(gap, bool) or not isinstance(gap, int) or gap < 0:
+        raise ValidationError("gap must be an integer >= 0")
+    if (
+        isinstance(alpha_min, bool)
+        or isinstance(alpha_max, bool)
+        or not (math.isfinite(float(alpha_min)) and math.isfinite(float(alpha_max)))
+        or not (0.0 < float(alpha_min) < float(alpha_max) < 1.0)
+    ):
+        raise ValidationError("alpha_min/alpha_max must be finite and satisfy 0 < alpha_min < alpha_max < 1")
+    if (
+        isinstance(scale_decay, bool)
+        or isinstance(scale_floor, bool)
+        or not (math.isfinite(float(scale_decay)) and math.isfinite(float(scale_floor)))
+        or not (0.0 < float(scale_decay) <= 1.0)
+        or float(scale_floor) <= 0.0
+    ):
         raise ValidationError("Invalid scale_decay or scale_floor")
     if len(cal_abs_residuals_by_h) != horizon:
         raise ValidationError("cal_abs_residuals_by_h length must equal horizon")
@@ -612,8 +662,17 @@ def detect_causal_anomalies(
     labels: Sequence[int] | None = None,
 ) -> dict[str, Any]:
     """Strictly causal rolling-median/MAD anomaly detector (uses ONLY indices < t)."""
-    if window < 4 or z_threshold <= 0:
-        raise ValidationError("window must be >= 4 and z_threshold > 0")
+    if (
+        isinstance(window, bool)
+        or not isinstance(window, int)
+        or window < 4
+        or isinstance(z_threshold, bool)
+        or not math.isfinite(float(z_threshold))
+        or float(z_threshold) <= 0.0
+    ):
+        raise ValidationError("window must be an integer >= 4 and z_threshold finite > 0")
+    if any(isinstance(v, bool) for v in series):
+        raise ValidationError("Boolean values rejected in detect_causal_anomalies series")
     if labels is not None and len(labels) != len(series):
         raise ValidationError("labels length must match series length")
     if labels is not None and any(isinstance(y, bool) or y not in (0, 1) for y in labels):
@@ -749,6 +808,7 @@ class TimeSeriesDiscoveryWorkflow:
         }
         if exogenous is not None:
             model_fns["exog_lag_ridge"] = lambda tr, ex_tr, ex_fu: forecast_exog_lag_ridge(tr, ex_tr, ex_fu, H_tot, lags=lags)[gap : H_tot]
+        _omp_ctrl: Any = None
         if enable_tree_lag:
             _lag_pre: tuple[Any, Any] | None = None
             try:
@@ -759,54 +819,73 @@ class TimeSeriesDiscoveryWorkflow:
                     _lag_pre = (_np.column_stack([_yc[lags - j - 1 : len(_yc) - j - 1] for j in range(lags)]), _yc[lags:])
             except (ImportError, OSError):
                 _lag_pre = None
-            model_fns["tree_lag_gbdt"] = lambda tr, ex_tr, ex_fu, _lp=_lag_pre: (lambda p: p[gap : H_tot] if p is not None else None)(forecast_tree_lag_gbdt(tr, H_tot, lags=lags, _precomputed=_lp))
 
-        # Split origins chronologically: first half -> model selection & conformal calibration;
-        # second half -> untouched temporal test evaluation of point & interval metrics!
-        if len(origins) < 2:
-            raise ValidationError("TimeSeriesDiscoveryWorkflow requires >= 2 rolling origins for disjoint cal/eval split")
-        split_idx = len(origins) // 2
-        cal_origins = origins[:split_idx]
-        eval_origins = origins[split_idx:]
+            def _gbdt_fn(tr: Sequence[float], ex_tr: Any, ex_fu: Any, _lp: Any = _lag_pre) -> list[float] | None:
+                nonlocal _omp_ctrl
+                if len(tr) < 1024 and _omp_ctrl is None:
+                    try:
+                        from threadpoolctl import threadpool_limits
 
-        active_models = list(model_fns.keys())
-        cal_preds: dict[str, list[list[float]]] = {m: [] for m in active_models}
-        cal_trues: list[list[float]] = []
-        for s in cal_origins:
-            tr = clean_y[:s]
-            te = clean_y[s + gap : s + gap + H]
-            ex_tr = exogenous[:s] if exogenous is not None else []
-            ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
-            cal_trues.append(te)
-            for m in active_models:
-                pr = model_fns[m](tr, ex_tr, ex_fu)
-                if pr is not None:
-                    cal_preds[m].append(pr)
+                        _omp_ctrl = threadpool_limits(limits=1, user_api="openmp")
+                        _omp_ctrl.__enter__()
+                    except (ImportError, OSError):
+                        _omp_ctrl = False
+                p = forecast_tree_lag_gbdt(tr, H_tot, lags=lags, _precomputed=_lp, _omp_managed=bool(_omp_ctrl))
+                return p[gap : H_tot] if p is not None else None
 
-        # Drop optional models that returned None (e.g., sklearn unavailable).
-        active_models = [m for m in active_models if len(cal_preds[m]) == len(cal_origins)]
-        naive_scale = sum(abs(clean_y[i] - clean_y[i - 1]) for i in range(1, min_tr)) / max(1, min_tr - 1)
-        flat_cal_true = [v for row in cal_trues for v in row]
-        cal_scores = {m: _error_metrics(flat_cal_true, [v for row in cal_preds[m] for v in row], naive_scale) for m in active_models}
-        best_model = min(active_models, key=lambda m: (cal_scores[m]["rmse"], cal_scores[m]["mae"]))
+            model_fns["tree_lag_gbdt"] = _gbdt_fn
 
-        # Horizon-specific initial calibration residuals strictly on cal_origins.
-        cal_abs_by_h = [
-            [abs(cal_trues[i][h] - cal_preds[best_model][i][h]) for i in range(len(cal_origins))]
-            for h in range(H)
-        ]
+        try:
+            # Split origins chronologically: first half -> model selection & conformal calibration;
+            # second half -> untouched temporal test evaluation of point & interval metrics!
+            if len(origins) < 2:
+                raise ValidationError("TimeSeriesDiscoveryWorkflow requires >= 2 rolling origins for disjoint cal/eval split")
+            split_idx = len(origins) // 2
+            cal_origins = origins[:split_idx]
+            eval_origins = origins[split_idx:]
 
-        # Untouched chronological test evaluation of all models + causal conformal calibration.
-        eval_trues: list[list[float]] = []
-        eval_preds: dict[str, list[list[float]]] = {m: [] for m in active_models}
-        for s in eval_origins:
-            tr = clean_y[:s]
-            te = clean_y[s + gap : s + gap + H]
-            ex_tr = exogenous[:s] if exogenous is not None else []
-            ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
-            eval_trues.append(te)
-            for m in active_models:
-                eval_preds[m].append(model_fns[m](tr, ex_tr, ex_fu))
+            active_models = list(model_fns.keys())
+            cal_preds: dict[str, list[list[float]]] = {m: [] for m in active_models}
+            cal_trues: list[list[float]] = []
+            for s in cal_origins:
+                tr = clean_y[:s]
+                te = clean_y[s + gap : s + gap + H]
+                ex_tr = exogenous[:s] if exogenous is not None else []
+                ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
+                cal_trues.append(te)
+                for m in active_models:
+                    pr = model_fns[m](tr, ex_tr, ex_fu)
+                    if pr is not None:
+                        cal_preds[m].append(pr)
+
+            # Drop optional models that returned None (e.g., sklearn unavailable).
+            active_models = [m for m in active_models if len(cal_preds[m]) == len(cal_origins)]
+            naive_scale = sum(abs(clean_y[i] - clean_y[i - 1]) for i in range(1, min_tr)) / max(1, min_tr - 1)
+            flat_cal_true = [v for row in cal_trues for v in row]
+            cal_scores = {m: _error_metrics(flat_cal_true, [v for row in cal_preds[m] for v in row], naive_scale) for m in active_models}
+            best_model = min(active_models, key=lambda m: (cal_scores[m]["rmse"], cal_scores[m]["mae"]))
+
+            # Horizon-specific initial calibration residuals strictly on cal_origins.
+            cal_abs_by_h = [
+                [abs(cal_trues[i][h] - cal_preds[best_model][i][h]) for i in range(len(cal_origins))]
+                for h in range(H)
+            ]
+
+            # Untouched chronological test evaluation of all models + causal conformal calibration.
+            eval_trues: list[list[float]] = []
+            eval_preds: dict[str, list[list[float]]] = {m: [] for m in active_models}
+            for s in eval_origins:
+                tr = clean_y[:s]
+                te = clean_y[s + gap : s + gap + H]
+                ex_tr = exogenous[:s] if exogenous is not None else []
+                ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
+                eval_trues.append(te)
+                for m in active_models:
+                    eval_preds[m].append(model_fns[m](tr, ex_tr, ex_fu))
+        finally:
+            if _omp_ctrl not in (None, False):
+                _omp_ctrl.__exit__(None, None, None)
+            _omp_ctrl = None
 
         flat_ev_true = [v for row in eval_trues for v in row]
         model_metrics = {m: _error_metrics(flat_ev_true, [v for row in eval_preds[m] for v in row], naive_scale) for m in active_models}
@@ -910,23 +989,28 @@ class TimeSeriesDiscoveryWorkflow:
             rp_cal = rp_origins[:rp_split]
             rp_ev = rp_origins[rp_split:]
             rp_cal_abs = [[] for _ in range(H)]
-            for s in rp_cal:
-                tr = rp_clean_y[:s]
-                te = rp_clean_y[s + gap : s + gap + H]
-                ex_tr = exogenous[:s] if exogenous is not None else []
-                ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
-                pr = model_fns[best_model](tr, ex_tr, ex_fu)
-                for h in range(H):
-                    rp_cal_abs[h].append(abs(te[h] - pr[h]))
-            rp_ev_trues: list[list[float]] = []
-            rp_ev_preds: list[list[float]] = []
-            for s in rp_ev:
-                tr = rp_clean_y[:s]
-                te = rp_clean_y[s + gap : s + gap + H]
-                ex_tr = exogenous[:s] if exogenous is not None else []
-                ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
-                rp_ev_trues.append(te)
-                rp_ev_preds.append(model_fns[best_model](tr, ex_tr, ex_fu))
+            try:
+                for s in rp_cal:
+                    tr = rp_clean_y[:s]
+                    te = rp_clean_y[s + gap : s + gap + H]
+                    ex_tr = exogenous[:s] if exogenous is not None else []
+                    ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
+                    pr = model_fns[best_model](tr, ex_tr, ex_fu)
+                    for h in range(H):
+                        rp_cal_abs[h].append(abs(te[h] - pr[h]))
+                rp_ev_trues: list[list[float]] = []
+                rp_ev_preds: list[list[float]] = []
+                for s in rp_ev:
+                    tr = rp_clean_y[:s]
+                    te = rp_clean_y[s + gap : s + gap + H]
+                    ex_tr = exogenous[:s] if exogenous is not None else []
+                    ex_fu = exogenous[s : s + gap + H] if exogenous is not None else []
+                    rp_ev_trues.append(te)
+                    rp_ev_preds.append(model_fns[best_model](tr, ex_tr, ex_fu))
+            finally:
+                if _omp_ctrl not in (None, False):
+                    _omp_ctrl.__exit__(None, None, None)
+                _omp_ctrl = None
             rp_flat_t = [v for row in rp_ev_trues for v in row]
             rp_flat_p = [v for row in rp_ev_preds for v in row]
             rep_rmse = math.sqrt(sum((y_t - y_p) ** 2 for y_t, y_p in zip(rp_flat_t, rp_flat_p, strict=True)) / max(1, len(rp_flat_t)))

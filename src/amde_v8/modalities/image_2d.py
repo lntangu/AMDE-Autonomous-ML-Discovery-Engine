@@ -32,7 +32,8 @@ def extract_image_features(image_hwc: Sequence[Sequence[Sequence[float]]], *, hi
 
     gray = [[0.0] * w for _ in range(h)]
     ch_sums = [0.0] * c
-    hist = [0.0] * hist_bins
+    lums: list[float] = []
+    max_val = 0.0
     for y in range(h):
         if len(image_hwc[y]) != w:
             raise ValidationError(f"Ragged 2D image row at y={y}; expected width {w}")
@@ -45,12 +46,17 @@ def extract_image_features(image_hwc: Sequence[Sequence[Sequence[float]]], *, hi
                 if not math.isfinite(val):
                     raise ValidationError(f"Non-finite pixel value at ({y},{x},{ch})")
                 ch_sums[ch] += val
+                if val > max_val:
+                    max_val = val
             lum = float(px[0]) if c == 1 else (0.299 * float(px[0]) + 0.587 * float(px[1]) + 0.114 * float(px[2]))
-            # Normalize gracefully if values are 0..255 vs 0..1
             gray[y][x] = lum
-            norm_lum = lum / 255.0 if lum > 1.0 else lum
-            b = int(max(0.0, min(0.9999, norm_lum)) * hist_bins)
-            hist[b] += 1.0
+            lums.append(lum)
+    scale = 255.0 if max_val > 1.0 else 1.0
+    hist = [0.0] * hist_bins
+    for lum in lums:
+        norm_lum = lum / scale
+        b = int(max(0.0, min(0.9999, norm_lum)) * hist_bins)
+        hist[b] += 1.0
 
     total_px = float(h * w)
     ch_means = [s / total_px for s in ch_sums]

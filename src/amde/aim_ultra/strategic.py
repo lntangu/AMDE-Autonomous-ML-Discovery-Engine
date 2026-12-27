@@ -622,8 +622,6 @@ class MultiRoleStrategicReasoner:
                 )
                 decision = self.portfolio.route(cat, constraints=r_constraints)
                 chosen_model_id = decision.selected_model_id
-                if chosen_model_id is not None:
-                    selected_models.append(chosen_model_id)
 
             if self.predictor is not None and (self.portfolio is None or chosen_model_id is not None):
                 res = self._invoke_predictor(
@@ -640,8 +638,10 @@ class MultiRoleStrategicReasoner:
             tok = int(res["tokens_used"])
             cost = float(res["cost_usd"])
             if tok > remaining_tokens or cost > remaining_cost + 1e-12:
-                # Fail closed on budget overrun: clip/reject role execution cleanly.
+                # Fail closed on budget overrun: clip/reject role execution cleanly without claiming selected model.
                 break
+            if chosen_model_id is not None:
+                selected_models.append(chosen_model_id)
 
             remaining_tokens -= tok
             remaining_cost = max(0.0, remaining_cost - cost)

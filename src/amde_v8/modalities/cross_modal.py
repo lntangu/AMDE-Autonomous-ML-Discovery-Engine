@@ -78,11 +78,13 @@ def fuse_multimodal_classify(
 
     preds: list[Any] = []
     missing_fallback_count = 0
+    all_missing_fallback_count = 0
     for i in range(n_te):
         present_mods = [m for m in mod_names if test_modalities[m][i] is not None]
         if len(present_mods) < len(mod_names):
             missing_fallback_count += 1
         if not present_mods:
+            all_missing_fallback_count += 1
             preds.append(classes[0])
             continue
         late_scores = {c: 0.0 for c in classes}
@@ -109,6 +111,7 @@ def fuse_multimodal_classify(
         "modalities": mod_names,
         "n_test": n_te,
         "missing_modality_samples_handled": missing_fallback_count,
+        "all_missing_fallback_count": all_missing_fallback_count,
         "scores_calibrated": False,
     }
     if test_labels is not None:

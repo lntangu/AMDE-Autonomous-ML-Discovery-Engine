@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 import sqlite3
+import threading
 from typing import Any, Iterator
 
 from .contracts import (
@@ -96,18 +97,56 @@ class FailureAtlas:
             if sc.is_symlink():
                 raise TamperDetectedError(f"Symlink rejected at FailureAtlas sidecar path: {sc}")
         self.ledger = ledger
+        self._local = threading.local()
+        self._conns: list[sqlite3.Connection] = []
+        self._conns_lock = threading.Lock()
+        self._closed = False
         self._init_db()
+
+    def close(self) -> None:
+        with self._conns_lock:
+            self._closed = True
+            conns = list(self._conns)
+            self._conns.clear()
+        for c in conns:
+            try:
+                c.close()
+            except Exception:
+                pass
+        if hasattr(self._local, "conn"):
+            delattr(self._local, "conn")
+
+    def __enter__(self) -> "FailureAtlas":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
-        conn.execute("PRAGMA busy_timeout = 30000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        conn.execute("PRAGMA synchronous = FULL;")
-        try:
-            yield conn
-        finally:
-            conn.close()
+        with self._conns_lock:
+            if self._closed:
+                raise RuntimeError("FailureAtlas is closed")
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            if self.db_path.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at FailureAtlas path: {self.db_path}")
+            for suf in ("-wal", "-shm", "-journal"):
+                sc = self.db_path.with_name(self.db_path.name + suf)
+                if sc.is_symlink():
+                    raise TamperDetectedError(f"Symlink rejected at FailureAtlas sidecar path: {sc}")
+            new_conn = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
+            new_conn.execute("PRAGMA busy_timeout = 30000;")
+            new_conn.execute("PRAGMA journal_mode = WAL;")
+            new_conn.execute("PRAGMA synchronous = FULL;")
+            with self._conns_lock:
+                if self._closed:
+                    new_conn.close()
+                    raise RuntimeError("FailureAtlas is closed")
+                self._conns.append(new_conn)
+            self._local.conn = new_conn
+            conn = new_conn
+        yield conn
 
     def _init_db(self) -> None:
         with self._connection() as conn:

@@ -26,6 +26,7 @@ import math
 from pathlib import Path
 import re
 import sqlite3
+import threading
 from typing import Any, Callable, Mapping, Sequence
 
 import numpy as np
@@ -212,6 +213,7 @@ class HybridSemanticMemoryIndex:
         self._vec_matrix: np.ndarray | None = None
         self._holdout_families: set[str] = set()
         self._holdout_dataset_hashes: set[str] = set()
+        self._lock = threading.RLock()
 
     def _wrap_embed_fn(self, fn: Callable[[str], Sequence[float] | np.ndarray]) -> Callable[[str], np.ndarray]:
         def _wrapped(text: str) -> np.ndarray:
@@ -255,127 +257,132 @@ class HybridSemanticMemoryIndex:
 
     def register_holdout_family(self, family: str) -> int:
         fam = require_non_empty_str(family, "family", max_len=128)
-        self._holdout_families.add(fam)
-        return self._purge_tainted()
+        with self._lock:
+            self._holdout_families.add(fam)
+            return self._purge_tainted()
 
     def register_holdout_dataset_hash(self, digest: str) -> int:
         sha = require_sha256(digest, "dataset_materialized_sha256")
-        self._holdout_dataset_hashes.add(sha)
-        return self._purge_tainted()
+        with self._lock:
+            self._holdout_dataset_hashes.add(sha)
+            return self._purge_tainted()
 
     def index_record(self, record: IndexedRecord) -> dict[str, Any]:
-        if record.source_role in UNTRUSTED_ROLES:
-            return {"status": "REJECTED_UNTRUSTED", "record_id": record.record_id}
-        if not record.verified:
-            return {"status": "REJECTED_UNVERIFIED", "record_id": record.record_id}
-        if record.split_role in _FORBIDDEN_INDEX_SPLITS:
-            self._holdout_families.add(record.generator_family)
-            if record.dataset_materialized_sha256 is not None:
-                self._holdout_dataset_hashes.add(record.dataset_materialized_sha256)
-            self._purge_tainted()
-            raise DataLeakageError(
-                f"Index {self.index_id!r} refuses forbidden split {record.split_role!r} for {record.record_id!r}"
-            )
-        if record.generator_family in self._holdout_families:
-            raise DataLeakageError(
-                f"Index {self.index_id!r} refuses holdout generator_family {record.generator_family!r}"
-            )
-        if (
-            record.dataset_materialized_sha256 is not None
-            and record.dataset_materialized_sha256 in self._holdout_dataset_hashes
-        ):
-            raise DataLeakageError(
-                f"Index {self.index_id!r} refuses holdout dataset hash {record.dataset_materialized_sha256!r}"
-            )
+        with self._lock:
+            if record.source_role in UNTRUSTED_ROLES:
+                return {"status": "REJECTED_UNTRUSTED", "record_id": record.record_id}
+            if not record.verified:
+                return {"status": "REJECTED_UNVERIFIED", "record_id": record.record_id}
+            if record.split_role in _FORBIDDEN_INDEX_SPLITS:
+                self._holdout_families.add(record.generator_family)
+                if record.dataset_materialized_sha256 is not None:
+                    self._holdout_dataset_hashes.add(record.dataset_materialized_sha256)
+                self._purge_tainted()
+                raise DataLeakageError(
+                    f"Index {self.index_id!r} refuses forbidden split {record.split_role!r} for {record.record_id!r}"
+                )
+            if record.generator_family in self._holdout_families:
+                raise DataLeakageError(
+                    f"Index {self.index_id!r} refuses holdout generator_family {record.generator_family!r}"
+                )
+            if (
+                record.dataset_materialized_sha256 is not None
+                and record.dataset_materialized_sha256 in self._holdout_dataset_hashes
+            ):
+                raise DataLeakageError(
+                    f"Index {self.index_id!r} refuses holdout dataset hash {record.dataset_materialized_sha256!r}"
+                )
 
-        safe_rec = _clone_indexed_record(record)
-        tokens = tokenize_identifier_aware(safe_rec.text + " " + " ".join(safe_rec.ops))
-        vec = self._embed_fn(safe_rec.text + " " + " ".join(safe_rec.ops))
-        if safe_rec.record_id in self._records:
-            self._remove_record(safe_rec.record_id)
-        tf = Counter(tokens)
-        for tok in tf:
-            self._doc_freq[tok] += 1
-        self._records[safe_rec.record_id] = safe_rec
-        self._tokens[safe_rec.record_id] = tokens
-        self._total_token_count += len(tokens)
-        self._term_freqs[safe_rec.record_id] = tf
-        self._vectors[safe_rec.record_id] = vec
-        self._vec_matrix_dirty = True
-        return {"status": "INDEXED", "record_id": safe_rec.record_id}
+            safe_rec = _clone_indexed_record(record)
+            tokens = tokenize_identifier_aware(safe_rec.text + " " + " ".join(safe_rec.ops))
+            vec = self._embed_fn(safe_rec.text + " " + " ".join(safe_rec.ops))
+            if safe_rec.record_id in self._records:
+                self._remove_record(safe_rec.record_id)
+            tf = Counter(tokens)
+            for tok in tf:
+                self._doc_freq[tok] += 1
+            self._records[safe_rec.record_id] = safe_rec
+            self._tokens[safe_rec.record_id] = tokens
+            self._total_token_count += len(tokens)
+            self._term_freqs[safe_rec.record_id] = tf
+            self._vectors[safe_rec.record_id] = vec
+            self._vec_matrix_dirty = True
+            return {"status": "INDEXED", "record_id": safe_rec.record_id}
 
     def sync_from_knowledge_store(self, store: ContinualKnowledgeStore) -> dict[str, Any]:
         """Sync holdout barriers first (purging any taint), then index verified non-holdout entries."""
-        purged = 0
-        for fam in store.holdout_families:
-            purged += self.register_holdout_family(fam)
-        for sha in store.holdout_dataset_hashes:
-            purged += self.register_holdout_dataset_hash(sha)
+        with self._lock:
+            purged = 0
+            for fam in store.holdout_families:
+                purged += self.register_holdout_family(fam)
+            for sha in store.holdout_dataset_hashes:
+                purged += self.register_holdout_dataset_hash(sha)
 
-        indexed = 0
-        for entry in store.export_training_records():
-            text = f"{entry.kind} {entry.key} {strict_canonical_json(entry.value)}"
-            ops = extract_procedural_ops(entry.value)
-            rec = IndexedRecord(
-                record_id=f"ks:{entry.entry_id}",
-                source_kind="knowledge_entry",
-                kind=entry.kind,
-                text=text,
-                generator_family=entry.generator_family,
-                split_role=entry.split_role.value,
-                source_role=entry.source_role,
-                verified=entry.verified,
-                dataset_materialized_sha256=entry.dataset_materialized_sha256,
-                ops=ops,
-                metadata={"entry_id": entry.entry_id, "key": entry.key, "version": entry.version},
-            )
-            res = self.index_record(rec)
-            if res["status"] == "INDEXED":
-                indexed += 1
-        return {"indexed": indexed, "purged": purged, "total_size": len(self._records)}
+            indexed = 0
+            for entry in store.export_training_records():
+                text = f"{entry.kind} {entry.key} {strict_canonical_json(entry.value)}"
+                ops = extract_procedural_ops(entry.value)
+                rec = IndexedRecord(
+                    record_id=f"ks:{entry.entry_id}",
+                    source_kind="knowledge_entry",
+                    kind=entry.kind,
+                    text=text,
+                    generator_family=entry.generator_family,
+                    split_role=entry.split_role.value,
+                    source_role=entry.source_role,
+                    verified=entry.verified,
+                    dataset_materialized_sha256=entry.dataset_materialized_sha256,
+                    ops=ops,
+                    metadata={"entry_id": entry.entry_id, "key": entry.key, "version": entry.version},
+                )
+                res = self.index_record(rec)
+                if res["status"] == "INDEXED":
+                    indexed += 1
+            return {"indexed": indexed, "purged": purged, "total_size": len(self._records)}
 
     def sync_from_archive(self, archive: ArchiveContract, *, max_entries: int = 256) -> dict[str, Any]:
         """Index strictly verified, VERIFIER-backed, non-holdout elites from an `ArchiveContract`."""
         limit = require_int_not_bool(max_entries, "max_entries", min_value=0, max_value=100_000)
-        indexed = 0
-        skipped = 0
-        for elite in archive.sample_elites(limit):
-            if (
-                not elite.verified
-                or elite.source_role != AuthorityRole.VERIFIER
-                or elite.evidence_pointer is None
-                or elite.split_role in _FORBIDDEN_INDEX_SPLITS
-                or elite.generator_family in self._holdout_families
-                or (
-                    elite.dataset_materialized_sha256 is not None
-                    and elite.dataset_materialized_sha256 in self._holdout_dataset_hashes
+        with self._lock:
+            indexed = 0
+            skipped = 0
+            for elite in archive.sample_elites(limit):
+                if (
+                    not elite.verified
+                    or elite.source_role != AuthorityRole.VERIFIER
+                    or elite.evidence_pointer is None
+                    or elite.split_role in _FORBIDDEN_INDEX_SPLITS
+                    or elite.generator_family in self._holdout_families
+                    or (
+                        elite.dataset_materialized_sha256 is not None
+                        and elite.dataset_materialized_sha256 in self._holdout_dataset_hashes
+                    )
+                ):
+                    skipped += 1
+                    continue
+                ops = extract_procedural_ops(elite.payload)
+                text = f"archive_elite {elite.generator_family} {elite.entry_id} {strict_canonical_json(dict(elite.payload))}"
+                rec = IndexedRecord(
+                    record_id=f"arch:{elite.entry_id}",
+                    source_kind="archive_elite",
+                    kind="archive_elite",
+                    text=text,
+                    generator_family=elite.generator_family,
+                    split_role=elite.split_role,
+                    source_role=elite.source_role,
+                    verified=True,
+                    dataset_materialized_sha256=elite.dataset_materialized_sha256,
+                    fitness=elite.fitness,
+                    complexity=elite.complexity,
+                    ops=ops,
+                    metadata={"entry_id": elite.entry_id, "niche_key": list(elite.niche_key)},
                 )
-            ):
-                skipped += 1
-                continue
-            ops = extract_procedural_ops(elite.payload)
-            text = f"archive_elite {elite.generator_family} {elite.entry_id} {strict_canonical_json(dict(elite.payload))}"
-            rec = IndexedRecord(
-                record_id=f"arch:{elite.entry_id}",
-                source_kind="archive_elite",
-                kind="archive_elite",
-                text=text,
-                generator_family=elite.generator_family,
-                split_role=elite.split_role,
-                source_role=elite.source_role,
-                verified=True,
-                dataset_materialized_sha256=elite.dataset_materialized_sha256,
-                fitness=elite.fitness,
-                complexity=elite.complexity,
-                ops=ops,
-                metadata={"entry_id": elite.entry_id, "niche_key": list(elite.niche_key)},
-            )
-            res = self.index_record(rec)
-            if res["status"] == "INDEXED":
-                indexed += 1
-            else:
-                skipped += 1
-        return {"indexed": indexed, "skipped": skipped, "total_size": len(self._records)}
+                res = self.index_record(rec)
+                if res["status"] == "INDEXED":
+                    indexed += 1
+                else:
+                    skipped += 1
+            return {"indexed": indexed, "skipped": skipped, "total_size": len(self._records)}
 
     def search(
         self,
@@ -401,129 +408,137 @@ class HybridSemanticMemoryIndex:
             max_complexity = require_finite_float(max_complexity, "max_complexity", min_value=0.0)
         req_ops = {op.strip().lower() for op in required_ops if op.strip()}
 
-        if not self._records:
-            return []
+        with self._lock:
+            if not self._records:
+                return []
 
-        q_tokens = tokenize_identifier_aware(query)
-        q_vec = self._embed_fn(query)
-        q_norm = float(np.linalg.norm(q_vec))
-        n_docs = len(self._records)
-        avgdl = self._total_token_count / max(1, n_docs)
-        k1 = 1.2
-        b = 0.75
+            q_tokens = tokenize_identifier_aware(query)
+            q_vec = self._embed_fn(query)
+            q_norm = float(np.linalg.norm(q_vec))
+            n_docs = len(self._records)
+            avgdl = self._total_token_count / max(1, n_docs)
+            k1 = 1.2
+            b = 0.75
 
-        if self._vec_matrix_dirty:
-            ids = list(self._vectors.keys())
-            self._vec_ids = ids
-            self._vec_row_by_id = {rid: idx for idx, rid in enumerate(ids)}
-            if ids:
-                mat = np.stack([self._vectors[rid] for rid in ids], axis=0).astype(np.float32, copy=False)
-                norms = np.linalg.norm(mat, axis=1, keepdims=True)
-                safe_norms = np.where(norms > 0.0, norms, np.float32(1.0))
-                self._vec_matrix = np.where(norms > 0.0, mat / safe_norms, np.float32(0.0))
+            if self._vec_matrix_dirty:
+                ids = list(self._vectors.keys())
+                self._vec_ids = ids
+                self._vec_row_by_id = {rid: idx for idx, rid in enumerate(ids)}
+                if ids:
+                    mat = np.stack([self._vectors[rid] for rid in ids], axis=0).astype(np.float32, copy=False)
+                    norms = np.linalg.norm(mat, axis=1, keepdims=True)
+                    safe_norms = np.where(norms > 0.0, norms, np.float32(1.0))
+                    self._vec_matrix = np.where(norms > 0.0, mat / safe_norms, np.float32(0.0))
+                else:
+                    self._vec_matrix = None
+                self._vec_matrix_dirty = False
+
+            if self._vec_matrix is not None and q_norm > 0.0:
+                q_unit = (q_vec / np.float32(q_norm)).astype(np.float32, copy=False)
+                cos_all = self._vec_matrix @ q_unit
             else:
-                self._vec_matrix = None
-            self._vec_matrix_dirty = False
+                cos_all = None
 
-        if self._vec_matrix is not None and q_norm > 0.0:
-            q_unit = (q_vec / np.float32(q_norm)).astype(np.float32, copy=False)
-            cos_all = self._vec_matrix @ q_unit
-        else:
-            cos_all = None
+            scored: list[tuple[float, str, IndexedRecord, float, float]] = []
+            raw_lex: dict[str, float] = {}
+            raw_vec: dict[str, float] = {}
+            unique_q_tokens = set(q_tokens)
 
-        scored: list[tuple[float, str, IndexedRecord, float, float]] = []
-        raw_lex: dict[str, float] = {}
-        raw_vec: dict[str, float] = {}
-        unique_q_tokens = set(q_tokens)
-
-        candidates: list[IndexedRecord] = []
-        for rid, rec in self._records.items():
-            # Defense-in-depth holdout/trust re-check on every query.
-            if (
-                not rec.verified
-                or rec.source_role in UNTRUSTED_ROLES
-                or rec.split_role in _FORBIDDEN_INDEX_SPLITS
-                or rec.generator_family in self._holdout_families
-                or (
-                    rec.dataset_materialized_sha256 is not None
-                    and rec.dataset_materialized_sha256 in self._holdout_dataset_hashes
-                )
-            ):
-                continue
-            if kind is not None and rec.kind != kind:
-                continue
-            if generator_family is not None and rec.generator_family != generator_family:
-                continue
-            if min_fitness is not None and (rec.fitness is None or rec.fitness < min_fitness):
-                continue
-            if max_complexity is not None and (rec.complexity is None or rec.complexity > max_complexity):
-                continue
-            if req_ops and not req_ops.issubset(rec.ops):
-                continue
-            candidates.append(rec)
-
-            # BM25-like lexical score
-            tf = self._term_freqs[rid]
-            dl = max(1, len(self._tokens[rid]))
-            bm25 = 0.0
-            for qt in unique_q_tokens:
-                f = tf.get(qt, 0)
-                if f <= 0:
+            candidates: list[IndexedRecord] = []
+            for rid, rec in self._records.items():
+                # Defense-in-depth holdout/trust re-check on every query.
+                if (
+                    not rec.verified
+                    or rec.source_role in UNTRUSTED_ROLES
+                    or rec.split_role in _FORBIDDEN_INDEX_SPLITS
+                    or rec.generator_family in self._holdout_families
+                    or (
+                        rec.dataset_materialized_sha256 is not None
+                        and rec.dataset_materialized_sha256 in self._holdout_dataset_hashes
+                    )
+                ):
                     continue
-                df = self._doc_freq.get(qt, 0)
-                idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
-                bm25 += idf * (f * (k1 + 1.0)) / (f + k1 * (1.0 - b + b * dl / max(1e-9, avgdl)))
-            raw_lex[rid] = bm25
+                if kind is not None and rec.kind != kind:
+                    continue
+                if generator_family is not None and rec.generator_family != generator_family:
+                    continue
+                if min_fitness is not None and (rec.fitness is None or rec.fitness < min_fitness):
+                    continue
+                if max_complexity is not None and (rec.complexity is None or rec.complexity > max_complexity):
+                    continue
+                if req_ops and not req_ops.issubset(rec.ops):
+                    continue
+                candidates.append(rec)
 
-            if cos_all is not None:
-                row_idx = self._vec_row_by_id[rid]
-                raw_vec[rid] = max(0.0, float(cos_all[row_idx]))
-            else:
-                raw_vec[rid] = 0.0
+                # BM25-like lexical score
+                tf = self._term_freqs[rid]
+                dl = max(1, len(self._tokens[rid]))
+                bm25 = 0.0
+                for qt in unique_q_tokens:
+                    f = tf.get(qt, 0)
+                    if f <= 0:
+                        continue
+                    df = self._doc_freq.get(qt, 0)
+                    idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
+                    bm25 += idf * (f * (k1 + 1.0)) / (f + k1 * (1.0 - b + b * dl / max(1e-9, avgdl)))
+                raw_lex[rid] = bm25
 
-        max_lex = max(raw_lex.values(), default=0.0)
-        w_sum = lw + vw
-        for rec in candidates:
-            rid = rec.record_id
-            lex_norm = (raw_lex[rid] / max_lex) if max_lex > 0.0 else 0.0
-            vec_score = raw_vec[rid]
-            combined = (lw * lex_norm + vw * vec_score) / w_sum
-            scored.append((combined, rid, rec, lex_norm, vec_score))
-        scored.sort(key=lambda item: (-item[0], item[1]))
-        return [
-            {
-                "record": _clone_indexed_record(rec).to_dict(),
-                "combined_score": round(combined, 6),
-                "lexical_score": round(lex_norm, 6),
-                "vector_score": round(vec_score, 6),
-                "embedding_backend": self.embedding_backend,
-            }
-            for combined, _, rec, lex_norm, vec_score in scored[:k]
-        ]
+                if cos_all is not None:
+                    row_idx = self._vec_row_by_id[rid]
+                    raw_vec[rid] = max(0.0, float(cos_all[row_idx]))
+                else:
+                    raw_vec[rid] = 0.0
+
+            max_lex = max(raw_lex.values(), default=0.0)
+            w_sum = lw + vw
+            for rec in candidates:
+                rid = rec.record_id
+                lex_norm = (raw_lex[rid] / max_lex) if max_lex > 0.0 else 0.0
+                vec_score = raw_vec[rid]
+                combined = (lw * lex_norm + vw * vec_score) / w_sum
+                scored.append((combined, rid, rec, lex_norm, vec_score))
+            scored.sort(key=lambda item: (-item[0], item[1]))
+            return [
+                {
+                    "record": _clone_indexed_record(rec).to_dict(),
+                    "combined_score": round(combined, 6),
+                    "lexical_score": round(lex_norm, 6),
+                    "vector_score": round(vec_score, 6),
+                    "embedding_backend": self.embedding_backend,
+                }
+                for combined, _, rec, lex_norm, vec_score in scored[:k]
+            ]
 
     def stats(self) -> dict[str, Any]:
-        return {
-            "index_id": self.index_id,
-            "size": len(self._records),
-            "embedding_dim": self.embedding_dim,
-            "embedding_backend": self.embedding_backend,
-            "vocab_size": len(self._doc_freq),
-            "holdout_families_count": len(self._holdout_families),
-            "holdout_dataset_hashes_count": len(self._holdout_dataset_hashes),
-        }
+        with self._lock:
+            return {
+                "index_id": self.index_id,
+                "size": len(self._records),
+                "embedding_dim": self.embedding_dim,
+                "embedding_backend": self.embedding_backend,
+                "vocab_size": len(self._doc_freq),
+                "holdout_families_count": len(self._holdout_families),
+                "holdout_dataset_hashes_count": len(self._holdout_dataset_hashes),
+            }
 
     def save_to_sqlite(self, db_path: str | Path, *, snapshot_id: str = "latest") -> dict[str, Any]:
         sid = require_non_empty_str(snapshot_id, "snapshot_id", max_len=128)
         target = _validate_snapshot_path(db_path)
+        for suffix in ("-wal", "-shm", "-journal"):
+            sc = target.parent / f"{target.name}{suffix}"
+            if sc.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at semantic index sidecar path: {sc}")
         target.parent.mkdir(parents=True, exist_ok=True)
-        state = {
-            "index_id": self.index_id,
-            "embedding_dim": self.embedding_dim,
-            "embedding_backend": self.embedding_backend,
-            "holdout_families": sorted(self._holdout_families),
-            "holdout_dataset_hashes": sorted(self._holdout_dataset_hashes),
-            "records": [self._records[rid].to_dict() for rid in sorted(self._records)],
-        }
+        with self._lock:
+            state = {
+                "index_id": self.index_id,
+                "embedding_dim": self.embedding_dim,
+                "embedding_backend": self.embedding_backend,
+                "holdout_families": sorted(self._holdout_families),
+                "holdout_dataset_hashes": sorted(self._holdout_dataset_hashes),
+                "records": [self._records[rid].to_dict() for rid in sorted(self._records)],
+            }
+            record_count = len(self._records)
         state_json = strict_canonical_json(state)
         state_sha = sha256_canonical(state)
         conn = sqlite3.connect(str(target), timeout=30.0, isolation_level=None)
@@ -550,15 +565,20 @@ class HybridSemanticMemoryIndex:
                 )
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
         finally:
             conn.close()
-        return {"snapshot_id": sid, "state_sha256": state_sha, "record_count": len(self._records)}
+        return {"snapshot_id": sid, "state_sha256": state_sha, "record_count": record_count}
 
     def load_from_sqlite(self, db_path: str | Path, *, snapshot_id: str = "latest") -> dict[str, Any]:
         sid = require_non_empty_str(snapshot_id, "snapshot_id", max_len=128)
         target = _validate_snapshot_path(db_path)
+        for suffix in ("-wal", "-shm", "-journal"):
+            sc = target.parent / f"{target.name}{suffix}"
+            if sc.is_symlink():
+                raise TamperDetectedError(f"Symlink rejected at semantic index sidecar path: {sc}")
         if not target.exists() or not target.is_file():
             raise TamperDetectedError(f"Semantic index SQLite database not found: {target}")
         ro_uri = f"{target.resolve().as_uri()}?mode=ro"
@@ -578,7 +598,8 @@ class HybridSemanticMemoryIndex:
                 ).fetchone()
                 conn.execute("COMMIT;")
             except Exception:
-                conn.execute("ROLLBACK;")
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
                 raise
         finally:
             conn.close()
@@ -631,21 +652,23 @@ class HybridSemanticMemoryIndex:
             if res["status"] != "INDEXED":
                 raise TamperDetectedError(f"Snapshot contains rejected record {rec.record_id!r}: {res['status']}")
 
-        # Atomic state swap after full verification.
-        self.index_id = staged.index_id
-        self._records = staged._records
-        self._tokens = staged._tokens
-        self._term_freqs = staged._term_freqs
-        self._vectors = staged._vectors
-        self._doc_freq = staged._doc_freq
-        self._total_token_count = staged._total_token_count
-        self._vec_matrix_dirty = True
-        self._vec_ids = []
-        self._vec_row_by_id = {}
-        self._vec_matrix = None
-        self._holdout_families = staged._holdout_families
-        self._holdout_dataset_hashes = staged._holdout_dataset_hashes
-        return {"snapshot_id": sid, "state_sha256": expected_sha, "record_count": len(self._records)}
+        # Atomic state swap under lock after full verification.
+        with self._lock:
+            self.index_id = staged.index_id
+            self._records = staged._records
+            self._tokens = staged._tokens
+            self._term_freqs = staged._term_freqs
+            self._vectors = staged._vectors
+            self._doc_freq = staged._doc_freq
+            self._total_token_count = staged._total_token_count
+            self._vec_matrix_dirty = True
+            self._vec_ids = []
+            self._vec_row_by_id = {}
+            self._vec_matrix = None
+            self._holdout_families = staged._holdout_families
+            self._holdout_dataset_hashes = staged._holdout_dataset_hashes
+            rec_count = len(self._records)
+        return {"snapshot_id": sid, "state_sha256": expected_sha, "record_count": rec_count}
 
 
 __all__ = [

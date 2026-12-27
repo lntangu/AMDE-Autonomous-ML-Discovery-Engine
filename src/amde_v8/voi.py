@@ -76,12 +76,15 @@ def assess_calibration(
     baseline_brier: float | None = None,
     drift_threshold: float = 0.05,
 ) -> dict[str, Any]:
-    if baseline_brier is not None and (isinstance(baseline_brier, bool) or not math.isfinite(float(baseline_brier))):
+    if isinstance(baseline_brier, bool) or (baseline_brier is not None and not math.isfinite(float(baseline_brier))):
         raise ValidationError("baseline_brier must be finite")
     if isinstance(drift_threshold, bool) or not math.isfinite(float(drift_threshold)) or float(drift_threshold) < 0.0:
         raise ValidationError("drift_threshold must be finite and >= 0")
     if len(probs) != len(outcomes):
         raise ValidationError(f"probs and outcomes length mismatch: {len(probs)} != {len(outcomes)}")
+    # Validate inputs strictly even when sample_count < MIN_CALIBRATION_SAMPLES.
+    if probs:
+        _validate_probs_outcomes(probs, outcomes)
     if len(probs) < MIN_CALIBRATION_SAMPLES:
         return {
             "calibration_status": "UNCALIBRATED",
@@ -89,6 +92,12 @@ def assess_calibration(
             "brier_score": None,
             "ece": None,
             "drift_detected": False,
+            "power_note": (
+                "Exploratory gate requires >=10 outcomes only to compute Brier/ECE; "
+                "confirmatory calibration claims require >=42..104 independent families "
+                "(evidence/phase_ac_acceptance_matrix.json, sigma=0.18, MDE=0.08/0.05; "
+                "worst-case 95% binomial CI half-width <=0.05 needs n>=385)."
+            ),
             "reason": f"requires_at_least_{MIN_CALIBRATION_SAMPLES}_historical_outcomes",
         }
     brier = compute_brier_score(probs, outcomes)
@@ -151,21 +160,31 @@ class VOIScore:
 class ValueOfInformationEngine:
     """Transparent, reproducible VOI scorer & budget-aware experiment selector with stopping rules."""
 
-    def __init__(self, *, cost_penalty_per_ms: float = 0.001, max_threads: int = 2) -> None:
+    def __init__(
+        self,
+        *,
+        cost_penalty_per_ms: float = 0.001,
+        max_threads: int = 2,
+        ig_weight: float = 0.1,
+    ) -> None:
         if isinstance(cost_penalty_per_ms, bool) or not math.isfinite(float(cost_penalty_per_ms)) or float(cost_penalty_per_ms) < 0.0:
             raise ValidationError("Invalid VOI cost_penalty_per_ms (must be finite and >= 0)")
         if isinstance(max_threads, bool) or not isinstance(max_threads, int) or max_threads < 1:
             raise ValidationError("Invalid VOI max_threads (must be integer >= 1)")
+        if isinstance(ig_weight, bool) or not math.isfinite(float(ig_weight)) or float(ig_weight) < 0.0:
+            raise ValidationError("Invalid VOI ig_weight (must be finite and >= 0)")
         self.cost_penalty_per_ms = float(cost_penalty_per_ms)
         self.max_threads = max_threads
+        # Heuristic exploration weight converting Shannon bits to utility units (default 0.1 preserves legacy formula; set 0.0 for pure EV-cost).
+        self.ig_weight = float(ig_weight)
 
     def score_candidate(self, cand: ExperimentCandidateVOI) -> VOIScore:
         cand.validate()
         h_before = _binary_entropy(cand.prior_p_success)
         ig_bits = h_before * cand.uncertainty_reduction_fraction
         exp_imp = cand.prior_p_success * cand.expected_gain_if_true * cand.decision_impact_weight
-        # Keep information gain, expected improvement, utility, and cost explicitly separate
-        exp_util = exp_imp + 0.1 * ig_bits - self.cost_penalty_per_ms * cand.estimated_cost_ms
+        # Keep information gain (bits), expected improvement, heuristic utility, and cost explicitly separate.
+        exp_util = exp_imp + self.ig_weight * ig_bits - self.cost_penalty_per_ms * cand.estimated_cost_ms
         return VOIScore(
             experiment_id=cand.experiment_id,
             calibration_status="CALIBRATED" if cand.is_calibrated else "UNCALIBRATED",
