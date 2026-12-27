@@ -18,6 +18,8 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 without tomli
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_VERSION = "7.1.1"
+V8_MANIFEST_MARKER = "manifests/v8.0.0/SHA256SUMS_V8.txt"
+V8_EXPECTED_VERSION = "8.0.0"
 PAGES_URL = "https://amde-autonomous-ml-discovery-engine.pages.dev/"
 REPO_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
 
@@ -99,13 +101,21 @@ def verify_version_metadata(root: Path) -> list[str]:
     """Verify synchronized 7.1.1 version and public URLs across metadata files."""
     checked: list[str] = []
 
+    is_v8_layout = (root / V8_MANIFEST_MARKER).is_file()
+    expected_root_version = V8_EXPECTED_VERSION if is_v8_layout else EXPECTED_VERSION
     py_meta = _load_toml_basic(_read_text(root, "pyproject.toml"))
     proj = py_meta["project"]
-    assert proj["version"] == EXPECTED_VERSION, proj["version"]
+    assert proj["version"] == expected_root_version, proj["version"]
     assert "Development Status :: 5 - Production/Stable" in proj["classifiers"]
     assert proj["urls"]["Homepage"] == PAGES_URL, proj["urls"]
     assert REPO_URL in proj["urls"]["Repository"], proj["urls"]
     checked.append("pyproject.toml")
+
+    if is_v8_layout:
+        v8_init = _read_text(root, "src/amde_v8/__init__.py")
+        assert f'__version__ = "{V8_EXPECTED_VERSION}"' in v8_init, "src/amde_v8/__init__.py"
+        assert f'V7_COMPAT_VERSION = "{EXPECTED_VERSION}"' in v8_init, "src/amde_v8/__init__.py"
+        checked.append("src/amde_v8/__init__.py")
 
     nat_meta = _load_toml_basic(_read_text(root, "rust/crates/amde_py/pyproject.toml"))
     nat_proj = nat_meta["project"]

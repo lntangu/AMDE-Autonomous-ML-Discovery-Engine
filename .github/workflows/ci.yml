@@ -34,7 +34,7 @@ jobs:
       - name: Install package and test tools
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          python -m pip install -e ".[dev,tabular,arena]" "xgboost>=2.0.0" "catboost>=1.2.0"
+          python -m pip install -e ".[dev,v7-compat,arena]" "xgboost>=2.0.0" "catboost>=1.2.0"
       - name: Full qualification (parallel unit + integration)
         run: python scripts/run_full_test_suite.py --integration-timeout 240 --total-timeout 1200
 

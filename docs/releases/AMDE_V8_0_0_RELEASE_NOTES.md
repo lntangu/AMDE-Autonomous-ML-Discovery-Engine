@@ -12,7 +12,7 @@ Core `amde-automl==8.0.0` is **stdlib-first (`dependencies = []`)** so minimal i
 | **AIM Standalone** | `pip install "amde-automl[v8-aim]==8.0.0"` | Scientific/algorithm discovery + lazy AMF `4.0.0` bridge; zero GBDT/GPU/LLM required |
 | **FULL Integrated** | `pip install "amde-automl[v8-full]==8.0.0"` | Unified V7.5/V8 discovery + `scipy` + optional specialist extras below |
 | **Legacy V7.1.1 Compat** | `pip install "amde-automl[v7-compat]==8.0.0"` | Restores V7.1.1 base dep set (`lightgbm`, `xgboost`, `catboost`, `pandas`, `matplotlib`) |
-| **Optional Extras** | `[gbdt]`, `[viz]`, `[anmc-onnx]`, `[anmc-tabicl]`, `[anmc-tabm]`, `[anmc-temporal]`, `[anmc-vision]`, `[anmc-text]`, `[anmc-audio]`, `[anmc-train]`, `[signing]` | Explicit opt-in; runtime enforces `allow_auto_download=False` |
+| **Optional Extras** | `[gbdt]`, `[viz]`, `[all]`, `[anmc-onnx]`, `[anmc-tabicl]`, `[anmc-tabm]`, `[anmc-temporal]`, `[anmc-vision]`, `[anmc-text]`, `[anmc-audio]`, `[anmc-train]`, `[signing]` | Explicit opt-in (`[all]` retains full V7.1.1 + benchmark deps including optional `lightgbm`); runtime enforces `allow_auto_download=False` |
 
 ## 2. Highlights in V8.0.0
 - **ANMC Core & Lazy AMF `4.0.0` Bridge:** Fail-closed SHA-256/`O_NOFOLLOW` registry, zero-pickle default, `onnxruntime>=1.22.0` (`CVE-2026-14647`), LRU bounded `ANMCSessionPool` (thread-safe), `AMDE_ANMC_DISABLE=1` kill switch, and **`anmc_mode="off"` default**.

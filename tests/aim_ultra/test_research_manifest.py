@@ -193,9 +193,13 @@ def test_live_repository_dual_domain_manifest_passes() -> None:
     v75_rep = v75_mod.verify_v7_5_provenance(**kwargs)
     assert v75_rep["passed"] is True, json.dumps(v75_rep, indent=2)
     assert v75_rep["historical_tag_verified"] is True
+    delta_doc = json.loads((REPO_ROOT / "manifests" / "v7.5" / "V7_5_PROVENANCE_DELTA.json").read_text(encoding="utf-8"))
+    expected_delta_count = int(delta_doc["v7_5_intentional_deltas_count"])
+    assert expected_delta_count >= 15
+    assert expected_delta_count == len(delta_doc["v7_5_intentional_deltas"])
     assert v75_rep["v7_1_1_total_entries"] == 1274
-    assert v75_rep["v7_1_1_unchanged_count"] == 1259
-    assert len(v75_rep["v7_5_verified_deltas"]) == 15
+    assert v75_rep["v7_1_1_unchanged_count"] == 1274 - expected_delta_count
+    assert len(v75_rep["v7_5_verified_deltas"]) == expected_delta_count
     assert v75_rep["overlap_count"] == 0
     assert v75_rep["missing_count"] == 0
     assert v75_rep["extra_count"] == 0
@@ -211,7 +215,7 @@ def test_live_repository_dual_domain_manifest_passes() -> None:
     else:
         assert v75_rep["release_manifest_byte_identical"] is True
         assert v75_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
-        # Defense-in-depth: strict V7.1.1 release-entry verifier MUST still detect all 15 intentional V7.5 deltas.
+        # Defense-in-depth: strict V7.1.1 release-entry verifier MUST still detect all intentional V7.5/V8.0.0 deltas.
         assert strict_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
         assert strict_rep["overlap_count"] == 0
         assert strict_rep["missing_from_union_count"] == 0
