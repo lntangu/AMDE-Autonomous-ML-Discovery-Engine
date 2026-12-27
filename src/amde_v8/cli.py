@@ -113,6 +113,49 @@ def _load_csv_dataset(csv_path: Path, target_col: str, task: str) -> tuple[list[
     return X_rows, y_vals, feature_cols
 
 
+def _parse_categorical_indices(raw: str) -> tuple[int, ...]:
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValidationError("--categorical-indices must be a non-empty comma-separated list of non-negative integers")
+    out: list[int] = []
+    seen: set[int] = set()
+    for part in raw.split(","):
+        tok = part.strip()
+        if not tok or not tok.isascii() or not tok.isdigit():
+            raise ValidationError(
+                f"Invalid index {part!r} in --categorical-indices; expected unique non-negative ASCII integers (no bools/floats/empty tokens)"
+            )
+        idx = int(tok)
+        if idx in seen:
+            raise ValidationError(f"Duplicate index {idx} in --categorical-indices")
+        seen.add(idx)
+        out.append(idx)
+    return tuple(out)
+
+
+def _parse_categorical_kinds(raw: str) -> dict[int, str]:
+    valid_kinds = ("nominal", "ordinal", "binary")
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValidationError("--categorical-kinds must be a non-empty comma-separated list of idx:kind pairs (e.g. 0:nominal,2:ordinal)")
+    out: dict[int, str] = {}
+    for part in raw.split(","):
+        tok = part.strip()
+        if not tok or tok.count(":") != 1:
+            raise ValidationError(
+                f"Invalid entry {part!r} in --categorical-kinds; expected idx:kind (e.g. 0:nominal,2:ordinal)"
+            )
+        idx_s, kind_s = (s.strip() for s in tok.split(":", 1))
+        if not idx_s or not idx_s.isascii() or not idx_s.isdigit():
+            raise ValidationError(f"Invalid column index {idx_s!r} in --categorical-kinds; expected non-negative ASCII integer")
+        idx = int(idx_s)
+        if idx in out:
+            raise ValidationError(f"Duplicate column index {idx} in --categorical-kinds")
+        kind = kind_s.lower()
+        if kind not in valid_kinds:
+            raise ValidationError(f"Unsupported categorical kind {kind_s!r} at index {idx}; allowed={valid_kinds}")
+        out[idx] = kind
+    return out
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="amde-v8", description="AMDE V8 Autonomous ML Discovery Engine CLI")
     sub = parser.add_subparsers(dest="group", required=True)
@@ -139,6 +182,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     disc_p.add_argument("--include-optional-gbdt", action="store_true", default=None)
     disc_p.add_argument("--enable-feature-evolution", action="store_true", default=None)
     disc_p.add_argument("--enable-stacking", action="store_true", default=None)
+    disc_p.add_argument(
+        "--categorical-indices",
+        default=None,
+        help="Comma-separated non-negative column indices (e.g. 0,2); adaptive engine only",
+    )
+    disc_p.add_argument(
+        "--categorical-kinds",
+        default=None,
+        help="Comma-separated idx:kind pairs (nominal|ordinal|binary, e.g. 0:nominal,2:ordinal); adaptive engine only",
+    )
     disc_p.add_argument("--agkti", type=Path, default=DEFAULT_AGKTI)
     _add_human(sub.add_parser("distributed-status", help="List local and optional external distributed backend status"))
     us_p = _add_human(sub.add_parser("unified-status", help="Show unified status across AMDE 7.1.1, AIM ULTRA GA, V7.5, and V8"))
@@ -452,6 +505,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         ("--include-optional-gbdt", args.include_optional_gbdt),
                         ("--enable-feature-evolution", args.enable_feature_evolution),
                         ("--enable-stacking", args.enable_stacking),
+                        ("--categorical-indices", args.categorical_indices),
+                        ("--categorical-kinds", args.categorical_kinds),
                     )
                     if val is not None
                 ]
@@ -459,6 +514,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     raise ValidationError(
                         f"Adaptive-only flags {adaptive_only} are unsupported with --engine pipeline; pass --engine adaptive"
                     )
+            cat_indices = _parse_categorical_indices(args.categorical_indices) if args.categorical_indices is not None else None
+            cat_kinds = _parse_categorical_kinds(args.categorical_kinds) if args.categorical_kinds is not None else None
             X_rows, y_vals, cols = _load_csv_dataset(args.csv, args.target, args.task)
             if args.engine == "pipeline":
                 from amde_v8.pipeline import DiscoveryPipeline
@@ -497,6 +554,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 pruning_policy=args.pruning_policy,
                 enable_feature_evolution=args.enable_feature_evolution,
                 enable_stacking=args.enable_stacking,
+                categorical_indices=cat_indices,
+                categorical_kinds=cat_kinds,
             )
             payload_a = rep_a.to_dict()
             payload_a["next_replay_cmd"] = f"amde-v8 replay --ws {args.out} --bundle {rep_a.report_artifact_sha256}"

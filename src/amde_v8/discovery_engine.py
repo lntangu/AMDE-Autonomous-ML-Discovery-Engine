@@ -496,6 +496,67 @@ def _apply_nominal_onehot_fold(X_tr: Any, X_va: Any, nominal_idxs: Sequence[int]
     return oh_tr, oh_va
 
 
+def _run_subprocess_process_group_hard_timeout(
+    cmd: Sequence[str],
+    *,
+    timeout_s: float,
+    grace_s: float = 0.25,
+    cwd: str | Path | None = None,
+    env: Mapping[str, str] | None = None,
+    stdout_path: Path | None = None,
+    stderr_path: Path | None = None,
+) -> int:
+    """Execute `cmd` in a dedicated POSIX process group with `SIGTERM -> SIGKILL` hard kill on timeout."""
+    import os
+    import signal
+    import subprocess
+
+    has_setsid = hasattr(os, "setsid") and hasattr(os, "killpg") and hasattr(signal, "SIGTERM")
+    out_fh = stdout_path.open("wb") if stdout_path is not None else None
+    err_fh = stderr_path.open("wb") if stderr_path is not None else None
+    try:
+        popen_kwargs: dict[str, Any] = {
+            "stdout": out_fh if out_fh is not None else subprocess.DEVNULL,
+            "stderr": err_fh if err_fh is not None else subprocess.DEVNULL,
+            "cwd": str(cwd) if cwd is not None else None,
+            "env": dict(env) if env is not None else None,
+        }
+        if has_setsid:
+            popen_kwargs["start_new_session"] = True
+        proc = subprocess.Popen([str(a) for a in cmd], **popen_kwargs)
+        try:
+            return int(proc.wait(timeout=float(timeout_s)))
+        except subprocess.TimeoutExpired as exc:
+            if has_setsid:
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    return int(proc.poll() or -15)
+                try:
+                    proc.wait(timeout=float(grace_s))
+                except subprocess.TimeoutExpired:
+                    ResourceControllerV2._terminate_process_group(proc)
+                # Ensure no surviving grandchildren remain in the dedicated process group.
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            else:
+                proc.kill()
+                try:
+                    proc.wait(timeout=5.0)
+                except subprocess.TimeoutExpired:
+                    pass
+            raise TimeoutError(
+                f"Subprocess exceeded hard timeout of {timeout_s}s; process group {proc.pid} terminated"
+            ) from exc
+    finally:
+        if out_fh is not None:
+            out_fh.close()
+        if err_fh is not None:
+            err_fh.close()
+
+
 class AdaptiveDiscoveryEngine:
     """Unified V8 discovery engine reusing canonical V7.5 storage, ledger, atlas, and resource contracts."""
 
@@ -529,6 +590,276 @@ class AdaptiveDiscoveryEngine:
         knowledge_atlas_path: str | Path | None = None,
         categorical_indices: Sequence[int] | None = None,
         categorical_kinds: Mapping[int, str] | None = None,
+        hard_timeout_subprocess: bool = False,
+    ) -> AdaptiveDiscoveryReport:
+        if not isinstance(hard_timeout_subprocess, bool):
+            raise ValidationError(f"hard_timeout_subprocess must be a bool, got {hard_timeout_subprocess!r}")
+        if task not in ("classification", "regression"):
+            raise ValidationError(f"Unsupported task: {task!r}")
+        if isinstance(time_budget_s, bool) or not math.isfinite(float(time_budget_s)) or float(time_budget_s) <= 0.0:
+            raise ValidationError(f"time_budget_s must be finite and > 0, got {time_budget_s!r}")
+
+        import os
+        import signal
+
+        has_setsid = hasattr(os, "setsid") and hasattr(os, "killpg") and hasattr(signal, "SIGTERM")
+        if hard_timeout_subprocess and has_setsid:
+            return self._run_discover_tabular_subprocess(
+                X_train,
+                y_train,
+                X_test=X_test,
+                y_test=y_test,
+                feature_columns=feature_columns,
+                task=task,
+                run_id=run_id,
+                dataset_id=dataset_id,
+                time_budget_s=float(time_budget_s),
+                seed=seed,
+                include_optional_gbdt=include_optional_gbdt,
+                enable_multi_fidelity=enable_multi_fidelity,
+                enable_calibration_gate=enable_calibration_gate,
+                caruana_max_steps=caruana_max_steps,
+                n_jobs=n_jobs,
+                execution_profile=execution_profile,
+                pruning_policy=pruning_policy,
+                enable_feature_evolution=enable_feature_evolution,
+                enable_stacking=enable_stacking,
+                knowledge_atlas_path=knowledge_atlas_path,
+                categorical_indices=categorical_indices,
+                categorical_kinds=categorical_kinds,
+            )
+        timeout_label = "COOPERATIVE_BOUNDARY_CHECKS"
+        timeout_note: str | None = None
+        if hard_timeout_subprocess and not has_setsid:
+            timeout_note = "SUBPROCESS_PROCESS_GROUP_UNAVAILABLE_FALLBACK"
+        return self._discover_tabular_core(
+            X_train,
+            y_train,
+            X_test=X_test,
+            y_test=y_test,
+            feature_columns=feature_columns,
+            task=task,
+            run_id=run_id,
+            dataset_id=dataset_id,
+            time_budget_s=time_budget_s,
+            seed=seed,
+            include_optional_gbdt=include_optional_gbdt,
+            enable_multi_fidelity=enable_multi_fidelity,
+            enable_calibration_gate=enable_calibration_gate,
+            caruana_max_steps=caruana_max_steps,
+            n_jobs=n_jobs,
+            execution_profile=execution_profile,
+            pruning_policy=pruning_policy,
+            enable_feature_evolution=enable_feature_evolution,
+            enable_stacking=enable_stacking,
+            knowledge_atlas_path=knowledge_atlas_path,
+            categorical_indices=categorical_indices,
+            categorical_kinds=categorical_kinds,
+            timeout_enforcement_label=timeout_label,
+            timeout_enforcement_note=timeout_note,
+        )
+
+    def _run_discover_tabular_subprocess(
+        self,
+        X_train: Any,
+        y_train: Any,
+        *,
+        X_test: Any | None = None,
+        y_test: Any | None = None,
+        feature_columns: Sequence[str] | None = None,
+        task: str = "classification",
+        run_id: str = "adaptive-tab-001",
+        dataset_id: str = "tabular_dataset",
+        time_budget_s: float = 15.0,
+        seed: int = 42,
+        include_optional_gbdt: bool | None = None,
+        enable_multi_fidelity: bool = True,
+        enable_calibration_gate: bool = True,
+        caruana_max_steps: int = 20,
+        n_jobs: int | None = None,
+        execution_profile: ExecutionProfileSpec | str | None = None,
+        pruning_policy: str | None = None,
+        enable_feature_evolution: bool | None = None,
+        enable_stacking: bool | None = None,
+        knowledge_atlas_path: str | Path | None = None,
+        categorical_indices: Sequence[int] | None = None,
+        categorical_kinds: Mapping[int, str] | None = None,
+    ) -> AdaptiveDiscoveryReport:
+        import json
+        import sys
+        import tempfile
+        import numpy as np
+
+        Xtr = np.asarray(X_train, dtype=np.float64)
+        ytr = np.asarray(y_train)
+        has_test = X_test is not None and y_test is not None
+        Xte = np.asarray(X_test, dtype=np.float64) if has_test else None
+        yte = np.asarray(y_test) if has_test else None
+        prof_arg: Any = None
+        if isinstance(execution_profile, ExecutionProfileSpec):
+            prof_arg = execution_profile.name
+        elif execution_profile is not None:
+            prof_arg = str(execution_profile)
+        with tempfile.TemporaryDirectory(prefix="amde_hard_timeout_") as tmp_dir:
+            td = Path(tmp_dir)
+            np.save(td / "X_train.npy", Xtr, allow_pickle=False)
+            if Xte is not None:
+                np.save(td / "X_test.npy", Xte, allow_pickle=False)
+            cfg = {
+                "workspace_dir": str(self.workspace_dir.resolve()),
+                "resource_profile": {
+                    "requested_memory_mb": self.resources.profile.requested_memory_mb,
+                    "configured_limit_mb": self.resources.profile.configured_limit_mb,
+                    "max_threads": self.resources.profile.max_threads,
+                    "require_hard_limit": self.resources.profile.require_hard_limit,
+                },
+                "y_train": ytr.tolist(),
+                "y_test": yte.tolist() if yte is not None else None,
+                "has_test": bool(has_test),
+                "feature_columns": list(feature_columns) if feature_columns is not None else None,
+                "task": task,
+                "run_id": run_id,
+                "dataset_id": dataset_id,
+                "time_budget_s": float(time_budget_s),
+                "seed": int(seed),
+                "include_optional_gbdt": include_optional_gbdt,
+                "enable_multi_fidelity": bool(enable_multi_fidelity),
+                "enable_calibration_gate": bool(enable_calibration_gate),
+                "caruana_max_steps": int(caruana_max_steps),
+                "n_jobs": n_jobs,
+                "execution_profile": prof_arg,
+                "pruning_policy": pruning_policy,
+                "enable_feature_evolution": enable_feature_evolution,
+                "enable_stacking": enable_stacking,
+                "knowledge_atlas_path": str(knowledge_atlas_path) if knowledge_atlas_path is not None else None,
+                "categorical_indices": list(categorical_indices) if categorical_indices is not None else None,
+                "categorical_kinds": {str(k): str(v) for k, v in categorical_kinds.items()} if categorical_kinds is not None else None,
+            }
+            cfg_path = td / "cfg.json"
+            out_path = td / "report.json"
+            err_path = td / "stderr.txt"
+            cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+            src_root = str(Path(__file__).resolve().parents[1])
+            child_code = (
+                "import json, sys\n"
+                "from pathlib import Path\n"
+                "import numpy as np\n"
+                "sys.path.insert(0, sys.argv[1])\n"
+                "from amde_v75.resources import ResourceProfile\n"
+                "from amde_v8.discovery_engine import AdaptiveDiscoveryEngine\n"
+                "td = Path(sys.argv[2])\n"
+                "cfg = json.loads((td / 'cfg.json').read_text(encoding='utf-8'))\n"
+                "Xtr = np.load(td / 'X_train.npy', allow_pickle=False)\n"
+                "Xte = np.load(td / 'X_test.npy', allow_pickle=False) if cfg['has_test'] else None\n"
+                "rp_d = cfg['resource_profile']\n"
+                "rp = ResourceProfile(\n"
+                "    requested_memory_mb=rp_d['requested_memory_mb'],\n"
+                "    configured_limit_mb=rp_d['configured_limit_mb'],\n"
+                "    max_threads=rp_d['max_threads'],\n"
+                "    require_hard_limit=rp_d['require_hard_limit'],\n"
+                ")\n"
+                "ck = None if cfg['categorical_kinds'] is None else {int(k): v for k, v in cfg['categorical_kinds'].items()}\n"
+                "eng = AdaptiveDiscoveryEngine(cfg['workspace_dir'], resource_profile=rp)\n"
+                "rep = eng._discover_tabular_core(\n"
+                "    Xtr,\n"
+                "    cfg['y_train'],\n"
+                "    X_test=Xte,\n"
+                "    y_test=cfg['y_test'],\n"
+                "    feature_columns=cfg['feature_columns'],\n"
+                "    task=cfg['task'],\n"
+                "    run_id=cfg['run_id'],\n"
+                "    dataset_id=cfg['dataset_id'],\n"
+                "    time_budget_s=cfg['time_budget_s'],\n"
+                "    seed=cfg['seed'],\n"
+                "    include_optional_gbdt=cfg['include_optional_gbdt'],\n"
+                "    enable_multi_fidelity=cfg['enable_multi_fidelity'],\n"
+                "    enable_calibration_gate=cfg['enable_calibration_gate'],\n"
+                "    caruana_max_steps=cfg['caruana_max_steps'],\n"
+                "    n_jobs=cfg['n_jobs'],\n"
+                "    execution_profile=cfg['execution_profile'],\n"
+                "    pruning_policy=cfg['pruning_policy'],\n"
+                "    enable_feature_evolution=cfg['enable_feature_evolution'],\n"
+                "    enable_stacking=cfg['enable_stacking'],\n"
+                "    knowledge_atlas_path=cfg['knowledge_atlas_path'],\n"
+                "    categorical_indices=cfg['categorical_indices'],\n"
+                "    categorical_kinds=ck,\n"
+                "    timeout_enforcement_label='SUBPROCESS_PROCESS_GROUP_HARD_KILL',\n"
+                ")\n"
+                "(td / 'report.json').write_text(json.dumps(rep.to_dict()), encoding='utf-8')\n"
+            )
+            rc = _run_subprocess_process_group_hard_timeout(
+                [sys.executable, "-c", child_code, src_root, str(td)],
+                timeout_s=float(time_budget_s),
+                grace_s=0.25,
+                stderr_path=err_path,
+            )
+            if rc != 0 or not out_path.is_file():
+                err_tail = err_path.read_text(encoding="utf-8", errors="replace")[-1500:] if err_path.is_file() else ""
+                raise RuntimeError(f"Hard-timeout subprocess exited with rc={rc}: {err_tail}")
+            raw_rep = json.loads(out_path.read_text(encoding="utf-8"))
+        return AdaptiveDiscoveryReport(
+            run_id=raw_rep["run_id"],
+            mode=raw_rep["mode"],
+            task=raw_rep["task"],
+            status=raw_rep["status"],
+            dataset_sha256=raw_rep["dataset_sha256"],
+            selection_decision=raw_rep["selection_decision"],
+            selected_members=raw_rep["selected_members"],
+            data_quality_warnings=tuple(raw_rep["data_quality_warnings"]),
+            calibration_decision=raw_rep["calibration_decision"],
+            calibration_metrics=raw_rep["calibration_metrics"],
+            cv_summary=raw_rep["cv_summary"],
+            test_metrics=raw_rep["test_metrics"],
+            pareto_points=tuple(raw_rep["pareto_points"]),
+            halving_history=tuple(raw_rep["halving_history"]),
+            drift_summary=raw_rep["drift_summary"],
+            missing_modality_stress=raw_rep["missing_modality_stress"],
+            resource_report=raw_rep["resource_report"],
+            plan_artifact_sha256=raw_rep["plan_artifact_sha256"],
+            report_artifact_sha256=raw_rep["report_artifact_sha256"],
+            ledger_head_seq=int(raw_rep["ledger_head_seq"]),
+            elapsed_ms=float(raw_rep["elapsed_ms"]),
+            verification_status=raw_rep["verification_status"],
+            verification_receipt=raw_rep["verification_receipt"],
+            execution_profile=raw_rep["execution_profile"],
+            determinism_class=raw_rep["determinism_class"],
+            pruning_policy=raw_rep["pruning_policy"],
+            effective_n_jobs=int(raw_rep["effective_n_jobs"]),
+            phase_budgets_s=raw_rep["phase_budgets_s"],
+            phase_timings_ms=raw_rep["phase_timings_ms"],
+            feature_evolution_summary=raw_rep["feature_evolution_summary"],
+            stacking_summary=raw_rep["stacking_summary"],
+            transfer_priors_summary=raw_rep["transfer_priors_summary"],
+            resource_budget_snapshot=raw_rep["resource_budget_snapshot"],
+        )
+
+    def _discover_tabular_core(
+        self,
+        X_train: Any,
+        y_train: Any,
+        *,
+        X_test: Any | None = None,
+        y_test: Any | None = None,
+        feature_columns: Sequence[str] | None = None,
+        task: str = "classification",
+        run_id: str = "adaptive-tab-001",
+        dataset_id: str = "tabular_dataset",
+        time_budget_s: float = 15.0,
+        seed: int = 42,
+        include_optional_gbdt: bool | None = None,
+        enable_multi_fidelity: bool = True,
+        enable_calibration_gate: bool = True,
+        caruana_max_steps: int = 20,
+        n_jobs: int | None = None,
+        execution_profile: ExecutionProfileSpec | str | None = None,
+        pruning_policy: str | None = None,
+        enable_feature_evolution: bool | None = None,
+        enable_stacking: bool | None = None,
+        knowledge_atlas_path: str | Path | None = None,
+        categorical_indices: Sequence[int] | None = None,
+        categorical_kinds: Mapping[int, str] | None = None,
+        timeout_enforcement_label: str = "COOPERATIVE_BOUNDARY_CHECKS",
+        timeout_enforcement_note: str | None = None,
     ) -> AdaptiveDiscoveryReport:
         from contextlib import ExitStack, nullcontext
         import tempfile
@@ -601,7 +932,9 @@ class AdaptiveDiscoveryEngine:
             allow_gpu=prof.allow_gpu,
         )
         mem_rep = self.resources.verify_enforcement(require_hard_limit=False).to_dict()
-        mem_rep["timeout_enforcement"] = "COOPERATIVE_BOUNDARY_CHECKS"
+        mem_rep["timeout_enforcement"] = timeout_enforcement_label
+        if timeout_enforcement_note is not None:
+            mem_rep["timeout_enforcement_note"] = timeout_enforcement_note
         # Sequential non-overlapping phase budgets summing <= time_budget_s,
         # capped globally by monotonic run_deadline so total budget cannot silently overshoot.
         run_deadline = time.monotonic() + float(time_budget_s)
