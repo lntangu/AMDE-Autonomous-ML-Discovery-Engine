@@ -162,5 +162,76 @@ class SimpleGraph:
             3,
         )
 
+    def to_normalized_csr(self, *, add_self_loops: bool = True) -> tuple[list[int], list[int], list[float]]:
+        """Build symmetric normalized adjacency D^{-1/2} (A + I) D^{-1/2} in CSR format."""
+        n = self.num_nodes
+        nbrs_list: list[list[int]] = []
+        deg = [0.0] * n
+        for u in range(n):
+            s = set(self.adj[u])
+            if add_self_loops:
+                s.add(u)
+            row = sorted(s)
+            nbrs_list.append(row)
+            deg[u] = float(len(row))
+        inv_sqrt = [1.0 / math.sqrt(d) if d > 0.0 else 0.0 for d in deg]
+        indptr = [0]
+        indices: list[int] = []
+        data: list[float] = []
+        for u in range(n):
+            du = inv_sqrt[u]
+            for v in nbrs_list[u]:
+                indices.append(v)
+                data.append(du * inv_sqrt[v])
+            indptr.append(len(indices))
+        return indptr, indices, data
+
+    def sign_diffusion_features(
+        self,
+        node_features: Sequence[Sequence[float]],
+        *,
+        hops: int = 2,
+        add_self_loops: bool = True,
+    ) -> dict[str, Any]:
+        """SIGN-style multi-hop sparse diffusion using AMDE native CSR SpMM (CPU-first)."""
+        from amde_v8.native_kernels import backend_used, sparse_csr_spmm_f64
+
+        if isinstance(hops, bool) or not isinstance(hops, int) or hops < 0 or hops > 8:
+            raise ValidationError(f"hops must be an integer in [0, 8], got {hops!r}")
+        if len(node_features) != self.num_nodes:
+            raise ValidationError(f"Expected {self.num_nodes} node feature rows, got {len(node_features)}")
+        dim = len(node_features[0]) if node_features else 0
+        if dim == 0:
+            raise ValidationError("node_features must have >= 1 column")
+        h0: list[list[float]] = []
+        for row in node_features:
+            if len(row) != dim:
+                raise ValidationError("Inconsistent node feature row dimension")
+            vals = [float(v) for v in row]
+            if any(not math.isfinite(v) for v in vals):
+                raise ValidationError("node_features must be finite")
+            h0.append(vals)
+
+        indptr, indices, data = self.to_normalized_csr(add_self_loops=add_self_loops)
+        blocks: list[list[list[float]]] = [h0]
+        cur = h0
+        for _ in range(hops):
+            cur = sparse_csr_spmm_f64(self.num_nodes, indptr, indices, data, cur)
+            blocks.append(cur)
+        concat: list[list[float]] = []
+        for i in range(self.num_nodes):
+            r: list[float] = []
+            for blk in blocks:
+                r.extend(blk[i])
+            concat.append(r)
+        return {
+            "features": concat,
+            "n_nodes": self.num_nodes,
+            "input_dim": dim,
+            "hops": hops,
+            "output_dim": dim * (hops + 1),
+            "spmm_backend": backend_used(),
+        }
+
 
 __all__ = ["SimpleGraph"]

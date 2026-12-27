@@ -34,10 +34,18 @@ def fuse_multimodal_classify(
     *,
     fusion: str = "hybrid",
     weights: Mapping[str, float] | None = None,
+    embedding_space_ids: Mapping[str, str] | None = None,
+    calibrator: Any | None = None,
+    test_embedding_space_ids: Mapping[str, str] | None = None,
 ) -> ModalityResult:
     """Real early / late / hybrid multimodal classification with missing-modality masking."""
     if fusion not in ("early", "late", "hybrid"):
         raise ValidationError(f"Unsupported fusion mode: {fusion!r}")
+    if embedding_space_ids is not None and test_embedding_space_ids is not None:
+        for m, tr_sid in embedding_space_ids.items():
+            te_sid = test_embedding_space_ids.get(m)
+            if te_sid is not None and te_sid != tr_sid:
+                raise ValidationError(f"Incompatible embedding_space_id for modality {m!r}: train={tr_sid!r} != test={te_sid!r}")
     mod_names = sorted(train_modalities.keys())
     if len(mod_names) < 2:
         raise ValidationError("Cross-modal fusion requires >= 2 modalities")
@@ -102,6 +110,7 @@ def fuse_multimodal_classify(
     preds: list[Any] = []
     missing_fallback_count = 0
     all_missing_fallback_count = 0
+    raw_score_rows: list[list[float]] = []
     for i in range(n_te):
         present_mods = [m for m in mod_names if test_modalities[m][i] is not None]
         if len(present_mods) < len(mod_names):
@@ -109,6 +118,7 @@ def fuse_multimodal_classify(
         if not present_mods:
             all_missing_fallback_count += 1
             preds.append(classes[0])
+            raw_score_rows.append([1.0 / len(classes)] * len(classes))
             continue
         late_scores = {c: 0.0 for c in classes}
         w_sum = 0.0
@@ -127,7 +137,16 @@ def fuse_multimodal_classify(
             final_scores = late_scores
         else:
             final_scores = {c: 0.5 * early_scores[c] + 0.5 * late_scores[c] for c in classes}
+        raw_score_rows.append([float(final_scores[c]) for c in classes])
         preds.append(max(classes, key=lambda c: final_scores[c]))
+
+    scores_calibrated = False
+    cal_probs: list[list[float]] | None = None
+    if calibrator is not None and raw_score_rows:
+        if not hasattr(calibrator, "predict_proba"):
+            raise ValidationError("calibrator must expose predict_proba(prob_rows)")
+        cal_probs = calibrator.predict_proba(raw_score_rows)
+        scores_calibrated = bool(getattr(calibrator, "is_fitted", True))
 
     metrics: dict[str, Any] = {
         "fusion": fusion,
@@ -135,8 +154,10 @@ def fuse_multimodal_classify(
         "n_test": n_te,
         "missing_modality_samples_handled": missing_fallback_count,
         "all_missing_fallback_count": all_missing_fallback_count,
-        "scores_calibrated": False,
+        "scores_calibrated": scores_calibrated,
     }
+    if cal_probs is not None:
+        metrics["calibrated_probs"] = [[round(float(v), 6) for v in row] for row in cal_probs]
     if test_labels is not None:
         metrics["accuracy"] = round(accuracy(test_labels, preds), 6)
         metrics["f1_macro"] = round(macro_f1(test_labels, preds), 6)
