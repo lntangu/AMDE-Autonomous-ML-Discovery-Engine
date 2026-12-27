@@ -1,0 +1,1210 @@
+{
+  "schema_version": "amde.v8.anmc_data_manifests.v1",
+  "work_package_id": "WP-008",
+  "generated_utc": "2026-12-27T12:14:39Z",
+  "total_wall_s": 1130.89,
+  "fingerprint_backend": "rust",
+  "thread_and_eval_config": {
+    "omp_num_threads": "2",
+    "openblas_num_threads": "2",
+    "mkl_num_threads": "2",
+    "sklearn_n_jobs": 1,
+    "cv_folds": 3,
+    "cv_seed": 42,
+    "max_eval_rows": 4000,
+    "max_eval_cols": 80,
+    "families": [
+      "ridge_linear",
+      "hist_gbdt",
+      "extra_trees",
+      "random_forest",
+      "mlp_tabular"
+    ],
+    "default_family": "hist_gbdt",
+    "delta_min_beats_default": 0.005,
+    "ridge_linear_note": "Ridge(alpha=1.0)+StandardScaler for regression; LogisticRegression(C=1.0, max_iter=400)+StandardScaler for classification.",
+    "norm_score_note": "macro_f1 in [0,1] for classification; max(0, min(1, r2)) for regression (raw r2 & nrmse also logged).",
+    "lightgbm_status": "SKIPPED_MISSING_LIBGOMP_IN_ENV",
+    "leakage_guard": "SimpleImputer(median/most_frequent), OrdinalEncoder, StandardScaler, and TransformedTargetRegressor fit strictly inside each CV fold."
+  },
+  "host_profile": {
+    "host_profile_id": "host-b7cec6c07021",
+    "os": "Linux",
+    "machine": "x86_64",
+    "python_version": "3.14.4",
+    "cpu_count_logical": 6,
+    "cpu_threads_cap": 2,
+    "total_ram_mib": 11962.1,
+    "available_ram_mib_start": 5688.8,
+    "distinct_host_profiles": 1,
+    "multi_host_qualified": false
+  },
+  "q4_holdout_isolation_proof": {
+    "p_holdout_locked_count": 101,
+    "p_holdout_locked_id_vault_sha256": "135203d97133b6d638c285e0f2020665440848f27fffe62b4015ae48b1f46e23",
+    "p_holdout_locked_family_vault_sha256": "c9ad7d666bbd8a696f8b9401ecc66024d9feeb5f6c1cf9296f486c961a457c44",
+    "registry_summary_partition_counts": {
+      "P-TRAIN": 69,
+      "P-DEV-CAL": 34,
+      "P-HOLDOUT-LOCKED": 101,
+      "EXCLUDED_DUP": 75,
+      "CANDIDATE_PENDING_HUMAN_REVIEW": 33
+    },
+    "cross_partition_id_overlap": 0,
+    "cross_partition_family_overlap": 0,
+    "holdout_data_fetched_or_read": false,
+    "used_train_vs_locked_id_overlap": 0,
+    "used_dev_vs_locked_id_overlap": 0,
+    "used_train_vs_dev_id_overlap": 0,
+    "used_train_vs_locked_family_overlap": 0,
+    "used_dev_vs_locked_family_overlap": 0,
+    "used_train_vs_dev_family_overlap": 0
+  },
+  "artifacts": {
+    "data_003_p_train": {
+      "path": "/home/lnta/AMDE_BUILD_CACHE/data/anmc_data/data_003_p_train.jsonl",
+      "sha256": "460435f09bce12ee11c88303dfe3a4d1202a185f47198b4660f796d7beb1d5bc",
+      "n_datasets": 46,
+      "n_rows_jsonl": 230,
+      "task_counts": {
+        "classification": 20,
+        "regression": 26
+      }
+    },
+    "data_003_p_dev_cal": {
+      "path": "/home/lnta/AMDE_BUILD_CACHE/data/anmc_data/data_003_p_dev_cal.jsonl",
+      "sha256": "64bd209bf3c978f5aa833c78de42fdbe62938760ea88032361561c55fe415a5d",
+      "n_datasets": 25,
+      "n_rows_jsonl": 125,
+      "task_counts": {
+        "classification": 10,
+        "regression": 15
+      }
+    },
+    "data_004_resource_traces": {
+      "path": "/home/lnta/AMDE_BUILD_CACHE/data/anmc_data/data_004_resource_traces.jsonl",
+      "sha256": "aacb2541732d335978afd3eebf84575e557f0ec95ae681ad62f6637ba394ca0e",
+      "n_rows_jsonl": 355,
+      "distinct_host_profiles": 1,
+      "multi_host_qualified": false,
+      "status": "PARTIAL_SINGLE_HOST_ONLY",
+      "note": "All traces collected on a single WSL2 Linux host; >=4 distinct OS/hardware profiles required for multi-host qualification."
+    }
+  },
+  "counts": {
+    "p_train_completed": 46,
+    "p_train_skipped": 23,
+    "p_dev_cal_completed": 25,
+    "p_dev_cal_skipped": 9,
+    "target_p_train_min": 30,
+    "target_p_dev_cal_min": 15,
+    "status": "PASS_DATA003_PARTIAL_DATA004"
+  },
+  "p_train_completed": [
+    {
+      "dataset_id": "openml_1464",
+      "generating_family_id": "taiwan_blood_transfusion",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "ee1304cac4a650ac31afe7395a100536a165f935bbe718a4643757c1a842316a",
+      "eval_n_rows": 748,
+      "eval_n_cols": 4,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 5.632
+    },
+    {
+      "dataset_id": "openml_1480",
+      "generating_family_id": "indian_liver_patient",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "62b65e434ad612e1fa4cbd34888811f5f89d39e3f2744de5bd2a6a77b9926ddd",
+      "eval_n_rows": 583,
+      "eval_n_cols": 10,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 5.747
+    },
+    {
+      "dataset_id": "openml_1494",
+      "generating_family_id": "qsar_biodeg",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "959bdf9d436405525d63b01c85d8d5f6f9d5f8ff90f9b1d163ef8b5d7255722c",
+      "eval_n_rows": 1055,
+      "eval_n_cols": 41,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 8.061
+    },
+    {
+      "dataset_id": "openml_1500",
+      "generating_family_id": "seismic",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "046bdfe0e5fd61facc8866ed04cece5720f23827290cb3a1461c53155e746847",
+      "eval_n_rows": 210,
+      "eval_n_cols": 7,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 10.812
+    },
+    {
+      "dataset_id": "openml_1508",
+      "generating_family_id": "user",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "d9ebca29e2d22e3b5a6ba09dee61d3cf7f90a4fc05975fe6e049e7b517b2926b",
+      "eval_n_rows": 403,
+      "eval_n_cols": 5,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 12.628
+    },
+    {
+      "dataset_id": "openml_1523",
+      "generating_family_id": "vertebra",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "2a20206f26a00784614678b0a187b822f5a365d3918eb6fb4d1bc02bfd1e4219",
+      "eval_n_rows": 310,
+      "eval_n_cols": 6,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 11.639
+    },
+    {
+      "dataset_id": "openml_188",
+      "generating_family_id": "eucalyptus",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "59a2fe2cb13540ea64a01faba34048209e096bb75a105b9c053950df4f6d678c",
+      "eval_n_rows": 736,
+      "eval_n_cols": 19,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 16.754
+    },
+    {
+      "dataset_id": "openml_196",
+      "generating_family_id": "uci_auto_mpg",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "fe7e942c14f790bc7a350b030244519d0d96453ebf1b1c743b368fa3500bc05f",
+      "eval_n_rows": 398,
+      "eval_n_cols": 7,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 9.989
+    },
+    {
+      "dataset_id": "openml_23516",
+      "generating_family_id": "debutanizer",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "6bcfd23d0bb28752ad7434c45539ff251647330035b39f19c738374363276dfe",
+      "eval_n_rows": 2394,
+      "eval_n_cols": 7,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 20.07
+    },
+    {
+      "dataset_id": "openml_29",
+      "generating_family_id": "uci_credit_approval",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "ae8e5eadb70e187885ddc6defb7f3e4afa726aa472ac63ebf5e387f0a8467891",
+      "eval_n_rows": 690,
+      "eval_n_cols": 15,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 12.797
+    },
+    {
+      "dataset_id": "openml_37",
+      "generating_family_id": "pima_indians_diabetes",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "4eddd5b2b64679e8888348e306520a393d6a28e1ddc9643cfb76fc5d912d6d40",
+      "eval_n_rows": 768,
+      "eval_n_cols": 8,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 11.582
+    },
+    {
+      "dataset_id": "openml_38",
+      "generating_family_id": "sick",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "85c39615380ca4c05c17a53c3faad9523924958d1e9bc5af0dcbefc6339e7800",
+      "eval_n_rows": 3772,
+      "eval_n_cols": 28,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 23.805
+    },
+    {
+      "dataset_id": "openml_40982",
+      "generating_family_id": "semeion_steel_plates",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "635644c094456648c14501b2b565df6eb4bf436f63145ce7bf0421ee2b7f9531",
+      "eval_n_rows": 1941,
+      "eval_n_cols": 27,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 26.379
+    },
+    {
+      "dataset_id": "openml_41187",
+      "generating_family_id": "mauna",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "717fbb91bf8801621a3fe06f209ae9b05f7c689bf99b2f602717615f7782f1d9",
+      "eval_n_rows": 2225,
+      "eval_n_cols": 6,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0",
+      "elapsed_s": 13.396
+    },
+    {
+      "dataset_id": "openml_41700",
+      "generating_family_id": "cpmp",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "58896d520b079bfb3879655154f096ddbbf07f48af86ae3c8adb8e21aa170be6",
+      "eval_n_rows": 2108,
+      "eval_n_cols": 26,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 20.641
+    },
+    {
+      "dataset_id": "openml_42367",
+      "generating_family_id": "treasury",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "9f996e1b289f3f5b4d1137bfc339eaf7f2a5e6186243d9a244b8d9832b6a7b20",
+      "eval_n_rows": 1049,
+      "eval_n_cols": 15,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0",
+      "elapsed_s": 13.754
+    },
+    {
+      "dataset_id": "openml_42464",
+      "generating_family_id": "waterstress",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "ce0d6d1b43d36df5ba74543a335b4e8f921384fb15c880b26592ae874e8bf44e",
+      "eval_n_rows": 1188,
+      "eval_n_cols": 22,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0",
+      "elapsed_s": 15.548
+    },
+    {
+      "dataset_id": "openml_42544",
+      "generating_family_id": "touch",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "68adc3eb43a66d736fd990ac17d83b3981072ae1ff034a8b30b635a96a1de1fd",
+      "eval_n_rows": 265,
+      "eval_n_cols": 10,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0",
+      "elapsed_s": 13.086
+    },
+    {
+      "dataset_id": "openml_43785",
+      "generating_family_id": "goodreads",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "992c27a8fa9d196a6dcf5937c85c365efcea24568e06cb20244259470484da03",
+      "eval_n_rows": 1234,
+      "eval_n_cols": 8,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0: Public Domain",
+      "elapsed_s": 14.311
+    },
+    {
+      "dataset_id": "openml_43828",
+      "generating_family_id": "another",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "0a749036c1d512769c2885dfd6007c9ee4b85bfadbbf7d72c1b4d5f52ab0df7a",
+      "eval_n_rows": 1538,
+      "eval_n_cols": 7,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0: Public Domain",
+      "elapsed_s": 14.872
+    },
+    {
+      "dataset_id": "openml_43918",
+      "generating_family_id": "uci_energy_efficiency",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "7700ee8ad674bbea66525b016312799b312def51317e292c30c4d7f769299ca9",
+      "eval_n_rows": 768,
+      "eval_n_cols": 8,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC BY 4.0",
+      "elapsed_s": 11.631
+    },
+    {
+      "dataset_id": "openml_46",
+      "generating_family_id": "splice",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "4b22fd2fc0564f0b5af59a5a40ee0dd77476835ba48b717960d85d095be53036",
+      "eval_n_rows": 3190,
+      "eval_n_cols": 60,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 29.174
+    },
+    {
+      "dataset_id": "openml_46130",
+      "generating_family_id": "aids",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "75f1ebaadc5c93ca75d394d6232165d4dad1fe70022cc80ca4cf4618d4964c83",
+      "eval_n_rows": 467,
+      "eval_n_cols": 6,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 11.666
+    },
+    {
+      "dataset_id": "openml_46131",
+      "generating_family_id": "gbsg",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "42b83edde7e7f06f7daee607deec2999249f3b8cdd04ece25addb11c7891dfae",
+      "eval_n_rows": 2232,
+      "eval_n_cols": 8,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 16.947
+    },
+    {
+      "dataset_id": "openml_46142",
+      "generating_family_id": "metabric",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "75075e4960ee5cc58a03cb1248041a66ac953689e0389790792d68abd4260aa3",
+      "eval_n_rows": 1903,
+      "eval_n_cols": 10,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 16.937
+    },
+    {
+      "dataset_id": "openml_46144",
+      "generating_family_id": "support",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "5ae3a69fe635e17f605870fc367e2f073a717e1ecb3d3b5b481841489a5f61a4",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 15,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 26.98
+    },
+    {
+      "dataset_id": "openml_46146",
+      "generating_family_id": "rdata",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "6123b3c59fbaadef415f1401068d4efa8fd396adea19856d902b16b1d5dde4d5",
+      "eval_n_rows": 1040,
+      "eval_n_cols": 4,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 11.961
+    },
+    {
+      "dataset_id": "openml_46149",
+      "generating_family_id": "dataftr",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "42116cb44b826eceedb4cbf133f140aa8f322ca19f6eefeb8301dd1c63280996",
+      "eval_n_rows": 2206,
+      "eval_n_cols": 3,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 10.379
+    },
+    {
+      "dataset_id": "openml_46150",
+      "generating_family_id": "datastr",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "3e3bff546d28c619db5e240f4cc69711f04b0dad99cc554e5163c58210460391",
+      "eval_n_rows": 546,
+      "eval_n_cols": 5,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 10.581
+    },
+    {
+      "dataset_id": "openml_46161",
+      "generating_family_id": "flchain",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "3a6bba30c648aa5183438258546e22d845c9a76120b1bf1bb60b546be7cff3cf",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 8,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 22.27
+    },
+    {
+      "dataset_id": "openml_46505",
+      "generating_family_id": "total",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "55d3b58f9d6008f38df93ebae10feb06c9680d468582ae4f0b325d54288c95c1",
+      "eval_n_rows": 719,
+      "eval_n_cols": 10,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC BY 4.0",
+      "elapsed_s": 30.039
+    },
+    {
+      "dataset_id": "openml_46647",
+      "generating_family_id": "avida",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "1295741d62ea412ed71c5ed3ce4c47db743aaad7d2b04c1ee23006869601ca8f",
+      "eval_n_rows": 3733,
+      "eval_n_cols": 5,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "COGNANO",
+      "elapsed_s": 20.022
+    },
+    {
+      "dataset_id": "openml_46691",
+      "generating_family_id": "gender",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "6b1e9fb4aa094d87181f7ad786330de5ebf6b93ba0d78cb155fbb89a5a045d0f",
+      "eval_n_rows": 2345,
+      "eval_n_cols": 6,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Courant Institute of Mathematical Sciences and HuggingFace",
+      "elapsed_s": 18.196
+    },
+    {
+      "dataset_id": "openml_46763",
+      "generating_family_id": "football",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "807f61908eda2b643b3eab5fc77186018baffeb3599be59254c8e3c0aba9812d",
+      "eval_n_rows": 3611,
+      "eval_n_cols": 11,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0",
+      "elapsed_s": 22.629
+    },
+    {
+      "dataset_id": "openml_46930",
+      "generating_family_id": "hazelnut",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "79b224319a1ca21284aae19a97c42adc1eccabf292c82c3b66f40f5d87028897",
+      "eval_n_rows": 2400,
+      "eval_n_cols": 30,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC BY-SA",
+      "elapsed_s": 20.636
+    },
+    {
+      "dataset_id": "openml_47044",
+      "generating_family_id": "accidents",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "06f0a02abde2b1a18d140a9e961538add3c9326a977bf9e0f5ac2dabddc623ff",
+      "eval_n_rows": 500,
+      "eval_n_cols": 6,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 10.827
+    },
+    {
+      "dataset_id": "openml_47055",
+      "generating_family_id": "project",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "57b465c8332348b3ad1b48944b0ace146abbbf124d388510f25aad2425aff659",
+      "eval_n_rows": 437,
+      "eval_n_cols": 15,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 9.995
+    },
+    {
+      "dataset_id": "openml_47150",
+      "generating_family_id": "canadafiresd",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "dc2535afea5155ebd728c4b11fd3a974524fa8916ff424953c114d49322847c0",
+      "eval_n_rows": 1491,
+      "eval_n_cols": 46,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC-BY",
+      "elapsed_s": 16.719
+    },
+    {
+      "dataset_id": "openml_48248",
+      "generating_family_id": "food",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "5e5e3ad8ac085bb3673647581c26c3937db0bd9efdabdf5748a3dd8fb69fc6d9",
+      "eval_n_rows": 3230,
+      "eval_n_cols": 5,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC BY 4.0",
+      "elapsed_s": 19.677
+    },
+    {
+      "dataset_id": "openml_48300",
+      "generating_family_id": "swiss",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "6c1d25f0887d8b5744f144313f144c5e7c35aa5259e41aa72dc5cc08459eda61",
+      "eval_n_rows": 312,
+      "eval_n_cols": 5,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC BY 4.0",
+      "elapsed_s": 9.724
+    },
+    {
+      "dataset_id": "openml_507",
+      "generating_family_id": "pace_barry_space_ga",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "2ec8a4ea375118b249f592e440d99cfde435a67fae1574db6328ef3f7eccbea3",
+      "eval_n_rows": 3107,
+      "eval_n_cols": 6,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 20.011
+    },
+    {
+      "dataset_id": "openml_560",
+      "generating_family_id": "bodyfat",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "6cb62e841e7036c63bd73bf5be53404f0e06c0a778d85040934b111111d9187f",
+      "eval_n_rows": 252,
+      "eval_n_cols": 14,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 9.575
+    },
+    {
+      "dataset_id": "sklearn_breast_cancer_wisconsin",
+      "generating_family_id": "wisconsin_breast_cancer",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "cdd5f37c36cbdfc2e5ee074cec7540fac54340874afb25917a673e446270d0d0",
+      "eval_n_rows": 569,
+      "eval_n_cols": 30,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "BSD-3-Clause",
+      "elapsed_s": 5.053
+    },
+    {
+      "dataset_id": "sklearn_diabetes_efron2004",
+      "generating_family_id": "efron_diabetes_prog",
+      "partition": "P-TRAIN",
+      "task": "regression",
+      "raw_sha256": "84ec38030d0ff6dfdc32f475c5633e39e7ada9dbc328d3deb29bb757eec6a331",
+      "eval_n_rows": 442,
+      "eval_n_cols": 10,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "BSD-3-Clause",
+      "elapsed_s": 4.183
+    },
+    {
+      "dataset_id": "sklearn_digits_uci",
+      "generating_family_id": "uci_optdigits",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "f19a7d92591ca0a1ffc65ec172e8149afdff995e0d2c4cb0afd151f38471ff90",
+      "eval_n_rows": 1797,
+      "eval_n_cols": 64,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "BSD-3-Clause",
+      "elapsed_s": 22.809
+    },
+    {
+      "dataset_id": "sklearn_wine_uci",
+      "generating_family_id": "italian_wine_chem",
+      "partition": "P-TRAIN",
+      "task": "classification",
+      "raw_sha256": "c7e84e8e03b2b5a354287416d84d08945318450658a22a63c39973d8306c2ca4",
+      "eval_n_rows": 178,
+      "eval_n_cols": 13,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "BSD-3-Clause",
+      "elapsed_s": 4.467
+    }
+  ],
+  "p_train_skipped": [
+    {
+      "dataset_id": "openml_1046",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=15545,n_cols=6)"
+    },
+    {
+      "dataset_id": "openml_12",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=2000,n_cols=216)"
+    },
+    {
+      "dataset_id": "openml_1489",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=5404,n_cols=5)"
+    },
+    {
+      "dataset_id": "openml_189",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=8192,n_cols=8)"
+    },
+    {
+      "dataset_id": "openml_201",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=12000,n_cols=48)"
+    },
+    {
+      "dataset_id": "openml_227",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=8192,n_cols=12)"
+    },
+    {
+      "dataset_id": "openml_40592",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=2000,n_cols=140)"
+    },
+    {
+      "dataset_id": "openml_41143",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=2984,n_cols=145)"
+    },
+    {
+      "dataset_id": "openml_42636",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=4477,n_cols=20)"
+    },
+    {
+      "dataset_id": "openml_43180",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=4046,n_cols=34)"
+    },
+    {
+      "dataset_id": "openml_43471",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=16865,n_cols=5)"
+    },
+    {
+      "dataset_id": "openml_44",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=4601,n_cols=57)"
+    },
+    {
+      "dataset_id": "openml_45040",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=11000,n_cols=20)"
+    },
+    {
+      "dataset_id": "openml_45074",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=10999,n_cols=10)"
+    },
+    {
+      "dataset_id": "openml_45558",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=17898,n_cols=9)"
+    },
+    {
+      "dataset_id": "openml_45718",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=5760,n_cols=8)"
+    },
+    {
+      "dataset_id": "openml_46164",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=12588,n_cols=7)"
+    },
+    {
+      "dataset_id": "openml_46657",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=4863,n_cols=41)"
+    },
+    {
+      "dataset_id": "openml_46925",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=4653,n_cols=9)"
+    },
+    {
+      "dataset_id": "openml_47151",
+      "partition": "P-TRAIN",
+      "reason": "size_exceeds_cap(n_rows=5956,n_cols=22)"
+    },
+    {
+      "dataset_id": "openml_4340",
+      "partition": "P-TRAIN",
+      "reason": "ValueError: min_class_count_lt_3(1)"
+    },
+    {
+      "dataset_id": "openml_46168",
+      "partition": "P-TRAIN",
+      "reason": "URLError: <urlopen error timed out>"
+    },
+    {
+      "dataset_id": "openml_46172",
+      "partition": "P-TRAIN",
+      "reason": "URLError: <urlopen error timed out>"
+    }
+  ],
+  "p_dev_cal_completed": [
+    {
+      "dataset_id": "openml_1100",
+      "generating_family_id": "popularkids",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "453b280151e61b42a0d5c6db27564233b7e2b7ca0c12d949638229b93f5ddcdf",
+      "eval_n_rows": 478,
+      "eval_n_cols": 10,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 6.227
+    },
+    {
+      "dataset_id": "openml_1121",
+      "generating_family_id": "badges",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "654f9d6280d698fefa28fdd5e1fbba0eed8f49f6590794afd8270b592513168e",
+      "eval_n_rows": 294,
+      "eval_n_cols": 10,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 3.286
+    },
+    {
+      "dataset_id": "openml_1506",
+      "generating_family_id": "thoracic",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "f0682a9587b7c3d573dbcc7163bad9d451e4f802372775502e8db2b2396555f4",
+      "eval_n_rows": 470,
+      "eval_n_cols": 16,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 11.31
+    },
+    {
+      "dataset_id": "openml_1527",
+      "generating_family_id": "volcanoes",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "767cfa4386220db3a77d0c05727899985d6451b9bf2c1a6357ebe080f1f71912",
+      "eval_n_rows": 3252,
+      "eval_n_cols": 3,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 21.502
+    },
+    {
+      "dataset_id": "openml_41538",
+      "generating_family_id": "conference",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "bc6a4bbea20f05ae8331f5511265b8557e29121c2be0e2f14d0e7ef4875bdf58",
+      "eval_n_rows": 246,
+      "eval_n_cols": 6,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0",
+      "elapsed_s": 9.303
+    },
+    {
+      "dataset_id": "openml_42364",
+      "generating_family_id": "laser",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "cc6aedd1336f61faf710483d72c4aa5c75677c3e0261c1648a631672c933d734",
+      "eval_n_rows": 993,
+      "eval_n_cols": 4,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0",
+      "elapsed_s": 11.407
+    },
+    {
+      "dataset_id": "openml_44252",
+      "generating_family_id": "meta",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "fba0c85be77902c529ff5058cbf99923f26fdaa8917f748c92d73a30cbe41c06",
+      "eval_n_rows": 800,
+      "eval_n_cols": 38,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC BY-NC 4.0",
+      "elapsed_s": 14.219
+    },
+    {
+      "dataset_id": "openml_45717",
+      "generating_family_id": "bwin",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "e9ba7c0642b3981255a81eed33fb316925de3d0de11893bc9be68aedf757c99e",
+      "eval_n_rows": 530,
+      "eval_n_cols": 13,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 10.883
+    },
+    {
+      "dataset_id": "openml_46154",
+      "generating_family_id": "channing",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "dcb7bbc6ee983680fabc3b3597ac65b67fa744c2925e35cd4245cb1de884cceb",
+      "eval_n_rows": 458,
+      "eval_n_cols": 3,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 9.576
+    },
+    {
+      "dataset_id": "openml_46155",
+      "generating_family_id": "kidtran",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "bfb43c5ff9fc3aef4ebc38bc954decdbc2887fd8aac207e27f3907ea9ca09eb1",
+      "eval_n_rows": 863,
+      "eval_n_cols": 4,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 10.456
+    },
+    {
+      "dataset_id": "openml_46169",
+      "generating_family_id": "whas",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "458969c93fc117fc95a216b688344af09a6a891db49d9c559f8ba1c6cc9f3eb3",
+      "eval_n_rows": 481,
+      "eval_n_cols": 10,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 10.423
+    },
+    {
+      "dataset_id": "openml_46732",
+      "generating_family_id": "pakistan",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "1a060832026acf3e78cd2e0d2aedbd70eb16ce142d87f35c54f267e80c575fe1",
+      "eval_n_rows": 500,
+      "eval_n_cols": 7,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Kaggle, Apache 2.0",
+      "elapsed_s": 10.312
+    },
+    {
+      "dataset_id": "openml_46772",
+      "generating_family_id": "munich",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "3f9283cb29e198c7e1382cec669e4b360b806cdd8e0eabe966017fbdf35af4ff",
+      "eval_n_rows": 3082,
+      "eval_n_cols": 8,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC0: Public Domain",
+      "elapsed_s": 15.651
+    },
+    {
+      "dataset_id": "openml_46946",
+      "generating_family_id": "nhanes_age_prediction",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "381d023cea5f959f1a89250a94cb01615a0aceb68d7fdf3a10e92593bdd241e7",
+      "eval_n_rows": 2278,
+      "eval_n_cols": 7,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC BY 4.0",
+      "elapsed_s": 16.62
+    },
+    {
+      "dataset_id": "openml_47063",
+      "generating_family_id": "limesoda",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "1a5eb16aecb146f741497cea39c1971078706a18c28bf6cfc8b68471be6a8b5f",
+      "eval_n_rows": 204,
+      "eval_n_cols": 18,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC-BY-SA-4.0",
+      "elapsed_s": 9.33
+    },
+    {
+      "dataset_id": "openml_47135",
+      "generating_family_id": "uhpc",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "5470968eeb4cae89cae7fa250f16bd0f97e4681812bd2a57cd825d0020f127ef",
+      "eval_n_rows": 412,
+      "eval_n_cols": 21,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 10.792
+    },
+    {
+      "dataset_id": "openml_48596",
+      "generating_family_id": "dialglyph",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "e71b8049cca5c09e1fd6118a9e446d4344e08f062539d5a26b41de761b00c94f",
+      "eval_n_rows": 2400,
+      "eval_n_cols": 64,
+      "subsampled_to_cap": false,
+      "openml_licence_reported": "CC BY 4.0",
+      "elapsed_s": 41.089
+    },
+    {
+      "dataset_id": "openml_46165",
+      "generating_family_id": "nwtco",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "2cf48d946b84d9648b3aff40b858dd41be190379ecce779933cb1ac8ddc10ff6",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 4,
+      "subsampled_to_cap": true,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 15.299
+    },
+    {
+      "dataset_id": "openml_46735",
+      "generating_family_id": "sustainable",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "869a2709958929a1dce7dfab67a627a7ec94dd436924d2627ee7f0b9ae349602",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 20,
+      "subsampled_to_cap": true,
+      "openml_licence_reported": "Kaggle, CC BY-NC-SA 4.0",
+      "elapsed_s": 32.664
+    },
+    {
+      "dataset_id": "openml_43892",
+      "generating_family_id": "national",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "c656c6ef76083c441a24da5eb98f5201e4150d6e3c191db351b605838c076ed6",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 16,
+      "subsampled_to_cap": true,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 19.427
+    },
+    {
+      "dataset_id": "openml_41146",
+      "generating_family_id": "sylvine",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "cbd39adc5849eb951434e7194090e2611ff8a34033dbb0a78dd7c4249791cf48",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 20,
+      "subsampled_to_cap": true,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 22.357
+    },
+    {
+      "dataset_id": "openml_42192",
+      "generating_family_id": "compas",
+      "partition": "P-DEV-CAL",
+      "task": "classification",
+      "raw_sha256": "ad33efa67fbca67dc3e446e9d3a44d5db0867724677ae51317c1cac9f4515197",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 13,
+      "subsampled_to_cap": true,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 19.666
+    },
+    {
+      "dataset_id": "openml_46145",
+      "generating_family_id": "colrec",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "7c71070c3e0f0683316ba97bb8a98677906b7d7135ed9eebb6b94b5abe3464b8",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 6,
+      "subsampled_to_cap": true,
+      "openml_licence_reported": "Publicly available",
+      "elapsed_s": 18.883
+    },
+    {
+      "dataset_id": "openml_44150",
+      "generating_family_id": "vulnonevul",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "5395829ad490b5d87d151a5969ba58ceadce43b7c2c986d7f8ee34a2655b7682",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 16,
+      "subsampled_to_cap": true,
+      "openml_licence_reported": "Public",
+      "elapsed_s": 20.542
+    },
+    {
+      "dataset_id": "openml_46748",
+      "generating_family_id": "coffee",
+      "partition": "P-DEV-CAL",
+      "task": "regression",
+      "raw_sha256": "12886bdcd7a5b0283fe4c9d2445a82719ecb149513d2c8739158a9aeaff41afb",
+      "eval_n_rows": 4000,
+      "eval_n_cols": 20,
+      "subsampled_to_cap": true,
+      "openml_licence_reported": "U.S. Government Works",
+      "elapsed_s": 19.094
+    }
+  ],
+  "p_dev_cal_skipped": [
+    {
+      "dataset_id": "openml_1040",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=14395,n_cols=109)"
+    },
+    {
+      "dataset_id": "openml_41671",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=20000,n_cols=21)"
+    },
+    {
+      "dataset_id": "openml_42366",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=372,n_cols=109)"
+    },
+    {
+      "dataset_id": "openml_45062",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=10000,n_cols=11)"
+    },
+    {
+      "dataset_id": "openml_4544",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=1059,n_cols=118)"
+    },
+    {
+      "dataset_id": "openml_46026",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=16000,n_cols=7)"
+    },
+    {
+      "dataset_id": "openml_46676",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=10298,n_cols=12)"
+    },
+    {
+      "dataset_id": "openml_47177",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=13626,n_cols=24)"
+    },
+    {
+      "dataset_id": "openml_48286",
+      "partition": "P-DEV-CAL",
+      "reason": "size_exceeds_cap(n_rows=10000,n_cols=11)"
+    }
+  ],
+  "data_005_eval_catalog": {
+    "schema_version": "amde.v8.data_005_eval_catalog.v1",
+    "sklearn_builtin_datasets": [
+      {
+        "dataset_id": "sklearn_digits_uci",
+        "modality": "image_8x8_tabular",
+        "task": "classification",
+        "n_rows": 1797,
+        "n_cols": 64,
+        "license_id": "BSD-3-Clause",
+        "in_p_train": true
+      },
+      {
+        "dataset_id": "sklearn_wine_uci",
+        "modality": "tabular_multiclass",
+        "task": "classification",
+        "n_rows": 178,
+        "n_cols": 13,
+        "license_id": "BSD-3-Clause",
+        "in_p_train": true
+      },
+      {
+        "dataset_id": "sklearn_breast_cancer_wisconsin",
+        "modality": "tabular_binary",
+        "task": "classification",
+        "n_rows": 569,
+        "n_cols": 30,
+        "license_id": "BSD-3-Clause",
+        "in_p_train": true
+      },
+      {
+        "dataset_id": "sklearn_diabetes_efron2004",
+        "modality": "tabular_regression",
+        "task": "regression",
+        "n_rows": 442,
+        "n_cols": 10,
+        "license_id": "BSD-3-Clause",
+        "in_p_train": true
+      }
+    ],
+    "non_tabular_eval_specs": [
+      {
+        "eval_id": "graph_sbm_2block_det",
+        "modality": "graph",
+        "generator": "deterministic_sbm_2block",
+        "n_nodes": 80,
+        "seed": 42,
+        "metric": "node_classification_macro_f1",
+        "synthetic_smoke": true
+      },
+      {
+        "eval_id": "ts_multiseasonal_ar2_det",
+        "modality": "time_series",
+        "generator": "deterministic_seasonal_ar2",
+        "n_steps": 360,
+        "horizon": 12,
+        "seed": 42,
+        "metric": "rmse_and_conformal_coverage",
+        "synthetic_smoke": true
+      },
+      {
+        "eval_id": "image_patch_conv_det",
+        "modality": "image",
+        "generator": "sklearn_digits_8x8_reshaped",
+        "shape": [
+          1797,
+          1,
+          8,
+          8
+        ],
+        "seed": 42,
+        "metric": "macro_f1",
+        "synthetic_smoke": false
+      },
+      {
+        "eval_id": "audio_stft_chirp_det",
+        "modality": "audio",
+        "generator": "deterministic_chirp_tone_filterbank",
+        "n_clips": 120,
+        "sample_rate_hz": 8000,
+        "seed": 42,
+        "metric": "macro_f1",
+        "synthetic_smoke": true
+      }
+    ],
+    "note": "sklearn_digits/wine/breast_cancer/diabetes are explicitly marked in_p_train=True where registered in GLOBAL_FAMILY_REGISTRY.json so they are NEVER double-counted as unseen holdout data."
+  }
+}
