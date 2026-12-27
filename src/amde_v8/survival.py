@@ -888,6 +888,7 @@ class SurvivalRunReport:
     oof_coverage_frac: float = 1.0
     folds_dropped: int = 0
     all_optimizers_converged: bool = True
+    discrimination_evidence: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -903,6 +904,7 @@ class SurvivalRunReport:
             "medical_validity_claim": self.medical_validity_claim,
             "medical_validity_status": self.medical_validity_status,
             "discrimination_status": self.discrimination_status,
+            "discrimination_evidence": self.discrimination_evidence,
             "data_quality_summary": self.data_quality_summary,
             "oof_coverage_frac": self.oof_coverage_frac,
             "folds_dropped": self.folds_dropped,
@@ -1027,30 +1029,61 @@ class SurvivalDiscoveryWorkflow:
             selected_model = best_single
 
         # Separate predictive signal evidence from computational verification receipt!
+        # Account for model selection across the 3 competing risk models (cox, aft, blend)
+        # via Bonferroni-adjusted one-sided lower percentile bootstrap (alpha_fw=0.05 => alpha_adj=0.05/3)
+        # plus a minimum information floor (n_events >= 15, comparable_pairs >= 50).
         oof_coverage_frac = round(float(np.mean(oof_seen)), 6)
         sel_det = hc_det[selected_model]
+        n_events_oof = int(np.sum(e_arr[oof_seen]))
+        n_valid_cols = int(dq_audit.get("n_valid_cols", 0))
+        epv = (n_events_oof / n_valid_cols) if n_valid_cols > 0 else 0.0
+        n_models_compared = 3
+        alpha_fw = 0.05
+        alpha_adj = alpha_fw / n_models_compared
+        boot_n = 240
+        discrimination_evidence: dict[str, Any] = {
+            "n_events_oof": n_events_oof,
+            "n_valid_cols": n_valid_cols,
+            "events_per_variable": round(epv, 3),
+            "comparable_pairs": int(sel_det["comparable_pairs"]),
+            "n_models_compared": n_models_compared,
+            "multiplicity_method": "bonferroni_percentile_bootstrap",
+            "alpha_familywise": alpha_fw,
+            "alpha_adjusted": round(alpha_adj, 6),
+            "boot_n": 0,
+            "boot_ci_lower": None,
+            "min_events_floor": 15,
+            "min_pairs_floor": 50,
+            "min_epv_floor": 5.0,
+            "external_validation_status": "NOT_ESTABLISHED",
+            "clinical_validity_status": "NOT_ESTABLISHED",
+        }
         if dq_audit["degenerate"]:
             discrimination_status = "DEGENERATE_INPUT"
-        elif sel_det["comparable_pairs"] < 10:
+        elif sel_det["comparable_pairs"] < 50 or n_events_oof < 15:
             discrimination_status = "INSUFFICIENT_PAIRS"
         elif sel_det["constant_risk_score"] or raw_hc[selected_model] < 0.55:
             discrimination_status = "NO_DEMONSTRABLE_DISCRIMINATION"
         else:
-            # Deterministic bootstrap lower 5th percentile prevents false claims on tiny noisy samples (n=24).
             t_ev = t_arr[oof_seen]
             e_ev = e_arr[oof_seen]
             r_ev = oof_risk[selected_model][oof_seen]
             b_rng = np.random.default_rng(int(seed) + 991)
             b_scores: list[float] = []
-            for _ in range(100):
+            for _ in range(boot_n):
                 b_idx = b_rng.integers(0, len(t_ev), size=len(t_ev))
                 b_det = harrell_c_index_detailed(t_ev[b_idx], e_ev[b_idx], r_ev[b_idx])
                 if b_det["comparable_pairs"] > 0:
                     b_scores.append(float(b_det["harrell_c_index"]))
-            if b_scores and float(np.quantile(np.asarray(b_scores, dtype=np.float64), 0.05)) > 0.50:
-                discrimination_status = "PREDICTIVE_SIGNAL_ESTABLISHED"
-            else:
+            boot_low = float(np.quantile(np.asarray(b_scores, dtype=np.float64), alpha_adj)) if b_scores else 0.5
+            discrimination_evidence["boot_n"] = len(b_scores)
+            discrimination_evidence["boot_ci_lower"] = round(boot_low, 6)
+            if boot_low <= 0.50:
                 discrimination_status = "UNCERTAIN_SIGNAL_CI_SPANS_CHANCE"
+            elif epv < 5.0:
+                discrimination_status = "UNCERTAIN_LOW_EPV"
+            else:
+                discrimination_status = "PREDICTIVE_SIGNAL_ESTABLISHED"
 
         # Independent per-cohort OOF metrics + Leave-One-Cohort-Out (LOCO) OOD evaluation (fit only needed model(s)!).
         cohort_metrics: dict[str, Any] = {}
@@ -1265,6 +1298,7 @@ class SurvivalDiscoveryWorkflow:
                 "loco_baselines": loco_baselines,
                 "loco_skipped_cohorts": loco_skipped,
                 "discrimination_status": discrimination_status,
+                "discrimination_evidence": discrimination_evidence,
                 "medical_validity_claim": False,
                 "medical_validity_status": "NOT_ESTABLISHED",
                 "data_quality_summary": dq_audit,
@@ -1319,6 +1353,7 @@ class SurvivalDiscoveryWorkflow:
             oof_coverage_frac=oof_coverage_frac,
             folds_dropped=folds_dropped,
             all_optimizers_converged=all_converged,
+            discrimination_evidence=discrimination_evidence,
         )
 
 

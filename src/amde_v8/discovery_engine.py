@@ -432,6 +432,70 @@ def verify_and_replay_bundle(workspace_dir: str | Path, report_artifact_sha256: 
     }
 
 
+def _validate_categorical_metadata(
+    n_feats: int,
+    categorical_indices: Sequence[int] | None,
+    categorical_kinds: Mapping[int, str] | None,
+) -> tuple[tuple[int, ...], dict[int, str], tuple[int, ...]]:
+    """Validate explicit categorical column metadata (`nominal` | `ordinal` | `binary`)."""
+    valid_kinds = ("nominal", "ordinal", "binary")
+    declared_set: set[int] = set()
+    if categorical_indices is not None:
+        if isinstance(categorical_indices, (str, bytes)):
+            raise ValidationError("categorical_indices must be a sequence of column indices, not str/bytes")
+        for raw_idx in categorical_indices:
+            if isinstance(raw_idx, bool) or type(raw_idx).__name__ in ("bool", "bool_") and type(raw_idx).__module__ == "numpy":
+                raise ValidationError(f"Boolean index rejected in categorical_indices: {raw_idx!r}")
+            if not isinstance(raw_idx, int):
+                raise ValidationError(f"Non-integer index rejected in categorical_indices: {raw_idx!r}")
+            if raw_idx < 0 or raw_idx >= n_feats:
+                raise ValidationError(f"categorical_indices entry {raw_idx} out of bounds for width {n_feats}")
+            declared_set.add(raw_idx)
+    kinds_map: dict[int, str] = {}
+    if categorical_kinds is not None:
+        if not isinstance(categorical_kinds, Mapping):
+            raise ValidationError("categorical_kinds must be a mapping {col_index: 'nominal'|'ordinal'|'binary'}")
+        for raw_idx, raw_k in categorical_kinds.items():
+            if isinstance(raw_idx, bool) or not isinstance(raw_idx, int) or raw_idx < 0 or raw_idx >= n_feats:
+                raise ValidationError(f"Invalid column index in categorical_kinds: {raw_idx!r}")
+            k_norm = str(raw_k).lower().strip()
+            if k_norm not in valid_kinds:
+                raise ValidationError(f"Unsupported categorical kind {raw_k!r} at col {raw_idx}; allowed={valid_kinds}")
+            kinds_map[raw_idx] = k_norm
+            if k_norm in ("nominal", "binary"):
+                declared_set.add(raw_idx)
+    for j in sorted(declared_set):
+        kinds_map.setdefault(j, "nominal")
+    nominal_idxs = tuple(sorted(j for j, k in kinds_map.items() if k == "nominal"))
+    cat_exclude_evo = tuple(sorted(j for j, k in kinds_map.items() if k in ("nominal", "binary")))
+    return cat_exclude_evo, kinds_map, nominal_idxs
+
+
+def _apply_nominal_onehot_fold(X_tr: Any, X_va: Any, nominal_idxs: Sequence[int]) -> tuple[Any, Any]:
+    """Fold-local one-hot encoding for declared nominal columns (fit strictly on X_tr, zero collision)."""
+    if not nominal_idxs:
+        return X_tr, X_va
+    import numpy as np
+    from sklearn.preprocessing import OneHotEncoder
+
+    nom_set = set(nominal_idxs)
+    cont_idxs = [j for j in range(X_tr.shape[1]) if j not in nom_set]
+
+    def _to_tagged_tokens(mat: Any) -> Any:
+        rows = [
+            ["__MISSING__" if not math.isfinite(float(v)) else f"v:{float(v)!r}" for v in row]
+            for row in mat
+        ]
+        return np.asarray(rows, dtype=object)
+
+    enc = OneHotEncoder(handle_unknown="ignore", sparse_output=False)
+    oh_tr = enc.fit_transform(_to_tagged_tokens(X_tr[:, nominal_idxs]))
+    oh_va = enc.transform(_to_tagged_tokens(X_va[:, nominal_idxs]))
+    if cont_idxs:
+        return np.hstack([X_tr[:, cont_idxs], oh_tr]), np.hstack([X_va[:, cont_idxs], oh_va])
+    return oh_tr, oh_va
+
+
 class AdaptiveDiscoveryEngine:
     """Unified V8 discovery engine reusing canonical V7.5 storage, ledger, atlas, and resource contracts."""
 
@@ -463,7 +527,10 @@ class AdaptiveDiscoveryEngine:
         enable_feature_evolution: bool | None = None,
         enable_stacking: bool | None = None,
         knowledge_atlas_path: str | Path | None = None,
+        categorical_indices: Sequence[int] | None = None,
+        categorical_kinds: Mapping[int, str] | None = None,
     ) -> AdaptiveDiscoveryReport:
+        from contextlib import ExitStack, nullcontext
         import tempfile
         import numpy as np
         from sklearn.base import clone
@@ -494,6 +561,9 @@ class AdaptiveDiscoveryEngine:
         cols = tuple(feature_columns) if feature_columns is not None else tuple(f"f{i}" for i in range(n_feats))
         if len(cols) != n_feats:
             raise ValidationError("feature_columns length must match X_train columns")
+        cat_exclude_evo, cat_kinds_map, nominal_idxs = _validate_categorical_metadata(
+            n_feats, categorical_indices, categorical_kinds
+        )
 
         # 1. Data & Task Intelligence (leak-free: inspects training split ONLY)
         res_snap = detect_process_resources(
@@ -587,6 +657,7 @@ class AdaptiveDiscoveryEngine:
             ExperimentStore(self.workspace_dir / "experiments.sqlite3") as store,
             KnowledgeAtlas(atlas_db) as atlas,
             tempfile.TemporaryDirectory(prefix="amde_disc_") as td,
+            ExitStack() as omp_stack,
         ):
             store.register_dataset(DatasetSpec(dataset_id, "v8-adaptive", (n_rows, n_feats), "float64", cols, ds_sha))
             if prof.enable_knowledge_transfer:
@@ -639,6 +710,14 @@ class AdaptiveDiscoveryEngine:
                     assert_zero_duplicate_leakage(tr_list, va_list)
 
             # 3. Adaptive Multi-Fidelity Successive Halving screening (sequential budget + pruning policy)
+            # Hoist single OpenMP thread cap once when eff_n_jobs==1 to avoid ~300ms thread-barrier spin on small data.
+            if eff_n_jobs == 1:
+                try:
+                    import threadpoolctl
+
+                    omp_stack.enter_context(threadpoolctl.threadpool_limits(limits=1, user_api="openmp"))
+                except ImportError:
+                    omp_stack.enter_context(nullcontext())
             full_n_est = int(budget_policy["max_estimators"])
             low_n_est = max(12, full_n_est // 2)
             full_pool = _build_candidate_pool(task, seed=seed, n_estimators=full_n_est, include_optional_gbdt=use_gbdt, n_jobs=eff_n_jobs, temp_dir=td)
@@ -706,6 +785,7 @@ class AdaptiveDiscoveryEngine:
 
                 low_rmap = dict(_build_candidate_pool(task, seed=seed, n_estimators=low_n_est, include_optional_gbdt=use_gbdt, n_jobs=eff_n_jobs, temp_dir=td))
                 eval_timings_ms: dict[str, float] = {}
+                Xs_tr_enc, Xs_va_enc = _apply_nominal_onehot_fold(Xs[s_tr], Xs[s_va], nominal_idxs)
 
                 def _eval_rung(cid: str, res_level: int) -> float:
                     if screen_token.is_cancelled():
@@ -713,12 +793,12 @@ class AdaptiveDiscoveryEngine:
                     st0 = time.perf_counter()
                     rmap = low_rmap if res_level == 1 else est_map
                     est = clone(rmap[cid])
-                    est.fit(Xs[s_tr], ys[s_tr])
+                    est.fit(Xs_tr_enc, ys[s_tr])
                     if task == "classification":
-                        p_va = np.asarray(est.predict_proba(Xs[s_va]), dtype=np.float64)
+                        p_va = np.asarray(est.predict_proba(Xs_va_enc), dtype=np.float64)
                         val = -_multiclass_log_loss(p_va.tolist(), ys[s_va].tolist())
                     else:
-                        pr = np.asarray(est.predict(Xs[s_va]), dtype=np.float64)
+                        pr = np.asarray(est.predict(Xs_va_enc), dtype=np.float64)
                         val = -math.sqrt(float(mean_squared_error(ys[s_va], pr)))
                     eval_timings_ms[cid] = (time.perf_counter() - st0) * 1000.0
                     return val
@@ -786,6 +866,7 @@ class AdaptiveDiscoveryEngine:
                         y_oof[tr_i].astype(np.float64),
                         task=fe_task,
                         allow_symbolic_mutation=prof.enable_symbolic_mutation,
+                        categorical_indices=cat_exclude_evo,
                         seed=seed + f_idx,
                         deadline_token=fe_token,
                     )
@@ -793,8 +874,19 @@ class AdaptiveDiscoveryEngine:
                         fe_truncated = True
                         break
                     tr_meds = compute_train_medians(X_oof[tr_i])
-                    X_tr_aug = apply_feature_evolution(X_oof[tr_i], evo_res, medians=tr_meds)
-                    X_va_aug = apply_feature_evolution(X_oof[va_i], evo_res, medians=tr_meds)
+                    if nominal_idxs:
+                        X_tr_enc, X_va_enc = _apply_nominal_onehot_fold(X_oof[tr_i], X_oof[va_i], nominal_idxs)
+                        X_tr_evo_all = apply_feature_evolution(X_oof[tr_i], evo_res, medians=tr_meds)
+                        X_va_evo_all = apply_feature_evolution(X_oof[va_i], evo_res, medians=tr_meds)
+                        n_evo_cols = len(evo_res.selected)
+                        if n_evo_cols > 0:
+                            X_tr_aug = np.hstack([X_tr_enc, X_tr_evo_all[:, -n_evo_cols:]])
+                            X_va_aug = np.hstack([X_va_enc, X_va_evo_all[:, -n_evo_cols:]])
+                        else:
+                            X_tr_aug, X_va_aug = X_tr_enc, X_va_enc
+                    else:
+                        X_tr_aug = apply_feature_evolution(X_oof[tr_i], evo_res, medians=tr_meds)
+                        X_va_aug = apply_feature_evolution(X_oof[va_i], evo_res, medians=tr_meds)
                     fold_xy_cache.append((X_tr_aug, X_va_aug))
                     total_evals += evo_res.candidates_evaluated
                     total_added += len(evo_res.selected)
@@ -811,6 +903,11 @@ class AdaptiveDiscoveryEngine:
                     "recipes": fold_recipes,
                     "recipes_digest_sha256": canonical_digest_sha256(fold_recipes),
                 }
+            elif nominal_idxs:
+                fold_xy_cache = [
+                    _apply_nominal_onehot_fold(X_oof[tr_i], X_oof[va_i], nominal_idxs)
+                    for tr_i, va_i in oof_splits
+                ]
             phase_timings_ms["feature_evo"] = round((time.perf_counter() - fe_t0) * 1000.0, 2)
 
             oof_t0 = time.perf_counter()
@@ -1023,15 +1120,29 @@ class AdaptiveDiscoveryEngine:
                         ytr_work.astype(np.float64),
                         task=fe_task,
                         allow_symbolic_mutation=prof.enable_symbolic_mutation,
+                        categorical_indices=cat_exclude_evo,
                         seed=seed,
                         deadline_token=refit_token,
                     )
                     full_meds = compute_train_medians(Xtr)
-                    Xtr_fit = apply_feature_evolution(Xtr, full_evo, medians=full_meds)
-                    Xte_fit = apply_feature_evolution(Xte, full_evo, medians=full_meds)
+                    if nominal_idxs:
+                        Xtr_enc, Xte_enc = _apply_nominal_onehot_fold(Xtr, Xte, nominal_idxs)
+                        Xtr_evo_all = apply_feature_evolution(Xtr, full_evo, medians=full_meds)
+                        Xte_evo_all = apply_feature_evolution(Xte, full_evo, medians=full_meds)
+                        n_evo_cols = len(full_evo.selected)
+                        if n_evo_cols > 0:
+                            Xtr_fit = np.hstack([Xtr_enc, Xtr_evo_all[:, -n_evo_cols:]])
+                            Xte_fit = np.hstack([Xte_enc, Xte_evo_all[:, -n_evo_cols:]])
+                        else:
+                            Xtr_fit, Xte_fit = Xtr_enc, Xte_enc
+                    else:
+                        Xtr_fit = apply_feature_evolution(Xtr, full_evo, medians=full_meds)
+                        Xte_fit = apply_feature_evolution(Xte, full_evo, medians=full_meds)
                     if fe_summary is not None:
                         fe_summary["full_train_added"] = len(full_evo.selected)
                         fe_summary["full_train_recipe_sha256"] = full_evo.recipe_sha256
+                elif nominal_idxs and not fe_truncated:
+                    Xtr_fit, Xte_fit = _apply_nominal_onehot_fold(Xtr, Xte, nominal_idxs)
                 if task == "classification":
                     if selection_decision == "SELECTED_STACKED_ENSEMBLE" and stack_res is not None and stack_res["predict_test_fn"] is not None:
                         test_by_member: dict[str, Any] = {}
@@ -1119,8 +1230,11 @@ class AdaptiveDiscoveryEngine:
                 adapter_version="8.1.0",
                 input_digest_sha256=ds_sha,
                 preprocessing_spec={
-                    "kind": "SimpleImputer(median)+StandardScaler(linear)",
+                    "kind": "SimpleImputer(median)+StandardScaler(linear)" + ("+FoldOneHot(nominal)" if nominal_idxs else ""),
                     "feature_columns": list(cols),
+                    "categorical_indices": list(cat_exclude_evo),
+                    "categorical_kinds": {str(k): v for k, v in sorted(cat_kinds_map.items())},
+                    "nominal_onehot_applied": bool(nominal_idxs),
                     "feature_evolution_enabled": use_fe_evo,
                     "feature_evolution_digest": fe_summary["recipes_digest_sha256"] if fe_summary else None,
                 },
@@ -1154,12 +1268,29 @@ class AdaptiveDiscoveryEngine:
                                 y_oof[tr_i].astype(np.float64),
                                 task=fe_task,
                                 allow_symbolic_mutation=prof.enable_symbolic_mutation,
+                                categorical_indices=cat_exclude_evo,
                                 seed=seed + f_idx,
                             )
                             tm = compute_train_medians(X_oof[tr_i])
-                            fresh_fold_xy.append(
-                                (apply_feature_evolution(X_oof[tr_i], evo_r, medians=tm), apply_feature_evolution(X_oof[va_i], evo_r, medians=tm))
-                            )
+                            if nominal_idxs:
+                                xtr_e, xva_e = _apply_nominal_onehot_fold(X_oof[tr_i], X_oof[va_i], nominal_idxs)
+                                xtr_ev = apply_feature_evolution(X_oof[tr_i], evo_r, medians=tm)
+                                xva_ev = apply_feature_evolution(X_oof[va_i], evo_r, medians=tm)
+                                ne = len(evo_r.selected)
+                                fresh_fold_xy.append(
+                                    (np.hstack([xtr_e, xtr_ev[:, -ne:]]), np.hstack([xva_e, xva_ev[:, -ne:]]))
+                                    if ne > 0
+                                    else (xtr_e, xva_e)
+                                )
+                            else:
+                                fresh_fold_xy.append(
+                                    (apply_feature_evolution(X_oof[tr_i], evo_r, medians=tm), apply_feature_evolution(X_oof[va_i], evo_r, medians=tm))
+                                )
+                    elif nominal_idxs:
+                        fresh_fold_xy = [
+                            _apply_nominal_onehot_fold(X_oof[tr_i], X_oof[va_i], nominal_idxs)
+                            for tr_i, va_i in fresh_splits
+                        ]
                     cand_digest = canonical_digest_sha256(
                         {
                             "members": selected_weights,

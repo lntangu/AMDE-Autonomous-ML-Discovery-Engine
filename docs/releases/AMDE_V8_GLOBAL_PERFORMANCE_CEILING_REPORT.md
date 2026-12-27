@@ -153,3 +153,22 @@ Measured on Python `3.14.4` (`6` vCPUs, WSL2, `OMP_NUM_THREADS=OPENBLAS_NUM_THRE
 - **Runtime Profile Comparison (`governed_deterministic` vs opt-in `extreme_performance`, `include_optional_gbdt=False`, untouched 25% test split):**
   - `breast_cancer_569`: `governed` (`3,100.8 ms`, `acc=0.9860`, `ll=0.067295`, `brier=0.017647`, `ece=0.030459`) vs `extreme` (`2,586.9 ms`, `18` evolved features, `acc=0.9860`, `ll=0.064491` `-0.002804`, `brier=0.017802`, `ece=0.037886`, `stack_accepted=false`, both `VERIFIED`)
   - `nonlinear_interaction_400`: `governed` (`1,771.4 ms`, `acc=0.6900`, `ll=0.623833`, `brier=0.214040`, `ece=0.058000`) vs `extreme` (`2,336.3 ms`, `23` evolved features, **`acc=0.7500` `+6.0 pp`**, **`ll=0.562702` `-0.061131`**, **`brier=0.182651` `-0.031389`**, `ece=0.150541` calibration tradeoff, `stack_accepted=false`, both `VERIFIED`)
+
+---
+
+## Round 5 Hardening, O(N) WAL Scaling & Multi-Workload Profile Evaluation (`evidence/v8_round5_hardening_and_profiles.json`)
+
+- **Distributed WAL Dedup Watermark (`src/amde_v8/distributed.py`):**
+  - Before (`dbb8e8d`): `N=100` `5.81 ms/commit`, `N=300` `7.55 ms/commit` (`+30%` O(N²) full-scan drift).
+  - After (incremental `dedup_meta` watermark + head continuity verification): `N=100` `4.977 ms/commit` (`noop=2.19 ms`, `rebuild=4.18 ms`), `N=300` `5.145 ms/commit` (`1.47×` faster, `noop=2.16 ms`, `rebuild=7.15 ms`), `N=1,000` **`4.923 ms/commit`** (`noop=2.02 ms`, `rebuild=17.18 ms`).
+- **Adaptive Engine `BC300` Phase Attribution (default OMP):**
+  - `unaccounted_ms` (resource snapshot + atlas + DQ + split checks + CAS/WAL): **`42.08 ms` (`2.0%`)** — Round 4 additions were NOT the regression driver.
+  - Dominant cost: `hist_gbdt` (`547.97 ms` in OOF + `~548 ms` in fresh `replay_verify`). Hoisting `threadpool_limits(limits=1, user_api="openmp")` via `ExitStack` yields `median=2,442.59 ms` (range `2,228–2,607 ms`, `screen=268.12 ms`, `oof=1,296.94 ms`, `replay_verify=594.42 ms`, `VmHWM=224.22 MB`).
+- **6-Workload `governed_deterministic` vs `extreme_performance` (default OMP, `include_optional_gbdt=False`, untouched 25% test split):**
+  - `breast_cancer_569`: `governed` `ll=0.067295` vs `extreme` `ll=0.064491` (`acc=0.9860` tie, `stack_l1=0.0952 > 0.0795` rejected).
+  - `wine_178_3class`: `governed` **`acc=1.000, ll=0.044139`** vs `extreme` `acc=0.9778, ll=0.062554` (`29` evolved features overfit `n=133` train; `stack_l1=0.0571 > 0.0447` rejected).
+  - `nonlinear_interaction_400`: `governed` `acc=0.730, ll=0.592433` vs `extreme` `acc=0.690, ll=0.579916` (`stack_l1=0.5263 > 0.4970` rejected).
+  - `high_dim_250x80` (`p/n=0.43`): `extreme` promoted nested stacking (`SELECTED_STACKED_ENSEMBLE`, `stack_l1=0.610866 < 0.614626`, `VERIFIED`, `acc=0.5714` vs `0.5556`) while `governed` won calibration/log-loss (`ll=0.637680` vs `0.711782`).
+  - `noisy_300x10_flip25`: `extreme` improved `ll` (`0.605719 → 0.575351`) & `brier` (`0.207063 → 0.195837`), `acc` `0.7333 → 0.7200` (`stack_l1=0.6852 > 0.6624` rejected).
+  - `nominal_cat_300` (4-level non-monotonic nominal col): adding `categorical_kinds={0: "nominal"}` cut `governed` `log_loss` **`0.487206 → 0.431380` (`-0.0558`)**, `brier` **`0.142530 → 0.126889`**, and `ece` **`0.210444 → 0.098192` (`>2×` better calibration!)**.
+- **Survival 50-Seed Pure-Noise FWER (Bonferroni `alpha_adj=0.05/3` + Harrell `EPV >= 5.0`):** `n=24` → **`0/50` (`0.0%`)** false `PREDICTIVE_SIGNAL_ESTABLISHED`; `n=80` → **`1/50` (`2.0%`)**.

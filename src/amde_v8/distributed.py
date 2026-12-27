@@ -233,7 +233,7 @@ class LocalPartitionedWalLog:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=FULL")
             with conn:
-                conn.execute(
+                conn.executescript(
                     """
                     CREATE TABLE IF NOT EXISTS committed_tasks (
                         task_id TEXT PRIMARY KEY,
@@ -241,34 +241,91 @@ class LocalPartitionedWalLog:
                         artifact_sha256 TEXT NOT NULL,
                         partition_id TEXT NOT NULL,
                         committed_at TEXT NOT NULL
-                    )
+                    );
+                    CREATE TABLE IF NOT EXISTS dedup_meta (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        last_reconciled_seq INTEGER NOT NULL,
+                        last_reconciled_sha256 TEXT NOT NULL
+                    );
                     """
                 )
 
-    def _reconcile_dedup_from_coordinator_unlocked(self, coord: WalEventLedger) -> None:
-        """Self-heal dedup index if a prior crash occurred between coordinator commit and dedup insert."""
+    def _reconcile_dedup_from_coordinator_unlocked(self, coord: WalEventLedger) -> dict[str, Any]:
+        """Incrementally reconcile dedup index using watermark (O(1) steady state, O(delta) recovery).
+
+        Verifies head continuity against `coordinator_ledger.sqlite3` to fail closed on
+        rollback or chain divergence at the watermark.
+        """
         self._reject_symlinks(self.dedup_db)
-        if not self.coordinator_db.exists():
-            return
-        with closing(sqlite3.connect(str(self.coordinator_db), timeout=30.0)) as c_ro:
-            rows = c_ro.execute(
-                "SELECT payload_json, created_at FROM events WHERE event_type = 'PARTITION_CHECKPOINT_COMMITTED'"
-            ).fetchall()
-        if not rows:
-            return
-        with closing(sqlite3.connect(str(self.dedup_db), timeout=30.0)) as conn, conn:
-            for r in rows:
-                pl = strict_json_loads(r[0])
-                tid = pl.get("task_id")
-                if tid:
-                    ev_id = str(pl.get("event_id", f"recovered:{tid}"))
-                    art_sha = str(pl.get("result_artifact_sha256", ""))
-                    part_id = str(pl.get("partition_id", ""))
-                    conn.execute(
-                        "INSERT OR IGNORE INTO committed_tasks(task_id, event_id, artifact_sha256, partition_id, committed_at) "
-                        "VALUES (?, ?, ?, ?, ?)",
-                        (str(tid), ev_id, art_sha, part_id, str(r[1])),
+        coord_seq, coord_head = coord.fast_head()
+        with closing(sqlite3.connect(str(self.dedup_db), timeout=30.0)) as conn:
+            meta = conn.execute(
+                "SELECT last_reconciled_seq, last_reconciled_sha256 FROM dedup_meta WHERE id = 1"
+            ).fetchone()
+            last_seq = int(meta[0]) if meta is not None else 0
+            last_sha = str(meta[1]) if meta is not None else GENESIS_HASH
+
+            if coord_seq < last_seq:
+                raise SecurityBoundaryError(
+                    f"Coordinator ledger rolled back behind dedup watermark: coord_seq={coord_seq} < last_seq={last_seq}"
+                )
+            if coord_seq == last_seq:
+                if coord_head != last_sha:
+                    raise SecurityBoundaryError(
+                        f"Coordinator ledger chain divergence at seq={coord_seq}: "
+                        f"expected={last_sha[:12]}, actual={coord_head[:12]}"
                     )
+                return {"mode": "fast_path_noop", "rows_scanned": 0, "watermark_seq": last_seq}
+
+            if not self.coordinator_db.exists():
+                raise SecurityBoundaryError("Coordinator ledger file missing during dedup reconciliation")
+            with closing(sqlite3.connect(str(self.coordinator_db), timeout=30.0)) as c_ro:
+                if last_seq > 0:
+                    wm_row = c_ro.execute(
+                        "SELECT event_sha256 FROM events WHERE seq = ?", (last_seq,)
+                    ).fetchone()
+                    if wm_row is None or str(wm_row[0]) != last_sha:
+                        raise SecurityBoundaryError(
+                            f"Coordinator ledger watermark mismatch at seq={last_seq}"
+                        )
+                rows = c_ro.execute(
+                    "SELECT seq, event_type, event_sha256, payload_json, created_at "
+                    "FROM events WHERE seq > ? ORDER BY seq ASC",
+                    (last_seq,),
+                ).fetchall()
+
+            new_seq, new_sha = last_seq, last_sha
+            with conn:
+                for seq_v, ev_type, ev_sha, payload_json, created_at in rows:
+                    if int(seq_v) != new_seq + 1:
+                        raise SecurityBoundaryError(
+                            f"Non-monotonic sequence gap during dedup reconciliation: expected={new_seq + 1}, got={seq_v}"
+                        )
+                    if ev_type == "PARTITION_CHECKPOINT_COMMITTED":
+                        pl = strict_json_loads(payload_json)
+                        tid = pl.get("task_id")
+                        if tid:
+                            ev_id = str(pl.get("event_id", f"recovered:{tid}"))
+                            art_sha = str(pl.get("result_artifact_sha256", ""))
+                            part_id = str(pl.get("partition_id", ""))
+                            conn.execute(
+                                "INSERT OR IGNORE INTO committed_tasks(task_id, event_id, artifact_sha256, partition_id, committed_at) "
+                                "VALUES (?, ?, ?, ?, ?)",
+                                (str(tid), ev_id, art_sha, part_id, str(created_at)),
+                            )
+                    new_seq = int(seq_v)
+                    new_sha = str(ev_sha)
+                if new_seq != coord_seq or new_sha != coord_head:
+                    raise SecurityBoundaryError(
+                        f"Reconciled head mismatch: got=({new_seq},{new_sha[:12]}), expected=({coord_seq},{coord_head[:12]})"
+                    )
+                conn.execute(
+                    "INSERT INTO dedup_meta(id, last_reconciled_seq, last_reconciled_sha256) VALUES (1, ?, ?) "
+                    "ON CONFLICT(id) DO UPDATE SET last_reconciled_seq=excluded.last_reconciled_seq, "
+                    "last_reconciled_sha256=excluded.last_reconciled_sha256",
+                    (new_seq, new_sha),
+                )
+            return {"mode": "incremental", "rows_scanned": len(rows), "watermark_seq": new_seq}
 
     def has_committed_task(self, task_id: str) -> bool:
         self._reject_symlinks(self.dedup_db)
@@ -422,6 +479,14 @@ class LocalPartitionedWalLog:
                     "INSERT OR IGNORE INTO committed_tasks(task_id, event_id, artifact_sha256, partition_id, committed_at) "
                     "VALUES (?, ?, ?, ?, ?)",
                     (result.task_id, ev_id, result.result_artifact_sha256, result.partition_id, utc_now_iso()),
+                )
+                # Advance watermark atomically inside the same dedup DB transaction
+                # so the subsequent commit hits the O(1) fast-path noop.
+                conn.execute(
+                    "INSERT INTO dedup_meta(id, last_reconciled_seq, last_reconciled_sha256) VALUES (1, ?, ?) "
+                    "ON CONFLICT(id) DO UPDATE SET last_reconciled_seq=excluded.last_reconciled_seq, "
+                    "last_reconciled_sha256=excluded.last_reconciled_sha256",
+                    (c_seq, c_head),
                 )
             if seen_task_ids is not None:
                 seen_task_ids.add(result.task_id)

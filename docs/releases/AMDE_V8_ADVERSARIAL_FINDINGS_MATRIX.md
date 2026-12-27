@@ -274,3 +274,18 @@ Final verdict: **`PASS`** (zero layering violations; `src/amde/aim_ultra/` has 0
 | `Q-16` | LOW | `amde_v8/feature_evolution.py` | Validated `complexity_penalty`/`min_score_gain` finite `>= 0`; scanned `object` arrays for `bool`/`np.bool_` | `FIXED_AND_VERIFIED` |
 | `Q-17` | LOW | `amde_v8/survival.py` | Checked `pid_key not in known_pids` before post-landmark cutoff; rejected numerical dynamics (`slope/delta/mean/median/std`) on categoricals | `FIXED_AND_VERIFIED` |
 | `Q-18` | LOW | `amde_v8/cli.py` | Fail-fast `ValidationError` when adaptive-only flags are passed with `--engine pipeline` | `FIXED_AND_VERIFIED` |
+
+---
+
+## Round 5 Release Hardening & Final Reviewer Q Closure (`PASS_WITH_LIMITATIONS`)
+
+Independent read-only re-verification by Reviewer Q (`4a824190`) confirmed **`18/18` (`Q-01..Q-18`) `CLOSED`** plus all Round 5 additions (`0` CRIT/HIGH/MED blockers):
+
+| Item | Path & Symbol | Round 5 Evidence & Closure | Disposition |
+|---|---|---|---|
+| `Q-01` final + `O(1)/O(Δ)` watermark | `amde_v8/distributed.py` | `fh.seek(0, os.SEEK_END)`, coordinator-actor shard retry, `dedup_meta` watermark + rollback/divergence/gap fail-closed checks (`N=1,000`: `4.923 ms/commit`, noop `2.02 ms`, rebuild `17.18 ms`) | `CLOSED_AND_VERIFIED` |
+| `Q-04` final | `amde_v8/discovery_engine.py` | `TolerancePolicy(mode="nondeterministic_bounded", abs_tol=1e-4, rel_tol=1e-4, max_nondet_tol=1e-4, ...)` under `allow_gpu=True` | `CLOSED_AND_VERIFIED` |
+| `Q-08` final + nominal one-hot | `amde_v8/discovery_engine.py` | Explicit `categorical_indices`/`categorical_kinds`, tagged-token fold-local `_apply_nominal_onehot_fold` (no `-999999.0` sentinel collision; `fe_truncated` guard), nominal exclusion at all 3 `fit_feature_evolution` call sites (`nominal_cat_300` `ll: 0.4872→0.4314`, `ece: 0.2104→0.0982`) | `CLOSED_AND_VERIFIED` |
+| `R5-SURV` multiplicity + EPV | `amde_v8/survival.py` | Bonferroni `alpha_adj=0.05/3` (`boot_n=240`), `min_events_floor=15`, `min_pairs_floor=50`, Harrell `EPV < 5.0 -> UNCERTAIN_LOW_EPV` (`50`-seed noise: `n=24` `0/50`, `n=80` `1/50`) | `CLOSED_AND_VERIFIED` |
+| `R5-OMP` hoist | `amde_v8/discovery_engine.py` | Exception-safe `ExitStack` OpenMP cap when `eff_n_jobs==1`; `BC300` phase breakdown verified `hist_gbdt` (`548 ms` × 2) dominates, `unaccounted_ms=42.08 ms` | `CLOSED_AND_VERIFIED` |
+| Non-blocking LOW notes | `distributed.py`, `survival.py` | Delta reconciliation checks seq contiguity + watermark/head hashes (`verify_all()` verifies intermediate `prev_sha256` links); percentile bootstrap at tiny `n=24` mildly under-covers without EPV guard; multi-node cluster adapters remain `INTERFACE_READY_UNQUALIFIED_NO_CLUSTER` | `KNOWN_LIMITATIONS` |

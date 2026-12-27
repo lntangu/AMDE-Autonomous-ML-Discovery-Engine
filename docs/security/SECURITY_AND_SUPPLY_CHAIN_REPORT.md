@@ -2,6 +2,7 @@
 
 - **Signing Status:** `UNSIGNED_SHA256_VERIFIED_ONLY` (see [PRODUCTION_SIGNING_CHECKLIST.md](PRODUCTION_SIGNING_CHECKLIST.md); no production signing performed without owner authorization).
 - **Automated Audit Command:** `python3 scripts/security_supply_chain_audit.py`
+- **Status Separation:** **`SECURITY_SCAN_PASS`** (zero secrets, zero unsafe AST calls, `44`-component SBOM, SHA-256 provenance verified) is **distinct from** **`DEPENDENCY_ADVISORIES_RESOLVED`** (2 upstream PyPI advisories + 1 Rust unmaintained notice remain open upstream as of `2026-12-27`).
 
 ## Verified Controls
 - **No unsafe deserialization or shell execution:** Zero `pickle` / `shell=True` in `src/amde_v75/` (`PROBE-008` PASS); strict RFC-8259 JSON-only state/artifact persistence (`PR-026`).
@@ -13,11 +14,15 @@
 
 ## Open Upstream Dependency Advisories (Unfixed Upstream)
 
-| Package | Pinned / Latest PyPI | Advisory | Scope & Exposure | Mitigation |
+| Package | Pinned / Latest PyPI | Advisory | Scope & Exposure | Mitigation & Upstream Fix ETA |
 |---|---|---|---|---|
-| `lightgbm` | `4.7.0` (uploaded `2026-07-18`, PyPI latest checked `2026-12-27`) | `CVE-2026-92786` | Base `pyproject.toml:51` dep; lazy in `amde_v8`/`amde_v75`/`aim_ultra`, active in `src/amde/{wrapper,evaluation/pipeline,_native_runtime,v6/benchmarks,v6/verifier,arena/adapters/automl/builtin}.py`. Zero untrusted model-load / SHAP / model-text (`Booster`/`load_model`/`pred_contrib`/`from_model_str`) paths in `src/`. | Not imported by default in V8 (`include_optional_gbdt=False` in `governed_deterministic`); move to `[gbdt]`/`[v7-compat]` in future V8.0.0 manifest bump; await upstream fix |
-| `pillow` | `13.0.0` (uploaded `2026-10-16`, PyPI latest checked `2026-12-27`) | `CVE-2026-137940` | Absent from `pyproject.toml` (transitive via `matplotlib`/`torchvision`); sole `src/` import is lazy `optional_providers.py:38-40` | 16 MP pixel cap + `resize` bounds + strict RGB conversion; zero `PIL.ImageMath` calls; await upstream fix |
-| `paste` (Rust) | `1.0.15` | `RUSTSEC-2024-0436` (unmaintained status, **not** a CVE) | Transitive solely via legacy `amde_acr` → `wgpu@24.0.5` → `wgpu-hal@24.0.4` → `metal@0.31.0` → `paste@1.0.15` | Absent from `amde_v75_core` (31 pkgs, 0 vuln) and default Python runtime |
+| `lightgbm` | `4.7.0` (uploaded `2026-07-18`, PyPI latest checked `2026-12-27`) | `CVE-2026-92786` / `GHSA-fhjh-xqqj-cjf5` (CVSS ~7.8 High, CWE-787: OOB write in `leaf_depth_` during text-model SHAP parsing) | Base `pyproject.toml:51` dep; lazy in `amde_v8`/`amde_v75`/`aim_ultra`, active in `src/amde/{wrapper,evaluation/pipeline,_native_runtime,v6/benchmarks,v6/verifier,arena/adapters/automl/builtin}.py`. Zero untrusted model-load / SHAP / model-text (`Booster`/`load_model`/`pred_contrib`/`from_model_str`) paths in `src/`. | Not imported by default in V8 (`include_optional_gbdt=False` in `governed_deterministic`); never pass untrusted `.txt` model files. **No PyPI fix released yet.** Future V8.0.0 bump moves `lightgbm` to `[gbdt]`/`[v7-compat]`. |
+| `pillow` | `13.0.0` (uploaded `2026-10-16`, PyPI latest checked `2026-12-27`) | `CVE-2026-137940` (CVSS 5.7 Med: `ImageMath` `DIV_I`/`MOD_I` `INT32_MIN / -1` SIGFPE DoS) | Absent from `pyproject.toml` (transitive via `matplotlib`/`torchvision`); sole `src/` import is lazy `optional_providers.py:38-40` | 16 MP pixel cap + `resize` bounds + strict RGB conversion; zero `PIL.ImageMath` calls. **Upstream fix commit `f1d7ae1` scheduled for `Pillow 13.1.0` (`2027-01-02`).** |
+| `paste` (Rust) | `1.0.15` | `RUSTSEC-2024-0436` (unmaintained/archived status, **not** a CVE) | Transitive solely via legacy `amde_acr` → `wgpu@24.0.5` → `wgpu-hal@24.0.4` → `metal@0.31.0` → `paste@1.0.15` | Absent from `amde_v75_core` (31 pkgs, 0 vuln) and default Python runtime. Ecosystem replacements: `pastey` / `with_builtin_macros` (or `deny.toml` ignore). |
+
+## Future Owner-Authorized Protected Manifest Bump Proposal (`PROPOSED`, Not Applied)
+- **Affected frozen files (`SHA256SUMS.txt` / `V7_5_PROVENANCE_DELTA.json`):** `pyproject.toml` (move `lightgbm` to optional `[gbdt]`/`[v7-compat]`, align version with `8.0.0rc1` split profiles), `MANIFEST.in` (add `prune rust/amde_v75_core/target` so dirty-tree `sdist` matches clean `1.40 MiB`), `src/amde/runtime/amde2.py` (bound `BACKUP_MANIFEST.json` reads), `.github/workflows/v7-rust-acr.yml` (add top-level `permissions: contents: read`).
+- **Required owner action:** Approve breaking version bump + regenerate release `SHA256SUMS.txt` / `V7_5_PROVENANCE_DELTA.json` + re-run full `37/37` CI + clean wheel/sdist checks (`amde-automl==7.1.1` tag stays immutable).
 
 *Note:* Local `pip-audit` and `cargo-audit` binaries are not installed in this environment (`TOOL_NOT_INSTALLED_CVE_SCAN_PENDING`); add both to owner-authorized release CI prior to GA signing.
 
