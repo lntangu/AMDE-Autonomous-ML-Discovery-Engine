@@ -525,6 +525,7 @@ def _run_framework_inner(
         Xtr_np, Xte_np = _encode_numeric_train_only(X_tr_raw, X_te_raw)
         max_time_min = max(0.5, budget_s / 60.0)
         est = tpot.TPOTEstimator(
+            search_space="linear",
             scorers=["roc_auc"] if kind == "binary" else (["neg_log_loss"] if kind == "multiclass" else ["neg_root_mean_squared_error"]),
             scorers_weights=[1],
             classification=is_cls,

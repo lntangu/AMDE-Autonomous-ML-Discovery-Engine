@@ -356,6 +356,29 @@ def main() -> int:
         fig.tight_layout()
         fig.savefig(plots_dir / "completion_coverage.png", dpi=140)
         plt.close(fig)
+
+        # Win / Tie / Loss stacked horizontal bars for reference vs each contender.
+        if comparisons:
+            kinds_present = [k for k in ("binary", "multiclass", "regression") if any(c["kind"] == k for c in comparisons)]
+            fig, axes = plt.subplots(1, len(kinds_present), figsize=(5.2 * len(kinds_present), 4.2), squeeze=False)
+            for ax_i, kind in enumerate(kinds_present):
+                ax = axes[0][ax_i]
+                rows_k = [c for c in comparisons if c["kind"] == kind]
+                labels = [c["contender"] for c in rows_k]
+                ws = [c["wins"] for c in rows_k]
+                ts = [c["ties"] for c in rows_k]
+                ls = [c["losses"] for c in rows_k]
+                ax.barh(labels, ws, label="Ref Win", color="#2e7d32")
+                ax.barh(labels, ts, left=ws, label="Tie", color="#9e9e9e")
+                ax.barh(labels, ls, left=[w + t for w, t in zip(ws, ts)], label="Ref Loss", color="#c62828")
+                ax.set_title(f"{kind} (n={rows_k[0]['n_common_tasks']})")
+                ax.set_xlabel("Tasks")
+                if ax_i == 0:
+                    ax.legend(loc="lower right", fontsize=8)
+            fig.suptitle(f"Track-A W/T/L vs {args.reference}", fontsize=11)
+            fig.tight_layout()
+            fig.savefig(plots_dir / "win_tie_loss.png", dpi=140)
+            plt.close(fig)
     except Exception:
         pass
 
