@@ -1,0 +1,59 @@
+{
+  "schema": "amde-benchmark-frameworks/1.0.0",
+  "python_version": "3.12",
+  "frameworks": {
+    "amde_v8_automl": {
+      "role": "system_under_evaluation",
+      "license": "MIT",
+      "install_mode": "v8_release_wheel",
+      "extra": "v7-compat",
+      "note": "Exact signed AMDE V8.0.0 wheel (AMDEClassifier/AMDERegressor). Discloses optional lightgbm==4.7.0 CVE-2026-92786."
+    },
+    "amde_v7_1_1": {
+      "role": "internal_historical_reference",
+      "license": "MIT",
+      "install_mode": "v7_1_1_release_wheels",
+      "packages": ["amde-automl==7.1.1", "amde-v7-native==7.1.1"]
+    },
+    "flaml": {
+      "role": "external_automl_contender",
+      "license": "MIT",
+      "pip_specs": ["flaml[automl]==2.8.0", "openml>=0.14.0", "scikit-learn>=1.5", "pandas>=2.0"]
+    },
+    "autogluon_tabular": {
+      "role": "external_automl_contender",
+      "license": "Apache-2.0",
+      "pip_specs": ["autogluon.tabular[lightgbm,catboost,xgboost]==1.6.4", "openml>=0.14.0"]
+    },
+    "lightautoml": {
+      "role": "external_automl_contender",
+      "license": "Apache-2.0",
+      "pip_specs": ["lightautoml==0.4.2", "openml>=0.14.0"]
+    },
+    "mljar_supervised": {
+      "role": "external_automl_contender",
+      "license": "MIT",
+      "pip_specs": ["mljar-supervised==1.4.1", "openml>=0.14.0"]
+    },
+    "tpot": {
+      "role": "external_automl_contender",
+      "license": "LGPL-3.0",
+      "pip_specs": ["tpot==1.1.0", "openml>=0.14.0"]
+    },
+    "gama": {
+      "role": "external_automl_contender",
+      "license": "MIT",
+      "pip_specs": ["gama==23.0.0.post1", "openml>=0.14.0"]
+    },
+    "sklearn_rf": {
+      "role": "reference_estimator_not_automl",
+      "license": "BSD-3-Clause",
+      "pip_specs": ["scikit-learn>=1.5", "pandas>=2.0", "openml>=0.14.0"]
+    },
+    "sklearn_hgb": {
+      "role": "reference_estimator_not_automl",
+      "license": "BSD-3-Clause",
+      "pip_specs": ["scikit-learn>=1.5", "pandas>=2.0", "openml>=0.14.0"]
+    }
+  }
+}
