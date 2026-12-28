@@ -83,7 +83,7 @@ Expected checks on the published `v8.0.0` wheel:
 - `domain_pack_count`: `6`
 - `amde-v8 anmc status`: `"disabled": false`, `"native_kernels_backend": "python_fallback"` (kill-switch state via `AMDE_ANMC_DISABLE=1`; there is no `anmc_mode` key in the `v8.0.0` CLI JSON output)
 
-> **CLI Note:** Running `amde-v8 doctor` from inside a Git checkout walks `Path.cwd()` to verify the `aim-ultra-ga-20261224` tag (so `aim_ultra_ga_verified` is `true` inside this repository and `false` outside it). `amde-v8 evidence` looks for `vendor/agkti_eng_pkg_v1.1.0` relative to the package path (absent in wheel installs) and exits `0` even when `"agkti_valid": false`. `src/amde_v8/profiles.py` still lists legacy metadata labels (`amde-v8-classic`, `extra_name="classic"`, `"zero ... SciPy"`) that differ from `pyproject.toml` (`amde-automl[v8-classic]`, transitive `scipy`).
+> **CLI Note:** Running `amde-v8 doctor` from inside a Git checkout walks `Path.cwd()` to verify the `aim-ultra-ga-20261224` tag (so `aim_ultra_ga_verified` is `true` inside this repository and `false` outside it; starting in `v8.0.1`, `AimUltraGaAdapter` emits `verification_source` indicating `explicit_arg`, `env_override`, `package_parent`, `cwd_git_repo`, or `not_found`). `amde-v8 evidence` looks for `vendor/agkti_eng_pkg_v1.1.0` relative to the package path (absent in wheel installs) and exits `0` even when `"agkti_valid": false`. In `v8.0.1`, `src/amde_v8/profiles.py` aligns distribution/extra names with `pyproject.toml` (`amde-automl[v8-classic]`, transitive `scipy`).
 
 ---
 

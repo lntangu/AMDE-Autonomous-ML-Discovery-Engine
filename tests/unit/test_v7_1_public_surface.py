@@ -49,7 +49,7 @@ class V71PublicSurfaceVerificationTests(unittest.TestCase):
             self.assertIn("pyproject.toml", checked)
             self.assertIn("rust/crates/amde_py/pyproject.toml", checked)
             root_parsed = mod._load_toml_basic((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-            expected_root_ver = "8.0.0" if (ROOT / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file() else "7.1.1"
+            expected_root_ver = "8.0.1" if (ROOT / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file() else "7.1.1"
             self.assertEqual(root_parsed["project"]["version"], expected_root_ver)
             self.assertIn("Development Status :: 5 - Production/Stable", root_parsed["project"]["classifiers"])
             self.assertEqual(

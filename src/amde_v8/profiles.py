@@ -1,7 +1,8 @@
 """AMDE V8 Three-Profile Product Definition (`classic`, `aim`, `full`).
 
-Single coherent codebase, three independently installable profiles with zero code duplication
-and strict isolation invariants (Classic NEVER requires AIM, LLM, SciPy, or GPU).
+Single coherent codebase, three independently installable extras under `amde-automl`
+with zero code duplication and strict runtime-import isolation invariants (Classic NEVER
+imports AIM, LLM, SciPy, or GPU directly; SciPy is installed transitively by `scikit-learn`).
 """
 
 from __future__ import annotations
@@ -33,8 +34,8 @@ class ProfileSpec:
 PROFILE_SPECS: dict[str, ProfileSpec] = {
     PROFILE_CLASSIC: ProfileSpec(
         profile=PROFILE_CLASSIC,
-        distribution_name="amde-v8-classic",
-        extra_name="classic",
+        distribution_name="amde-automl",
+        extra_name="v8-classic",
         requires_llm=False,
         requires_gpu=False,
         requires_aim=False,
@@ -58,15 +59,16 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         optional_deps=("numpy>=1.24", "scikit-learn>=1.3"),
         deferred_capabilities=("gpu_acceleration", "deep_multimodal_neural_models"),
         release_scope_note=(
-            "CPU-first, offline-capable, zero runtime AIM/LLM/GPU import dependency. "
-            "Unified wheel `amde-automl==8.0.0` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
-            "install via `pip install \"amde-automl[v8-classic]==8.0.0\"` (zero GBDT, Pillow, SciPy, AIM, or GPU deps)."
+            "CPU-first, offline-capable, zero direct runtime AIM/LLM/GPU/SciPy import dependency. "
+            "Unified wheel `amde-automl` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
+            "install via `[v8-classic]` (zero GBDT, Pillow, AIM, or GPU deps; SciPy is pulled "
+            "transitively by `scikit-learn>=1.3`)."
         ),
     ),
     PROFILE_AIM: ProfileSpec(
         profile=PROFILE_AIM,
-        distribution_name="amde-v8-aim",
-        extra_name="aim",
+        distribution_name="amde-automl",
+        extra_name="v8-aim",
         requires_llm=False,
         requires_gpu=False,
         requires_aim=True,
@@ -89,14 +91,14 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         deferred_capabilities=("calibrated_voi_probabilities", "autonomous_self_modification"),
         release_scope_note=(
             "Research/discovery profile with read-only AIM ULTRA GA adapter; VOI stays UNCALIBRATED. "
-            "Unified wheel `amde-automl==8.0.0` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
-            "install via `pip install \"amde-automl[v8-aim]==8.0.0\"`."
+            "Unified wheel `amde-automl` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
+            "install via `[v8-aim]`."
         ),
     ),
     PROFILE_FULL: ProfileSpec(
         profile=PROFILE_FULL,
-        distribution_name="amde-v8-full",
-        extra_name="full",
+        distribution_name="amde-automl",
+        extra_name="v8-full",
         requires_llm=False,
         requires_gpu=False,
         requires_aim=True,
@@ -137,8 +139,8 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         ),
         release_scope_note=(
             "Unified Classic + AIM + N-D contracts + optional SciPy L-BFGS-B + Domain Packs. "
-            "Unified wheel `amde-automl==8.0.0` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
-            "install via `pip install \"amde-automl[v8-full]==8.0.0\"` (optional `[gbdt]`/`[anmc-*]` extras remain opt-in)."
+            "Unified wheel `amde-automl` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
+            "install via `[v8-full]` (optional `[gbdt]`/`[anmc-*]`/`[viz]` extras remain opt-in)."
         ),
     ),
 }

@@ -17,6 +17,6 @@
   "failure_modes": ["unfalsifiable_hypothesis", "self_approved_claim", "suppressed_negative_result", "fake_calibration_confidence"],
   "resource_profile": {"max_threads": 2, "requested_memory_mb": 512, "require_hard_limit": false},
   "optional_dependencies": [],
-  "compatibility": {"amde_v8": ">=8.0.0a1", "python": ">=3.10,<3.15"},
+  "compatibility": {"amde_v8": ">=8.0.0", "python": ">=3.10,<3.15"},
   "provenance": {"source": "amde-v8-foundation", "based_on": "v8-slice3", "agkti_package_sha256": "af4897f3de5335852543324444c132d37c807ec8b9f9edce2dcb4d238dd02d9e"}
 }

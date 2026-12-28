@@ -81,12 +81,15 @@ class ParetoArchive:
                     curr_i = sorted_indices[j]
                     crowding[curr_i] += (points[next_i][obj] - points[prev_i][obj]) / val_range
 
-        # Select top target_capacity points by crowding distance (descending)
-        # Ties broken by loss
+        # Select top target_capacity points by crowding distance (descending),
+        # breaking ties deterministically by loss and canonical candidate hash.
         selected = sorted(
             range(n),
-            key=lambda i: (crowding[i], -points[i]["loss"]),
-            reverse=True,
+            key=lambda i: (
+                -crowding[i],
+                points[i]["loss"],
+                str(points[i].get("candidate_hash", "")),
+            ),
         )[:target_capacity]
 
         return [points[i] for i in sorted(selected)]

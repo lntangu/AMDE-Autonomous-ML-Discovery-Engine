@@ -51,7 +51,7 @@ class V711OmegaAndPackagingTests(unittest.TestCase):
         is_v8_layout = (REPO_ROOT / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file()
         pkg_version = pyproject["project"]["version"]
         compat_version = "7.1.1"
-        self.assertEqual(pkg_version, "8.0.0" if is_v8_layout else compat_version)
+        self.assertEqual(pkg_version, "8.0.1" if is_v8_layout else compat_version)
         cargo_ws = tomllib.loads((REPO_ROOT / "rust" / "Cargo.toml").read_text(encoding="utf-8"))
         self.assertEqual(cargo_ws["workspace"]["package"]["version"], compat_version)
         amde_py_pyproject = tomllib.loads(

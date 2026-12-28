@@ -19,7 +19,7 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 without tomli
 ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_VERSION = "7.1.1"
 V8_MANIFEST_MARKER = "manifests/v8.0.0/SHA256SUMS_V8.txt"
-V8_EXPECTED_VERSION = "8.0.0"
+V8_EXPECTED_VERSION = "8.0.1"
 PAGES_URL = "https://amde-autonomous-ml-discovery-engine.pages.dev/"
 REPO_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine"
 
@@ -161,7 +161,7 @@ def verify_active_documentation(root: Path) -> list[str]:
     is_v8_layout = (root / V8_MANIFEST_MARKER).is_file()
     readme = _read_text(root, "README.md")
     if is_v8_layout:
-        assert f"**Current release: AMDE V8.0.0 (`amde-automl=={V8_EXPECTED_VERSION}`, Git tag `v{V8_EXPECTED_VERSION}`)**" in readme
+        assert f"**Target release: AMDE V8.0.1 (`amde-automl=={V8_EXPECTED_VERSION}`)**" in readme
         assert f"amde-automl=={V8_EXPECTED_VERSION}" in readme
     else:
         assert f"**Current release: AMDE V7.1 Stable (`{EXPECTED_VERSION}`)**" in readme

@@ -47,6 +47,7 @@ from amde.core.contracts import (
     RunManifest,
     utc_now_iso,
 )
+from amde.core.errors import EvaluationError
 from amde.core.identity import (
     compute_candidate_hash,
     compute_data_split_hash,
@@ -1236,7 +1237,7 @@ class AMDE4Engine:
                                 worker["busy"] = False
                                 try:
                                     res = worker["res"].recv()
-                                except (EOFError, BrokenPipeError):
+                                except (EOFError, BrokenPipeError, OSError):
                                     worker["alive"] = False
                                     item = prepared_batch[idx]
                                     now_ts = time.time()
@@ -1269,9 +1270,14 @@ class AMDE4Engine:
                                 self.eval_cache.put(prepared_batch[idx]["cache_key"], res)
                             elif not worker["proc"].is_alive():
                                 worker["busy"] = False
+                                recv_failed = False
+                                res = None
                                 if worker["res"].poll(0.05):
-                                    res = worker["res"].recv()
-                                else:
+                                    try:
+                                        res = worker["res"].recv()
+                                    except (EOFError, BrokenPipeError, OSError):
+                                        recv_failed = True
+                                if res is None or recv_failed:
                                     worker["alive"] = False
                                     item = prepared_batch[idx]
                                     now_ts = time.time()

@@ -25,17 +25,28 @@ EXPECTED_Q10_RECEIPT_SHA256 = "b094f1472313d324c748ef823f0671d7dd8a4453a48fe4798
 ENV_GIT_DIR = "AMDE_AIM_ULTRA_GIT_DIR"
 
 
-def resolve_default_git_dir() -> Path:
-    """Resolve a read-only Git dir without relying on machine-specific paths."""
+def _resolve_default_git_dir_with_source() -> tuple[Path, str]:
+    """Resolve a read-only Git dir and report which source supplied it."""
     override = os.environ.get(ENV_GIT_DIR, "").strip()
     if override:
-        return Path(override)
-    for start in (Path(__file__).resolve(), Path.cwd().resolve()):
-        for parent in (start, *start.parents):
-            candidate = parent / ".git"
-            if candidate.exists():
-                return candidate
-    return Path(".git")
+        return Path(override), "env_override"
+    pkg_start = Path(__file__).resolve()
+    for parent in (pkg_start, *pkg_start.parents):
+        candidate = parent / ".git"
+        if candidate.exists():
+            return candidate, "package_parent"
+    cwd_start = Path.cwd().resolve()
+    for parent in (cwd_start, *cwd_start.parents):
+        candidate = parent / ".git"
+        if candidate.exists():
+            return candidate, "cwd_git_repo"
+    return Path(".git"), "not_found"
+
+
+def resolve_default_git_dir() -> Path:
+    """Resolve a read-only Git dir without relying on machine-specific paths."""
+    git_dir, _ = _resolve_default_git_dir_with_source()
+    return git_dir
 
 
 DEFAULT_GIT_DIR = resolve_default_git_dir()
@@ -62,7 +73,11 @@ class AimUltraGaAdapter:
         runner: BoundedSubprocessRunner | None = None,
         timeout_s: float = 15.0,
     ) -> None:
-        self.git_dir = Path(git_dir) if git_dir is not None else resolve_default_git_dir()
+        if git_dir is not None:
+            self.git_dir = Path(git_dir)
+            self.verification_source = "explicit_arg"
+        else:
+            self.git_dir, self.verification_source = _resolve_default_git_dir_with_source()
         self.runner = runner or BoundedSubprocessRunner()
         self.timeout_s = timeout_s
 
@@ -97,6 +112,10 @@ class AimUltraGaAdapter:
                 upstream_tag=AIM_ULTRA_GA_TAG,
                 upstream_commit=AIM_ULTRA_GA_COMMIT,
                 checked_at=now,
+                payload={
+                    "verification_source": self.verification_source,
+                    "git_dir": str(self.git_dir),
+                },
                 error_class="UpstreamUnavailable",
                 message=f"Git dir not found: {self.git_dir}",
             )
@@ -139,6 +158,8 @@ class AimUltraGaAdapter:
                     "replay_package_matched": pkg_ok,
                     "expected_q10_receipt_sha256": EXPECTED_Q10_RECEIPT_SHA256,
                     "read_only": True,
+                    "verification_source": self.verification_source,
+                    "git_dir": str(self.git_dir),
                 },
                 error_class=None if pkg_ok else "ReplayHashMismatch",
                 message="AIM ULTRA GA anchor verified (read-only)" if pkg_ok else f"Unexpected replay hash: {pkg_sha}",

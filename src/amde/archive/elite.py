@@ -49,8 +49,8 @@ class EliteArchive:
         return any(item["hash"] == candidate.canonical_hash for item in self.entries)
 
     def _sort_and_trim(self) -> None:
-        """Sorts entries descending by score and clamps to capacity."""
-        self.entries.sort(key=lambda x: x["score"], reverse=True)
+        """Sorts entries descending by score (canonical hash tie-break) and clamps to capacity."""
+        self.entries.sort(key=lambda x: (-x["score"], str(x.get("hash", ""))))
         if len(self.entries) > self.capacity:
             self.entries = self.entries[:self.capacity]
 
