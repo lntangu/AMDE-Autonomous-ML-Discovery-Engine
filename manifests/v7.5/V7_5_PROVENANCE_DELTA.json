@@ -35,7 +35,7 @@
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "3219ebe703c8b8b9a76d53ed1827ede91d22e487dcb980da35ce2b8bdf75185f",
+      "v7_5_sha256": "ffc00dae4346b11077546109ac88c4e905eed1fcd8f05581139e3c186e8f3b8b",
       "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), V7.5/AIM ULTRA release-state callout, and V8.0.0 Quick Start banner while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
@@ -131,7 +131,7 @@
     {
       "path": "scripts/release/verify_v7_1_public_surface.py",
       "v7_1_1_sha256": "fb997b38aca25f89935fca91af71b772134b5dfa4296712f4769094e4a4f6075",
-      "v7_5_sha256": "d6eaa4dfa53e87160995e6063659fdbd5b9fead3e7dda0f8d5d1d4a0c075bd09",
+      "v7_5_sha256": "3e50d1bf8404db252270460861de4bd0cb063ad5e3ef7a11b06c1d953a424da3",
       "rationale": "DEC-003 WP-016: recognize V8.0.0 release layout marker (manifests/v8.0.0/SHA256SUMS_V8.txt) for root pyproject.toml==8.0.0 and src/amde_v8/__init__.py==8.0.0 while preserving all V7.1.1 compatibility checks."
     },
     {
@@ -161,7 +161,7 @@
     {
       "path": "tests/unit/test_v7_discovery_and_packaging.py",
       "v7_1_1_sha256": "a845ce2479dd34dcec8bc99625e35d8f8ab31f41e9ca48c504fd57d4c512bd4e",
-      "v7_5_sha256": "e24a4d82c3d2520fe15665f0066e347a2e596e4b333845d25aeba9558e6d43aa",
+      "v7_5_sha256": "9a4a122624870ec185b1fac157eda5c4f6903eb7f53767449154ac1f73613400",
       "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
     }
   ],

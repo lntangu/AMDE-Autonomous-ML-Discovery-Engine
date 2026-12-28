@@ -1,0 +1,196 @@
+{
+  "schema": "amde-track-a-host-info-summary/1.0.0",
+  "base_image_tag": "python:3.12-slim",
+  "base_image_digest": "python@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "total_jobs": 18,
+  "unique_cpu_models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "Intel(R) Xeon(R) 6975P-C",
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+  ],
+  "jobs": [
+    {
+      "run_id": "52225559410",
+      "artifact": "track-a-full-amde_v7_1_1",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52225559410",
+      "artifact": "track-a-full-amde_v8_automl",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52225559410",
+      "artifact": "track-a-full-autogluon_tabular",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52225559410",
+      "artifact": "track-a-full-flaml",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52225559410",
+      "artifact": "track-a-full-mljar_supervised",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52225559410",
+      "artifact": "track-a-full-sklearn_hgb",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52225559410",
+      "artifact": "track-a-full-sklearn_rf",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52225999514",
+      "artifact": "track-a-full-lightautoml",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52225999514",
+      "artifact": "track-a-full-tpot",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-amde_v7_1_1",
+      "uname": "Linux ip-10-0-134-11 7.0.0-1021-aws #22-Ubuntu SMP PREEMPT Wed Dec  2 13:39:49 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-amde_v8_automl",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-autogluon_tabular",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-flaml",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-lightautoml",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-mljar_supervised",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 7763 64-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-sklearn_hgb",
+      "uname": "Linux ip-10-0-139-174 7.0.0-1021-aws #22-Ubuntu SMP PREEMPT Wed Dec  2 13:39:49 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-sklearn_rf",
+      "uname": "Linux ip-10-0-131-78 7.0.0-1021-aws #22-Ubuntu SMP PREEMPT Wed Dec  2 13:39:49 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    },
+    {
+      "run_id": "52245557498",
+      "artifact": "track-a-rerun5-tpot",
+      "uname": "Linux runnervmee2he 7.0.0-1024-azure #25-Ubuntu SMP PREEMPT Wed Dec  2 14:21:04 UTC 2026 x86_64 GNU/Linux",
+      "cpus": "4",
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+      "mem_total": "15Gi",
+      "swap_total": "3.0Gi",
+      "cgroup": "CgroupVersion=2 Driver=systemd"
+    }
+  ]
+}

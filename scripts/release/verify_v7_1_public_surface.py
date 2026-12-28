@@ -158,9 +158,14 @@ def verify_active_documentation(root: Path) -> list[str]:
     """Verify active V7.1 documentation and forbid known stale current claims."""
     checked: list[str] = []
 
+    is_v8_layout = (root / V8_MANIFEST_MARKER).is_file()
     readme = _read_text(root, "README.md")
-    assert f"**Current release: AMDE V7.1 Stable (`{EXPECTED_VERSION}`)**" in readme
-    assert f"amde-automl=={EXPECTED_VERSION}" in readme
+    if is_v8_layout:
+        assert f"**Current release: AMDE V8.0.0 (`amde-automl=={V8_EXPECTED_VERSION}`, Git tag `v{V8_EXPECTED_VERSION}`)**" in readme
+        assert f"amde-automl=={V8_EXPECTED_VERSION}" in readme
+    else:
+        assert f"**Current release: AMDE V7.1 Stable (`{EXPECTED_VERSION}`)**" in readme
+        assert f"amde-automl=={EXPECTED_VERSION}" in readme
     assert PAGES_URL in readme
     assert "Current public release: AMDE V7 Alpha" not in readme
     assert "amde_automl-7.0.0a1" not in readme

@@ -3,7 +3,8 @@
 Official documentation index for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (V6 + V7.1.1 + AIM ULTRA GA + V7.5 Foundation + V8 Discovery).
 
 ## Unified Platform & Start Here
-- **Overview & Quickstart:** [`../README.md`](../README.md) · [`GETTING_STARTED.md`](GETTING_STARTED.md) · [`GETTING_STARTED_VI.md`](GETTING_STARTED_VI.md) · [`INSTALLATION.md`](INSTALLATION.md)
+- **Overview & Quickstart:** [`../README.md`](../README.md) · [`GETTING_STARTED_V8.md`](GETTING_STARTED_V8.md) · [`releases/AMDE_V8_0_0_RELEASE_NOTES.md`](releases/AMDE_V8_0_0_RELEASE_NOTES.md) · [`../benchmarks/v8_track_a/results/AMDE_V8_INDEPENDENT_AUTOML_BENCHMARK_REPORT.md`](../benchmarks/v8_track_a/results/AMDE_V8_INDEPENDENT_AUTOML_BENCHMARK_REPORT.md)
+- **V7.1.1 Historical Guides:** [`GETTING_STARTED.md`](GETTING_STARTED.md) · [`GETTING_STARTED_VI.md`](GETTING_STARTED_VI.md) · [`INSTALLATION.md`](INSTALLATION.md)
 - **Unified Platform Architecture:** [`architecture/UNIFIED_PLATFORM_ARCHITECTURE.md`](architecture/UNIFIED_PLATFORM_ARCHITECTURE.md)
 - **Changelog / Contributing / Security:** [`../CHANGELOG.md`](../CHANGELOG.md) · [`../CONTRIBUTING.md`](../CONTRIBUTING.md) · [`../SECURITY.md`](../SECURITY.md) · [`../CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md)
 

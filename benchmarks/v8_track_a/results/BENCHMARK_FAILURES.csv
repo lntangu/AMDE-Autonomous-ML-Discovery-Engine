@@ -1,0 +1,11 @@
+framework,task_id,fold_idx,status,error_type,error_msg
+tpot,359970,0,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,359970,2,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,14,2,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,28,2,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,359946,0,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,359946,2,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,361087,0,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,361078,0,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,361079,0,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.
+tpot,361079,2,ERROR,Exception,No individuals could be evaluated in the initial population as the max_eval_mins time limit was reached before any individuals could be evaluated.

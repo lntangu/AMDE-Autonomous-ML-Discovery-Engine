@@ -191,15 +191,20 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         repo_root = Path(__file__).resolve().parents[2]
         parsed = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
         project = parsed["project"]
-        expected_root_ver = "8.0.0" if (repo_root / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file() else "7.1.1"
+        is_v8_layout = (repo_root / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file()
+        expected_root_ver = "8.0.0" if is_v8_layout else "7.1.1"
         self.assertEqual(project["version"], expected_root_ver)
         self.assertIn("Development Status :: 5 - Production/Stable", project["classifiers"])
         self.assertEqual(project["scripts"]["amde-v7"], "amde.v7.cli:main")
         self.assertEqual(parsed["tool"]["setuptools"]["package-data"]["amde.data"], ["*.json"])
 
         root_readme = (repo_root / "README.md").read_text(encoding="utf-8")
-        self.assertIn("**Current release: AMDE V7.1 Stable (`7.1.1`)**", root_readme)
-        self.assertIn("amde-automl==7.1.1", root_readme)
+        if is_v8_layout:
+            self.assertIn("**Current release: AMDE V8.0.0 (`amde-automl==8.0.0`, Git tag `v8.0.0`)**", root_readme)
+            self.assertIn("amde-automl==8.0.0", root_readme)
+        else:
+            self.assertIn("**Current release: AMDE V7.1 Stable (`7.1.1`)**", root_readme)
+            self.assertIn("amde-automl==7.1.1", root_readme)
         self.assertNotIn("Current public release: AMDE V7 Alpha", root_readme)
         self.assertNotIn("amde_automl-7.0.0a1", root_readme)
 
