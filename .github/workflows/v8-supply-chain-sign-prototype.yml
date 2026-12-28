@@ -251,8 +251,7 @@ jobs:
           GH_RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          ESCAPED_REPO=$(python -c 'import os, re; print(re.escape(os.environ["GH_REPO"]))')
-          CERT_RE="^https://github\.com/${ESCAPED_REPO}/\.github/workflows/v8-supply-chain-sign-prototype\.yml@refs/(heads/main|tags/v8\..*)$"
+          CERT_ID="https://github.com/${GH_REPO}/.github/workflows/v8-supply-chain-sign-prototype.yml@${GH_REF}"
           ISSUER="https://token.actions.githubusercontent.com"
           WHL=$(ls dist/*.whl)
           SDIST=$(ls dist/*.tar.gz)
@@ -262,14 +261,14 @@ jobs:
             echo "Verifying $f with ${f}.sigstore.json"
             python -m sigstore verify identity \
               --bundle "${f}.sigstore.json" \
-              --cert-identity-regexp "$CERT_RE" \
+              --cert-identity "$CERT_ID" \
               --cert-oidc-issuer "$ISSUER" \
               "$f"
           done
-          python - <<'PY' "$CERT_RE" "$ISSUER" "$WHL" "$SDIST"
+          python - <<'PY' "$CERT_ID" "$ISSUER" "$WHL" "$SDIST"
           import hashlib, json, os, subprocess, sys
           from pathlib import Path
-          cert_re, issuer, whl, sdist = sys.argv[1:5]
+          cert_id, issuer, whl, sdist = sys.argv[1:5]
           sigstore_ver = subprocess.check_output([sys.executable, "-m", "sigstore", "--version"], text=True).strip()
           targets = [Path(whl), Path(sdist), Path("dist/amde_v8_sbom.cdx.json"), Path("dist/SHA256SUMS.txt")]
           entries = []
@@ -298,7 +297,7 @@ jobs:
               "commit_sha": os.environ["GH_SHA"],
               "run_id": os.environ["GH_RUN_ID"],
               "sigstore_version": sigstore_ver,
-              "cert_identity_regexp": cert_re,
+              "cert_identity": cert_id,
               "cert_oidc_issuer": issuer,
               "artifacts": entries,
           }
