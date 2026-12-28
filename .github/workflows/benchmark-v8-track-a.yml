@@ -1,0 +1,183 @@
+name: AMDE V8 Track-A Independent AutoML Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Benchmark stage (smoke | pilot | full | rerun5)"
+        required: true
+        type: choice
+        options: [smoke, pilot, full, rerun5]
+        default: smoke
+      frameworks:
+        description: "JSON array of frameworks to execute"
+        required: false
+        type: string
+        default: '["amde_v8_automl","amde_v7_1_1","flaml","autogluon_tabular","lightautoml","mljar_supervised","tpot","gama","sklearn_rf","sklearn_hgb"]'
+      budget_s:
+        description: "Per-fold training budget in seconds"
+        required: false
+        type: string
+        default: "60"
+      v8_wheel_url:
+        description: "Exact GitHub Release URL for amde_automl-8.0.0-py3-none-any.whl"
+        required: true
+        type: string
+      v8_wheel_sha256:
+        description: "Expected SHA-256 of amde_automl-8.0.0-py3-none-any.whl"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  run-framework:
+    name: "Track-A (${{ inputs.stage }}) — ${{ matrix.framework }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: ${{ fromJSON(inputs.frameworks) }}
+    steps:
+      - name: Checkout benchmark branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify host Docker cgroup v2 & record host specs
+        run: |
+          mkdir -p bench_out cache_openml wheels
+          echo "=== HOST ===" | tee bench_out/host_info.txt
+          uname -a | tee -a bench_out/host_info.txt
+          lscpu | grep -E "Model name|CPU\(s\):" | tee -a bench_out/host_info.txt
+          free -h | tee -a bench_out/host_info.txt
+          docker info --format 'CgroupVersion={{.CgroupVersion}} Driver={{.CgroupDriver}}' | tee -a bench_out/host_info.txt
+          docker pull python:3.12-slim
+          docker image inspect python:3.12-slim --format '{{index .RepoDigests 0}}' | tee bench_out/base_image_digest.txt
+
+      - name: Download & verify pinned AMDE wheels (for AMDE rows)
+        if: matrix.framework == 'amde_v8_automl' || matrix.framework == 'amde_v7_1_1'
+        env:
+          V8_URL: ${{ inputs.v8_wheel_url }}
+          V8_SHA: ${{ inputs.v8_wheel_sha256 }}
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.framework }}" = "amde_v8_automl" ]; then
+            curl -fsSL "$V8_URL" -o wheels/amde_automl-8.0.0-py3-none-any.whl
+            echo "${V8_SHA}  wheels/amde_automl-8.0.0-py3-none-any.whl" | sha256sum -c -
+          else
+            curl -fsSL "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v7.1.1/amde_automl-7.1.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl" -o wheels/amde_automl-7.1.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
+            echo "3f223e6353f33138055bde13a972d48dc041e702834d4e5babbf9741db746a5c  wheels/amde_automl-7.1.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl" | sha256sum -c -
+            curl -fsSL "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v7.1.1/amde_v7_native-7.1.1-cp310-abi3-manylinux_2_28_x86_64.whl" -o wheels/amde_v7_native-7.1.1-cp310-abi3-manylinux_2_28_x86_64.whl
+            echo "35c4770a2f96d8aac525f0d3a51fbe6e8660888fbe38afaeec977264dfb7e6d9  wheels/amde_v7_native-7.1.1-cp310-abi3-manylinux_2_28_x86_64.whl" | sha256sum -c -
+            ls -lh wheels/
+          fi
+
+      - name: Build isolated framework Docker image
+        run: |
+          set -euo pipefail
+          FW="${{ matrix.framework }}"
+          cat > Dockerfile.bench <<'EOF'
+          FROM python:3.12-slim
+          RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 curl ca-certificates && rm -rf /var/lib/apt/lists/*
+          RUN python -m pip install --no-cache-dir --upgrade pip
+          EOF
+          case "$FW" in
+            amde_v8_automl)
+              echo 'COPY wheels/amde_automl-8.0.0-py3-none-any.whl /tmp/' >> Dockerfile.bench
+              echo 'RUN python -m pip install --no-cache-dir "/tmp/amde_automl-8.0.0-py3-none-any.whl[v7-compat]" "openml>=0.14.0"' >> Dockerfile.bench
+              ;;
+            amde_v7_1_1)
+              echo 'COPY wheels/ /tmp/wheels/' >> Dockerfile.bench
+              echo 'RUN python -m pip install --no-cache-dir /tmp/wheels/amde_automl-7.1.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl /tmp/wheels/amde_v7_native-7.1.1-cp310-abi3-manylinux_2_28_x86_64.whl "openml>=0.14.0"' >> Dockerfile.bench
+              ;;
+            flaml)
+              echo 'RUN python -m pip install --no-cache-dir "flaml[automl]==2.8.0" "openml>=0.14.0" "scikit-learn>=1.5" "pandas>=2.0"' >> Dockerfile.bench
+              ;;
+            autogluon_tabular)
+              echo 'RUN python -m pip install --no-cache-dir "autogluon.tabular[lightgbm,catboost,xgboost]==1.6.4" "openml>=0.14.0"' >> Dockerfile.bench
+              ;;
+            lightautoml)
+              echo 'RUN python -m pip install --no-cache-dir "lightautoml==0.4.2" "openml>=0.14.0"' >> Dockerfile.bench
+              ;;
+            mljar_supervised)
+              echo 'RUN python -m pip install --no-cache-dir "mljar-supervised==1.4.1" "openml>=0.14.0"' >> Dockerfile.bench
+              ;;
+            tpot)
+              echo 'RUN python -m pip install --no-cache-dir "tpot==1.1.0" "openml>=0.14.0"' >> Dockerfile.bench
+              ;;
+            gama)
+              echo 'RUN python -m pip install --no-cache-dir "gama==23.0.0.post1" "openml>=0.14.0"' >> Dockerfile.bench
+              ;;
+            sklearn_rf|sklearn_hgb)
+              echo 'RUN python -m pip install --no-cache-dir "scikit-learn>=1.5" "pandas>=2.0" "openml>=0.14.0"' >> Dockerfile.bench
+              ;;
+            *)
+              echo "Unknown framework: $FW" >&2; exit 2
+              ;;
+          esac
+          docker build -f Dockerfile.bench -t "amde-bench:${FW}" .
+
+      - name: Prefetch OpenML tasks & splits outside timed budget (non-smoke stages)
+        if: inputs.stage != 'smoke'
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/benchmarks/v8_track_a:/bench:ro" \
+            -v "${{ github.workspace }}/cache_openml:/cache" \
+            "amde-bench:${{ matrix.framework }}" \
+            python -c '
+          import json, openml, pathlib
+          openml.config.set_root_cache_directory("/cache")
+          doc = json.loads(pathlib.Path("/bench/BENCHMARK_TASKS.json").read_text())
+          cls_t = doc["selected_tasks"]["classification"]
+          reg_t = doc["selected_tasks"]["regression"]
+          stage = "${{ inputs.stage }}"
+          if stage in ("pilot", "rerun5"):
+              bin_ts = sorted([t for t in cls_t if t["n_classes"] == 2], key=lambda t: t["n_rows"])
+              mul_t = sorted([t for t in cls_t if t["n_classes"] > 2], key=lambda t: t["n_rows"])[0]
+              reg_ts = sorted(reg_t, key=lambda t: t["n_rows"])[:2]
+              tids = [int(t["task_id"]) for t in ((bin_ts[:1] if stage == "pilot" else bin_ts[:2]) + [mul_t] + reg_ts)]
+          else:
+              tids = [int(t["task_id"]) for t in (cls_t + reg_t)]
+          for tid in tids:
+              t = openml.tasks.get_task(tid, download_splits=True, download_data=True, download_qualities=True)
+              _ = t.get_X_and_y(dataset_format="dataframe")
+              for f_i in (0, 1, 2):
+                  _ = t.get_train_test_split_indices(repeat=0, fold=f_i)
+          print(f"PREFETCH_OK count={len(tids)}")
+          '
+
+      - name: Run isolated Track-A container (2 vCPU / 2 GiB / 0 swap)
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --network=none \
+            --cpus=2 --memory=2g --memory-swap=2g \
+            -e OMP_NUM_THREADS=2 \
+            -e OPENBLAS_NUM_THREADS=2 \
+            -e MKL_NUM_THREADS=2 \
+            -e NUMEXPR_NUM_THREADS=2 \
+            -e CUDA_VISIBLE_DEVICES="" \
+            -e OPENML_CACHE_DIR=/cache \
+            -v "${{ github.workspace }}/benchmarks/v8_track_a:/bench:ro" \
+            -v "${{ github.workspace }}/cache_openml:/cache" \
+            -v "${{ github.workspace }}/bench_out:/out" \
+            "amde-bench:${{ matrix.framework }}" \
+            python /bench/run_container_stage.py \
+              --framework "${{ matrix.framework }}" \
+              --stage "${{ inputs.stage }}" \
+              --tasks-json /bench/BENCHMARK_TASKS.json \
+              --cache-dir /cache \
+              --out-dir /out \
+              --budget-s "${{ inputs.budget_s }}" \
+              --n-jobs 2
+
+      - name: Upload raw framework results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "track-a-${{ inputs.stage }}-${{ matrix.framework }}"
+          path: bench_out/
+          retention-days: 30
