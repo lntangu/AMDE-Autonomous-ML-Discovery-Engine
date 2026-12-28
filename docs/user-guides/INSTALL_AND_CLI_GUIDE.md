@@ -1,10 +1,10 @@
 # AMDE V8 — Installation, Profiles & CLI Guide
 
-Official unified repository: **`lntangu/AMDE-Autonomous-ML-Discovery-Engine`** (private).
+Official unified repository: **`lntangu/AMDE-Autonomous-ML-Discovery-Engine`** (public).
 
 Three logical product profiles (`classic`, `aim`, `full`) share one unified codebase and optional native `amde-v75-core` (`cp310-abi3`).
 
-> **Packaging Transparency:** At **runtime/import time**, `classic` never imports `scipy`, `lightgbm`, `xgboost`, `catboost`, `pandas`, `matplotlib`, `torch`, or `amde.aim_ultra`. At **wheel-install time**, the unified `amde-automl==7.1.1` wheel currently retains `v7.1.1` base dependencies in `pyproject.toml` for backward compatibility; `v8-classic`, `v8-aim`, and `v8-full` extras are currently logical selectors rather than separate slim wheels.
+> **Packaging Transparency (V8.0.0):** Root `amde-automl==8.0.0` is **stdlib-first (`dependencies = []`)**. Install `amde-automl[v8-classic]==8.0.0`, `[v8-aim]`, or `[v8-full]` cleanly (upgrade `pip` first on Python 3.12.10); optional `[gbdt]` / `[v7-compat]` / `[anmc-*]` extras are explicit opt-in only. See [`docs/GETTING_STARTED_V8.md`](../GETTING_STARTED_V8.md).
 
 ## Supported Environments
 
@@ -21,12 +21,12 @@ Three logical product profiles (`classic`, `aim`, `full`) share one unified code
 python3 -m pip wheel --no-deps --no-build-isolation -w dist/ .
 
 # Install wheel (offline, without re-downloading optional dependencies):
-python3 -m pip install --no-deps dist/amde_automl-7.1.1-*.whl
+python3 -m pip install --no-deps dist/amde_automl-8.0.0-*.whl
 ```
 
 Optional read-only AGKTI knowledge package (`vendor/agkti_eng_pkg_v1.1.0`, ~776 KB) is **not** copied into the wheel. Pass `--agkti <path>` when running from a repository checkout or with an external copy. Note that the wheel is ~`1.40 MB`. A clean-checkout source distribution (`sdist` `.tar.gz`) is ~`1.8 MB`; building from a dirty checkout with an untracked `rust/amde_v75_core/target/` directory inflates the tarball to ~`80.7 MB` because frozen `MANIFEST.in:5-6` runs `graft rust` + `prune rust/target` without pruning `rust/amde_v75_core/target/` (`evidence/` and `vendor/` contribute `0` entries to `SOURCES.txt`). Always pass `CARGO_TARGET_DIR=/tmp/...` when building from source or build `sdist` from a clean detached worktree.
 
-> **Versioning Note:** On this V7.1.1-provenance-anchored branch, the unified root distribution remains pinned at `amde-automl==7.1.1` (`pyproject.toml` is pinned in `V7_5_PROVENANCE_DELTA.json`), while the subpackages report `amde_v8.__version__ == "8.0.0rc1"` and `amde_v75.__version__ == "7.5.0a1"`. Future split-profile packaging manifests live under `packaging/profiles/{classic,aim,full}/pyproject.toml` (`8.0.0rc1`).
+> **Versioning Note (V8.0.0):** Root distribution metadata `amde-automl` and `amde_v8.__version__` are `"8.0.0"`; `amde.__version__` remains `"7.1.1"` for V7.1.1 backward compatibility. Immutable V7.1.1 `SHA256SUMS.txt` stays byte-identical.
 
 ## Quickstart CLI Commands (`amde-v8`)
 

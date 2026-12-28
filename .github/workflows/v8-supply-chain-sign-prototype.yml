@@ -45,7 +45,7 @@ jobs:
         run: |
           python -m venv /tmp/amde_audit_venv
           WHL=$(ls dist/*.whl)
-          /tmp/amde_audit_venv/bin/python -m pip install --upgrade "pip>=25" pip-audit "cryptography>=50.0.0" "cyclonedx-python-lib>=7,<10"
+          /tmp/amde_audit_venv/bin/python -m pip install --upgrade "pip>=25" pip-audit "cryptography>=50.0.0" "cyclonedx-python-lib[json-validation]>=7,<10"
           /tmp/amde_audit_venv/bin/python -m pip install "${WHL}[v8-full,gbdt,viz,signing]"
           /tmp/amde_audit_venv/bin/python scripts/security_supply_chain_audit.py \
             --sbom-out dist/amde_v8_sbom.cdx.json \
