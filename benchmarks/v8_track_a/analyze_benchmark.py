@@ -373,12 +373,31 @@ def main() -> int:
                 ax.barh(labels, ls, left=[w + t for w, t in zip(ws, ts)], label="Ref Loss", color="#c62828")
                 ax.set_title(f"{kind} (n={rows_k[0]['n_common_tasks']})")
                 ax.set_xlabel("Tasks")
-                if ax_i == 0:
-                    ax.legend(loc="lower right", fontsize=8)
+            handles, leg_labels = axes[0][0].get_legend_handles_labels()
+            fig.legend(handles, leg_labels, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.02), fontsize=9)
             fig.suptitle(f"Track-A W/T/L vs {args.reference}", fontsize=11)
-            fig.tight_layout()
-            fig.savefig(plots_dir / "win_tie_loss.png", dpi=140)
+            fig.tight_layout(rect=[0, 0.06, 1, 0.95])
+            fig.savefig(plots_dir / "win_tie_loss.png", dpi=140, bbox_inches="tight")
             plt.close(fig)
+
+        # Efficiency & memory Pareto scatter (strictly separate from predictive quality).
+        fig, ax = plt.subplots(figsize=(7.6, 4.6))
+        for fw in all_fws:
+            ef_f = efficiency_summary[fw]
+            ft = ef_f.get("fit_time_s_median")
+            rm = ef_f.get("peak_rss_mib_median")
+            if ft is None or rm is None:
+                continue
+            color = "#1565c0" if fw == args.reference else ("#616161" if fw.startswith("sklearn_") else "#d84315")
+            ax.scatter(ft, rm, s=90, color=color, zorder=3)
+            ax.annotate(fw, (ft, rm), xytext=(6, 4), textcoords="offset points", fontsize=8)
+        ax.set_xlabel("Median Fit Time (s) — lower faster")
+        ax.set_ylabel("Median Container cgroup memory.peak (MiB) — lower lighter")
+        ax.set_title("Track-A Efficiency Profile (2 vCPU / 2 GiB / 0 Swap, Separate from Quality)")
+        ax.grid(True, alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(plots_dir / "efficiency_memory_latency.png", dpi=140)
+        plt.close(fig)
     except Exception:
         pass
 
