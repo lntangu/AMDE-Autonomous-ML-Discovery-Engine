@@ -836,6 +836,13 @@ class ResourceControllerV2:
         systemd_res: str | None = None
         if unit_name is not None:
             systemd_res = cls._query_systemd_unit_result(unit_name)
+            # Bounded settle retry when waitpid() wins the race against systemd --user recording Result=oom-kill.
+            if rc in (-9, 137) and systemd_res in (None, "success"):
+                for _ in range(5):
+                    time.sleep(0.05)
+                    systemd_res = cls._query_systemd_unit_result(unit_name)
+                    if systemd_res not in (None, "success"):
+                        break
             cls._reset_failed_systemd_unit(unit_name)
 
         # Verify actual cgroup v2 limits observed inside the payload PID BEFORE os.execvp!
