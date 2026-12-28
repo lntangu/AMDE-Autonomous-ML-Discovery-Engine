@@ -100,13 +100,13 @@ jobs:
               echo 'RUN python -m pip install --no-cache-dir "autogluon.tabular[lightgbm,catboost,xgboost]==1.6.4" "openml>=0.14.0"' >> Dockerfile.bench
               ;;
             lightautoml)
-              echo 'RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.2" && python -m pip install --no-cache-dir "lightautoml==0.4.2" "scikit-learn>=1.6,<1.8" "openml>=0.14.0"' >> Dockerfile.bench
+              echo 'RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.2,<2.7" && python -m pip install --no-cache-dir "lightautoml==0.4.2" "scikit-learn>=1.6,<1.8" "openml>=0.14.0"' >> Dockerfile.bench
               ;;
             mljar_supervised)
               echo 'RUN python -m pip install --no-cache-dir "mljar-supervised==1.4.1" "openml>=0.14.0"' >> Dockerfile.bench
               ;;
             tpot)
-              echo 'RUN python -m pip install --no-cache-dir "tpot==1.1.0" "scikit-learn>=1.6,<1.8" "openml>=0.14.0"' >> Dockerfile.bench
+              echo 'RUN python -m pip install --no-cache-dir "tpot==1.1.0" "scikit-learn>=1.6,<1.8" "setuptools<81" "openml>=0.14.0"' >> Dockerfile.bench
               ;;
             gama)
               echo 'RUN python -m pip install --no-cache-dir "gama==23.0.0.post1" "openml>=0.14.0"' >> Dockerfile.bench
