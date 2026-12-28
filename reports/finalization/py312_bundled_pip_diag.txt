@@ -1,0 +1,22 @@
+BUNDLED_PIP:
+pip 25.0.1 from C:\amde_v8_work\tmp\diag_py312_b2\Lib\site-packages\pip (python 3.12)
+
+No broken requirements found.
+CHECK_RC_EMPTY=0
+python.exe :
+At line:11 char:1
++ & "$v\Scripts\python.exe" -m pip install --no-deps --quiet "C:\amde_v ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: C:\amde_v8_work\tmp\diag_py312_b2\Scripts\python.exe -m pip install --upgrade pip
+python.exe : WARNING: Error parsing dependencies of amde-automl: Invalid version: ''
+At line:12 char:1
++ & "$v\Scripts\python.exe" -m pip check 2>&1 | Out-File $log -Append - ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: Error ...lid version: '':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+CHECK_RC_AFTER_WHL=1

@@ -4,6 +4,10 @@
 
 # AMDE — Autonomous Machine Learning Discovery Engine
 
+> **AMDE V8.0.0 (`amde-automl==8.0.0`, stdlib-first `dependencies = []`):** Upgrade `pip` first, then install `pip install "amde-automl[v8-classic]==8.0.0"` (GA, security-clean), `[v8-aim]` (GA, security-clean), or `[v8-full]` (GA core; optional `[gbdt]`/`[anmc-vision]` restricted due to unfixed upstream advisories). `anmc_mode="off"` default · **`medical_validity_status: NOT_ESTABLISHED`**.
+>
+> **Start here:** [`docs/GETTING_STARTED_V8.md`](docs/GETTING_STARTED_V8.md) · [`docs/releases/AMDE_V8_0_0_RELEASE_NOTES.md`](docs/releases/AMDE_V8_0_0_RELEASE_NOTES.md) · [`docs/releases/REPOSITORY_LAYOUT_AND_ARCHIVE_INDEX.md`](docs/releases/REPOSITORY_LAYOUT_AND_ARCHIVE_INDEX.md)
+
 - **Current release: AMDE V7.1 Stable (`7.1.1`)**
 - **V7.5 / AIM ULTRA integration branch (`amde/v7.5-foundation`, PR `#44` open/unmerged):** `SOFTWARE_READY=YES / PROVENANCE_VERIFIED=YES / QUAL003_HOST_REPLAY_VERIFIED=YES / QUAL003_VERIFIED=YES / AIM_ULTRA_GO=YES` — AIM ULTRA GA published on GitHub (`aim-ultra-ga-20261224`, `make_latest=false`; `v7.1.1` remains Latest stable; PyPI not included; separate V7.5 greenfield workstream not declared complete; dedicated SLM permanently `DEPRECATED_BY_PRODUCT_DECISION`). See [`docs/README.md`](docs/README.md), [`docs/aim-ultra/STATUS.md`](docs/aim-ultra/STATUS.md), [`docs/aim-ultra/FINAL_GO_AND_GITHUB_RELEASE_REPORT.md`](docs/aim-ultra/FINAL_GO_AND_GITHUB_RELEASE_REPORT.md), [`docs/aim-ultra/QUAL003_EXTERNAL_RECEIPT.json`](docs/aim-ultra/QUAL003_EXTERNAL_RECEIPT.json), [`docs/development/BRANCH_STRATEGY.md`](docs/development/BRANCH_STRATEGY.md), and [`SECURITY.md`](SECURITY.md).
 

@@ -59,9 +59,8 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         deferred_capabilities=("gpu_acceleration", "deep_multimodal_neural_models"),
         release_scope_note=(
             "CPU-first, offline-capable, zero runtime AIM/LLM/GPU import dependency. "
-            "Note: unified wheel `amde-automl==7.1.1` still lists v7.1.1 base deps "
-            "(scipy, lightgbm, xgboost, catboost, pandas, matplotlib, psutil) in `pyproject.toml` "
-            "for backward compatibility; `v8-classic`/`v8-aim`/`v8-full` extras are currently logical selectors."
+            "Unified wheel `amde-automl==8.0.0` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
+            "install via `pip install \"amde-automl[v8-classic]==8.0.0\"` (zero GBDT, Pillow, SciPy, AIM, or GPU deps)."
         ),
     ),
     PROFILE_AIM: ProfileSpec(
@@ -90,7 +89,8 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         deferred_capabilities=("calibrated_voi_probabilities", "autonomous_self_modification"),
         release_scope_note=(
             "Research/discovery profile with read-only AIM ULTRA GA adapter; VOI stays UNCALIBRATED. "
-            "Unified wheel `amde-automl==7.1.1` keeps v7.1.1 base deps in `pyproject.toml`."
+            "Unified wheel `amde-automl==8.0.0` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
+            "install via `pip install \"amde-automl[v8-aim]==8.0.0\"`."
         ),
     ),
     PROFILE_FULL: ProfileSpec(
@@ -137,7 +137,8 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
         ),
         release_scope_note=(
             "Unified Classic + AIM + N-D contracts + optional SciPy L-BFGS-B + Domain Packs. "
-            "Unified wheel `amde-automl==7.1.1` keeps v7.1.1 base deps in `pyproject.toml`."
+            "Unified wheel `amde-automl==8.0.0` is stdlib-first (`dependencies = []` in `pyproject.toml`); "
+            "install via `pip install \"amde-automl[v8-full]==8.0.0\"` (optional `[gbdt]`/`[anmc-*]` extras remain opt-in)."
         ),
     ),
 }

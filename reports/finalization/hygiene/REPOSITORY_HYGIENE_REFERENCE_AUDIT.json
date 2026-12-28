@@ -1,0 +1,107 @@
+{
+  "schema": "amde-repository-hygiene-audit/1.0.0",
+  "root_total": 122,
+  "root_files_total": 93,
+  "root_files_locked_v7_1_1": 86,
+  "root_files_unlocked": [
+    "AGENTS.md",
+    "CODE_OF_CONDUCT.md",
+    "foundation_manifest.json",
+    "requirements-classic-ci.txt",
+    "requirements-v8-ci.txt",
+    "SECURITY.md",
+    "SHA256SUMS.txt"
+  ],
+  "root_dirs_total": 29,
+  "recommended_moves": [],
+  "reason_zero_locked_moves": "86/93 root files are locked in immutable V7.1.1 SHA256SUMS.txt (aedc09d1...). Moving them breaks provenance paths and historical doc links.",
+  "branches_total": 14,
+  "branches_protected_keep": [
+    {
+      "branch": "amde/v7.5-foundation",
+      "sha": "8122a3351200aab06ead76271b856b61373308eb",
+      "merged_into_main": true,
+      "status": "PROTECTED_KEEP"
+    },
+    {
+      "branch": "develop",
+      "sha": "c79afb30c049de85ce6cd64ea0576d9778b7f097",
+      "merged_into_main": true,
+      "status": "PROTECTED_KEEP"
+    },
+    {
+      "branch": "docs",
+      "sha": "fbab409763fcabcf84e5a241b2a3331ebde43296",
+      "merged_into_main": true,
+      "status": "PROTECTED_KEEP"
+    },
+    {
+      "branch": "experiment",
+      "sha": "fbab409763fcabcf84e5a241b2a3331ebde43296",
+      "merged_into_main": true,
+      "status": "PROTECTED_KEEP"
+    },
+    {
+      "branch": "failure-knowledge",
+      "sha": "fbab409763fcabcf84e5a241b2a3331ebde43296",
+      "merged_into_main": true,
+      "status": "PROTECTED_KEEP"
+    },
+    {
+      "branch": "fix/sigstore-per-artifact-bundles",
+      "sha": "653fceeae8a5397ac2a1ae53463e3184fd180ebf",
+      "merged_into_main": false,
+      "status": "OPEN_PR64_KEEP"
+    },
+    {
+      "branch": "main",
+      "sha": "fc8d95709b22e330acbea451205442b683f9e3d8",
+      "merged_into_main": true,
+      "status": "PROTECTED_KEEP"
+    },
+    {
+      "branch": "release-amde-automl",
+      "sha": "1c7b138f55ba0ff1ad39670966c6f999b5e6f06b",
+      "merged_into_main": true,
+      "status": "PROTECTED_KEEP"
+    }
+  ],
+  "branches_merged_stale_delete": [
+    {
+      "branch": "chore/bump-cargo-audit-0.23.0",
+      "sha": "fcf6ea900d3105163a724fdb64657fa07ab4218f",
+      "merged_into_main": true,
+      "status": "MERGED_STALE_CANDIDATE_DELETE"
+    },
+    {
+      "branch": "chore/v8.0.0-manifest-and-layout-bump",
+      "sha": "9fe19a6e0263dfe0bb47b91d89079382ed228e97",
+      "merged_into_main": true,
+      "status": "MERGED_STALE_CANDIDATE_DELETE"
+    },
+    {
+      "branch": "feat/v8-aim-unified-integration-and-ceiling",
+      "sha": "eb01ab09a7aefd5664f9b9332e576d0fa0df4d5d",
+      "merged_into_main": true,
+      "status": "MERGED_STALE_CANDIDATE_DELETE"
+    },
+    {
+      "branch": "feat/v8-anmc-and-final-opt",
+      "sha": "0d12e813812b64f424d20b980a302d70432db87c",
+      "merged_into_main": true,
+      "status": "MERGED_STALE_CANDIDATE_DELETE"
+    },
+    {
+      "branch": "feat/v8-post-pr57-reliability-and-discovery",
+      "sha": "d9948ef13bbed1aeaf3d3591e9d5062c3707f94e",
+      "merged_into_main": true,
+      "status": "MERGED_STALE_CANDIDATE_DELETE"
+    },
+    {
+      "branch": "feat/v8-systematic-opt-and-nd-completion",
+      "sha": "1279c4f66e3670f56e03a58dfc798fd96e1ab2b2",
+      "merged_into_main": true,
+      "status": "MERGED_STALE_CANDIDATE_DELETE"
+    }
+  ]
+}
