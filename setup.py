@@ -92,13 +92,19 @@ class OptionalBuildExt(build_ext):
                 if self.inplace
                 else Path(self.build_lib) / "amde" / "v6" / "_native"
             )
-            if self.compiler is None:
-                raise RuntimeError("setuptools build_ext completed without configuring a compiler")
-            with tempfile.TemporaryDirectory(prefix="amde-c99-core-") as temp_dir:
-                _build_portable_c_shared_lib(
-                    target_dir,
-                    compiler=self.compiler,
-                    object_dir=Path(temp_dir),
+            try:
+                if self.compiler is None:
+                    raise RuntimeError("setuptools build_ext completed without configuring a compiler")
+                with tempfile.TemporaryDirectory(prefix="amde-c99-core-") as temp_dir:
+                    _build_portable_c_shared_lib(
+                        target_dir,
+                        compiler=self.compiler,
+                        object_dir=Path(temp_dir),
+                    )
+            except Exception as exc:
+                print(
+                    f"[AMDE build notice] Portable C99 shared library skipped "
+                    f"({type(exc).__name__}: {exc}); pure-Python/NumPy fallback remains active."
                 )
 
     def build_extension(self, ext: Extension) -> None:

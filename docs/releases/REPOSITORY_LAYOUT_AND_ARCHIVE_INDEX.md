@@ -1,34 +1,76 @@
 # AMDE Repository Layout & Archive Index
 
-This index documents the unified layout of `lntangu/AMDE-Autonomous-ML-Discovery-Engine` at **V8.0.0**.
+Canonical layout guide for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (updated for **AMDE V8.0.1** hardening).
 
-> **Why are historical root files kept in place?** `86/93` root-level files are cryptographically anchored in the immutable **V7.1.1** manifest (`SHA256SUMS.txt`, SHA-256 `aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986`). Keeping them in place guarantees zero broken historical links, zero tag drift, and minimal delta auditing under `manifests/v7.5/V7_5_PROVENANCE_DELTA.json`.
+> **Why are historical root files kept in place?** `86/93` root files are cryptographically anchored in the immutable **V7.1.1** manifest (`SHA256SUMS.txt`, SHA-256 `aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986`, `1,274` entries). Moving or deleting them would break historical manifest paths and inflate provenance deltas. The remaining `6` unlocked root files (`AGENTS.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `foundation_manifest.json`, `requirements-classic-ci.txt`, `requirements-v8-ci.txt`) are all active repository/CI files.
 
-## Active Product Code
-- `src/amde/` — Core tabular AutoML estimators (`AMDEClassifier`, `AMDERegressor`), `TabularPreprocessor`, `EventLedger`, V6/V7 compatibility CLIs, and isolated `src/amde/aim_ultra/` assets.
-- `src/amde_v75/` — Frozen V7.5 foundation (`WalEventLedger`, `ResourceControllerV2`, CAS `ArtifactRegistry`, `ExperimentStore`, classic utilities, read-only AIM ULTRA GA adapter).
-- `src/amde_v8/` — AMDE V8 unified discovery engine, `profiles.py` (`classic`/`aim`/`full`), `domain_packs/`, `anmc/`, `survival.py`, `ranking.py`, `distributed.py`, `artifact_signing.py`, and `amde-v8` CLI.
-- `rust/` — CUDA-free Rust/PyO3 native workspace (`amde_v75_core` with `#![forbid(unsafe_code)]`, plus preserved legacy ACR crates).
+---
 
-## Packaging, Manifests & Governance
-- `pyproject.toml` — Root V8.0.0 stdlib-first distribution (`dependencies = []`, edition extras `[v8-classic]`, `[v8-aim]`, `[v8-full]`, `[v7-compat]`, `[gbdt]`, `[anmc-*]`, `[signing]`).
-- `manifests/v8.0.0/` — V8.0.0 SBOM, security report, ANMC model provenance, and checksums.
-- `manifests/v7.5/V7_5_PROVENANCE_DELTA.json` — Exact auditable delta against immutable `v7.1.1`.
-- `manifests/research/SHA256SUMS_AIM_ULTRA.txt` — Research & repository integrity manifest.
-- `SHA256SUMS.txt` — Immutable V7.1.1 release manifest (`1,274` entries; **do not edit**).
-- `.github/workflows/` — Cross-platform CI (`ci.yml`, `aim-ultra-foundation.yml`, `v7-rust-acr.yml`), supply-chain signing (`v8-supply-chain-sign-prototype.yml`), and PyPI gate (`publish-pypi.yml`).
-- `.github/requirements-sigstore-*.lock` — Hash-pinned Sigstore 3.6.7 & pip 26.3.1 signing lockfiles.
+## 1. Documentation Hierarchy (Start Here)
 
-## Documentation & Release Guides
-- `docs/GETTING_STARTED_V8.md` — V8.0.0 easy install & Quick Start (Windows PowerShell, Linux, macOS).
-- `docs/releases/AMDE_V8_0_0_RELEASE_NOTES.md` — V8.0.0 edition matrix, verified highlights, security disclosures, and known limitations.
-- `docs/GETTING_STARTED.md` / `docs/GETTING_STARTED_VI.md` / `docs/INSTALLATION.md` — Preserved V7.1.1 walkthroughs (`amde-automl==7.1.1`).
-- `docs/user-guides/INSTALL_AND_CLI_GUIDE.md` — Complete `amde-v8` CLI reference.
-- `docs/aim-ultra/` — Independent AIM ULTRA GA evidence & audit index.
-- `archive/ARCHIVE_INDEX.md` — Verified source archives for every historical Git tag (`v6.0.0`, `v7.0.0a1`, `v7.1.0`, `v7.1.1`, `aim-ultra-ga-20261224`).
+1. [Root `README.md`](../../README.md) — Landing page, V7.1.1/V7.5/V8 matrix, architecture, Track-A summary, quickstart
+2. [Docs Hub (`docs/README.md`)](../README.md) — Documentation index
+3. [Architecture (`ARCHITECTURE.md`)](../../ARCHITECTURE.md) — System architecture overview
+4. [V8 Installation & Quickstart (`docs/GETTING_STARTED_V8.md`)](../GETTING_STARTED_V8.md) — Verified GitHub Release install
+5. [CLI Reference (`docs/user-guides/INSTALL_AND_CLI_GUIDE.md`)](../user-guides/INSTALL_AND_CLI_GUIDE.md) — `amde-v8` commands
+6. [Track-A Benchmark Report (`benchmarks/v8_track_a/results/`)](../../benchmarks/v8_track_a/results/AMDE_V8_INDEPENDENT_AUTOML_BENCHMARK_REPORT.md) & [V7.1.1 vs V8 Scorecard](AMDE_V7_1_1_VS_V8_ADVANCEMENT_SCORECARD.md)
+7. [Security Policy (`SECURITY.md`)](../../SECURITY.md)
+8. [Release Notes (`AMDE_V8_0_1_RELEASE_NOTES.md`)](AMDE_V8_0_1_RELEASE_NOTES.md) · [`AMDE_V8_0_0_RELEASE_NOTES.md`](AMDE_V8_0_0_RELEASE_NOTES.md) · [`AMDE_7.1.1_RELEASE_NOTES.md`](AMDE_7.1.1_RELEASE_NOTES.md)
+9. This Archive Index & [`archive/ARCHIVE_INDEX.md`](../../archive/ARCHIVE_INDEX.md)
 
-## Historical Evidence & Benchmarks (Preserved Read-Only)
-- `benchmarks/` — Historical OMEGA v3.0/v3.1 & V6 hardware matrices.
-- `results/arena/official/` — Historical Arena Protocol 1.0.0 bundles.
-- `research/v6/artifacts/` & `reports/v7/` — Immutable V6/V7 empirical artifacts.
-- `evidence/` — V8 development & qualification JSON receipts.
+---
+
+## 2. Repository Directory Map
+
+| Directory | Classification | Role |
+|---|---|---|
+| `src/amde/` | Active + Compat | Tabular AutoML (`AMDEClassifier`, `AMDERegressor`), `AMDE4Engine`, V6/V7 CLIs, and isolated `src/amde/aim_ultra/` (`73` `.py` files) |
+| `src/amde_v75/` | Active Foundation | Canonical `WalEventLedger`, `ResourceControllerV2`, CAS `ArtifactRegistry`, `ExperimentStore`, read-only AIM ULTRA GA adapter (`15` `.py` files) |
+| `src/amde_v8/` | Active Product | `AdaptiveDiscoveryEngine`, `profiles.py`, `modalities/`, `domain_packs/`, `anmc/`, `capability_registry.py`, `cli.py` (`74` `.py` files) |
+| `rust/` | Active + Legacy | `amde_v75_core` (`7.5.0-alpha.1`, `#![forbid(unsafe_code)]`) + preserved legacy V7.1.1 ACR crates |
+| `benchmarks/` | Benchmark Evidence | Track-A (`benchmarks/v8_track_a/`, `837` fold-runs + `rerun5`) + historical OMEGA v3.0/v3.1 |
+| `evidence/` | Evidence Receipts | Qualification JSON receipts, `GLOBAL_FAMILY_REGISTRY.json`, head-to-head `v711_vs_v8` JSONs |
+| `tests/` | Test Suites | `62` top-level `test_*.py`, `88` `tests/unit/`, `8` `tests/integration/` (+ `tests/aim_ultra/`) |
+| `docs/` | Docs & Research | Current guides, release notes, `aim-ultra/`, historical `research/` (`vcfe_v2_evidence*`) |
+| `archive/` | Historical Archive | `amde_v4_legacy_archive.zip`, `legacy_v4/`, `TAG_ARCHIVE_MANIFEST.json`, `checksums/` |
+| `manifests/` | Integrity & Releases | `v8.0.0/` (reconciled immutable `v8.0.0` receipt), `v7.5/V7_5_PROVENANCE_DELTA.json`, `research/SHA256SUMS_AIM_ULTRA.txt` |
+| `failure-knowledge/` | Governance | Structured failure records validated by `scripts/validate_governance.py` |
+| `experiments/` | Research | Historical experimental runs |
+| `reports/` | Historical Reports | Preserved V5/V6/V7 audit and demo reports |
+
+---
+
+## 3. Verified In-Repository Binary Archives (Directly Re-Verified `2026-12-28`)
+
+| Archive Path | Entries | Size (B) | SHA-256 | CRC | Path Safety | Secret Scan | Notes |
+|---|---:|---:|---|---|---|---|---|
+| `archive/amde_v4_legacy_archive.zip` | `132` | `407,243` | `5858d84f6102255c02511f1526be96376217f0d3468d728dc4f0d94c8a9ae459` | OK | `0` traversals | `0` hits | Tracked in Git |
+| `amde130hp001_audit_evidence.zip` | `177` | `2,219,205` | `2d8ca23df164992ff09e6822c92d886405eceb144f0348cc391ad4916ae3042b` | OK | `0` traversals | `0` hits | Root file anchored in immutable V7.1.1 `SHA256SUMS.txt` (kept in place) |
+
+---
+
+## 4. Historical Tagged Source Archives Inventory (`archive/TAG_ARCHIVE_MANIFEST.json`)
+
+> **Honest availability note:** The `19` binary ZIP files listed in [`archive/ARCHIVE_INDEX.md`](../../archive/ARCHIVE_INDEX.md) and [`archive/checksums/RELEASE_ARCHIVES_SHA256SUMS.txt`](../../archive/checksums/RELEASE_ARCHIVES_SHA256SUMS.txt) are recorded as staged **outside Git** at Linux path `/home/lnta/AMDE_V8_RELEASE_STAGING/archives/` (inaccessible on Windows; **not re-hashed locally in this V8.0.1 session**). Prefer GitHub's native immutable tag source archives (`https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/<tag>.zip`) for external retrieval. Live GitHub currently exposes `15` tags (`v8.0.0`, `v7.1.1`, `v7.1.0`, `v7.0.0a1`, `v6.0.0`, `v5.1.0`, `v5.0.1`, `v5.0.0`, `v4.1.0`, `v4.0.2`, `v4.0.1`, `v2.0.3`, `testpypi-v6.0.0b1`, `aim-ultra-preview-20261224`, `aim-ultra-ga-20261224`).
+
+| Tag | Commit (short) | Channel | Archive SHA-256 (`RELEASE_ARCHIVES_SHA256SUMS.txt`) | Live GitHub Tag Source URL / Local Status |
+|---|---|---|---|---|
+| `v2.0.3` | `47f8a79d0039` | `stable_release` | `f5321f9d12246980ca33cf7efb131dd89c3a34c681155a6adeaf6b6aece53e1e` | GitHub tag present; local ZIP external (`NOT_VERIFIED` on Windows) |
+| `v4.0.1` | `0a4176f1048c` | `stable_release` | `a7343f4d747347459710a9d9b983dea01df69d2b94c6fa5e09a18f118fea5dd1` | GitHub tag present; local ZIP external |
+| `v4.0.2` | `837b399639e3` | `stable_release` | `0ed03abc9f19c05c35f3f71914244489fc1743ddcc7a2ffafc89845847778a57` | GitHub tag present; local ZIP external |
+| `v4.1.0` | `33cf4325fde4` | `tag_only` | `86842b392f9c667f72035439066505a78868fa0eadef4936a964d8ed3604acd8` | GitHub tag present; local ZIP external |
+| `v5.0.0` | `d007170ea4b3` | `stable_release` | `ef8ffeb071d2ac8cc68fae2da699cb7f66723331cb6abb746f61a90037499d66` | GitHub tag present; local ZIP external |
+| `v5.0.1` | `cae5aa0df55d` | `tag_only` | `5a22aca4c8578661537cb6f0e6be2f8b52e2e807c5159cd176e7a61ad5fe4a35` | GitHub tag present; local ZIP external |
+| `v5.1.0` | `33b3e4d01919` | `tag_only` | `de54ba5182fb1aa0ca2d9142c5343365d1adcc5606ec4d416705c0c4f3808dc6` | GitHub tag present; local ZIP external |
+| `testpypi-v6.0.0b1` | `cf7a6bca48e0` | `prerelease` | `7010b6f0bdfe2b7d5fa55d085d3fb8699f24aa1afe389ea684c3dcbbf50f5aea` | GitHub tag present; local ZIP external |
+| `v6.0.0` | `1d983e171d9c` | `stable_release` | `dfe9d68d6310990f0420a010684909701258cf0662ab1c95e5ea4d5562bfd25b` | GitHub tag present; local ZIP external |
+| `v7.0.0a1` | `9340a38d5889` | `prerelease` | `f30a2d82487b132fd07355b150d2433f7b8698797e8be77781afded43ff60bff` | GitHub tag present; local ZIP external |
+| `v7.1.0` | `6289f3021ad5` | `stable_release` | `4caf693265159320dbd191282fb4d9bbe76206f07b57b06e92aca21269f56051` | GitHub tag present; local ZIP external |
+| `v7.1.1` | `7b033ec7e48f` | `stable_release` | `8df184578fbf09f59d3f194a6b8488bd6219ce78acafa19321155604e2584d3b` | GitHub tag + PyPI `7.1.1`; local ZIP external |
+| `aim-ultra-preview-20261224` | `05d790aecfe5` | `prerelease` | `35335d6add686edfbcfe40776b9deb99e0c2bc6bc636d2ffdf4133ab291f1bf4` | GitHub tag + prerelease (`6` assets); local ZIP external |
+| `aim-ultra-ga-20261224` | `8122a3351200` | `stable_release` | `4475ab2fc0c21183ebf70b1b53066f4d787349b8356602aef879b9afbb1e62bc` | GitHub tag + release (`6` assets); local ZIP external |
+| `v7.5.0-foundation-freeze` | `980b7d56767e` | `tag_only` | `711112a850bf89b76c33c444abb1d1739c3c3e4c7cf5673b772260c83e54ed9c` | Not present in live GitHub tag list (`15` tags); historical ref |
+| `v8.0.0rc1` (+ `-aim`, `-classic`, `-full`) | `22183207b6da` | `prerelease` | `96957fdb...` / `476d28c0...` / `4460b92a...` / `43fa1754...` | Not present in live GitHub tag list (`15` tags); historical refs |
+| `v8.0.0` | `8dde48c3fdac` | `stable_release` | Release wheel `aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e` | Live GitHub Release (`15` assets, unsigned Git tag) |
+
+> No duplicate ZIPs of historical versions are committed into Git; no version tags (`v2.0.0`, `v2.0.1`, `v3.0.0`, `v5.1.1`) are invented.

@@ -17,10 +17,13 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass
+import errno
+import hashlib
 import importlib.metadata
 import os
 from pathlib import Path
 import queue
+import stat
 import threading
 import time
 from typing import Any, Callable, Mapping
@@ -60,16 +63,50 @@ def check_onnxruntime_safe_version() -> tuple[bool, str]:
     return True, ver
 
 
+def _read_regular_file_nofollow(path: str | Path, *, max_bytes: int = 2 * 1024 * 1024 * 1024) -> tuple[bytes, str]:
+    """Read and SHA-256 hash a regular file from a single O_NOFOLLOW fd (eliminates TOCTOU)."""
+    p = Path(path)
+    if p.is_symlink():
+        raise SecurityBoundaryError(f"Symlink rejected at artifact path: {p}")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(str(p), flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise SecurityBoundaryError(f"Symlink rejected at artifact path (ELOOP): {p}") from exc
+        raise
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise SecurityBoundaryError(f"Non-regular file rejected at artifact path: {p}")
+        if st.st_size > max_bytes:
+            raise SecurityBoundaryError(f"Artifact exceeds max_bytes={max_bytes}: {st.st_size}")
+        chunks: list[bytes] = []
+        h = hashlib.sha256()
+        total = 0
+        with os.fdopen(fd, "rb", closefd=False) as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                total += len(chunk)
+                if total > max_bytes:
+                    raise SecurityBoundaryError(f"Artifact exceeds max_bytes={max_bytes}: {total}")
+                h.update(chunk)
+                chunks.append(chunk)
+        return b"".join(chunks), h.hexdigest()
+    finally:
+        os.close(fd)
+
+
 def validate_onnx_artifact_safe(onnx_path: str | Path, *, max_opset: int = 23) -> dict[str, Any]:
-    """Inspect an `.onnx` model without executing custom ops or following symlinks."""
+    """Inspect an `.onnx` model from a single opened O_NOFOLLOW fd without executing custom ops."""
     p = Path(onnx_path)
-    sha = sha256_regular_file_nofollow(p)
     try:
         import onnx  # type: ignore[import-not-found]
     except ImportError:
+        sha = sha256_regular_file_nofollow(p)
         return {"sha256": sha, "graph_checked": False, "reason": "onnx_package_not_installed"}
 
-    model = onnx.load(str(p), load_external_data=False)
+    raw_bytes, sha = _read_regular_file_nofollow(p)
+    model = onnx.load_model_from_string(raw_bytes)
     for imp in model.opset_import:
         if imp.domain not in _ALLOWED_ONNX_DOMAINS:
             raise SecurityBoundaryError(f"Disallowed ONNX custom operator domain: {imp.domain!r}")

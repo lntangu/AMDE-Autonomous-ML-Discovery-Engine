@@ -1,0 +1,294 @@
+name: AMDE V8 Release Build, Clean SBOM, Live Audits & Sigstore Signing
+
+# Hardened production release workflow (replaces prototype naming for V8.0.1+).
+# All third-party actions are pinned to immutable 40-character commit SHAs.
+# Runtime SBOM is generated from a clean runtime-only venv separate from audit/build tools.
+# Security report ingests live pip-audit and cargo-audit JSON outputs (never stale files).
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable_sigstore_sign:
+        description: "Opt-in keyless Sigstore signing (default false = build + clean SBOM + SHA-256 only)"
+        required: false
+        type: boolean
+        default: false
+      strict_advisories:
+        description: "Fail build if live pip-audit or cargo-audit reports any vulnerability"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-sbom-and-audits:
+    name: Build Wheel, Clean Runtime SBOM & Live Audits
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Rust stable toolchain for cargo-audit
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Install pinned build and audit tooling
+        run: python -m pip install --upgrade "pip==26.3.1" "setuptools==84.1.0" "wheel==0.45.1" "build==1.2.2.post1" "pip-audit>=2.8,<3" "cryptography>=50.0.0" "cyclonedx-python-lib[json-validation]>=7,<10"
+
+      - name: Build deterministic pure-Python wheel and sdist
+        env:
+          AMDE_DISABLE_NATIVE_BUILD: "1"
+          SOURCE_DATE_EPOCH: "1766793600"
+        run: python -m build --no-isolation
+
+      - name: Create clean runtime-only venv and generate clean CycloneDX 1.5 SBOM
+        run: |
+          python -m venv /tmp/amde_runtime_venv
+          WHL=$(ls dist/*.whl)
+          /tmp/amde_runtime_venv/bin/python -m pip install --upgrade "pip==26.3.1"
+          /tmp/amde_runtime_venv/bin/python -m pip install "${WHL}[v8-classic]"
+          /tmp/amde_runtime_venv/bin/python -m pip check
+          /tmp/amde_runtime_venv/bin/python scripts/security_supply_chain_audit.py \
+            --wheel-path "$WHL" \
+            --exclude-build-tools \
+            --sbom-out dist/amde_v8_sbom_classic.cdx.json
+
+      - name: Run live pip-audit on isolated runtime venv & optional extras venv
+        run: |
+          WHL=$(ls dist/*.whl)
+          python -m venv /tmp/amde_full_venv
+          /tmp/amde_full_venv/bin/python -m pip install --upgrade "pip==26.3.1"
+          /tmp/amde_full_venv/bin/python -m pip install "${WHL}[v8-full,gbdt,viz,signing]"
+          /tmp/amde_full_venv/bin/python -m pip check
+          set +e
+          python -m pip_audit --format json --progress-spinner off --path /tmp/amde_runtime_venv/lib/python3.12/site-packages > dist/pip_audit_classic_report.json
+          CLS_RC=$?
+          python -m pip_audit --format json --progress-spinner off --path /tmp/amde_full_venv/lib/python3.12/site-packages > dist/pip_audit_report.json
+          FULL_RC=$?
+          set -e
+          python - <<'PY' "$CLS_RC" "$FULL_RC"
+          import json, sys
+          from pathlib import Path
+          cls_rc, full_rc = int(sys.argv[1]), int(sys.argv[2])
+          for rc, fn, out_fn in (
+              (cls_rc, "dist/pip_audit_classic_report.json", "dist/pip_audit_classic_status.json"),
+              (full_rc, "dist/pip_audit_report.json", "dist/pip_audit_status.json"),
+          ):
+              data = json.loads(Path(fn).read_text(encoding="utf-8"))
+              if "dependencies" not in data:
+                  raise SystemExit(f"pip-audit produced invalid JSON payload in {fn} (rc={rc})")
+              vulns = sum(len(d.get("vulns", [])) for d in data["dependencies"])
+              Path(out_fn).write_text(
+                  json.dumps({"exit_code": rc, "packages_scanned": len(data["dependencies"]), "vuln_records": vulns}, indent=2),
+                  encoding="utf-8",
+              )
+              if rc not in (0, 1):
+                  raise SystemExit(f"pip-audit execution failed on {fn} (rc={rc})")
+          PY
+
+      - name: Run pinned cargo-audit on amde_v75_core and legacy Rust locks
+        run: |
+          cargo install --locked cargo-audit --version 0.23.0 --quiet
+          set +e
+          cargo audit --file rust/amde_v75_core/Cargo.lock --json > dist/cargo_audit_v75_core.json
+          V75_RC=$?
+          cargo audit --file rust/Cargo.lock --json > dist/cargo_audit_legacy_acr.json
+          LEG_RC=$?
+          set -e
+          python - <<'PY' "$V75_RC" "$LEG_RC"
+          import json, sys
+          from pathlib import Path
+          v75_rc, leg_rc = int(sys.argv[1]), int(sys.argv[2])
+          for fn in ("dist/cargo_audit_v75_core.json", "dist/cargo_audit_legacy_acr.json"):
+              json.loads(Path(fn).read_text(encoding="utf-8"))
+          Path("dist/cargo_audit_status.json").write_text(
+              json.dumps({"v75_core_rc": v75_rc, "legacy_acr_rc": leg_rc}, indent=2),
+              encoding="utf-8",
+          )
+          if v75_rc != 0:
+              raise SystemExit(f"cargo-audit amde_v75_core failed or reported advisories (rc={v75_rc})")
+          if leg_rc not in (0, 1):
+              raise SystemExit(f"cargo-audit legacy lock execution error (rc={leg_rc})")
+          PY
+
+      - name: Generate live security report & strict CycloneDX 1.5 validation
+        env:
+          STRICT_ADV: ${{ inputs.strict_advisories }}
+        run: |
+          WHL=$(ls dist/*.whl)
+          STRICT_FLAG=""
+          if [ "$STRICT_ADV" = "true" ]; then
+            STRICT_FLAG="--strict-advisories"
+          fi
+          /tmp/amde_full_venv/bin/python scripts/security_supply_chain_audit.py \
+            --wheel-path "$WHL" \
+            --exclude-build-tools \
+            --pip-audit-json dist/pip_audit_report.json \
+            --cargo-audit-json dist/cargo_audit_v75_core.json \
+            --sbom-out dist/amde_v8_sbom.cdx.json \
+            --report-out dist/amde_v8_security_report.json \
+            $STRICT_FLAG
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from cyclonedx.validation.json import JsonStrictValidator
+          from cyclonedx.schema import SchemaVersion
+          for fn in ("dist/amde_v8_sbom_classic.cdx.json", "dist/amde_v8_sbom.cdx.json"):
+              raw = Path(fn).read_text(encoding="utf-8")
+              doc = json.loads(raw)
+              assert doc["bomFormat"] == "CycloneDX" and doc["specVersion"] == "1.5"
+              assert doc["metadata"].get("tools"), f"Missing metadata.tools in {fn}"
+              assert doc["metadata"]["component"].get("hashes"), f"Missing root wheel hash in {fn}"
+              assert len(doc.get("dependencies", [])) > 0, f"Missing dependency graph in {fn}"
+              assert all("purl" in c and "bom-ref" in c for c in doc["components"])
+              err = JsonStrictValidator(SchemaVersion.V1_5).validate_str(raw)
+              if err is not None:
+                  raise SystemExit(f"CycloneDX 1.5 strict validation failed for {fn}: {err}")
+              print(f"CYCLONEDX_1_5_STRICT_VALID=PASS file={fn} components={len(doc['components'])}")
+          PY
+
+      - name: Generate and verify SHA256SUMS covering ALL release metadata artifacts
+        run: |
+          cd dist
+          sha256sum *.whl *.tar.gz *.cdx.json amde_v8_security_report.json pip_audit_*.json cargo_audit_*.json > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Upload unsigned distribution bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: v8-release-bundle
+          path: dist/
+          retention-days: 14
+
+  sign-keyless-sigstore:
+    name: Keyless OIDC + Sigstore Sign & Verify (Opt-In)
+    needs: build-sbom-and-audits
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_sigstore_sign == true && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v8.')) }}
+    environment: release-signing
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout hash-pinned Sigstore lockfiles
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Download distribution bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: v8-release-bundle
+          path: dist/
+
+      - name: Verify downloaded artifact SHA-256 checksums before signing
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Set up Python 3.12 for Sigstore
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install hash-pinned pip and Sigstore toolchain
+        run: |
+          python -m pip install --no-deps --require-hashes --only-binary=:all: -r .github/requirements-sigstore-pip.lock
+          python -m pip install --no-deps --require-hashes --only-binary=:all: -r .github/requirements-sigstore-ci.lock
+          python -m pip check
+
+      - name: Sign release artifacts, SBOMs, and SHA256SUMS with keyless GitHub OIDC
+        run: |
+          set -euo pipefail
+          WHL=$(ls dist/*.whl)
+          SDIST=$(ls dist/*.tar.gz)
+          for f in "$WHL" "$SDIST" "dist/amde_v8_sbom_classic.cdx.json" "dist/amde_v8_sbom.cdx.json" "dist/SHA256SUMS.txt"; do
+            test -s "$f"
+            python -m sigstore sign --bundle "${f}.sigstore.json" "$f"
+            test -s "${f}.sigstore.json"
+          done
+
+      - name: Verify Sigstore bundles and write companion checksums covering ALL assets
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_REF: ${{ github.ref }}
+          GH_SHA: ${{ github.sha }}
+          GH_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          CERT_ID="https://github.com/${GH_REPO}/.github/workflows/release-v8.yml@${GH_REF}"
+          ISSUER="https://token.actions.githubusercontent.com"
+          WHL=$(ls dist/*.whl)
+          SDIST=$(ls dist/*.tar.gz)
+          for f in "$WHL" "$SDIST" "dist/amde_v8_sbom_classic.cdx.json" "dist/amde_v8_sbom.cdx.json" "dist/SHA256SUMS.txt"; do
+            python -m sigstore verify identity \
+              --bundle "${f}.sigstore.json" \
+              --cert-identity "$CERT_ID" \
+              --cert-oidc-issuer "$ISSUER" \
+              "$f"
+          done
+          python - <<'PY' "$CERT_ID" "$ISSUER" "$WHL" "$SDIST"
+          import hashlib, json, os, subprocess, sys
+          from pathlib import Path
+          cert_id, issuer, whl, sdist = sys.argv[1:5]
+          sigstore_ver = subprocess.check_output([sys.executable, "-m", "sigstore", "--version"], text=True).strip()
+          targets = [Path(whl), Path(sdist), Path("dist/amde_v8_sbom_classic.cdx.json"), Path("dist/amde_v8_sbom.cdx.json"), Path("dist/SHA256SUMS.txt")]
+          entries = []
+          for p in targets:
+              bp = Path(f"{p}.sigstore.json")
+              bundle = json.loads(bp.read_text(encoding="utf-8"))
+              tlog = bundle.get("verificationMaterial", {}).get("tlogEntries", [])
+              if len(tlog) < 1:
+                  raise SystemExit(f"Missing Rekor transparency-log entry in {bp}")
+              entries.append({
+                  "artifact": p.name,
+                  "artifact_sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+                  "bundle": bp.name,
+                  "bundle_sha256": hashlib.sha256(bp.read_bytes()).hexdigest(),
+                  "media_type": bundle.get("mediaType"),
+                  "rekor_tlog_entries_count": len(tlog),
+                  "rekor_log_indices": [e.get("logIndex") for e in tlog],
+                  "verified": True,
+              })
+          receipt = {
+              "schema": "amde-v8-sigstore-verification/1.1.0",
+              "signing_status": "KEYLESS_SIGSTORE_OIDC_VERIFIED",
+              "production_signed": os.environ["GH_REF"].startswith("refs/tags/v8."),
+              "repository": os.environ["GH_REPO"],
+              "ref": os.environ["GH_REF"],
+              "commit_sha": os.environ["GH_SHA"],
+              "run_id": os.environ["GH_RUN_ID"],
+              "sigstore_version": sigstore_ver,
+              "cert_identity": cert_id,
+              "cert_oidc_issuer": issuer,
+              "artifacts": entries,
+          }
+          Path("dist/sigstore_verification_report.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          # Update security report signing_status truthfully after Sigstore verification succeeds.
+          sec_path = Path("dist/amde_v8_security_report.json")
+          if sec_path.is_file():
+              sec = json.loads(sec_path.read_text(encoding="utf-8"))
+              sec["signing_status"] = "KEYLESS_SIGSTORE_OIDC_VERIFIED"
+              sec_path.write_text(json.dumps(sec, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          PY
+          cd dist
+          sha256sum *.whl *.tar.gz *.cdx.json amde_v8_security_report.json pip_audit_*.json cargo_audit_*.json *.sigstore.json sigstore_verification_report.json SHA256SUMS.txt > SHA256SUMS_ALL_ASSETS.txt
+          sha256sum -c SHA256SUMS_ALL_ASSETS.txt
+
+      - name: Upload signed release bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: v8-release-signed-bundle
+          path: dist/
+          retention-days: 30
