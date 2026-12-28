@@ -1,44 +1,119 @@
 {
-  "schema": "amde-benchmark-frameworks/1.0.0",
+  "schema": "amde-benchmark-frameworks/1.1.0",
   "python_version": "3.12",
+  "base_image_tag": "python:3.12-slim",
+  "base_image_digest": "python@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "notes": "Synced to exact Dockerfiles in .github/workflows/benchmark-v8-track-a.yml and observed env_full/pip_freeze_*.txt lockfiles. Discloses version skews, presets, and backend differences.",
   "frameworks": {
     "amde_v8_automl": {
       "role": "system_under_evaluation",
       "license": "MIT",
       "install_mode": "v8_release_wheel",
       "extra": "v7-compat",
-      "note": "Exact signed AMDE V8.0.0 wheel (AMDEClassifier/AMDERegressor). Discloses optional lightgbm==4.7.0 CVE-2026-92786."
+      "native_backend": "python_fallback (0 native binaries in published v8.0.0 wheel; AMDE_DISABLE_NATIVE_BUILD=1)",
+      "api_and_objective": "AMDEClassifier(metric='balanced_accuracy') / AMDERegressor(metric='neg_rmse') — NOT new amde_v8 AdaptiveDiscoveryEngine or ANMC",
+      "observed_key_versions": {
+        "amde-automl": "8.0.0",
+        "scikit-learn": "1.10.0",
+        "pandas": "3.1.2",
+        "numpy": "2.5.5",
+        "xgboost": "3.5.0",
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "pillow": "13.0.0"
+      },
+      "note": "Exact signed AMDE V8.0.0 wheel (AMDEClassifier/AMDERegressor via [v7-compat]). Discloses optional lightgbm==4.7.0 CVE-2026-92786 and pillow==13.0.0 CVE-2026-137940 (via matplotlib)."
     },
     "amde_v7_1_1": {
       "role": "internal_historical_reference",
       "license": "MIT",
       "install_mode": "v7_1_1_release_wheels",
-      "packages": ["amde-automl==7.1.1", "amde-v7-native==7.1.1"]
+      "packages": ["amde-automl==7.1.1", "amde-v7-native==7.1.1"],
+      "native_backend": "amde-v7-native==7.1.1 (Rust PyO3 wheel installed)",
+      "api_and_objective": "AMDEClassifier(metric='balanced_accuracy') / AMDERegressor(metric='neg_rmse')",
+      "observed_key_versions": {
+        "amde-automl": "7.1.1",
+        "amde-v7-native": "7.1.1",
+        "scikit-learn": "1.10.0",
+        "pandas": "3.1.2",
+        "xgboost": "3.5.0",
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "pillow": "13.0.0"
+      }
     },
     "flaml": {
       "role": "external_automl_contender",
       "license": "MIT",
-      "pip_specs": ["flaml[automl]==2.8.0", "openml>=0.14.0", "scikit-learn>=1.5", "pandas>=2.0"]
+      "pip_specs": ["flaml[automl]==2.8.0", "openml>=0.14.0", "scikit-learn>=1.6,<1.8", "pandas>=2.0"],
+      "api_and_objective": "AutoML.fit(metric='roc_auc'|'log_loss'|'rmse', time_budget=60)",
+      "observed_key_versions": {
+        "flaml": "2.8.0",
+        "scikit-learn": "1.7.2",
+        "pandas": "3.1.2",
+        "xgboost": "2.1.4",
+        "lightgbm": "4.7.0"
+      }
     },
     "autogluon_tabular": {
       "role": "external_automl_contender",
       "license": "Apache-2.0",
-      "pip_specs": ["autogluon.tabular[lightgbm,catboost,xgboost]==1.6.4", "openml>=0.14.0"]
+      "pip_specs": ["autogluon.tabular[lightgbm,catboost,xgboost]==1.6.4", "openml>=0.14.0"],
+      "preset_or_config": "Default preset (no presets= passed -> medium_quality; exits early at median 13.65s under 60s limit)",
+      "api_and_objective": "TabularPredictor(eval_metric='roc_auc'|'log_loss'|'root_mean_squared_error').fit(time_limit=60)",
+      "observed_key_versions": {
+        "scikit-learn": "1.9.1",
+        "pandas": "2.3.3",
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "pillow": "13.0.0"
+      }
     },
     "lightautoml": {
       "role": "external_automl_contender",
       "license": "Apache-2.0",
-      "pip_specs": ["lightautoml==0.4.2", "openml>=0.14.0"]
+      "pip_specs": ["--index-url https://download.pytorch.org/whl/cpu torch>=2.2,<2.7", "lightautoml==0.4.2", "scikit-learn>=1.6,<1.8", "openml>=0.14.0"],
+      "preset_or_config": "use_algos=[['linear_l2', 'lgb', 'lgb_tuned', 'cb', 'cb_tuned']]",
+      "api_and_objective": "TabularAutoML(task=Task('binary'|'multiclass'|'reg'), timeout=60)",
+      "observed_key_versions": {
+        "lightautoml": "0.4.2",
+        "scikit-learn": "1.7.2",
+        "pandas": "3.1.2",
+        "torch": "2.6.0+cpu",
+        "xgboost": "2.1.4",
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "pillow": "13.0.0"
+      }
     },
     "mljar_supervised": {
       "role": "external_automl_contender",
       "license": "MIT",
-      "pip_specs": ["mljar-supervised==1.4.1", "openml>=0.14.0"]
+      "pip_specs": ["mljar-supervised==1.4.1", "openml>=0.14.0"],
+      "preset_or_config": "mode='Explain' when budget_s <= 60 (disables tuning, stacking, and golden features)",
+      "api_and_objective": "AutoML(mode='Explain', eval_metric='auc'|'logloss'|'rmse', total_time_limit=60)",
+      "observed_key_versions": {
+        "scikit-learn": "1.10.0",
+        "pandas": "3.1.2",
+        "lightgbm": "4.7.0",
+        "catboost": "1.2.10",
+        "pillow": "13.0.0"
+      }
     },
     "tpot": {
       "role": "external_automl_contender",
       "license": "LGPL-3.0",
-      "pip_specs": ["tpot==1.1.0", "openml>=0.14.0"]
+      "pip_specs": ["tpot==1.1.0", "scikit-learn>=1.6,<1.8", "setuptools<81", "openml>=0.14.0"],
+      "preset_or_config": "search_space='linear', max_eval_time_mins=0.25 (not default GP space); hard-label predict_proba fallback possible when estimator lacks predict_proba",
+      "api_and_objective": "TPOTEstimator(search_space='linear', max_eval_time_mins=0.25); 83/83 completed folds exceeded 60s (median 73.57s, max 85.72s) and 10/93 errored",
+      "observed_key_versions": {
+        "tpot": "1.1.0",
+        "scikit-learn": "1.7.2",
+        "pandas": "3.1.2",
+        "xgboost": "3.5.0",
+        "lightgbm": "4.7.0",
+        "pillow": "13.0.0"
+      }
     },
     "gama": {
       "role": "external_automl_contender",
@@ -50,12 +125,20 @@
     "sklearn_rf": {
       "role": "reference_estimator_not_automl",
       "license": "BSD-3-Clause",
-      "pip_specs": ["scikit-learn>=1.5", "pandas>=2.0", "openml>=0.14.0"]
+      "pip_specs": ["scikit-learn>=1.5", "pandas>=2.0", "openml>=0.14.0"],
+      "observed_key_versions": {
+        "scikit-learn": "1.10.0",
+        "pandas": "3.1.2"
+      }
     },
     "sklearn_hgb": {
       "role": "reference_estimator_not_automl",
       "license": "BSD-3-Clause",
-      "pip_specs": ["scikit-learn>=1.5", "pandas>=2.0", "openml>=0.14.0"]
+      "pip_specs": ["scikit-learn>=1.5", "pandas>=2.0", "openml>=0.14.0"],
+      "observed_key_versions": {
+        "scikit-learn": "1.10.0",
+        "pandas": "3.1.2"
+      }
     }
   }
 }

@@ -44,32 +44,32 @@
 ### `regression` — `r2` (`n=12` common complete tasks)
 `flaml`: **3.08**, `amde_v7_1_1`: **3.50**, `amde_v8_automl`: **3.67**, `autogluon_tabular`: **3.88**, `lightautoml`: **4.00**, `mljar_supervised`: **5.83**, `sklearn_hgb`: **6.42**, `sklearn_rf`: **6.46**, `tpot`: **8.17**
 
-## Sensitivity: Regression Excluding `Brazilian_houses` (`359938`, `n=11` — below n=12 power floor)
+## Sensitivity: Regression Excluding `Brazilian_houses` (`359938`, `n=11`, Holm `m=8`)
 
-| Contender | n | V8 Mean RMSE | Oth Mean RMSE | Mean R2 Diff (V8-Oth) | W/T/L (RMSE) | p_raw (RMSE) | p_raw (log RMSE) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `amde_v7_1_1` | 11 | 9.898 | 9.906 | +0.0011 | 4/1/6 | 0.5566 | 0.5566 |
-| `autogluon_tabular` | 11 | 9.898 | 9.923 | -0.0019 | 5/1/5 | 0.7002 | 0.8984 |
-| `flaml` | 11 | 9.898 | 9.954 | +0.0018 | 5/0/6 | 0.7646 | 0.7646 |
-| `lightautoml` | 11 | 9.898 | 10.204 | +0.0003 | 6/1/4 | 0.3203 | 0.3652 |
-| `mljar_supervised` | 11 | 9.898 | 9.995 | +0.0094 | 9/0/2 | 0.1016 | 0.0674 |
-| `sklearn_hgb` | 11 | 9.898 | 10.134 | +0.0104 | 10/0/1 | 0.0029 | 0.0029 |
-| `sklearn_rf` | 11 | 9.898 | 10.375 | +0.0111 | 9/0/2 | 0.0322 | 0.0830 |
-| `tpot` | 11 | 9.898 | 14.940 | +0.1849 | 11/0/0 | 0.0010 | 0.0010 |
+| Contender | n | V8 Mean RMSE | Oth Mean RMSE | Mean R2 Diff (V8-Oth) | W/T/L (RMSE) | p_raw (RMSE) | p_holm (RMSE) | p_raw (log RMSE) | p_holm (log RMSE) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `amde_v7_1_1` | 11 | 9.898 | 9.906 | +0.0011 | 4/1/6 | 0.5566 | 1.0000 | 0.5566 | 1.0000 |
+| `autogluon_tabular` | 11 | 9.898 | 9.923 | -0.0019 | 5/1/5 | 0.7002 | 1.0000 | 0.8984 | 1.0000 |
+| `flaml` | 11 | 9.898 | 9.954 | +0.0018 | 5/0/6 | 0.7646 | 1.0000 | 0.7646 | 1.0000 |
+| `lightautoml` | 11 | 9.898 | 10.204 | +0.0003 | 6/1/4 | 0.3203 | 0.9609 | 0.3652 | 0.9609 |
+| `mljar_supervised` | 11 | 9.898 | 9.995 | +0.0094 | 9/0/2 | 0.1016 | 0.5078 | 0.0674 | 0.3369 |
+| `sklearn_hgb` | 11 | 9.898 | 10.134 | +0.0104 | 10/0/1 | 0.0029 | **0.0205** | 0.0029 | **0.0205** |
+| `sklearn_rf` | 11 | 9.898 | 10.375 | +0.0111 | 9/0/2 | 0.0322 | 0.1934 | 0.0830 | 0.3369 |
+| `tpot` | 11 | 9.898 | 14.940 | +0.1849 | 11/0/0 | 0.0010 | **0.0078** | 0.0010 | **0.0078** |
 
 ## Sensitivity: Binary & Multiclass `balanced_accuracy` (Metric AMDE Optimizes)
 
-### `binary` (`n=12`)
-| Contender | V8 Mean | Oth Mean | Diff (V8-Oth) | W/T/L | p_raw |
-|---|---:|---:|---:|---:|---:|
-| `amde_v7_1_1` | 0.8265 | 0.8299 | -0.0034 | 4/4/4 | 0.8438 |
-| `autogluon_tabular` | 0.8265 | 0.8239 | +0.0026 | 5/0/7 | 0.8501 |
-| `flaml` | 0.8265 | 0.8136 | +0.0129 | 8/1/3 | 0.1514 |
-| `lightautoml` | 0.8265 | 0.8062 | +0.0203 | 9/0/3 | 0.0342 |
-| `mljar_supervised` | 0.8265 | 0.8124 | +0.0141 | 12/0/0 | 0.0005 |
-| `sklearn_hgb` | 0.8265 | 0.8221 | +0.0044 | 7/0/5 | 0.2334 |
-| `sklearn_rf` | 0.8265 | 0.8179 | +0.0086 | 8/0/4 | 0.2036 |
-| `tpot` | 0.8265 | 0.7890 | +0.0375 | 11/0/1 | 0.0015 |
+### `binary` (`n=12`, Holm `m=8`)
+| Contender | V8 Mean | Oth Mean | Diff (V8-Oth) | W/T/L | p_raw | p_holm |
+|---|---:|---:|---:|---:|---:|---:|
+| `amde_v7_1_1` | 0.8265 | 0.8299 | -0.0034 | 4/4/4 | 0.8438 | 1.0000 |
+| `autogluon_tabular` | 0.8265 | 0.8239 | +0.0026 | 5/0/7 | 0.8501 | 1.0000 |
+| `flaml` | 0.8265 | 0.8136 | +0.0129 | 8/1/3 | 0.1514 | 0.7568 |
+| `lightautoml` | 0.8265 | 0.8062 | +0.0203 | 9/0/3 | 0.0342 | 0.2051 |
+| `mljar_supervised` | 0.8265 | 0.8124 | +0.0141 | 12/0/0 | 0.0005 | **0.0039** |
+| `sklearn_hgb` | 0.8265 | 0.8221 | +0.0044 | 7/0/5 | 0.2334 | 0.8145 |
+| `sklearn_rf` | 0.8265 | 0.8179 | +0.0086 | 8/0/4 | 0.2036 | 0.8145 |
+| `tpot` | 0.8265 | 0.7890 | +0.0375 | 11/0/1 | 0.0015 | **0.0103** |
 
 ### `multiclass` (`n=7`)
 | Contender | V8 Mean | Oth Mean | Diff (V8-Oth) | W/T/L | p_raw |
@@ -83,17 +83,19 @@
 | `sklearn_rf` | 0.6598 | 0.6549 | +0.0049 | 5/0/2 | 0.2969 |
 | `tpot` | 0.6598 | 0.5987 | +0.0611 | 6/0/1 | 0.0781 |
 
-## Memory Audit (`cgroup memory.peak` vs `RUSAGE` note)
+## Memory Audit (Container-Lifetime `cgroup memory.peak` Watermark vs `RUSAGE_SELF`)
 
-- `amde_v7_1_1`: median=`695.32 MiB`, max=`695.32 MiB` (container-lifetime `cgroup memory.peak` watermark)
-- `amde_v8_automl`: median=`614.84 MiB`, max=`667.68 MiB` (container-lifetime `cgroup memory.peak` watermark)
-- `autogluon_tabular`: median=`1187.08 MiB`, max=`2048.00 MiB` (container-lifetime `cgroup memory.peak` watermark)
-- `flaml`: median=`517.93 MiB`, max=`1062.91 MiB` (container-lifetime `cgroup memory.peak` watermark)
-- `lightautoml`: median=`1231.17 MiB`, max=`1231.17 MiB` (container-lifetime `cgroup memory.peak` watermark)
-- `mljar_supervised`: median=`936.35 MiB`, max=`1055.90 MiB` (container-lifetime `cgroup memory.peak` watermark)
-- `sklearn_hgb`: median=`194.01 MiB`, max=`223.91 MiB` (container-lifetime `cgroup memory.peak` watermark)
-- `sklearn_rf`: median=`474.96 MiB`, max=`1611.96 MiB` (container-lifetime `cgroup memory.peak` watermark)
-- `tpot`: median=`893.16 MiB`, max=`1182.99 MiB` (container-lifetime `cgroup memory.peak` watermark)
+> **Warning (F-BENCH-01):** `cgroup memory.peak` is strictly monotonically non-decreasing inside one container across all sequential folds — do **not** interpret its median as per-fold Peak RSS.
+
+- `amde_v7_1_1`: container max=`695.32 MiB` (`86/93` folds at max); `RUSAGE_SELF` median=`341.14 MiB`, max=`474.86 MiB`
+- `amde_v8_automl`: container max=`667.68 MiB` (`23/93` folds at max); `RUSAGE_SELF` median=`337.51 MiB`, max=`471.27 MiB`
+- `autogluon_tabular`: container max=`2048.00 MiB` (`4/93` folds at max); `RUSAGE_SELF` median=`439.59 MiB`, max=`1517.52 MiB`
+- `flaml`: container max=`1062.91 MiB` (`30/93` folds at max); `RUSAGE_SELF` median=`316.43 MiB`, max=`1150.56 MiB`
+- `lightautoml`: container max=`1231.17 MiB` (`80/93` folds at max); `RUSAGE_SELF` median=`719.82 MiB`, max=`930.80 MiB`
+- `mljar_supervised`: container max=`1055.90 MiB` (`9/93` folds at max); `RUSAGE_SELF` median=`537.02 MiB`, max=`672.55 MiB`
+- `sklearn_hgb`: container max=`223.91 MiB` (`1/93` folds at max); `RUSAGE_SELF` median=`248.44 MiB`, max=`279.19 MiB`
+- `sklearn_rf`: container max=`1611.96 MiB` (`3/93` folds at max); `RUSAGE_SELF` median=`299.08 MiB`, max=`1666.00 MiB`
+- `tpot`: container max=`1182.99 MiB` (`17/83` folds at max); `RUSAGE_SELF` median=`383.93 MiB`, max=`417.73 MiB`
 
 ## Failures Detail
 

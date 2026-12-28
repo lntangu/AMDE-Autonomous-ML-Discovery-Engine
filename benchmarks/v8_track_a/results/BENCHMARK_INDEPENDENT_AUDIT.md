@@ -28,3 +28,8 @@
 - `sklearn_hgb_rerun5.jsonl`: `7e700993485bb54c4854eeef6941ac37abb9025a1a2e85b95b76af3d706e31b7`
 - `sklearn_rf_rerun5.jsonl`: `dd731e6237d58238b9bb7ab74091b165b765fd0fd74f87f93b2233bae1d6869f`
 - `tpot_rerun5.jsonl`: `a426143b3f32bd8a6d6603715c2a2c194820e783e52a100f25b48790eb37d6be`
+
+## Archived Provenance Receipts (Added 2026-12-28 Before 30-Day Artifact Expiry)
+- `env_rerun5/` (`9` `env_*.json` + `9` `pip_freeze_*.txt` from run `52245557498`): `pip_freeze_*.txt` `9/9` identical to `env_full/`; `env_*.json` differs on `stage` (`9/9`) and `platform` (`azure -> aws` on `amde_v7_1_1`, `sklearn_hgb`, `sklearn_rf`).
+- `provenance/base_image_digest.txt`: `python@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76` (identical across all `18` jobs).
+- `provenance/host_info_summary.json`: structured OS/kernel/CPU/RAM/cgroup summary for all `18` AWS/Azure GitHub-hosted jobs.

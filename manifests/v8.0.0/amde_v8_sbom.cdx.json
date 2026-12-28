@@ -1,277 +1,3952 @@
 {
+  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
-  "component": {
-    "name": "amde-v8-unified",
-    "type": "application"
-  },
-  "components_count": 44,
-  "python_components": [
+  "components": [
     {
-      "ecosystem": "pypi",
-      "name": "amde-automl",
+      "bom-ref": "pkg:cargo/amde_acr@7.1.1",
+      "name": "amde_acr",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/amde_acr@7.1.1",
       "type": "library",
-      "version": "6.0.0b1"
+      "version": "7.1.1"
     },
     {
-      "ecosystem": "pypi",
-      "name": "numpy",
+      "bom-ref": "pkg:cargo/amde_algir@7.1.1",
+      "name": "amde_algir",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/amde_algir@7.1.1",
       "type": "library",
-      "version": "2.5.4"
+      "version": "7.1.1"
     },
     {
-      "ecosystem": "pypi",
-      "name": "scipy",
+      "bom-ref": "pkg:cargo/amde_egraph@7.1.1",
+      "name": "amde_egraph",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/amde_egraph@7.1.1",
       "type": "library",
-      "version": "1.18.1"
+      "version": "7.1.1"
     },
     {
-      "ecosystem": "pypi",
-      "name": "pandas",
+      "bom-ref": "pkg:cargo/amde_py@7.1.1",
+      "name": "amde_py",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/amde_py@7.1.1",
       "type": "library",
-      "version": "3.1.0"
+      "version": "7.1.1"
     },
     {
-      "ecosystem": "pypi",
-      "name": "scikit-learn",
-      "type": "library",
-      "version": "1.9.1"
-    },
-    {
-      "ecosystem": "pypi",
-      "name": "psutil",
-      "type": "library",
-      "version": "7.2.2"
-    },
-    {
-      "ecosystem": "pypi",
-      "name": "pyarrow",
-      "type": "library",
-      "version": "26.0.1"
-    },
-    {
-      "ecosystem": "pypi",
-      "name": "pillow",
-      "type": "library",
-      "version": "13.0.0"
-    },
-    {
-      "ecosystem": "pypi",
-      "name": "networkx",
-      "type": "library",
-      "version": "3.6.1"
-    },
-    {
-      "ecosystem": "pypi",
-      "name": "torch",
-      "type": "library",
-      "version": "2.14.1+cpu"
-    },
-    {
-      "ecosystem": "pypi",
-      "name": "xgboost",
-      "type": "library",
-      "version": "2.1.4"
-    },
-    {
-      "ecosystem": "pypi",
-      "name": "catboost",
-      "type": "library",
-      "version": "1.2.10"
-    },
-    {
-      "ecosystem": "pypi",
-      "name": "lightgbm",
-      "type": "library",
-      "version": "4.7.0"
-    }
-  ],
-  "rust_components": [
-    {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/amde_v75_core@7.5.0-alpha.1",
       "name": "amde_v75_core",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/amde_v75_core@7.5.0-alpha.1",
       "type": "library",
       "version": "7.5.0-alpha.1"
     },
     {
-      "ecosystem": "crates.io",
-      "name": "block-buffer",
-      "type": "library",
-      "version": "0.10.4"
-    },
-    {
-      "ecosystem": "crates.io",
-      "name": "cfg-if",
-      "type": "library",
-      "version": "1.0.5"
-    },
-    {
-      "ecosystem": "crates.io",
-      "name": "cpufeatures",
-      "type": "library",
-      "version": "0.2.17"
-    },
-    {
-      "ecosystem": "crates.io",
-      "name": "crypto-common",
+      "bom-ref": "pkg:cargo/android_system_properties@0.1.7",
+      "name": "android_system_properties",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/android_system_properties@0.1.7",
       "type": "library",
       "version": "0.1.7"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/arrayvec@0.7.9",
+      "name": "arrayvec",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/arrayvec@0.7.9",
+      "type": "library",
+      "version": "0.7.9"
+    },
+    {
+      "bom-ref": "pkg:cargo/ash@0.38.0+1.3.281",
+      "name": "ash",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/ash@0.38.0+1.3.281",
+      "type": "library",
+      "version": "0.38.0+1.3.281"
+    },
+    {
+      "bom-ref": "pkg:cargo/autocfg@1.5.1",
+      "name": "autocfg",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/autocfg@1.5.1",
+      "type": "library",
+      "version": "1.5.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/bit-set@0.8.0",
+      "name": "bit-set",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/bit-set@0.8.0",
+      "type": "library",
+      "version": "0.8.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/bit-vec@0.8.0",
+      "name": "bit-vec",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/bit-vec@0.8.0",
+      "type": "library",
+      "version": "0.8.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/bitflags@1.3.2",
+      "name": "bitflags",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/bitflags@1.3.2",
+      "type": "library",
+      "version": "1.3.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/bitflags@2.13.2",
+      "name": "bitflags",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/bitflags@2.13.2",
+      "type": "library",
+      "version": "2.13.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/block-buffer@0.10.4",
+      "name": "block-buffer",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/block-buffer@0.10.4",
+      "type": "library",
+      "version": "0.10.4"
+    },
+    {
+      "bom-ref": "pkg:cargo/block@0.1.6",
+      "name": "block",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/block@0.1.6",
+      "type": "library",
+      "version": "0.1.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/bumpalo@3.20.4",
+      "name": "bumpalo",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/bumpalo@3.20.4",
+      "type": "library",
+      "version": "3.20.4"
+    },
+    {
+      "bom-ref": "pkg:cargo/bytemuck@1.25.2",
+      "name": "bytemuck",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/bytemuck@1.25.2",
+      "type": "library",
+      "version": "1.25.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/bytemuck_derive@1.12.1",
+      "name": "bytemuck_derive",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/bytemuck_derive@1.12.1",
+      "type": "library",
+      "version": "1.12.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/cfg-if@1.0.5",
+      "name": "cfg-if",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/cfg-if@1.0.5",
+      "type": "library",
+      "version": "1.0.5"
+    },
+    {
+      "bom-ref": "pkg:cargo/cfg_aliases@0.2.2",
+      "name": "cfg_aliases",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/cfg_aliases@0.2.2",
+      "type": "library",
+      "version": "0.2.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/codespan-reporting@0.11.1",
+      "name": "codespan-reporting",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/codespan-reporting@0.11.1",
+      "type": "library",
+      "version": "0.11.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/core-foundation-sys@0.8.7",
+      "name": "core-foundation-sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/core-foundation-sys@0.8.7",
+      "type": "library",
+      "version": "0.8.7"
+    },
+    {
+      "bom-ref": "pkg:cargo/core-foundation@0.9.4",
+      "name": "core-foundation",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/core-foundation@0.9.4",
+      "type": "library",
+      "version": "0.9.4"
+    },
+    {
+      "bom-ref": "pkg:cargo/core-graphics-types@0.1.3",
+      "name": "core-graphics-types",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/core-graphics-types@0.1.3",
+      "type": "library",
+      "version": "0.1.3"
+    },
+    {
+      "bom-ref": "pkg:cargo/cpufeatures@0.2.17",
+      "name": "cpufeatures",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/cpufeatures@0.2.17",
+      "type": "library",
+      "version": "0.2.17"
+    },
+    {
+      "bom-ref": "pkg:cargo/crossbeam-deque@0.8.8",
+      "name": "crossbeam-deque",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/crossbeam-deque@0.8.8",
+      "type": "library",
+      "version": "0.8.8"
+    },
+    {
+      "bom-ref": "pkg:cargo/crossbeam-epoch@0.9.21",
+      "name": "crossbeam-epoch",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/crossbeam-epoch@0.9.21",
+      "type": "library",
+      "version": "0.9.21"
+    },
+    {
+      "bom-ref": "pkg:cargo/crossbeam-utils@0.8.23",
+      "name": "crossbeam-utils",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/crossbeam-utils@0.8.23",
+      "type": "library",
+      "version": "0.8.23"
+    },
+    {
+      "bom-ref": "pkg:cargo/crypto-common@0.1.7",
+      "name": "crypto-common",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/crypto-common@0.1.7",
+      "type": "library",
+      "version": "0.1.7"
+    },
+    {
+      "bom-ref": "pkg:cargo/digest@0.10.7",
       "name": "digest",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/digest@0.10.7",
       "type": "library",
       "version": "0.10.7"
     },
     {
-      "ecosystem": "crates.io",
-      "name": "generic-array",
+      "bom-ref": "pkg:cargo/document-features@0.2.12",
+      "name": "document-features",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/document-features@0.2.12",
       "type": "library",
-      "version": "0.14.7"
+      "version": "0.2.12"
     },
     {
-      "ecosystem": "crates.io",
-      "name": "heck",
+      "bom-ref": "pkg:cargo/either@1.19.0",
+      "name": "either",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/either@1.19.0",
+      "type": "library",
+      "version": "1.19.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/equivalent@1.0.3",
+      "name": "equivalent",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/equivalent@1.0.3",
+      "type": "library",
+      "version": "1.0.3"
+    },
+    {
+      "bom-ref": "pkg:cargo/foldhash@0.1.5",
+      "name": "foldhash",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/foldhash@0.1.5",
+      "type": "library",
+      "version": "0.1.5"
+    },
+    {
+      "bom-ref": "pkg:cargo/foreign-types-macros@0.2.4",
+      "name": "foreign-types-macros",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/foreign-types-macros@0.2.4",
+      "type": "library",
+      "version": "0.2.4"
+    },
+    {
+      "bom-ref": "pkg:cargo/foreign-types-shared@0.3.1",
+      "name": "foreign-types-shared",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/foreign-types-shared@0.3.1",
+      "type": "library",
+      "version": "0.3.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/foreign-types@0.5.0",
+      "name": "foreign-types",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/foreign-types@0.5.0",
       "type": "library",
       "version": "0.5.0"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/futures-core@0.3.34",
+      "name": "futures-core",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/futures-core@0.3.34",
+      "type": "library",
+      "version": "0.3.34"
+    },
+    {
+      "bom-ref": "pkg:cargo/futures-task@0.3.34",
+      "name": "futures-task",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/futures-task@0.3.34",
+      "type": "library",
+      "version": "0.3.34"
+    },
+    {
+      "bom-ref": "pkg:cargo/futures-util@0.3.34",
+      "name": "futures-util",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/futures-util@0.3.34",
+      "type": "library",
+      "version": "0.3.34"
+    },
+    {
+      "bom-ref": "pkg:cargo/generic-array@0.14.7",
+      "name": "generic-array",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/generic-array@0.14.7",
+      "type": "library",
+      "version": "0.14.7"
+    },
+    {
+      "bom-ref": "pkg:cargo/gl_generator@0.14.0",
+      "name": "gl_generator",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/gl_generator@0.14.0",
+      "type": "library",
+      "version": "0.14.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/glow@0.16.0",
+      "name": "glow",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/glow@0.16.0",
+      "type": "library",
+      "version": "0.16.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/glutin_wgl_sys@0.6.1",
+      "name": "glutin_wgl_sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/glutin_wgl_sys@0.6.1",
+      "type": "library",
+      "version": "0.6.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/gpu-alloc-types@0.3.1",
+      "name": "gpu-alloc-types",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/gpu-alloc-types@0.3.1",
+      "type": "library",
+      "version": "0.3.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/gpu-alloc@0.6.2",
+      "name": "gpu-alloc",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/gpu-alloc@0.6.2",
+      "type": "library",
+      "version": "0.6.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/gpu-allocator@0.27.0",
+      "name": "gpu-allocator",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/gpu-allocator@0.27.0",
+      "type": "library",
+      "version": "0.27.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/gpu-descriptor-types@0.2.0",
+      "name": "gpu-descriptor-types",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/gpu-descriptor-types@0.2.0",
+      "type": "library",
+      "version": "0.2.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/gpu-descriptor@0.3.2",
+      "name": "gpu-descriptor",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/gpu-descriptor@0.3.2",
+      "type": "library",
+      "version": "0.3.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/hashbrown@0.15.5",
+      "name": "hashbrown",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/hashbrown@0.15.5",
+      "type": "library",
+      "version": "0.15.5"
+    },
+    {
+      "bom-ref": "pkg:cargo/hashbrown@0.17.2",
+      "name": "hashbrown",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/hashbrown@0.17.2",
+      "type": "library",
+      "version": "0.17.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/heck@0.5.0",
+      "name": "heck",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/heck@0.5.0",
+      "type": "library",
+      "version": "0.5.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/hexf-parse@0.2.1",
+      "name": "hexf-parse",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/hexf-parse@0.2.1",
+      "type": "library",
+      "version": "0.2.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/indexmap@2.14.2",
+      "name": "indexmap",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/indexmap@2.14.2",
+      "type": "library",
+      "version": "2.14.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/itoa@1.0.19",
       "name": "itoa",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/itoa@1.0.19",
       "type": "library",
       "version": "1.0.19"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/jni-sys-macros@0.4.1",
+      "name": "jni-sys-macros",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/jni-sys-macros@0.4.1",
+      "type": "library",
+      "version": "0.4.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/jni-sys@0.3.1",
+      "name": "jni-sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/jni-sys@0.3.1",
+      "type": "library",
+      "version": "0.3.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/jni-sys@0.4.1",
+      "name": "jni-sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/jni-sys@0.4.1",
+      "type": "library",
+      "version": "0.4.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/js-sys@0.3.107",
+      "name": "js-sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/js-sys@0.3.107",
+      "type": "library",
+      "version": "0.3.107"
+    },
+    {
+      "bom-ref": "pkg:cargo/khronos-egl@6.0.0",
+      "name": "khronos-egl",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/khronos-egl@6.0.0",
+      "type": "library",
+      "version": "6.0.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/khronos_api@3.1.0",
+      "name": "khronos_api",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/khronos_api@3.1.0",
+      "type": "library",
+      "version": "3.1.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/libc@0.2.191",
       "name": "libc",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/libc@0.2.191",
       "type": "library",
       "version": "0.2.191"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/libloading@0.8.9",
+      "name": "libloading",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/libloading@0.8.9",
+      "type": "library",
+      "version": "0.8.9"
+    },
+    {
+      "bom-ref": "pkg:cargo/litrs@1.1.0",
+      "name": "litrs",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/litrs@1.1.0",
+      "type": "library",
+      "version": "1.1.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/lock_api@0.4.14",
+      "name": "lock_api",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/lock_api@0.4.14",
+      "type": "library",
+      "version": "0.4.14"
+    },
+    {
+      "bom-ref": "pkg:cargo/log@0.4.35",
+      "name": "log",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/log@0.4.35",
+      "type": "library",
+      "version": "0.4.35"
+    },
+    {
+      "bom-ref": "pkg:cargo/malloc_buf@0.0.6",
+      "name": "malloc_buf",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/malloc_buf@0.0.6",
+      "type": "library",
+      "version": "0.0.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/memchr@2.8.4",
       "name": "memchr",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/memchr@2.8.4",
       "type": "library",
       "version": "2.8.4"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/metal@0.31.0",
+      "name": "metal",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/metal@0.31.0",
+      "type": "library",
+      "version": "0.31.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/naga@24.0.0",
+      "name": "naga",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/naga@24.0.0",
+      "type": "library",
+      "version": "24.0.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/ndk-sys@0.5.0+25.2.9519653",
+      "name": "ndk-sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/ndk-sys@0.5.0+25.2.9519653",
+      "type": "library",
+      "version": "0.5.0+25.2.9519653"
+    },
+    {
+      "bom-ref": "pkg:cargo/num-traits@0.2.19",
+      "name": "num-traits",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/num-traits@0.2.19",
+      "type": "library",
+      "version": "0.2.19"
+    },
+    {
+      "bom-ref": "pkg:cargo/objc@0.2.7",
+      "name": "objc",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/objc@0.2.7",
+      "type": "library",
+      "version": "0.2.7"
+    },
+    {
+      "bom-ref": "pkg:cargo/once_cell@1.21.4",
       "name": "once_cell",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/once_cell@1.21.4",
       "type": "library",
       "version": "1.21.4"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/ordered-float@4.6.0",
+      "name": "ordered-float",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/ordered-float@4.6.0",
+      "type": "library",
+      "version": "4.6.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/parking_lot@0.12.5",
+      "name": "parking_lot",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/parking_lot@0.12.5",
+      "type": "library",
+      "version": "0.12.5"
+    },
+    {
+      "bom-ref": "pkg:cargo/parking_lot_core@0.9.12",
+      "name": "parking_lot_core",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/parking_lot_core@0.9.12",
+      "type": "library",
+      "version": "0.9.12"
+    },
+    {
+      "bom-ref": "pkg:cargo/paste@1.0.15",
+      "name": "paste",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/paste@1.0.15",
+      "type": "library",
+      "version": "1.0.15"
+    },
+    {
+      "bom-ref": "pkg:cargo/pin-project-lite@0.2.19",
+      "name": "pin-project-lite",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/pin-project-lite@0.2.19",
+      "type": "library",
+      "version": "0.2.19"
+    },
+    {
+      "bom-ref": "pkg:cargo/pkg-config@0.3.34",
+      "name": "pkg-config",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/pkg-config@0.3.34",
+      "type": "library",
+      "version": "0.3.34"
+    },
+    {
+      "bom-ref": "pkg:cargo/pollster@0.4.0",
+      "name": "pollster",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/pollster@0.4.0",
+      "type": "library",
+      "version": "0.4.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/portable-atomic@1.15.0",
       "name": "portable-atomic",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/portable-atomic@1.15.0",
       "type": "library",
       "version": "1.15.0"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/presser@0.3.1",
+      "name": "presser",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/presser@0.3.1",
+      "type": "library",
+      "version": "0.3.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/proc-macro2@1.0.107",
       "name": "proc-macro2",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/proc-macro2@1.0.107",
       "type": "library",
       "version": "1.0.107"
     },
     {
-      "ecosystem": "crates.io",
-      "name": "pyo3",
+      "bom-ref": "pkg:cargo/profiling@1.0.18",
+      "name": "profiling",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/profiling@1.0.18",
       "type": "library",
-      "version": "0.30.1"
+      "version": "1.0.18"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/pyo3-build-config@0.30.1",
       "name": "pyo3-build-config",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/pyo3-build-config@0.30.1",
       "type": "library",
       "version": "0.30.1"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/pyo3-ffi@0.30.1",
       "name": "pyo3-ffi",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/pyo3-ffi@0.30.1",
       "type": "library",
       "version": "0.30.1"
     },
     {
-      "ecosystem": "crates.io",
-      "name": "pyo3-macros",
-      "type": "library",
-      "version": "0.30.1"
-    },
-    {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/pyo3-macros-backend@0.30.1",
       "name": "pyo3-macros-backend",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/pyo3-macros-backend@0.30.1",
       "type": "library",
       "version": "0.30.1"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/pyo3-macros@0.30.1",
+      "name": "pyo3-macros",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/pyo3-macros@0.30.1",
+      "type": "library",
+      "version": "0.30.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/pyo3@0.30.1",
+      "name": "pyo3",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/pyo3@0.30.1",
+      "type": "library",
+      "version": "0.30.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/quote@1.0.47",
       "name": "quote",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/quote@1.0.47",
       "type": "library",
       "version": "1.0.47"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/range-alloc@0.1.5",
+      "name": "range-alloc",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/range-alloc@0.1.5",
+      "type": "library",
+      "version": "0.1.5"
+    },
+    {
+      "bom-ref": "pkg:cargo/raw-window-handle@0.6.2",
+      "name": "raw-window-handle",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/raw-window-handle@0.6.2",
+      "type": "library",
+      "version": "0.6.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/rayon-core@1.13.0",
+      "name": "rayon-core",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/rayon-core@1.13.0",
+      "type": "library",
+      "version": "1.13.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/rayon@1.12.0",
+      "name": "rayon",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/rayon@1.12.0",
+      "type": "library",
+      "version": "1.12.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/redox_syscall@0.5.18",
+      "name": "redox_syscall",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/redox_syscall@0.5.18",
+      "type": "library",
+      "version": "0.5.18"
+    },
+    {
+      "bom-ref": "pkg:cargo/renderdoc-sys@1.1.0",
+      "name": "renderdoc-sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/renderdoc-sys@1.1.0",
+      "type": "library",
+      "version": "1.1.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/rustc-hash@1.1.0",
+      "name": "rustc-hash",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/rustc-hash@1.1.0",
+      "type": "library",
+      "version": "1.1.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/rustversion@1.0.23",
+      "name": "rustversion",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/rustversion@1.0.23",
+      "type": "library",
+      "version": "1.0.23"
+    },
+    {
+      "bom-ref": "pkg:cargo/scopeguard@1.2.0",
+      "name": "scopeguard",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/scopeguard@1.2.0",
+      "type": "library",
+      "version": "1.2.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/serde@1.0.230",
       "name": "serde",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/serde@1.0.230",
       "type": "library",
       "version": "1.0.230"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/serde_core@1.0.230",
       "name": "serde_core",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/serde_core@1.0.230",
       "type": "library",
       "version": "1.0.230"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/serde_derive@1.0.230",
       "name": "serde_derive",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/serde_derive@1.0.230",
       "type": "library",
       "version": "1.0.230"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/serde_json@1.0.157",
       "name": "serde_json",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/serde_json@1.0.157",
       "type": "library",
       "version": "1.0.157"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/sha2@0.10.9",
       "name": "sha2",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/sha2@0.10.9",
       "type": "library",
       "version": "0.10.9"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/slab@0.4.12",
+      "name": "slab",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/slab@0.4.12",
+      "type": "library",
+      "version": "0.4.12"
+    },
+    {
+      "bom-ref": "pkg:cargo/slotmap@1.1.1",
+      "name": "slotmap",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/slotmap@1.1.1",
+      "type": "library",
+      "version": "1.1.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/smallvec@1.16.6",
+      "name": "smallvec",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/smallvec@1.16.6",
+      "type": "library",
+      "version": "1.16.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/spirv@0.3.0+sdk-1.3.268.0",
+      "name": "spirv",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/spirv@0.3.0+sdk-1.3.268.0",
+      "type": "library",
+      "version": "0.3.0+sdk-1.3.268.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/static_assertions@1.1.0",
+      "name": "static_assertions",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/static_assertions@1.1.0",
+      "type": "library",
+      "version": "1.1.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/strum@0.26.3",
+      "name": "strum",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/strum@0.26.3",
+      "type": "library",
+      "version": "0.26.3"
+    },
+    {
+      "bom-ref": "pkg:cargo/strum_macros@0.26.4",
+      "name": "strum_macros",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/strum_macros@0.26.4",
+      "type": "library",
+      "version": "0.26.4"
+    },
+    {
+      "bom-ref": "pkg:cargo/syn@2.0.119",
       "name": "syn",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/syn@2.0.119",
+      "type": "library",
+      "version": "2.0.119"
+    },
+    {
+      "bom-ref": "pkg:cargo/syn@3.0.10",
+      "name": "syn",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/syn@3.0.10",
       "type": "library",
       "version": "3.0.10"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/target-lexicon@0.13.6",
       "name": "target-lexicon",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/target-lexicon@0.13.6",
       "type": "library",
       "version": "0.13.6"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/termcolor@1.4.1",
+      "name": "termcolor",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/termcolor@1.4.1",
+      "type": "library",
+      "version": "1.4.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/thiserror-impl@1.0.69",
+      "name": "thiserror-impl",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/thiserror-impl@1.0.69",
+      "type": "library",
+      "version": "1.0.69"
+    },
+    {
+      "bom-ref": "pkg:cargo/thiserror-impl@2.0.21",
+      "name": "thiserror-impl",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/thiserror-impl@2.0.21",
+      "type": "library",
+      "version": "2.0.21"
+    },
+    {
+      "bom-ref": "pkg:cargo/thiserror@1.0.69",
+      "name": "thiserror",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/thiserror@1.0.69",
+      "type": "library",
+      "version": "1.0.69"
+    },
+    {
+      "bom-ref": "pkg:cargo/thiserror@2.0.21",
+      "name": "thiserror",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/thiserror@2.0.21",
+      "type": "library",
+      "version": "2.0.21"
+    },
+    {
+      "bom-ref": "pkg:cargo/tokio@1.54.1",
+      "name": "tokio",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/tokio@1.54.1",
+      "type": "library",
+      "version": "1.54.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/typenum@1.20.1",
       "name": "typenum",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/typenum@1.20.1",
       "type": "library",
       "version": "1.20.1"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/unicode-ident@1.0.27",
       "name": "unicode-ident",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/unicode-ident@1.0.27",
       "type": "library",
       "version": "1.0.27"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/unicode-width@0.1.14",
+      "name": "unicode-width",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/unicode-width@0.1.14",
+      "type": "library",
+      "version": "0.1.14"
+    },
+    {
+      "bom-ref": "pkg:cargo/unicode-xid@0.2.6",
+      "name": "unicode-xid",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/unicode-xid@0.2.6",
+      "type": "library",
+      "version": "0.2.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/version_check@0.9.5",
       "name": "version_check",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/version_check@0.9.5",
       "type": "library",
       "version": "0.9.5"
     },
     {
-      "ecosystem": "crates.io",
+      "bom-ref": "pkg:cargo/wasm-bindgen-futures@0.4.80",
+      "name": "wasm-bindgen-futures",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen-futures@0.4.80",
+      "type": "library",
+      "version": "0.4.80"
+    },
+    {
+      "bom-ref": "pkg:cargo/wasm-bindgen-macro-support@0.2.130",
+      "name": "wasm-bindgen-macro-support",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen-macro-support@0.2.130",
+      "type": "library",
+      "version": "0.2.130"
+    },
+    {
+      "bom-ref": "pkg:cargo/wasm-bindgen-macro@0.2.130",
+      "name": "wasm-bindgen-macro",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen-macro@0.2.130",
+      "type": "library",
+      "version": "0.2.130"
+    },
+    {
+      "bom-ref": "pkg:cargo/wasm-bindgen-shared@0.2.130",
+      "name": "wasm-bindgen-shared",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen-shared@0.2.130",
+      "type": "library",
+      "version": "0.2.130"
+    },
+    {
+      "bom-ref": "pkg:cargo/wasm-bindgen@0.2.130",
+      "name": "wasm-bindgen",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen@0.2.130",
+      "type": "library",
+      "version": "0.2.130"
+    },
+    {
+      "bom-ref": "pkg:cargo/web-sys@0.3.107",
+      "name": "web-sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/web-sys@0.3.107",
+      "type": "library",
+      "version": "0.3.107"
+    },
+    {
+      "bom-ref": "pkg:cargo/wgpu-core@24.0.5",
+      "name": "wgpu-core",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wgpu-core@24.0.5",
+      "type": "library",
+      "version": "24.0.5"
+    },
+    {
+      "bom-ref": "pkg:cargo/wgpu-hal@24.0.4",
+      "name": "wgpu-hal",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wgpu-hal@24.0.4",
+      "type": "library",
+      "version": "24.0.4"
+    },
+    {
+      "bom-ref": "pkg:cargo/wgpu-types@24.0.0",
+      "name": "wgpu-types",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wgpu-types@24.0.0",
+      "type": "library",
+      "version": "24.0.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/wgpu@24.0.5",
+      "name": "wgpu",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/wgpu@24.0.5",
+      "type": "library",
+      "version": "24.0.5"
+    },
+    {
+      "bom-ref": "pkg:cargo/winapi-util@0.1.11",
+      "name": "winapi-util",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/winapi-util@0.1.11",
+      "type": "library",
+      "version": "0.1.11"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows-core@0.58.0",
+      "name": "windows-core",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows-core@0.58.0",
+      "type": "library",
+      "version": "0.58.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows-implement@0.58.0",
+      "name": "windows-implement",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows-implement@0.58.0",
+      "type": "library",
+      "version": "0.58.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows-interface@0.58.0",
+      "name": "windows-interface",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows-interface@0.58.0",
+      "type": "library",
+      "version": "0.58.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows-link@0.2.1",
+      "name": "windows-link",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows-link@0.2.1",
+      "type": "library",
+      "version": "0.2.1"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows-result@0.2.0",
+      "name": "windows-result",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows-result@0.2.0",
+      "type": "library",
+      "version": "0.2.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows-strings@0.1.0",
+      "name": "windows-strings",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows-strings@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows-sys@0.61.2",
+      "name": "windows-sys",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows-sys@0.61.2",
+      "type": "library",
+      "version": "0.61.2"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows-targets@0.52.6",
+      "name": "windows-targets",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows-targets@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows@0.58.0",
+      "name": "windows",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows@0.58.0",
+      "type": "library",
+      "version": "0.58.0"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows_aarch64_gnullvm@0.52.6",
+      "name": "windows_aarch64_gnullvm",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows_aarch64_gnullvm@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows_aarch64_msvc@0.52.6",
+      "name": "windows_aarch64_msvc",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows_aarch64_msvc@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows_i686_gnu@0.52.6",
+      "name": "windows_i686_gnu",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows_i686_gnu@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows_i686_gnullvm@0.52.6",
+      "name": "windows_i686_gnullvm",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows_i686_gnullvm@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows_i686_msvc@0.52.6",
+      "name": "windows_i686_msvc",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows_i686_msvc@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows_x86_64_gnu@0.52.6",
+      "name": "windows_x86_64_gnu",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows_x86_64_gnu@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows_x86_64_gnullvm@0.52.6",
+      "name": "windows_x86_64_gnullvm",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows_x86_64_gnullvm@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/windows_x86_64_msvc@0.52.6",
+      "name": "windows_x86_64_msvc",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/windows_x86_64_msvc@0.52.6",
+      "type": "library",
+      "version": "0.52.6"
+    },
+    {
+      "bom-ref": "pkg:cargo/xml-rs@0.8.29",
+      "name": "xml-rs",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/xml-rs@0.8.29",
+      "type": "library",
+      "version": "0.8.29"
+    },
+    {
+      "bom-ref": "pkg:cargo/zmij@1.0.23",
       "name": "zmij",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "crates.io"
+        },
+        {
+          "name": "amde:lockfile",
+          "value": "rust/amde_v75_core/Cargo.lock"
+        }
+      ],
+      "purl": "pkg:cargo/zmij@1.0.23",
       "type": "library",
       "version": "1.0.23"
+    },
+    {
+      "bom-ref": "pkg:pypi/amde-automl@8.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "amde-automl",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/amde-automl@8.0.0",
+      "type": "library",
+      "version": "8.0.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/arrow@1.4.0",
+      "name": "arrow",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/arrow@1.4.0",
+      "type": "library",
+      "version": "1.4.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/attrs@26.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "attrs",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/attrs@26.1.0",
+      "type": "library",
+      "version": "26.1.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/boolean-py@5.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        }
+      ],
+      "name": "boolean.py",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/boolean-py@5.0",
+      "type": "library",
+      "version": "5.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/cachecontrol@0.15.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "name": "CacheControl",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/cachecontrol@0.15.0",
+      "type": "library",
+      "version": "0.15.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/catboost@1.2.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License, Version 2.0"
+          }
+        }
+      ],
+      "name": "catboost",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/catboost@1.2.10",
+      "type": "library",
+      "version": "1.2.10"
+    },
+    {
+      "bom-ref": "pkg:pypi/certifi@2026.11.20",
+      "licenses": [
+        {
+          "license": {
+            "name": "MPL-2.0"
+          }
+        }
+      ],
+      "name": "certifi",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/certifi@2026.11.20",
+      "type": "library",
+      "version": "2026.11.20"
+    },
+    {
+      "bom-ref": "pkg:pypi/cffi@2.1.1",
+      "licenses": [
+        {
+          "expression": "MIT-0"
+        }
+      ],
+      "name": "cffi",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/cffi@2.1.1",
+      "type": "library",
+      "version": "2.1.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/charset-normalizer@3.5.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "name": "charset-normalizer",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/charset-normalizer@3.5.3",
+      "type": "library",
+      "version": "3.5.3"
+    },
+    {
+      "bom-ref": "pkg:pypi/cloudpickle@3.1.3",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "cloudpickle",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/cloudpickle@3.1.3",
+      "type": "library",
+      "version": "3.1.3"
+    },
+    {
+      "bom-ref": "pkg:pypi/contourpy@1.4.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "contourpy",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/contourpy@1.4.0",
+      "type": "library",
+      "version": "1.4.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/cryptography@51.0.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-3-Clause"
+        }
+      ],
+      "name": "cryptography",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/cryptography@51.0.1",
+      "type": "library",
+      "version": "51.0.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/cycler@0.12.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Copyright (c) 2015, matplotlib project"
+          }
+        }
+      ],
+      "name": "cycler",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/cycler@0.12.1",
+      "type": "library",
+      "version": "0.12.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/cyclonedx-python-lib@9.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "cyclonedx-python-lib",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/cyclonedx-python-lib@9.1.0",
+      "type": "library",
+      "version": "9.1.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/defusedxml@0.7.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "PSFL"
+          }
+        }
+      ],
+      "name": "defusedxml",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/defusedxml@0.7.1",
+      "type": "library",
+      "version": "0.7.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/filelock@4.7.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "filelock",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/filelock@4.7.0",
+      "type": "library",
+      "version": "4.7.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/fonttools@4.69.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "name": "fonttools",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/fonttools@4.69.1",
+      "type": "library",
+      "version": "4.69.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/fqdn@1.6.0",
+      "licenses": [
+        {
+          "expression": "MPL-2.0"
+        }
+      ],
+      "name": "fqdn",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/fqdn@1.6.0",
+      "type": "library",
+      "version": "1.6.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/graphviz@0.21",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "graphviz",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/graphviz@0.21",
+      "type": "library",
+      "version": "0.21"
+    },
+    {
+      "bom-ref": "pkg:pypi/idna@3.22",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "idna",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/idna@3.22",
+      "type": "library",
+      "version": "3.22"
+    },
+    {
+      "bom-ref": "pkg:pypi/isoduration@20.11.0",
+      "name": "isoduration",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/isoduration@20.11.0",
+      "type": "library",
+      "version": "20.11.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/joblib@1.6.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "joblib",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/joblib@1.6.0",
+      "type": "library",
+      "version": "1.6.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/jsonpointer@3.13",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "jsonpointer",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/jsonpointer@3.13",
+      "type": "library",
+      "version": "3.13"
+    },
+    {
+      "bom-ref": "pkg:pypi/jsonschema-specifications@2025.9.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "jsonschema-specifications",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/jsonschema-specifications@2025.9.1",
+      "type": "library",
+      "version": "2025.9.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/jsonschema@4.26.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "jsonschema",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/jsonschema@4.26.0",
+      "type": "library",
+      "version": "4.26.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/kiwisolver@1.5.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "========================="
+          }
+        }
+      ],
+      "name": "kiwisolver",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/kiwisolver@1.5.1",
+      "type": "library",
+      "version": "1.5.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/license-expression@30.4.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "license-expression",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/license-expression@30.4.4",
+      "type": "library",
+      "version": "30.4.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/lightgbm@4.7.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "lightgbm",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/lightgbm@4.7.0",
+      "type": "library",
+      "version": "4.7.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/markdown-it-py@4.4.0",
+      "name": "markdown-it-py",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/markdown-it-py@4.4.0",
+      "type": "library",
+      "version": "4.4.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/matplotlib@3.11.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "License agreement for matplotlib versions 1.3.0 and later"
+          }
+        }
+      ],
+      "name": "matplotlib",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/matplotlib@3.11.2",
+      "type": "library",
+      "version": "3.11.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/mdurl@0.1.2",
+      "name": "mdurl",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/mdurl@0.1.2",
+      "type": "library",
+      "version": "0.1.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/msgpack@1.2.4",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "name": "msgpack",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/msgpack@1.2.4",
+      "type": "library",
+      "version": "1.2.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/narwhals@2.31.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "narwhals",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/narwhals@2.31.0",
+      "type": "library",
+      "version": "2.31.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/numpy@2.5.5",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+        }
+      ],
+      "name": "numpy",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/numpy@2.5.5",
+      "type": "library",
+      "version": "2.5.5"
+    },
+    {
+      "bom-ref": "pkg:pypi/nvidia-nccl-cu13@2.32.7",
+      "licenses": [
+        {
+          "expression": "LicenseRef-NVIDIA-Proprietary"
+        }
+      ],
+      "name": "nvidia-nccl-cu13",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/nvidia-nccl-cu13@2.32.7",
+      "type": "library",
+      "version": "2.32.7"
+    },
+    {
+      "bom-ref": "pkg:pypi/packageurl-python@0.17.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "name": "packageurl-python",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/packageurl-python@0.17.6",
+      "type": "library",
+      "version": "0.17.6"
+    },
+    {
+      "bom-ref": "pkg:pypi/packaging@26.4",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ],
+      "name": "packaging",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/packaging@26.4",
+      "type": "library",
+      "version": "26.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/pandas@3.1.2",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "pandas",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pandas@3.1.2",
+      "type": "library",
+      "version": "3.1.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/pillow@13.0.0",
+      "licenses": [
+        {
+          "expression": "MIT-CMU"
+        }
+      ],
+      "name": "pillow",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "type": "library",
+      "version": "13.0.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/pip-api@0.0.35",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache License"
+          }
+        }
+      ],
+      "name": "pip_api",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pip-api@0.0.35",
+      "type": "library",
+      "version": "0.0.35"
+    },
+    {
+      "bom-ref": "pkg:pypi/pip-audit@2.10.1",
+      "name": "pip_audit",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pip-audit@2.10.1",
+      "type": "library",
+      "version": "2.10.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/pip-requirements-parser@32.0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "name": "pip-requirements-parser",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pip-requirements-parser@32.0.1",
+      "type": "library",
+      "version": "32.0.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/pip@26.3.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "pip",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pip@26.3.1",
+      "type": "library",
+      "version": "26.3.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/platformdirs@4.16.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "platformdirs",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/platformdirs@4.16.0",
+      "type": "library",
+      "version": "4.16.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/plotly@7.3.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "plotly",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/plotly@7.3.0",
+      "type": "library",
+      "version": "7.3.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/psutil@7.2.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ],
+      "name": "psutil",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/psutil@7.2.2",
+      "type": "library",
+      "version": "7.2.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/py-serializable@2.2.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "py-serializable",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/py-serializable@2.2.0",
+      "type": "library",
+      "version": "2.2.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/pycparser@3.12",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "pycparser",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pycparser@3.12",
+      "type": "library",
+      "version": "3.12"
+    },
+    {
+      "bom-ref": "pkg:pypi/pygments@2.21.1",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "name": "Pygments",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pygments@2.21.1",
+      "type": "library",
+      "version": "2.21.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/pyparsing@3.3.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "pyparsing",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/pyparsing@3.3.4",
+      "type": "library",
+      "version": "3.3.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/python-dateutil@4.0.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "python-dateutil",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/python-dateutil@4.0.0",
+      "type": "library",
+      "version": "4.0.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/referencing@0.37.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "referencing",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/referencing@0.37.0",
+      "type": "library",
+      "version": "0.37.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/requests@2.34.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "requests",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/requests@2.34.2",
+      "type": "library",
+      "version": "2.34.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/rfc3339-validator@0.1.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT license"
+          }
+        }
+      ],
+      "name": "rfc3339-validator",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/rfc3339-validator@0.1.4",
+      "type": "library",
+      "version": "0.1.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/rfc3987@1.3.8",
+      "licenses": [
+        {
+          "license": {
+            "name": "GNU GPLv3+"
+          }
+        }
+      ],
+      "name": "rfc3987",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/rfc3987@1.3.8",
+      "type": "library",
+      "version": "1.3.8"
+    },
+    {
+      "bom-ref": "pkg:pypi/rich@15.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "name": "rich",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/rich@15.0.0",
+      "type": "library",
+      "version": "15.0.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/rpds-py@2026.12.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "rpds-py",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/rpds-py@2026.12.2",
+      "type": "library",
+      "version": "2026.12.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/scikit-learn@1.10.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "scikit-learn",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/scikit-learn@1.10.0",
+      "type": "library",
+      "version": "1.10.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/scipy@1.18.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers."
+          }
+        }
+      ],
+      "name": "scipy",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/scipy@1.18.1",
+      "type": "library",
+      "version": "1.18.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/six@1.17.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "name": "six",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/six@1.17.0",
+      "type": "library",
+      "version": "1.17.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/sortedcontainers@2.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache 2.0"
+          }
+        }
+      ],
+      "name": "sortedcontainers",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/sortedcontainers@2.4.0",
+      "type": "library",
+      "version": "2.4.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/threadpoolctl@3.8.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "name": "threadpoolctl",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/threadpoolctl@3.8.0",
+      "type": "library",
+      "version": "3.8.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/tomli-w@1.2.0",
+      "name": "tomli_w",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/tomli-w@1.2.0",
+      "type": "library",
+      "version": "1.2.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/tomli@2.5.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "tomli",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/tomli@2.5.0",
+      "type": "library",
+      "version": "2.5.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+      "licenses": [
+        {
+          "expression": "PSF-2.0"
+        }
+      ],
+      "name": "typing_extensions",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/typing-extensions@4.16.0",
+      "type": "library",
+      "version": "4.16.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/tzdata@2026.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "tzdata",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/tzdata@2026.6",
+      "type": "library",
+      "version": "2026.6"
+    },
+    {
+      "bom-ref": "pkg:pypi/uri-template@1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ],
+      "name": "uri-template",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/uri-template@1.3.0",
+      "type": "library",
+      "version": "1.3.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/urllib3@2.8.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "name": "urllib3",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/urllib3@2.8.1",
+      "type": "library",
+      "version": "2.8.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/webcolors@26.12.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ],
+      "name": "webcolors",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/webcolors@26.12.0",
+      "type": "library",
+      "version": "26.12.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/xgboost@3.5.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "name": "xgboost",
+      "properties": [
+        {
+          "name": "amde:ecosystem",
+          "value": "pypi"
+        }
+      ],
+      "purl": "pkg:pypi/xgboost@3.5.0",
+      "type": "library",
+      "version": "3.5.0"
     }
   ],
-  "specVersion": "1.5"
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:pypi/amde-automl@8.0.0",
+      "name": "amde-automl",
+      "purl": "pkg:pypi/amde-automl@8.0.0",
+      "type": "application",
+      "version": "8.0.0"
+    }
+  },
+  "serialNumber": "urn:uuid:a2b60256-fa9f-5022-bbd4-092bf62c6275",
+  "specVersion": "1.5",
+  "version": 1
 }

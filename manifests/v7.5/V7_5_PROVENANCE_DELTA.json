@@ -35,7 +35,7 @@
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "3219ebe703c8b8b9a76d53ed1827ede91d22e487dcb980da35ce2b8bdf75185f",
+      "v7_5_sha256": "ffc00dae4346b11077546109ac88c4e905eed1fcd8f05581139e3c186e8f3b8b",
       "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), V7.5/AIM ULTRA release-state callout, and V8.0.0 Quick Start banner while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
