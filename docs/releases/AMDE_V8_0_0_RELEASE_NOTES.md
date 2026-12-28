@@ -1,6 +1,10 @@
 # AMDE V8.0.0 Release Notes
 
-> **Status:** Prepared for `v8.0.0` GA release. Always verify exact GitHub Release signature receipts (`sigstore_verification_report.json`) and `SHA256SUMS.txt` before treating any artifact as `PRODUCTION_SIGNED`.
+> **Status:** **Published on GitHub Releases** (`v8.0.0`, commit `8dde48c3fdacf83e0244e15addf139a51f89decc`, signing run `52221706947`, `KEYLESS_SIGSTORE_OIDC_VERIFIED`, `production_signed: true`).
+> - Wheel (`amde_automl-8.0.0-py3-none-any.whl`): `aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e`
+> - Sdist (`amde_automl-8.0.0.tar.gz`): `dc11c8a5a3239a0f5c05084f8b8a92006acc4080b3188eb4b9e48211eb7e317f`
+> - CycloneDX 1.5 SBOM (`amde_v8_sbom.cdx.json`): `4b3ee844c4a26c271ba3739c5ba17e276170c2e2bf2f6bb88275a1ed54db9367`
+> - Note: On Windows without Developer Mode, `sigstore 3.6.7` / `tuf` hits `WinError 1314` (`os.symlink`) during online TUF update; pass `--offline` to verify against the bundled trust root.
 
 ## 1. Edition Installation & Qualification Matrix
 
@@ -21,7 +25,7 @@ Core `amde-automl==8.0.0` is **stdlib-first (`dependencies = []`)** so minimal i
 - **Safe Native Rust Kernels (`#![forbid(unsafe_code)]`):** 4 additive PyO3 kernels (`eval_tree_ensemble_f64` **22.13x**, `dataset_fingerprint_f64` **26.94x**, `nd_chunk_stats_f64` **28.42x**, `sparse_csr_spmm_f64` **14.63x**) with `0.0` parity diff and automatic pure-Python fallback. `cargo-audit 0.23.0` reports **0 advisories / 0 warnings** on `amde_v75_core`.
 - **Supply-Chain & Signing Hardening:**
   - Standards-compliant **CycloneDX 1.5 JSON SBOM** (`$schema`, `serialNumber`, `metadata.component`, `components[]` with `purl` & `bom-ref`), validated strictly via `JsonStrictValidator(SchemaVersion.V1_5)`.
-  - Hash-pinned keyless GitHub OIDC **Sigstore `3.6.7`** per-artifact `.sigstore.json` signing (`pip==26.3.1`, `--no-deps --require-hashes --only-binary=:all:`), verifying Rekor `tlogEntries >= 1` and exact certificate identity regexp for wheel, sdist, SBOM, and `SHA256SUMS.txt`.
+  - Hash-pinned keyless GitHub OIDC **Sigstore `3.6.7`** per-artifact `.sigstore.json` signing (`pip==26.3.1`, `--no-deps --require-hashes --only-binary=:all:`), verifying Rekor `tlogEntries >= 1` and exact certificate identity (`--cert-identity`) for wheel, sdist, SBOM, and `SHA256SUMS.txt`.
   - Bit-for-bit reproducible wheel builds verified across Python 3.14 & CI Python 3.12 (`SOURCE_DATE_EPOCH=1766793600`).
 - **Windows Clean-Install Verification:** `7/7` cells PASS inside paths with spaces on Windows 11 (`py312` bare/`v8-aim`/`v8-classic`/`v8-full`/sdist + `py314` bare/`v8-classic`), clean `pip check` after `pip` upgrade, zero eager heavy/AIM imports, CLI exit `0`, E2E wine & diabetes `VERIFIED`, clean uninstall & reinstall.
 - **Security Hardening:** Hardened image loader (`load_image_rgb_safe`: `O_NOFOLLOW`, `formats=` allowlist, bomb cap, zero `ImageMath`/`ImageCms`), Win32 `msvcrt.locking` ledger hardening, opt-in `hard_timeout_subprocess=True` (`SIGTERM -> SIGKILL` process group), `verify_4d_replay_isolated`, `cryptography>=50.0.0` in `[signing]`, and `filelock>=4.3.0` in optional HF extras.
