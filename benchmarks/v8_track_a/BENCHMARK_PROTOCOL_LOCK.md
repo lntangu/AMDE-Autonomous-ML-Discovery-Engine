@@ -23,5 +23,5 @@
 - **AMDE V8 API note:** `amde_v8_automl` tests the exact signed `v8.0.0` wheel via `[v7-compat]` (`AMDEClassifier` `metric='balanced_accuracy'`, `AMDERegressor` `metric='neg_rmse'`; optional `lightgbm==4.7.0` `CVE-2026-92786` disclosed). `AMDEClassifier` does not yet expose `roc_auc`/`log_loss` training objectives; final evaluation scores uniform ROC-AUC / Log-Loss from `predict_proba()` across all contenders.
 
 ## 3. Smoke-Verified Environment Notes
-- , , and  pin  in their Dockerfiles due to  1.10+ API removals ( / );  installs CPU-only .
--  (latest on PyPI) requires  (no  wheel) and is honestly recorded as  rather than mixing Python runtimes.
+- `flaml==2.8.0`, `tpot==1.1.0`, and `lightautoml==0.4.2` pin `scikit-learn>=1.6,<1.8` in their Dockerfiles due to `scikit-learn` 1.10+ API removals (`LogisticRegression(n_jobs)` / `PassiveAggressiveClassifier`); `lightautoml` installs CPU-only `torch>=2.2`.
+- `gama==23.0.0.post1` (latest on PyPI) requires `scikit-learn<1.3,>=1.1.0` (no `cp312` wheel) and is honestly recorded as `NOT_COMPATIBLE_WITH_PY312` rather than mixing Python runtimes.
