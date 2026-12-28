@@ -21,3 +21,7 @@
 - **Metrics:** Binary = **ROC-AUC** (higher better); Multiclass = **Log Loss** (lower better); Regression = **RMSE** (lower better). Efficiency (fit time, single/batch predict latency, kernel `cgroup` `memory.peak`, model size, completion rate) reported strictly separately.
 - **Statistics:** Task-clustered mean across folds `0, 1, 2` before paired Wilcoxon signed-rank + 10,000-resample paired bootstrap CI95 + Holm-Bonferroni (`alpha=0.05`) + W/T/L (`tol=1e-4`). Note: `multiclass` has `n=7` tasks (<12 power floor for Holm-Bonferroni across multiple contenders) and is interpreted accordingly.
 - **AMDE V8 API note:** `amde_v8_automl` tests the exact signed `v8.0.0` wheel via `[v7-compat]` (`AMDEClassifier` `metric='balanced_accuracy'`, `AMDERegressor` `metric='neg_rmse'`; optional `lightgbm==4.7.0` `CVE-2026-92786` disclosed). `AMDEClassifier` does not yet expose `roc_auc`/`log_loss` training objectives; final evaluation scores uniform ROC-AUC / Log-Loss from `predict_proba()` across all contenders.
+
+## 3. Smoke-Verified Environment Notes
+- , , and  pin  in their Dockerfiles due to  1.10+ API removals ( / );  installs CPU-only .
+-  (latest on PyPI) requires  (no  wheel) and is honestly recorded as  rather than mixing Python runtimes.
