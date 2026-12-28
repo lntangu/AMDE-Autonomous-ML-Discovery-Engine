@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import shutil
 from typing import Any
+import uuid
 
 try:
     import tomllib as _tomllib  # type: ignore[import-not-found]
@@ -118,27 +119,101 @@ def _parse_cargo_lock_packages(text: str) -> list[dict[str, str]]:
     return packages
 
 
+def _dist_license_entry(dist: importlib.metadata.Distribution) -> list[dict[str, Any]]:
+    meta = dist.metadata
+    expr = (meta.get("License-Expression") or "").strip() if meta is not None else ""
+    if expr:
+        return [{"expression": expr}]
+    lic = (meta.get("License") or "").strip().splitlines()[0][:80] if meta is not None and meta.get("License") else ""
+    if lic and lic.upper() not in ("UNKNOWN", "NONE"):
+        return [{"license": {"name": lic}}]
+    return []
+
+
 def build_sbom(root: Path) -> dict[str, Any]:
-    py_components: list[dict[str, str]] = []
-    for name in ("amde-automl", "numpy", "scipy", "pandas", "scikit-learn", "psutil", "pyarrow", "pillow", "networkx", "torch", "xgboost", "catboost", "lightgbm"):
-        try:
-            ver = importlib.metadata.version(name)
-            py_components.append({"type": "library", "name": name, "version": ver, "ecosystem": "pypi"})
-        except importlib.metadata.PackageNotFoundError:
+    """Build a standards-compliant CycloneDX 1.5 JSON SBOM (stdlib only, no non-standard top-level keys)."""
+    components: list[dict[str, Any]] = []
+    seen_refs: set[str] = set()
+
+    app_ver = "8.0.0"
+    try:
+        app_ver = importlib.metadata.version("amde-automl")
+    except importlib.metadata.PackageNotFoundError:
+        pass
+
+    dists = sorted(
+        importlib.metadata.distributions(),
+        key=lambda d: ((d.metadata.get("Name") or "").lower() if d.metadata is not None else "", d.version or ""),
+    )
+    for dist in dists:
+        if dist.metadata is None:
             continue
+        raw_name = (dist.metadata.get("Name") or "").strip()
+        ver = (dist.version or "").strip()
+        if not raw_name or not ver:
+            continue
+        norm = re.sub(r"[-_.]+", "-", raw_name).lower()
+        bom_ref = f"pkg:pypi/{norm}@{ver}"
+        if bom_ref in seen_refs:
+            continue
+        seen_refs.add(bom_ref)
+        comp: dict[str, Any] = {
+            "type": "library",
+            "bom-ref": bom_ref,
+            "name": raw_name,
+            "version": ver,
+            "purl": bom_ref,
+            "properties": [{"name": "amde:ecosystem", "value": "pypi"}],
+        }
+        lics = _dist_license_entry(dist)
+        if lics:
+            comp["licenses"] = lics
+        components.append(comp)
 
-    rust_components: list[dict[str, str]] = []
-    cargo_lock = root / "rust" / "amde_v75_core" / "Cargo.lock"
-    if cargo_lock.is_file():
-        rust_components = _parse_cargo_lock_packages(cargo_lock.read_text(encoding="utf-8"))
+    for lock_rel in ("rust/amde_v75_core/Cargo.lock", "rust/Cargo.lock"):
+        cargo_lock = root / lock_rel
+        if not cargo_lock.is_file():
+            continue
+        for pkg in _parse_cargo_lock_packages(cargo_lock.read_text(encoding="utf-8")):
+            name = pkg["name"]
+            ver = pkg["version"]
+            if not name or not ver:
+                continue
+            bom_ref = f"pkg:cargo/{name}@{ver}"
+            if bom_ref in seen_refs:
+                continue
+            seen_refs.add(bom_ref)
+            components.append({
+                "type": "library",
+                "bom-ref": bom_ref,
+                "name": name,
+                "version": ver,
+                "purl": bom_ref,
+                "properties": [
+                    {"name": "amde:ecosystem", "value": "crates.io"},
+                    {"name": "amde:lockfile", "value": lock_rel},
+                ],
+            })
 
+    components.sort(key=lambda c: c["bom-ref"])
+    digest_seed = "|".join(c["bom-ref"] for c in components)
+    serial = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/sbom/{app_ver}/{digest_seed}')}"
     return {
+        "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
-        "component": {"name": "amde-v8-unified", "type": "application"},
-        "components_count": len(py_components) + len(rust_components),
-        "python_components": py_components,
-        "rust_components": rust_components,
+        "serialNumber": serial,
+        "version": 1,
+        "metadata": {
+            "component": {
+                "type": "application",
+                "bom-ref": f"pkg:pypi/amde-automl@{app_ver}",
+                "name": "amde-automl",
+                "version": app_ver,
+                "purl": f"pkg:pypi/amde-automl@{app_ver}",
+            }
+        },
+        "components": components,
     }
 
 
@@ -188,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
         },
         "ast_unsafe_findings": unsafe,
         "secret_findings": secrets,
-        "sbom_components_count": sbom["components_count"],
+        "sbom_components_count": len(sbom["components"]),
         "optional_provider_advisories": opt_advisories,
         "legacy_rust_lock_advisories": legacy_rust_advisories,
         "external_cve_scanners": scanners,

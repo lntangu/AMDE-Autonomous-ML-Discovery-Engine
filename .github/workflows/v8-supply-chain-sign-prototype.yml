@@ -45,11 +45,27 @@ jobs:
         run: |
           python -m venv /tmp/amde_audit_venv
           WHL=$(ls dist/*.whl)
-          /tmp/amde_audit_venv/bin/python -m pip install --upgrade "pip>=25" pip-audit "cryptography>=50.0.0"
+          /tmp/amde_audit_venv/bin/python -m pip install --upgrade "pip>=25" pip-audit "cryptography>=50.0.0" "cyclonedx-python-lib>=7,<10"
           /tmp/amde_audit_venv/bin/python -m pip install "${WHL}[v8-full,gbdt,viz,signing]"
           /tmp/amde_audit_venv/bin/python scripts/security_supply_chain_audit.py \
             --sbom-out dist/amde_v8_sbom.cdx.json \
             --report-out dist/amde_v8_security_report.json
+          /tmp/amde_audit_venv/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          from cyclonedx.validation.json import JsonStrictValidator
+          from cyclonedx.schema import SchemaVersion
+          raw = Path("dist/amde_v8_sbom.cdx.json").read_text(encoding="utf-8")
+          doc = json.loads(raw)
+          assert doc["bomFormat"] == "CycloneDX" and doc["specVersion"] == "1.5"
+          assert len(doc["components"]) > 0
+          assert all("purl" in c and "bom-ref" in c for c in doc["components"])
+          validator = JsonStrictValidator(SchemaVersion.V1_5)
+          err = validator.validate_str(raw)
+          if err is not None:
+              raise SystemExit(f"CycloneDX 1.5 strict validation failed: {err}")
+          print(f"CYCLONEDX_1_5_STRICT_VALID=PASS components={len(doc['components'])}")
+          PY
 
       - name: Run pip-audit on AMDE audit venv (fail on scanner crash, capture advisory RC)
         run: |
@@ -167,6 +183,12 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - name: Checkout hash-pinned Sigstore lockfiles
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
       - name: Download distribution bundle
         uses: actions/download-artifact@v4
         with:
@@ -178,29 +200,115 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS.txt
 
-      - name: Install pinned Sigstore CLI
-        run: python -m pip install "sigstore>=3.6,<4"
+      - name: Set up Python 3.12 for Sigstore
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-      - name: Sign artifacts and SBOM with keyless GitHub OIDC identity
+      - name: Install hash-pinned pip and Sigstore 3.6.7 toolchain
         run: |
-          python -m sigstore sign \
-            --bundle dist/amde_v8_bundle.sigstore.json \
-            dist/*.whl dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt
+          python -m pip install --no-deps --require-hashes --only-binary=:all: -r .github/requirements-sigstore-pip.lock
+          python -m pip install --no-deps --require-hashes --only-binary=:all: -r .github/requirements-sigstore-ci.lock
+          python -m pip check
+          python -m pip --version
+          python -m sigstore --version
 
-      - name: Independently verify Sigstore bundle
+      - name: Validate required artifacts exist and checksums match before signing
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          dist = Path("dist")
+          whls = sorted(dist.glob("*.whl"))
+          sdists = sorted(dist.glob("*.tar.gz"))
+          if len(whls) != 1 or whls[0].stat().st_size == 0:
+              raise SystemExit(f"Expected exactly 1 non-empty wheel in dist/, got {whls}")
+          if len(sdists) != 1 or sdists[0].stat().st_size == 0:
+              raise SystemExit(f"Expected exactly 1 non-empty sdist in dist/, got {sdists}")
+          for req in ("amde_v8_sbom.cdx.json", "SHA256SUMS.txt"):
+              p = dist / req
+              if not p.is_file() or p.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty required artifact: {p}")
+          print("REQUIRED_ARTIFACTS_CHECK=PASS", whls[0].name, sdists[0].name)
+          PY
+
+      - name: Sign each artifact and SBOM with keyless GitHub OIDC identity
+        run: |
+          set -euo pipefail
+          WHL=$(ls dist/*.whl)
+          SDIST=$(ls dist/*.tar.gz)
+          for f in "$WHL" "$SDIST" "dist/amde_v8_sbom.cdx.json" "dist/SHA256SUMS.txt"; do
+            test -s "$f"
+            echo "Signing $f -> ${f}.sigstore.json"
+            python -m sigstore sign --bundle "${f}.sigstore.json" "$f"
+            test -s "${f}.sigstore.json"
+          done
+
+      - name: Independently verify each Sigstore bundle and write signing receipt
         env:
           GH_REPO: ${{ github.repository }}
+          GH_REF: ${{ github.ref }}
+          GH_SHA: ${{ github.sha }}
+          GH_RUN_ID: ${{ github.run_id }}
         run: |
+          set -euo pipefail
           ESCAPED_REPO=$(python -c 'import os, re; print(re.escape(os.environ["GH_REPO"]))')
-          python -m sigstore verify identity \
-            --bundle dist/amde_v8_bundle.sigstore.json \
-            --cert-identity-regexp "^https://github\.com/${ESCAPED_REPO}/\.github/workflows/v8-supply-chain-sign-prototype\.yml@refs/(heads/main|tags/v8\..*)$" \
-            --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
-            dist/*.whl dist/amde_v8_sbom.cdx.json dist/SHA256SUMS.txt
+          CERT_RE="^https://github\.com/${ESCAPED_REPO}/\.github/workflows/v8-supply-chain-sign-prototype\.yml@refs/(heads/main|tags/v8\..*)$"
+          ISSUER="https://token.actions.githubusercontent.com"
+          WHL=$(ls dist/*.whl)
+          SDIST=$(ls dist/*.tar.gz)
+          for f in "$WHL" "$SDIST" "dist/amde_v8_sbom.cdx.json" "dist/SHA256SUMS.txt"; do
+            test -s "$f"
+            test -s "${f}.sigstore.json"
+            echo "Verifying $f with ${f}.sigstore.json"
+            python -m sigstore verify identity \
+              --bundle "${f}.sigstore.json" \
+              --cert-identity-regexp "$CERT_RE" \
+              --cert-oidc-issuer "$ISSUER" \
+              "$f"
+          done
+          python - <<'PY' "$CERT_RE" "$ISSUER" "$WHL" "$SDIST"
+          import hashlib, json, os, subprocess, sys
+          from pathlib import Path
+          cert_re, issuer, whl, sdist = sys.argv[1:5]
+          sigstore_ver = subprocess.check_output([sys.executable, "-m", "sigstore", "--version"], text=True).strip()
+          targets = [Path(whl), Path(sdist), Path("dist/amde_v8_sbom.cdx.json"), Path("dist/SHA256SUMS.txt")]
+          entries = []
+          for p in targets:
+              bp = Path(f"{p}.sigstore.json")
+              bundle = json.loads(bp.read_text(encoding="utf-8"))
+              tlog = bundle.get("verificationMaterial", {}).get("tlogEntries", [])
+              if len(tlog) < 1:
+                  raise SystemExit(f"Missing Rekor transparency-log entry in {bp}")
+              entries.append({
+                  "artifact": p.name,
+                  "artifact_sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+                  "bundle": bp.name,
+                  "bundle_sha256": hashlib.sha256(bp.read_bytes()).hexdigest(),
+                  "media_type": bundle.get("mediaType"),
+                  "rekor_tlog_entries_count": len(tlog),
+                  "rekor_log_indices": [e.get("logIndex") for e in tlog],
+                  "verified": True,
+              })
+          receipt = {
+              "schema": "amde-v8-sigstore-verification/1.0.0",
+              "signing_status": "KEYLESS_SIGSTORE_OIDC_VERIFIED",
+              "production_signed": os.environ["GH_REF"].startswith("refs/tags/v8."),
+              "repository": os.environ["GH_REPO"],
+              "ref": os.environ["GH_REF"],
+              "commit_sha": os.environ["GH_SHA"],
+              "run_id": os.environ["GH_RUN_ID"],
+              "sigstore_version": sigstore_ver,
+              "cert_identity_regexp": cert_re,
+              "cert_oidc_issuer": issuer,
+              "artifacts": entries,
+          }
+          Path("dist/sigstore_verification_report.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(json.dumps(receipt, indent=2, sort_keys=True))
+          PY
 
       - name: Upload signed bundle (prototype)
         uses: actions/upload-artifact@v4
         with:
-          name: v8-supply-chain-signed-prototype
+          name: v8-supply-chain-signed-bundle
           path: dist/
-          retention-days: 7
+          retention-days: 30
