@@ -55,6 +55,7 @@ Reproducing against live source corrected an earlier incomplete diagnosis:
 
 - Pure-Python wheel ships zero Rust/C99 compiled binaries (`python_fallback` active).
 - `AMDEClassifier` optimizes `accuracy`, `balanced_accuracy`, or `macro_f1` only (no `roc_auc` or `neg_log_loss`).
-- Optional extras carry upstream advisories observed during `v8.0.0` release scanning (`lightgbm==4.7.0` `CVE-2026-92786`, `pillow==13.0.0` `CVE-2026-137940` via `[anmc-vision]` and `[viz]`/`matplotlib`; re-run live `pip-audit` during `v8.0.1` release build via `release-v8.yml`).
-- `v8.0.0` Git tag remains unsigned; `v8.0.1` tag signing requires an available GPG/SSH identity and is not claimed until actually signed and verified.
+- Optional extras carry unfixed upstream advisories re-verified live on `2026-12-29` (`pip-audit 2.10.1`, run `52457935997`): `lightgbm==4.7.0` (`CVE-2026-92786` / `GHSA-fhjh-xqqj-cjf5`) and `pillow==13.0.0` (`CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`) affecting `[gbdt]`, `[viz]`, `[anmc-vision]`, `[v7-compat]`, and `[all]`. Core, `[v8-classic]`, `[v8-aim]`, `[v8-full]`, and `rust/amde_v75_core` report `0` advisories.
+- Published `v8.0.1` full SBOM (`amde_v8_sbom.cdx.json`, `28` comps) omitted transitive `packaging` (`matplotlib`/`plotly`); classic SBOM (`8` comps) had `0` exclusions. Post-release `scripts/security_supply_chain_audit.py` `1.3.0` retains runtime-reachable packages for future releases without altering immutable `v8.0.1` assets.
+- Annotated Git tags `v8.0.0` and `v8.0.1` are unsigned (no local GPG/SSH key configured); `5/5` `v8.0.1` release artifacts carry verified keyless Sigstore OIDC bundles. Future `v8.1.0+` releases support `--require-signed-tag` enforcement via `scripts/release/verify_release_tag_signature.py`.
 - `medical_validity_status: NOT_ESTABLISHED`.

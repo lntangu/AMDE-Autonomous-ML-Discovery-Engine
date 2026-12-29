@@ -14,16 +14,17 @@ Please do **not** open a public GitHub issue for security vulnerabilities, expos
 | `aim-ultra-ga-20261224` (`amde/v7.5-foundation`) | Independent AIM ULTRA GA release (`make_latest=false`) |
 | `<= 7.0.x` | Historical / archive only |
 
-## V8.0.0 Supply-Chain & Advisory Disclosures
+## V8.0.x Supply-Chain & Advisory Disclosures
 
-- **Artifact signing vs Git tag:** The `v8.0.0` wheel, sdist, CycloneDX SBOM, and `SHA256SUMS.txt` carry keyless OIDC Sigstore `.sigstore.json` bundles produced by `.github/workflows/v8-supply-chain-sign-prototype.yml` (run `52221706947`). Git tag `v8.0.0` (`a6a8b958...`) itself is **unsigned**. Dedicated SHA-pinned release workflows and signed Git tags are queued for V8.1.
-- **Live CVE scan disclosures (`pip_audit_status.json` exited `1`):**
-  - `lightgbm==4.7.0` — `CVE-2026-92786` (no upstream fix reported). Pulled only by optional `[gbdt]`, `[v7-compat]`, `[tabular]`, `[arena-automl]`, `[arena-all]`, and `[all]` extras.
-  - `pillow==13.0.0` — `CVE-2026-137940` (no upstream fix reported as of `2026-12-29`). Pulled by optional `[anmc-vision]` **and transitively by `[gbdt]` (`catboost` -> `matplotlib`), `[viz]`, `[v7-compat]`, and `[all]`** (mitigated only inside `load_image_rgb_safe`).
-  - Core `amde-automl`, `[v8-classic]`, `[v8-aim]`, and `[v8-full]` do **not** install `lightgbm` or `pillow` (`0` advisories verified `2026-12-29` under `pip-audit 2.10.1`).
-  - Legacy `rust/Cargo.lock` `paste==1.0.15` — `RUSTSEC-2024-0436` (`unmaintained` warning only; not shipped in the pure-Python `v8.0.0` wheel; `rust/amde_v75_core` reports `0` advisories).
-  - Core `amde-automl==8.0.0`, `[v8-classic]`, and `[v8-aim]` do **not** install `lightgbm` or `pillow`.
-- **Published report/SBOM caveats:** Published `amde_v8_security_report.json` (synced verbatim under `manifests/v8.0.0/`) hardcoded `"signing_status": "UNSIGNED_SHA256_VERIFIED_ONLY"` and computed `"status": "PASS"` from static files rather than live `pip_audit_report.json`; do not cite it as live CVE-gate evidence. Published `amde_v8_sbom.cdx.json` includes build/audit tooling and omits hashes/dependency graph/optional extras. See [`manifests/v8.0.0/RELEASE_RECONCILIATION_V8_0_0.json`](manifests/v8.0.0/RELEASE_RECONCILIATION_V8_0_0.json).
+- **Artifact signing vs Git tag:** The `v8.0.0` wheel, sdist, CycloneDX SBOM, and `SHA256SUMS.txt` carry keyless OIDC Sigstore `.sigstore.json` bundles produced by `.github/workflows/v8-supply-chain-sign-prototype.yml` (run `52221706947`). The `v8.0.1` release (`52457935997`, SHA-pinned `.github/workflows/release-v8.yml`) signs `5/5` artifacts (wheel, sdist, classic SBOM, full SBOM, `SHA256SUMS.txt`, all verified `KEYLESS_SIGSTORE_OIDC_VERIFIED`). Git tags `v8.0.0` (`a6a8b958...`) and `v8.0.1` (`9367cfd2...`) are **unsigned**. Signed Git tags for `v8.1.0+` are enforced via `scripts/release/verify_release_tag_signature.py --require-signed-tag` (wired into `release-v8.yml` as opt-in `require_signed_tag` input; maintainers must set up a GPG or SSH signing key, verify `git tag -s v8.1.0`, confirm GitHub shows `verified: true`, and dispatch `release-v8.yml` with `require_signed_tag=true`).
+- **Live CVE scan disclosures (re-verified `2026-12-29` via `pip-audit 2.10.1`; `v8.0.1` run `52457935997`):**
+  - `lightgbm==4.7.0` — `CVE-2026-92786` (`GHSA-fhjh-xqqj-cjf5`, no upstream fix on PyPI). Pulled only by optional `[gbdt]`, `[v7-compat]`, `[tabular]`, `[arena-automl]`, `[arena-all]`, and `[all]` extras.
+  - `pillow==13.0.0` — `CVE-2026-137940` (`GHSA-rr9w-vmjp-9cg9`, no upstream fix on PyPI). Pulled by optional `[anmc-vision]` **and transitively by `[gbdt]` (`catboost` -> `matplotlib`), `[viz]`, `[v7-compat]`, and `[all]`** (mitigated only inside `load_image_rgb_safe`).
+  - Core `amde-automl`, `[v8-classic]`, `[v8-aim]`, and `[v8-full]` do **not** install `lightgbm` or `pillow` (`0` advisories verified `2026-12-29`).
+  - Legacy `rust/Cargo.lock` `paste==1.0.15` — `RUSTSEC-2024-0436` (`unmaintained` warning only; not shipped in the pure-Python `v8.0.x` wheels; `rust/amde_v75_core` reports `0` vulnerabilities and `0` warnings).
+- **Published SBOM/report caveats:**
+  - `v8.0.0` published `amde_v8_security_report.json` (synced verbatim under `manifests/v8.0.0/`) hardcoded `"signing_status": "UNSIGNED_SHA256_VERIFIED_ONLY"` and computed `"status": "PASS"` from static files rather than live `pip_audit_report.json`; `v8.0.0` `amde_v8_sbom.cdx.json` includes build/audit tooling and omits hashes/dependency graph. See [`manifests/v8.0.0/RELEASE_RECONCILIATION_V8_0_0.json`](manifests/v8.0.0/RELEASE_RECONCILIATION_V8_0_0.json).
+  - `v8.0.1` published `amde_v8_sbom_classic.cdx.json` (`8` comps) has `0` runtime exclusions. Published `v8.0.1` `amde_v8_sbom.cdx.json` (`28` comps vs `31` `pip-audit` packages) omitted `packaging` (runtime dep of `matplotlib`/`plotly`) due to `DEFAULT_EXCLUDED_BUILD_TOOLS`. Post-release `scripts/security_supply_chain_audit.py` `1.3.0` resolves transitive runtime reachability so `packaging` (and `requests`/`urllib3`/`certifi`/`charset-normalizer`/`idna`/`setuptools` where required at runtime by optional extras) are retained automatically without mutating immutable `v8.0.1` release assets.
 
 ## Security Boundaries & Guarantees
 

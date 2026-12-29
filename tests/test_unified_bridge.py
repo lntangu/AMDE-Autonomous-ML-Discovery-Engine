@@ -18,10 +18,18 @@ from amde_v8.unified_bridge import (
 
 
 def test_ga_adapter_default_git_dir_has_no_machine_specific_windows_path(monkeypatch) -> None:
+    import inspect
+    from amde_v75.adapters.aim_ultra_ga import _resolve_default_git_dir_with_source
+
     monkeypatch.delenv(ENV_GIT_DIR, raising=False)
+    src = inspect.getsource(_resolve_default_git_dir_with_source)
+    assert "/mnt/c/Users/" not in src
+    assert "C:\\" not in src
     resolved = resolve_default_git_dir()
     assert "/mnt/c/Users/" not in str(resolved)
-    assert "C:\\" not in str(resolved)
+    repo_git = Path(__file__).resolve().parents[1] / ".git"
+    if repo_git.exists():
+        assert resolved.resolve() == repo_git.resolve()
     assert resolved.exists()
     ad = AimUltraGaAdapter()
     res = ad.verify_ga_anchor()
