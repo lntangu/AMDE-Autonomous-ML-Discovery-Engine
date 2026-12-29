@@ -8,7 +8,7 @@
   "v7_1_1_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
   "v7_1_1_manifest_byte_identical": true,
   "v7_1_1_total_entries": 1274,
-  "v7_1_1_unchanged_count": 1248,
+  "v7_1_1_unchanged_count": 1245,
   "v7_1_1_missing_count": 0,
   "release_base_anchor": {
     "branch": "release-amde-automl",
@@ -30,7 +30,7 @@
       }
     }
   },
-  "v7_5_intentional_deltas_count": 26,
+  "v7_5_intentional_deltas_count": 29,
   "v7_5_intentional_deltas": [
     {
       "path": "README.md",
@@ -89,8 +89,8 @@
     {
       "path": ".github/workflows/publish-pypi.yml",
       "v7_1_1_sha256": "16201f14623a540e967316f6c8ee6d327f7b0dba2a2b81f9ec96db83063dbb29",
-      "v7_5_sha256": "84700dd91755bf86b9afb033127264dc4c2dd612c0fc6d015ec2118f6f439ef2",
-      "rationale": "Require explicit opt-in publish_to_pypi=true on workflow_dispatch (default build/test only), prevent v7.x/v8.x/aim-ultra tags from triggering PyPI, and run dual-anchor manifest check on V7.5 branches."
+      "v7_5_sha256": "4537cfc772ebd3b72e2c694a969770dafaf3d662e6925847a50b87728acd6700",
+      "rationale": "Pin all 5 actions to immutable commit SHAs, enforce twine check --strict, emit SHA256SUMS.txt, and smoke-test the exact built wheel before optional OIDC publish (preserves v6.* trigger, default publish_to_pypi=false, and zero v7/v8/aim-ultra tags)."
     },
     {
       "path": ".github/scripts/release-candidate-gate.cjs",
@@ -187,6 +187,24 @@
       "v7_1_1_sha256": "d2e8bd7f69f344338f2e7d401fba20f7283ff4f769e7310f5e02edf8f988e1e8",
       "v7_5_sha256": "34aa05a0f31260f570582ab4f20748be926494e57ea9129e988135e96d2c8b14",
       "rationale": "AMDE V8.0.1 patch hardening (backward-compatible fix/packaging/docs) preserving immutable V7.1.1 root SHA256SUMS.txt."
+    },
+    {
+      "path": ".github/workflows/publish-testpypi.yml",
+      "v7_1_1_sha256": "e46c6ab7f9680fe365cd9356333798b8114bf95ab1fa8e3329d94f21a7817d9a",
+      "v7_5_sha256": "2f4af6ee16e3281d2bd2ba66cf1944d45f6481f9b51e18c3e5fbad1fd3c63d6d",
+      "rationale": "Remediate stale v6 TestPyPI workflow (historical run 47777259967 invalid-publisher): switch to manual-only build/verify default (publish_to_testpypi=false), remove hardcoded 6.0.0b1 smoke test, SHA-pin all actions, use ubuntu-24.04/py3.12, strict twine, SHA256SUMS, and clean-venv check."
+    },
+    {
+      "path": ".github/workflows/v7-rust-acr.yml",
+      "v7_1_1_sha256": "6ba8998adc0e8499076c0e3cd426f80923c9649296f736b38a0095f4eb36387d",
+      "v7_5_sha256": "840ccce9d11077927cd4ce1a7c1d93000de8a5a6ec1ceb97917ef3893bb51c77",
+      "rationale": "Add least-privilege top-level permissions: contents: read and pin all 6 GitHub Action references to immutable commit SHAs."
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "v7_1_1_sha256": "104ff7ba4db1773350f6062e88149065080d087e84365f24295f90930dcb6409",
+      "v7_5_sha256": "5f76a344d2e8aea72eb2cf7bc30888d995203cb966eb313d20ac3d942cebb293",
+      "rationale": "Fix stale generate_manifest.py guidance (preserve immutable V7.1.1 SHA256SUMS.txt via dual-anchor verifier), clarify PyPI 7.1.1 vs GitHub Releases v8.0.1, add V8 edition extras and release-gate/security links."
     }
   ],
   "unexpected_deltas": [],
