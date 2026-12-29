@@ -1,8 +1,9 @@
-# Getting Started with AMDE V8.0.0 — Verified GitHub Release Install & Quick Start
+# Getting Started with AMDE V8.0.1 — Verified GitHub Release Install & Quick Start
 
-- **Distribution:** `amde-automl==8.0.0` (stdlib-first core: `dependencies = []`, **pure-Python wheel**)
-- **Official `v8.0.0` Source:** **GitHub Releases only** — **`amde-automl==8.0.0` is NOT published on PyPI** (latest on PyPI is `7.1.1`).
-- **Verified Wheel URL:** `https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.0/amde_automl-8.0.0-py3-none-any.whl#sha256=aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e`
+- **Distribution:** `amde-automl==8.0.1` (stdlib-first core: `dependencies = []`, **pure-Python wheel**)
+- **Official `v8.0.1` Source:** **GitHub Releases only** — **`amde-automl==8.0.1` is NOT published on PyPI** (latest on PyPI is `7.1.1`).
+- **Verified Wheel URL:** `https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`
+- **Previous Immutable V8 Release:** `v8.0.0` (`https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.0/amde_automl-8.0.0-py3-none-any.whl#sha256=aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e`)
 - **Supported Python:** `3.10`, `3.11`, `3.12`, `3.13`, `3.14`
 - **Historical Anchor:** `amde-automl==7.1.1` (Git tag `v7.1.1`, immutable root `SHA256SUMS.txt`; latest release on PyPI)
 
@@ -17,10 +18,10 @@
 
 ## 1. Choose Your Edition
 
-Let `WHEEL_URL` be the exact verified GitHub Release wheel URL:
+Let `WHEEL_URL` be the exact verified GitHub Release wheel URL for `v8.0.1`:
 
 ```text
-https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.0/amde_automl-8.0.0-py3-none-any.whl#sha256=aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e
+https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501
 ```
 
 | Edition | Extra | Installed Runtime Dependencies | What You Get |
@@ -42,7 +43,7 @@ https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.0/amde_automl-8.0.0-py3-none-any.whl#sha256=aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e"
+WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
 python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
 python -m pip check
 ```
@@ -55,7 +56,7 @@ Replace `[v8-classic]` with `[v8-aim]`, `[v8-full]`, or `[v7-compat]` as needed 
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-$WHEEL_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.0/amde_automl-8.0.0-py3-none-any.whl#sha256=aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e"
+$WHEEL_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
 python -m pip install "amde-automl[v8-classic] @ $WHEEL_URL"
 python -m pip check
 ```
@@ -64,7 +65,7 @@ python -m pip check
 >
 > **Source Distribution (sdist) Caveat:** Installing `amde_automl-8.0.0.tar.gz` compiles only legacy C99 extensions (`_algir_native` / `_algir_core`) when a C compiler is available — still not Rust `_amde_v75_core`. On Windows without MSVC, `setup.py` may raise unless `AMDE_DISABLE_NATIVE_BUILD=1` is set; prefer the prebuilt GitHub Release wheel URL above.
 >
-> **Version Identifiers:** Package metadata `amde-automl` and `amde_v8.__version__` are `"8.0.0"`; `amde.__version__` remains `"7.1.1"` for V7.1.1 compatibility.
+> **Version Identifiers:** Package metadata `amde-automl` and `amde_v8.__version__` are `"8.0.1"`; `amde.__version__` remains `"7.1.1"` for V7.1.1 compatibility.
 
 ---
 

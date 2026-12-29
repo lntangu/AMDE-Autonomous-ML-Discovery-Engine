@@ -1,7 +1,7 @@
 # AMDE — Autonomous ML Discovery Engine
 
-**Target release: AMDE V8.0.1 (`amde-automl==8.0.1`)** — backward-compatible patch hardening candidate *(not yet tagged or published)*.
-**Latest published release:** `v8.0.0` on [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.0) (pure-Python wheel, SHA-256 verified) · `7.1.1` on [PyPI](https://pypi.org/project/amde-automl/) *(V8.0.x is not published on PyPI)*.
+**Current release: AMDE V8.0.1 (`amde-automl==8.0.1`, Git tag `v8.0.1`)** — published on [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` verified assets, keyless Sigstore `5/5`, SHA-256 `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`).
+**PyPI status:** `amde-automl` on [PyPI](https://pypi.org/project/amde-automl/) remains at **`7.1.1`** *(V8.0.x is distributed via GitHub Releases only)*. Previous V8 release: [`v8.0.0`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.0) (preserved immutably; Track-A benchmark announcement: [`AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md`](docs/releases/AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md)).
 **License:** MIT · **Python:** `>=3.10,<3.15` (`3.10–3.14`) · **Docs Portal:** https://amde-autonomous-ml-discovery-engine.pages.dev/ · **Repository:** https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine
 
 AMDE is a CPU-first, offline-capable platform for **automated machine learning discovery, adaptive experimentation, primitive/algorithm discovery, scientific verification, and reproducible evidence generation**. Rather than wrapping an LLM prompt loop around a fixed AutoML template, AMDE combines a canonical audit-ledger/resource foundation (`amde_v75`), adaptive discovery pipelines and multimodal/N-D contracts (`amde_v8`), and backward-compatible tabular AutoML estimators (`amde` `7.1.1` compat). `AIM ULTRA` is one independent research subsystem within the repository — not the entire AMDE product.
@@ -127,11 +127,11 @@ Full post-audit report & raw JSONLs: [`benchmarks/v8_track_a/results/AMDE_V8_IND
 
 ## Install & Quickstart
 
-Install the **latest published V8 release (`v8.0.0`) from GitHub Releases** *(not PyPI — PyPI ends at `7.1.1`)*. Upgrade `pip` first on Windows Python 3.12 (`pip 25.0.1` warns on PEP 639 metadata). Full guide: [`docs/GETTING_STARTED_V8.md`](docs/GETTING_STARTED_V8.md).
+Install the **current published V8 release (`v8.0.1`) from GitHub Releases** *(not PyPI — PyPI ends at `7.1.1`)*. Upgrade `pip` first on Windows Python 3.12 (`pip 25.0.1` warns on PEP 639 metadata). Full guide: [`docs/GETTING_STARTED_V8.md`](docs/GETTING_STARTED_V8.md).
 
 ```bash
 python -m pip install --upgrade pip
-WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.0/amde_automl-8.0.0-py3-none-any.whl#sha256=aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e"
+WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
 python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
 python -m pip check
 ```
@@ -197,7 +197,7 @@ print("Diabetes preds:", reg.predict(Xte)[:5])
 ## Limitations & Roadmap
 
 - **Shipped in V8.0.0:** Unified stdlib-first pure-Python wheel, `AdaptiveDiscoveryEngine`, `39` registered capabilities, `6` Domain Packs, `amde-v8` CLI, SHA-256 WAL/replay, reconciled `manifests/v8.0.0/` (`15/15` assets), Sigstore bundles (unsigned Git tag).
-- **Hardened in V8.0.1 (candidate — see [`AMDE_V8_0_1_RELEASE_NOTES.md`](docs/releases/AMDE_V8_0_1_RELEASE_NOTES.md)):** `EvaluationError` fix in `AMDE4Engine.evaluate_sealed_holdout()`, worker pipe `OSError` guards, canonical-hash archive tie-breaking, compiler-less `setup.py` fallback, aligned `profiles.py`, `AimUltraGaAdapter` `verification_source`, single-fd ONNX validation (zero TOCTOU), clean CycloneDX 1.5 SBOM + live `pip-audit`/`cargo-audit` gating, SHA-pinned `.github/workflows/release-v8.yml`, README & archive index overhaul.
+- **Published in V8.0.1 ([`v8.0.1`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1), run `52457935997`, see [`AMDE_V8_0_1_RELEASE_NOTES.md`](docs/releases/AMDE_V8_0_1_RELEASE_NOTES.md)):** `EvaluationError` fix in `AMDE4Engine.evaluate_sealed_holdout()`, worker pipe `OSError` guards, canonical-hash archive tie-breaking, compiler-less `setup.py` fallback, aligned `profiles.py`, `AimUltraGaAdapter` `verification_source`, single-fd ONNX validation (zero TOCTOU), clean CycloneDX 1.5 SBOMs (`8`-comp classic, `28`-comp full) + live `pip-audit`/`cargo-audit` gating, SHA-pinned `.github/workflows/release-v8.yml`, `5/5` Sigstore bundles (`KEYLESS_SIGSTORE_OIDC_VERIFIED`), README & archive index overhaul.
 - **Planned for V8.1.0:** Native `amde-v75-core` abi3 platform wheels, `roc_auc`/`neg_log_loss` training objectives in `AMDEClassifier`, opt-in deterministic `max_evals`/time-invariant controller mode, PyPI Trusted Publishing gate for `v8.*`, signed Git tags.
 - **Long-term research:** Calibrated VOI meta-learning, labeled real-world multimodal/neural task benchmarks, distributed multi-node execution backends.
 - **Explicit disclosures:** `v8.0.0` wheel ships zero compiled Rust/C99 binaries (`python_fallback`); `v8.0.0` optional extras carry `lightgbm==4.7.0` (`CVE-2026-92786`) and `pillow==13.0.0` (`CVE-2026-137940`, also via `[viz]`/`matplotlib`); `v8.0.0` published SBOM/security report caveats remain recorded in [`SECURITY.md`](SECURITY.md); `VOI` is **`UNCALIBRATED`**; **`medical_validity_status: NOT_ESTABLISHED`**.

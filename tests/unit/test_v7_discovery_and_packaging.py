@@ -200,7 +200,7 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
 
         root_readme = (repo_root / "README.md").read_text(encoding="utf-8")
         if is_v8_layout:
-            self.assertIn("**Target release: AMDE V8.0.1 (`amde-automl==8.0.1`)**", root_readme)
+            self.assertIn("**Current release: AMDE V8.0.1 (`amde-automl==8.0.1`, Git tag `v8.0.1`)**", root_readme)
             self.assertIn("amde-automl==8.0.1", root_readme)
         else:
             self.assertIn("**Current release: AMDE V7.1 Stable (`7.1.1`)**", root_readme)

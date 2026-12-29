@@ -8,8 +8,8 @@ Please do **not** open a public GitHub issue for security vulnerabilities, expos
 
 | Release Line | Security Status |
 |---|---|
-| `8.0.1` (branch `maintenance/v8.0.1-hardening`, **not yet tagged**) | Patch candidate: adds single-fd ONNX validation, clean CycloneDX 1.5 SBOM generation, live CVE-scanner gating, and SHA-pinned `.github/workflows/release-v8.yml` |
-| `8.0.0` (Git tag `v8.0.0`, **GitHub Releases only** — not on PyPI) | Latest published release (`[v8-classic]`/`[v8-aim]` security-clean core; optional advisories disclosed below) |
+| `8.0.1` (Git tag `v8.0.1`, **GitHub Releases only** — not on PyPI) | Current release (`20` assets, run `52457935997`, `5/5` Sigstore bundles verified, `[v8-classic]`/`[v8-aim]`/`[v8-full]` `0` advisories; optional extras disclosed below; Git tag unsigned) |
+| `8.0.0` (Git tag `v8.0.0`, **GitHub Releases only** — not on PyPI) | Previous immutable release (`15` assets, `[v8-classic]`/`[v8-aim]` security-clean core; optional advisories disclosed below) |
 | `7.1.1` (Git tag `v7.1.1`, `release-amde-automl`, **latest on PyPI**) | Protected stable baseline |
 | `aim-ultra-ga-20261224` (`amde/v7.5-foundation`) | Independent AIM ULTRA GA release (`make_latest=false`) |
 | `<= 7.0.x` | Historical / archive only |
