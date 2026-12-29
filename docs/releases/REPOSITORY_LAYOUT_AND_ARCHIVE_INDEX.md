@@ -51,26 +51,27 @@ Canonical layout guide for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (update
 
 ## 4. Historical Tagged Source Archives Inventory (`archive/TAG_ARCHIVE_MANIFEST.json`)
 
-> **Honest availability note:** The `19` binary ZIP files listed in [`archive/ARCHIVE_INDEX.md`](../../archive/ARCHIVE_INDEX.md) and [`archive/checksums/RELEASE_ARCHIVES_SHA256SUMS.txt`](../../archive/checksums/RELEASE_ARCHIVES_SHA256SUMS.txt) are recorded as staged **outside Git** at Linux path `/home/lnta/AMDE_V8_RELEASE_STAGING/archives/` (inaccessible on Windows; **not re-hashed locally in this V8.0.1 session**). Prefer GitHub's native immutable tag source archives (`https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/archive/refs/tags/<tag>.zip`) for external retrieval. Live GitHub currently exposes `15` tags (`v8.0.0`, `v7.1.1`, `v7.1.0`, `v7.0.0a1`, `v6.0.0`, `v5.1.0`, `v5.0.1`, `v5.0.0`, `v4.1.0`, `v4.0.2`, `v4.0.1`, `v2.0.3`, `testpypi-v6.0.0b1`, `aim-ultra-preview-20261224`, `aim-ultra-ga-20261224`).
+> **Read-only archive verification (`2026-12-29`):** All `19` binary ZIP files listed in [`archive/ARCHIVE_INDEX.md`](../../archive/ARCHIVE_INDEX.md) and [`archive/checksums/RELEASE_ARCHIVES_SHA256SUMS.txt`](../../archive/checksums/RELEASE_ARCHIVES_SHA256SUMS.txt) at `/home/lnta/AMDE_V8_RELEASE_STAGING/archives/` (accessed read-only via `\\wsl$\Ubuntu\home\lnta\AMDE_V8_RELEASE_STAGING\archives\`, zero writes) were independently verified: **`19/19` SHA-256 matches**, **`0` CRC errors**, **`0` unsafe paths**, **`0` secret hits**, **`22,728 / 22,728` internal `ARCHIVE_SHA256SUMS.txt` entries matched**, external `SHA256SUMS.txt` byte-identical to repo, and **`14/14` GitHub-present tags match commit SHAs**. Live GitHub currently exposes **`17` tags** (`v8.0.1`, `v8.0.0-track-a-benchmark`, `v8.0.0`, `v7.1.1`, `v7.1.0`, `v7.0.0a1`, `v6.0.0`, `v5.1.0`, `v5.0.1`, `v5.0.0`, `v4.1.0`, `v4.0.2`, `v4.0.1`, `v2.0.3`, `testpypi-v6.0.0b1`, `aim-ultra-preview-20261224`, `aim-ultra-ga-20261224`). The remaining `5` staging-only historical refs (`v7.5.0-foundation-freeze`, `v8.0.0rc1`, `v8.0.0rc1-aim`, `v8.0.0rc1-classic`, `v8.0.0rc1-full`) are not published as GitHub tags.
 
-| Tag | Commit (short) | Channel | Archive SHA-256 (`RELEASE_ARCHIVES_SHA256SUMS.txt`) | Live GitHub Tag Source URL / Local Status |
+| Tag | Commit (short) | Channel | Archive SHA-256 (`RELEASE_ARCHIVES_SHA256SUMS.txt`) | Live GitHub Tag / Read-Only ZIP Status (`2026-12-29`) |
 |---|---|---|---|---|
-| `v2.0.3` | `47f8a79d0039` | `stable_release` | `f5321f9d12246980ca33cf7efb131dd89c3a34c681155a6adeaf6b6aece53e1e` | GitHub tag present; local ZIP external (`NOT_VERIFIED` on Windows) |
-| `v4.0.1` | `0a4176f1048c` | `stable_release` | `a7343f4d747347459710a9d9b983dea01df69d2b94c6fa5e09a18f118fea5dd1` | GitHub tag present; local ZIP external |
-| `v4.0.2` | `837b399639e3` | `stable_release` | `0ed03abc9f19c05c35f3f71914244489fc1743ddcc7a2ffafc89845847778a57` | GitHub tag present; local ZIP external |
-| `v4.1.0` | `33cf4325fde4` | `tag_only` | `86842b392f9c667f72035439066505a78868fa0eadef4936a964d8ed3604acd8` | GitHub tag present; local ZIP external |
-| `v5.0.0` | `d007170ea4b3` | `stable_release` | `ef8ffeb071d2ac8cc68fae2da699cb7f66723331cb6abb746f61a90037499d66` | GitHub tag present; local ZIP external |
-| `v5.0.1` | `cae5aa0df55d` | `tag_only` | `5a22aca4c8578661537cb6f0e6be2f8b52e2e807c5159cd176e7a61ad5fe4a35` | GitHub tag present; local ZIP external |
-| `v5.1.0` | `33b3e4d01919` | `tag_only` | `de54ba5182fb1aa0ca2d9142c5343365d1adcc5606ec4d416705c0c4f3808dc6` | GitHub tag present; local ZIP external |
-| `testpypi-v6.0.0b1` | `cf7a6bca48e0` | `prerelease` | `7010b6f0bdfe2b7d5fa55d085d3fb8699f24aa1afe389ea684c3dcbbf50f5aea` | GitHub tag present; local ZIP external |
-| `v6.0.0` | `1d983e171d9c` | `stable_release` | `dfe9d68d6310990f0420a010684909701258cf0662ab1c95e5ea4d5562bfd25b` | GitHub tag present; local ZIP external |
-| `v7.0.0a1` | `9340a38d5889` | `prerelease` | `f30a2d82487b132fd07355b150d2433f7b8698797e8be77781afded43ff60bff` | GitHub tag present; local ZIP external |
-| `v7.1.0` | `6289f3021ad5` | `stable_release` | `4caf693265159320dbd191282fb4d9bbe76206f07b57b06e92aca21269f56051` | GitHub tag present; local ZIP external |
-| `v7.1.1` | `7b033ec7e48f` | `stable_release` | `8df184578fbf09f59d3f194a6b8488bd6219ce78acafa19321155604e2584d3b` | GitHub tag + PyPI `7.1.1`; local ZIP external |
-| `aim-ultra-preview-20261224` | `05d790aecfe5` | `prerelease` | `35335d6add686edfbcfe40776b9deb99e0c2bc6bc636d2ffdf4133ab291f1bf4` | GitHub tag + prerelease (`6` assets); local ZIP external |
-| `aim-ultra-ga-20261224` | `8122a3351200` | `stable_release` | `4475ab2fc0c21183ebf70b1b53066f4d787349b8356602aef879b9afbb1e62bc` | GitHub tag + release (`6` assets); local ZIP external |
-| `v7.5.0-foundation-freeze` | `980b7d56767e` | `tag_only` | `711112a850bf89b76c33c444abb1d1739c3c3e4c7cf5673b772260c83e54ed9c` | Not present in live GitHub tag list (`15` tags); historical ref |
-| `v8.0.0rc1` (+ `-aim`, `-classic`, `-full`) | `22183207b6da` | `prerelease` | `96957fdb...` / `476d28c0...` / `4460b92a...` / `43fa1754...` | Not present in live GitHub tag list (`15` tags); historical refs |
+| `v2.0.3` | `47f8a79d0039` | `stable_release` | `f5321f9d12246980ca33cf7efb131dd89c3a34c681155a6adeaf6b6aece53e1e` | GitHub tag commit matched; ZIP verified read-only |
+| `v4.0.1` | `0a4176f1048c` | `stable_release` | `a7343f4d747347459710a9d9b983dea01df69d2b94c6fa5e09a18f118fea5dd1` | GitHub tag commit matched; ZIP verified read-only |
+| `v4.0.2` | `837b399639e3` | `stable_release` | `0ed03abc9f19c05c35f3f71914244489fc1743ddcc7a2ffafc89845847778a57` | GitHub tag commit matched; ZIP verified read-only |
+| `v4.1.0` | `33cf4325fde4` | `tag_only` | `86842b392f9c667f72035439066505a78868fa0eadef4936a964d8ed3604acd8` | GitHub tag commit matched; ZIP verified read-only |
+| `v5.0.0` | `d007170ea4b3` | `stable_release` | `ef8ffeb071d2ac8cc68fae2da699cb7f66723331cb6abb746f61a90037499d66` | GitHub tag commit matched; ZIP verified read-only |
+| `v5.0.1` | `cae5aa0df55d` | `tag_only` | `5a22aca4c8578661537cb6f0e6be2f8b52e2e807c5159cd176e7a61ad5fe4a35` | GitHub tag commit matched; ZIP verified read-only |
+| `v5.1.0` | `33b3e4d01919` | `tag_only` | `de54ba5182fb1aa0ca2d9142c5343365d1adcc5606ec4d416705c0c4f3808dc6` | GitHub tag commit matched; ZIP verified read-only |
+| `testpypi-v6.0.0b1` | `cf7a6bca48e0` | `prerelease` | `7010b6f0bdfe2b7d5fa55d085d3fb8699f24aa1afe389ea684c3dcbbf50f5aea` | GitHub tag commit matched; ZIP verified read-only |
+| `v6.0.0` | `1d983e171d9c` | `stable_release` | `dfe9d68d6310990f0420a010684909701258cf0662ab1c95e5ea4d5562bfd25b` | GitHub tag commit matched; ZIP verified read-only |
+| `v7.0.0a1` | `9340a38d5889` | `prerelease` | `f30a2d82487b132fd07355b150d2433f7b8698797e8be77781afded43ff60bff` | GitHub tag commit matched; ZIP verified read-only |
+| `v7.1.0` | `6289f3021ad5` | `stable_release` | `4caf693265159320dbd191282fb4d9bbe76206f07b57b06e92aca21269f56051` | GitHub tag commit matched; ZIP verified read-only |
+| `v7.1.1` | `7b033ec7e48f` | `stable_release` | `8df184578fbf09f59d3f194a6b8488bd6219ce78acafa19321155604e2584d3b` | GitHub tag commit matched + PyPI `7.1.1`; ZIP verified read-only |
+| `aim-ultra-preview-20261224` | `05d790aecfe5` | `prerelease` | `35335d6add686edfbcfe40776b9deb99e0c2bc6bc636d2ffdf4133ab291f1bf4` | GitHub tag commit matched + prerelease (`6` assets); ZIP verified read-only |
+| `aim-ultra-ga-20261224` | `8122a3351200` | `stable_release` | `4475ab2fc0c21183ebf70b1b53066f4d787349b8356602aef879b9afbb1e62bc` | GitHub tag commit matched + release (`6` assets); ZIP verified read-only |
+| `v7.5.0-foundation-freeze` | `980b7d56767e` | `tag_only` | `711112a850bf89b76c33c444abb1d1739c3c3e4c7cf5673b772260c83e54ed9c` | Not on GitHub (`17` tags); ZIP verified read-only |
+| `v8.0.0rc1` (+ `-aim`, `-classic`, `-full`) | `22183207b6da` | `prerelease` | `96957fdb...` / `476d28c0...` / `4460b92a...` / `43fa1754...` | Not on GitHub (`17` tags); `4/4` ZIPs verified read-only |
 | `v8.0.0` | `8dde48c3fdac` | `stable_release` | Release wheel `aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e` | Live GitHub Release (`15` assets, unsigned Git tag) |
+| `v8.0.1` | `54f9a8f179ff` | `stable_release` | Release wheel `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501` | Live GitHub Release (`20` assets, `5/5` Sigstore, unsigned Git tag) |
 
 > No duplicate ZIPs of historical versions are committed into Git; no version tags (`v2.0.0`, `v2.0.1`, `v3.0.0`, `v5.1.1`) are invented.

@@ -8,11 +8,11 @@
 - **Historical Anchor:** `amde-automl==7.1.1` (Git tag `v7.1.1`, immutable root `SHA256SUMS.txt`; latest release on PyPI)
 
 > **Important Edition, Native-Binary & Security Disclosures:**
-> - **Pure-Python fallback wheel:** The published `amde_automl-8.0.0-py3-none-any.whl` was built with `AMDE_DISABLE_NATIVE_BUILD=1` and ships **zero** compiled Rust or C99 binaries (`native_backend: python_fallback`, `native_core_loaded: false`). The Rust `_amde_v75_core` kernels tested in CI require building `rust/amde_v75_core` from source with Rust/maturin.
+> - **Pure-Python fallback wheel:** The published `amde_automl-8.0.1-py3-none-any.whl` (and immutable `8.0.0` wheel) was built with `AMDE_DISABLE_NATIVE_BUILD=1` and ships **zero** compiled Rust or C99 binaries (`native_backend: python_fallback`, `native_core_loaded: false`). The Rust `_amde_v75_core` kernels tested in CI require building `rust/amde_v75_core` from source with Rust/maturin.
 > - **Transitive SciPy:** `[v8-classic]` has **zero direct SciPy/GBDT/AIM imports** during normal CLI/core operation, but `pip` installs **`scipy` transitively** because `scikit-learn>=1.3` depends on `scipy`.
-> - **Optional dependency CVEs (no upstream fix reported in release `pip_audit_report.json`):** `[gbdt]` / `[v7-compat]` pull `lightgbm==4.7.0` (`CVE-2026-92786`), and `[anmc-vision]` **as well as `[viz]` / `[v7-compat]` (via `matplotlib`)** pull `pillow==13.0.0` (`CVE-2026-137940`). Core `amde-automl`, `[v8-classic]`, and `[v8-aim]` do **not** install `lightgbm` or `pillow`.
+> - **Optional dependency CVEs (verified `2026-12-29`, no upstream fix on PyPI yet):** `[gbdt]` / `[v7-compat]` pull `lightgbm==4.7.0` (`CVE-2026-92786`), and `[anmc-vision]` **as well as `[gbdt]` (`catboost` -> `matplotlib`), `[viz]`, `[v7-compat]`, and `[all]`** pull `pillow==13.0.0` (`CVE-2026-137940`, mitigated only inside `load_image_rgb_safe`). Core `amde-automl`, `[v8-classic]`, `[v8-aim]`, and `[v8-full]` do **not** install `lightgbm` or `pillow` (`0` advisories).
 > - **Defaults & scope:** `anmc_mode="off"` default (`AMDE_ANMC_DISABLE=1` kill switch supported). **`medical_validity_status: NOT_ESTABLISHED`.**
-> - **Artifact signing vs Git tag:** Release wheel, sdist, SBOM, and `SHA256SUMS.txt` carry keyless Sigstore `.sigstore.json` bundles (run `52221706947`, `.github/workflows/v8-supply-chain-sign-prototype.yml`); Git tag `v8.0.0` (`a6a8b958...`) itself is **unsigned**.
+> - **Artifact signing vs Git tag:** The `v8.0.1` wheel, sdist, both CycloneDX 1.5 SBOMs, and `SHA256SUMS.txt` carry verified keyless Sigstore `.sigstore.json` bundles (run `52457935997`, `.github/workflows/release-v8.yml`, `5/5` verified). Annotated Git tags `v8.0.0` (`a6a8b958...`) and `v8.0.1` (`9367cfd2...`) are **unsigned**; future `v8.1.0+` releases enforce tag signing via `scripts/release/verify_release_tag_signature.py --require-signed-tag`.
 
 ---
 
@@ -35,7 +35,7 @@ https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download
 
 ## 2. Clean Environment Setup (Always Upgrade `pip` First)
 
-> **Do NOT run `pip install "amde-automl[v8-classic]==8.0.0"`** — it fails on PyPI (`ERROR: No matching distribution found for amde-automl==8.0.0`) because `8.0.0` is published only on GitHub Releases.
+> **Do NOT run `pip install "amde-automl[v8-classic]==8.0.1"` (or `==8.0.0`)** — it fails on PyPI (`ERROR: No matching distribution found`) because `8.0.x` is published only on GitHub Releases.
 
 ### Linux / WSL2 / macOS (Bash)
 
@@ -63,7 +63,7 @@ python -m pip check
 
 > **Windows Troubleshooting:** If PowerShell blocks script activation, do NOT relax your execution policy—call the venv Python directly: `.\.venv\Scripts\python.exe -m pip install --upgrade pip`. On Windows Python 3.12.10, bundled `ensurepip` installs `pip 25.0.1`, which emits `WARNING: Error parsing dependencies of amde-automl: Invalid version: ''` during `pip check` against PEP 639 `Metadata-Version: 2.4`; upgrading to `pip>=26` resolves it cleanly.
 >
-> **Source Distribution (sdist) Caveat:** Installing `amde_automl-8.0.0.tar.gz` compiles only legacy C99 extensions (`_algir_native` / `_algir_core`) when a C compiler is available — still not Rust `_amde_v75_core`. On Windows without MSVC, `setup.py` may raise unless `AMDE_DISABLE_NATIVE_BUILD=1` is set; prefer the prebuilt GitHub Release wheel URL above.
+> **Source Distribution (sdist) Caveat:** Installing `amde_automl-8.0.1.tar.gz` compiles only legacy C99 extensions (`_algir_native` / `_algir_core`) when a C compiler is available — still not Rust `_amde_v75_core`. Starting in `v8.0.1`, `setup.py` falls back cleanly without a C compiler (or set `AMDE_DISABLE_NATIVE_BUILD=1`); prefer the prebuilt GitHub Release wheel URL above.
 >
 > **Version Identifiers:** Package metadata `amde-automl` and `amde_v8.__version__` are `"8.0.1"`; `amde.__version__` remains `"7.1.1"` for V7.1.1 compatibility.
 
@@ -77,12 +77,12 @@ amde-v8 doctor
 amde-v8 anmc status
 ```
 
-Expected checks on the published `v8.0.0` wheel:
-- `version`: `"8.0.0"`
+Expected checks on the published `v8.0.1` wheel:
+- `version`: `"8.0.1"` (`amde.__version__` remains `"7.1.1"`)
 - `heavy_ml_loaded`: `false` (zero eager `numpy`/`sklearn`/`torch` import overhead)
 - `amde-v8 doctor`: `"native_contract": "python_reference"` and `"native_core_loaded": false` (published wheel contains zero compiled binaries)
 - `domain_pack_count`: `6`
-- `amde-v8 anmc status`: `"disabled": false`, `"native_kernels_backend": "python_fallback"` (kill-switch state via `AMDE_ANMC_DISABLE=1`; there is no `anmc_mode` key in the `v8.0.0` CLI JSON output)
+- `amde-v8 anmc status`: `"disabled": false`, `"native_kernels_backend": "python_fallback"` (kill-switch state via `AMDE_ANMC_DISABLE=1`; there is no `anmc_mode` key in the CLI JSON output)
 
 > **CLI Note:** Running `amde-v8 doctor` from inside a Git checkout walks `Path.cwd()` to verify the `aim-ultra-ga-20261224` tag (so `aim_ultra_ga_verified` is `true` inside this repository and `false` outside it; starting in `v8.0.1`, `AimUltraGaAdapter` emits `verification_source` indicating `explicit_arg`, `env_override`, `package_parent`, `cwd_git_repo`, or `not_found`). `amde-v8 evidence` looks for `vendor/agkti_eng_pkg_v1.1.0` relative to the package path (absent in wheel installs) and exits `0` even when `"agkti_valid": false`. In `v8.0.1`, `src/amde_v8/profiles.py` aligns distribution/extra names with `pyproject.toml` (`amde-automl[v8-classic]`, transitive `scipy`).
 

@@ -39,7 +39,7 @@ except ModuleNotFoundError:
     except ModuleNotFoundError:
         _tomllib = None  # type: ignore[assignment]
 
-AUDIT_SCRIPT_VERSION = "1.2.0"
+AUDIT_SCRIPT_VERSION = "1.3.0"
 
 _SECRET_PATTERNS = (
     ("github_pat", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")),
@@ -267,7 +267,8 @@ def build_sbom(
     seen_refs: set[str] = set()
     name_to_ref: dict[str, str] = {}
     raw_reqs: dict[str, list[str]] = {}
-    excluded = (DEFAULT_EXCLUDED_BUILD_TOOLS | extra_excludes) if exclude_build_tools else extra_excludes
+    hard_excluded = extra_excludes
+    build_excluded = DEFAULT_EXCLUDED_BUILD_TOOLS if exclude_build_tools else frozenset()
 
     app_ver = _read_app_version(root)
     app_ref = f"pkg:pypi/amde-automl@{app_ver}"
@@ -277,6 +278,9 @@ def build_sbom(
         importlib.metadata.distributions(),
         key=lambda d: ((d.metadata.get("Name") or "").lower() if d.metadata is not None else "", d.version or ""),
     )
+    records: list[tuple[importlib.metadata.Distribution, str, str, str, str]] = []
+    norm_to_reqs: dict[str, list[str]] = {}
+    installed_norms: set[str] = set()
     for dist in dists:
         if dist.metadata is None:
             continue
@@ -285,10 +289,37 @@ def build_sbom(
         if not raw_name or not ver:
             continue
         norm = _norm_pkg(raw_name)
-        if norm in excluded:
+        if norm in hard_excluded:
             continue
         bom_ref = f"pkg:pypi/{norm}@{ver}"
-        raw_reqs[bom_ref] = _extract_req_names(dist)
+        reqs = _extract_req_names(dist)
+        norm_to_reqs[norm] = reqs
+        installed_norms.add(norm)
+        records.append((dist, raw_name, norm, ver, bom_ref))
+
+    # Compute runtime-reachable packages when excluding build/audit tools so genuine
+    # transitive runtime dependencies (e.g. packaging via matplotlib, requests/urllib3
+    # via openml/minio, setuptools via torch) are NEVER silently dropped from the SBOM.
+    runtime_retained: set[str] = set()
+    if exclude_build_tools:
+        seeds = [n for n in installed_norms if n not in build_excluded or n == "amde-automl"]
+        stack = list(seeds)
+        reachable = set(seeds)
+        while stack:
+            cur = stack.pop()
+            for req in norm_to_reqs.get(cur, ()):
+                if req in installed_norms and req not in reachable:
+                    reachable.add(req)
+                    stack.append(req)
+        runtime_retained = reachable & build_excluded
+        effective_excluded = build_excluded - runtime_retained
+    else:
+        effective_excluded = frozenset()
+
+    for dist, raw_name, norm, ver, bom_ref in records:
+        if norm in effective_excluded:
+            continue
+        raw_reqs[bom_ref] = norm_to_reqs.get(norm, [])
         if norm == "amde-automl":
             # Root component lives under metadata.component; still keep its dependency list.
             name_to_ref[norm] = bom_ref
@@ -297,16 +328,19 @@ def build_sbom(
             continue
         seen_refs.add(bom_ref)
         name_to_ref[norm] = bom_ref
+        props = [
+            {"name": "amde:ecosystem", "value": "pypi"},
+            {"name": "amde:scope", "value": "runtime"},
+        ]
+        if norm in runtime_retained:
+            props.append({"name": "amde:retained_from_build_list", "value": "runtime_required"})
         comp: dict[str, Any] = {
             "type": "library",
             "bom-ref": bom_ref,
             "name": raw_name,
             "version": ver,
             "purl": bom_ref,
-            "properties": [
-                {"name": "amde:ecosystem", "value": "pypi"},
-                {"name": "amde:scope", "value": "runtime"},
-            ],
+            "properties": props,
         }
         lics = _dist_license_entry(dist)
         if lics:
