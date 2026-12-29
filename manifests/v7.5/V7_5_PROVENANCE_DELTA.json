@@ -35,13 +35,13 @@
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "17a55cca1560e21a433768c293b05374055e14e2fa9fca1d6f7050e0a00e6ada",
+      "v7_5_sha256": "f096a632a7a931d05afa9a5769ee39ac5435efe9c60c9279113990885ecea15e",
       "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), V7.5/AIM ULTRA release-state callout, and V8.0.0 Quick Start banner while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
       "path": "CHANGELOG.md",
       "v7_1_1_sha256": "98db276799f147d496e03f7102f7684fbcd73610adf03384246f76ebf685da78",
-      "v7_5_sha256": "7795ecd5434ce8cb34efda0591f49754e9b0f87ef096958ec4bd5526febe6db7",
+      "v7_5_sha256": "cd18f7017eb8253bdf724d75c4e733c86a86a4dcabaefc25552c046c140c1b25",
       "rationale": "Add Unreleased AMDE V7.5 / AIM ULTRA status & closure summary without altering V7.1.x history or bumping package version 7.1.1."
     },
     {
@@ -131,7 +131,7 @@
     {
       "path": "scripts/release/verify_v7_1_public_surface.py",
       "v7_1_1_sha256": "fb997b38aca25f89935fca91af71b772134b5dfa4296712f4769094e4a4f6075",
-      "v7_5_sha256": "6444947750a21eb18ce34acff239eb28668cf76e954a42fb34736376fdbe671b",
+      "v7_5_sha256": "a3f7c3364d3c6c97edda3b16220f459e0a52785acaadd33a9afd9fb98df4917c",
       "rationale": "DEC-003 WP-016: recognize V8.0.0 release layout marker (manifests/v8.0.0/SHA256SUMS_V8.txt) for root pyproject.toml==8.0.0 and src/amde_v8/__init__.py==8.0.0 while preserving all V7.1.1 compatibility checks."
     },
     {
@@ -161,7 +161,7 @@
     {
       "path": "tests/unit/test_v7_discovery_and_packaging.py",
       "v7_1_1_sha256": "a845ce2479dd34dcec8bc99625e35d8f8ab31f41e9ca48c504fd57d4c512bd4e",
-      "v7_5_sha256": "55c3d8a0fe8b8a048c5e36536b553cfb93e74237cfc7de233c42bd8d67124114",
+      "v7_5_sha256": "6978849b44c83db40497a5d7e19517e9b913437fdad7cf882cc565f535a15f70",
       "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
     },
     {

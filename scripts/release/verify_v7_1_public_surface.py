@@ -161,7 +161,7 @@ def verify_active_documentation(root: Path) -> list[str]:
     is_v8_layout = (root / V8_MANIFEST_MARKER).is_file()
     readme = _read_text(root, "README.md")
     if is_v8_layout:
-        assert f"**Target release: AMDE V8.0.1 (`amde-automl=={V8_EXPECTED_VERSION}`)**" in readme
+        assert f"**Current release: AMDE V8.0.1 (`amde-automl=={V8_EXPECTED_VERSION}`, Git tag `v{V8_EXPECTED_VERSION}`)**" in readme
         assert f"amde-automl=={V8_EXPECTED_VERSION}" in readme
     else:
         assert f"**Current release: AMDE V7.1 Stable (`{EXPECTED_VERSION}`)**" in readme

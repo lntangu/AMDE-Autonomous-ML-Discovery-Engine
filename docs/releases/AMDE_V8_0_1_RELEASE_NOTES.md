@@ -1,6 +1,6 @@
-# AMDE V8.0.1 Release Notes (Patch Hardening Candidate — Not Yet Tagged)
+# AMDE V8.0.1 Release Notes (Published — GitHub Releases)
 
-> **Release status:** Target patch release prepared on branch `maintenance/v8.0.1-hardening`. **Not yet tagged or published to GitHub Releases or PyPI.** The latest published release remains **`v8.0.0`** on GitHub Releases (`amde-automl==8.0.0`, SHA-256 `aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e`) and **`7.1.1`** on PyPI.
+> **Release status:** **PUBLISHED (`2026-12-29T05:43:24Z`)** — [`v8.0.1`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` verified assets, tag object `9367cfd26410fdaa7f1051913028d916d6c68b5c` → commit `54f9a8f179ff0e9c9b4ef3eb9e9723782696eeed`, signing run [`52457935997`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52457935997), `KEYLESS_SIGSTORE_OIDC_VERIFIED` `5/5`, wheel SHA-256 `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`). **GitHub Releases only** — PyPI remains at `7.1.1`. Previous immutable release [`v8.0.0`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.0) (`sha256:aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e`) is preserved unchanged. Annotated Git tag `v8.0.1` is unsigned (no local GPG/SSH key configured).
 
 `AMDE V8.0.1` is a backward-compatible patch release focused on correctness, reliability, packaging, supply-chain hardening, documentation clarity, and honest scientific reporting. `amde.__version__` intentionally remains `"7.1.1"` for V7.1.1 compatibility.
 
