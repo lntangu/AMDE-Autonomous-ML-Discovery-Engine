@@ -1,0 +1,103 @@
+# AMDE — Công Cụ Khám Phá ML Tự Động (Autonomous ML Discovery Engine)
+
+*[Read in English](../README.md) · [Tài liệu tổng quan](README.md) · [Đặc tả Sản phẩm Chính](product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md)*
+
+**Phiên bản phát hành hiện tại: AMDE V8.0.1 (`amde-automl==8.0.1`, Git tag `v8.0.1`)** — phát hành qua [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` tệp đã xác minh, `5/5` chữ ký Sigstore không khóa, SHA-256 wheel `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`).
+**Trạng thái PyPI:** `amde-automl` trên [PyPI](https://pypi.org/project/amde-automl/) hiện vẫn ở **`7.1.1`** *(V8.0.1 chưa được đăng lên PyPI; đang chờ phê duyệt cuối của chủ sở hữu)*. Gói `amde-v7-native` (`7.1.1`) chỉ dành cho **V7.1.1** — không phải gói native của V8.
+**Giấy phép:** MIT · **Python hỗ trợ:** `3.10–3.14` (`>=3.10,<3.15`) · **Cổng tài liệu:** https://amde-autonomous-ml-discovery-engine.pages.dev/
+
+AMDE là nền tảng **CPU-first, hỗ trợ ngoại tuyến (offline)** cho học máy tự động (`AutoML`), thử nghiệm thích ứng, khám phá thuật toán/primitive, kiểm chứng khoa học và sinh bằng chứng tái lập bằng SHA-256 (`WalEventLedger`, `ArtifactRegistry`, `ExperimentStore`, `ResourceControllerV2`). `AIM ULTRA` là một hệ thống con nghiên cứu độc lập trong kho mã nguồn — không phải toàn bộ sản phẩm AMDE.
+
+---
+
+## Ba phiên bản (Editions) trên một kho mã thống nhất
+
+Wheel gốc `amde-automl` dùng **stdlib-first** (`dependencies = []` — không tự import `numpy`/`sklearn`/`torch` khi khởi động CLI). Chọn gói phụ thuộc theo nhu cầu:
+
+| Phiên bản | Extra (`pyproject.toml`) | Phụ thuộc cài đặt | Lưu ý & giới hạn |
+|---|---|---|---|
+| **AMDE V8 Classic** | `[v8-classic]` | `numpy>=1.24`, `scikit-learn>=1.3` *(kéo theo `scipy` gián tiếp)*, `psutil>=5.9` | Khám phá bảng CPU-first (`AdaptiveDiscoveryEngine`), CLI `amde-v8`, `6` Domain Packs, nhật ký SHA-256/replay. `0` cảnh báo bảo mật (`2026-12-29`). |
+| **AMDE V8 AIM Standalone** | `[v8-aim]` | `psutil>=5.9` | Khám phá khoa học/thuật toán và adapter chỉ-đọc `AimUltraGaAdapter`. `VOI` vẫn **`UNCALIBRATED`**. `0` cảnh báo bảo mật (`2026-12-29`). |
+| **AMDE V8 FULL** | `[v8-full]` | `numpy>=1.24`, `scikit-learn>=1.3`, `scipy>=1.10`, `psutil>=5.9` | Kết hợp Classic + AIM + hợp đồng N-D streaming + SciPy L-BFGS-B. Các extra GBDT/vision giữ dạng tùy chọn. `0` cảnh báo bảo mật cho nhóm cốt lõi (`2026-12-29`). |
+| **Tương thích V7.1.1** | `[v7-compat]` | Thêm `lightgbm`, `xgboost`, `catboost`, `pandas`, `matplotlib` *(kéo theo `pillow` gián tiếp)* | Dành cho `AMDEClassifier` / `AMDERegressor`. **Lưu ý bảo mật:** chứa `lightgbm==4.7.0` (`CVE-2026-92786`) và `pillow==13.0.0` (`CVE-2026-137940`) chưa có bản vá PyPI (`2026-12-29`). |
+
+---
+
+## Cài đặt nhanh (`v8.0.1` từ GitHub Releases)
+
+Luôn nâng cấp `pip` trước (trên Windows Python 3.12, `pip 25.0.1` cảnh báo khi đọc PEP 639). Hướng dẫn chi tiết: [GETTING_STARTED_V8.md](GETTING_STARTED_V8.md) · [INSTALL_AND_CLI_GUIDE.md](user-guides/INSTALL_AND_CLI_GUIDE.md).
+
+### Linux / macOS / WSL2 (Bash)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
+python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
+python -m pip check
+amde-v8 info --human
+amde-v8 doctor
+```
+
+### Windows (PowerShell)
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+$WHEEL_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
+.\.venv\Scripts\python.exe -m pip install "amde-automl[v8-classic] @ $WHEEL_URL"
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\amde-v8.exe info --human
+.\.venv\Scripts\amde-v8.exe doctor
+```
+
+---
+
+## Ví dụ đầu tiên (phân loại & hồi quy, `[v8-classic]`)
+
+```python
+import tempfile
+from pathlib import Path
+from sklearn.datasets import load_diabetes, load_wine
+from amde_v8.discovery_engine import AdaptiveDiscoveryEngine
+
+with tempfile.TemporaryDirectory() as td:
+    ws = Path(td)
+    Xc, yc = load_wine(return_X_y=True)
+    rep_c = AdaptiveDiscoveryEngine(ws / "clf").discover_tabular(
+        Xc, yc, task="classification", time_budget_s=15.0, seed=42
+    )
+    print("Wine:", rep_c.verification_status, rep_c.cv_summary.get("selected_oof_log_loss"))
+
+    Xr, yr = load_diabetes(return_X_y=True)
+    rep_r = AdaptiveDiscoveryEngine(ws / "reg").discover_tabular(
+        Xr, yr, task="regression", time_budget_s=15.0, seed=42
+    )
+    print("Diabetes:", rep_r.verification_status, rep_r.cv_summary.get("selected_oof_rmse"))
+```
+
+Gỡ cài đặt hoặc quay về bản V7.1.1 trên PyPI:
+
+```bash
+python -m pip uninstall -y amde-automl
+python -m pip install "amde-automl==7.1.1"   # tùy chọn quay về bản PyPI V7.1.1
+```
+
+---
+
+## Tóm tắt kết quả Track-A (`v8.0.0`) & Công bố bắt buộc
+
+- Track-A (`31` tác vụ OpenML × `3` folds × `9` hệ thống = `837` lượt, `827 OK`, `10` lỗi từ `tpot`) kiểm thử **`amde_automl-8.0.0-py3-none-any.whl[v7-compat]`** (`AMDEClassifier` / `AMDERegressor`, thuần Python) — **không** phải `AdaptiveDiscoveryEngine`, **không** phải bảng xếp hạng AMLB/TabArena chính thức, và **không** chứng minh vượt trội phổ quát.
+- `binary` `roc_auc`: AMDE `0.9022` (ngang bằng thống kê với cả 8 đối thủ, Holm `p >= 0.3398`); `balanced_accuracy`: vượt `mljar_supervised` và `tpot` sau hiệu chỉnh Holm.
+- `multiclass` `log_loss` (`n=7`): không đủ lực thống kê (`p_holm` tối thiểu `0.1250 > 0.05`).
+- `regression` `rmse`: bị chi phối bởi `Brazilian_houses`; khi loại tác vụ này (`n=11`), AMDE vượt `sklearn_hgb` và `tpot` nhưng ngang bằng 6 hệ thống còn lại.
+- Tái lập `rerun5`: AMDE V8 đạt `2/5` khớp tuyệt đối chỉ số chính và `4/5` trong biên `1%` do độ trôi ngân sách thời gian thực `time_budget` của `EGADAController`.
+- **Công bố trung thực khác:** wheel `v8.0.0`/`v8.0.1` là thuần Python (`python_fallback`, chưa kèm Rust `_amde_v75_core`); `v8.0.1` Git tag chưa ký GPG/SSH (5/5 tệp artifact có chữ ký Sigstore); SBOM đầy đủ của `v8.0.1` bỏ sót `packaging` (đã sửa trong bộ sinh SBOM `1.3.0`); **`VOI` chưa hiệu chuẩn (`UNCALIBRATED`)**; **`medical_validity_status: NOT_ESTABLISHED`**.
+
+## Tài liệu liên quan
+
+- [Đặc tả Sản phẩm Chính](product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md) · [Tham chiếu API & CLI](api/AMDE_V8_API_AND_CLI_REFERENCE.md) · [Di chuyển từ V7 lên V8](user-guides/V7_TO_V8_MIGRATION_GUIDE.md)
+- [Hướng dẫn Phát triển](developer-guides/DEVELOPER_GUIDE.md) · [Phương pháp Benchmark V8](benchmarks/BENCHMARK_METHODOLOGY_V8.md) · [Chính sách Phát hành](governance/RELEASE_POLICY.md)
+- [Báo cáo Bảo mật & Chuỗi cung ứng](security/SECURITY_AND_SUPPLY_CHAIN_REPORT.md) · [Sẵn sàng PyPI V8.0.1](product/PYPI_V8_0_1_DISTRIBUTION_AND_READINESS.md) · [Gói Beta bên ngoài (chưa mở)](product/EXTERNAL_BETA_READINESS_PACKAGE.md)
+- [Hướng dẫn V7.1.1 tiếng Việt](GETTING_STARTED_VI.md) · [Báo cáo Track-A](../benchmarks/v8_track_a/results/AMDE_V8_INDEPENDENT_AUTOML_BENCHMARK_REPORT.md)
