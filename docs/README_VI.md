@@ -21,6 +21,8 @@ Wheel gốc `amde-automl` dùng **stdlib-first** (`dependencies = []` — không
 | **AMDE V8 FULL** | `[v8-full]` | `numpy>=1.24`, `scikit-learn>=1.3`, `scipy>=1.10`, `psutil>=5.9` | Kết hợp Classic + AIM + hợp đồng N-D streaming + SciPy L-BFGS-B. Các extra GBDT/vision giữ dạng tùy chọn. `0` cảnh báo bảo mật cho nhóm cốt lõi (`2026-12-29`). |
 | **Tương thích V7.1.1** | `[v7-compat]` | Thêm `lightgbm`, `xgboost`, `catboost`, `pandas`, `matplotlib` *(kéo theo `pillow` gián tiếp)* | Dành cho `AMDEClassifier` / `AMDERegressor`. **Lưu ý bảo mật:** chứa `lightgbm==4.7.0` (`CVE-2026-92786`) và `pillow==13.0.0` (`CVE-2026-137940`) chưa có bản vá PyPI (`2026-12-29`). |
 
+> **Phân biệt gói cài đặt và hồ sơ thực thi (Runtime Execution Profile):** Các extra `[v8-classic]`, `[v8-aim]`, `[v8-full]`, `[v7-compat]` chỉ quyết định **thư viện được cài**. Cài đặt `[v8-full]` **không** tự bật chế độ `extreme_performance`. Chính sách chạy của `AdaptiveDiscoveryEngine` được chọn riêng qua `execution_profile`: mặc định `governed_deterministic` (bảo thủ, tắt feature evolution/stacking/GBDT tùy chọn) hoặc tùy chọn `extreme_performance` (`compute_backend="auto"`, `allow_gpu=False`, `pruning_policy="delayed"`, bật tiến hóa đặc trưng, stacking đa tầng và GBDT tùy chọn nếu đã cài — vẫn giữ `verification_policy="strict"` và `require_independent_replay=True`). Chạy CLI bằng `amde-v8 discover --engine adaptive --execution-profile ...` (`python -m amde_v8` chưa hỗ trợ ở `8.0.1`). Xem [Tham chiếu API & CLI](api/AMDE_V8_API_AND_CLI_REFERENCE.md#14-installation-extras-vs-runtime-execution-profiles-amde_v8execution_profiles).
+
 ---
 
 ## Cài đặt nhanh (`amde-automl==8.0.1` từ PyPI)

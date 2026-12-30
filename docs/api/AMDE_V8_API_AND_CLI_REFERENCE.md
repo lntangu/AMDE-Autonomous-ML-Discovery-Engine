@@ -10,7 +10,7 @@ Authoritative reference derived directly from source code (`amde-automl==8.0.1`,
 
 | Module | Key Public Classes / Functions | Notes |
 |---|---|---|
-| `amde_v8.discovery_engine` | `AdaptiveDiscoveryEngine(workspace_dir)`, `AdaptiveDiscoveryReport`, `verify_and_replay_bundle(...)` | Core CPU-first adaptive tabular discovery (`discover_tabular(X, y, task=..., time_budget_s=..., seed=...)`). Emits `VerificationReceipt` and SHA-256 replay bundle. |
+| `amde_v8.discovery_engine` | `AdaptiveDiscoveryEngine(workspace_dir, *, resource_profile=None)`, `AdaptiveDiscoveryReport`, `verify_and_replay_bundle(...)` | Core CPU-first adaptive tabular discovery: `discover_tabular(X_train, y_train, *, X_test=None, y_test=None, feature_columns=None, task="classification", run_id="adaptive-tab-001", dataset_id="tabular_dataset", time_budget_s=15.0, seed=42, include_optional_gbdt=None, enable_multi_fidelity=True, enable_calibration_gate=True, caruana_max_steps=20, n_jobs=None, execution_profile=None, pruning_policy=None, enable_feature_evolution=None, enable_stacking=None, knowledge_atlas_path=None, categorical_indices=None, categorical_kinds=None, hard_timeout_subprocess=False)`. Emits `VerificationReceipt` and SHA-256 replay bundle. |
 | `amde_v8.pipeline` | `DiscoveryPipeline`, `TabularDiscoveryStrategy`, `DiscoveryRunReport` | Deterministic fixed-budget tabular pipeline (`--engine pipeline`). |
 | `amde_v8.profiles` | `ProfileSpec`, `list_profiles()`, `inspect_profile(profile)` | Profile metadata (`classic`, `aim`, `full`). See `pyproject.toml` discrepancy disclosure in [Master Product Spec](../product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md). |
 | `amde_v8.capability_registry` | `CapabilityManifest`, `CapabilityRegistry`, `build_default_capability_registry()` | Lazy probe (`_module_exists_without_import`) of all `39` registered capabilities (`6` `QUALIFIED`, `13` `INTEGRATION_TESTED`, `20` `UNIT_TESTED`). |
@@ -41,6 +41,31 @@ Authoritative reference derived directly from source code (`amde-automl==8.0.1`,
 - `amde.AMDERegressor(time_budget=..., random_state=..., metric="neg_rmse")` — tabular regressor.
 - `amde.engine.AMDE4Engine` — multi-objective search orchestrator (note: wall-clock `time_budget` drift documented in Track-A `rerun5`).
 - `amde.__version__` remains `"7.1.1"` by design for backward compatibility.
+
+### 1.4 Installation Extras vs. Runtime Execution Profiles (`amde_v8.execution_profiles`)
+
+**Critical distinction:** Packaging extras (`[v8-classic]`, `[v8-aim]`, `[v8-full]`, `[v7-compat]`) control **which dependencies `pip` installs**. Runtime execution profiles (`governed_deterministic`, `extreme_performance`) control **how `AdaptiveDiscoveryEngine` executes at runtime**. Installing `[v8-full]` does **not** automatically enable `extreme_performance`.
+
+| Field | `governed_deterministic` *(default)* | `extreme_performance` *(opt-in)* |
+|---|---|---|
+| `compute_backend` | `"local"` | `"auto"` *(configurable: `local`, `local_multiprocess`, `auto`, `ray`, `slurm`)* |
+| `cpu_budget` | `"auto"` | `"allocated_max"` *(honors CPU affinity, cgroup v2 / Win32 Job caps)* |
+| `gpu_budget` / `allow_gpu` | `"disabled"` / `False` | `"disabled"` / `False` *(becomes `"allocated_max"` only when `allow_gpu=True`)* |
+| `search_policy` | `"adaptive_budgeted"` | `"adaptive_broad"` |
+| `pruning_policy` | `"conservative"` | `"delayed"` *(default; `"disabled"` sets `screen=0.0`, `oof=0.62`)* |
+| `enable_racing` / `racing_eta` | `True` / `2` | `True` (`False` if `pruning_policy="disabled"`) / `2` |
+| `enable_feature_evolution` | `False` | `True` |
+| `enable_symbolic_mutation` | `False` | `True` |
+| `enable_multi_layer_stacking` / `max_stack_layers` | `False` / `1` | `True` / `2` *(allowed range `1..3`)* |
+| `enable_knowledge_transfer` | `False` | `True` |
+| `include_optional_gbdt` | `False` | `True` *(loads `lightgbm`/`xgboost`/`catboost` lazily only if installed)* |
+| Budget fractions (`screen / evo / oof / stack / refit`) | `0.20 / 0.0 / 0.65 / 0.0 / 0.15` | `0.14 / 0.14 / 0.48 / 0.12 / 0.12` |
+| `verification_policy` / `require_independent_replay` | `"strict"` / `True` | `"strict"` / `True` *(cannot be weakened)* |
+| `determinism_class` | `NUMERICALLY_EQUIVALENT` | `NUMERICALLY_EQUIVALENT` *(`NONDETERMINISTIC` if `allow_gpu=True` or `ray`/`slurm`)* |
+
+- **`None` inheritance in `discover_tabular(...)`:** When `execution_profile=None`, it resolves to `governed_deterministic`. Passing `include_optional_gbdt=None`, `enable_feature_evolution=None`, `enable_stacking=None`, `pruning_policy=None`, or `n_jobs=None` inherits the resolved execution profile's defaults; passing explicit booleans/strings/ints overrides them.
+- **Thread clamp (`resolve_effective_threads`):** Matrices with `n_rows * n_feats <= 50_000` always clamp to `1` thread (even under `extreme_performance`). Matrices with `n_rows * n_feats <= 200_000` clamp to `1` thread unless `execution_profile="extreme_performance"`.
+- **CLI note:** Run via the installed console script `amde-v8` (`python -m amde_v8` is not implemented in `8.0.1` because `amde_v8/__main__.py` does not exist). `amde-v8 discover` supports `--engine {pipeline,adaptive}`, `--execution-profile {governed_deterministic,extreme_performance}`, `--pruning-policy {conservative,delayed,disabled}`, `--time-budget-s`, `--n-jobs`, `--include-optional-gbdt`, `--enable-feature-evolution`, `--enable-stacking`, `--categorical-indices`, and `--categorical-kinds`.
 
 ---
 

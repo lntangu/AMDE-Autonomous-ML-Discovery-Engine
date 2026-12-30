@@ -3,8 +3,8 @@
 Thank you for helping improve AMDE! Contributions across bug fixes, tabular AutoML features, V8 discovery/domain packs, Arena competitor adapters, documentation, and independent benchmark reproductions are welcome.
 
 > **Current Distribution Channels:**
-> - **AMDE V8.0.1** (current stable codebase) is distributed via **GitHub Releases only** (`v8.0.1`, keyless Sigstore verified — see [`docs/GETTING_STARTED_V8.md`](docs/GETTING_STARTED_V8.md)).
-> - **PyPI** (`amde-automl` / `amde-v7-native`) remains at **V7.1.1**.
+> - **AMDE V8.0.1** (current release) is live on **PyPI** (`amde-automl==8.0.1`, run `52724228774`, PEP 740 attested), **TestPyPI** (`8.0.1`, run `52722783458`), and **GitHub Releases** (`v8.0.1`, `20` assets, `5/5` keyless Sigstore bundles). See [`docs/product/RELEASE_STATUS.md`](docs/product/RELEASE_STATUS.md), [`docs/security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](docs/security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md), and [`docs/GETTING_STARTED_V8.md`](docs/GETTING_STARTED_V8.md).
+> - **`amde-v7-native`** (`7.1.1`) on PyPI is a **V7.1.1-only** CUDA-free Rust package — it is not a V8 runtime package.
 > - Repository layout & why historical root files are anchored: [`docs/releases/REPOSITORY_LAYOUT_AND_ARCHIVE_INDEX.md`](docs/releases/REPOSITORY_LAYOUT_AND_ARCHIVE_INDEX.md).
 
 ---
@@ -26,7 +26,7 @@ python -m pip install -e ".[dev,v8-classic,arena]"
 Run the fast sanity checks:
 
 ```bash
-python -m amde_v8 info --human
+amde-v8 info --human
 python examples/quickstart.py
 python -m unittest tests.unit.test_startup_and_hardware_profile tests.unit.test_budget_accounting -v
 ```

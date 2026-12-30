@@ -85,7 +85,9 @@ amde-v8 domain validate
 amde-v8 modality list
 amde-v8 anmc status
 
-# 2. Run verified adaptive discovery on CSV (zero pandas needed)
+# 2. Run verified adaptive discovery on CSV (zero pandas needed; default execution_profile=governed_deterministic)
+#    Add `--execution-profile extreme_performance` to opt into feature evolution, stacking & delayed pruning
+#    (`allow_gpu=False` remains default; `[v8-full]` alone does NOT enable `extreme_performance`).
 amde-v8 discover \
   --csv my_data.csv \
   --target label \
