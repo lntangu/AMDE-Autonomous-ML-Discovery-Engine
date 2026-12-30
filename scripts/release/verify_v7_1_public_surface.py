@@ -34,9 +34,9 @@ HISTORICAL_ALLOWLIST = (
     "docs/v7/",
     "docs/launch/",
     "docs/championship/",
-    "V7_ALPHA_ARCHITECTURE.md",
-    "V7_ALPHA_KNOWN_LIMITATIONS.md",
-    "AMDE_V6_VS_V7_FEATURE_COMPARISON.md",
+    "docs/historical/v7_alpha/V7_ALPHA_ARCHITECTURE.md",
+    "docs/historical/v7_alpha/V7_ALPHA_KNOWN_LIMITATIONS.md",
+    "docs/historical/v7_alpha/AMDE_V6_VS_V7_FEATURE_COMPARISON.md",
     "reports/v7/omega_confirmatory_v1.json",
     "results/arena/official/",
 )
@@ -177,12 +177,12 @@ def verify_active_documentation(root: Path) -> list[str]:
     assert "This is an Alpha component" not in nat_readme
     checked.append("rust/crates/amde_py/README.md")
 
-    rel_notes = _read_text(root, "RELEASE_NOTES.md")
+    rel_notes = _read_text(root, "docs/releases/RELEASE_NOTES.md")
     assert rel_notes.startswith("# AMDE Release Notes Index")
     assert f"Version {EXPECTED_VERSION} (Stable)" in rel_notes
     assert "Historical Archive — Version 2.0.1" in rel_notes
     assert not rel_notes.lstrip().startswith("# AMDE Release Notes — Version 2.0.1")
-    checked.append("RELEASE_NOTES.md")
+    checked.append("docs/releases/RELEASE_NOTES.md")
 
     inst = _read_text(root, "docs/INSTALLATION.md")
     assert f"amde-automl=={EXPECTED_VERSION}" in inst
@@ -215,10 +215,10 @@ def verify_active_documentation(root: Path) -> list[str]:
     assert f"amde-v7-native=={EXPECTED_VERSION}" in faq
     checked.append("docs/FAQ.md")
 
-    arch = _read_text(root, "ARCHITECTURE.md")
+    arch = _read_text(root, "docs/architecture/ARCHITECTURE.md")
     assert f"AMDE V7.1 Stable, `{EXPECTED_VERSION}`" in arch
     assert "Current implementation baseline:** AMDE V7 Alpha Infinity" not in arch
-    checked.append("ARCHITECTURE.md")
+    checked.append("docs/architecture/ARCHITECTURE.md")
 
     rn_710 = _read_text(root, "docs/releases/AMDE_7.1.0_RELEASE_NOTES.md")
     assert PAGES_URL in rn_710

@@ -98,4 +98,4 @@ The roadmap below is a forward-looking plan, not a statement that these features
 - **V9:** investigate verified autonomous computational research, including multi-agent workflows and model-assisted proposal/refinement under strict evidence, budget and human-approval boundaries.
 - **SECS:** long-term research hypothesis; it is not implemented by adding an agent or an LLM and is not a proven replacement for AutoML.
 
-The V7.1 stability and usability requirements are maintained in [`V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](V7_1_STABLE_PRODUCT_REQUIREMENTS.md). The canonical system-level architecture and roadmap is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+The V7.1 stability and usability requirements are maintained in [`V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](V7_1_STABLE_PRODUCT_REQUIREMENTS.md). The canonical system-level architecture and roadmap is [`ARCHITECTURE.md`](architecture/ARCHITECTURE.md).

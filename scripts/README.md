@@ -11,7 +11,7 @@
 | `scripts/run_round6_validation.py`, `run_aim_six_workload_benchmark_v{2,3}.py`, `run_external_benchmark_v{2,3}.py`, `run_regression_ensemble_eval.py`, `run_v8_global_benchmark.py`, `run_voi_world_model_*.py` | Doc-referenced reproducibility & research runners |
 | `scripts/run_full_test_suite.py`, `scripts/generate_manifest.py`, `scripts/verify_manifest.py` | Frozen V7.1.1 test/manifest utilities *(do NOT run `generate_manifest.py` on V7.5/V8 branches — it would overwrite immutable V7.1.1 `SHA256SUMS.txt`!)* |
 | `scripts/anmc_train/` | Experimental/offline ANMC training & registry scripts (require external cached datasets/weights) |
-| `scripts/historical/` | Preserved one-off campaign & phase evaluation scripts (not runtime dependencies) |
+| `scripts/historical/` | Preserved one-off campaign & phase evaluation scripts (not runtime dependencies); `scripts/historical/windows/` holds `10` legacy Windows `.ps1`/`.bat` scripts relocated verbatim from root |
 
 ## Historical Provenance Notes
 - **Frozen V7.1.1 entries (`72` direct scripts):** Kept at canonical paths inside immutable `SHA256SUMS.txt`.

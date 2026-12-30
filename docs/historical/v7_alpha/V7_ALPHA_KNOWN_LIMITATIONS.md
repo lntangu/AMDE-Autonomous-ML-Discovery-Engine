@@ -86,4 +86,4 @@ The unresolved or unrecovered identifiers `V7-F01` through `V7-F08` remain unkno
 6. Keep CPU as a reliable default; make native acceleration optional and observable; only advertise GPU execution after end-to-end qualification.
 7. Publish reproducible compatibility, serialization, benchmark, and known-limitation evidence.
 
-See [V7.1 Stable Product Requirements](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
+See [V7.1 Stable Product Requirements](../../V7_1_STABLE_PRODUCT_REQUIREMENTS.md).

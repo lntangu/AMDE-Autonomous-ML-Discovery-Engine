@@ -7,7 +7,7 @@
 
 This document is the top-level architecture map for AMDE. It separates the capabilities stabilized in AMDE V7.1 (`7.1.1`) from proposed future work for V7.5, V8, V9, and SECS. Roadmap items are not claims that those capabilities already exist.
 
-For historical V7 Alpha implementation notes, see [V7_ALPHA_ARCHITECTURE.md](V7_ALPHA_ARCHITECTURE.md). For V7.1 release notes and requirements, see [docs/releases/AMDE_7.1.1_RELEASE_NOTES.md](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md), [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md), and [docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
+For historical V7 Alpha implementation notes, see [V7_ALPHA_ARCHITECTURE.md](../historical/v7_alpha/V7_ALPHA_ARCHITECTURE.md). For V7.1 release notes and requirements, see [docs/releases/AMDE_7.1.1_RELEASE_NOTES.md](../releases/AMDE_7.1.1_RELEASE_NOTES.md), [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](../releases/AMDE_7.1.0_RELEASE_NOTES.md), and [docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md](../V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
 
 ---
 
@@ -61,7 +61,7 @@ The project includes a local SQLite/WAL event ledger with a SHA-256 hash chain. 
 - **Optional device discovery must not be represented as completed GPU execution.**
 - **Native build and wheel availability remain specific to the tested OS, architecture, compiler and Python ABI combinations (`Windows AMD64` and `Linux x86_64`, CPython `3.10`–`3.14`).**
 
-The historical V7 Alpha boundary and limitations remain preserved in [V7_ALPHA_ARCHITECTURE.md](V7_ALPHA_ARCHITECTURE.md) and [V7_ALPHA_KNOWN_LIMITATIONS.md](V7_ALPHA_KNOWN_LIMITATIONS.md).
+The historical V7 Alpha boundary and limitations remain preserved in [V7_ALPHA_ARCHITECTURE.md](../historical/v7_alpha/V7_ALPHA_ARCHITECTURE.md) and [V7_ALPHA_KNOWN_LIMITATIONS.md](../historical/v7_alpha/V7_ALPHA_KNOWN_LIMITATIONS.md).
 
 ## 3. Target logical architecture
 
@@ -241,12 +241,12 @@ For AIM specifically, V8 acceptance requires an independently held-out AMDE task
 
 ## 8. Related documents
 
-- **Release notes V7.1 Stable (`7.1.1`):** [docs/releases/AMDE_7.1.1_RELEASE_NOTES.md](docs/releases/AMDE_7.1.1_RELEASE_NOTES.md) (previous: [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](docs/releases/AMDE_7.1.0_RELEASE_NOTES.md))
-- [V7 Alpha architecture and implementation limits](V7_ALPHA_ARCHITECTURE.md)
-- [V7 Alpha known limitations](V7_ALPHA_KNOWN_LIMITATIONS.md)
-- [V7.1 Stable product requirements](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
-- [V7 Alpha comparison and version roadmap](docs/V7_ALPHA_COMPARISON.md)
-- [Vietnamese getting-started guide](docs/GETTING_STARTED_VI.md)
+- **Release notes V7.1 Stable (`7.1.1`):** [docs/releases/AMDE_7.1.1_RELEASE_NOTES.md](../releases/AMDE_7.1.1_RELEASE_NOTES.md) (previous: [docs/releases/AMDE_7.1.0_RELEASE_NOTES.md](../releases/AMDE_7.1.0_RELEASE_NOTES.md))
+- [V7 Alpha architecture and implementation limits](../historical/v7_alpha/V7_ALPHA_ARCHITECTURE.md)
+- [V7 Alpha known limitations](../historical/v7_alpha/V7_ALPHA_KNOWN_LIMITATIONS.md)
+- [V7.1 Stable product requirements](../V7_1_STABLE_PRODUCT_REQUIREMENTS.md)
+- [V7 Alpha comparison and version roadmap](../V7_ALPHA_COMPARISON.md)
+- [Vietnamese getting-started guide](../GETTING_STARTED_VI.md)
 
 ---
 **Status note:** Sections 2 and 3 describe the V7.1 Stable architecture baseline. Sections 5.2 through 5.5 describe proposed future work. A roadmap entry is not evidence of implementation or release qualification.

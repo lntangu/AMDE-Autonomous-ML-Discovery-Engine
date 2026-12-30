@@ -96,4 +96,4 @@ A source build is not the recommended beginner route. It may require a compatibl
 - `memory_limit_mb` is advisory, not a hard OS-enforced limit.
 - OOD scores from the affected learning-rate selection path are exploratory until the V7.1 methodology correction is completed.
 
-See [`docs/GETTING_STARTED_VI.md`](docs/GETTING_STARTED_VI.md) for the beginner tutorial and [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md) for the next release requirements.
+See [`docs/GETTING_STARTED_VI.md`](../../GETTING_STARTED_VI.md) for the beginner tutorial and [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](../../V7_1_STABLE_PRODUCT_REQUIREMENTS.md) for the next release requirements.

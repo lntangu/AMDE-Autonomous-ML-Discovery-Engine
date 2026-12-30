@@ -30,6 +30,7 @@ Binary ZIPs are staged outside Git at `/home/lnta/AMDE_V8_RELEASE_STAGING/archiv
 
 ## Preserved Existing Legacy Archive
 - `archive/amde_v4_legacy_archive.zip` (`132` entries, CRC OK, `0` traversals, SHA-256 `5858d84f6102255c02511f1526be96376217f0d3468d728dc4f0d94c8a9ae459`) and `archive/legacy_v4/` preserved untouched.
+- `archive/audits/amde130hp001_audit_evidence.zip` (`177` entries, CRC OK, `0` traversals, SHA-256 `2d8ca23df164992ff09e6822c92d886405eceb144f0348cc391ad4916ae3042b`) relocated byte-for-byte from root (`EXACT_MOVE`, tracked in `manifests/v7.5/V7_1_1_ROOT_RELOCATIONS.json`).
 - `v8.0.0rc1`, `v8.0.0rc1-aim`, `v8.0.0rc1-classic`, and `v8.0.0rc1-full` all resolve to commit `22183207b6da69b47bd3dd03ffa891f30f4e7dc9` (tree `0a5e76918299e30f8c6010754c62a726ee8f3c3c`); each ZIP carries its own tag-specific `ARCHIVE_METADATA.json`.
 - **Historical smoke-test honesty:** `historical_smoke_test_status = NOT_RE_EXECUTED_IN_LEGACY_ENV` (archives are extraction- and checksum-verified; old Python/ML stacks are not re-executed).
 - **Missing labels not fabricated:** No Git tags exist for `v2.0.0`, `v2.0.1`, `v3.0.0`, or `v5.1.1`; no archive is invented for them.

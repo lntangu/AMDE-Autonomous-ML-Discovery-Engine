@@ -1,6 +1,6 @@
 # AMDE 2.0.0 long-running operations
 
-This file is retained as a short pointer for existing AMDE users. Use the full [Windows AMDE 2.0.0 installation and operations guide](../WINDOWS_INSTALL_2.0.0.md) for deployment and exact commands.
+This file is retained as a short pointer for existing AMDE users. Use the full [Windows AMDE 2.0.0 installation and operations guide](../docs/historical/install_guides/WINDOWS_INSTALL_2.0.0.md) for deployment and exact commands.
 
 ## Essential commands
 
