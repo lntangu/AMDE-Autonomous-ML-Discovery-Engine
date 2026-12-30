@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -27,6 +28,8 @@ from typing import Any
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 POLICY_REL = "manifests/research/RESEARCH_MANIFEST_POLICY.json"
+RELOCATION_SCHEMA_VERSION = "amde.v7_1_1_relocations.v1"
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 HEX_CHARS = frozenset("0123456789abcdef")
 _WINDOWS_RESERVED = frozenset(
     {
@@ -237,6 +240,154 @@ def load_policy(root: Path, policy_rel: str = POLICY_REL) -> dict[str, Any]:
     return data
 
 
+def load_and_validate_relocations(
+    root_resolved: Path,
+    policy: dict[str, Any],
+    *,
+    expected_rel_sha: str,
+) -> tuple[dict[str, dict[str, str]], list[str], dict[str, Any]]:
+    """Load and strictly validate optional historical-path relocation manifest.
+
+    Returns ``(by_historical_path, errors, summary)``. When ``relocation_manifest``
+    is absent from ``policy``, returns an empty map with zero errors so historical
+    single-layout fixtures keep verifying unchanged.
+    """
+    summary: dict[str, Any] = {
+        "relocation_manifest": None,
+        "total": 0,
+        "exact_moves": 0,
+        "relocated_with_delta": 0,
+    }
+    rel_manifest_rel = policy.get("relocation_manifest")
+    if rel_manifest_rel is None:
+        return {}, [], summary
+    if not isinstance(rel_manifest_rel, str) or not rel_manifest_rel:
+        return {}, ["relocation_manifest_policy_invalid"], summary
+    summary["relocation_manifest"] = rel_manifest_rel
+
+    safe, reason = _is_safe_relpath(rel_manifest_rel, root_resolved)
+    if not safe:
+        return {}, [f"relocation_manifest_unsafe_path:{rel_manifest_rel}:{reason}"], summary
+    reloc_path = root_resolved / Path(*rel_manifest_rel.split("/"))
+    if not reloc_path.is_file() or reloc_path.is_symlink():
+        return {}, [f"relocation_manifest_missing_or_symlink:{rel_manifest_rel}"], summary
+    try:
+        doc = json.loads(reloc_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return {}, [f"relocation_manifest_invalid_json:{exc}"], summary
+    if not isinstance(doc, dict):
+        return {}, ["relocation_manifest_not_object"], summary
+
+    errors: list[str] = []
+    if doc.get("schema_version") != RELOCATION_SCHEMA_VERSION:
+        errors.append(
+            f"relocation_manifest_bad_schema: expected={RELOCATION_SCHEMA_VERSION}, actual={doc.get('schema_version')!r}"
+        )
+    doc_hist_sha = str(doc.get("historical_manifest_sha256", "")).lower()
+    if doc_hist_sha != expected_rel_sha:
+        errors.append(
+            f"relocation_manifest_release_sha_mismatch: expected={expected_rel_sha}, actual={doc_hist_sha}"
+        )
+    items = doc.get("relocations")
+    if not isinstance(items, list):
+        errors.append("relocation_manifest_items_not_list")
+        return {}, errors, summary
+
+    by_hist: dict[str, dict[str, str]] = {}
+    seen_hist_ci: dict[str, str] = {}
+    seen_curr_ci: dict[str, str] = {}
+    checked_dirs: dict[str, bool] = {}
+    exact_count = 0
+    delta_count = 0
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            errors.append(f"relocation_entry_not_object:{idx}")
+            continue
+        hist = str(item.get("historical_path", ""))
+        curr = str(item.get("current_path", ""))
+        hist_sha = str(item.get("historical_sha256", ""))
+        curr_sha = str(item.get("current_sha256", ""))
+        mtype = str(item.get("migration_type", ""))
+        item_reason = str(item.get("reason", "")).strip()
+        vstatus = str(item.get("verification_status", ""))
+        delta_rat = str(item.get("delta_rationale", "")).strip()
+
+        h_safe, h_why = _is_safe_relpath(hist, root_resolved, checked_dirs)
+        if not h_safe:
+            errors.append(f"relocation_unsafe_historical_path:{idx}:{hist}:{h_why}")
+            continue
+        c_safe, c_why = _is_safe_relpath(curr, root_resolved, checked_dirs)
+        if not c_safe:
+            errors.append(f"relocation_unsafe_current_path:{idx}:{curr}:{c_why}")
+            continue
+        if hist.lower() == curr.lower():
+            errors.append(f"relocation_noop_path:{hist}")
+            continue
+        if hist.lower() in seen_hist_ci:
+            errors.append(f"relocation_duplicate_historical_path:{hist}:{seen_hist_ci[hist.lower()]}")
+            continue
+        if curr.lower() in seen_curr_ci:
+            errors.append(f"relocation_duplicate_current_path:{curr}:{seen_curr_ci[curr.lower()]}")
+            continue
+        if not _HEX64_RE.fullmatch(hist_sha):
+            errors.append(f"relocation_bad_historical_sha256:{hist}")
+            continue
+        if not _HEX64_RE.fullmatch(curr_sha):
+            errors.append(f"relocation_bad_current_sha256:{curr}")
+            continue
+        if vstatus != "VERIFIED":
+            errors.append(f"relocation_unverified_status:{hist}:{vstatus!r}")
+            continue
+        if not item_reason:
+            errors.append(f"relocation_missing_reason:{hist}")
+            continue
+        if mtype == "EXACT_MOVE":
+            if curr_sha != hist_sha:
+                errors.append(f"relocation_exact_move_hash_mismatch:{hist}:{curr}")
+                continue
+            exact_count += 1
+        elif mtype == "RELOCATED_WITH_DELTA":
+            if curr_sha == hist_sha:
+                errors.append(f"relocation_delta_without_hash_change:{hist}:{curr}")
+                continue
+            if not delta_rat:
+                errors.append(f"relocation_delta_missing_rationale:{hist}:{curr}")
+                continue
+            delta_count += 1
+        else:
+            errors.append(f"relocation_invalid_migration_type:{hist}:{mtype!r}")
+            continue
+
+        seen_hist_ci[hist.lower()] = hist
+        seen_curr_ci[curr.lower()] = curr
+        by_hist[hist] = {
+            "historical_path": hist,
+            "current_path": curr,
+            "historical_sha256": hist_sha,
+            "current_sha256": curr_sha,
+            "migration_type": mtype,
+        }
+
+    # Reject chained/crossed mappings where one entry's destination matches another's source (case-insensitive).
+    for hist_ci, hist_orig in sorted(seen_hist_ci.items()):
+        if hist_ci in seen_curr_ci:
+            errors.append(f"relocation_chain_collision:{hist_orig}:{seen_curr_ci[hist_ci]}")
+
+    if "relocation_count" in doc and int(doc["relocation_count"]) != len(items):
+        errors.append(f"relocation_count_mismatch: expected={doc['relocation_count']}, actual={len(items)}")
+    if "exact_move_count" in doc and int(doc["exact_move_count"]) != exact_count:
+        errors.append(f"relocation_exact_move_count_mismatch: expected={doc['exact_move_count']}, actual={exact_count}")
+    if "relocated_with_delta_count" in doc and int(doc["relocated_with_delta_count"]) != delta_count:
+        errors.append(
+            f"relocation_delta_count_mismatch: expected={doc['relocated_with_delta_count']}, actual={delta_count}"
+        )
+
+    summary["total"] = len(by_hist)
+    summary["exact_moves"] = exact_count
+    summary["relocated_with_delta"] = delta_count
+    return by_hist, errors, summary
+
+
 def generate_research_manifest(root: Path = DEFAULT_ROOT, policy_rel: str = POLICY_REL) -> dict[str, Any]:
     """Generate research manifest covering every tracked file outside the release manifest."""
     root_resolved = root.resolve()
@@ -257,9 +408,21 @@ def generate_research_manifest(root: Path = DEFAULT_ROOT, policy_rel: str = POLI
     if rel_errs:
         raise RuntimeError(f"Release manifest invalid: {rel_errs[:5]}")
 
+    reloc_map, reloc_errs, _ = load_and_validate_relocations(
+        root_resolved, policy, expected_rel_sha=expected_rel_sha
+    )
+    if reloc_errs:
+        raise RuntimeError(f"Relocation manifest invalid: {reloc_errs[:5]}")
+    mapped_release_keys: set[str] = set()
+    for k in release_entries:
+        if k in reloc_map:
+            mapped_release_keys.add(reloc_map[k]["current_path"])
+        else:
+            mapped_release_keys.add(k)
+
     self_excl = set(policy["permitted_self_referential_exclusions"])
     tracked = git_ls_files_z(root_resolved)
-    target_paths = sorted(set(tracked) - set(release_entries.keys()) - self_excl)
+    target_paths = sorted(set(tracked) - mapped_release_keys - self_excl)
 
     lines: list[str] = []
     checked_dirs: dict[str, bool] = {}
@@ -337,21 +500,56 @@ def verify_research_manifest(
             f"release_manifest_entry_count mismatch: expected={policy['release_manifest_entry_count']}, actual={len(rel_entries)}"
         )
 
-    # 3. Disjointness check
-    overlap = sorted(set(rel_entries.keys()) & set(res_entries.keys()))
-    if overlap:
-        errors.append(f"release/research manifest overlap ({len(overlap)}): {overlap[:10]}")
+    # 2b. Optional historical-path relocation manifest validation
+    reloc_map, reloc_errs, reloc_summary = load_and_validate_relocations(
+        root_resolved, policy, expected_rel_sha=expected_rel_sha
+    )
+    errors.extend(reloc_errs)
 
-    # 4. Complete union == Git-tracked files minus ONLY the 2 self-referential manifests
     try:
         tracked = tracked_override if tracked_override is not None else git_ls_files_z(root_resolved)
     except Exception as exc:
         errors.append(f"git_inventory_error: {exc}")
         tracked = []
-
     tracked_set = set(tracked)
+
+    # Map historical release keys -> current canonical paths for ownership & union checks.
+    effective_rel_entries: dict[str, str] = {}
+    unrelocated_ci: dict[str, str] = {}
+    for hist, exp in rel_entries.items():
+        if hist not in reloc_map:
+            effective_rel_entries[hist] = exp
+            unrelocated_ci[hist.lower()] = hist
+    for hist, spec in sorted(reloc_map.items()):
+        curr = spec["current_path"]
+        if hist not in rel_entries:
+            errors.append(f"relocation_unknown_historical_path:{hist}")
+            continue
+        if rel_entries[hist] != spec["historical_sha256"]:
+            errors.append(f"relocation_historical_sha_mismatch:{hist}")
+        if curr.lower() in unrelocated_ci:
+            errors.append(f"relocation_dest_collides_with_release:{curr}:{unrelocated_ci[curr.lower()]}")
+            continue
+        if hist in tracked_set:
+            errors.append(f"relocation_source_still_tracked:{hist}")
+        src_p = root_resolved / Path(*hist.split("/"))
+        if src_p.exists() or src_p.is_symlink():
+            errors.append(f"relocation_source_still_exists:{hist}")
+        effective_rel_entries[curr] = spec["historical_sha256"]
+
+    # 3. Disjointness check (exact + case-insensitive for relocated destinations)
+    overlap = sorted(set(effective_rel_entries.keys()) & set(res_entries.keys()))
+    if overlap:
+        errors.append(f"release/research manifest overlap ({len(overlap)}): {overlap[:10]}")
+    res_ci = {k.lower(): k for k in res_entries}
+    for hist, spec in sorted(reloc_map.items()):
+        curr = spec["current_path"]
+        if curr.lower() in res_ci and curr not in overlap:
+            errors.append(f"relocation_dest_case_collides_with_research:{curr}:{res_ci[curr.lower()]}")
+
+    # 4. Complete union == Git-tracked files minus ONLY the 2 self-referential manifests
     expected_union = tracked_set - expected_self
-    actual_union = set(rel_entries.keys()) | set(res_entries.keys())
+    actual_union = set(effective_rel_entries.keys()) | set(res_entries.keys())
     missing_from_manifests = sorted(expected_union - actual_union)
     extra_in_manifests = sorted(actual_union - expected_union)
     if missing_from_manifests:
@@ -394,7 +592,7 @@ def verify_research_manifest(
         return checked
 
     res_checked = _check_entries(res_entries, "research")
-    rel_checked = _check_entries(rel_entries, "release") if verify_release_entries else 0
+    rel_checked = _check_entries(effective_rel_entries, "release") if verify_release_entries else 0
 
     return {
         "passed": len(errors) == 0,
@@ -403,6 +601,9 @@ def verify_research_manifest(
         "release_manifest_sha256_expected": expected_rel_sha,
         "release_entry_count": len(rel_entries),
         "release_checked_count": rel_checked,
+        "relocated_entry_count": reloc_summary["total"],
+        "relocated_exact_move_count": reloc_summary["exact_moves"],
+        "relocated_with_delta_count": reloc_summary["relocated_with_delta"],
         "research_manifest": res_manifest_rel,
         "research_entry_count": len(res_entries),
         "research_checked_count": res_checked,

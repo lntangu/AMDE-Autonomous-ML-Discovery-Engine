@@ -102,4 +102,4 @@ The sealed holdout mechanism is an in-process workflow guard, not an operating-s
 
 ## 9. What V7.1 must improve
 
-V7.1 Stable must make the ordinary path much simpler: a single standard installation command, CPU-first execution, optional native acceleration with truthful fallback diagnostics, beginner-oriented `doctor`/demo/run/report workflows, clear CSV target selection, actionable errors, reports users can interpret, and compatibility matrices verified by clean-install CI. See [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md).
+V7.1 Stable must make the ordinary path much simpler: a single standard installation command, CPU-first execution, optional native acceleration with truthful fallback diagnostics, beginner-oriented `doctor`/demo/run/report workflows, clear CSV target selection, actionable errors, reports users can interpret, and compatibility matrices verified by clean-install CI. See [`docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md`](../../V7_1_STABLE_PRODUCT_REQUIREMENTS.md).

@@ -2,7 +2,7 @@
 
 Canonical layout guide for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (updated for **AMDE V8.0.1** hardening).
 
-> **Why are historical root files kept in place?** Of the `93` tracked root files, **`87`** are anchored in the immutable **V7.1.1** baseline (`86` entries inside `SHA256SUMS.txt` plus `SHA256SUMS.txt` itself, SHA-256 `aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986`, `1,274` entries). Moving or deleting them would break historical manifest paths and inflate provenance deltas. All **`6`** unlocked root files (`AGENTS.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `foundation_manifest.json`, `requirements-classic-ci.txt`, `requirements-v8-ci.txt`) are active repository/CI entrypoints. Root cleanliness is enforced automatically by `scripts/validate_repo_layout.py` in CI (`v8-unified-platform.yml`).
+> **Root Directory Curation (V8.1.0):** Tracked root files were reduced from **`93` → `18`** by relocating **`75`** historical reports, release indexes, install guides, AMDE 3.0 benchmarks, checksums, audit ZIP, and legacy Windows scripts via `git mv` into logical subdirectories (`69` byte-identical `EXACT_MOVE`, `6` link-only `RELOCATED_WITH_DELTA`). Root `SHA256SUMS.txt` (`aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986`, `1,274` entries) and immutable tag `v7.1.1` remain untouched. Every relocated path is tracked and hash-verified via [`manifests/v7.5/V7_1_1_ROOT_RELOCATIONS.json`](../../manifests/v7.5/V7_1_1_ROOT_RELOCATIONS.json), enforced by `scripts/aim_ultra/verify_v7_5_provenance.py`, `scripts/aim_ultra/verify_research_manifest.py`, and the explicit `18`-file `ALLOWED_ROOT_FILES` allowlist in `scripts/validate_repo_layout.py`.
 
 ---
 
@@ -10,12 +10,12 @@ Canonical layout guide for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (update
 
 1. [Root `README.md`](../../README.md) — Landing page, V7.1.1/V7.5/V8 matrix, architecture, Track-A summary, quickstart
 2. [Docs Hub (`docs/README.md`)](../README.md) — Documentation index
-3. [Architecture (`ARCHITECTURE.md`)](../../ARCHITECTURE.md) — System architecture overview
+3. [Architecture (`docs/architecture/ARCHITECTURE.md`)](../architecture/ARCHITECTURE.md) — System architecture overview (relocated from root)
 4. [V8 Installation & Quickstart (`docs/GETTING_STARTED_V8.md`)](../GETTING_STARTED_V8.md) — Verified GitHub Release install
 5. [CLI Reference (`docs/user-guides/INSTALL_AND_CLI_GUIDE.md`)](../user-guides/INSTALL_AND_CLI_GUIDE.md) — `amde-v8` commands
 6. [Track-A Benchmark Report (`benchmarks/v8_track_a/results/`)](../../benchmarks/v8_track_a/results/AMDE_V8_INDEPENDENT_AUTOML_BENCHMARK_REPORT.md) & [V7.1.1 vs V8 Scorecard](AMDE_V7_1_1_VS_V8_ADVANCEMENT_SCORECARD.md)
 7. [Security Policy (`SECURITY.md`)](../../SECURITY.md)
-8. [Release Notes (`AMDE_V8_0_1_RELEASE_NOTES.md`)](AMDE_V8_0_1_RELEASE_NOTES.md) · [`AMDE_V8_0_0_RELEASE_NOTES.md`](AMDE_V8_0_0_RELEASE_NOTES.md) · [`AMDE_7.1.1_RELEASE_NOTES.md`](AMDE_7.1.1_RELEASE_NOTES.md)
+8. [Release Notes Index (`RELEASE_NOTES.md`)](RELEASE_NOTES.md) · [`AMDE_V8_0_1_RELEASE_NOTES.md`](AMDE_V8_0_1_RELEASE_NOTES.md) · [`AMDE_V8_0_0_RELEASE_NOTES.md`](AMDE_V8_0_0_RELEASE_NOTES.md) · [`AMDE_7.1.1_RELEASE_NOTES.md`](AMDE_7.1.1_RELEASE_NOTES.md)
 9. This Archive Index & [`archive/ARCHIVE_INDEX.md`](../../archive/ARCHIVE_INDEX.md)
 
 ---
@@ -45,7 +45,7 @@ Canonical layout guide for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (update
 | Archive Path | Entries | Size (B) | SHA-256 | CRC | Path Safety | Secret Scan | Notes |
 |---|---:|---:|---|---|---|---|---|
 | `archive/amde_v4_legacy_archive.zip` | `132` | `407,243` | `5858d84f6102255c02511f1526be96376217f0d3468d728dc4f0d94c8a9ae459` | OK | `0` traversals | `0` hits | Tracked in Git |
-| `amde130hp001_audit_evidence.zip` | `177` | `2,219,205` | `2d8ca23df164992ff09e6822c92d886405eceb144f0348cc391ad4916ae3042b` | OK | `0` traversals | `0` hits | Root file anchored in immutable V7.1.1 `SHA256SUMS.txt` (kept in place) |
+| `archive/audits/amde130hp001_audit_evidence.zip` | `177` | `2,219,205` | `2d8ca23df164992ff09e6822c92d886405eceb144f0348cc391ad4916ae3042b` | OK | `0` traversals | `0` hits | Byte-identical `EXACT_MOVE` from root; tracked in `V7_1_1_ROOT_RELOCATIONS.json` |
 
 ---
 
@@ -87,7 +87,7 @@ Canonical layout guide for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (update
 | Maintained operational / release scripts | `scripts/`, `scripts/release/`, `scripts/aim_ultra/` | `scripts/validate_governance.py` |
 | New benchmark campaigns & raw receipts | New versioned subdir under `benchmarks/` (never overwrite `v8_track_a/`) | Immutability policy |
 | Current docs & release notes | `docs/`, `docs/releases/` | Link check in `validate_repo_layout.py` & `validate_governance.py` |
-| Stray root scripts, logs, ZIPs, build caches | **Prohibited at repo root** | `ALLOWED_UNLOCKED_ROOT_FILES` in `scripts/validate_repo_layout.py` |
+| Stray root scripts, logs, ZIPs, build caches | **Prohibited at repo root** | Explicit `18`-file `ALLOWED_ROOT_FILES` in `scripts/validate_repo_layout.py` |
 
 - **V6 Compatibility Surface (protected):** All `16/16` files under `src/amde/v6/` remain active (`14` imported externally across `69` unique caller files; `memory.py` and `sandbox.py` imported internally by `engine.py`/`verifier.py`/`__init__.py`). Do not archive or move without replacing every caller and passing full compatibility tests.
 - **Automated Checks:** Run `python scripts/validate_repo_layout.py --repo-root .` and `python scripts/validate_governance.py --repo-root . --require-failure-records` before opening any PR.

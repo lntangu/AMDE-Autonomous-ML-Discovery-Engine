@@ -1,6 +1,6 @@
 # AMDE V7 Roadmap: Alpha to Final
 
-> **Historical planning snapshot:** This document preserves the pre-release V7 planning sequence for traceability. It is not the current project status or the canonical forward roadmap. V7 Alpha Infinity `7.0.0a1` has since been published. For the current architecture and V7.1/V7.5/V8/V9 direction, see [`ARCHITECTURE.md`](ARCHITECTURE.md). Historical acceptance criteria below should be read in the context of the planning stage when this file was written.
+> **Historical planning snapshot:** This document preserves the pre-release V7 planning sequence for traceability. It is not the current project status or the canonical forward roadmap. V7 Alpha Infinity `7.0.0a1` has since been published. For the current architecture and V7.1/V7.5/V8/V9 direction, see [`ARCHITECTURE.md`](../../architecture/ARCHITECTURE.md). Historical acceptance criteria below should be read in the context of the planning stage when this file was written.
 
 This roadmap separates required stabilization from optional research. Every stage begins from an identified source SHA and preserves V6 stable history.
 
@@ -50,6 +50,6 @@ Required exit evidence:
 
 ## Current status at the time of this historical snapshot
 
-The original checkout described when this planning snapshot was written had not passed Alpha hard gates and was considered a local draft. That statement is historical and does not describe the later V7 Alpha publication state. Consult [V7_ALPHA_QUALIFICATION_REPORT.md](V7_ALPHA_QUALIFICATION_REPORT.md) and [ARCHITECTURE.md](ARCHITECTURE.md) for the reconciled release record and current forward roadmap.
+The original checkout described when this planning snapshot was written had not passed Alpha hard gates and was considered a local draft. That statement is historical and does not describe the later V7 Alpha publication state. Consult [V7_ALPHA_QUALIFICATION_REPORT.md](V7_ALPHA_QUALIFICATION_REPORT.md) and [ARCHITECTURE.md](../../architecture/ARCHITECTURE.md) for the reconciled release record and current forward roadmap.
 
 No stage should be considered complete based solely on a roadmap declaration; implementation and release evidence remain required.

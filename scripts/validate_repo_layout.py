@@ -2,12 +2,13 @@
 """Deterministic AMDE repository layout & structural hygiene validator (stdlib only).
 
 Prevents structural regression without blocking legitimate new source, test, or doc files:
-1. Root file allowlist: only V7.1.1-locked root files + declared active root entrypoints.
-2. Required navigation README/index in core top-level directories.
-3. Zero hardcoded personal author paths in active `src/amde_v8/` modules.
-4. Zero tracked cache/build artifacts outside explicit immutable receipt allowlists.
-5. Relative Markdown links inside maintained root/directory READMEs resolve cleanly.
-6. Immutable V7.1.1 root `SHA256SUMS.txt` byte-for-byte hash check.
+1. Explicit curated root file allowlist (no blind pass-through of historical V7.1.1 root files).
+2. Relocation manifest validity, path safety, and relocated-file hash integrity.
+3. Required navigation README/index in core top-level directories.
+4. Zero hardcoded personal author paths in active `src/amde_v8/` modules.
+5. Zero tracked cache/build artifacts outside explicit immutable receipt allowlists.
+6. Relative Markdown links inside maintained root/directory READMEs resolve cleanly.
+7. Immutable V7.1.1 root `SHA256SUMS.txt` byte-for-byte hash check.
 """
 
 from __future__ import annotations
@@ -18,12 +19,38 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from typing import Any
 
-SCHEMA_VERSION = "amde-repo-layout-check/1.0.0"
+SCHEMA_VERSION = "amde-repo-layout-check/1.1.0"
 ROOT_V711_MANIFEST_SHA256 = "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
+POLICY_REL = "manifests/research/RESEARCH_MANIFEST_POLICY.json"
+RELOCATION_MANIFEST_REL = "manifests/v7.5/V7_1_1_ROOT_RELOCATIONS.json"
 
-# Active root files intentionally outside the historical V7.1.1 SHA256SUMS.txt lock.
+# Explicit curated root allowlist (18 strictly justified entrypoints/config/anchor files).
+# Historical V7.1.1 reports, release docs, benchmarks, and legacy scripts belong in subdirectories
+# and are tracked via manifests/v7.5/V7_1_1_ROOT_RELOCATIONS.json rather than remaining at root.
+ALLOWED_ROOT_FILES: frozenset[str] = frozenset({
+    ".gitattributes",
+    ".gitignore",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "CITATION.cff",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "MANIFEST.in",
+    "README.md",
+    "SECURITY.md",
+    "SHA256SUMS.txt",
+    "foundation_manifest.json",
+    "pyproject.toml",
+    "requirements-classic-ci.txt",
+    "requirements-v8-ci.txt",
+    "run_amde.py",
+    "setup.py",
+})
+# Backward-compatible alias retained for callers importing the unlocked subset.
 ALLOWED_UNLOCKED_ROOT_FILES: frozenset[str] = frozenset({
     "AGENTS.md",
     "CODE_OF_CONDUCT.md",
@@ -102,18 +129,67 @@ def _git_ls_files(repo_root: Path) -> tuple[bool, list[str]]:
 
 def validate_root_allowlist(
     root_files: list[str],
-    v711_keys: set[str],
+    v711_keys: set[str] | None = None,
     *,
-    allowed_unlocked: frozenset[str] = ALLOWED_UNLOCKED_ROOT_FILES,
+    allowed_root: frozenset[str] = ALLOWED_ROOT_FILES,
 ) -> list[str]:
+    """Enforce the explicit curated root allowlist (historical V7.1.1 membership alone is NOT permitted)."""
+    _ = v711_keys  # Intentionally unused: prevents historical artifacts from staying/returning at root.
     errors: list[str] = []
     for name in sorted(root_files):
-        if name == "SHA256SUMS.txt" or name in v711_keys or name in allowed_unlocked:
+        if name in allowed_root:
             continue
         errors.append(
-            f"unapproved root file: {name} (place under src/, docs/, scripts/, tests/, manifests/, or update layout policy)"
+            f"unapproved root file: {name} (curated root allowlist permits {len(allowed_root)} files; "
+            "place historical reports/docs/benchmarks/scripts under docs/, reports/, benchmarks/, archive/, or scripts/)"
         )
     return errors
+
+
+def validate_relocation_manifest(repo_root: Path, tracked_set: set[str] | None = None) -> tuple[list[str], int]:
+    """Validate manifests/v7.5/V7_1_1_ROOT_RELOCATIONS.json and relocated-file hashes via canonical verifier helper."""
+    root = repo_root.resolve()
+    policy_path = root / Path(*POLICY_REL.split("/"))
+    if not policy_path.is_file():
+        return [], 0
+    try:
+        policy = json.loads(policy_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return [f"invalid policy JSON {POLICY_REL}: {exc}"], 0
+    if "relocation_manifest" not in policy:
+        return [], 0
+
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    try:
+        from scripts.aim_ultra.verify_research_manifest import load_and_validate_relocations
+    except Exception:
+        # Fallback if running validator against a synthetic temporary repo root without scripts/ copied.
+        self_root = Path(__file__).resolve().parents[1]
+        if str(self_root) not in sys.path:
+            sys.path.insert(0, str(self_root))
+        from scripts.aim_ultra.verify_research_manifest import load_and_validate_relocations
+
+    expected_rel_sha = str(policy.get("release_manifest_sha256", ROOT_V711_MANIFEST_SHA256)).lower()
+    reloc_map, reloc_errs, _ = load_and_validate_relocations(root, policy, expected_rel_sha=expected_rel_sha)
+    errors = list(reloc_errs)
+    for hist, spec in sorted(reloc_map.items()):
+        curr = spec["current_path"]
+        src = root / Path(*hist.split("/"))
+        dst = root / Path(*curr.split("/"))
+        if src.exists() or src.is_symlink():
+            errors.append(f"relocated historical root path still exists: {hist}")
+        if tracked_set is not None and hist in tracked_set:
+            errors.append(f"relocated historical root path still tracked: {hist}")
+        if not dst.is_file() or dst.is_symlink():
+            errors.append(f"relocated destination missing or symlink: {curr}")
+            continue
+        actual_sha = _sha256_file(dst)
+        if actual_sha != spec["current_sha256"]:
+            errors.append(
+                f"relocated file digest mismatch for {curr}: expected={spec['current_sha256']}, actual={actual_sha}"
+            )
+    return errors, len(reloc_map)
 
 
 def validate_required_dir_indexes(
@@ -205,15 +281,21 @@ def run_validation(repo_root: Path, *, check_v711_hash: bool = True) -> dict[str
                 )
 
     git_ok, tracked = _git_ls_files(root)
+    reloc_count = 0
     if not git_ok:
         errors.append("UNAVAILABLE: git ls-files failed")
         root_files: list[str] = []
         errors.extend(validate_required_dir_indexes(root))
+        reloc_errs, reloc_count = validate_relocation_manifest(root)
+        errors.extend(reloc_errs)
     else:
+        tracked_set = set(tracked)
         root_files = [f for f in tracked if "/" not in f]
         errors.extend(validate_root_allowlist(root_files, v711_keys))
         errors.extend(validate_no_generated_tracked(tracked))
-        errors.extend(validate_required_dir_indexes(root, tracked_set=set(tracked)))
+        errors.extend(validate_required_dir_indexes(root, tracked_set=tracked_set))
+        reloc_errs, reloc_count = validate_relocation_manifest(root, tracked_set=tracked_set)
+        errors.extend(reloc_errs)
 
     errors.extend(validate_no_personal_paths_in_v8_src(root))
     errors.extend(validate_core_readme_links(root))
@@ -226,6 +308,8 @@ def run_validation(repo_root: Path, *, check_v711_hash: bool = True) -> dict[str
         "errors": errors,
         "tracked_count": len(tracked),
         "root_files_count": len(root_files),
+        "allowed_root_files_count": len(ALLOWED_ROOT_FILES),
+        "relocated_entries_count": reloc_count,
         "v711_manifest_entries": len(v711_keys),
     }
 

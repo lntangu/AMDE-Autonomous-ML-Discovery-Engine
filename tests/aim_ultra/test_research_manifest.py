@@ -194,11 +194,17 @@ def test_live_repository_dual_domain_manifest_passes() -> None:
     assert v75_rep["passed"] is True, json.dumps(v75_rep, indent=2)
     assert v75_rep["historical_tag_verified"] is True
     delta_doc = json.loads((REPO_ROOT / "manifests" / "v7.5" / "V7_5_PROVENANCE_DELTA.json").read_text(encoding="utf-8"))
+    reloc_doc = json.loads((REPO_ROOT / "manifests" / "v7.5" / "V7_1_1_ROOT_RELOCATIONS.json").read_text(encoding="utf-8"))
     expected_delta_count = int(delta_doc["v7_5_intentional_deltas_count"])
+    expected_reloc_count = int(reloc_doc["relocation_count"])
     assert expected_delta_count >= 15
     assert expected_delta_count == len(delta_doc["v7_5_intentional_deltas"])
+    assert expected_reloc_count == len(reloc_doc["relocations"]) == 75
     assert v75_rep["v7_1_1_total_entries"] == 1274
-    assert v75_rep["v7_1_1_unchanged_count"] == 1274 - expected_delta_count
+    assert v75_rep["v7_1_1_relocated_count"] == expected_reloc_count
+    assert v75_rep["v7_1_1_exact_move_count"] == int(reloc_doc["exact_move_count"])
+    assert v75_rep["v7_1_1_relocated_with_delta_count"] == int(reloc_doc["relocated_with_delta_count"])
+    assert v75_rep["v7_1_1_unchanged_count"] == 1274 - expected_delta_count - expected_reloc_count
     assert len(v75_rep["v7_5_verified_deltas"]) == expected_delta_count
     assert v75_rep["overlap_count"] == 0
     assert v75_rep["missing_count"] == 0
@@ -215,22 +221,28 @@ def test_live_repository_dual_domain_manifest_passes() -> None:
     else:
         assert v75_rep["release_manifest_byte_identical"] is True
         assert v75_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
-        # Defense-in-depth: strict V7.1.1 release-entry verifier MUST still detect all intentional V7.5/V8.0.0 deltas.
-        assert strict_rep["release_manifest_sha256_actual"] == "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
+        # Defense-in-depth: strict V7.1.1 release-entry verifier MUST still detect every intentional
+        # V7.5/V8.0.x delta AND every RELOCATED_WITH_DELTA link-only edit.
         assert strict_rep["overlap_count"] == 0
         assert strict_rep["missing_from_union_count"] == 0
         assert strict_rep["extra_in_union_count"] == 0
+        assert strict_rep["relocated_entry_count"] == expected_reloc_count
         expected_canonical_notebooks = {
             "notebooks/AMDE_Colab_Quickstart.ipynb",
             "notebooks/AMDE_Kaggle_Tabular_Quickstart.ipynb",
             "notebooks/AMDE_Real_World_Demo.ipynb",
+        }
+        relocated_delta_paths = {
+            item["current_path"]
+            for item in reloc_doc["relocations"]
+            if item["migration_type"] == "RELOCATED_WITH_DELTA"
         }
         assert expected_canonical_notebooks.issubset(set(v75_rep["v7_5_verified_deltas"]))
         assert sorted(
             e.split("release sha256 mismatch: ", 1)[1].split(" ", 1)[0]
             for e in strict_rep["errors"]
             if "release sha256 mismatch: " in e
-        ) == sorted(set(v75_rep["v7_5_verified_deltas"]) - expected_canonical_notebooks)
+        ) == sorted((set(v75_rep["v7_5_verified_deltas"]) - expected_canonical_notebooks) | relocated_delta_paths)
 
 
 def test_cross_os_windows_gitdir_translation_safety(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

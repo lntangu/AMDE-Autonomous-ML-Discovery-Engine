@@ -39,6 +39,7 @@ from scripts.aim_ultra.verify_research_manifest import (  # noqa: E402
     _sha256_file,
     _sha256_lf,
     git_ls_files_z,
+    load_and_validate_relocations,
     load_policy,
     parse_manifest_file,
 )
@@ -255,9 +256,84 @@ def verify_v7_5_provenance(
 
     res_entries, res_errs = parse_manifest_file(res_manifest_path, root_resolved, "research")
     errors.extend(res_errs)
+    reloc_map, reloc_errs, reloc_summary = load_and_validate_relocations(
+        root_resolved, policy, expected_rel_sha=expected_rel_sha
+    )
+    errors.extend(reloc_errs)
+    for hist in sorted(set(reloc_map) & set(allowed_deltas)):
+        errors.append(f"relocation_overlaps_v75_delta:{hist}")
+
     self_excl = set(policy["permitted_self_referential_exclusions"])
     tracked = set(git_ls_files_z(root_resolved))
     effective_tracked = tracked - self_excl
+
+    def _verify_relocated_set(
+        ref_entries: dict[str, str],
+        *,
+        res_map: dict[str, str],
+    ) -> tuple[dict[str, str], int, int, list[str]]:
+        """Map historical release keys -> current canonical paths and verify disk/manifest invariants."""
+        effective_entries: dict[str, str] = {}
+        unrelocated_ci: dict[str, str] = {}
+        for k, v in ref_entries.items():
+            if k not in reloc_map:
+                effective_entries[k] = v
+                unrelocated_ci[k.lower()] = k
+        res_ci = {k.lower(): k for k in res_map}
+        exact_ok = 0
+        delta_ok = 0
+        verified_hist: list[str] = []
+        for hist, spec in sorted(reloc_map.items()):
+            curr = spec["current_path"]
+            if hist not in ref_entries:
+                errors.append(f"relocation_unknown_historical_path:{hist}")
+                continue
+            exp_hist = ref_entries[hist]
+            if spec["historical_sha256"] != exp_hist:
+                errors.append(
+                    f"relocation_historical_sha_mismatch:{hist}: expected={exp_hist}, actual={spec['historical_sha256']}"
+                )
+                continue
+            if v711_tag_entries is not None and v711_tag_entries.get(hist) != spec["historical_sha256"]:
+                errors.append(f"relocation_tag_sha_mismatch:{hist}")
+                continue
+            if curr.lower() in unrelocated_ci:
+                errors.append(f"relocation_dest_collides_with_release:{curr}:{unrelocated_ci[curr.lower()]}")
+                continue
+            if curr.lower() in res_ci:
+                errors.append(f"relocation_dest_collides_with_research:{curr}:{res_ci[curr.lower()]}")
+                continue
+            if hist in tracked:
+                errors.append(f"relocation_source_still_tracked:{hist}")
+            src_p = root_resolved / Path(*hist.split("/"))
+            if src_p.exists() or src_p.is_symlink():
+                errors.append(f"relocation_source_still_exists:{hist}")
+            effective_entries[curr] = exp_hist
+            if curr not in tracked:
+                errors.append(f"relocation_dest_not_tracked:{curr}")
+            dst_p = root_resolved / Path(*curr.split("/"))
+            if not dst_p.is_file() or dst_p.is_symlink():
+                errors.append(f"relocation_dest_missing_or_symlink:{curr}")
+                continue
+            if spec["migration_type"] == "EXACT_MOVE":
+                ok, act = _matches_digest(dst_p, exp_hist, allow_notebook=True)
+                if not ok:
+                    errors.append(
+                        f"relocation_exact_move_disk_sha_mismatch:{hist}->{curr}: expected={exp_hist}, actual={act}"
+                    )
+                else:
+                    exact_ok += 1
+                    verified_hist.append(hist)
+            else:
+                act = _sha256_file(dst_p)
+                if act != spec["current_sha256"]:
+                    errors.append(
+                        f"relocation_delta_disk_sha_mismatch:{hist}->{curr}: expected={spec['current_sha256']}, actual={act}"
+                    )
+                else:
+                    delta_ok += 1
+                    verified_hist.append(hist)
+        return effective_entries, exact_ok, delta_ok, verified_hist
 
     # Branch mode: strict immutable V7.1.1 SHA256SUMS.txt on working tree.
     if mode == "branch":
@@ -266,8 +342,12 @@ def verify_v7_5_provenance(
         rel_entries, rel_errs = parse_manifest_file(rel_manifest_path, root_resolved, "release")
         errors.extend(rel_errs)
 
-        overlap = sorted(set(rel_entries) & set(res_entries))
-        union = set(rel_entries) | set(res_entries)
+        effective_rel_entries, reloc_exact_ok, reloc_delta_ok, verified_relocs = _verify_relocated_set(
+            rel_entries, res_map=res_entries
+        )
+
+        overlap = sorted(set(effective_rel_entries) & set(res_entries))
+        union = set(effective_rel_entries) | set(res_entries)
         missing = sorted(effective_tracked - union)
         extra = sorted(union - effective_tracked)
         if overlap:
@@ -280,6 +360,8 @@ def verify_v7_5_provenance(
         unchanged_count = 0
         verified_deltas: list[str] = []
         for rel, exp in sorted(rel_entries.items()):
+            if rel in reloc_map:
+                continue
             p = root_resolved / Path(*rel.split("/"))
             if not p.is_file() or p.is_symlink():
                 errors.append(f"release_missing_or_symlink:{rel}")
@@ -322,6 +404,10 @@ def verify_v7_5_provenance(
             "release_manifest_byte_identical": actual_rel_sha == expected_rel_sha,
             "v7_1_1_total_entries": len(rel_entries),
             "v7_1_1_unchanged_count": unchanged_count,
+            "v7_1_1_relocated_count": len(verified_relocs),
+            "v7_1_1_exact_move_count": reloc_exact_ok,
+            "v7_1_1_relocated_with_delta_count": reloc_delta_ok,
+            "relocation_manifest": reloc_summary["relocation_manifest"],
             "v7_5_verified_deltas": verified_deltas,
             "research_entry_count": len(res_entries),
             "tracked_count": len(tracked),
@@ -480,17 +566,20 @@ def verify_v7_5_provenance(
                 if not isinstance(spec, dict) or base_entries[rel] != str(spec.get("manifest_sha256", "")).lower():
                     errors.append(f"unexpected_base_manifest_entry_change:{rel}")
 
+    effective_base_entries, reloc_exact_ok, reloc_delta_ok, verified_relocs = _verify_relocated_set(
+        base_entries, res_map=res_entries
+    )
     # Disjointness: ONLY declared `base_only_entries` may overlap between base manifest and research manifest,
     # and ONLY if their SHA-256 digests are identical across both manifests and disk.
-    raw_overlap = sorted(set(base_entries) & set(res_entries))
+    raw_overlap = sorted(set(effective_base_entries) & set(res_entries))
     unauthorized_overlap = sorted(set(raw_overlap) - set(declared_base_only))
     if unauthorized_overlap:
         errors.append(f"unauthorized_overlap:{unauthorized_overlap[:10]}")
     for rel in raw_overlap:
-        if rel in declared_base_only and res_entries[rel] != base_entries[rel]:
+        if rel in declared_base_only and res_entries[rel] != effective_base_entries[rel]:
             errors.append(f"inherited_overlap_digest_mismatch:{rel}")
 
-    union = set(base_entries) | set(res_entries)
+    union = set(effective_base_entries) | set(res_entries)
     missing = sorted(effective_tracked - union)
     extra = sorted(union - effective_tracked)
     if missing:
@@ -502,6 +591,8 @@ def verify_v7_5_provenance(
     verified_deltas: list[str] = []
     v711_ref = v711_tag_entries if v711_tag_entries is not None else {}
     for rel, exp_v711 in sorted(v711_ref.items()):
+        if rel in reloc_map:
+            continue
         p = root_resolved / Path(*rel.split("/"))
         if not p.is_file() or p.is_symlink():
             errors.append(f"release_missing_or_symlink:{rel}")
@@ -554,6 +645,10 @@ def verify_v7_5_provenance(
         "target_base_manifest_byte_identical": actual_rel_sha == expected_base_manifest_sha,
         "v7_1_1_total_entries": len(v711_ref),
         "v7_1_1_unchanged_count": unchanged_count,
+        "v7_1_1_relocated_count": len(verified_relocs),
+        "v7_1_1_exact_move_count": reloc_exact_ok,
+        "v7_1_1_relocated_with_delta_count": reloc_delta_ok,
+        "relocation_manifest": reloc_summary["relocation_manifest"],
         "target_base_total_entries": len(base_entries),
         "base_inherited_overlap_count": len(set(raw_overlap) & set(declared_base_only)),
         "unauthorized_overlap_count": len(unauthorized_overlap),

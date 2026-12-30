@@ -1,0 +1,767 @@
+{
+  "schema_version": "amde.v7_1_1_relocations.v1",
+  "historical_tag": "v7.1.1",
+  "historical_manifest_path": "SHA256SUMS.txt",
+  "historical_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
+  "relocation_count": 75,
+  "exact_move_count": 69,
+  "relocated_with_delta_count": 6,
+  "relocations": [
+    {
+      "historical_path": "AMDE2_Attach_6Hour_Timer.ps1",
+      "current_path": "scripts/historical/windows/AMDE2_Attach_6Hour_Timer.ps1",
+      "historical_sha256": "aed6114b34627a3094798eba8c147f88e3195f35d698cd0bd129e3fb4a2b0e25",
+      "current_sha256": "aed6114b34627a3094798eba8c147f88e3195f35d698cd0bd129e3fb4a2b0e25",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE2_Run_6Hour_Test.ps1",
+      "current_path": "scripts/historical/windows/AMDE2_Run_6Hour_Test.ps1",
+      "historical_sha256": "a4dbd09a0db79efbe7e2ba0b68a178e933480ada7fa4c62e57ea4d95100da27b",
+      "current_sha256": "a4dbd09a0db79efbe7e2ba0b68a178e933480ada7fa4c62e57ea4d95100da27b",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Ablation_Results.json",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Ablation_Results.json",
+      "historical_sha256": "712788326e5e83e7db8e9c11ff6e1c66cd566b263d906c89a640d000d337dcf3",
+      "current_sha256": "712788326e5e83e7db8e9c11ff6e1c66cd566b263d906c89a640d000d337dcf3",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Ablation_Runs.csv",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Ablation_Runs.csv",
+      "historical_sha256": "52aa930efb8c5f7ed263e84fbb6a5e7d54425f96baef013c91ad0a5484f2e34c",
+      "current_sha256": "52aa930efb8c5f7ed263e84fbb6a5e7d54425f96baef013c91ad0a5484f2e34c",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Benchmark_Results.json",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Benchmark_Results.json",
+      "historical_sha256": "dd7c6a71edc22f53b78b05a4856b2d133cc864e29a1459851c199f774cea41a4",
+      "current_sha256": "dd7c6a71edc22f53b78b05a4856b2d133cc864e29a1459851c199f774cea41a4",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Benchmark_Runs.csv",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Benchmark_Runs.csv",
+      "historical_sha256": "bc814511e939288842061aeaee18d1bb1c65a1f1850056fc94f112c7f2fa7855",
+      "current_sha256": "bc814511e939288842061aeaee18d1bb1c65a1f1850056fc94f112c7f2fa7855",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Deep_Diagnostics.json",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Deep_Diagnostics.json",
+      "historical_sha256": "6a8c5678d09e11036787dc4e92b33d4cd1acf6b3dc9fd2ac2a0edfc4d6cf300a",
+      "current_sha256": "6a8c5678d09e11036787dc4e92b33d4cd1acf6b3dc9fd2ac2a0edfc4d6cf300a",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Detailed_Ablation_Audit.json",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Detailed_Ablation_Audit.json",
+      "historical_sha256": "9d5db31107970dc728cd918c95293eadb396fd95df5a4e99fe852fd9c02bbb2d",
+      "current_sha256": "9d5db31107970dc728cd918c95293eadb396fd95df5a4e99fe852fd9c02bbb2d",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Lite_ASHA_Requalification_Results.json",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Lite_ASHA_Requalification_Results.json",
+      "historical_sha256": "6ee8b6e59d355157334b2e9177ed9a2c7686f85a77aaa971e67bd249620146b0",
+      "current_sha256": "6ee8b6e59d355157334b2e9177ed9a2c7686f85a77aaa971e67bd249620146b0",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Lite_Controller_Replay_Results.json",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Lite_Controller_Replay_Results.json",
+      "historical_sha256": "9812c5e8f2e380b3ad1a81fc68b98d7b26309d201340c509d3ad328d2f30ccad",
+      "current_sha256": "9812c5e8f2e380b3ad1a81fc68b98d7b26309d201340c509d3ad328d2f30ccad",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_3.0_Quantum_Track_Results.json",
+      "current_path": "benchmarks/historical/amde_3_0/AMDE_3.0_Quantum_Track_Results.json",
+      "historical_sha256": "7dce69bc4850ffefadd769b9281309222a975543d2b45eeb439bdf9109195a9a",
+      "current_sha256": "7dce69bc4850ffefadd769b9281309222a975543d2b45eeb439bdf9109195a9a",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_V14_REMEDIATION_REPORT.md",
+      "current_path": "reports/historical/root_archive/AMDE_V14_REMEDIATION_REPORT.md",
+      "historical_sha256": "c7c29ae544b83710889f79ff3e7a2d3c673034bbb341944bd6b69467d4a1978a",
+      "current_sha256": "c7c29ae544b83710889f79ff3e7a2d3c673034bbb341944bd6b69467d4a1978a",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_V6_VS_V7_FEATURE_COMPARISON.md",
+      "current_path": "docs/historical/v7_alpha/AMDE_V6_VS_V7_FEATURE_COMPARISON.md",
+      "historical_sha256": "51907d59ad408c1714ad02a6ba9f3d532f811258f346e1beb1280e47d1ff101b",
+      "current_sha256": "51907d59ad408c1714ad02a6ba9f3d532f811258f346e1beb1280e47d1ff101b",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "AMDE_V7_ALPHA_RELEASE_NOTES.md",
+      "current_path": "docs/historical/v7_alpha/AMDE_V7_ALPHA_RELEASE_NOTES.md",
+      "historical_sha256": "c052e7b327d0195549f3801d50ea26fc852e4e460c135636b7bf891f4ed4d685",
+      "current_sha256": "c052e7b327d0195549f3801d50ea26fc852e4e460c135636b7bf891f4ed4d685",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "ARCHITECTURE.md",
+      "current_path": "docs/architecture/ARCHITECTURE.md",
+      "historical_sha256": "af6dd56f434515a198b25cf5b8197031b50a405fc93fbaf838dd316f0f9928a6",
+      "current_sha256": "3135cbe47e4d233b3c13cc86c9b6ddc26291154a0de7a61575394db12208c044",
+      "migration_type": "RELOCATED_WITH_DELTA",
+      "category": "D",
+      "reason": "Active system architecture document moved from root to docs/architecture/ to keep root minimal.",
+      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "ARCHITECTURE_CHANGELOG.md",
+      "current_path": "docs/architecture/ARCHITECTURE_CHANGELOG.md",
+      "historical_sha256": "c4e6ecbdddca0a619194f08d2d1dcd51834ec067bbf93874ebdd4e698abfe6f3",
+      "current_sha256": "c4e6ecbdddca0a619194f08d2d1dcd51834ec067bbf93874ebdd4e698abfe6f3",
+      "migration_type": "EXACT_MOVE",
+      "category": "D",
+      "reason": "Architecture changelog moved from root to docs/architecture/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "BASELINE_SHA256.json",
+      "current_path": "manifests/historical/BASELINE_SHA256.json",
+      "historical_sha256": "449ccabd0f25ab3161fd65eda1581fc9e0c592dd687053c1341fca323a076709",
+      "current_sha256": "449ccabd0f25ab3161fd65eda1581fc9e0c592dd687053c1341fca323a076709",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical checksum/baseline manifest moved verbatim from root to manifests/historical/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "BENCHMARK_PROFILES_RECONCILIATION.json",
+      "current_path": "benchmarks/historical/amde_3_0/BENCHMARK_PROFILES_RECONCILIATION.json",
+      "historical_sha256": "9fbc2bbcbfcb9018ec8bdabb714f915aece355610020368e605a2985154ddca5",
+      "current_sha256": "9fbc2bbcbfcb9018ec8bdabb714f915aece355610020368e605a2985154ddca5",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "BENCHMARK_PROTOCOL.md",
+      "current_path": "benchmarks/historical/amde_3_0/BENCHMARK_PROTOCOL.md",
+      "historical_sha256": "7b324347212f5691329018a2ad1d1f7ae3ae17380e8967054012012a47c8afba",
+      "current_sha256": "7b324347212f5691329018a2ad1d1f7ae3ae17380e8967054012012a47c8afba",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "COMPUTE_BUDGET_ACCOUNTING_REPORT.md",
+      "current_path": "reports/historical/root_archive/COMPUTE_BUDGET_ACCOUNTING_REPORT.md",
+      "historical_sha256": "4e6fe853e0642933748b72d236966c9ecd3da15f5fa8b8f6823e425eaadf7e3b",
+      "current_sha256": "4e6fe853e0642933748b72d236966c9ecd3da15f5fa8b8f6823e425eaadf7e3b",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "CPU_PROCESS_ACCOUNTING_FINAL.md",
+      "current_path": "reports/historical/root_archive/CPU_PROCESS_ACCOUNTING_FINAL.md",
+      "historical_sha256": "3dbb875fe9d6259a6aef4f3bb5cfc9c5632b3e3c9f20214f8e52f33408b80ca0",
+      "current_sha256": "3dbb875fe9d6259a6aef4f3bb5cfc9c5632b3e3c9f20214f8e52f33408b80ca0",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "DATA_PRESERVATION_HASH_REPORT.md",
+      "current_path": "reports/historical/root_archive/DATA_PRESERVATION_HASH_REPORT.md",
+      "historical_sha256": "a93a265abe77049e803a05fe284bf166152ab99d43aabe66c0975145a7e2d829",
+      "current_sha256": "a93a265abe77049e803a05fe284bf166152ab99d43aabe66c0975145a7e2d829",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "DUPLICATE_AWARE_VALIDATION_REPORT.md",
+      "current_path": "reports/historical/root_archive/DUPLICATE_AWARE_VALIDATION_REPORT.md",
+      "historical_sha256": "056b70101b01d6c8d6c67ab77302a279e95df87a8a1c3dbc607e29021496fe06",
+      "current_sha256": "056b70101b01d6c8d6c67ab77302a279e95df87a8a1c3dbc607e29021496fe06",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "EVIDENCE_INTEGRITY_REPORT.md",
+      "current_path": "reports/historical/root_archive/EVIDENCE_INTEGRITY_REPORT.md",
+      "historical_sha256": "bcc551f5929e59fc68a13ca8dccf0df82991f8fb28cb5dce8b0fefa6f0ad3fff",
+      "current_sha256": "bcc551f5929e59fc68a13ca8dccf0df82991f8fb28cb5dce8b0fefa6f0ad3fff",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FAILURE_RECOVERY_GUIDE.md",
+      "current_path": "docs/historical/install_guides/FAILURE_RECOVERY_GUIDE.md",
+      "historical_sha256": "efd065f12a272fcd2f8fa53b0c505860b08b34fa3d1de8258fc12ccf7c163696",
+      "current_sha256": "efd065f12a272fcd2f8fa53b0c505860b08b34fa3d1de8258fc12ccf7c163696",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FINAL_AUDIT_REPORT.md",
+      "current_path": "reports/historical/root_archive/FINAL_AUDIT_REPORT.md",
+      "historical_sha256": "20af24004734882cfb5c1561d8efa4123d5783be923d779dd0e028092cbe0574",
+      "current_sha256": "20af24004734882cfb5c1561d8efa4123d5783be923d779dd0e028092cbe0574",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FINAL_BENCHMARK_VALIDITY_MATRIX.json",
+      "current_path": "benchmarks/historical/amde_3_0/FINAL_BENCHMARK_VALIDITY_MATRIX.json",
+      "historical_sha256": "8a3fec36f6906b1e532954501029a132bba0525bf33426263f0814a9674c1e26",
+      "current_sha256": "8a3fec36f6906b1e532954501029a132bba0525bf33426263f0814a9674c1e26",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical AMDE 3.0 benchmark artifact/protocol moved verbatim from root to benchmarks/historical/amde_3_0/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FINAL_CUDA_PROFILING_VALIDITY.md",
+      "current_path": "reports/historical/root_archive/FINAL_CUDA_PROFILING_VALIDITY.md",
+      "historical_sha256": "ddec7eba8679c00a00f273207eaf940ad3c07ac178ae4ad3efe24bfe28f1cc3c",
+      "current_sha256": "ddec7eba8679c00a00f273207eaf940ad3c07ac178ae4ad3efe24bfe28f1cc3c",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FINAL_GAP_CLOSURE_REPORT.md",
+      "current_path": "reports/historical/root_archive/FINAL_GAP_CLOSURE_REPORT.md",
+      "historical_sha256": "fc936bc97905d29e17a71db43bf7733fa4146a1f39210d6a777b9610f7fab832",
+      "current_sha256": "fc936bc97905d29e17a71db43bf7733fa4146a1f39210d6a777b9610f7fab832",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FINAL_PERFORMANCE_RECONCILIATION.md",
+      "current_path": "reports/historical/root_archive/FINAL_PERFORMANCE_RECONCILIATION.md",
+      "historical_sha256": "0527e21f92c03aebc539ff06704a6f6374791f7528334a7802f0362e897b9d24",
+      "current_sha256": "0527e21f92c03aebc539ff06704a6f6374791f7528334a7802f0362e897b9d24",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FINAL_RELEASE_INTEGRITY_REPORT.md",
+      "current_path": "reports/historical/root_archive/FINAL_RELEASE_INTEGRITY_REPORT.md",
+      "historical_sha256": "9ba20d9602c6074485522878bc8bddec5a99644528dccccfe218e6ef7cf3b619",
+      "current_sha256": "9ba20d9602c6074485522878bc8bddec5a99644528dccccfe218e6ef7cf3b619",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FINAL_SHA256SUMS.txt",
+      "current_path": "manifests/historical/FINAL_SHA256SUMS.txt",
+      "historical_sha256": "8da30d090b095ef7fbebca22a07e2da3ed94735a422ea4e6413b01e0fa8c47f9",
+      "current_sha256": "8da30d090b095ef7fbebca22a07e2da3ed94735a422ea4e6413b01e0fa8c47f9",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical checksum/baseline manifest moved verbatim from root to manifests/historical/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "FULL_OPERATIONS_GUIDE.md",
+      "current_path": "docs/historical/install_guides/FULL_OPERATIONS_GUIDE.md",
+      "historical_sha256": "a2452e37aefdb6da659ec844391bc28e3894f5c7319ebcc7307f0f133e74701d",
+      "current_sha256": "a2452e37aefdb6da659ec844391bc28e3894f5c7319ebcc7307f0f133e74701d",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "METRIC_ALIGNMENT_REPORT.md",
+      "current_path": "reports/historical/root_archive/METRIC_ALIGNMENT_REPORT.md",
+      "historical_sha256": "30a2d028efbb01e34889a599a0d36e897dd4098711c4e8ee2bf8f35bdfc5f690",
+      "current_sha256": "30a2d028efbb01e34889a599a0d36e897dd4098711c4e8ee2bf8f35bdfc5f690",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "MIGRATION_GUIDE.md",
+      "current_path": "docs/historical/install_guides/MIGRATION_GUIDE.md",
+      "historical_sha256": "66f4021439f05a14df67e7df98b0b4479891bf76ebb1834efaf03fad57f64433",
+      "current_sha256": "66f4021439f05a14df67e7df98b0b4479891bf76ebb1834efaf03fad57f64433",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "PERSISTENT_DEADLINE_TEST_RESULTS.json",
+      "current_path": "reports/historical/root_archive/PERSISTENT_DEADLINE_TEST_RESULTS.json",
+      "historical_sha256": "c6e9f0f4a0049fdee40760a48772b3f21eb00afb5e4883da92fcd13746d280bb",
+      "current_sha256": "c6e9f0f4a0049fdee40760a48772b3f21eb00afb5e4883da92fcd13746d280bb",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical deadline test evidence moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "PROCESS_SUPERVISION_REPORT.md",
+      "current_path": "reports/historical/root_archive/PROCESS_SUPERVISION_REPORT.md",
+      "historical_sha256": "44693224940481f80f8efeaf407a1864a55c4b0cbd81cdf4d06405ef021cff2d",
+      "current_sha256": "44693224940481f80f8efeaf407a1864a55c4b0cbd81cdf4d06405ef021cff2d",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "PROCESS_TREE_ACCOUNTING_AUDIT.md",
+      "current_path": "reports/historical/root_archive/PROCESS_TREE_ACCOUNTING_AUDIT.md",
+      "historical_sha256": "726468856bfcd84ed8110b7ee0c8345da427a136b8cfa3782e7a0a976e6d0225",
+      "current_sha256": "726468856bfcd84ed8110b7ee0c8345da427a136b8cfa3782e7a0a976e6d0225",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "PROFILE_COMPARISON_RESULTS.md",
+      "current_path": "reports/historical/root_archive/PROFILE_COMPARISON_RESULTS.md",
+      "historical_sha256": "0902afc610454dcbeebad79b26908e0cc69f3503a090330fd9f8e019c2e3905a",
+      "current_sha256": "0902afc610454dcbeebad79b26908e0cc69f3503a090330fd9f8e019c2e3905a",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "PROFILE_STATISTICAL_COMPARISON.md",
+      "current_path": "reports/historical/root_archive/PROFILE_STATISTICAL_COMPARISON.md",
+      "historical_sha256": "8981a8bf50a2299b93fd18ae83284aa1b2f6bc6e7ca6611d7ac5ff56e4175aba",
+      "current_sha256": "8981a8bf50a2299b93fd18ae83284aa1b2f6bc6e7ca6611d7ac5ff56e4175aba",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "RELEASE_NOTES.md",
+      "current_path": "docs/releases/RELEASE_NOTES.md",
+      "historical_sha256": "ad0f5dcdf2797315f2accea7d91024e6571f0560948fdd2c43b28ceb45e38a50",
+      "current_sha256": "b8444208bdf942db084acdb15bd80f9f2810076eeb9833e73f95103255b489c1",
+      "migration_type": "RELOCATED_WITH_DELTA",
+      "category": "E",
+      "reason": "Release notes index moved from root to docs/releases/ alongside versioned release notes.",
+      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "REMAINING_RISKS.md",
+      "current_path": "reports/historical/root_archive/REMAINING_RISKS.md",
+      "historical_sha256": "780768fa806de1b5a0fb781cf5fa496046b067c42722b66558cf18998e02bf54",
+      "current_sha256": "780768fa806de1b5a0fb781cf5fa496046b067c42722b66558cf18998e02bf54",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "SHA256SUMS_LITE.txt",
+      "current_path": "manifests/historical/SHA256SUMS_LITE.txt",
+      "historical_sha256": "60c53d330abc247e3eadec092b422e00edd14bcf71dcf82f9482be1f1072f243",
+      "current_sha256": "60c53d330abc247e3eadec092b422e00edd14bcf71dcf82f9482be1f1072f243",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical checksum/baseline manifest moved verbatim from root to manifests/historical/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "SIX_HOUR_RELEASE_READINESS.md",
+      "current_path": "reports/historical/root_archive/SIX_HOUR_RELEASE_READINESS.md",
+      "historical_sha256": "7856b366c244cd4979a8465e71d200fe879b9b242ccac4745a851a33140ddda1",
+      "current_sha256": "7856b366c244cd4979a8465e71d200fe879b9b242ccac4745a851a33140ddda1",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "TEST_EXECUTION_REPORT.md",
+      "current_path": "reports/historical/root_archive/TEST_EXECUTION_REPORT.md",
+      "historical_sha256": "d9b65cd944b259603df186e16b533dc1dd399b5e060a961c2338af25821aa6ab",
+      "current_sha256": "d9b65cd944b259603df186e16b533dc1dd399b5e060a961c2338af25821aa6ab",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "TRAINING_STEP_RECONCILIATION.md",
+      "current_path": "reports/historical/root_archive/TRAINING_STEP_RECONCILIATION.md",
+      "historical_sha256": "332df8cc14c18307584543bb8948e93a265a4bb5af17840a8c77dc2265f2eccc",
+      "current_sha256": "332df8cc14c18307584543bb8948e93a265a4bb5af17840a8c77dc2265f2eccc",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical engineering/audit/release report moved verbatim from root to reports/historical/root_archive/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_ACCEPTANCE_MATRIX.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_ACCEPTANCE_MATRIX.md",
+      "historical_sha256": "a584e3b8dff904a79bcb684f779dcda361b3b1aa880791655472005219f4a8b5",
+      "current_sha256": "a584e3b8dff904a79bcb684f779dcda361b3b1aa880791655472005219f4a8b5",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_ARCHITECTURE.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_ARCHITECTURE.md",
+      "historical_sha256": "0dd45ff18ea2d0b002ce07a70a0e106ab30d9bc90cdcb50e24e5ea9c6faea4ce",
+      "current_sha256": "3ccf8099273c2040b8262a0a918917b8421a80b3e947a748044b82760d0f27c0",
+      "migration_type": "RELOCATED_WITH_DELTA",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_ARTIFACT_MANIFEST.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_ARTIFACT_MANIFEST.md",
+      "historical_sha256": "21485aef9f791b7265b7886cdb55d55f0c0870e7744a0c8dbb453532eba704e5",
+      "current_sha256": "21485aef9f791b7265b7886cdb55d55f0c0870e7744a0c8dbb453532eba704e5",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_BENCHMARK_REPORT.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_BENCHMARK_REPORT.md",
+      "historical_sha256": "92665022a0aad35c5b49d3385f14729c219233077393b423f62fc1f2679ce1ca",
+      "current_sha256": "92665022a0aad35c5b49d3385f14729c219233077393b423f62fc1f2679ce1ca",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_DEFECT_LEDGER.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_DEFECT_LEDGER.md",
+      "historical_sha256": "31a1aac72acfb999177198ac04cb6346592acc10fa29789067e7eda3fa334d6a",
+      "current_sha256": "31a1aac72acfb999177198ac04cb6346592acc10fa29789067e7eda3fa334d6a",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_IMPROVEMENT_BACKLOG.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_IMPROVEMENT_BACKLOG.md",
+      "historical_sha256": "7f718d7328190e22958d46a132bb25d9719410eb2f68099dcb069298367d1e3c",
+      "current_sha256": "7f718d7328190e22958d46a132bb25d9719410eb2f68099dcb069298367d1e3c",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_INSTALLATION.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_INSTALLATION.md",
+      "historical_sha256": "5b7edfb900538ae7ab0a35bccb17a03b1fbdbd79d6c99fbde6abdc9e6883fbca",
+      "current_sha256": "1ad80215d30e11719e20302a7e6cbe252f03a4f31035d1eecafc108b22f6c754",
+      "migration_type": "RELOCATED_WITH_DELTA",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_KNOWN_LIMITATIONS.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_KNOWN_LIMITATIONS.md",
+      "historical_sha256": "7d550f510c7c1ead22014eea607f65ce8f0de963c0c992c6db00093ef18b2ed5",
+      "current_sha256": "68e2a115e4d066c74ec3f9521cafc2c871514a19a7f174acf320a77190fd5314",
+      "migration_type": "RELOCATED_WITH_DELTA",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ALPHA_QUALIFICATION_REPORT.md",
+      "current_path": "docs/historical/v7_alpha/V7_ALPHA_QUALIFICATION_REPORT.md",
+      "historical_sha256": "1edb7492c57bd0ad36ca94ed24e536c9179f5d4862541e8a8a4409db43c38663",
+      "current_sha256": "1edb7492c57bd0ad36ca94ed24e536c9179f5d4862541e8a8a4409db43c38663",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_ENGINEERING_EXECUTION_STATE.md",
+      "current_path": "docs/historical/v7_alpha/V7_ENGINEERING_EXECUTION_STATE.md",
+      "historical_sha256": "a330c2080547baccb59b6e713200fc56e13b23fe67734716a06bcaacffea4029",
+      "current_sha256": "a330c2080547baccb59b6e713200fc56e13b23fe67734716a06bcaacffea4029",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_FINAL_ROADMAP.md",
+      "current_path": "docs/historical/v7_alpha/V7_FINAL_ROADMAP.md",
+      "historical_sha256": "1de830abdc7ca00fc45139b774f9b8d56a1b62e34a89170399233987a6622110",
+      "current_sha256": "0a2380667999280034fe5b4843d0ff4d4b8009e3b64a6530f958a5cfc5fa955f",
+      "migration_type": "RELOCATED_WITH_DELTA",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "V7_PRODUCT_SPECIFICATION_AND_TRACEABILITY.md",
+      "current_path": "docs/historical/v7_alpha/V7_PRODUCT_SPECIFICATION_AND_TRACEABILITY.md",
+      "historical_sha256": "acf8575ece34e35cc8cfe69a3f042485c6f21cad11b233c274a9357f1c1d46d6",
+      "current_sha256": "acf8575ece34e35cc8cfe69a3f042485c6f21cad11b233c274a9357f1c1d46d6",
+      "migration_type": "EXACT_MOVE",
+      "category": "F",
+      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "WINDOWS_2_0_1_VERIFICATION.md",
+      "current_path": "docs/historical/install_guides/WINDOWS_2_0_1_VERIFICATION.md",
+      "historical_sha256": "bb7f240f0f14fbda17a2c3c5e1750da3fdc407de6d075048e7daaa9af8e5f443",
+      "current_sha256": "bb7f240f0f14fbda17a2c3c5e1750da3fdc407de6d075048e7daaa9af8e5f443",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "WINDOWS_INSTALL_1.2.0.md",
+      "current_path": "docs/historical/install_guides/WINDOWS_INSTALL_1.2.0.md",
+      "historical_sha256": "034e4f90d8e1f5bd14de0fba22929c0f043d61d058dc82496d9370256f1feb4a",
+      "current_sha256": "034e4f90d8e1f5bd14de0fba22929c0f043d61d058dc82496d9370256f1feb4a",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "WINDOWS_INSTALL_1.2.1.md",
+      "current_path": "docs/historical/install_guides/WINDOWS_INSTALL_1.2.1.md",
+      "historical_sha256": "932a7338a29b1c7de043a803fb5e164c71e519e7a8f870f7f5017fefa14e2159",
+      "current_sha256": "932a7338a29b1c7de043a803fb5e164c71e519e7a8f870f7f5017fefa14e2159",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "WINDOWS_INSTALL_1.2.2.md",
+      "current_path": "docs/historical/install_guides/WINDOWS_INSTALL_1.2.2.md",
+      "historical_sha256": "5af1dd1cae7e731933daba28696c8e7aa659dde265c7873cd8e7a6955b8c6658",
+      "current_sha256": "5af1dd1cae7e731933daba28696c8e7aa659dde265c7873cd8e7a6955b8c6658",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "WINDOWS_INSTALL_1.3.0.md",
+      "current_path": "docs/historical/install_guides/WINDOWS_INSTALL_1.3.0.md",
+      "historical_sha256": "f7f1c533c18ad20982bd991ee9d169cd45098ffc38298971b227ce1c266d6e54",
+      "current_sha256": "f7f1c533c18ad20982bd991ee9d169cd45098ffc38298971b227ce1c266d6e54",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "WINDOWS_INSTALL_2.0.0.md",
+      "current_path": "docs/historical/install_guides/WINDOWS_INSTALL_2.0.0.md",
+      "historical_sha256": "85f91c9e0627a305b04c1c0d8c565ecf456b15e2e2521da9b9e3b44abb2300c9",
+      "current_sha256": "85f91c9e0627a305b04c1c0d8c565ecf456b15e2e2521da9b9e3b44abb2300c9",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "WINDOWS_INSTALL_2.0.1.md",
+      "current_path": "docs/historical/install_guides/WINDOWS_INSTALL_2.0.1.md",
+      "historical_sha256": "2e17cdb069aa65005de0891a3d8ef27a077c312998d55a17d0ba7e107842d025",
+      "current_sha256": "2e17cdb069aa65005de0891a3d8ef27a077c312998d55a17d0ba7e107842d025",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "WINDOWS_PATCH_INSTALL_1.1.1.md",
+      "current_path": "docs/historical/install_guides/WINDOWS_PATCH_INSTALL_1.1.1.md",
+      "historical_sha256": "e9755198dcbdbd234ba9ade536e127858ed09700abd410b4baad24e92f8e47ea",
+      "current_sha256": "e9755198dcbdbd234ba9ade536e127858ed09700abd410b4baad24e92f8e47ea",
+      "migration_type": "EXACT_MOVE",
+      "category": "E",
+      "reason": "Historical installation/operations/migration guide moved verbatim from root to docs/historical/install_guides/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "amde130hp001_audit_evidence.zip",
+      "current_path": "archive/audits/amde130hp001_audit_evidence.zip",
+      "historical_sha256": "2d8ca23df164992ff09e6822c92d886405eceb144f0348cc391ad4916ae3042b",
+      "current_sha256": "2d8ca23df164992ff09e6822c92d886405eceb144f0348cc391ad4916ae3042b",
+      "migration_type": "EXACT_MOVE",
+      "category": "G",
+      "reason": "Historical V7.1.1-locked audit evidence ZIP moved verbatim from root to archive/audits/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "run_benchmark.bat",
+      "current_path": "scripts/historical/windows/run_benchmark.bat",
+      "historical_sha256": "a17cf6fdbacfa5aaea12743429ca134247df64afca3da8a0cfcb45b38c4bf014",
+      "current_sha256": "a17cf6fdbacfa5aaea12743429ca134247df64afca3da8a0cfcb45b38c4bf014",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "run_benchmark.ps1",
+      "current_path": "scripts/historical/windows/run_benchmark.ps1",
+      "historical_sha256": "8141e490a457b6ed44eee944d78116bed256334dc4e075a09f763d0a53055e37",
+      "current_sha256": "8141e490a457b6ed44eee944d78116bed256334dc4e075a09f763d0a53055e37",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "run_domination_benchmark.bat",
+      "current_path": "scripts/historical/windows/run_domination_benchmark.bat",
+      "historical_sha256": "64141349f02524a111a92c541ec0d371aac56108362fab9a23491c856c1bf9e1",
+      "current_sha256": "64141349f02524a111a92c541ec0d371aac56108362fab9a23491c856c1bf9e1",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "run_domination_benchmark.ps1",
+      "current_path": "scripts/historical/windows/run_domination_benchmark.ps1",
+      "historical_sha256": "a84e76d2dd906e1fb82b5efdc1d3b4de2eb885b35741994c224ab557ae5c1965",
+      "current_sha256": "a84e76d2dd906e1fb82b5efdc1d3b4de2eb885b35741994c224ab557ae5c1965",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "run_heavy_convergence_benchmark.bat",
+      "current_path": "scripts/historical/windows/run_heavy_convergence_benchmark.bat",
+      "historical_sha256": "c9982e5e921841956c49ae6b054032a2fa7682febbcb59b6528ae886166a4a36",
+      "current_sha256": "c9982e5e921841956c49ae6b054032a2fa7682febbcb59b6528ae886166a4a36",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "run_heavy_convergence_benchmark.ps1",
+      "current_path": "scripts/historical/windows/run_heavy_convergence_benchmark.ps1",
+      "historical_sha256": "c34104655dfa4d15b2d1ae2aaa16283882e9beddf91fc29c2d32328c30964a13",
+      "current_sha256": "c34104655dfa4d15b2d1ae2aaa16283882e9beddf91fc29c2d32328c30964a13",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "run_overnight_master.bat",
+      "current_path": "scripts/historical/windows/run_overnight_master.bat",
+      "historical_sha256": "f6ea49097fb5ceb713fd62b36e927a1230d62bd1e91187413ebeb1a7f97049e1",
+      "current_sha256": "f6ea49097fb5ceb713fd62b36e927a1230d62bd1e91187413ebeb1a7f97049e1",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    },
+    {
+      "historical_path": "run_overnight_master.ps1",
+      "current_path": "scripts/historical/windows/run_overnight_master.ps1",
+      "historical_sha256": "8cf6a7dddd70a80a9d25cc24134837ae4d2026a00a96fb258645774a05cf64b7",
+      "current_sha256": "8cf6a7dddd70a80a9d25cc24134837ae4d2026a00a96fb258645774a05cf64b7",
+      "migration_type": "EXACT_MOVE",
+      "category": "H",
+      "reason": "Legacy Windows automation/benchmark script moved verbatim from root to scripts/historical/windows/.",
+      "verification_status": "VERIFIED"
+    }
+  ]
+}

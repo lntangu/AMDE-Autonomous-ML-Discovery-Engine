@@ -22,12 +22,17 @@ def _load_layout_validator():
 
 
 class TestRepoLayoutPolicy(unittest.TestCase):
-    def test_root_allowlist_rejects_unapproved_root_file(self) -> None:
+    def test_root_allowlist_rejects_unapproved_and_historical_root_files(self) -> None:
         mod = _load_layout_validator()
-        v711 = {"README.md", "pyproject.toml"}
+        v711 = {"README.md", "pyproject.toml", "FINAL_AUDIT_REPORT.md"}
         self.assertEqual(mod.validate_root_allowlist(["README.md", "SECURITY.md", "SHA256SUMS.txt"], v711), [])
-        errs = mod.validate_root_allowlist(["README.md", "random_debug.log", "stray_script.py"], v711)
-        self.assertEqual(len(errs), 2)
+        # Historical V7.1.1 membership alone must NOT allow a relocated report back at root.
+        errs = mod.validate_root_allowlist(
+            ["README.md", "FINAL_AUDIT_REPORT.md", "random_debug.log", "stray_script.py"],
+            v711,
+        )
+        self.assertEqual(len(errs), 3)
+        self.assertTrue(any("FINAL_AUDIT_REPORT.md" in e for e in errs))
         self.assertTrue(any("random_debug.log" in e for e in errs))
         self.assertTrue(any("stray_script.py" in e for e in errs))
 
@@ -74,6 +79,9 @@ class TestRepoLayoutPolicy(unittest.TestCase):
         report = mod.run_validation(REPO_ROOT)
         self.assertEqual(report["status"], "PASS", report["errors"])
         self.assertEqual(report["error_count"], 0)
+        self.assertEqual(report["root_files_count"], 18)
+        self.assertEqual(report["allowed_root_files_count"], 18)
+        self.assertEqual(report["relocated_entries_count"], 75)
 
     def test_tabular_icl_default_path_is_portable_and_empty_safe(self) -> None:
         from amde_v8.anmc.specialists import tabular_icl

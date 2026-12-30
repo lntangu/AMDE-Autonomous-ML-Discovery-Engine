@@ -27,5 +27,6 @@
     "test_id": "tests.unit.test_manifest_completeness.ManifestCompletenessTests.test_manifest_covers_all_git_tracked_files",
     "classification": "EXPECTED_CONTRACT_CONFLICT",
     "reason": "Protected V7.1.1 SHA256SUMS.txt locks test_manifest_completeness.py, verify_manifest.py, generate_manifest.py, run_full_test_suite.py, and .github/workflows/ci.yml. Preserving V7.1.1 release immutability prevents root SHA256SUMS.txt from covering research-branch additions."
-  }
+  },
+  "relocation_manifest": "manifests/v7.5/V7_1_1_ROOT_RELOCATIONS.json"
 }

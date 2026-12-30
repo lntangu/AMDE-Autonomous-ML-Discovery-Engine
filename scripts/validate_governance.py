@@ -118,7 +118,7 @@ REQUIRED_GOVERNANCE_FILES = (
 ARCHIVE_BINARY_SUFFIXES = (".zip", ".bundle", ".tar.gz", ".tgz", ".whl", ".7z")
 # Immutable historical ZIPs inherited verbatim from protected tag v7.1.1 (SHA256SUMS.txt).
 LEGACY_V711_ARCHIVE_ALLOWLIST = {
-    "amde130hp001_audit_evidence.zip",
+    "archive/audits/amde130hp001_audit_evidence.zip",
     "archive/amde_v4_legacy_archive.zip",
     "reference/source_inputs/full.zip",
 }
