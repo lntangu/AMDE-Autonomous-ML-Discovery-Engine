@@ -865,7 +865,7 @@ class AdaptiveDiscoveryEngine:
         import tempfile
         import numpy as np
         from sklearn.base import clone
-        from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, mean_absolute_error, mean_squared_error, r2_score
+        from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score, mean_absolute_error, mean_squared_error, r2_score, roc_auc_score
 
         t0 = time.perf_counter()
         if task not in ("classification", "regression"):
@@ -1508,15 +1508,39 @@ class AdaptiveDiscoveryEngine:
                         test_p = np.column_stack([1.0 - cp1, cp1])
                     y_pred = np.argmax(test_p, axis=1)
                     valid_mask = yte_work >= 0
+                    y_true_v = yte_work[valid_mask]
+                    p_v = test_p[valid_mask]
                     test_metrics = {
-                        "accuracy": round(float(accuracy_score(yte_work[valid_mask], y_pred[valid_mask])), 6),
-                        "balanced_accuracy": round(float(balanced_accuracy_score(yte_work[valid_mask], y_pred[valid_mask])), 6),
-                        "f1_macro": round(float(f1_score(yte_work[valid_mask], y_pred[valid_mask], average="macro")), 6),
-                        "log_loss": round(_multiclass_log_loss(test_p[valid_mask].tolist(), yte_work[valid_mask].tolist()), 6),
+                        "accuracy": round(float(accuracy_score(y_true_v, y_pred[valid_mask])), 6),
+                        "balanced_accuracy": round(float(balanced_accuracy_score(y_true_v, y_pred[valid_mask])), 6),
+                        "f1_macro": round(float(f1_score(y_true_v, y_pred[valid_mask], average="macro")), 6),
+                        "log_loss": round(_multiclass_log_loss(p_v.tolist(), y_true_v.tolist()), 6),
                     }
+                    # Post-selection test-only ROC-AUC; never fabricated when classes are missing.
+                    present_cls = sorted(set(int(v) for v in y_true_v.tolist()))
+                    auc_val: float | None = None
+                    if p_v.size > 0 and bool(np.all(np.isfinite(p_v))):
+                        if len(classes) == 2 and len(present_cls) == 2 and p_v.shape[1] == 2:
+                            auc_val = round(float(roc_auc_score(y_true_v, p_v[:, 1])), 6)
+                        elif len(classes) > 2 and len(present_cls) == len(classes) and p_v.shape[1] == len(classes):
+                            rsums = p_v.sum(axis=1, keepdims=True)
+                            p_norm = np.where(rsums > 0.0, p_v / rsums, 1.0 / len(classes))
+                            auc_val = round(
+                                float(
+                                    roc_auc_score(
+                                        y_true_v,
+                                        p_norm,
+                                        multi_class="ovr",
+                                        average="macro",
+                                        labels=list(range(len(classes))),
+                                    )
+                                ),
+                                6,
+                            )
+                    test_metrics["roc_auc"] = auc_val
                     if len(classes) == 2:
-                        test_metrics["brier"] = round(brier_score(test_p[valid_mask, 1].tolist(), [int(v) for v in yte_work[valid_mask].tolist()]), 6)
-                        test_metrics["ece"] = round(expected_calibration_error(test_p[valid_mask, 1].tolist(), [int(v) for v in yte_work[valid_mask].tolist()], n_bins=8), 6)
+                        test_metrics["brier"] = round(brier_score(p_v[:, 1].tolist(), [int(v) for v in y_true_v.tolist()]), 6)
+                        test_metrics["ece"] = round(expected_calibration_error(p_v[:, 1].tolist(), [int(v) for v in y_true_v.tolist()], n_bins=8), 6)
                 else:
                     if selection_decision == "SELECTED_STACKED_ENSEMBLE" and stack_res is not None and stack_res["predict_test_fn"] is not None:
                         test_by_m_reg: dict[str, Any] = {}

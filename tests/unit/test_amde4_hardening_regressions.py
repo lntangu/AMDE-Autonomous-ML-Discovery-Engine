@@ -212,7 +212,7 @@ class TestAMDE4HardeningRegressions(unittest.TestCase):
         else:
             import tomli as tomllib
         repo_root = Path(__file__).resolve().parents[2]
-        expected_root_ver = "8.0.1" if (repo_root / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file() else amde.__version__
+        expected_root_ver = "8.0.2.dev0" if (repo_root / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file() else amde.__version__
         pyproject = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(pyproject["project"]["version"], expected_root_ver)
         self.assertEqual(amde.__version__, "7.1.1")

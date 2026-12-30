@@ -43,6 +43,7 @@ from sklearn.ensemble import (
     RandomForestClassifier,
     RandomForestRegressor,
 )
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.feature_selection import SelectKBest, f_classif, f_regression
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression, Ridge
@@ -810,13 +811,14 @@ class StandardEvaluationPipeline:
                     warnings.warn(w.message, w.category, stacklevel=2)
 
             fit_diagnostics: dict[str, Any] = {}
-            if conv_msgs or hasattr(model, "n_iter_"):
-                raw_n_iter = getattr(model, "n_iter_", 0)
+            diag_est = getattr(model, "regressor_", model)
+            if conv_msgs or hasattr(diag_est, "n_iter_"):
+                raw_n_iter = getattr(diag_est, "n_iter_", 0)
                 try:
                     n_iter_val = int(np.max(raw_n_iter))
                 except Exception:
                     n_iter_val = int(raw_n_iter) if raw_n_iter is not None else 0
-                raw_max_iter = getattr(model, "max_iter", None)
+                raw_max_iter = getattr(diag_est, "max_iter", None)
                 fit_diagnostics = {
                     "converged": len(conv_msgs) == 0,
                     "convergence_warnings": conv_msgs,
@@ -1154,7 +1156,7 @@ class StandardEvaluationPipeline:
             lr = float(model_spec.get("learning_rate", 0.01))
             wd = float(model_spec.get("weight_decay", 1e-4))
             if self.task_type == "regression":
-                return MLPRegressor(
+                mlp_reg = MLPRegressor(
                     hidden_layer_sizes=hidden_widths,
                     activation=activation,
                     solver=solver,
@@ -1164,6 +1166,10 @@ class StandardEvaluationPipeline:
                     random_state=seed,
                     early_stopping=False,
                     **extra_mlp_kwargs,
+                )
+                return TransformedTargetRegressor(
+                    regressor=mlp_reg,
+                    transformer=StandardScaler(),
                 )
             return MLPClassifier(
                 hidden_layer_sizes=hidden_widths,
@@ -1403,6 +1409,7 @@ class StandardEvaluationPipeline:
 
     def _estimate_param_count(self, model: Any) -> int:
         """Estimates parameter count of the fitted model for memory telemetry."""
+        model = getattr(model, "regressor_", model)
         if hasattr(model, "coef_"):
             return int(model.coef_.size)
         elif hasattr(model, "estimators_"):

@@ -62,6 +62,11 @@ def expected_calibration_error(probs: Sequence[float], outcomes: Sequence[int], 
 class PlattCalibrator:
     """Train-only sigmoid calibrator: p = sigmoid(a * score + b).
 
+    Input contract: `scores` must be unbounded linear margins / logits
+    (e.g., decision-function values or `math.log(p / (1 - p))` for clipped
+    probabilities in `(0, 1)`), NOT raw probabilities. Passing raw `[0, 1]`
+    probabilities compresses the sigmoid dynamic range and can degrade log loss.
+
     Defaults to damped Newton-Raphson with Platt (1999) Laplace target smoothing
     and Armijo backtracking (`method="newton"`), which is scale-invariant across
     arbitrary decision-function magnitudes while remaining pure stdlib. Pass

@@ -56,7 +56,7 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
             "amde_v8.task_intelligence",
             "amde_v8.algorithm_ecosystem",
         ),
-        optional_deps=("numpy>=1.24", "scikit-learn>=1.3"),
+        optional_deps=("numpy>=1.24", "scikit-learn>=1.3", "psutil>=5.9"),
         deferred_capabilities=("gpu_acceleration", "deep_multimodal_neural_models"),
         release_scope_note=(
             "CPU-first, offline-capable, zero direct runtime AIM/LLM/GPU/SciPy import dependency. "
@@ -87,7 +87,7 @@ PROFILE_SPECS: dict[str, ProfileSpec] = {
             "amde_v8.primitive_library",
             "amde_v8.failure_diagnosis",
         ),
-        optional_deps=("numpy>=1.24", "scikit-learn>=1.3"),
+        optional_deps=("psutil>=5.9",),
         deferred_capabilities=("calibrated_voi_probabilities", "autonomous_self_modification"),
         release_scope_note=(
             "Research/discovery profile with read-only AIM ULTRA GA adapter; VOI stays UNCALIBRATED. "
