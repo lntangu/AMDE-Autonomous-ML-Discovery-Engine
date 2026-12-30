@@ -30,7 +30,7 @@
       }
     }
   },
-  "v7_5_intentional_deltas_count": 34,
+  "v7_5_intentional_deltas_count": 35,
   "v7_5_intentional_deltas": [
     {
       "path": ".github/scripts/release-candidate-gate.cjs",
