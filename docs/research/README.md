@@ -1,8 +1,12 @@
-# `research`
+# `research` (Historical Validation Reports & VCFE Evidence Logs)
 
-Validation & acceptance reports across Slice 1–2 and Phases AA–AE.
+Contains `4,778` tracked files preserved for scientific traceability:
+- `vcfe_v2_evidence/` (`4,488` files) — historical VCFE v2 raw JSON evidence receipts.
+- `vcfe_v2_evidence_aborted_20261220/` (`245` files) — preserved aborted VCFE v2 run (anti-survival-bias).
+- `vcfe_evidence/` (`5` files) — historical VCFE v1 evidence.
+- Root Markdown reports (`40` files) — Slice 1–2, Phases AA–AE, calibration, VCFE, and benchmark reports.
 
-## Documents in This Directory
+## Key Documents in This Directory
 
 - [`PHASE_AA_VALIDATION_AND_ACCEPTANCE_REPORT.md`](PHASE_AA_VALIDATION_AND_ACCEPTANCE_REPORT.md)
 - [`PHASE_AB_VALIDATION_AND_ACCEPTANCE_REPORT.md`](PHASE_AB_VALIDATION_AND_ACCEPTANCE_REPORT.md)

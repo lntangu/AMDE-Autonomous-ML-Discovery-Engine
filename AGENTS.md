@@ -6,10 +6,11 @@ Forensic baseline & reuse matrix: `docs/aim-ultra/G0_FORENSIC_AUDIT.md`.
 
 ## 1. Repository & Baseline Safety
 - Protected release baseline: tag `v7.1.1`, commit `7b033ec7e48f44dcb48f5de8e227ae3a91621c46`.
-- Work ONLY in the isolated worktree `C:\Users\Admin\Downloads\amde-aim-ultra` on branch `research/aim-ultra-foundation`.
-- Never modify `v7.1.1`, its tags, published packages, stable `V7.1.1` public APIs, the original dirty workspace (`AMDE_Autonomous_ML_Discovery_Engine`), or `C:\Users\Admin\Downloads\amde-aim-v3`.
-- Never reset, clean, overwrite, force-push, rewrite history, publish packages, or mutate archived benchmark artifacts (`results/arena/official/`, `reports/arena/official_*`, `research/v6/artifacts/`, `benchmarks/`).
+- Work on an isolated branch or clean checkout via reviewed PRs; never push directly to protected branches (`main`, `develop`, `docs`, `experiment`, `failure-knowledge`, `amde/v7.5-foundation`, `release-amde-automl`).
+- Never modify `v7.1.1`, `v8.0.0`, `v8.0.1`, their tags, published packages, stable `V7.1.1` public APIs, or uncommitted user workspaces.
+- Never reset, clean, overwrite, force-push, rewrite history, publish packages without explicit release authorization, or mutate archived benchmark artifacts (`results/arena/official/`, `reports/arena/official_*`, `research/v6/artifacts/`, `benchmarks/`).
 - Place all AIM ULTRA code under `src/amde/aim_ultra/` and tests under `tests/aim_ultra/`.
+- Follow repository placement & layout rules enforced by `scripts/validate_repo_layout.py` and documented in `docs/releases/REPOSITORY_LAYOUT_AND_ARCHIVE_INDEX.md`.
 
 ## 2. Trust, Security & Independence
 - Candidate programs are strictly typed, bounded, data-only AlgIR ASTs. Never use `eval`, `exec`, arbitrary imports, or `pickle` on candidates or IPC payloads.

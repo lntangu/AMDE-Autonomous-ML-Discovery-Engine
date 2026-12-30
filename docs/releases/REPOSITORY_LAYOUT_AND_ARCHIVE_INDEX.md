@@ -2,7 +2,7 @@
 
 Canonical layout guide for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (updated for **AMDE V8.0.1** hardening).
 
-> **Why are historical root files kept in place?** `86/93` root files are cryptographically anchored in the immutable **V7.1.1** manifest (`SHA256SUMS.txt`, SHA-256 `aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986`, `1,274` entries). Moving or deleting them would break historical manifest paths and inflate provenance deltas. The remaining `6` unlocked root files (`AGENTS.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `foundation_manifest.json`, `requirements-classic-ci.txt`, `requirements-v8-ci.txt`) are all active repository/CI files.
+> **Why are historical root files kept in place?** Of the `93` tracked root files, **`87`** are anchored in the immutable **V7.1.1** baseline (`86` entries inside `SHA256SUMS.txt` plus `SHA256SUMS.txt` itself, SHA-256 `aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986`, `1,274` entries). Moving or deleting them would break historical manifest paths and inflate provenance deltas. All **`6`** unlocked root files (`AGENTS.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `foundation_manifest.json`, `requirements-classic-ci.txt`, `requirements-v8-ci.txt`) are active repository/CI entrypoints. Root cleanliness is enforced automatically by `scripts/validate_repo_layout.py` in CI (`v8-unified-platform.yml`).
 
 ---
 
@@ -75,3 +75,19 @@ Canonical layout guide for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (update
 | `v8.0.1` | `54f9a8f179ff` | `stable_release` | Release wheel `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501` | Live GitHub Release (`20` assets, `5/5` Sigstore, unsigned Git tag) |
 
 > No duplicate ZIPs of historical versions are committed into Git; no version tags (`v2.0.0`, `v2.0.1`, `v3.0.0`, `v5.1.1`) are invented.
+
+---
+
+## 5. Contributor Placement & Automated Cleanliness Rules (V8.1.0 Priority 0)
+
+| New File Type | Where It Belongs | Enforced By |
+|---|---|---|
+| Production code (`V8`, `V7.5`, compat, `AIM ULTRA`) | `src/amde_v8/`, `src/amde_v75/`, `src/amde/`, `src/amde/aim_ultra/` | `scripts/validate_repo_layout.py` (blocks personal paths in `src/amde_v8/`) |
+| Unit / integration / subsystem tests | `tests/unit/`, `tests/integration/`, `tests/test_*.py`, `tests/aim_ultra/` | `pytest` discovery |
+| Maintained operational / release scripts | `scripts/`, `scripts/release/`, `scripts/aim_ultra/` | `scripts/validate_governance.py` |
+| New benchmark campaigns & raw receipts | New versioned subdir under `benchmarks/` (never overwrite `v8_track_a/`) | Immutability policy |
+| Current docs & release notes | `docs/`, `docs/releases/` | Link check in `validate_repo_layout.py` & `validate_governance.py` |
+| Stray root scripts, logs, ZIPs, build caches | **Prohibited at repo root** | `ALLOWED_UNLOCKED_ROOT_FILES` in `scripts/validate_repo_layout.py` |
+
+- **V6 Compatibility Surface (protected):** All `16/16` files under `src/amde/v6/` remain active (`14` imported externally across `69` unique caller files; `memory.py` and `sandbox.py` imported internally by `engine.py`/`verifier.py`/`__init__.py`). Do not archive or move without replacing every caller and passing full compatibility tests.
+- **Automated Checks:** Run `python scripts/validate_repo_layout.py --repo-root .` and `python scripts/validate_governance.py --repo-root . --require-failure-records` before opening any PR.
