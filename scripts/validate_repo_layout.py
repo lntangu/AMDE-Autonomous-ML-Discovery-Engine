@@ -116,14 +116,23 @@ def validate_root_allowlist(
     return errors
 
 
-def validate_required_dir_indexes(repo_root: Path, dirs: tuple[str, ...] = REQUIRED_DIR_INDEXES) -> list[str]:
+def validate_required_dir_indexes(
+    repo_root: Path,
+    dirs: tuple[str, ...] = REQUIRED_DIR_INDEXES,
+    *,
+    tracked_set: set[str] | None = None,
+) -> list[str]:
     errors: list[str] = []
     for d in dirs:
         dp = repo_root / d
         if not dp.is_dir():
             errors.append(f"missing core directory: {d}/")
             continue
-        if not any((dp / name).is_file() for name in INDEX_FILENAMES):
+        if tracked_set is not None:
+            has_idx = any(f"{d}/{name}" in tracked_set for name in INDEX_FILENAMES)
+        else:
+            has_idx = any((dp / name).is_file() for name in INDEX_FILENAMES)
+        if not has_idx:
             errors.append(f"missing navigation README/index in core directory: {d}/")
     return errors
 
@@ -199,12 +208,13 @@ def run_validation(repo_root: Path, *, check_v711_hash: bool = True) -> dict[str
     if not git_ok:
         errors.append("UNAVAILABLE: git ls-files failed")
         root_files: list[str] = []
+        errors.extend(validate_required_dir_indexes(root))
     else:
         root_files = [f for f in tracked if "/" not in f]
         errors.extend(validate_root_allowlist(root_files, v711_keys))
         errors.extend(validate_no_generated_tracked(tracked))
+        errors.extend(validate_required_dir_indexes(root, tracked_set=set(tracked)))
 
-    errors.extend(validate_required_dir_indexes(root))
     errors.extend(validate_no_personal_paths_in_v8_src(root))
     errors.extend(validate_core_readme_links(root))
 
