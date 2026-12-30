@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Any, Sequence
@@ -426,7 +427,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     anmc_sub = anmc_p.add_subparsers(dest="cmd", required=True)
     _add_human(anmc_sub.add_parser("status"))
     anmc_doc = _add_human(anmc_sub.add_parser("doctor"))
-    anmc_doc.add_argument("--weights-dir", type=Path, default=Path("/home/lnta/AMDE_BUILD_CACHE/weights"))
+    _weights_env = os.environ.get("AMDE_WEIGHTS_DIR", "").strip()
+    _default_weights_dir = Path(_weights_env) if _weights_env else (Path.home() / ".cache" / "amde" / "weights")
+    anmc_doc.add_argument("--weights-dir", type=Path, default=_default_weights_dir)
 
     tel_p = sub.add_parser("telemetry", help="Summarize local ANMC execution ledger (zero network upload)")
     tel_sub = tel_p.add_subparsers(dest="cmd", required=True)

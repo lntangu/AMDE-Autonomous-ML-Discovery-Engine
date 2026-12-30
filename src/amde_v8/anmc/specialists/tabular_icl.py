@@ -2,9 +2,9 @@
 
 Respects AMDE security boundaries:
   - Main process NEVER unpickles `.ckpt` weights; TabICLv2 executes inside an
-    explicitly configured isolated Python environment (e.g.
-    `/home/lnta/gc2_envs/tabicl/bin/python`) with hard subprocess timeout and
-    pickle-free `.npy` (`allow_pickle=False`) + JSON IPC.
+    explicitly configured isolated Python environment (via `AMDE_TABICL_PYTHON`
+    or `python_executable`, defaulting to `~/.cache/amde/envs/tabicl/bin/python`)
+    with hard subprocess timeout and pickle-free `.npy` (`allow_pickle=False`) + JSON IPC.
   - Strictly `allow_auto_download=False` at runtime.
   - Honors `AMDE_ANMC_DISABLE=1` kill switch.
 """
@@ -22,7 +22,12 @@ from typing import Any, Sequence
 
 from amde_v8.anmc import is_anmc_disabled
 
-DEFAULT_TABICL_PYTHON = Path("/home/lnta/gc2_envs/tabicl/bin/python")
+_tabicl_env = os.environ.get("AMDE_TABICL_PYTHON", "").strip()
+DEFAULT_TABICL_PYTHON = (
+    Path(_tabicl_env)
+    if _tabicl_env
+    else (Path.home() / ".cache" / "amde" / "envs" / "tabicl" / "bin" / "python")
+)
 
 
 @dataclass(frozen=True)
@@ -63,7 +68,7 @@ def run_tabicl_quarantined(
         return TabularICLResult(False, "disabled", (), None, 0.0, 0.0, "anmc_disabled")
     if task not in ("classification", "regression"):
         raise ValueError(f"Unsupported TabICLv2 task: {task!r}")
-    if not python_executable.exists():
+    if python_executable is None or not str(python_executable).strip() or not python_executable.is_file():
         return TabularICLResult(False, "unavailable", (), None, 0.0, 0.0, f"missing_env:{python_executable}")
     if not X_train or not X_test or len(X_train) != len(y_train):
         raise ValueError("X_train, y_train, and X_test must be non-empty and aligned")
