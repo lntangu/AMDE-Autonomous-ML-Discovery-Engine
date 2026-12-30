@@ -9,6 +9,7 @@ import sys
 
 import numpy as np
 import pytest
+from tests._symlink_support import require_symlink
 
 from amde.aim_ultra.cas_cache import CacheKey, ContentAddressedCache, ExecutionMode
 from amde.aim_ultra.contracts import AuthorityRole, ContractValidationError, scan_forbidden_keys, strict_json_loads as aim_loads
@@ -166,18 +167,25 @@ def test_wal_actor_idempotency_anchor_bool_and_cas_size_cap(tmp_path: Path) -> N
         al.anchor_path.write_text(json.dumps({"ledger_seq": True, "head_sha256": "0" * 64}), encoding="utf-8")
         with pytest.raises(BrokenChainError):
             al.verify_chain_streaming(require_anchor=True)
-        al.anchor_path.unlink()
-        link_target = tmp_path / "target.json"
-        link_target.write_text("{}", encoding="utf-8")
-        al.anchor_path.symlink_to(link_target)
-        with pytest.raises(AimTamperError):
-            al.verify_chain_streaming(require_anchor=True)
 
     cache = ContentAddressedCache(tmp_path / "cas_big")
     h64 = "a" * 64
     key = CacheKey("t", h64, "s1", h64, h64, h64, h64, 0, "v1", h64, "cpu")
     with pytest.raises(ValueError, match="max_bytes"):
         cache.put_json(key, {"blob": "x" * (4 * 1024 * 1024 + 10)}, mode=ExecutionMode.DEV)
+
+
+def test_aim_wal_anchor_symlink_rejected(tmp_path: Path) -> None:
+    require_symlink("AimWal anchor symlink rejection")
+    aim_db = tmp_path / "aim.sqlite3"
+    with AimWal(aim_db) as al:
+        al.append("EV", {"x": 1}, actor_role=AuthorityRole.VERIFIER, event_id="a1")
+        al.anchor_path.unlink()
+        link_target = tmp_path / "target.json"
+        link_target.write_text("{}", encoding="utf-8")
+        al.anchor_path.symlink_to(link_target)
+        with pytest.raises(AimTamperError):
+            al.verify_chain_streaming(require_anchor=True)
 
 
 def test_aim_integration_like_wildcard_checkpoint_frontier_and_wm(tmp_path: Path) -> None:

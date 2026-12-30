@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import pytest
+from tests._symlink_support import require_symlink
 from sklearn.datasets import load_iris
 
 from amde_v75.core import ValidationError
@@ -78,14 +79,6 @@ def test_image_safe_loader_allowlist_symlink_and_bomb_guard(tmp_path: Path) -> N
     with pytest.raises(ValidationError):
         load_image_rgb_safe(tmp_path / "ok.png", allowed_formats=("TIFF",))
 
-    # Symlink rejected strictly via lstat/O_NOFOLLOW on both entrypoints.
-    sym_p = tmp_path / "link.png"
-    sym_p.symlink_to(tmp_path / "ok.png")
-    with pytest.raises(ValidationError, match="[Ss]ymlink"):
-        load_image_rgb_safe(sym_p)
-    with pytest.raises(ValidationError, match="[Ss]ymlink"):
-        load_image_pil_features(sym_p)
-
     # Pixel-bomb cap enforced before decode.
     with pytest.raises(ValidationError, match="max_pixels"):
         load_image_rgb_safe(tmp_path / "ok.png", max_pixels=16)
@@ -104,6 +97,19 @@ def test_image_safe_loader_allowlist_symlink_and_bomb_guard(tmp_path: Path) -> N
                     assert alias.name not in ("ImageMath", "ImageCms")
             if isinstance(node, ast.Attribute):
                 assert node.attr not in ("ImageMath", "ImageCms")
+
+
+def test_image_safe_loader_rejects_symlink(tmp_path: Path) -> None:
+    Image = pytest.importorskip("PIL.Image")
+    require_symlink("image safe loader symlink rejection")
+    ok_p = tmp_path / "ok.png"
+    Image.new("RGB", (8, 6), color=(120, 40, 200)).save(ok_p, format="PNG")
+    sym_p = tmp_path / "link.png"
+    sym_p.symlink_to(ok_p)
+    with pytest.raises(ValidationError, match="[Ss]ymlink"):
+        load_image_rgb_safe(sym_p)
+    with pytest.raises(ValidationError, match="[Ss]ymlink"):
+        load_image_pil_features(sym_p)
 
 
 def test_cli_categorical_flags_validation_and_e2e(tmp_path: Path, capsys) -> None:
@@ -317,7 +323,20 @@ def test_spatiotemporal_4d_isolated_replay_truthfulness(tmp_path: Path) -> None:
     assert iso_tamp["isolated_replay"] is False
     assert iso_tamp["input_digest_matched"] is False
 
-    # Symlink rejected.
+
+def test_spatiotemporal_4d_isolated_replay_rejects_symlink(tmp_path: Path) -> None:
+    require_symlink("verify_4d_replay_isolated symlink rejection")
+    tr_v = [
+        _synth_4d_volume(6, 3, 3, 3, 1.0, 0.5) for _ in range(5)
+    ] + [
+        _synth_4d_volume(6, 3, 3, 3, 4.0, -0.5, hotspot=True) for _ in range(5)
+    ]
+    tr_y = [0] * 5 + [1] * 5
+    te_v = [_synth_4d_volume(6, 3, 3, 3, 1.1, 0.45), _synth_4d_volume(6, 3, 3, 3, 4.2, -0.45, hotspot=True)]
+    ws = tmp_path / "ws4d"
+    classify_spatiotemporal_4d(tr_v, tr_y, te_v, test_labels=[0, 1], model="logreg", workspace_dir=ws)
+    spec_p = next(ws.glob("st4d_spec_*.json"))
+    rcpt_p = next(ws.glob("st4d_receipt_*.json"))
     sym_sp = tmp_path / "sym_spec.json"
     sym_sp.symlink_to(spec_p)
     with pytest.raises(ValidationError, match="[Ss]ymlink"):

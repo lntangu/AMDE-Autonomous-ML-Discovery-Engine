@@ -16,6 +16,7 @@ import sqlite3
 
 import numpy as np
 import pytest
+from tests._symlink_support import require_symlink
 
 from amde_v75.classic import ClassicAutoMLPipeline, assert_zero_duplicate_leakage
 from amde_v75.core import SecurityBoundaryError, ValidationError, redact_env
@@ -396,9 +397,8 @@ def test_p1_all_three_domain_packs_emit_cli_replayable_receipts(tmp_path: Path, 
 
 def test_reviewer_i_round4_regressions(tmp_path: Path, capsys) -> None:
     import sqlite3
-    from amde.aim_ultra.contracts import AuthorityRole, ContractValidationError
+    from amde.aim_ultra.contracts import AuthorityRole
     from amde.aim_ultra.ledger_wal import WalEventLedger as AimWalEventLedger
-    from amde.aim_ultra.providers.connectors import _materialize_verified_files
     from amde_v75.classic import assert_zero_duplicate_leakage
     from amde_v75.core import ValidationError, strict_json_dumps
     from amde_v75.data import ArtifactRegistry
@@ -448,23 +448,6 @@ def test_reviewer_i_round4_regressions(tmp_path: Path, capsys) -> None:
         assert rec3["seq"] == 2
         chk = lw.verify_chain_streaming(require_anchor=True)
         assert chk["valid"] is True and chk["anchor_verified"] is True
-
-    # R4-02: OS-level symlink parent allowed, raw_dest symlink rejected.
-    real_parent = tmp_path / "real_parent"
-    real_parent.mkdir()
-    sym_parent = tmp_path / "sym_parent"
-    sym_parent.symlink_to(real_parent)
-    rec = _materialize_verified_files(
-        provider="test",
-        target_ref="t1",
-        dest_dir=sym_parent / "sub",
-        files_payload={"a.txt": b"ok"},
-    )
-    assert (sym_parent / "sub" / "a.txt").read_bytes() == b"ok" and "a.txt" in rec.files_sha256
-    sym_dest = tmp_path / "sym_dest"
-    sym_dest.symlink_to(real_parent)
-    with pytest.raises(ContractValidationError, match="symlink"):
-        _materialize_verified_files(provider="test", target_ref="t1", dest_dir=sym_dest, files_payload={"a.txt": b"ok"})
 
     # R4-03: bool rejected in causal_impute_series & anomaly_labels; distinct raw_series hashes.
     with pytest.raises(ValidationError):
@@ -532,3 +515,26 @@ def test_reviewer_i_round4_regressions(tmp_path: Path, capsys) -> None:
     assert cli_main(["replay", "--ws", str(ws_rej), "--bundle", rep_sha]) == 2
     out_rej = json.loads(capsys.readouterr().out)
     assert out_rej["verified"] is False and out_rej["receipt_check"]["valid"] is False
+
+
+def test_reviewer_i_round4_materialize_symlink_handling(tmp_path: Path) -> None:
+    require_symlink("R4-02 _materialize_verified_files symlink parent vs dest handling")
+    from amde.aim_ultra.contracts import ContractValidationError
+    from amde.aim_ultra.providers.connectors import _materialize_verified_files
+
+    # R4-02: OS-level symlink parent allowed, raw_dest symlink rejected.
+    real_parent = tmp_path / "real_parent"
+    real_parent.mkdir()
+    sym_parent = tmp_path / "sym_parent"
+    sym_parent.symlink_to(real_parent)
+    rec = _materialize_verified_files(
+        provider="test",
+        target_ref="t1",
+        dest_dir=sym_parent / "sub",
+        files_payload={"a.txt": b"ok"},
+    )
+    assert (sym_parent / "sub" / "a.txt").read_bytes() == b"ok" and "a.txt" in rec.files_sha256
+    sym_dest = tmp_path / "sym_dest"
+    sym_dest.symlink_to(real_parent)
+    with pytest.raises(ContractValidationError, match="symlink"):
+        _materialize_verified_files(provider="test", target_ref="t1", dest_dir=sym_dest, files_payload={"a.txt": b"ok"})

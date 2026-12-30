@@ -9,6 +9,7 @@ import random
 
 import numpy as np
 import pytest
+from tests._symlink_support import require_symlink
 
 from amde_v75.classic import assert_zero_duplicate_leakage
 from amde_v75.compute import assert_bitwise_f64_equal
@@ -231,12 +232,6 @@ def test_g16_g24_g27_security_and_numerics(tmp_path: Path) -> None:
     assert mreg.check_eligibility("m_w").eligible is True
     with pytest.raises(ProvenanceError, match="missing"):
         mreg.record_weight_acquisition("m_w", authorized=True, local_path=str(tmp_path / "nope.bin"), verified_weight_sha256="a" * 64)
-    real_f = tmp_path / "real.bin"
-    real_f.write_bytes(b"abc")
-    sym_f = tmp_path / "sym.bin"
-    sym_f.symlink_to(real_f)
-    with pytest.raises(ProvenanceError, match="Symlink"):
-        mreg.record_weight_acquisition("m_w", authorized=True, local_path=str(sym_f), verified_weight_sha256="a" * 64)
 
     # G-16: push_kernel re-verifies bundle files before upload
     kp = KaggleProviderAdapter(state_path=tmp_path / "kg_state.json", command_runner=lambda *a, **k: (0, "ok", ""))
@@ -261,3 +256,24 @@ def test_g16_g24_g27_security_and_numerics(tmp_path: Path) -> None:
         prune_weights_numpy(np.array([1.0, float("inf")], dtype=np.float32), 0.5, "unstructured")
     pruned, pmet = prune_weights_numpy(np.ones(10, dtype=np.float32), 0.5, "unstructured")
     assert int(np.sum(pruned == 0.0)) == 5 and abs(pmet.sparsity_fraction - 0.5) < 1e-6
+
+
+def test_g24_model_registry_rejects_symlink_local_path(tmp_path: Path) -> None:
+    pytest.importorskip("psutil")
+    require_symlink("ModelRegistry G-24 symlink local_path rejection")
+    from amde.aim_ultra.amf.registry import LicensePolicy, ModelCard, ModelProvenanceKind, ModelRegistry, ProvenanceError
+
+    mreg = ModelRegistry(license_policy=LicensePolicy())
+    card = ModelCard(
+        model_id="m_w", family="test", architecture="test", version="1.0",
+        source_provider="local", artifact_ref="local://m_w", license_id="mit",
+        permitted_usage=("research", "evaluation"), provenance_kind=ModelProvenanceKind.FIXTURE_SIMULATED,
+        weight_sha256="a" * 64,
+    )
+    mreg.discover(card)
+    real_f = tmp_path / "real.bin"
+    real_f.write_bytes(b"abc")
+    sym_f = tmp_path / "sym.bin"
+    sym_f.symlink_to(real_f)
+    with pytest.raises(ProvenanceError, match="Symlink"):
+        mreg.record_weight_acquisition("m_w", authorized=True, local_path=str(sym_f), verified_weight_sha256="a" * 64)

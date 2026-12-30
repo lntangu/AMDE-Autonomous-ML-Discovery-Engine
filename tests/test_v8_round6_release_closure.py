@@ -12,6 +12,7 @@ import sys
 
 import numpy as np
 import pytest
+from tests._symlink_support import require_symlink
 
 from amde_v75.core import SecurityBoundaryError, ValidationError
 from amde_v75.ledger import WalEventLedger
@@ -193,6 +194,9 @@ def test_audio_multiframe_late_signal_symlink_and_empty_validation(tmp_path: Pat
     with pytest.raises(ValidationError, match="test_labels length"):
         classify_audio([silence], ["a"], [silence], sample_rate_hz=sr, test_labels=["a", "b"])
 
+
+def test_audio_read_wav_rejects_symlinks(tmp_path: Path) -> None:
+    require_symlink("read_wav_mono file and parent-dir symlink rejection")
     real_dir = tmp_path / "real_dir"
     real_dir.mkdir()
     real_wav = real_dir / "real.wav"
@@ -218,10 +222,6 @@ def test_domain_pack_size_cap_and_4d_checkpoint_strict_json(tmp_path: Path) -> N
     dp_dir.mkdir()
     with pytest.raises(SecurityBoundaryError, match="Non-regular"):
         LoadedDomainPack(dp_dir)
-    dp_link = tmp_path / "dp_link"
-    dp_link.symlink_to(dp_dir)
-    with pytest.raises(SecurityBoundaryError, match="Symlink"):
-        LoadedDomainPack(dp_link / "domain_manifest.json")
     if hasattr(os_mod := __import__("os"), "mkfifo"):
         fifo_p = tmp_path / "manifest.fifo"
         os_mod.mkfifo(str(fifo_p))
@@ -238,6 +238,18 @@ def test_domain_pack_size_cap_and_4d_checkpoint_strict_json(tmp_path: Path) -> N
     ck_obj = json.loads(ck.read_text(encoding="utf-8"))
     assert ck_obj["next_t"] == 2
     assert len(ck_obj["energy_curve"]) == 2
+
+
+def test_domain_pack_and_4d_checkpoint_reject_symlink_parent(tmp_path: Path) -> None:
+    require_symlink("LoadedDomainPack and 4D checkpoint symlink-parent rejection")
+    dp_dir = tmp_path / "dp_dir"
+    dp_dir.mkdir()
+    dp_link = tmp_path / "dp_link"
+    dp_link.symlink_to(dp_dir)
+    with pytest.raises(SecurityBoundaryError, match="Symlink"):
+        LoadedDomainPack(dp_link / "domain_manifest.json")
+    vol0 = [[[1.0, 2.0], [3.0, 4.0]]]
+    vol1 = [[[5.0, 6.0], [7.0, 8.0]]]
     with pytest.raises(ValidationError, match="Symlink"):
         analyze_spatiotemporal_4d([vol0, vol1], checkpoint_path=dp_link / "st4d.json")
 
