@@ -154,9 +154,47 @@
       "current_sha256": "3135cbe47e4d233b3c13cc86c9b6ddc26291154a0de7a61575394db12208c044",
       "migration_type": "RELOCATED_WITH_DELTA",
       "category": "D",
-      "reason": "Active system architecture document moved from root to docs/architecture/ to keep root minimal.",
-      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
-      "verification_status": "VERIFIED"
+      "reason": "Active system architecture document relocated from root to docs/architecture/ with relative Markdown links adjusted for subdirectory depth.",
+      "delta_rationale": "Modified relocation: 13 relative Markdown link target(s) rewritten solely to resolve from docs/architecture/; original unmodified content remains immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED",
+      "modification_type": "relative_markdown_link_rewrite",
+      "internal_link_corrections": [
+        {
+          "old": "V7_ALPHA_ARCHITECTURE.md",
+          "new": "../historical/v7_alpha/V7_ALPHA_ARCHITECTURE.md",
+          "count": 3
+        },
+        {
+          "old": "V7_ALPHA_KNOWN_LIMITATIONS.md",
+          "new": "../historical/v7_alpha/V7_ALPHA_KNOWN_LIMITATIONS.md",
+          "count": 2
+        },
+        {
+          "old": "docs/GETTING_STARTED_VI.md",
+          "new": "../GETTING_STARTED_VI.md",
+          "count": 1
+        },
+        {
+          "old": "docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md",
+          "new": "../V7_1_STABLE_PRODUCT_REQUIREMENTS.md",
+          "count": 2
+        },
+        {
+          "old": "docs/V7_ALPHA_COMPARISON.md",
+          "new": "../V7_ALPHA_COMPARISON.md",
+          "count": 1
+        },
+        {
+          "old": "docs/releases/AMDE_7.1.0_RELEASE_NOTES.md",
+          "new": "../releases/AMDE_7.1.0_RELEASE_NOTES.md",
+          "count": 2
+        },
+        {
+          "old": "docs/releases/AMDE_7.1.1_RELEASE_NOTES.md",
+          "new": "../releases/AMDE_7.1.1_RELEASE_NOTES.md",
+          "count": 2
+        }
+      ]
     },
     {
       "historical_path": "ARCHITECTURE_CHANGELOG.md",
@@ -415,9 +453,72 @@
       "current_sha256": "b8444208bdf942db084acdb15bd80f9f2810076eeb9833e73f95103255b489c1",
       "migration_type": "RELOCATED_WITH_DELTA",
       "category": "E",
-      "reason": "Release notes index moved from root to docs/releases/ alongside versioned release notes.",
-      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
-      "verification_status": "VERIFIED"
+      "reason": "Release notes index relocated from root to docs/releases/ alongside versioned release notes, with relative Markdown links adjusted for subdirectory depth.",
+      "delta_rationale": "Modified relocation: 16 relative Markdown link target(s) rewritten solely to resolve from docs/releases/; original unmodified content remains immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED",
+      "modification_type": "relative_markdown_link_rewrite",
+      "internal_link_corrections": [
+        {
+          "old": "CHANGELOG.md",
+          "new": "../../CHANGELOG.md",
+          "count": 3
+        },
+        {
+          "old": "docs/AMDE_V6_RELEASE_NOTES.md",
+          "new": "../AMDE_V6_RELEASE_NOTES.md",
+          "count": 1
+        },
+        {
+          "old": "docs/ANNOUNCEMENT_V7_ALPHA_INFINITY.md",
+          "new": "../ANNOUNCEMENT_V7_ALPHA_INFINITY.md",
+          "count": 1
+        },
+        {
+          "old": "docs/GETTING_STARTED.md",
+          "new": "../GETTING_STARTED.md",
+          "count": 1
+        },
+        {
+          "old": "docs/INSTALLATION.md",
+          "new": "../INSTALLATION.md",
+          "count": 1
+        },
+        {
+          "old": "docs/V7_ALPHA_COMPARISON.md",
+          "new": "../V7_ALPHA_COMPARISON.md",
+          "count": 1
+        },
+        {
+          "old": "docs/releases/AMDE_5.0.0_RELEASE_NOTES.md",
+          "new": "AMDE_5.0.0_RELEASE_NOTES.md",
+          "count": 1
+        },
+        {
+          "old": "docs/releases/AMDE_5.0.1_RELEASE_NOTES.md",
+          "new": "AMDE_5.0.1_RELEASE_NOTES.md",
+          "count": 1
+        },
+        {
+          "old": "docs/releases/AMDE_5.1.0_RELEASE_NOTES.md",
+          "new": "AMDE_5.1.0_RELEASE_NOTES.md",
+          "count": 1
+        },
+        {
+          "old": "docs/releases/AMDE_5.1.1_RELEASE_NOTES.md",
+          "new": "AMDE_5.1.1_RELEASE_NOTES.md",
+          "count": 1
+        },
+        {
+          "old": "docs/releases/AMDE_7.1.0_RELEASE_NOTES.md",
+          "new": "AMDE_7.1.0_RELEASE_NOTES.md",
+          "count": 2
+        },
+        {
+          "old": "docs/releases/AMDE_7.1.1_RELEASE_NOTES.md",
+          "new": "AMDE_7.1.1_RELEASE_NOTES.md",
+          "count": 2
+        }
+      ]
     },
     {
       "historical_path": "REMAINING_RISKS.md",
@@ -486,9 +587,17 @@
       "current_sha256": "3ccf8099273c2040b8262a0a918917b8421a80b3e947a748044b82760d0f27c0",
       "migration_type": "RELOCATED_WITH_DELTA",
       "category": "F",
-      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
-      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
-      "verification_status": "VERIFIED"
+      "reason": "Historical V7 Alpha architecture document relocated from root to docs/historical/v7_alpha/ with 1 relative Markdown link adjusted for subdirectory depth.",
+      "delta_rationale": "Modified relocation: 1 relative Markdown link target(s) rewritten solely to resolve from docs/historical/v7_alpha/; original unmodified content remains immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED",
+      "modification_type": "relative_markdown_link_rewrite",
+      "internal_link_corrections": [
+        {
+          "old": "docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md",
+          "new": "../../V7_1_STABLE_PRODUCT_REQUIREMENTS.md",
+          "count": 1
+        }
+      ]
     },
     {
       "historical_path": "V7_ALPHA_ARTIFACT_MANIFEST.md",
@@ -537,9 +646,22 @@
       "current_sha256": "1ad80215d30e11719e20302a7e6cbe252f03a4f31035d1eecafc108b22f6c754",
       "migration_type": "RELOCATED_WITH_DELTA",
       "category": "F",
-      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
-      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
-      "verification_status": "VERIFIED"
+      "reason": "Historical V7 Alpha installation document relocated from root to docs/historical/v7_alpha/ with 2 relative Markdown links adjusted for subdirectory depth.",
+      "delta_rationale": "Modified relocation: 2 relative Markdown link target(s) rewritten solely to resolve from docs/historical/v7_alpha/; original unmodified content remains immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED",
+      "modification_type": "relative_markdown_link_rewrite",
+      "internal_link_corrections": [
+        {
+          "old": "docs/GETTING_STARTED_VI.md",
+          "new": "../../GETTING_STARTED_VI.md",
+          "count": 1
+        },
+        {
+          "old": "docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md",
+          "new": "../../V7_1_STABLE_PRODUCT_REQUIREMENTS.md",
+          "count": 1
+        }
+      ]
     },
     {
       "historical_path": "V7_ALPHA_KNOWN_LIMITATIONS.md",
@@ -548,9 +670,17 @@
       "current_sha256": "68e2a115e4d066c74ec3f9521cafc2c871514a19a7f174acf320a77190fd5314",
       "migration_type": "RELOCATED_WITH_DELTA",
       "category": "F",
-      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
-      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
-      "verification_status": "VERIFIED"
+      "reason": "Historical V7 Alpha limitations document relocated from root to docs/historical/v7_alpha/ with 1 relative Markdown link adjusted for subdirectory depth.",
+      "delta_rationale": "Modified relocation: 1 relative Markdown link target(s) rewritten solely to resolve from docs/historical/v7_alpha/; original unmodified content remains immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED",
+      "modification_type": "relative_markdown_link_rewrite",
+      "internal_link_corrections": [
+        {
+          "old": "docs/V7_1_STABLE_PRODUCT_REQUIREMENTS.md",
+          "new": "../../V7_1_STABLE_PRODUCT_REQUIREMENTS.md",
+          "count": 1
+        }
+      ]
     },
     {
       "historical_path": "V7_ALPHA_QUALIFICATION_REPORT.md",
@@ -579,9 +709,17 @@
       "current_sha256": "0a2380667999280034fe5b4843d0ff4d4b8009e3b64a6530f958a5cfc5fa955f",
       "migration_type": "RELOCATED_WITH_DELTA",
       "category": "F",
-      "reason": "Historical V7 alpha/V6-vs-V7 document moved verbatim from root to docs/historical/v7_alpha/.",
-      "delta_rationale": "Relative Markdown links updated to resolve from the new subdirectory path; original verbatim bytes remain immutable in Git tag v7.1.1.",
-      "verification_status": "VERIFIED"
+      "reason": "Historical V7 roadmap snapshot relocated from root to docs/historical/v7_alpha/ with 2 relative Markdown links adjusted for subdirectory depth.",
+      "delta_rationale": "Modified relocation: 2 relative Markdown link target(s) rewritten solely to resolve from docs/historical/v7_alpha/; original unmodified content remains immutable in Git tag v7.1.1.",
+      "verification_status": "VERIFIED",
+      "modification_type": "relative_markdown_link_rewrite",
+      "internal_link_corrections": [
+        {
+          "old": "ARCHITECTURE.md",
+          "new": "../../architecture/ARCHITECTURE.md",
+          "count": 2
+        }
+      ]
     },
     {
       "historical_path": "V7_PRODUCT_SPECIFICATION_AND_TRACEABILITY.md",

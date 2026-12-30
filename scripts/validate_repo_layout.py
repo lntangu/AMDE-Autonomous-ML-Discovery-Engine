@@ -16,13 +16,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 from typing import Any
+from urllib.parse import unquote
 
-SCHEMA_VERSION = "amde-repo-layout-check/1.1.0"
+SCHEMA_VERSION = "amde-repo-layout-check/1.2.0"
 ROOT_V711_MANIFEST_SHA256 = "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986"
 POLICY_REL = "manifests/research/RESEARCH_MANIFEST_POLICY.json"
 RELOCATION_MANIFEST_REL = "manifests/v7.5/V7_1_1_ROOT_RELOCATIONS.json"
@@ -89,7 +91,19 @@ ALLOWED_GENERATED_EXACT_PREFIXES: tuple[str, ...] = (
 )
 
 PERSONAL_PATH_RE = re.compile(r"(/home/lnta\b|/mnt/c/Users/|C:\\\\Users\\\\Admin\b|C:/Users/Admin\b)")
-MD_LINK_RE = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+FENCE_RE = re.compile(r"(```[\s\S]*?```|~~~[\s\S]*?~~~)")
+INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+MD_LINK_RE = re.compile(r"(!?)\[[^\]]*\]\(([^)\n]+)\)")
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+
+# Extra maintained Markdown docs audited alongside README.md, directory indexes, and relocated .md destinations.
+EXTRA_AUDITED_MARKDOWN_DOCS: tuple[str, ...] = (
+    "docs/ARCHITECTURE.md",
+    "docs/V7_ALPHA_COMPARISON.md",
+    "docs/releases/REPOSITORY_LAYOUT_AND_ARCHIVE_INDEX.md",
+    "reports/RUN_24_7_GUIDE.md",
+    "reports/AMDE_V8_1_ROOT_CURATION_REPORT.md",
+)
 
 
 def _sha256_file(path: Path) -> str:
@@ -237,31 +251,173 @@ def validate_no_personal_paths_in_v8_src(repo_root: Path) -> list[str]:
     return errors
 
 
-def validate_core_readme_links(repo_root: Path) -> list[str]:
-    errors: list[str] = []
-    targets: list[Path] = []
-    if (repo_root / "README.md").is_file():
-        targets.append(repo_root / "README.md")
+def _github_heading_slug(heading: str) -> str:
+    """Compute a GFM-compatible heading anchor slug (preserving double spaces -> '--')."""
+    h = re.sub(r"`([^`]*)`", r"\1", heading)
+    h = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", h)
+    h = re.sub(r"<[^>]+>", "", h)
+    h = h.strip().lower()
+    h = re.sub(r"[^\w\s-]", "", h, flags=re.UNICODE)
+    return h.replace(" ", "-")
+
+
+def _extract_markdown_anchors(md_path: Path) -> set[str]:
+    anchors: set[str] = set()
+    seen: dict[str, int] = {}
+    text = FENCE_RE.sub("", md_path.read_text(encoding="utf-8", errors="ignore"))
+    for line in text.splitlines():
+        m = HEADING_RE.match(line)
+        if not m:
+            continue
+        base = _github_heading_slug(m.group(2))
+        if not base:
+            continue
+        cnt = seen.get(base, 0)
+        seen[base] = cnt + 1
+        anchors.add(base if cnt == 0 else f"{base}-{cnt}")
+    for am in re.finditer(r'<a\s+(?:id|name)=["\']([^"\']+)["\']', text, flags=re.IGNORECASE):
+        anchors.add(am.group(1).lower())
+    return anchors
+
+
+def _collect_exact_case_paths(repo_root: Path) -> tuple[set[str], set[str], dict[str, str]]:
+    exact_files: set[str] = set()
+    exact_dirs: set[str] = set()
+    lower_to_exact: dict[str, str] = {}
+    for cur_dir, dirs, files in os.walk(repo_root):
+        if ".git" in dirs:
+            dirs.remove(".git")
+        cur_p = Path(cur_dir)
+        if cur_p != repo_root:
+            rel_d = cur_p.relative_to(repo_root).as_posix()
+            exact_dirs.add(rel_d)
+            lower_to_exact[rel_d.lower()] = rel_d
+        for fname in files:
+            rel_f = (cur_p / fname).relative_to(repo_root).as_posix()
+            exact_files.add(rel_f)
+            lower_to_exact[rel_f.lower()] = rel_f
+    return exact_files, exact_dirs, lower_to_exact
+
+
+def validate_markdown_links_strict(
+    repo_root: Path,
+    extra_docs: tuple[str, ...] = EXTRA_AUDITED_MARKDOWN_DOCS,
+) -> dict[str, Any]:
+    """Audit internal Markdown links with exact filesystem casing, root-relative safety, images, and GFM anchors.
+
+    External URLs (http/https/mailto/file/data) are classified separately and never fail offline checks.
+    Covers README.md, core directory indexes, all relocated .md destinations, and maintained migration docs.
+    """
+    root = repo_root.resolve()
+    exact_files, exact_dirs, lower_to_exact = _collect_exact_case_paths(root)
+    anchor_cache: dict[str, set[str]] = {}
+
+    def _anchors_for(rel_md: str) -> set[str]:
+        if rel_md not in anchor_cache:
+            anchor_cache[rel_md] = _extract_markdown_anchors(root / rel_md)
+        return anchor_cache[rel_md]
+
+    target_rels: set[str] = set()
+    if (root / "README.md").is_file():
+        target_rels.add("README.md")
     for d in REQUIRED_DIR_INDEXES:
         for name in INDEX_FILENAMES:
-            p = repo_root / d / name
-            if p.is_file():
-                targets.append(p)
-    for md in targets:
-        txt = re.sub(r"```.*?```", "", md.read_text(encoding="utf-8", errors="ignore"), flags=re.DOTALL)
-        rel_md = md.relative_to(repo_root).as_posix()
+            rel_idx = f"{d}/{name}"
+            if rel_idx in exact_files:
+                target_rels.add(rel_idx)
+    for rel_extra in extra_docs:
+        if rel_extra in exact_files:
+            target_rels.add(rel_extra)
+    reloc_path = root / Path(*RELOCATION_MANIFEST_REL.split("/"))
+    if reloc_path.is_file():
+        try:
+            reloc_doc = json.loads(reloc_path.read_text(encoding="utf-8"))
+            for item in reloc_doc.get("relocations", []):
+                curr = str(item.get("current_path", ""))
+                if curr.lower().endswith(".md") and curr in exact_files:
+                    target_rels.add(curr)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            pass
+
+    errors: list[str] = []
+    checked_internal = 0
+    external_count = 0
+    for rel_md in sorted(target_rels):
+        md_path = root / rel_md
+        txt = FENCE_RE.sub("", md_path.read_text(encoding="utf-8", errors="ignore"))
+        txt = INLINE_CODE_RE.sub("", txt)
         for m in MD_LINK_RE.finditer(txt):
-            tgt = m.group(1).strip()
-            if tgt.startswith(("http://", "https://", "mailto:", "file://", "<")) or "<" in tgt or "*" in tgt:
+            is_img = bool(m.group(1))
+            raw_tgt = m.group(2).strip()
+            if " " in raw_tgt and not raw_tgt.startswith("<"):
+                raw_tgt = raw_tgt.split(None, 1)[0]
+            if raw_tgt.startswith("<") and raw_tgt.endswith(">"):
+                raw_tgt = raw_tgt[1:-1].strip()
+            if not raw_tgt:
                 continue
-            resolved = (md.parent / tgt).resolve()
-            try:
-                resolved.relative_to(repo_root.resolve())
-                if not resolved.exists():
-                    errors.append(f"broken relative link in {rel_md}: {tgt}")
-            except ValueError:
-                errors.append(f"escaping relative link in {rel_md}: {tgt}")
-    return errors
+            if raw_tgt.startswith(("http://", "https://", "mailto:", "file://", "data:")):
+                external_count += 1
+                continue
+            if "<" in raw_tgt or ">" in raw_tgt or "*" in raw_tgt:
+                continue
+            checked_internal += 1
+            if raw_tgt.startswith("#"):
+                frag = unquote(raw_tgt[1:]).lower()
+                if frag and frag not in _anchors_for(rel_md):
+                    errors.append(f"broken anchor in {rel_md}: {raw_tgt} (missing heading anchor #{frag})")
+                continue
+            if "#" in raw_tgt:
+                path_part, frag = raw_tgt.split("#", 1)
+                frag = unquote(frag).lower()
+            else:
+                path_part, frag = raw_tgt, ""
+            path_part = unquote(path_part)
+            if path_part.startswith("/"):
+                norm_rel = os.path.normpath(path_part.lstrip("/")).replace("\\", "/")
+                if norm_rel.startswith("..") or norm_rel == ".":
+                    errors.append(f"escaping root-relative link in {rel_md}: {raw_tgt}")
+                    continue
+                resolved_rel = norm_rel
+            else:
+                combined = (md_path.parent / path_part).as_posix()
+                resolved_abs = os.path.normpath(combined)
+                try:
+                    resolved_rel = Path(resolved_abs).relative_to(root).as_posix()
+                except ValueError:
+                    errors.append(f"escaping relative link in {rel_md}: {raw_tgt}")
+                    continue
+            if resolved_rel == ".":
+                continue
+            is_file = resolved_rel in exact_files
+            is_dir = resolved_rel in exact_dirs
+            if not is_file and not is_dir:
+                ci_actual = lower_to_exact.get(resolved_rel.lower())
+                if ci_actual:
+                    errors.append(
+                        f"case-mismatched internal link in {rel_md}: {raw_tgt} (resolved={resolved_rel}, actual={ci_actual})"
+                    )
+                else:
+                    errors.append(f"broken relative link in {rel_md}: {raw_tgt} (resolved={resolved_rel})")
+                continue
+            if is_img and not is_file:
+                errors.append(f"image link resolves to directory in {rel_md}: {raw_tgt} (resolved={resolved_rel})")
+                continue
+            if frag and is_file and resolved_rel.lower().endswith(".md"):
+                if frag not in _anchors_for(resolved_rel):
+                    errors.append(
+                        f"broken anchor in {rel_md}: {raw_tgt} (target={resolved_rel}, missing heading anchor #{frag})"
+                    )
+
+    return {
+        "docs_audited": len(target_rels),
+        "checked_internal": checked_internal,
+        "external_count": external_count,
+        "errors": errors,
+    }
+
+
+def validate_core_readme_links(repo_root: Path) -> list[str]:
+    return validate_markdown_links_strict(repo_root)["errors"]
 
 
 def run_validation(repo_root: Path, *, check_v711_hash: bool = True) -> dict[str, Any]:
@@ -298,7 +454,8 @@ def run_validation(repo_root: Path, *, check_v711_hash: bool = True) -> dict[str
         errors.extend(reloc_errs)
 
     errors.extend(validate_no_personal_paths_in_v8_src(root))
-    errors.extend(validate_core_readme_links(root))
+    link_audit = validate_markdown_links_strict(root)
+    errors.extend(link_audit["errors"])
 
     return {
         "schema": SCHEMA_VERSION,
@@ -310,6 +467,9 @@ def run_validation(repo_root: Path, *, check_v711_hash: bool = True) -> dict[str
         "root_files_count": len(root_files),
         "allowed_root_files_count": len(ALLOWED_ROOT_FILES),
         "relocated_entries_count": reloc_count,
+        "markdown_docs_audited": link_audit["docs_audited"],
+        "markdown_links_checked": link_audit["checked_internal"],
+        "external_links_skipped": link_audit["external_count"],
         "v711_manifest_entries": len(v711_keys),
     }
 

@@ -74,6 +74,32 @@ class TestRepoLayoutPolicy(unittest.TestCase):
             self.assertEqual(len(errs), 1)
             self.assertIn("tests/", errs[0])
 
+    def test_strict_markdown_link_audit_checks_case_anchors_images_and_external_urls(self) -> None:
+        mod = _load_layout_validator()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "docs").mkdir()
+            (root / "docs" / "Guide.md").write_text("# Guide\n\n## Install & Quickstart\n", encoding="utf-8")
+            (root / "README.md").write_text(
+                "[Good](docs/Guide.md#install--quickstart)\n"
+                "[Ext](https://example.invalid/offline)\n"
+                "[Case](docs/guide.md)\n"
+                "[BadAnchor](docs/Guide.md#missing-section)\n"
+                "[Broken](docs/nope.md)\n"
+                "![DirImg](docs)\n",
+                encoding="utf-8",
+            )
+            res = mod.validate_markdown_links_strict(root, extra_docs=())
+            self.assertEqual(res["external_count"], 1)
+            self.assertEqual(res["checked_internal"], 5)
+            errs = "\n".join(res["errors"])
+            self.assertNotIn("https://example.invalid", errs)
+            self.assertNotIn("docs/Guide.md#install--quickstart", errs)
+            self.assertIn("case-mismatched internal link", errs)
+            self.assertIn("missing heading anchor #missing-section", errs)
+            self.assertIn("broken relative link", errs)
+            self.assertIn("image link resolves to directory", errs)
+
     def test_live_repository_passes_layout_policy(self) -> None:
         mod = _load_layout_validator()
         report = mod.run_validation(REPO_ROOT)
@@ -82,6 +108,8 @@ class TestRepoLayoutPolicy(unittest.TestCase):
         self.assertEqual(report["root_files_count"], 18)
         self.assertEqual(report["allowed_root_files_count"], 18)
         self.assertEqual(report["relocated_entries_count"], 75)
+        self.assertGreaterEqual(report["markdown_docs_audited"], 60)
+        self.assertGreater(report["markdown_links_checked"], 100)
 
     def test_tabular_icl_default_path_is_portable_and_empty_safe(self) -> None:
         from amde_v8.anmc.specialists import tabular_icl

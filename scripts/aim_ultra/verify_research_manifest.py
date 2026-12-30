@@ -30,6 +30,7 @@ DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 POLICY_REL = "manifests/research/RESEARCH_MANIFEST_POLICY.json"
 RELOCATION_SCHEMA_VERSION = "amde.v7_1_1_relocations.v1"
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_MISLEADING_DELTA_WORDING_RE = re.compile(r"\b(verbatim|byte[- ]identical)\b", re.IGNORECASE)
 HEX_CHARS = frozenset("0123456789abcdef")
 _WINDOWS_RESERVED = frozenset(
     {
@@ -353,6 +354,36 @@ def load_and_validate_relocations(
             if not delta_rat:
                 errors.append(f"relocation_delta_missing_rationale:{hist}:{curr}")
                 continue
+            if _MISLEADING_DELTA_WORDING_RE.search(item_reason) or _MISLEADING_DELTA_WORDING_RE.search(delta_rat):
+                errors.append(f"relocation_delta_misleading_verbatim_wording:{hist}:{curr}")
+                continue
+            if "modification_type" in item:
+                mod_type = item.get("modification_type")
+                if not isinstance(mod_type, str) or not mod_type.strip():
+                    errors.append(f"relocation_delta_invalid_modification_type:{hist}:{curr}")
+                    continue
+            if "internal_link_corrections" in item:
+                corr = item.get("internal_link_corrections")
+                if not isinstance(corr, list) or not corr:
+                    errors.append(f"relocation_delta_invalid_link_corrections:{hist}:{curr}")
+                    continue
+                bad_corr = False
+                for c_item in corr:
+                    if (
+                        not isinstance(c_item, dict)
+                        or not isinstance(c_item.get("old"), str)
+                        or not c_item["old"]
+                        or not isinstance(c_item.get("new"), str)
+                        or not c_item["new"]
+                        or not isinstance(c_item.get("count"), int)
+                        or isinstance(c_item.get("count"), bool)
+                        or c_item["count"] < 1
+                    ):
+                        bad_corr = True
+                        break
+                if bad_corr:
+                    errors.append(f"relocation_delta_malformed_link_correction_item:{hist}:{curr}")
+                    continue
             delta_count += 1
         else:
             errors.append(f"relocation_invalid_migration_type:{hist}:{mtype!r}")

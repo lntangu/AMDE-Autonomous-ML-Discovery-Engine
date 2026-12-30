@@ -357,3 +357,59 @@ def test_relocation_rejects_symlink_destination(tmp_path: Path) -> None:
         pytest.skip("BLOCKED_PLATFORM: OS symlink privilege unavailable")
     rep = v75_mod.verify_v7_5_provenance(root=tmp_path, mode="branch")
     assert not rep["passed"] and any("symlink" in e for e in rep["errors"]), rep["errors"]
+
+
+def test_relocation_rejects_misleading_verbatim_wording_and_bad_delta_metadata(tmp_path: Path) -> None:
+    _, v75_mod = _load_verifier()
+    _build_reloc_repo(tmp_path)
+
+    # Misleading "moved verbatim" wording on a RELOCATED_WITH_DELTA entry must be rejected.
+    _rewrite_reloc_and_resign(
+        tmp_path,
+        lambda d: d["relocations"][0].__setitem__("reason", "Historical doc moved verbatim to docs/."),
+    )
+    r1 = v75_mod.verify_v7_5_provenance(root=tmp_path, mode="branch")
+    assert not r1["passed"] and any("relocation_delta_misleading_verbatim_wording" in e for e in r1["errors"]), r1["errors"]
+
+    # Misleading "byte-identical" wording in delta_rationale must also be rejected.
+    _build_reloc_repo(tmp_path / "bi")
+    _rewrite_reloc_and_resign(
+        tmp_path / "bi",
+        lambda d: d["relocations"][0].__setitem__("delta_rationale", "Claimed byte-identical after edit."),
+    )
+    r2 = v75_mod.verify_v7_5_provenance(root=tmp_path / "bi", mode="branch")
+    assert not r2["passed"] and any("relocation_delta_misleading_verbatim_wording" in e for e in r2["errors"]), r2["errors"]
+
+    # RELOCATED_WITH_DELTA with unchanged hash must be rejected.
+    _build_reloc_repo(tmp_path / "unch")
+    _rewrite_reloc_and_resign(
+        tmp_path / "unch",
+        lambda d: d["relocations"][0].__setitem__("current_sha256", d["relocations"][0]["historical_sha256"]),
+    )
+    r3 = v75_mod.verify_v7_5_provenance(root=tmp_path / "unch", mode="branch")
+    assert not r3["passed"] and any("relocation_delta_without_hash_change" in e for e in r3["errors"]), r3["errors"]
+
+    # Malformed internal_link_corrections must be rejected.
+    _build_reloc_repo(tmp_path / "bad_corr")
+    _rewrite_reloc_and_resign(
+        tmp_path / "bad_corr",
+        lambda d: d["relocations"][0].__setitem__("internal_link_corrections", [{"old": "a", "new": "b", "count": 0}]),
+    )
+    r4 = v75_mod.verify_v7_5_provenance(root=tmp_path / "bad_corr", mode="branch")
+    assert not r4["passed"] and any("relocation_delta_malformed_link_correction_item" in e for e in r4["errors"]), r4["errors"]
+
+
+def test_live_relocation_manifest_has_accurate_delta_descriptions_and_hashes() -> None:
+    reloc_doc = json.loads((REPO_ROOT / "manifests" / "v7.5" / "V7_1_1_ROOT_RELOCATIONS.json").read_text(encoding="utf-8"))
+    exact = [r for r in reloc_doc["relocations"] if r["migration_type"] == "EXACT_MOVE"]
+    deltas = [r for r in reloc_doc["relocations"] if r["migration_type"] == "RELOCATED_WITH_DELTA"]
+    assert len(exact) == 69
+    assert len(deltas) == 6
+    for r in exact:
+        assert r["historical_sha256"] == r["current_sha256"]
+    for r in deltas:
+        assert r["historical_sha256"] != r["current_sha256"]
+        assert r["modification_type"] == "relative_markdown_link_rewrite"
+        assert r["internal_link_corrections"]
+        combined = f"{r['reason']} {r['delta_rationale']}".lower()
+        assert "verbatim" not in combined and "byte-identical" not in combined and "byte identical" not in combined
