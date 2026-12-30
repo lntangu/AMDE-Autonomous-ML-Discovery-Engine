@@ -8,7 +8,8 @@ Public repository: **`lntangu/AMDE-Autonomous-ML-Discovery-Engine`**
 |---|---|---|---|
 | **GitHub Releases (current V8)** | `v8.0.1` (`20` assets, `5/5` Sigstore) | `8.0.1` | Published `2026-12-29T05:43:24Z`; annotated Git tag **unsigned** |
 | **GitHub Releases (prior V8)** | `v8.0.0` (`15` assets) | `8.0.0` | Immutable historical release; annotated Git tag **unsigned** |
-| **PyPI (`amde-automl`)** | `amde-automl` | **`7.1.1`** | `8.0.1` **NOT** published on PyPI yet *(workflow prepared, awaits owner approval)* |
+| **PyPI (`amde-automl`)** | `amde-automl` | **`8.0.1`** | **LIVE** (`52724228774`, OIDC Trusted Publishing, PEP 740 attested; see [`PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](../security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md)) |
+| **TestPyPI (`amde-automl`)** | `amde-automl` | **`8.0.1`** | **LIVE** (`52722783458`, staging verified) |
 | **PyPI (`amde-v7-native`)** | `amde-v7-native` | **`7.1.1`** | V7.1.1-only CUDA-free Rust package *(not a V8 package)* |
 | **Historical Anchor** | `v7.1.1` (`7b033ec7...`) | `7.1.1` | Immutable root `SHA256SUMS.txt` (`aedc09d1...`) |
 

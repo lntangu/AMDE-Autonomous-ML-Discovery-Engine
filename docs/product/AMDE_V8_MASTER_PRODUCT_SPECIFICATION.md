@@ -1,7 +1,7 @@
 # AMDE V8 — Master Product Specification (Single Source of Truth)
 
-- **Product Version (GitHub Releases):** `amde-automl==8.0.1` (tag `v8.0.1`, `20` assets, `5/5` keyless Sigstore bundles)
-- **PyPI Current Version (live checked `2026-12-30`):** `amde-automl==7.1.1` *(V8.0.1 NOT yet uploaded to PyPI; production upload awaits owner approval)*
+- **Product Version (PyPI, TestPyPI & GitHub Releases):** `amde-automl==8.0.1` (tag `v8.0.1`, `20` assets, `5/5` keyless Sigstore bundles; live on PyPI via run `52724228774`, PEP 740 attested — see [`RELEASE_STATUS.md`](RELEASE_STATUS.md) & [`PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](../security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md))
+- **Model Ownership Audit:** Zero bundled deep pretrained neural weights; see [`AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md`](AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md)
 - **V7 Native Extension (`amde-v7-native`):** `7.1.1` *(CUDA-free Rust extension for V7.1.1 ONLY — not a V8 runtime package)*
 - **Frozen Foundation Anchor:** `v7.5.0-foundation-freeze` (`src/amde_v75/`)
 - **V7.1.1 Compatibility Surface:** `amde.__version__ == "7.1.1"` (immutable root `SHA256SUMS.txt` = `aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986`)

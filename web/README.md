@@ -1,6 +1,6 @@
 # AMDE V8.0.1 Portal & Preserved V7.1 Stable (`7.1.1`) Static PWA (`web/`)
 
-This directory contains the 100% static, zero-backend-execution Progressive Web App (PWA) deployed at `https://amde-autonomous-ml-discovery-engine.pages.dev/` on **Cloudflare Pages Free**. It presents **AMDE V8.0.1** (GitHub Releases `v8.0.1`, editions, verified wheel install, Track-A disclosures, and links to canonical docs) while preserving the **AMDE V7.1 Stable (`7.1.1`)** confirmatory OOD, saved quickstart demos, and Arena PWA compatibility surface unchanged (`demo_runs.json`, `v7_1_confirmatory.json`, `sw.js`).
+This directory contains the 100% static, zero-backend-execution Progressive Web App (PWA) deployed at `https://amde-autonomous-ml-discovery-engine.pages.dev/` on **Cloudflare Pages Free**. It presents **AMDE V8.0.1** (live on PyPI, TestPyPI, and GitHub Releases `v8.0.1`, editions, Track-A disclosures, provenance FAQ, and links to canonical docs) while preserving the **AMDE V7.1 Stable (`7.1.1`)** confirmatory OOD, saved quickstart demos, and Arena PWA compatibility surface unchanged (`demo_runs.json`, `v7_1_confirmatory.json`, `sw.js`).
 
 ## Cloudflare Pages Free Tier Limits & Browser Payload Architecture
 

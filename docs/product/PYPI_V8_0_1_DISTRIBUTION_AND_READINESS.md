@@ -1,14 +1,15 @@
 # AMDE V8.0.1 — PyPI Distribution Audit & Publication Readiness
 
-> **Publication Gate:** Production PyPI upload has **NOT** been executed. This document records the verified audit, immutable artifact hashes, prepared OIDC Trusted Publishing workflow, and the exact owner approval gate.
+> **Publication Status (`2026-12-30`):** **COMPLETED & VERIFIED.** Immutable `amde-automl==8.0.1` artifacts are live on **TestPyPI** (run [`52722783458`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52722783458)) and **production PyPI** (run [`52724228774`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52724228774), deployment `8955320101` approved by `lntangu`, PEP 740 attested). See [`PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](../security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md).
 
 ## 1. Live PyPI & GitHub Release Baseline (`2026-12-30`)
 
-| Package / Surface | Live Version | Status | Decision for V8.0.1 |
+| Package / Surface | Live Version | Status | Decision / Evidence |
 |---|---|---|---|
-| PyPI `amde-automl` | `7.1.1` (`5.0.0..7.1.1`) | Active; **`8.0.1` NOT uploaded** | Publish exact immutable `v8.0.1` GitHub Release wheel & sdist under `amde-automl==8.0.1` after owner approval |
+| PyPI `amde-automl` | **`8.0.1`** (`5.0.0..7.1.1, 8.0.1`) | **LIVE** (PEP 740 attested) | Published immutable `v8.0.1` wheel & sdist via OIDC (`52724228774`); verified Linux Py 3.12 + Windows Py 3.14.7 |
+| TestPyPI `amde-automl` | **`8.0.1`** | **LIVE** (staging verified) | Published via OIDC (`52722783458`); verified Linux Py 3.12 + Windows Py 3.14.7 |
 | PyPI `amde-v7-native` | `7.1.1` (`7.0.0a1..7.1.1`) | V7.1.1-only CUDA-free Rust package | **Do NOT reuse or bump for V8**; V8.0.1 is pure-Python (`python_fallback`). Native V8 wheels (`amde-v75-core` abi3) deferred to **V8.1.0** |
-| GitHub Release `v8.0.1` | `8.0.1` (`20` assets, `2026-12-29`) | Public, `isDraft=false`, `5/5` Sigstore verified | **Authoritative source bytes** — never rebuild from later `main` commits |
+| GitHub Release `v8.0.1` | `8.0.1` (`20` assets, `2026-12-29`) | Public, `isDraft=false`, `5/5` Sigstore verified | **Authoritative source bytes** — untouched and identical to PyPI/TestPyPI hashes |
 
 ## 2. Exact Immutable `v8.0.1` Artifacts to Distribute (Verified Live)
 
@@ -44,22 +45,13 @@
   4. Verifies `SHA256SUMS.txt`, `SHA256SUMS_ALL_ASSETS.txt`, pinned wheel/sdist SHA-256 digests, **all `5/5` keyless Sigstore bundles** against `release-v8.yml@refs/tags/v8.0.1`, `twine check --strict`, and clean-venv install/lazy-import/CLI smoke.
   5. Uses **OIDC Trusted Publishing** (`pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086`, zero long-lived tokens!) targeting existing GitHub environments `testpypi` and `pypi`.
 
-## 5. External Credential / Configuration Checklist (Before Dispatching)
+## 5. Publication Execution Record (Completed `2026-12-30`)
 
-Existing GitHub Environments verified live: `testpypi`, `pypi`, `release-signing`, `pypi-amde-v7-native`.
+1. **`verify-only`:** Run `52716002277` — `success` (`PINNED_DIGESTS_MATCH=PASS`, `SIGSTORE_5_OF_5=VERIFIED`, `twine check --strict PASSED`).
+2. **TestPyPI staging:** Run [`52722783458`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52722783458) (`target_index=testpypi`, `confirm_publish=true`, `lntanguvkl` pending publisher for `lntangu/AMDE-Autonomous-ML-Discovery-Engine`) — `success`.
+3. **Production PyPI:** Run [`52724228774`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52724228774) (`target_index=pypi`, `confirm_publish=true`, deployment `8955320101` approved by `lntangu`) — `success` (`200 OK` on wheel & sdist; `PYPI_LIVE_OK 8.0.1` on Python 3.12; Windows Python 3.14.7 clean install `PRODUCTION_PYPI_INSTALL_OK 8.0.1`).
+4. **Provenance change notice:** PyPI reports a workflow change from legacy `publish-v7-alpha.yml` (`7.1.1` sdist) to `publish-v8-pypi.yml` (`8.0.1` wheel & sdist); see [`PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](../security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md).
 
-1. **TestPyPI Trusted Publisher (`test.pypi.org`):** Confirm registered publisher matches:
-   - Owner: `lntangu` · Repo: `AMDE-Autonomous-ML-Discovery-Engine`
-   - Workflow filename: `publish-v8-pypi.yml` · Environment: `testpypi`
-   *(Note: historical `publish-testpypi.yml` failed in run `47777259967` with `invalid-publisher` because the publisher wasn't registered on `test.pypi.org`.)*
-2. **PyPI Trusted Publisher (`pypi.org`):** Confirm registered publisher for `amde-automl` matches:
-   - Owner: `lntangu` · Repo: `AMDE-Autonomous-ML-Discovery-Engine`
-   - Workflow filename: `publish-v8-pypi.yml` · Environment: `pypi`
-3. **Recommended sequence (owner-approved):**
-   1. Run `publish-v8-pypi.yml` with `target_index=verify-only` (validates exact `v8.0.1` assets end-to-end).
-   2. Run `publish-v8-pypi.yml` with `target_index=testpypi`, `confirm_publish=true`; verify clean install from `test.pypi.org`.
-   3. Owner gives final explicit approval.
-   4. Run `publish-v8-pypi.yml` with `target_index=pypi`, `confirm_publish=true`; verify `https://pypi.org/pypi/amde-automl/8.0.1/json` and clean `pip install amde-automl[v8-classic]==8.0.1`.
-   5. Only **after** step 4 succeeds, update docs/README/website to state V8.0.1 is live on PyPI.
+## 6. Patch Release Candidate Note (`V8.0.2` — NOT Published)
 
-*No production PyPI upload, TestPyPI upload, or tag mutation has been performed by this task.*
+Because `amde-automl==8.0.1` was built at tag commit `54f9a8f179ff0e9c9b4ef3eb9e9723782696eeed` before PR #77 merged, PyPI's rendered long description for `8.0.1` still shows pre-publication `README.md` text mentioning `v8.0.0` / PyPI `7.1.1`. PyPI prohibits replacing files under an existing version (`8.0.1`). **Do NOT re-upload `8.0.1`.** A future `8.0.2` patch release (or `8.1.0`) built from post-merge `main` will automatically refresh PyPI's long description and also pick up SBOM generator `1.3.0` (`packaging` transitive fix) — **requires separate explicit owner approval before tagging or publishing.**

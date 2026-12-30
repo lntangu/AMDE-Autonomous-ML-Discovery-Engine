@@ -1,6 +1,6 @@
 # AMDE V8 — Master Product Completion & PyPI Readiness Report
 
-Consolidated engineering handoff for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (`amde-automl==8.0.1` on GitHub Releases; PyPI remains at `7.1.1` pending owner approval).
+Consolidated engineering handoff for `lntangu/AMDE-Autonomous-ML-Discovery-Engine` (`amde-automl==8.0.1` — **LIVE on PyPI, TestPyPI, and GitHub Releases** as of `2026-12-30`). See [`docs/product/RELEASE_STATUS.md`](../docs/product/RELEASE_STATUS.md) and [`docs/security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](../docs/security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md).
 
 - **Base `main` SHA (PR #76 merged):** `5bf9efe0e7987055cc875b7fc748ebb0796a71ae` (`18` tracked root files preserved)
 - **Implementation branch:** `maintenance/v8.1.0-product-completion`
@@ -33,19 +33,19 @@ Consolidated engineering handoff for `lntangu/AMDE-Autonomous-ML-Discovery-Engin
 - `AMDE4Engine` wall-clock `time_budget` — `rerun5` nondeterminism (`2/5` exact, `4/5` within 1%).
 - `medical_validity_status: NOT_ESTABLISHED`.
 
-## C. Prepared — Awaiting Explicit Owner Approval
+## C. Completed Post-PR #77 (`2026-12-30`)
 
-1. **Merge of this PR** into `main`.
-2. **TestPyPI trial upload** via `publish-v8-pypi.yml` (`target_index=testpypi`, `confirm_publish=true`).
-3. **Production PyPI publication** of `amde-automl==8.0.1` via `publish-v8-pypi.yml` (`target_index=pypi`, `confirm_publish=true`) — using exact immutable `v8.0.1` wheel (`53c28668...`) and sdist (`c9906edf...`).
-4. **Launch of external beta programme** (materials ready; do not invite testers before owner approval).
+1. **PR #77 merged** into `main` (`17fbb92b6d71e8e704964d4d6afe6efbeb84331a`).
+2. **TestPyPI staging upload & verification** via `publish-v8-pypi.yml` (run [`52722783458`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52722783458)) — `success` (`test.pypi.org/project/amde-automl/8.0.1/`).
+3. **Production PyPI publication & verification** via `publish-v8-pypi.yml` (run [`52724228774`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52724228774), deployment `8955320101` approved by `lntangu`) — `success` (`pypi.org/project/amde-automl/8.0.1/`, PEP 740 attested, matching exact immutable SHA-256 digests).
+4. **Still awaiting separate owner approval:** Launch of external beta programme and any future `8.0.2`/`8.1.0` patch release (e.g., to refresh PyPI's immutable `8.0.1` long description).
 
-## D. Blocked by External Access / Upstream Dependencies
+## D. Remaining External / Upstream Dependencies
 
-- **TestPyPI / PyPI Trusted Publisher registration:** Maintainer must confirm `publish-v8-pypi.yml` is registered as an OIDC Trusted Publisher on `test.pypi.org` (environment `testpypi`) and `pypi.org` (environment `pypi`).
 - **Upstream-unfixed optional advisories (`2026-12-29`):** `lightgbm==4.7.0` (`CVE-2026-92786`) and `pillow==13.0.0` (`CVE-2026-137940`) affect optional `[gbdt]`, `[viz]`, `[anmc-vision]`, `[v7-compat]`, `[all]` (do **not** affect base, `[v8-classic]`, `[v8-aim]`, or core `[v8-full]`).
 - **Legacy `amde-v7-native`:** Remains V7.1.1-only; no V8 native wheel exists yet.
-- **Unsigned annotated Git tags `v8.0.0`/`v8.0.1`:** Preserved immutably (`5/5` `v8.0.1` release artifacts carry verified keyless Sigstore bundles).
+- **Unsigned annotated Git tags `v8.0.0`/`v8.0.1`:** Preserved immutably (`5/5` `v8.0.1` release artifacts carry verified keyless Sigstore bundles; `2/2` PyPI artifacts carry PEP 740 attestations).
+- **No AMDE-native pretrained tabular foundation model:** Zero bundled deep neural weights (`docs/product/AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md`).
 
 ## E. Deferred to V8.1.0 or V9+
 
