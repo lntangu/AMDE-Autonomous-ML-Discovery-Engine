@@ -8,7 +8,7 @@
   "v7_1_1_manifest_sha256": "aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986",
   "v7_1_1_manifest_byte_identical": true,
   "v7_1_1_total_entries": 1274,
-  "v7_1_1_unchanged_count": 1167,
+  "v7_1_1_unchanged_count": 1165,
   "v7_1_1_missing_count": 0,
   "release_base_anchor": {
     "branch": "release-amde-automl",
@@ -30,12 +30,12 @@
       }
     }
   },
-  "v7_5_intentional_deltas_count": 32,
+  "v7_5_intentional_deltas_count": 34,
   "v7_5_intentional_deltas": [
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "928863de4be5c42add8bddf9de36e9215eb256ab9f34e20bbb96a448b63abe05",
+      "v7_5_sha256": "1a84ec8f4ff34f941c9b0a55c0e3aa69975ad7e039dc1b61398cd6de40c892f4",
       "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), V7.5/AIM ULTRA release-state callout, and V8.0.0 Quick Start banner while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
@@ -223,6 +223,18 @@
       "v7_1_1_sha256": "895cf1fdc355b38388ba928e1aa3c13cb08f33c7a8560d05cb3b817a3c9cbf54",
       "v7_5_sha256": "a5680fccad9553b46936b347e2fa6076cc27a37a1734f081b36ba80368d1ca69",
       "rationale": "Update relative link to relocated docs/historical/install_guides/WINDOWS_INSTALL_2.0.0.md (V8.1.0 root directory curation)."
+    },
+    {
+      "path": "web/index.html",
+      "v7_1_1_sha256": "5a472d4e0cdd49c14756df8539d53681fd94323dec145d9ea80eea6d819dc18f",
+      "v7_5_sha256": "4c11c9c6dbafda42840f174ade9da207263a52d276d615d20338e9a6d92c0d42",
+      "rationale": "Add AMDE V8.0.1 hero/edition/install/disclosure section atop preserved V7.1.1 static PWA surface (all V7.1.1 verification gates remain passing)."
+    },
+    {
+      "path": "web/README.md",
+      "v7_1_1_sha256": "2b7c8a2f36467e0dc294a5af2e5a641e39d104aa4d3e49885635e690c6f84e9f",
+      "v7_5_sha256": "f10d0165c7ddfbacb1ec12f972cdc176b2ba929f8b23c7403a9868619b6658b1",
+      "rationale": "Document AMDE V8.0.1 portal overview alongside preserved V7.1.1 static PWA compatibility notes."
     }
   ],
   "unexpected_deltas": [],

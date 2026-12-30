@@ -31,6 +31,7 @@
         <span>AMDE v7.1.1</span>
       </a>
       <nav class="nav" aria-label="Primary Navigation">
+        <a href="#v8-release">V8.0.1</a>
         <a href="#overview">Overview</a>
         <a href="#sample-explorer">Try AMDE</a>
         <a href="#v7-1-confirmatory">V7.1 OOD</a>
@@ -45,18 +46,22 @@
     <!-- 1. Hero Landing -->
     <section id="landing" class="hero" aria-labelledby="hero-title">
       <div class="badges">
-        <span class="badge badge-ok">v7.1.1 Stable Release (PyPI &amp; GitHub)</span>
+        <span class="badge badge-ok">Current V8 Release: v8.0.1 (GitHub Releases · 20 Assets · 5/5 Sigstore)</span>
+        <span class="badge badge-warn">PyPI Latest: 7.1.1 (V8.0.1 PyPI Workflow Ready — Awaiting Approval)</span>
         <span class="badge badge-ok">MIT License · Python 3.10–3.14 · CPU-First / CUDA-Free</span>
         <span class="badge">Static Cloudflare Pages PWA · Zero Auth Required</span>
       </div>
-      <h1 id="hero-title">Reproducible Tabular AutoML &amp; Auditable Method Discovery</h1>
+      <h1 id="hero-title">AMDE — Autonomous ML Discovery Engine</h1>
       <p class="lead">
-        <strong>AMDE V7.1 Stable (<code>7.1.1</code>)</strong> delivers scikit-learn-compatible <strong>tabular classification and regression</strong> (<code>AMDEClassifier</code> &amp; <code>AMDERegressor</code>) with a SHA-256 SQLite WAL <code>EventLedger</code>, latency-vs-accuracy Pareto archive, deadline-hardened process lifecycle governance, optional CUDA-free Rust/PyO3 native runtime (<code>amde-v7-native</code>) + C99 core, and validation-frozen confirmatory OOD discovery benchmarks.
+        <strong>Current release: AMDE V8.0.1 (<code>amde-automl==8.0.1</code>, GitHub Releases)</strong> unifies three stdlib-first editions (<strong>Classic</strong>, <strong>AIM Standalone</strong>, <strong>FULL</strong>) atop the canonical V7.5 foundation (<code>WalEventLedger</code>, <code>ArtifactRegistry</code>, <code>ResourceControllerV2</code>, <code>ExperimentStore</code>) with verified replay and <code>39</code> registered capabilities. The preserved compatibility baseline below retains <strong>AMDE V7.1 Stable (<code>7.1.1</code>)</strong> (latest release on PyPI: <code>amde-automl==7.1.1</code> + V7.1.1-only <code>amde-v7-native==7.1.1</code>).
       </p>
       <div class="actions">
-        <a class="btn btn-primary" href="#sample-explorer">Try AMDE (Saved Demo)</a>
+        <a class="btn btn-primary" href="#v8-release">Install AMDE V8.0.1</a>
+        <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1" rel="noopener noreferrer" target="_blank">GitHub Release v8.0.1</a>
+        <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/docs/product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md" rel="noopener noreferrer" target="_blank">Master Product Spec</a>
+        <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/docs/README_VI.md" rel="noopener noreferrer" target="_blank">Tiếng Việt</a>
+        <a class="btn" href="#sample-explorer">Try AMDE (Saved V7.1 Demo)</a>
         <a class="btn" href="#v7-1-confirmatory">V7.1 Confirmatory OOD</a>
-        <a class="btn" href="#install">Install (<code>amde-automl==7.1.1</code>)</a>
         <button id="pwa-install-btn" class="btn" type="button" hidden>Install App (PWA)</button>
         <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v7.1.1" rel="noopener noreferrer" target="_blank">Release v7.1.1</a>
         <a class="btn" href="https://pypi.org/project/amde-automl/7.1.1/" rel="noopener noreferrer" target="_blank">PyPI amde-automl 7.1.1</a>
@@ -65,6 +70,73 @@
       <div id="sw-update-banner" class="status-banner mt-1" hidden>
         <span>A newer cached version of the portal is available.</span>
         <button id="sw-reload-btn" class="btn ml-sm" type="button">Reload</button>
+      </div>
+    </section>
+
+    <!-- 1b. AMDE V8.0.1 Editions, Install & Truthful Disclosures -->
+    <section id="v8-release" class="section" aria-labelledby="v8-release-title">
+      <h2 id="v8-release-title">AMDE V8.0.1 — Editions, Verified Install &amp; Disclosures</h2>
+      <div class="table-wrap" tabindex="0">
+        <table aria-label="AMDE V8.0.1 Edition Comparison">
+          <thead>
+            <tr>
+              <th scope="col">Edition</th>
+              <th scope="col">Extra</th>
+              <th scope="col">Dependencies</th>
+              <th scope="col">Key Capabilities &amp; Security Status (2026-12-29)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Classic</strong></td>
+              <td><code>[v8-classic]</code></td>
+              <td><code>numpy</code>, <code>scikit-learn</code> <em>(pulls <code>scipy</code> transitively)</em>, <code>psutil</code></td>
+              <td>CPU-first <code>AdaptiveDiscoveryEngine</code>, <code>amde-v8</code> CLI, 6 Domain Packs, SHA-256 replay. <code>0</code> advisories.</td>
+            </tr>
+            <tr>
+              <td><strong>AIM Standalone</strong></td>
+              <td><code>[v8-aim]</code></td>
+              <td><code>psutil</code></td>
+              <td>Scientific/algorithm discovery + read-only <code>AimUltraGaAdapter</code>. <code>VOI</code> remains <code>UNCALIBRATED</code>. <code>0</code> advisories.</td>
+            </tr>
+            <tr>
+              <td><strong>FULL</strong></td>
+              <td><code>[v8-full]</code></td>
+              <td><code>numpy</code>, <code>scikit-learn</code>, <code>scipy</code>, <code>psutil</code></td>
+              <td>Classic + AIM + N-D streaming contracts + SciPy L-BFGS-B. <code>0</code> advisories in core group.</td>
+            </tr>
+            <tr>
+              <td><strong>V7.1.1 Compat</strong></td>
+              <td><code>[v7-compat]</code></td>
+              <td>Adds GBDTs, <code>pandas</code>, <code>matplotlib</code> <em>(pulls <code>pillow</code>)</em></td>
+              <td><code>AMDEClassifier</code> / <code>AMDERegressor</code>. Carries upstream-unfixed <code>lightgbm==4.7.0</code> (<code>CVE-2026-92786</code>) &amp; <code>pillow==13.0.0</code> (<code>CVE-2026-137940</code>).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grid grid-2 mt-1">
+        <article class="card">
+          <h3>Install V8.0.1 (GitHub Releases — Not Yet on PyPI)</h3>
+          <p class="muted">
+            Pure-Python wheel (<code>python_fallback</code>, zero Rust/C99 binaries; SHA-256 <code>53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501</code>). Upgrade <code>pip</code> first on Windows Python 3.12.
+          </p>
+          <pre><code>python -m pip install --upgrade pip
+WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
+python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"</code></pre>
+        </article>
+        <article class="card">
+          <h3>Docs, Benchmark Honesty &amp; Planned V8.1 Scope</h3>
+          <p class="muted">
+            Track-A (<code>837</code> folds) tested pure-Python <code>v8.0.0[v7-compat]</code> (not universal superiority, not AMLB/TabArena; <code>rerun5</code> 2/5 exact, 4/5 within 1%). Annotated Git tag <code>v8.0.1</code> is unsigned (<code>5/5</code> Sigstore artifact bundles verified). <code>medical_validity_status: NOT_ESTABLISHED</code>. Planned for <strong>V8.1.0</strong> (not shipped in 8.0.1): <code>roc_auc</code>/<code>neg_log_loss</code> objectives, deterministic search, native abi3 wheels, signed Git tags.
+          </p>
+          <div class="actions">
+            <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/docs/api/AMDE_V8_API_AND_CLI_REFERENCE.md" rel="noopener noreferrer" target="_blank">API &amp; CLI Ref</a>
+            <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/docs/user-guides/V7_TO_V8_MIGRATION_GUIDE.md" rel="noopener noreferrer" target="_blank">V7→V8 Migration</a>
+            <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/docs/benchmarks/BENCHMARK_METHODOLOGY_V8.md" rel="noopener noreferrer" target="_blank">Track-A Methodology</a>
+            <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/docs/security/SECURITY_AND_SUPPLY_CHAIN_REPORT.md" rel="noopener noreferrer" target="_blank">Security</a>
+            <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/CONTRIBUTING.md" rel="noopener noreferrer" target="_blank">Contributing</a>
+          </div>
+        </article>
       </div>
     </section>
 

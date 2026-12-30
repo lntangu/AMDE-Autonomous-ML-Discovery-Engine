@@ -1,48 +1,43 @@
 # AMDE V8 — Security & Supply-Chain Report
 
-- **Signing Status:** `UNSIGNED_SHA256_VERIFIED_ONLY` (see [PRODUCTION_SIGNING_CHECKLIST.md](PRODUCTION_SIGNING_CHECKLIST.md); no production signing performed without owner authorization).
-- **Automated Audit Command:** `python3 scripts/security_supply_chain_audit.py`
-- **Status Separation:** **`SECURITY_SCAN_PASS`** (zero secrets, zero unsafe AST calls, `44`-component SBOM, SHA-256 provenance verified, `0/30` OSV findings in `rust/amde_v75_core/Cargo.lock`) is **distinct from** **`DEPENDENCY_ADVISORIES_RESOLVED`** (not claimed: 2 upstream unfixed PyPI advisories + 1 `[signing]` extra upgrade + 1 legacy Rust unmaintained notice remain as of `2026-12-27`), **`DEPENDENCY_RISK_ACCEPTED`**, and **`DEPENDENCY_REMEDIATION_BLOCKED`**.
-- **Live Round 6 Scanner Evidence (`2026-12-27`, `evidence/v8_round6_release_evidence.json`):**
-  - `pip-audit` (`195` installed Python packages): **15** AMDE core/optional packages clean (`catboost==1.2.10`, `flaml==2.8.0`, `matplotlib==3.11.2`, `networkx==3.6.1`, `numpy==2.5.4`, `openml==0.15.1`, `optuna==5.0.0`, `pandas==3.1.0`, `psutil==7.2.2`, `pyarrow==26.0.1`, `pyyaml==6.0.3`, `scikit-learn==1.9.1`, `scipy==1.18.1`, `torchvision==0.29.2`, `xgboost==2.1.4`); `lightgbm==4.7.0` (`CVE-2026-92786`, `fix_versions: []`), `pillow==13.0.0` (`CVE-2026-137940`, `fix_versions: []`), `[signing]` extra `cryptography==46.0.5` (**6** distinct advisories: 5 `PYSEC-*`, 1 `GHSA-*`; 11 raw `pip-audit` records, fixed in `46.0.6..50.0.0` → recommend `cryptography>=50.0.0`); 9 other hits (`docutils`, `httplib2`, `jaraco-context`, `oauthlib`, `pyasn1`, `pyjwt`, `pyopenssl`, `setuptools==78.1.1`, `twisted==25.5.0`) are host OS/build-env packages (recommend `setuptools>=84.1.0` in CI build tooling).
-  - `api.osv.dev/v1/querybatch` (`cargo-audit` binary absent locally): `rust/amde_v75_core/Cargo.lock` (`30` registry crates) **`0` findings**; legacy `rust/Cargo.lock` (`151` registry crates) `paste==1.0.15` (`RUSTSEC-2024-0436` only).
-- **Fresh Advisory Recheck (`2026-12-27`, direct `api.osv.dev/v1/query`, PyPI & `crates.io`):**
-  - Core ML packages **`0` findings:** `numpy==2.5.4` (latest `2.5.5`), `scikit-learn==1.9.1` (latest `1.10.0`), `scipy==1.18.1`, `xgboost==2.1.4` (latest `3.5.0`), `catboost==1.2.10`, `pandas==3.1.0` (latest `3.1.2`).
-  - `cryptography==46.0.5` (`[signing]` extra, `pyproject.toml:80`): latest upstream **`51.0.1`**; **6 distinct advisories (`11` raw OSV records):** `CVE-2026-34073` (`46.0.6`), `CVE-2026-39892` (`46.0.7`), `GHSA-537c-gmf6-5ccf` (`48.0.1`), `CVE-2026-69248` (`49.0.0`), `CVE-2026-69249` (`49.0.0`), `CVE-2026-69247` (`50.0.0`). Disposition: **unresolved in frozen `pyproject.toml` (`DEPENDENCY_REMEDIATION_BLOCKED` on V7.1.1 manifest bump; target `cryptography>=50.0.0`)**.
-  - `setuptools==78.1.1` (build/host env): latest upstream **`84.2.1`**; **2 distinct advisories (`3` raw OSV records):** `CVE-2026-59890` (`83.0.0`), `GHSA-xmj3-9gf7-h52w` (`84.1.0`). Disposition: **build-env remediation (`setuptools>=84.1.0`)**.
-  - `lightgbm==4.7.0` (`latest: 4.7.0`): `GHSA-fhjh-xqqj-cjf5` / `CVE-2026-92786`, `fixed: []`. Disposition: **`DEPENDENCY_REMEDIATION_BLOCKED`** (unfixed upstream).
-  - `pillow==13.0.0` (`latest: 13.0.0`): `GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940`, `fixed: []`. Disposition: **`DEPENDENCY_REMEDIATION_BLOCKED`** (unfixed upstream).
-  - `paste==1.0.15` (`latest: 1.0.15`, legacy `rust/Cargo.lock` only): `RUSTSEC-2024-0436` unmaintained notice (`fixed: []`). Disposition: **legacy-only notice** (absent from `amde_v75_core`).
-- **Package Identity Transition Plan:** See [AMDE_V8_0_PACKAGE_IDENTITY_PLAN.md](../releases/AMDE_V8_0_PACKAGE_IDENTITY_PLAN.md).
-- **Prototype Signing Workflow:** `.github/workflows/v8-supply-chain-sign-prototype.yml` runs deterministic `SOURCE_DATE_EPOCH` builds, non-masking `pip-audit` + `cargo-audit` JSON capture, clean-wheel install/lazy-import/6-pack/CLI checks, `sha256sum -c`, and ephemeral non-production Ed25519 verification (**`SIGNING_DRY_RUN_VERIFIED`**). Production signing stays `UNSIGNED_SHA256_VERIFIED_ONLY`.
+## Current Published Release Status — `v8.0.1` (Verified `2026-12-29` / `2026-12-30`)
 
-## Verified Controls
-- **No unsafe deserialization or shell execution:** Zero `pickle` / `shell=True` in `src/amde_v75/` (`PROBE-008` PASS); strict RFC-8259 JSON-only state/artifact persistence (`PR-026`).
+- **Published Release:** [`v8.0.1`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` assets, workflow run `52457935997`).
+- **Artifact Signing:** **`KEYLESS_SIGSTORE_OIDC_VERIFIED` (`5/5` bundles)** covering `amde_automl-8.0.1-py3-none-any.whl`, `amde_automl-8.0.1.tar.gz`, `amde_v8_sbom_classic.cdx.json`, `amde_v8_sbom.cdx.json`, and `SHA256SUMS.txt` (`sigstore_verification_report.json`).
+- **Git Tag Status:** Annotated Git tags `v8.0.0` and `v8.0.1` are **`unsigned`** (`verified: false`). Future `v8.1.0+` releases enforce signed tags via `scripts/release/verify_release_tag_signature.py --require-signed-tag`.
+- **SBOM Status:** Classic (`8`-comp) and full (`28`-comp) CycloneDX 1.5 SBOMs are published with `v8.0.1`. Post-release generator `1.3.0` (`scripts/security_supply_chain_audit.py`) fixed transitive BFS retention — **note that the published `v8.0.1` full SBOM omitted `packaging`**, which stays immutable as published and will be corrected automatically on future releases.
+- **Core / Optional Dependency Advisory Matrix (`2026-12-29`):**
+
+| Profile / Extra | Advisory Status | Details |
+|---|---|---|
+| Base `amde-automl` (`dependencies = []`) | **0 advisories** | Stdlib-first wheel |
+| `[v8-classic]` | **0 advisories** | `numpy`, `scikit-learn` (transitive `scipy`), `psutil` |
+| `[v8-aim]` | **0 advisories** | `psutil` |
+| `[v8-full]` | **0 advisories** *(core group)* | `numpy`, `scikit-learn`, `scipy`, `psutil` |
+| `[signing]` | **Remediated in `8.0.1`** | `pyproject.toml` bumped to `cryptography>=50.0.0` |
+| Rust `amde_v75_core` | **0 vulns, 0 warnings** | `cargo-audit` `0.23.0` (source/CI only; not shipped in pure-Python wheel) |
+| Legacy Rust `rust/Cargo.lock` | **1 unmaintained notice** | `paste==1.0.15` (`RUSTSEC-2024-0436`, legacy ACR only) |
+| `[gbdt]`, `[viz]`, `[anmc-vision]`, `[v7-compat]`, `[all]` | **2 unfixed optional advisories** | `lightgbm==4.7.0` (`CVE-2026-92786`, no PyPI fix yet) and `pillow==13.0.0` (`CVE-2026-137940`, also pulled transitively via `matplotlib`; mitigated in `load_image_rgb_safe`) |
+
+- **Status Separation:** **`SECURITY_SCAN_PASS`** is **distinct from** **`DEPENDENCY_ADVISORIES_RESOLVED`** — AMDE does **not** claim zero vulnerabilities across optional extras while `lightgbm==4.7.0` and `pillow==13.0.0` remain unfixed upstream.
+
+## Verified Runtime Controls
+
+- **Zero unsafe deserialization / shell execution:** Zero `pickle` / `shell=True` in `src/amde_v75/`; strict RFC-8259 JSON-only persistence.
 - **Path traversal & symlink boundaries:** CAS `ArtifactRegistry`, `WalEventLedger`, `ContentAddressedCache`, `ChunkedNDArrayStore`, and `DomainPackRegistry` reject symlinks (`O_NOFOLLOW` / `is_symlink()` before `.resolve()`) and enforce `is_relative_to()`.
-- **Capped I/O & Linux cgroup v2 hard containment:** `ResourceControllerV2` uses write-once `os.pipe()` trampoline receipts, `4 MiB` capped binary stdio readers, `memory.swap.max` fail-closed, `cpu_quota_pct` verification, and `_stop_systemd_unit` cleanup (live-verified on delegated Linux systemd cgroup v2).
-- **Independent Replay & Truthful Verification (`A#3`):** Canonical `TaskReplaySpec` + `VerificationReceipt` (`src/amde_v8/replay_contract.py`) across all 4 orchestrators; `VERIFIED` requires verified receipt integrity matching spec, candidate digest, metric tolerance, and `source_role="VERIFIER"`.
-- **Zero secrets & AST safety:** `security_supply_chain_audit.py` reports `secret_findings: []` and `ast_unsafe_findings: []`.
-- **Reproducibility & CI:** `cargo --locked`, 44-component SBOM (`evidence/phase_ae_sbom.json`), dual-domain research/release SHA-256 manifests (`verify_v7_5_provenance.py --mode branch`).
+- **Single-fd ONNX check & safe defaults:** `O_NOFOLLOW` validation prevents TOCTOU; `allow_auto_download=False`; `anmc_mode="off"` default (`AMDE_ANMC_DISABLE=1` kill switch).
+- **Capped I/O & Linux cgroup v2 containment:** `ResourceControllerV2` uses `4 MiB` capped readers, `memory.swap.max`, `cpu_quota_pct`, and `_stop_systemd_unit`; Windows opt-in Job Objects enforce commit-charge only (`ENFORCED_COMMIT_ONLY`); macOS hard RAM cap is `UNSUPPORTED`.
+- **Workflow supply-chain hardening:** `.github/workflows/release-v8.yml`, `publish-pypi.yml`, `publish-testpypi.yml`, `publish-v8-pypi.yml`, `v7-rust-acr.yml`, and `v8-unified-platform.yml` pin third-party actions to immutable 40-char commit SHAs.
+- **Independent Replay & Truthful Verification:** Canonical `TaskReplaySpec` + `VerificationReceipt` (`src/amde_v8/replay_contract.py`); `VERIFIED` requires matching spec, digest, tolerance, and `source_role="VERIFIER"`.
+- **Zero secrets & AST safety:** `scripts/security_supply_chain_audit.py` reports `secret_findings: []` and `ast_unsafe_findings: []`.
 
-## Open Upstream Dependency Advisories (Unfixed Upstream)
+## Historical Round 6 Audit Snapshot (`2026-12-27`, Pre-`v8.0.1` Baseline)
 
-| Package | Pinned / Latest PyPI | Advisory | Scope & Exposure | Mitigation & Upstream Fix ETA |
-|---|---|---|---|---|
-| `lightgbm` | `4.7.0` (uploaded `2026-07-18`, PyPI latest checked `2026-12-27`) | `CVE-2026-92786` / `GHSA-fhjh-xqqj-cjf5` (CVSS ~7.8 High, CWE-787: OOB write in `leaf_depth_` during text-model SHAP parsing) | Base `pyproject.toml:51` dep; lazy in `amde_v8`/`amde_v75`/`aim_ultra`, active in `src/amde/{wrapper,evaluation/pipeline,_native_runtime,v6/benchmarks,v6/verifier,arena/adapters/automl/builtin}.py`. Zero untrusted model-load / SHAP / model-text (`Booster`/`load_model`/`pred_contrib`/`from_model_str`) paths in `src/`. | Not imported by default in V8 (`include_optional_gbdt=False` in `governed_deterministic`); never pass untrusted `.txt` model files. **No PyPI fix released yet.** Future V8.0.0 bump moves `lightgbm` to `[gbdt]`/`[v7-compat]`. |
-| `pillow` | `13.0.0` (uploaded `2026-10-16`, PyPI latest checked `2026-12-27`) | `CVE-2026-137940` (CVSS 5.7 Med: `ImageMath` `DIV_I`/`MOD_I` `INT32_MIN / -1` SIGFPE DoS) | Absent from `pyproject.toml` (transitive via `matplotlib`/`torchvision`); sole `src/` import is lazy `optional_providers.py:38-40` | 16 MP pixel cap + `resize` bounds + strict RGB conversion; zero `PIL.ImageMath` calls. **Upstream fix commit `f1d7ae1` scheduled for `Pillow 13.1.0` (`2027-01-02`).** |
-| `paste` (Rust) | `1.0.15` | `RUSTSEC-2024-0436` (unmaintained/archived status, **not** a CVE) | Transitive solely via legacy `amde_acr` → `wgpu@24.0.5` → `wgpu-hal@24.0.4` → `metal@0.31.0` → `paste@1.0.15` | Absent from `amde_v75_core` (31 pkgs, 0 vuln) and default Python runtime. Ecosystem replacements: `pastey` / `with_builtin_macros` (or `deny.toml` ignore). |
+Retained verbatim below for traceability (issues flagged in `pyproject.toml`, `MANIFEST.in`, `v7-rust-acr.yml`, and production Sigstore signing were subsequently addressed in `v8.0.1` / PR #71–#74):
 
-## Future Owner-Authorized Protected Manifest Bump Proposal (`PROPOSED`, Not Applied)
-- **Affected frozen files (`SHA256SUMS.txt` / `V7_5_PROVENANCE_DELTA.json`):** `pyproject.toml` (move `lightgbm` to optional `[gbdt]`/`[v7-compat]`, bump `[signing]` extra to `cryptography>=50.0.0`, align version with `8.0.0rc1` split profiles), `MANIFEST.in` (add `prune rust/amde_v75_core/target` so dirty-tree `sdist` matches clean `1.40 MiB`), `src/amde/runtime/amde2.py` (bound `BACKUP_MANIFEST.json` reads), `.github/workflows/v7-rust-acr.yml` (add top-level `permissions: contents: read`).
-- **Required owner action:** Approve breaking version bump + regenerate release `SHA256SUMS.txt` / `V7_5_PROVENANCE_DELTA.json` + re-run full `37/37` CI + clean wheel/sdist checks (`amde-automl==7.1.1` tag stays immutable).
-
-*Note:* Local `pip-audit` ran live in `/tmp` in Round 6 (`195` packages); local `cargo-audit` binary is not installed (`api.osv.dev/v1/querybatch` scanned both Rust locks). Both `pip-audit` and `cargo-audit` are wired into `.github/workflows/v8-supply-chain-sign-prototype.yml`.
-
-## Platform & Governance Limitations
-- **Windows Job Objects:** Opt-in commit-charge containment implemented and live-verified on `windows-latest / py3.12` (`src/amde_v75/_win32_job.py`, `allow_win32_commit_limit=True`, `ENFORCED_COMMIT_ONLY`, `limit_kind="win32_job_commit_bytes"`, run `52051116226` `5/5 SUCCESS`; physical RSS enforcement remains `UNSUPPORTED`). See [WINDOWS_JOB_OBJECT_DESIGN.md](../architecture/WINDOWS_JOB_OBJECT_DESIGN.md).
-- **Backup archive hardening:** `src/amde/runtime/amde2.py` is frozen under the immutable V7.1.1 release manifest (`SHA256SUMS.txt` / `V7_5_PROVENANCE_DELTA.json`, `1,259` unchanged entries). Unbounded `BACKUP_MANIFEST.json` reads and manifest-trusted sizes are documented as **`DEFERRED_PROTECTED_BY_V711_RELEASE_MANIFEST`** for the next owner-authorized release-manifest bump (zero `pickle`/`tarfile`/`joblib.load`; `torch.load` uses `weights_only=True`).
-- **CI workflow permissions:** `.github/workflows/v7-rust-acr.yml` is similarly frozen under the immutable V7.1.1 release manifest; adding explicit top-level `permissions: contents: read` is deferred to the next owner-authorized release-manifest bump.
-- **Distribution size & `sdist` root cause:** Wheel `amde_automl-7.1.1-py3-none-linux_x86_64.whl` is `~1.40 MB`. Prior docs misattributed the `80.7 MB` `sdist` to `evidence/`/`vendor/` (which have `0` entries in `SOURCES.txt`); the true cause is frozen `MANIFEST.in:5-6` running `graft rust` + `prune rust/target` without pruning `rust/amde_v75_core/target/`. A clean-checkout `sdist` (built without local Rust target artifacts) is `~1.8 MB`. Fixing `MANIFEST.in` is deferred to the future V8.0.0 manifest bump.
-- **macOS hard RAM cap:** `UNSUPPORTED`.
-- **Subprocess boundary:** Process-tree cleanup, Linux cgroup v2 caps, and Win32 Job Objects are **not** a hostile-native-code kernel sandbox.
-- **Artifact signing:** Production OIDC/Sigstore signing awaits explicit owner authorization.
+- `pip-audit` (`195` host packages): flagged `lightgbm==4.7.0` (`CVE-2026-92786`), `pillow==13.0.0` (`CVE-2026-137940`), `[signing]` `cryptography==46.0.5` *(subsequently bumped to `>=50.0.0` in `v8.0.1`)*, and `setuptools==78.1.1` *(subsequently bumped to `>=84.1.0`)*.
+- `api.osv.dev/v1/querybatch`: `rust/amde_v75_core/Cargo.lock` `0/30` findings; legacy `rust/Cargo.lock` `paste==1.0.15` (`RUSTSEC-2024-0436`).
+- `MANIFEST.in` pruning of `rust/amde_v75_core/target` fixed in `v8.0.1` (`sdist` ~`1.57 MB`).
+- `.github/workflows/v7-rust-acr.yml` top-level `permissions: contents: read` + SHA pinning applied in PR #74.
+- Residual non-blocking items queued for `V8.1.0`: signed Git tags (`--require-signed-tag`), regenerating published SBOM with `1.3.0` BFS rule, tracking upstream fixes for `lightgbm` / `pillow`, and bounding `BACKUP_MANIFEST.json` reads in frozen `src/amde/runtime/amde2.py`.
+- See also: [PRODUCTION_SIGNING_CHECKLIST.md](PRODUCTION_SIGNING_CHECKLIST.md) and [SECURITY.md](../../SECURITY.md).

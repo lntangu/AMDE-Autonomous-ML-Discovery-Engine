@@ -1,28 +1,42 @@
-# AMDE V8 Release Policy
+# AMDE V8 Release & Versioning Policy
 
-## Private vs. Public Status
+Public repository: **`lntangu/AMDE-Autonomous-ML-Discovery-Engine`**
 
-- `lntangu/amde-v8-foundation` is **private**.
-- Public releases, PyPI uploads, GA tags, and visibility changes require explicit owner authorization and are **not** permitted by routine governance or engineering PRs.
+## 1. Current Published Release Truth (`2026-12-30`)
 
-## Release Tagging Rules
+| Channel | Package / Tag | Version | Status |
+|---|---|---|---|
+| **GitHub Releases (current V8)** | `v8.0.1` (`20` assets, `5/5` Sigstore) | `8.0.1` | Published `2026-12-29T05:43:24Z`; annotated Git tag **unsigned** |
+| **GitHub Releases (prior V8)** | `v8.0.0` (`15` assets) | `8.0.0` | Immutable historical release; annotated Git tag **unsigned** |
+| **PyPI (`amde-automl`)** | `amde-automl` | **`7.1.1`** | `8.0.1` **NOT** published on PyPI yet *(workflow prepared, awaits owner approval)* |
+| **PyPI (`amde-v7-native`)** | `amde-v7-native` | **`7.1.1`** | V7.1.1-only CUDA-free Rust package *(not a V8 package)* |
+| **Historical Anchor** | `v7.1.1` (`7b033ec7...`) | `7.1.1` | Immutable root `SHA256SUMS.txt` (`aedc09d1...`) |
 
-1. Every release candidate or release tag must point to an exact commit on `main` that passed the full 5-cell cross-platform CI matrix.
-2. Existing tags are **immutable** — never delete, move, or recreate:
-   - `v7.5.0-foundation-freeze` → `980b7d56767ee24c6c7190b6ef0b4a6e98805e7b`
-   - `v8.0.0rc1` → `22183207b6da69b47bd3dd03ffa891f30f4e7dc9`
-   - `v8.0.0rc1-classic` → `22183207b6da69b47bd3dd03ffa891f30f4e7dc9`
-   - `v8.0.0rc1-aim` → `22183207b6da69b47bd3dd03ffa891f30f4e7dc9`
-   - `v8.0.0rc1-full` → `22183207b6da69b47bd3dd03ffa891f30f4e7dc9`
-3. Separate profile tags (`-classic`, `-aim`, `-full`) are retained whenever the release distributes distinct profile meta-wheels.
+## 2. Release Types (SemVer 2.0.0)
 
-## Signing & Provenance Honesty
+- **Major (`X.0.0`):** Breaking public API, dependency-model, or architecture boundary changes (e.g., `8.0.0` stdlib-first `dependencies = []` transition).
+- **Minor (`8.Y.0`):** Backward-compatible new capabilities (e.g., planned `8.1.0`: `roc_auc`/`neg_log_loss` objectives, deterministic search, native `amde-v75-core` wheels, signed tags).
+- **Patch (`8.0.Z`):** Backward-compatible bug, packaging, reliability, security, or documentation fixes without new public API contracts (e.g., `8.0.1`).
+- **Pre-release (`rcN`, `aN`, `bN`):** Candidate validation builds; TestPyPI gate recommended before production PyPI.
+- **Security release:** Expedited patch release addressing exploitable default-runtime advisories; optional-extra advisories without upstream fixes are disclosed explicitly in release notes and `docs/security/SECURITY_AND_SUPPLY_CHAIN_REPORT.md`.
 
-- Current `v8.0.0rc1*` artifacts are **`UNSIGNED_PRIVATE_RC_SHA256_VERIFIED_ONLY`**.
-- Never fabricate cryptographic signatures, attestations, or provenance claims.
-- Every release archive lives outside Git source history under `<OFFLINE_ARCHIVE_ROOT>/versions/<version>/` with `ARCHIVE_PROVENANCE.json` and `SHA256SUMS`.
-- Reconstructed source snapshots whose original wheels are unavailable must be labeled explicitly as reconstructed snapshots, never as original binary releases.
+## 3. Version Synchronization Surfaces
 
-## GA Readiness Gate
+Every release must align: `pyproject.toml`, `src/amde_v8/__init__.py` (`__version__`), wheel/sdist metadata, `amde-v8 info`, `README.md`, `docs/README_VI.md`, `CHANGELOG.md`, `web/index.html`, GitHub Release assets, CycloneDX SBOM, `SHA256SUMS.txt`, Sigstore bundles, and (once approved) PyPI. Note that `amde.__version__` intentionally stays `"7.1.1"` to preserve V7.1.1 compatibility.
 
-All three profiles (`classic`, `aim`, `full`) remain `GO_WITH_LIMITATIONS` (Private RC) / `NO_GO` (Public GA) per [`docs/releases/V8_FINAL_RC_CLOSEOUT_AND_GA_DECISION.md`](../releases/V8_FINAL_RC_CLOSEOUT_AND_GA_DECISION.md) until open blockers (artifact signing, real-world VOI calibration, OS hard memory enforcement, plan-gated branch protection) are closed with independent evidence.
+## 4. Immutable Tags & Signing Rules
+
+1. Existing tags (`v7.1.1`, `v8.0.0`, `v8.0.0-track-a-benchmark`, `v8.0.1`, `aim-ultra-ga-20261224`, `v7.5.0-foundation-freeze`) are **immutable** — never delete, move, force-push, or recreate.
+2. `v8.0.0` and `v8.0.1` release artifacts carry verified keyless Sigstore `.sigstore.json` bundles (run `52457935997` for `v8.0.1`), while their annotated Git tags are **unsigned**. Do not conflate artifact signing with Git tag signing.
+3. For `v8.1.0+`, pass `require_signed_tag=true` to `.github/workflows/release-v8.yml` (`scripts/release/verify_release_tag_signature.py --require-signed-tag`).
+
+## 5. Authorization Gates & PyPI Publication
+
+- Production PyPI uploads, new public tags, and irreversible releases require **explicit owner approval** after inspecting artifact hashes, SBOM, live security audits, and TestPyPI results.
+- V8.0.1 PyPI publication uses `.github/workflows/publish-v8-pypi.yml` (manual-only OIDC Trusted Publishing downloading the **exact** immutable `v8.0.1` GitHub Release assets — zero rebuild drift).
+
+## 6. Deprecation, Rollback & Recovery
+
+- **Deprecation:** Document deprecated APIs/aliases (e.g., `kernel_ridge` → `kernel_svc`, `research/slm_deprecated/`) for at least one minor cycle before removal.
+- **Rollback:** Users can roll back to PyPI `amde-automl==7.1.1` via `pip uninstall -y amde-automl && pip install "amde-automl==7.1.1"`, or pin the immutable `v8.0.0` GitHub Release wheel URL.
+- **Yanking policy:** Prefer publishing a patched `8.0.Z+1` over deleting historical releases; yank only broken/compromised artifacts with explicit advisory notice.
