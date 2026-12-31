@@ -332,7 +332,6 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
         SolverArm,
     )
     from amde.aim_ultra.amf.ingestion import inspect_model_artifact_dir
-    from amde.aim_ultra.amf.training import run_local_specialization_and_compression
     from amde.aim_ultra.contracts import (
         AuthorityRole,
         DseChangeType,
@@ -340,7 +339,6 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
         SplitRole,
         TamperDetectedError,
     )
-    from amde.aim_ultra.corpus import build_amde_corpus_from_sources
     from amde.aim_ultra.cps_kernels import (
         KernelLibrary,
         TypedKernelProgram,
@@ -504,19 +502,6 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
     rep_inc = inspect_model_artifact_dir(inc_dir)
     assert rep_inc.provenance_kind == "INCOMPLETE_ARTIFACT"
 
-    # G-22: non-TRAIN row in train.jsonl rejected even when manifest SHA-256 matches
-    c_dir = tmp_path / "corpus"
-    cm = build_amde_corpus_from_sources(c_dir, corpus_id="c-g22", seed=42)
-    train_p = c_dir / "train.jsonl"
-    tampered_row = {"record_id": "r1", "split_role": SplitRole.SEALED_HOLDOUT.value, "text": "leak"}
-    train_p.write_text(json.dumps(tampered_row) + "\n", encoding="utf-8")
-    cm_missing = replace(cm, split_sha256={k: v for k, v in cm.split_sha256.items() if k != "train"})
-    with pytest.raises(TamperDetectedError, match="missing or malformed"):
-        run_local_specialization_and_compression(tmp_path / "train_out_m", corpus_manifest=cm_missing, corpus_dir=c_dir)
-    cm_matched = replace(cm, split_sha256={**cm.split_sha256, "train": hashlib.sha256(train_p.read_bytes()).hexdigest()})
-    with pytest.raises(TamperDetectedError, match="Non-TRAIN"):
-        run_local_specialization_and_compression(tmp_path / "train_out", corpus_manifest=cm_matched, corpus_dir=c_dir)
-
     # G-25: ContinualKnowledgeStore non-canonical snapshot JSON rejected & sidecar symlink rejected
     from amde.aim_ultra.artifacts import ArtifactStore
 
@@ -562,6 +547,29 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
 
     with pytest.raises((ValidationError, ValueError, Exception)):
         verify_kernel_in_subprocess(safe_k, cases=[[1]], expected_outputs=[2], library=_PoisonLib())
+
+
+def test_aim_ultra_g22_corpus_split_rejection(tmp_path: Path) -> None:
+    pytest.importorskip("psutil")
+    pytest.importorskip("torch")
+    from dataclasses import replace
+
+    from amde.aim_ultra.amf.training import run_local_specialization_and_compression
+    from amde.aim_ultra.contracts import SplitRole, TamperDetectedError
+    from amde.aim_ultra.corpus import build_amde_corpus_from_sources
+
+    # G-22: non-TRAIN row in train.jsonl rejected even when manifest SHA-256 matches
+    c_dir = tmp_path / "corpus"
+    cm = build_amde_corpus_from_sources(c_dir, corpus_id="c-g22", seed=42)
+    train_p = c_dir / "train.jsonl"
+    tampered_row = {"record_id": "r1", "split_role": SplitRole.SEALED_HOLDOUT.value, "text": "leak"}
+    train_p.write_text(json.dumps(tampered_row) + "\n", encoding="utf-8")
+    cm_missing = replace(cm, split_sha256={k: v for k, v in cm.split_sha256.items() if k != "train"})
+    with pytest.raises(TamperDetectedError, match="missing or malformed"):
+        run_local_specialization_and_compression(tmp_path / "train_out_m", corpus_manifest=cm_missing, corpus_dir=c_dir)
+    cm_matched = replace(cm, split_sha256={**cm.split_sha256, "train": hashlib.sha256(train_p.read_bytes()).hexdigest()})
+    with pytest.raises(TamperDetectedError, match="Non-TRAIN"):
+        run_local_specialization_and_compression(tmp_path / "train_out", corpus_manifest=cm_matched, corpus_dir=c_dir)
 
 
 def test_aim_ultra_g19_g25_wal_sidecar_symlinks_rejected(tmp_path: Path) -> None:
