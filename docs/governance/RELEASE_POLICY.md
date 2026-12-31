@@ -2,7 +2,7 @@
 
 Public repository: **`lntangu/AMDE-Autonomous-ML-Discovery-Engine`**
 
-## 1. Current Published Release Truth (`2026-12-30`)
+## 1. Current Published Release Truth (`2026-12-31`)
 
 | Channel | Package / Tag | Version | Status |
 |---|---|---|---|
@@ -10,6 +10,7 @@ Public repository: **`lntangu/AMDE-Autonomous-ML-Discovery-Engine`**
 | **GitHub Releases (prior V8)** | `v8.0.0` (`15` assets) | `8.0.0` | Immutable historical release; annotated Git tag **unsigned** |
 | **PyPI (`amde-automl`)** | `amde-automl` | **`8.0.1`** | **LIVE** (`52724228774`, OIDC Trusted Publishing, PEP 740 attested; see [`PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](../security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md)) |
 | **TestPyPI (`amde-automl`)** | `amde-automl` | **`8.0.1`** | **LIVE** (`52722783458`, staging verified) |
+| **Upcoming Patch Candidate** | `amde-automl` (untagged `main`) | `8.0.2` | Not yet tagged or published; includes optional local-first ACTN (`amde_actn` `0.1.0`, `actn = []`) |
 | **PyPI (`amde-v7-native`)** | `amde-v7-native` | **`7.1.1`** | V7.1.1-only CUDA-free Rust package *(not a V8 package)* |
 | **Historical Anchor** | `v7.1.1` (`7b033ec7...`) | `7.1.1` | Immutable root `SHA256SUMS.txt` (`aedc09d1...`) |
 
@@ -23,7 +24,9 @@ Public repository: **`lntangu/AMDE-Autonomous-ML-Discovery-Engine`**
 
 ## 3. Version Synchronization Surfaces
 
-Every release must align: `pyproject.toml`, `src/amde_v8/__init__.py` (`__version__`), wheel/sdist metadata, `amde-v8 info`, `README.md`, `docs/README_VI.md`, `CHANGELOG.md`, `web/index.html`, GitHub Release assets, CycloneDX SBOM, `SHA256SUMS.txt`, Sigstore bundles, and (once approved) PyPI. Note that `amde.__version__` intentionally stays `"7.1.1"` to preserve V7.1.1 compatibility.
+Every release must align: `pyproject.toml`, `src/amde_v8/__init__.py` (`__version__`), wheel/sdist metadata, `amde-v8 info`, `README.md`, `docs/README_VI.md`, `CHANGELOG.md`, `web/index.html`, GitHub Release assets, CycloneDX SBOM, `SHA256SUMS.txt`, Sigstore bundles, and (once approved) PyPI. Note that `amde.__version__` intentionally stays `"7.1.1"` to preserve V7.1.1 compatibility. From `8.0.2` onward, optional local-first `amde_actn` (`0.1.0`, schema `1.0.0`, `actn = []`) ships inside the unified wheel as a decoupled component with zero mandatory AMDE Core dependencies, no automatic upload, no deployed coordinator, no arbitrary remote code execution, and no distributed training.
+
+Any source or README/packaging documentation change invalidates previously built release-candidate wheel/sdist/SBOM/checksum artifacts; release candidates must be rebuilt and requalified from the final approved `main` commit before tagging or publishing.
 
 ## 4. Immutable Tags & Signing Rules
 

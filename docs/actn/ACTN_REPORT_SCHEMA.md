@@ -40,6 +40,7 @@ Four distinct concepts are intentionally separated:
 - Schema validation rejects `REPRODUCED` unless `rerun_id`, `suite_version`, `matched_digest`, `claimed_result_digest`, `rerun_result_digest`, and non-empty `compared_metric_keys` are all present and valid.
 - The browser inspector (`web/actn.html` / `web/actn.js`) performs a **basic structure check only** — never authoritative full validation and never independent reproduction.
 - `reproducibility_metadata.automatic_upload` must be `false`.
+- `reproducibility_metadata.time_budget_s` (optional positive finite number; emitted automatically by `run_suite` for backward compatibility with legacy v1.0.0 reports): used by `report verify-rerun` when `--time-budget-s` is omitted (falling back to `DEFAULT_QUICK_TEST_BUDGET_S = 12.0s` for legacy `quick_test` reports and `DEFAULT_TASK_TIME_BUDGET_S = 10.0s` otherwise). Incomplete executions (`PARTIAL_BUDGET_EXHAUSTED` / `INCOMPLETE`) are never relabeled `REPRODUCED`.
 
 ## Safe Path & Symlink Policy
 

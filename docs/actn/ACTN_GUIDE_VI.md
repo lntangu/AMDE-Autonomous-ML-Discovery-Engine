@@ -52,7 +52,7 @@ amde-actn report export-repro actn_quick.json --output repro.json
 amde-actn report verify-rerun actn_quick.json --output verify.json
 ```
 
-Trạng thái `REPRODUCED` chỉ được gán khi chạy lại độc lập (`verify-rerun`) kiểm tra đủ phiên bản suite, phiên bản tác vụ, tư cách thành viên suite, phiên bản AMDE, seed và **mọi chỉ số có thể so sánh** (`accuracy`, `balanced_accuracy`, `f1_macro`, `roc_auc`, `log_loss`, `brier`, `ece`, `rmse`, `mae`, `r2` cùng các cờ chính xác); lưu digest bằng chứng chuẩn hóa (`claimed_result_digest`, `rerun_result_digest`, `matched_digest`). Không tự chứng nhận. `summarize` phát hiện tệp trùng/hỏng và không xếp hạng người đóng góp.
+Trạng thái `REPRODUCED` chỉ được gán khi chạy lại độc lập **hoàn tất** (`verify-rerun`) kiểm tra đủ phiên bản suite, phiên bản tác vụ, tư cách thành viên suite, phiên bản AMDE, seed và **mọi chỉ số có thể so sánh** (`accuracy`, `balanced_accuracy`, `f1_macro`, `roc_auc`, `log_loss`, `brier`, `ece`, `rmse`, `mae`, `r2` cùng các cờ chính xác); lưu digest bằng chứng chuẩn hóa (`claimed_result_digest`, `rerun_result_digest`, `matched_digest`). Khi bỏ qua `--time-budget-s`, lệnh tự kế thừa `reproducibility_metadata.time_budget_s` trong báo cáo (hoặc `12.0s` cho `quick_test` cũ, `10.0s` cho suite khác) nhưng vẫn tôn trọng `--time-budget-s` chỉ định tường minh. Mọi lần chạy chưa hoàn tất (`PARTIAL_BUDGET_EXHAUSTED` / `INCOMPLETE`) luôn giữ `UNVERIFIED`. Không tự chứng nhận. `summarize` phát hiện tệp trùng/hỏng và không xếp hạng người đóng góp.
 
 ## 7. Báo lỗi
 

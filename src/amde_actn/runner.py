@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import importlib.metadata as md
+import math
 import os
 from pathlib import Path
 import signal
@@ -143,8 +144,13 @@ def run_suite(
     install_sigint_handler: bool = False,
 ) -> dict[str, Any]:
     """Execute an allowlisted ACTN suite offline, returning a sanitized v1.0.0 report."""
-    if isinstance(time_budget_s, bool) or time_budget_s <= 0.0:
-        raise ValueError(f"time_budget_s must be > 0, got {time_budget_s!r}")
+    if (
+        isinstance(time_budget_s, bool)
+        or not isinstance(time_budget_s, (int, float))
+        or not math.isfinite(float(time_budget_s))
+        or float(time_budget_s) <= 0.0
+    ):
+        raise ValueError(f"time_budget_s must be finite and > 0, got {time_budget_s!r}")
     if isinstance(max_threads, bool) or max_threads < 1:
         raise ValueError(f"max_threads must be >= 1, got {max_threads!r}")
 
@@ -389,6 +395,7 @@ def run_suite(
         "failure_details": failure_details,
         "reproducibility_metadata": {
             "seed": seed_override,
+            "time_budget_s": float(time_budget_s),
             "offline_mode": True,
             "automatic_upload": False,
             "report_digest_sha256": "0" * 64,

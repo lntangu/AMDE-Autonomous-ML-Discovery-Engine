@@ -109,7 +109,12 @@ def _build_parser() -> argparse.ArgumentParser:
     sp_rr.add_argument("file", type=str)
     sp_rr.add_argument("--task", dest="tasks", action="append", default=None)
     sp_rr.add_argument("--output", type=str, default=None)
-    sp_rr.add_argument("--time-budget-s", type=float, default=DEFAULT_TASK_TIME_BUDGET_S)
+    sp_rr.add_argument(
+        "--time-budget-s",
+        type=float,
+        default=None,
+        help="Per-task budget override (seconds). Defaults to report reproducibility_metadata.time_budget_s, or the suite default for legacy reports.",
+    )
     sp_rr.add_argument("--max-threads", type=int, default=DEFAULT_MAX_THREADS)
     sp_rr.add_argument("--json", action="store_true")
 

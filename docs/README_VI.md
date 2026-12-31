@@ -3,7 +3,7 @@
 *[Read in English](../README.md) · [Tài liệu tổng quan](README.md) · [Đặc tả Sản phẩm Chính](product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md)*
 
 **Phiên bản phát hành hiện tại: AMDE V8.0.1 (`amde-automl==8.0.1`, Git tag `v8.0.1`)** — **ĐÃ PHÁT HÀNH trên [PyPI](https://pypi.org/project/amde-automl/8.0.1/)** (run [`52724228774`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52724228774), chứng thực PEP 740), [TestPyPI](https://test.pypi.org/project/amde-automl/8.0.1/) (run [`52722783458`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52722783458)), và [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` tệp đã xác minh, `5/5` chữ ký Sigstore không khóa, SHA-256 wheel `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`).
-**Nguồn gốc & trạng thái chuẩn:** Xem [`RELEASE_STATUS.md`](product/RELEASE_STATUS.md) · [`FAQ nguồn gốc PyPI`](security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md) *(giải thích cảnh báo chuyển workflow `publish-v7-alpha.yml` → `publish-v8-pypi.yml`)* · [`Kiểm toán kiến trúc mô hình`](product/AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md). Gói `amde-v7-native` (`7.1.1`) chỉ dành cho **V7.1.1** — không phải gói native của V8.
+**Nguồn gốc & trạng thái chuẩn:** Xem [`RELEASE_STATUS.md`](product/RELEASE_STATUS.md) · [`FAQ nguồn gốc PyPI`](security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md) *(giải thích cảnh báo chuyển workflow `publish-v7-alpha.yml` → `publish-v8-pypi.yml`)* · [`Kiểm toán kiến trúc mô hình`](product/AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md). **Ứng viên bản vá sắp tới (`amde-automl==8.0.2`, CHƯA gắn tag `v8.0.2` hay phát hành trên PyPI):** [`AMDE_V8_0_2_RELEASE_NOTES.md`](releases/AMDE_V8_0_2_RELEASE_NOTES.md) — gồm các bản sửa `TD-001..TD-005` (`python -m amde_v8`, `roc_auc` gốc, chuẩn hóa mục tiêu `MLPRegressor`, đồng bộ metadata/docstring) và trình kiểm thử cục bộ tùy chọn **ACTN** (`[actn]` / `amde-actn`). Gói `amde-v7-native` (`7.1.1`) chỉ dành cho **V7.1.1** — không phải gói native của V8.
 **Giấy phép:** MIT · **Python hỗ trợ:** `3.10–3.14` (`>=3.10,<3.15`) · **Cổng tài liệu:** https://amde-autonomous-ml-discovery-engine.pages.dev/
 
 AMDE là nền tảng **CPU-first, hỗ trợ ngoại tuyến (offline)** cho học máy tự động (`AutoML`), thử nghiệm thích ứng, khám phá thuật toán/primitive, kiểm chứng khoa học và sinh bằng chứng tái lập bằng SHA-256 (`WalEventLedger`, `ArtifactRegistry`, `ExperimentStore`, `ResourceControllerV2`). `AIM ULTRA` là một hệ thống con nghiên cứu độc lập trong kho mã nguồn — không phải toàn bộ sản phẩm AMDE.
@@ -20,8 +20,9 @@ Wheel gốc `amde-automl` dùng **stdlib-first** (`dependencies = []` — không
 | **AMDE V8 AIM Standalone** | `[v8-aim]` | `psutil>=5.9` | Khám phá khoa học/thuật toán và adapter chỉ-đọc `AimUltraGaAdapter`. `VOI` vẫn **`UNCALIBRATED`**. `0` cảnh báo bảo mật (`2026-12-29`). |
 | **AMDE V8 FULL** | `[v8-full]` | `numpy>=1.24`, `scikit-learn>=1.3`, `scipy>=1.10`, `psutil>=5.9` | Kết hợp Classic + AIM + hợp đồng N-D streaming + SciPy L-BFGS-B. Các extra GBDT/vision giữ dạng tùy chọn. `0` cảnh báo bảo mật cho nhóm cốt lõi (`2026-12-29`). |
 | **Tương thích V7.1.1** | `[v7-compat]` | Thêm `lightgbm`, `xgboost`, `catboost`, `pandas`, `matplotlib` *(kéo theo `pillow` gián tiếp)* | Dành cho `AMDEClassifier` / `AMDERegressor`. **Lưu ý bảo mật:** chứa `lightgbm==4.7.0` (`CVE-2026-92786`) và `pillow==13.0.0` (`CVE-2026-137940`) chưa có bản vá PyPI (`2026-12-29`). |
+| **ACTN (tùy chọn, ứng viên `8.0.2`)** | `[actn]` | `[]` *(thuần stdlib, `0` phụ thuộc bắt buộc)* | Trình chạy kiểm thử & benchmark tổng hợp ưu tiên cục bộ (`amde-actn`). Độc lập hoàn toàn với AMDE Core. |
 
-> **Phân biệt gói cài đặt và hồ sơ thực thi (Runtime Execution Profile):** Các extra `[v8-classic]`, `[v8-aim]`, `[v8-full]`, `[v7-compat]` chỉ quyết định **thư viện được cài**. Cài đặt `[v8-full]` **không** tự bật chế độ `extreme_performance`. Chính sách chạy của `AdaptiveDiscoveryEngine` được chọn riêng qua `execution_profile`: mặc định `governed_deterministic` (bảo thủ, tắt feature evolution/stacking/GBDT tùy chọn) hoặc tùy chọn `extreme_performance` (`compute_backend="auto"`, `allow_gpu=False`, `pruning_policy="delayed"`, bật tiến hóa đặc trưng, stacking đa tầng và GBDT tùy chọn nếu đã cài — vẫn giữ `verification_policy="strict"` và `require_independent_replay=True`). Chạy CLI bằng `amde-v8 discover --engine adaptive --execution-profile ...` (`python -m amde_v8` chưa hỗ trợ ở `8.0.1`). Xem [Tham chiếu API & CLI](api/AMDE_V8_API_AND_CLI_REFERENCE.md#14-installation-extras-vs-runtime-execution-profiles-amde_v8execution_profiles).
+> **Phân biệt gói cài đặt và hồ sơ thực thi (Runtime Execution Profile):** Các extra `[v8-classic]`, `[v8-aim]`, `[v8-full]`, `[v7-compat]`, `[actn]` chỉ quyết định **thư viện được cài**. Cài đặt `[v8-full]` **không** tự bật chế độ `extreme_performance`. Chính sách chạy của `AdaptiveDiscoveryEngine` được chọn riêng qua `execution_profile`: mặc định `governed_deterministic` (bảo thủ, tắt feature evolution/stacking/GBDT tùy chọn) hoặc tùy chọn `extreme_performance` (`compute_backend="auto"`, `allow_gpu=False`, `pruning_policy="delayed"`, bật tiến hóa đặc trưng, stacking đa tầng và GBDT tùy chọn nếu đã cài — vẫn giữ `verification_policy="strict"` và `require_independent_replay=True`). Chạy CLI bằng `amde-v8 discover --engine adaptive --execution-profile ...` (`python -m amde_v8` chưa có ở `8.0.1` và đã được bổ sung ở ứng viên `8.0.2`). Xem [Tham chiếu API & CLI](api/AMDE_V8_API_AND_CLI_REFERENCE.md#14-installation-extras-vs-runtime-execution-profiles-amde_v8execution_profiles).
 
 ---
 
@@ -83,6 +84,22 @@ Gỡ cài đặt hoặc quay về bản V7.1.1 trên PyPI:
 python -m pip uninstall -y amde-automl
 python -m pip install "amde-automl==7.1.1"   # tùy chọn quay về bản PyPI V7.1.1
 ```
+
+---
+
+## ACTN — Trình kiểm thử cộng đồng ưu tiên cục bộ (ứng viên `8.0.2`)
+
+**ACTN** (`amde_actn`, `0.1.0`, đã hợp nhất vào `main` cho ứng viên `amde-automl==8.0.2` — chưa có trên PyPI `8.0.1`) là công cụ chạy kiểm thử và benchmark **tùy chọn, ưu tiên cục bộ (local-first), hỗ trợ ngoại tuyến (offline)** với **zero phụ thuộc bắt buộc** (`actn = []`, `dependencies = []`). AMDE Core giữ nguyên tính độc lập khi ACTN không được cài, bị tắt hoặc ngoại tuyến.
+
+- **Chạy cục bộ & Quick Test:** `amde-actn quick-test --output actn_quick.json` (hoặc `python -m amde_actn`) thực thi `8` kiểm tra ngoại tuyến về tương thích, kiểm tra đầu vào, ML tổng hợp và tính tái lập.
+- **Bộ benchmark tổng hợp xác định:** `7` bộ suite (`benchmark_suite_version = "1.0.0"`, dữ liệu trong bộ nhớ `CC0-1.0`): `quick_test`, `compatibility`, `binary_classification`, `multiclass_classification`, `regression`, `runtime_memory`, `reproducibility`. **Các benchmark tổng hợp này KHÔNG phải kiểm chứng AMLB hay TabArena bên ngoài.**
+- **Schema báo cáo JSON (`v1.0.0`):** `src/amde_actn/schemas/actn_report_schema_v1.json` (Draft 2020-12), kiểm tra digest toàn vẹn, từ chối `task_id` trùng lặp, và lưu `reproducibility_metadata.time_budget_s`.
+- **Làm sạch dữ liệu & xuất/chia sẻ cục bộ tùy chọn:** Không cần đăng ký tài khoản, không tự động tải lên. Công cụ ẩn đường dẫn, tên người dùng, hostname, email, IP và token; chia sẻ/xuất tệp phải xác nhận tường minh (`amde-actn report sanitize actn_quick.json --preview`, sau đó `--output shareable.json --confirm-local-export`).
+- **Xác minh chạy lại độc lập (`verify-rerun`):** Kiểm tra phiên bản suite/tác vụ/AMDE, seed, mọi chỉ số có thể so sánh và digest chuẩn hóa. Khi không truyền `--time-budget-s`, lệnh tự kế thừa `reproducibility_metadata.time_budget_s` trong báo cáo (hoặc mặc định của suite đối với báo cáo cũ) và vẫn tôn trọng `--time-budget-s` do người dùng ghi đè. Lần chạy chưa hoàn tất / `PARTIAL_BUDGET_EXHAUSTED` luôn giữ trung thực là `UNVERIFIED`, không bao giờ đổi nhãn thành `REPRODUCED`.
+- **Trình kiểm tra báo cáo trên trình duyệt:** `web/actn.html` đọc JSON cục bộ trong bộ nhớ trình duyệt dưới CSP nghiêm ngặt (**chỉ kiểm tra cấu trúc cơ bản** — không thay thế kiểm chứng đầy đủ hay chạy lại độc lập).
+- **Ranh giới rõ ràng:** **Không cần tài khoản · Không tự động tải lên · Chưa triển khai máy chủ điều phối (coordinator) · Không thực thi mã tùy ý từ xa · Không huấn luyện phân tán.**
+
+Tài liệu chi tiết: [`Hướng dẫn ACTN (VI)`](actn/ACTN_GUIDE_VI.md) · [`ACTN Guide (EN)`](actn/ACTN_GUIDE_EN.md) · [`ACTN Report Schema`](actn/ACTN_REPORT_SCHEMA.md).
 
 ---
 

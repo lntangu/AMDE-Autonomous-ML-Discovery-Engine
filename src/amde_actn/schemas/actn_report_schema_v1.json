@@ -123,6 +123,7 @@
       "required": ["seed", "offline_mode", "automatic_upload", "report_digest_sha256"],
       "properties": {
         "seed": { "type": ["integer", "null"] },
+        "time_budget_s": { "type": "number", "exclusiveMinimum": 0 },
         "offline_mode": { "type": "boolean" },
         "automatic_upload": { "type": "boolean", "const": false },
         "report_digest_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
