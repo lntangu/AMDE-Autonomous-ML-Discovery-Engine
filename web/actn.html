@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="description" content="ACTN (AMDE Community Testing Network): local-first, offline-capable testing and benchmarking runner with privacy sanitization and browser-local JSON report inspection." />
+  <title>ACTN — AMDE Community Testing Network</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#actn-main">Skip to main content</a>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./index.html">
+        <img src="./icons/icon.svg" alt="" width="32" height="32" />
+        <span>AMDE ACTN</span>
+      </a>
+      <nav class="nav" aria-label="ACTN Navigation">
+        <a href="./index.html">Portal Home</a>
+        <a href="#overview">Overview</a>
+        <a href="#commands">Local CLI</a>
+        <a href="#inspector">Report Inspector</a>
+        <a href="#privacy">Privacy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="actn-main" class="container">
+    <section id="overview" class="hero" aria-labelledby="actn-title">
+      <div class="badges">
+        <span class="badge badge-ok">Local Runner-First · Offline Capable</span>
+        <span class="badge badge-ok">Zero Automatic Uploads · Zero Backend Required</span>
+        <span class="badge">Schema v1.0.0 · Optional Add-On</span>
+      </div>
+      <h1 id="actn-title">ACTN — AMDE Community Testing Network</h1>
+      <p class="lead">
+        ACTN is a lightweight, optional local testing and benchmarking runner that helps testers verify AMDE installation compatibility, execute reproducible synthetic benchmarks, diagnose failures, and inspect sanitized JSON reports. No browser can run Python directly on your computer — all execution runs locally via <code>amde-actn</code>.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#commands">Run Quick Test Locally</a>
+        <a class="btn" href="#inspector">Inspect Local JSON Report</a>
+        <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/docs/actn/ACTN_GUIDE_EN.md" rel="noopener noreferrer" target="_blank">English Guide</a>
+        <a class="btn" href="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/blob/main/docs/actn/ACTN_GUIDE_VI.md" rel="noopener noreferrer" target="_blank">Hướng dẫn Tiếng Việt</a>
+      </div>
+    </section>
+
+    <section id="commands" class="section" aria-labelledby="commands-title">
+      <h2 id="commands-title">Local Runner Commands (No Admin Rights, No GPU, Offline)</h2>
+      <article class="card">
+        <p>ACTN is decoupled from AMDE Core. Core continues working if ACTN is absent, disabled, or offline.</p>
+        <pre><code>amde-actn info
+amde-actn quick-test --output actn_quick.json
+amde-actn benchmark list
+amde-actn benchmark run binary_classification --output actn_bin.json
+amde-actn report inspect actn_quick.json
+amde-actn report validate actn_quick.json
+amde-actn report sanitize actn_quick.json --preview
+amde-actn report summarize ./reports/
+</code></pre>
+        <p>Supported environments: Python <code>3.10–3.14</code> on Windows, Linux, and macOS (verify actual test status per platform in repository docs). Standard benchmark suites use deterministic in-memory synthetic datasets (<code>CC0-1.0</code>) with zero dataset downloads.</p>
+      </article>
+    </section>
+
+    <section id="inspector" class="section" aria-labelledby="inspector-title">
+      <h2 id="inspector-title">Client-Side Report Inspector (In-Memory Only)</h2>
+      <article class="card">
+        <p>Select a local ACTN v1.0.0 JSON report to inspect its structure right in your browser. <strong>Zero network requests are made</strong> — the file stays strictly in local browser memory.</p>
+        <label for="actn-report-file">Choose local ACTN JSON report (max 5 MiB):</label>
+        <input id="actn-report-file" type="file" accept=".json,application/json" />
+        <div id="actn-inspector-status" class="status-banner mt-1" role="status" hidden></div>
+        <pre id="actn-inspector-output" hidden></pre>
+      </article>
+    </section>
+
+    <section id="privacy" class="section" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy, Security &amp; Scope Boundaries</h2>
+      <div class="grid grid-2">
+        <article class="card">
+          <h3>What ACTN Collects &amp; Redacts</h3>
+          <ul>
+            <li><strong>Default:</strong> run locally, store locally, never upload automatically.</li>
+            <li><strong>Redacted before sharing:</strong> home paths, usernames, hostnames, emails, MAC/IP addresses, API keys/tokens, and password assignments.</li>
+            <li><strong>Not collected:</strong> private datasets, env dumps, USB/device serials, browser history, or telemetry.</li>
+            <li><strong>Trust rule:</strong> schema validity does not imply independent reproduction (<code>REPRODUCED</code> requires <code>verify-rerun</code>).</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Explicitly Out of Scope</h3>
+          <ul>
+            <li>No Foundation Model training or distributed GPU compute network.</li>
+            <li>No dataset donation, marketplace, or automatic model training.</li>
+            <li>No remote coordinator backend deployed (contract interfaces only).</li>
+            <li>No public tester leaderboards or automatic public GitHub issues.</li>
+            <li>Scientific disclosures unchanged: <code>medical_validity_status: NOT_ESTABLISHED</code>; <code>VOI: INSUFFICIENT_EVIDENCE_UNCALIBRATED</code>.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="./actn.js" defer></script>
+</body>
+</html>

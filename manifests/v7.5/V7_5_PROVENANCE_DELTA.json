@@ -125,7 +125,7 @@
     {
       "path": "pyproject.toml",
       "v7_1_1_sha256": "ef3c71bdca3a0eabf4e43d2caa26d55cf29648e486b132afc4c195f6eb8760ec",
-      "v7_5_sha256": "1452755059a4af25fdb23259e18f5f0b0b088a79df1d48d26ad71a98ae0d32ec",
+      "v7_5_sha256": "e8123cec8012998bac2e75b763f1e605875065c76f93e4d6747733ad82697f3e",
       "rationale": "V8.0.0 release identity bump (DEC-003, WP-016): version 8.0.0, stdlib-first dependencies=[], edition extras (v8-classic/v8-aim/v8-full/v7-compat/anmc-*/signing), retained full [all] extra, setuptools>=84.1.0, amde-ultra/aim-ultra/amde-v8 scripts, and domain_manifest.json package-data."
     },
     {
@@ -239,7 +239,7 @@
     {
       "path": "web/index.html",
       "v7_1_1_sha256": "5a472d4e0cdd49c14756df8539d53681fd94323dec145d9ea80eea6d819dc18f",
-      "v7_5_sha256": "7bb957594acf03110e849da6cfe32c6702d7f4cb41235ba889320cd73b5dacfd",
+      "v7_5_sha256": "976aa2ee46cbc1fd2d88b217eacdb85f172c9d886ecde25c7f216a897af42012",
       "rationale": "Add AMDE V8.0.1 hero/edition/install/disclosure section atop preserved V7.1.1 static PWA surface (all V7.1.1 verification gates remain passing)."
     }
   ],

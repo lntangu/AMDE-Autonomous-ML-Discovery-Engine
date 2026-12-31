@@ -64,6 +64,7 @@ v8 = []
 v8-classic = ["numpy>=1.24", "scikit-learn>=1.3", "psutil>=5.9"]
 v8-aim = ["psutil>=5.9"]
 v8-full = ["numpy>=1.24", "scikit-learn>=1.3", "scipy>=1.10", "psutil>=5.9"]
+actn = []
 gbdt = ["lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.2.0"]
 viz = ["matplotlib>=3.7", "pandas>=2.0"]
 v7-compat = ["numpy>=1.24", "scipy>=1.10", "scikit-learn>=1.3", "psutil>=5.9", "lightgbm>=4.0", "xgboost>=2.0.0", "catboost>=1.2.0", "pandas>=2.0", "matplotlib>=3.7"]
@@ -97,6 +98,7 @@ amde-ultra = "amde.aim_ultra.cli:main"
 aim-ultra = "amde.aim_ultra.cli:main"
 amde-v75 = "amde_v75.cli:main"
 amde-v8 = "amde_v8.cli:main"
+amde-actn = "amde_actn.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -108,6 +110,7 @@ where = ["src"]
 "amde.v6" = ["_native/*.c"]
 "amde.data" = ["*.json"]
 "amde_v8" = ["domain_packs/*/domain_manifest.json"]
+"amde_actn" = ["schemas/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

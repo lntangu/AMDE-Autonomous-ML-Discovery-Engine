@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amde-autonomous-ml-discovery-engine.pages.dev/schemas/actn-report-1.0.0.json",
+  "title": "AMDE Community Testing Network (ACTN) Report v1.0.0",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "actn_runner_version",
+    "amde_version",
+    "benchmark_suite",
+    "benchmark_suite_version",
+    "run_id",
+    "started_at",
+    "duration",
+    "execution_status",
+    "verification_status",
+    "environment",
+    "resource_measurements",
+    "task_results",
+    "failure_details",
+    "reproducibility_metadata"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "actn_runner_version": { "type": "string", "minLength": 1 },
+    "amde_version": { "type": "string", "minLength": 1 },
+    "benchmark_suite": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{1,63}$" },
+    "benchmark_suite_version": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,127}$" },
+    "started_at": { "type": "string", "minLength": 10 },
+    "duration": { "type": "number", "minimum": 0 },
+    "execution_status": { "type": "string", "enum": ["PASSED", "FAILED", "PARTIAL", "CANCELLED"] },
+    "verification_status": {
+      "type": "string",
+      "enum": ["LOCAL_ONLY", "SCHEMA_VALIDATED", "REPRODUCED", "UNVERIFIED", "QUARANTINED"]
+    },
+    "environment": {
+      "type": "object",
+      "required": ["os_family", "python_version", "architecture", "cpu_count_logical"],
+      "properties": {
+        "os_family": { "type": "string" },
+        "os_release": { "type": "string" },
+        "python_version": { "type": "string" },
+        "architecture": { "type": "string" },
+        "cpu_count_logical": { "type": "integer", "minimum": 1 },
+        "ram_gb_bucket": { "type": "string" },
+        "installed_packages": { "type": "object" }
+      }
+    },
+    "resource_measurements": {
+      "type": "object",
+      "required": ["total_wall_s", "peak_memory_mb", "memory_backend", "max_threads_requested"],
+      "properties": {
+        "total_wall_s": { "type": "number", "minimum": 0 },
+        "peak_memory_mb": { "type": ["number", "null"], "minimum": 0 },
+        "memory_backend": { "type": "string" },
+        "max_threads_requested": { "type": "integer", "minimum": 1 },
+        "os_hard_rss_enforced": { "type": "boolean" }
+      }
+    },
+    "task_results": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": ["task_id", "task_version", "category", "status", "duration_s", "metrics"],
+        "properties": {
+          "task_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{1,63}$" },
+          "task_version": { "type": "string" },
+          "category": {
+            "type": "string",
+            "enum": ["correctness", "predictive_quality", "runtime", "memory", "reproducibility", "compatibility"]
+          },
+          "status": { "type": "string", "enum": ["PASSED", "FAILED", "SKIPPED", "CANCELLED"] },
+          "duration_s": { "type": "number", "minimum": 0 },
+          "metrics": { "type": "object" },
+          "seed": { "type": ["integer", "null"] },
+          "memory_delta_mb": { "type": ["number", "null"] },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "failure_details": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["task_id", "category", "stage", "message"],
+        "properties": {
+          "task_id": { "type": "string" },
+          "category": {
+            "type": "string",
+            "enum": [
+              "INSTALL_FAILURE",
+              "IMPORT_FAILURE",
+              "RUNTIME_EXCEPTION",
+              "INVALID_OUTPUT",
+              "PERFORMANCE_REGRESSION",
+              "RESOURCE_EXHAUSTION",
+              "COMPATIBILITY_ISSUE",
+              "NON_DETERMINISTIC",
+              "INFRASTRUCTURE_FAILURE",
+              "CANCELLED"
+            ]
+          },
+          "stage": { "type": "string" },
+          "message": { "type": "string" },
+          "amde_version": { "type": "string" },
+          "actn_runner_version": { "type": "string" },
+          "seed": { "type": ["integer", "null"] },
+          "sanitized_traceback": { "type": "string" },
+          "repeatable": { "type": ["boolean", "null"] }
+        }
+      }
+    },
+    "reproducibility_metadata": {
+      "type": "object",
+      "required": ["seed", "offline_mode", "automatic_upload", "report_digest_sha256"],
+      "properties": {
+        "seed": { "type": ["integer", "null"] },
+        "offline_mode": { "type": "boolean" },
+        "automatic_upload": { "type": "boolean", "const": false },
+        "report_digest_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "properties": {
+        "local_execution_only": { "type": "boolean" },
+        "diagnostics_sharing_approved": { "type": "boolean" },
+        "benchmark_sharing_approved": { "type": "boolean" }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "properties": {
+        "sanitized": { "type": "boolean" },
+        "redactions_applied": { "type": "array" }
+      }
+    },
+    "reproduction_evidence": {
+      "type": "object",
+      "properties": {
+        "rerun_id": { "type": "string" },
+        "matched_digest": { "type": "string" },
+        "mismatches": { "type": "array" },
+        "explanation": { "type": "string" }
+      }
+    }
+  }
+}

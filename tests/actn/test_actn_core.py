@@ -1,0 +1,340 @@
+"""Comprehensive unit, security, privacy, and integration tests for ACTN."""
+
+from __future__ import annotations
+
+import copy
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from amde_actn import SCHEMA_VERSION, __version__
+from amde_actn.coordinator_contract import validate_future_manifest_envelope
+from amde_actn.maintainer import (
+    compare_reports,
+    export_repro_config,
+    inspect_report,
+    summarize_reports,
+    validate_report,
+    verify_by_rerun,
+)
+from amde_actn.runner import CancellationToken, run_suite
+from amde_actn.sanitize import (
+    build_sharing_preview,
+    collect_minimal_environment,
+    compute_report_digest,
+    resolve_safe_path,
+    sanitize_report,
+    sanitize_text,
+)
+from amde_actn.schema import load_report_file, validate_report_dict
+from amde_actn.tasks import SUITE_DEFINITIONS, TASK_REGISTRY, list_suites, resolve_suite_tasks
+
+
+def test_lazy_import_zero_heavy_ml_and_cli_info() -> None:
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys, amde_actn, amde_actn.cli; "
+            "heavy = [m for m in ('numpy','scipy','sklearn','pandas','torch','lightgbm') if m in sys.modules]; "
+            "assert not heavy, f'heavy imported: {heavy}'; "
+            "print('OK')",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "OK"
+
+    info = subprocess.run([sys.executable, "-m", "amde_actn", "info"], capture_output=True, text=True, timeout=20)
+    assert info.returncode == 0
+    payload = json.loads(info.stdout)
+    assert payload["actn_runner_version"] == __version__
+    assert payload["schema_version"] == SCHEMA_VERSION
+    assert payload["offline_only"] is True
+    assert payload["automatic_upload"] is False
+    assert payload["coordinator_deployed"] is False
+
+
+def test_benchmark_list_and_unknown_task_rejection() -> None:
+    suites = list_suites()
+    names = {s["suite"] for s in suites}
+    assert set(SUITE_DEFINITIONS).issubset(names)
+    with pytest.raises(ValueError, match="Unknown benchmark suite"):
+        resolve_suite_tasks("evil_suite")
+    with pytest.raises(ValueError, match="Unregistered/disallowed task_id"):
+        resolve_suite_tasks("compatibility", ["os.system.rm_rf"])
+
+
+def test_compatibility_suite_and_schema_validation(tmp_path: Path) -> None:
+    out_file = tmp_path / "compat_report.json"
+    rep = run_suite("compatibility", output_path=out_file)
+    assert rep["execution_status"] == "PASSED"
+    assert rep["verification_status"] == "LOCAL_ONLY"
+    assert rep["reproducibility_metadata"]["automatic_upload"] is False
+    assert rep["reproducibility_metadata"]["offline_mode"] is True
+    assert out_file.is_file()
+
+    loaded = load_report_file(out_file)
+    ok, errs, warns = validate_report_dict(loaded)
+    assert ok, f"errors={errs} warnings={warns}"
+    assert not any("Digest mismatch" in w for w in warns)
+
+    ins = inspect_report(out_file)
+    assert ins["valid"] is True
+    assert ins["task_status_counts"].get("PASSED") == 5
+
+
+def test_quick_test_and_standard_suites_end_to_end(tmp_path: Path) -> None:
+    q_file = tmp_path / "quick.json"
+    q_rep = run_suite("quick_test", time_budget_s=6.0, max_threads=1, output_path=q_file)
+    assert q_rep["execution_status"] == "PASSED", json.dumps(q_rep["failure_details"], indent=2)
+    assert len(q_rep["task_results"]) == 8
+    ok, errs, _ = validate_report_dict(q_rep)
+    assert ok, errs
+
+    # Regression scaled large target (TD-003 coverage)
+    r_rep = run_suite("regression", time_budget_s=6.0, max_threads=1)
+    assert r_rep["execution_status"] == "PASSED", json.dumps(r_rep["failure_details"], indent=2)
+    for tr in r_rep["task_results"]:
+        assert "roc_auc" not in tr["metrics"]
+        assert tr["metrics"]["rmse"] >= 0.0
+
+    # Binary classification suite
+    b_rep = run_suite("binary_classification", task_ids=["std.bin.linear_sep_v1"], time_budget_s=6.0, max_threads=1)
+    assert b_rep["execution_status"] == "PASSED", json.dumps(b_rep["failure_details"], indent=2)
+    assert 0.5 <= b_rep["task_results"][0]["metrics"]["roc_auc"] <= 1.0
+
+
+def test_cancellation_produces_cancelled_status_cleanly() -> None:
+    token = CancellationToken()
+    token.cancel()
+    rep = run_suite("compatibility", cancel_token=token)
+    assert rep["execution_status"] == "CANCELLED"
+    assert all(r["status"] == "CANCELLED" for r in rep["task_results"])
+    assert all(f["category"] == "CANCELLED" for f in rep["failure_details"])
+    ok, errs, _ = validate_report_dict(rep)
+    assert ok, errs
+
+
+def test_privacy_sanitization_and_sharing_preview() -> None:
+    env = collect_minimal_environment()
+    for forbidden in ("username", "hostname", "home_dir", "mac_address", "serial_number", "api_key", "token"):
+        assert forbidden not in env
+
+    dirty = (
+        r"Error in C:\Users\alice\secret\file.py and /home/bob/proj "
+        "token=ghp_1234567890abcdefghijklmnopqrstuv "
+        "api_key=sk-1234567890abcdefghij "
+        "pypi-1234567890abcdefghijklmnop "
+        "contact alice@example.com from 192.168.1.44 mac AA:BB:CC:DD:EE:FF password=supersecret"
+    )
+    cleaned, hits = sanitize_text(dirty)
+    assert "alice" not in cleaned
+    assert "bob" not in cleaned
+    assert "ghp_" not in cleaned
+    assert "sk-" not in cleaned
+    assert "pypi-" not in cleaned
+    assert "example.com" not in cleaned
+    assert "192.168.1.44" not in cleaned
+    assert "AA:BB:CC:DD:EE:FF" not in cleaned
+    assert "supersecret" not in cleaned
+    assert len(hits) >= 5
+
+    base = run_suite("compatibility", task_ids=["compat.python_version"])
+    base["environment"]["username"] = "should_strip"
+    base["failure_details"].append({
+        "task_id": "compat.python_version",
+        "category": "RUNTIME_EXCEPTION",
+        "stage": "test",
+        "message": "Failed with password=topsecretvalue at /home/secretuser/app.py",
+    })
+    preview = build_sharing_preview(base)
+    assert preview["automatic_upload"] is False
+    assert preview["requires_explicit_consent"] is True
+    sp = preview["sanitized_payload"]
+    assert "username" not in sp["environment"]
+    assert "topsecretvalue" not in json.dumps(sp)
+    assert "secretuser" not in json.dumps(sp)
+    assert len(preview["redactions_detected"]) >= 2
+
+
+def test_schema_rejects_untrusted_tampered_and_impossible_reports(tmp_path: Path) -> None:
+    rep = run_suite("compatibility", task_ids=["compat.python_version"])
+
+    # Anti-self-certification: REPRODUCED without evidence MUST fail
+    self_cert = copy.deepcopy(rep)
+    self_cert["verification_status"] = "REPRODUCED"
+    ok, errs, _ = validate_report_dict(self_cert)
+    assert not ok
+    assert any("REPRODUCED requires" in e for e in errs)
+
+    # Impossible metric (> 1.0 roc_auc)
+    bad_metric = copy.deepcopy(rep)
+    bad_metric["task_results"][0]["metrics"]["roc_auc"] = 1.5
+    ok, errs, _ = validate_report_dict(bad_metric)
+    assert not ok
+    assert any("out of [0, 1]" in e for e in errs)
+
+    # Contradictory PASSED vs FAILED
+    contra = copy.deepcopy(rep)
+    contra["task_results"][0]["status"] = "FAILED"
+    ok, errs, _ = validate_report_dict(contra)
+    assert not ok
+    assert any("contradicts FAILED" in e for e in errs)
+
+    # automatic_upload=true rejected
+    bad_up = copy.deepcopy(rep)
+    bad_up["reproducibility_metadata"]["automatic_upload"] = True
+    ok, errs, _ = validate_report_dict(bad_up)
+    assert not ok
+
+    # RFC 8259 non-finite NaN JSON rejected
+    nan_file = tmp_path / "nan.json"
+    nan_file.write_text('{"x": NaN}\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="Non-RFC8259"):
+        load_report_file(nan_file)
+
+    # Path traversal rejected
+    with pytest.raises(ValueError, match="Path traversal"):
+        resolve_safe_path("../escape.json")
+
+    # Oversized file rejected
+    big_file = tmp_path / "big.json"
+    big_file.write_bytes(b" " * (5 * 1024 * 1024 + 10))
+    with pytest.raises(ValueError, match="max size"):
+        load_report_file(big_file)
+
+
+def test_cli_sanitize_requires_explicit_consent_and_maintainer_tools(tmp_path: Path) -> None:
+    r1 = tmp_path / "r1.json"
+    r2 = tmp_path / "r2.json"
+    r_dup = tmp_path / "r1_dup.json"
+    r_bad = tmp_path / "bad.json"
+    run_suite("compatibility", task_ids=["compat.python_version"], output_path=r1)
+    r_dup.write_text(r1.read_text(encoding="utf-8"), encoding="utf-8")
+    run_suite("compatibility", task_ids=["compat.python_version"], output_path=r2)
+    r_bad.write_text("{not-json", encoding="utf-8")
+
+    # Sanitize refuses export without --confirm-local-export
+    export_dir = tmp_path / "exported"
+    out_san = export_dir / "san.json"
+    p_refuse = subprocess.run(
+        [sys.executable, "-m", "amde_actn", "report", "sanitize", str(r1), "--output", str(out_san)],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert p_refuse.returncode == 1
+    assert not out_san.exists()
+
+    p_ok = subprocess.run(
+        [sys.executable, "-m", "amde_actn", "report", "sanitize", str(r1), "--output", str(out_san), "--confirm-local-export"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert p_ok.returncode == 0
+    assert out_san.is_file()
+
+    # Summarize handles duplicates and invalid files without crashing
+    summary = summarize_reports(tmp_path)
+    assert summary["duplicate_reports_skipped"] == ["r1_dup.json"]
+    assert any(x["file"] == "bad.json" for x in summary["invalid_reports"])
+    assert "DISABLED" in summary["ranking_policy"]
+
+    # Compare reports
+    cmp_res = compare_reports(r1, r2)
+    assert cmp_res["shared_tasks"] == 1
+
+    # Export repro config
+    repro_out = tmp_path / "repro.json"
+    repro_cfg = export_repro_config(r1, repro_out)
+    assert repro_cfg["allowlisted_task_ids"] == ["compat.python_version"]
+    assert repro_out.is_file()
+
+    # Selective verify-rerun actually reruns and reproduces
+    ver = verify_by_rerun(r1)
+    assert ver["verification_status"] == "REPRODUCED", ver
+    assert ver["mismatches"] == []
+
+    # Validation helper returns SCHEMA_VALIDATED (not REPRODUCED) for untouched local report
+    v_local = validate_report(r1)
+    assert v_local["recommended_verification_status"] == "SCHEMA_VALIDATED"
+
+
+def test_future_coordinator_manifest_contract() -> None:
+    now = datetime(2026, 12, 31, 12, 0, 0, tzinfo=timezone.utc)
+    valid_env = {
+        "schema_version": SCHEMA_VERSION,
+        "manifest_id": "m-001",
+        "issued_at": (now - timedelta(minutes=5)).isoformat(),
+        "expires_at": (now + timedelta(minutes=30)).isoformat(),
+        "nonce": "nonce-1234567890",
+        "allowed_task_ids": ["compat.python_version"],
+        "signature_alg": "ed25519",
+        "signature_b64": "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=",
+    }
+    ok, errs = validate_future_manifest_envelope(valid_env, seen_nonces=set(), now_utc=now)
+    assert ok, errs
+
+    # Replay nonce rejected
+    ok_r, errs_r = validate_future_manifest_envelope(valid_env, seen_nonces={"nonce-1234567890"}, now_utc=now)
+    assert not ok_r and any("nonce" in e.lower() for e in errs_r)
+
+    # Expired rejected
+    exp = dict(valid_env, expires_at=(now - timedelta(seconds=1)).isoformat())
+    ok_e, errs_e = validate_future_manifest_envelope(exp, now_utc=now)
+    assert not ok_e and any("expired" in e.lower() for e in errs_e)
+
+    # Disallowed task rejected
+    bad_t = dict(valid_env, allowed_task_ids=["evil.exec"])
+    ok_t, errs_t = validate_future_manifest_envelope(bad_t, now_utc=now)
+    assert not ok_t and any("Disallowed" in e for e in errs_t)
+
+
+def test_registry_has_zero_duplicate_task_ids_and_all_executors_present() -> None:
+    assert len(TASK_REGISTRY) >= 18
+    from amde_actn.tasks import EXECUTOR_REGISTRY
+
+    for spec in TASK_REGISTRY.values():
+        assert spec.executor_key in EXECUTOR_REGISTRY
+        assert spec.max_wall_s > 0
+        assert spec.max_memory_mb > 0
+
+
+def test_sanitize_digest_stability() -> None:
+    rep = run_suite("compatibility", task_ids=["compat.python_version"])
+    cleaned, _ = sanitize_report(rep)
+    assert compute_report_digest(rep) == compute_report_digest(cleaned)
+    assert cleaned["reproducibility_metadata"]["report_digest_sha256"] == compute_report_digest(cleaned)
+
+
+def test_amde_core_does_not_import_actn_and_static_web_page_is_csp_safe() -> None:
+    proc = subprocess.run(
+        [sys.executable, "-c", "import sys, amde_v8, amde_v8.cli; assert 'amde_actn' not in sys.modules; print('DECOUPLED')"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "DECOUPLED"
+
+    # Verify static web/actn.html and web/actn.js obey strict CSP and zero local leaks
+    repo_root = Path(__file__).resolve().parents[2]
+    html = (repo_root / "web" / "actn.html").read_text(encoding="utf-8")
+    js = (repo_root / "web" / "actn.js").read_text(encoding="utf-8")
+    assert 'style="' not in html
+    assert "http://" not in js and "https://" not in js and "fetch(" not in js
+    assert "XMLHttpRequest" not in js and "sendBeacon" not in js
+    assert "/home/" not in html and "/mnt/" not in html and "C:\\Users\\" not in html
+    assert "/home/" not in js and "/mnt/" not in js and "C:\\Users\\" not in js
+    # Only external script reference allowed (zero inline script body)
+    assert '<script src="./actn.js" defer></script>' in html
+    assert html.count("<script") == 1
+

@@ -1,0 +1,114 @@
+# ACTN — AMDE Community Testing Network (English Guide)
+
+## 1. What ACTN Is
+
+ACTN (`amde_actn`) is a lightweight, local-first, offline-capable community testing and benchmarking runner for AMDE. It lets testers run Quick Tests and standardized synthetic benchmark suites, catch compatibility/installation defects, inspect actionable sanitized failure reports, and optionally export sanitized JSON evidence for maintainer review.
+
+## 2. What ACTN Is Not
+
+ACTN is **not** a foundation-model platform, dataset marketplace, dataset donation program, distributed GPU compute network, persistent volunteer worker daemon, public tester leaderboard, or automatic issue-filing bot. No remote coordinator backend is deployed in this phase.
+
+## 3. Installation
+
+ACTN adds **zero mandatory dependencies** to AMDE Core (`dependencies = []`). AMDE Core keeps working unchanged if ACTN is absent, disabled, or offline.
+
+```bash
+# Editable / source checkout
+python -m pip install -e ".[v8-classic,actn]"
+
+# Stdlib-only runner (compatibility/report tools without ML tasks)
+python -m pip install -e ".[actn]"
+```
+
+Console script: `amde-actn` (or `python -m amde_actn`). No root/admin rights, no account, no GPU, and no background service are required.
+
+## 4. Quick Test
+
+```bash
+amde-actn quick-test --output actn_quick.json
+```
+
+Runs 8 lightweight offline checks (Python range, lazy heavy-ML import check, `python -m amde_v8 info`/`doctor`, invalid-input rejection, synthetic binary/multiclass/regression checks, and same-seed determinism check) with zero dataset downloads and zero neural networks. Typical duration is well under two minutes on a standard CPU (actual time depends on hardware).
+
+## 5. Standard Benchmark Suites
+
+```bash
+amde-actn benchmark list
+amde-actn benchmark run binary_classification --output actn_bin.json
+amde-actn benchmark run multiclass_classification --output actn_multi.json
+amde-actn benchmark run regression --output actn_reg.json
+amde-actn benchmark run compatibility --output actn_compat.json
+amde-actn benchmark run runtime_memory --output actn_rt.json
+amde-actn benchmark run reproducibility --output actn_repro.json
+```
+
+All suites (`benchmark_suite_version = "1.0.0"`) use deterministic in-memory synthetic datasets (`CC0-1.0`) and strictly separate correctness, predictive quality, runtime, memory, and reproducibility. Pass `--task <task_id>` to run an allowlisted subset.
+
+## 6. Report Inspection & Maintainer Tools
+
+```bash
+amde-actn report inspect actn_quick.json
+amde-actn report validate actn_quick.json
+amde-actn report summarize ./reports/
+amde-actn report compare run_a.json run_b.json
+amde-actn report export-repro actn_quick.json --output repro.json
+amde-actn report verify-rerun actn_quick.json --output verify.json
+```
+
+- `summarize` detects duplicate digests and invalid/malformed JSON files, groups failures by `task_id` and `amde_version`, and intentionally disables tester rankings.
+- `verify-rerun` marks `REPRODUCED` **only** after an actual independent rerun matches task statuses and metric tolerances.
+
+## 7. Bug Reporting
+
+Failure entries record `task_id`, `category`, `stage`, `message`, `amde_version`, `actn_runner_version`, `seed`, and `sanitized_traceback`. Export a minimal repro config via `report export-repro`. ACTN never creates public GitHub issues automatically; maintainers decide what becomes an issue.
+
+## 8. Privacy Boundaries
+
+Default policy: **Run locally. Store locally. Never upload automatically.**
+ACTN collects only `os_family`, `os_release`, `python_version`, `architecture`, `cpu_count_logical`, coarse `ram_gb_bucket`, and versions of relevant ML packages. It does **not** collect usernames, home directories, hostnames, MAC addresses, device/USB serials, credentials, API keys, environment dumps, browser histories, or private datasets.
+
+## 9. Consent & Optional Sharing
+
+No upload command exists in this MVP. Consent is tracked separately for local execution, diagnostics sharing, and benchmark sharing. Always review before exporting:
+
+```bash
+amde-actn report sanitize actn_quick.json --preview
+amde-actn report sanitize actn_quick.json --output shareable.json --confirm-local-export
+```
+
+## 10. Sanitization
+
+`amde_actn.sanitize` redacts runtime home directories, usernames, hostnames, Windows/POSIX/WSL home paths, emails, MAC addresses, non-loopback IPv4 addresses, GitHub/PyPI/AWS/Google/API tokens, bearer headers, and password/secret key-value pairs, and strips forbidden environment keys (`username`, `hostname`, `env`, `api_key`, etc.). Redaction records store only field name, rule name, and count — never the redacted secret.
+
+## 11. Reproduction Workflow
+
+1. Run `amde-actn report validate <file>` (structure + consistency + suspicious metric range checks).
+2. Run `amde-actn report export-repro <file> --output repro.json`.
+3. Run `amde-actn report verify-rerun <file>` in an isolated clean environment.
+4. Compare deviations with `amde-actn report compare`.
+
+## 12. Supported Platforms
+
+Designed for Python `>=3.10,<3.15` on Windows, Linux, and macOS. Check PR/CI evidence for which OS/Python combinations have been executed directly in any given release.
+
+## 13. Known Limitations
+
+- Windows does not provide Linux cgroup v2 hard physical RSS limits (`os_hard_rss_enforced: false`; memory monitoring uses `psutil` RSS or `tracemalloc` fallback).
+- Cooperative wall-clock/memory limits check boundaries around tasks rather than preemptive OS killing on Windows.
+- `time_budget_s` runs remain wall-clock bounded; deterministic repeatability can vary on heavily loaded hardware.
+- Scientific disclosures remain unchanged: `medical_validity_status: NOT_ESTABLISHED`, `VOI: INSUFFICIENT_EVIDENCE_UNCALIBRATED`.
+
+## 14. Troubleshooting
+
+- Missing `numpy`/`scikit-learn`: ML tasks fail cleanly with `COMPATIBILITY_ISSUE` pointing to `amde-automl[v8-classic]`.
+- Exit codes: `0` = passed/valid, `1` = failed/partial/validation error, `2` = CLI usage error, `130` = cancelled.
+- Oversized JSON (> 5 MiB), non-finite `NaN`/`Infinity`, symlinks, or `..` path traversal are rejected by design.
+
+## 15. Security Boundaries
+
+- Strictly allowlisted declarative task IDs (`TASK_REGISTRY`); zero arbitrary code execution, zero remote shell commands, zero `eval`/`pickle`, zero archive extraction, zero network calls.
+- Static web page (`web/actn.html` + `web/actn.js`) runs strictly in local browser memory with unchanged strict CSP (`connect-src 'self'`, zero inline scripts/styles).
+
+## 16. Future Coordinator Architecture (Not Deployed)
+
+`src/amde_actn/coordinator_contract.py` defines an offline contract envelope for a future optional coordinator requiring `schema_version`, `manifest_id`, `issued_at`, `expires_at`, anti-replay `nonce`, `allowed_task_ids`, and signature fields. Even if deployed later, a signed manifest will **never** authorize arbitrary code execution, and local-only mode remains permanent.
