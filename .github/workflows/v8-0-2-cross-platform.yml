@@ -107,7 +107,12 @@ jobs:
             tests/test_v8_security_and_hard_timeout.py \
             tests/test_v8_ultimate_campaign_regressions.py \
             tests/test_v8_neural_providers.py \
-            tests/unit/test_v7_1_1_challenger_regressions.py \
+            tests/unit/test_v7_1_1_challenger_regressions.py
+
+      - name: Run ACTN suite in an isolated pytest process
+        shell: bash
+        run: |
+          python -m pytest -q -rs --junitxml=pytest-actn-cross-platform.xml \
             tests/actn/test_actn_core.py
 
       - name: Enforce zero skipped symlink tests on POSIX runners
@@ -117,32 +122,45 @@ jobs:
           import os, xml.etree.ElementTree as ET
           from pathlib import Path
 
-          tree = ET.parse("pytest-cross-platform.xml")
-          root = tree.getroot()
+          report_paths = ("pytest-cross-platform.xml", "pytest-actn-cross-platform.xml")
           skipped = []
           total = 0
-          for case in root.iter("testcase"):
-              total += 1
-              sk = case.find("skipped")
-              if sk is not None:
-                  name = case.attrib.get("name", "")
-                  msg = sk.attrib.get("message", "")
-                  skipped.append((case.attrib.get("classname", ""), name, msg))
+          per_report = []
+          for rp in report_paths:
+              if not Path(rp).is_file():
+                  raise SystemExit(f"ERROR: Missing expected JUnit report: {rp}")
+              tree = ET.parse(rp)
+              root = tree.getroot()
+              rp_total = 0
+              rp_skipped = 0
+              for case in root.iter("testcase"):
+                  rp_total += 1
+                  sk = case.find("skipped")
+                  if sk is not None:
+                      rp_skipped += 1
+                      name = case.attrib.get("name", "")
+                      msg = sk.attrib.get("message", "")
+                      skipped.append((rp, case.attrib.get("classname", ""), name, msg))
+              total += rp_total
+              per_report.append((rp, rp_total, rp_skipped))
+              print(f"JUNIT_REPORT={rp} TOTAL={rp_total} SKIPPED={rp_skipped}")
           print(f"JUNIT_TOTAL={total} SKIPPED={len(skipped)}")
-          for cls, name, msg in skipped:
-              print(f"  SKIPPED: {cls}::{name} :: {msg}")
+          for rp, cls, name, msg in skipped:
+              print(f"  SKIPPED ({rp}): {cls}::{name} :: {msg}")
           if os.name != "nt":
-              bad = [item for item in skipped if "symlink" in item[1].lower() or "symlink" in item[2].lower()]
+              bad = [item for item in skipped if "symlink" in item[2].lower() or "symlink" in item[3].lower()]
               if bad:
                   raise SystemExit(f"ERROR: Symlink tests were skipped on POSIX runner: {bad}")
           summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"]) if "GITHUB_STEP_SUMMARY" in os.environ else None
           if summary_path is not None:
               with summary_path.open("a", encoding="utf-8") as fh:
                   fh.write(f"### Cross-Platform Regression ({os.name} / {os.environ.get('RUNNER_OS', '')})\n")
-                  fh.write(f"- Collected/executed JUnit cases: `{total}`\n")
-                  fh.write(f"- Skipped cases: `{len(skipped)}`\n")
-                  for cls, name, msg in skipped:
-                      fh.write(f"  - `{cls}::{name}`: {msg}\n")
+                  for rp, rp_total, rp_skipped in per_report:
+                      fh.write(f"- `{rp}`: `{rp_total}` cases, `{rp_skipped}` skipped\n")
+                  fh.write(f"- Combined JUnit cases: `{total}`\n")
+                  fh.write(f"- Combined skipped cases: `{len(skipped)}`\n")
+                  for rp, cls, name, msg in skipped:
+                      fh.write(f"  - `{rp}` `{cls}::{name}`: {msg}\n")
           PY
 
       - name: Repository layout, governance, PWA, public surface, and V7.5 provenance validators
