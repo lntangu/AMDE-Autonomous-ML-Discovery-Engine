@@ -6,6 +6,7 @@ import errno
 import os
 import pytest
 
+import tests._symlink_support as sym_mod
 from tests._symlink_support import (
     probe_symlink_capability,
     require_symlink,
@@ -20,7 +21,7 @@ def _winerror_1314() -> OSError:
 
 
 def test_posix_never_skips_even_if_symlink_raises_eperm(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(os, "name", "posix")
+    monkeypatch.setattr(sym_mod, "_is_windows", lambda: False)
 
     def _boom(*args, **kwargs):
         raise PermissionError(errno.EPERM, "Operation not permitted")
@@ -32,7 +33,7 @@ def test_posix_never_skips_even_if_symlink_raises_eperm(monkeypatch: pytest.Monk
 
 
 def test_windows_skips_only_for_winerror_1314_or_eperm(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.setattr(sym_mod, "_is_windows", lambda: True)
     monkeypatch.setattr(os, "symlink", lambda *a, **k: (_ for _ in ()).throw(_winerror_1314()))
     ok, detail = probe_symlink_capability()
     assert ok is False and "WinError 1314" in detail
@@ -49,7 +50,7 @@ def test_windows_skips_only_for_winerror_1314_or_eperm(monkeypatch: pytest.Monke
 
 
 def test_windows_succeeds_when_symlink_available(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.setattr(sym_mod, "_is_windows", lambda: True)
     monkeypatch.setattr(os, "symlink", lambda *a, **k: None)
     assert probe_symlink_capability() == (True, "ok")
     assert symlink_skip_reason("WAL symlink guard") is None
@@ -57,7 +58,7 @@ def test_windows_succeeds_when_symlink_available(monkeypatch: pytest.MonkeyPatch
 
 
 def test_unexpected_oserror_propagates_never_masked(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.setattr(sym_mod, "_is_windows", lambda: True)
 
     def _io_err(*args, **kwargs):
         raise OSError(errno.ENOSPC, "No space left on device")

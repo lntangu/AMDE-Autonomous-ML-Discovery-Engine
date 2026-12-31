@@ -180,7 +180,7 @@ def test_aim_wal_anchor_symlink_rejected(tmp_path: Path) -> None:
     aim_db = tmp_path / "aim.sqlite3"
     with AimWal(aim_db) as al:
         al.append("EV", {"x": 1}, actor_role=AuthorityRole.VERIFIER, event_id="a1")
-        al.anchor_path.unlink()
+        al.anchor_path.unlink(missing_ok=True)
         link_target = tmp_path / "target.json"
         link_target.write_text("{}", encoding="utf-8")
         al.anchor_path.symlink_to(link_target)

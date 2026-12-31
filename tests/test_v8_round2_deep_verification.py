@@ -271,6 +271,7 @@ def test_g24_model_registry_rejects_symlink_local_path(tmp_path: Path) -> None:
         weight_sha256="a" * 64,
     )
     mreg.discover(card)
+    assert mreg.check_eligibility("m_w").eligible is True
     real_f = tmp_path / "real.bin"
     real_f.write_bytes(b"abc")
     sym_f = tmp_path / "sym.bin"

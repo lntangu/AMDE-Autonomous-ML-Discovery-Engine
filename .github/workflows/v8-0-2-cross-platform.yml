@@ -49,10 +49,10 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Install dev, v8-classic, pillow (test-only), and PEP 517 build dependencies
+      - name: Install dev, v8-classic, pillow/pandas (test-only), and PEP 517 build dependencies
         shell: bash
         run: |
-          python -m pip install --upgrade pip "build>=1.0" "setuptools>=84.1.0" "ruff==0.17.8" "pillow>=10.0" pyyaml
+          python -m pip install --upgrade pip "build>=1.0" "setuptools>=84.1.0" "ruff==0.17.8" "pillow>=10.0" "pandas>=2.0" pyyaml
           python -m pip install -e ".[dev,v8-classic]"
 
       - name: Probe symlink capability (mandatory on Linux and macOS)

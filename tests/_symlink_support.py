@@ -55,13 +55,18 @@ def can_create_symlinks() -> bool:
     return ok
 
 
+def _is_windows() -> bool:
+    """Indirection so unit tests can simulate Windows on POSIX without breaking Path()."""
+    return os.name == "nt"
+
+
 def symlink_skip_reason(feature: str) -> str | None:
     """Return skip reason on Windows lacking privilege, else None.
 
     Always returns None on Linux/macOS (`os.name != "nt"`) so symlink security
     and rejection tests remain strictly mandatory on POSIX hosts.
     """
-    if os.name != "nt":
+    if not _is_windows():
         return None
     ok, detail = probe_symlink_capability()
     if ok:

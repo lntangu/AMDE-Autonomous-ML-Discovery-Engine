@@ -191,6 +191,7 @@ def test_registry_rejects_symlink(tmp_path: Path) -> None:
     sc_v1, _ = _make_card(tmp_path, version="1.0.0")
     _, p_v2 = _make_card(tmp_path, version="2.0.0")
     reg.register(sc_v1)
+    assert reg.check_eligibility("amde-spec-test").eligible is True
     link = tmp_path / "evil_link.json"
     link.symlink_to(p_v2)
     with pytest.raises(SecurityBoundaryError, match="Symlink rejected"):
