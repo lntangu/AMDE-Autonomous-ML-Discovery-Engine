@@ -9,7 +9,7 @@ c882d584075441145ce694aa310511bea5bb014956ca2828074e32ceda794c5e  .github/pull_r
 20d308a9c4d194ffef02dfab84f8f23ef7e997557ea76da9e5994c884618e228  .github/workflows/publish-v8-pypi.yml
 75cd52efac548e8058a1025c3f3271991f439ce002ba1bc5ccfac6bcaf442c72  .github/workflows/qual003-replay.yml
 ffc6b8f7ec1320f9f92a8582cf5923e95ad16fd3a20a9b659720f370048cdb07  .github/workflows/release-v8.yml
-8f2d9e3fc34cd6314147c0a13469ae2ef3ffeead5ca745d3e0c02b05670627ac  .github/workflows/v8-0-2-cross-platform.yml
+61ad4c285ce86ce9df0d39455d5c76e2886c0aa9494a32500766df9db0a57be6  .github/workflows/v8-0-2-cross-platform.yml
 9bec482c4917c816a5f56f52214464e45ba9e56f851e20a6866b36f08532603f  .github/workflows/v8-supply-chain-sign-prototype.yml
 b9a744c4f33d8c103e54fd1cb28e95fcafb31c075e038f706e847632cd651b78  .github/workflows/v8-unified-platform.yml
 e1a42c997f35ff9b577e13da476025f995dfa9463fbf251ca10fd0be677f47cc  AGENTS.md

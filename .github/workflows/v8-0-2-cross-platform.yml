@@ -184,7 +184,7 @@ jobs:
           req = f"amde-automl[v8-classic] @ {whl.as_uri()}"
           subprocess.run([sys.executable, "-m", "pip", "install", req], check=True)
           subprocess.run([sys.executable, "-m", "pip", "check"], check=True)
-          venv_root = Path(sys.executable).resolve().parents[1]
+          venv_root = Path(sys.prefix).resolve()
           vcli = venv_root / ("Scripts/amde-v8.exe" if os.name == "nt" else "bin/amde-v8")
           assert vcli.is_file(), f"Missing console script: {vcli}"
           subprocess.run([sys.executable, "-m", "amde_v8", "--help"], check=True, stdout=subprocess.DEVNULL)
