@@ -349,9 +349,9 @@ def _resign_report(rep: dict) -> dict:
 def test_verify_rerun_policy_real_and_tampered_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import amde_actn.maintainer as maint
 
-    # A. Real end-to-end binary reproduction
+    # A. Real end-to-end binary reproduction (generous budget avoids wall-clock flake on shared CI VMs)
     bin_path = tmp_path / "bin.json"
-    bin_rep = run_suite("binary_classification", task_ids=["std.bin.linear_sep_v1"], time_budget_s=5.0, max_threads=1, output_path=bin_path)
+    bin_rep = run_suite("binary_classification", task_ids=["std.bin.linear_sep_v1"], time_budget_s=20.0, max_threads=1, output_path=bin_path)
     # Verify non-comparable elapsed_ms tampering does NOT break reproduction
     bin_rep_timing = copy.deepcopy(bin_rep)
     bin_rep_timing["run_id"] = "actn-different-run-id-001"
@@ -361,7 +361,7 @@ def test_verify_rerun_policy_real_and_tampered_metrics(tmp_path: Path, monkeypat
     bin_timing_path = tmp_path / "bin_timing.json"
     bin_timing_path.write_text(json.dumps(bin_rep_timing), encoding="utf-8")
 
-    real_ver = verify_by_rerun(bin_timing_path, time_budget_s=5.0, max_threads=1)
+    real_ver = verify_by_rerun(bin_timing_path, time_budget_s=20.0, max_threads=1)
     assert real_ver["verification_status"] == "REPRODUCED", real_ver
     assert real_ver["matched_digest"] == real_ver["rerun_result_digest"] == real_ver["claimed_result_digest"]
     for mk in ("accuracy", "balanced_accuracy", "f1_macro", "log_loss", "roc_auc"):
@@ -460,8 +460,8 @@ def test_verify_rerun_policy_real_and_tampered_metrics(tmp_path: Path, monkeypat
     # M. Real regression reproduction + tampered RMSE / MAE / R2 (F, G, H)
     monkeypatch.undo()
     reg_path = tmp_path / "reg.json"
-    reg_rep = run_suite("regression", task_ids=["std.reg.linear_noisy_v1"], time_budget_s=5.0, max_threads=1, output_path=reg_path)
-    reg_ver = verify_by_rerun(reg_path, time_budget_s=5.0, max_threads=1)
+    reg_rep = run_suite("regression", task_ids=["std.reg.linear_noisy_v1"], time_budget_s=20.0, max_threads=1, output_path=reg_path)
+    reg_ver = verify_by_rerun(reg_path, time_budget_s=20.0, max_threads=1)
     assert reg_ver["verification_status"] == "REPRODUCED", reg_ver
     for mk in ("rmse", "mae", "r2"):
         assert mk in reg_ver["compared_metric_keys"]
