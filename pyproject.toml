@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amde-automl"
-version = "8.0.2.dev0"
+version = "8.0.2"
 description = "AMDE V8: Unified Autonomous ML Discovery Engine, ANMC Specialist Core, SHA-256 Audit Ledger & Verified Replay"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
