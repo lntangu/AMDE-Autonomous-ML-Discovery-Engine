@@ -133,11 +133,17 @@ def validate_report_dict(report: Any) -> tuple[bool, list[str], list[str]]:
         tw = res.get("total_wall_s")
         if not _is_finite_number(tw) or float(tw) < 0.0:
             errors.append("resource_measurements.total_wall_s must be finite >= 0")
-        pm = res.get("peak_memory_mb")
+        pm = res.get("max_observed_memory_mb")
         if pm is not None and (not _is_finite_number(pm) or float(pm) < 0.0):
-            errors.append("resource_measurements.peak_memory_mb must be null or finite >= 0")
+            errors.append("resource_measurements.max_observed_memory_mb must be null or finite >= 0")
         if not isinstance(res.get("memory_backend"), str) or not res.get("memory_backend"):
             errors.append("resource_measurements.memory_backend must be a non-empty string")
+        sm = res.get("memory_sampling_mode")
+        if sm is not None and (not isinstance(sm, str) or not sm):
+            errors.append("resource_measurements.memory_sampling_mode must be a non-empty string when present")
+        si = res.get("sampling_interval_ms")
+        if si is not None and (not _is_finite_number(si) or float(si) <= 0.0):
+            errors.append("resource_measurements.sampling_interval_ms must be null or finite > 0")
         mt = res.get("max_threads_requested")
         if not isinstance(mt, int) or isinstance(mt, bool) or mt < 1:
             errors.append("resource_measurements.max_threads_requested must be an integer >= 1")
@@ -233,10 +239,19 @@ def validate_report_dict(report: Any) -> tuple[bool, list[str], list[str]]:
     # Anti-self-certification guard for REPRODUCED status
     if verif_status == "REPRODUCED":
         ev = report.get("reproduction_evidence")
-        if not isinstance(ev, dict) or not ev.get("rerun_id") or not ev.get("matched_digest"):
-            errors.append(
-                "verification_status=REPRODUCED requires reproduction_evidence with rerun_id and matched_digest"
-            )
+        if not isinstance(ev, dict):
+            errors.append("verification_status=REPRODUCED requires reproduction_evidence object")
+        else:
+            for rk in ("rerun_id", "suite_version"):
+                if not isinstance(ev.get(rk), str) or not ev.get(rk):
+                    errors.append(f"verification_status=REPRODUCED requires reproduction_evidence.{rk}")
+            for dk in ("matched_digest", "claimed_result_digest", "rerun_result_digest"):
+                dv = ev.get(dk)
+                if not isinstance(dv, str) or not SHA256_RE.match(dv):
+                    errors.append(f"verification_status=REPRODUCED requires valid sha256 reproduction_evidence.{dk}")
+            cmk = ev.get("compared_metric_keys")
+            if not isinstance(cmk, list) or not cmk:
+                errors.append("verification_status=REPRODUCED requires non-empty reproduction_evidence.compared_metric_keys")
 
     # Check privacy marker
     privacy = report.get("privacy")

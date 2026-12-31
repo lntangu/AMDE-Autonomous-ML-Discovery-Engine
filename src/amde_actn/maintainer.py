@@ -3,13 +3,22 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import hashlib
+import json
+import math
 from pathlib import Path
 from typing import Any
 
-from amde_actn.runner import run_suite
+from amde_actn import BENCHMARK_SUITE_VERSION
+from amde_actn.runner import detect_amde_version, run_suite
 from amde_actn.sanitize import compute_report_digest, resolve_safe_path, write_json_atomic
 from amde_actn.schema import load_report_file, validate_report_dict
-from amde_actn.tasks import TASK_REGISTRY
+from amde_actn.tasks import (
+    METRIC_COMPARISON_POLICY,
+    SUITE_DEFINITIONS,
+    TASK_REGISTRY,
+    get_comparable_metric_spec,
+)
 
 
 def inspect_report(path: str | Path) -> dict[str, Any]:
@@ -186,6 +195,84 @@ def export_repro_config(path: str | Path, out_path: str | Path) -> dict[str, Any
     return payload
 
 
+def _normalize_comparable_value(val: Any) -> Any:
+    if isinstance(val, float):
+        return round(val, 6)
+    return val
+
+
+def compute_comparable_evidence_digest(
+    *,
+    suite: str,
+    suite_version: str,
+    amde_version: str,
+    tasks_payload: list[dict[str, Any]],
+    compared_keys_by_task: dict[str, list[str]],
+) -> str:
+    """Compute canonical SHA-256 over normalized comparable task evidence only.
+
+    Excludes volatile `run_id`, timestamps, and hardware-dependent runtime/memory timings.
+    """
+    normalized_tasks: list[dict[str, Any]] = []
+    for tr in sorted(tasks_payload, key=lambda r: str(r.get("task_id", ""))):
+        tid = str(tr.get("task_id", ""))
+        keys = sorted(compared_keys_by_task.get(tid, []))
+        metrics_in = tr.get("metrics", {})
+        comparable_metrics = {
+            k: _normalize_comparable_value(metrics_in[k])
+            for k in keys
+            if isinstance(metrics_in, dict) and k in metrics_in
+        }
+        normalized_tasks.append({
+            "task_id": tid,
+            "task_version": tr.get("task_version"),
+            "status": tr.get("status"),
+            "seed": tr.get("seed"),
+            "comparable_metrics": comparable_metrics,
+        })
+    envelope = {
+        "suite": suite,
+        "suite_version": suite_version,
+        "amde_version": amde_version,
+        "tasks": normalized_tasks,
+    }
+    raw = json.dumps(envelope, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _compare_metric_value(key: str, claimed: Any, rerun: Any) -> tuple[bool, str | None]:
+    policy = METRIC_COMPARISON_POLICY.get(key, {"mode": "exact"})
+    mode = policy["mode"]
+    if mode == "non_comparable":
+        return True, None
+    if mode == "exact":
+        if type(claimed) is bool or type(rerun) is bool:
+            ok = (type(claimed) is type(rerun)) and (claimed == rerun)
+        else:
+            ok = claimed == rerun
+        return ok, (None if ok else f"exact mismatch claimed={claimed!r} rerun={rerun!r}")
+    # Tolerance mode
+    if claimed is None and rerun is None:
+        return True, None
+    if (
+        isinstance(claimed, bool)
+        or isinstance(rerun, bool)
+        or not isinstance(claimed, (int, float))
+        or not isinstance(rerun, (int, float))
+        or not math.isfinite(float(claimed))
+        or not math.isfinite(float(rerun))
+    ):
+        return False, f"type/finiteness mismatch claimed={claimed!r} rerun={rerun!r}"
+    abs_tol = float(policy.get("abs_tol", 0.0))
+    rel_tol = float(policy.get("rel_tol", 0.0))
+    cv, rv = float(claimed), float(rerun)
+    bound = max(abs_tol, rel_tol * max(abs(cv), abs(rv), 1e-12))
+    diff = abs(cv - rv)
+    if diff <= bound:
+        return True, None
+    return False, f"claimed={cv} rerun={rv} diff={diff:.6g} > tol={bound:.6g}"
+
+
 def verify_by_rerun(
     path: str | Path,
     *,
@@ -194,74 +281,230 @@ def verify_by_rerun(
     time_budget_s: float = 10.0,
     max_threads: int = 2,
 ) -> dict[str, Any]:
-    """Selectively rerun allowlisted tasks from a report to independently verify claims.
+    """Selectively rerun allowlisted tasks from a report under a strict metric-comparison policy.
 
-    Marks `REPRODUCED` ONLY when the actual rerun executes and matches statuses and
-    deterministic metrics within explicit tolerance.
+    Verifies suite version, task version, task-to-suite membership, AMDE version compatibility,
+    seeds, required/extra comparable metrics, and canonical comparable-evidence digests.
+    Marks `REPRODUCED` ONLY after an actual independent rerun matches every required check.
     """
     claimed = load_report_file(path)
     ok, errs, _ = validate_report_dict(claimed)
     if not ok:
         return {
             "verification_status": "QUARANTINED",
-            "explanation": f"Claimed report failed schema validation: {errs}",
+            "claimed_run_id": claimed.get("run_id"),
+            "rerun_id": None,
+            "suite_version": claimed.get("benchmark_suite_version"),
+            "task_ids": [],
+            "task_versions": {},
+            "claimed_result_digest": None,
+            "rerun_result_digest": None,
+            "matched_digest": None,
+            "compared_metric_keys": [],
+            "metric_comparison_policy": {},
+            "tolerances": {},
             "mismatches": errs,
+            "explanation": f"Claimed report failed schema validation: {errs}",
         }
+
+    suite = str(claimed["benchmark_suite"])
+    suite_version = str(claimed["benchmark_suite_version"])
+    claimed_amde = str(claimed["amde_version"])
+    current_amde = detect_amde_version()
+
     claimed_tasks = [r for r in claimed["task_results"] if (not task_ids or r["task_id"] in task_ids)]
     if not claimed_tasks:
         raise ValueError("No matching tasks found for selective rerun")
-    for ct in claimed_tasks:
-        if ct["task_id"] not in TASK_REGISTRY:
+
+    selected_ids = [str(ct["task_id"]) for ct in claimed_tasks]
+    claimed_task_versions = {str(ct["task_id"]): ct.get("task_version") for ct in claimed_tasks}
+
+    # Check 1: unknown/disallowed tasks -> QUARANTINED
+    for tid in selected_ids:
+        if tid not in TASK_REGISTRY:
             return {
                 "verification_status": "QUARANTINED",
-                "explanation": f"Task {ct['task_id']!r} is not in allowlisted TASK_REGISTRY",
-                "mismatches": [ct["task_id"]],
+                "claimed_run_id": claimed["run_id"],
+                "rerun_id": None,
+                "suite_version": suite_version,
+                "task_ids": selected_ids,
+                "task_versions": claimed_task_versions,
+                "claimed_result_digest": None,
+                "rerun_result_digest": None,
+                "matched_digest": None,
+                "compared_metric_keys": [],
+                "metric_comparison_policy": {},
+                "tolerances": {},
+                "mismatches": [f"unregistered_task_id:{tid}"],
+                "explanation": f"Task {tid!r} is not in allowlisted TASK_REGISTRY.",
             }
 
-    selected_ids = [ct["task_id"] for ct in claimed_tasks]
-    rerun = run_suite(
-        claimed["benchmark_suite"],
-        task_ids=selected_ids,
-        time_budget_s=time_budget_s,
-        max_threads=max_threads,
-        seed_override=claimed["reproducibility_metadata"].get("seed"),
-    )
-    rerun_map = {r["task_id"]: r for r in rerun["task_results"]}
-    mismatches: list[str] = []
+    # Check 2: suite existence, suite version, task version, membership, and AMDE version compatibility
+    compat_mismatches: list[str] = []
+    if suite not in SUITE_DEFINITIONS:
+        compat_mismatches.append(f"unknown_suite:{suite}")
+    if suite_version != BENCHMARK_SUITE_VERSION:
+        compat_mismatches.append(f"suite_version_mismatch:claimed={suite_version},registry={BENCHMARK_SUITE_VERSION}")
+    if claimed_amde != current_amde:
+        compat_mismatches.append(f"amde_version_mismatch:claimed={claimed_amde},current={current_amde}")
+    allowed_suite_tasks = set(SUITE_DEFINITIONS.get(suite, ()))
     for ct in claimed_tasks:
-        rr = rerun_map.get(ct["task_id"])
+        tid = str(ct["task_id"])
+        spec = TASK_REGISTRY[tid]
+        if tid not in allowed_suite_tasks:
+            compat_mismatches.append(f"task_not_in_suite:{tid} not in {suite}")
+        if ct.get("task_version") != spec.task_version:
+            compat_mismatches.append(f"task_version_mismatch:{tid}:claimed={ct.get('task_version')},registry={spec.task_version}")
+
+    if compat_mismatches:
+        result = {
+            "verification_status": "UNVERIFIED",
+            "claimed_run_id": claimed["run_id"],
+            "rerun_id": None,
+            "suite_version": suite_version,
+            "task_ids": selected_ids,
+            "task_versions": claimed_task_versions,
+            "claimed_result_digest": None,
+            "rerun_result_digest": None,
+            "matched_digest": None,
+            "compared_metric_keys": [],
+            "metric_comparison_policy": {},
+            "tolerances": {},
+            "mismatches": compat_mismatches,
+            "explanation": f"Version or suite compatibility mismatch prevents reproduction: {compat_mismatches}",
+        }
+        if output_path is not None:
+            write_json_atomic(output_path, result)
+        return result
+
+    # Execute rerun per task to honor per-task seeds precisely
+    rerun_results: list[dict[str, Any]] = []
+    rerun_ids: list[str] = []
+    for ct in claimed_tasks:
+        tid = str(ct["task_id"])
+        task_seed = ct.get("seed")
+        if task_seed is None:
+            task_seed = claimed["reproducibility_metadata"].get("seed")
+        rr_rep = run_suite(
+            suite,
+            task_ids=[tid],
+            time_budget_s=time_budget_s,
+            max_threads=max_threads,
+            seed_override=task_seed,
+        )
+        rerun_ids.append(rr_rep["run_id"])
+        if rr_rep["task_results"]:
+            rerun_results.append(rr_rep["task_results"][0])
+
+    rerun_map = {str(r["task_id"]): r for r in rerun_results}
+    mismatches: list[str] = []
+    compared_keys_by_task: dict[str, list[str]] = {}
+    all_compared_keys: set[str] = set()
+    used_policy: dict[str, str] = {}
+    used_tolerances: dict[str, dict[str, float]] = {}
+
+    for ct in claimed_tasks:
+        tid = str(ct["task_id"])
+        spec = TASK_REGISTRY[tid]
+        rr = rerun_map.get(tid)
         if rr is None:
-            mismatches.append(f"{ct['task_id']}: missing in rerun")
+            mismatches.append(f"{tid}:missing_in_rerun")
             continue
         if rr["status"] != ct["status"]:
-            mismatches.append(f"{ct['task_id']}: status claimed={ct['status']} rerun={rr['status']}")
+            mismatches.append(f"{tid}:status_mismatch:claimed={ct['status']},rerun={rr['status']}")
             continue
-        for mk in ("accuracy", "roc_auc", "exact_match", "supported"):
-            if mk in ct["metrics"] and mk in rr["metrics"]:
-                cv, rv = ct["metrics"][mk], rr["metrics"][mk]
-                if isinstance(cv, (int, float)) and not isinstance(cv, bool) and isinstance(rv, (int, float)) and not isinstance(rv, bool):
-                    if abs(float(cv) - float(rv)) > 0.05:
-                        mismatches.append(f"{ct['task_id']}.{mk}: claimed={cv} rerun={rv} (>0.05 tol)")
-                elif cv != rv:
-                    mismatches.append(f"{ct['task_id']}.{mk}: claimed={cv!r} rerun={rv!r}")
 
-    status = "REPRODUCED" if not mismatches else "UNVERIFIED"
+        req_keys, opt_keys = get_comparable_metric_spec(spec)
+        allowed_comparable = set(req_keys) | set(opt_keys)
+        c_metrics = ct.get("metrics") or {}
+        r_metrics = rr.get("metrics") or {}
+
+        # Detect unexplained extra comparable metrics in claimed report
+        for mk in sorted(c_metrics):
+            pol = METRIC_COMPARISON_POLICY.get(mk)
+            if pol is None or pol["mode"] != "non_comparable":
+                if mk not in allowed_comparable:
+                    mismatches.append(f"{tid}:unexpected_extra_comparable_metric:{mk}")
+
+        task_compared: list[str] = []
+        # Check required comparable metrics exist and match
+        for mk in req_keys:
+            if mk not in c_metrics:
+                mismatches.append(f"{tid}:missing_required_claimed_metric:{mk}")
+                continue
+            if mk not in r_metrics:
+                mismatches.append(f"{tid}:missing_required_rerun_metric:{mk}")
+                continue
+            task_compared.append(mk)
+            all_compared_keys.add(mk)
+            pol = METRIC_COMPARISON_POLICY.get(mk, {"mode": "exact"})
+            used_policy[mk] = pol["mode"]
+            if pol["mode"] == "tolerance":
+                used_tolerances[mk] = {"abs_tol": float(pol["abs_tol"]), "rel_tol": float(pol["rel_tol"])}
+            ok_m, reason = _compare_metric_value(mk, c_metrics[mk], r_metrics[mk])
+            if not ok_m:
+                mismatches.append(f"{tid}.{mk}:{reason}")
+
+        # Check optional comparable metrics when present in either report
+        for mk in opt_keys:
+            if mk in c_metrics and mk not in r_metrics:
+                mismatches.append(f"{tid}:unexpected_optional_metric_absent_in_rerun:{mk}")
+                continue
+            if mk not in c_metrics and mk in r_metrics:
+                mismatches.append(f"{tid}:missing_optional_comparable_metric_in_claimed:{mk}")
+                continue
+            if mk in c_metrics and mk in r_metrics:
+                task_compared.append(mk)
+                all_compared_keys.add(mk)
+                pol = METRIC_COMPARISON_POLICY.get(mk, {"mode": "exact"})
+                used_policy[mk] = pol["mode"]
+                if pol["mode"] == "tolerance":
+                    used_tolerances[mk] = {"abs_tol": float(pol["abs_tol"]), "rel_tol": float(pol["rel_tol"])}
+                ok_m, reason = _compare_metric_value(mk, c_metrics[mk], r_metrics[mk])
+                if not ok_m:
+                    mismatches.append(f"{tid}.{mk}:{reason}")
+
+        compared_keys_by_task[tid] = sorted(task_compared)
+
+    claimed_digest = compute_comparable_evidence_digest(
+        suite=suite,
+        suite_version=suite_version,
+        amde_version=claimed_amde,
+        tasks_payload=claimed_tasks,
+        compared_keys_by_task=compared_keys_by_task,
+    )
+    rerun_digest = compute_comparable_evidence_digest(
+        suite=suite,
+        suite_version=suite_version,
+        amde_version=current_amde,
+        tasks_payload=rerun_results,
+        compared_keys_by_task=compared_keys_by_task,
+    )
+
+    reproduced = len(mismatches) == 0
+    status = "REPRODUCED" if reproduced else "UNVERIFIED"
     explanation = (
-        f"Selective independent rerun matched {len(claimed_tasks)}/{len(claimed_tasks)} task(s)."
-        if not mismatches
-        else f"Independent rerun found {len(mismatches)} discrepancy/discrepancies."
+        f"Selective independent rerun matched {len(claimed_tasks)}/{len(claimed_tasks)} task(s) "
+        f"across {len(all_compared_keys)} comparable metric key(s)."
+        if reproduced
+        else f"Independent rerun found {len(mismatches)} mismatch(es) under metric comparison policy."
     )
     result = {
         "verification_status": status,
-        "rerun_id": rerun["run_id"],
         "claimed_run_id": claimed["run_id"],
-        "tasks_rerun": selected_ids,
-        "matched_digest": rerun["reproducibility_metadata"]["report_digest_sha256"],
+        "rerun_id": rerun_ids[0] if len(rerun_ids) == 1 else f"multi:{len(rerun_ids)}:{rerun_ids[0]}",
+        "suite_version": suite_version,
+        "task_ids": selected_ids,
+        "task_versions": claimed_task_versions,
+        "claimed_result_digest": claimed_digest,
+        "rerun_result_digest": rerun_digest,
+        "matched_digest": rerun_digest if reproduced else None,
+        "compared_metric_keys": sorted(all_compared_keys),
+        "metric_comparison_policy": dict(sorted(used_policy.items())),
+        "tolerances": dict(sorted(used_tolerances.items())),
         "mismatches": mismatches,
         "explanation": explanation,
     }
     if output_path is not None:
-        from amde_actn.sanitize import write_json_atomic as _wja
-
-        _wja(output_path, result)
+        write_json_atomic(output_path, result)
     return result

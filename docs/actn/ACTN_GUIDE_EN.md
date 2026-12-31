@@ -30,7 +30,7 @@ amde-actn quick-test --output actn_quick.json
 
 Runs 8 lightweight offline checks (Python range, lazy heavy-ML import check, `python -m amde_v8 info`/`doctor`, invalid-input rejection, synthetic binary/multiclass/regression checks, and same-seed determinism check) with zero dataset downloads and zero neural networks. Typical duration is well under two minutes on a standard CPU (actual time depends on hardware).
 
-## 5. Standard Benchmark Suites
+## 5. ACTN Synthetic Benchmark Suites
 
 ```bash
 amde-actn benchmark list
@@ -42,7 +42,7 @@ amde-actn benchmark run runtime_memory --output actn_rt.json
 amde-actn benchmark run reproducibility --output actn_repro.json
 ```
 
-All suites (`benchmark_suite_version = "1.0.0"`) use deterministic in-memory synthetic datasets (`CC0-1.0`) and strictly separate correctness, predictive quality, runtime, memory, and reproducibility. Pass `--task <task_id>` to run an allowlisted subset.
+All suites (`benchmark_suite_version = "1.0.0"`) are **ACTN synthetic benchmark suites** (not external standardized leaderboards such as AMLB/TabArena). They use deterministic in-memory synthetic datasets (`CC0-1.0`) and strictly separate correctness, predictive quality, runtime, memory, and reproducibility. Pass `--task <task_id>` to run an allowlisted subset.
 
 ## 6. Report Inspection & Maintainer Tools
 
@@ -56,7 +56,7 @@ amde-actn report verify-rerun actn_quick.json --output verify.json
 ```
 
 - `summarize` detects duplicate digests and invalid/malformed JSON files, groups failures by `task_id` and `amde_version`, and intentionally disables tester rankings.
-- `verify-rerun` marks `REPRODUCED` **only** after an actual independent rerun matches task statuses and metric tolerances.
+- `verify-rerun` checks suite version, task version, task-to-suite membership, AMDE version compatibility, task seeds, missing/extra comparable metrics, and **all** comparable classification (`accuracy`, `balanced_accuracy`, `f1_macro`, `roc_auc`, `log_loss`, `brier`, `ece`) and regression (`rmse`, `mae`, `r2`) metrics using explicit exact/tolerance policies (runtime metrics are `non_comparable`). It marks `REPRODUCED` **only** after an actual independent rerun matches and records canonical comparable-evidence digests (`claimed_result_digest`, `rerun_result_digest`, `matched_digest`).
 
 ## 7. Bug Reporting
 
@@ -93,10 +93,11 @@ Designed for Python `>=3.10,<3.15` on Windows, Linux, and macOS. Check PR/CI evi
 
 ## 13. Known Limitations
 
-- Windows does not provide Linux cgroup v2 hard physical RSS limits (`os_hard_rss_enforced: false`; memory monitoring uses `psutil` RSS or `tracemalloc` fallback).
-- Cooperative wall-clock/memory limits check boundaries around tasks rather than preemptive OS killing on Windows.
-- `time_budget_s` runs remain wall-clock bounded; deterministic repeatability can vary on heavily loaded hardware.
-- Scientific disclosures remain unchanged: `medical_validity_status: NOT_ESTABLISHED`, `VOI: INSUFFICIENT_EVIDENCE_UNCALIBRATED`.
+- **Memory telemetry:** `max_observed_memory_mb` reflects cooperative periodic sampling (`100 ms` `psutil` RSS when installed) or `tracemalloc` Python heap fallback (not native RSS). Short spikes between samples may be missed; `os_hard_rss_enforced` is always `false`.
+- **Time & cancellation boundaries:** `time_budget_s` is passed to AMDE, `duration_s` is observed post-task, and hard subprocess timeouts apply only to compatibility subprocess probes (in-process ML tasks are cooperative). `SIGINT` sets a cooperative cancellation token — an actively running task may finish before the suite stops and exits `130`. Arbitrary native ML calls cannot be forcibly preempted.
+- **Browser inspector:** `web/actn.html` performs a lightweight **basic structure check only** — not authoritative full schema validation and never independent reproduction.
+- **Non-determinism:** `time_budget_s` runs remain wall-clock bounded; repeatability can vary on heavily loaded hardware.
+- **Scientific disclosures unchanged:** `medical_validity_status: NOT_ESTABLISHED`, `VOI: INSUFFICIENT_EVIDENCE_UNCALIBRATED`.
 
 ## 14. Troubleshooting
 

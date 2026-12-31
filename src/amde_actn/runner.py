@@ -52,12 +52,78 @@ def _sample_memory_mb() -> tuple[float | None, str]:
         import psutil  # type: ignore[import-not-found]
 
         rss = psutil.Process(os.getpid()).memory_info().rss
-        return round(rss / (1024.0 * 1024.0), 2), "psutil_rss"
+        return round(rss / (1024.0 * 1024.0), 2), "psutil_rss_sampled"
     except Exception:
         if tracemalloc.is_tracing():
             _, peak = tracemalloc.get_traced_memory()
             return round(peak / (1024.0 * 1024.0), 2), "tracemalloc_python_heap"
         return None, "unavailable"
+
+
+class _MemorySampler:
+    """Cooperative periodic RSS observer when psutil is installed (never claims exact continuous peak)."""
+
+    def __init__(self, interval_s: float = 0.1) -> None:
+        self.interval_s = interval_s
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.max_observed_mb: float | None = None
+        self.backend = "unavailable"
+        self.sampling_mode = "unavailable"
+        self.sampling_interval_ms: float | None = None
+        self._has_psutil = False
+
+    def _read_once(self) -> tuple[float | None, str]:
+        try:
+            import psutil  # type: ignore[import-not-found]
+
+            rss = psutil.Process(os.getpid()).memory_info().rss
+            return round(rss / (1024.0 * 1024.0), 2), "psutil_rss_sampled"
+        except Exception:
+            if tracemalloc.is_tracing():
+                _, peak = tracemalloc.get_traced_memory()
+                return round(peak / (1024.0 * 1024.0), 2), "tracemalloc_python_heap"
+            return None, "unavailable"
+
+    def _record(self, val: float | None, backend: str) -> None:
+        if val is not None:
+            self.max_observed_mb = val if self.max_observed_mb is None else max(self.max_observed_mb, val)
+        if backend != "unavailable":
+            self.backend = backend
+
+    def start(self) -> None:
+        try:
+            import psutil  # type: ignore[import-not-found]  # noqa: F401
+
+            self._has_psutil = True
+        except Exception:
+            self._has_psutil = False
+
+        val, backend = self._read_once()
+        self._record(val, backend)
+        if self._has_psutil:
+            self.sampling_mode = "periodic_psutil_rss"
+            self.sampling_interval_ms = round(self.interval_s * 1000.0, 1)
+            self._thread = threading.Thread(target=self._loop, name="actn-mem-sampler", daemon=True)
+            self._thread.start()
+        elif backend == "tracemalloc_python_heap":
+            self.sampling_mode = "boundary_tracemalloc_heap"
+            self.sampling_interval_ms = None
+        else:
+            self.sampling_mode = "unavailable"
+            self.sampling_interval_ms = None
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self.interval_s):
+            val, backend = self._read_once()
+            self._record(val, backend)
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+        val, backend = self._read_once()
+        self._record(val, backend)
 
 
 def _utc_iso() -> str:
@@ -101,8 +167,8 @@ def run_suite(
 
     task_results: list[dict[str, Any]] = []
     failure_details: list[dict[str, Any]] = []
-    peak_mem_mb: float | None = None
-    mem_backend = "unavailable"
+    sampler = _MemorySampler(interval_s=0.1)
+    sampler.start()
     t_suite_start = time.perf_counter()
 
     try:
@@ -172,9 +238,7 @@ def run_suite(
                 metrics = executor(spec, ctx)
                 dur = round(time.perf_counter() - t0, 4)
                 mem_after, mb_after = _sample_memory_mb()
-                mem_backend = mb_after if mb_after != "unavailable" else mem_backend
-                if mem_after is not None:
-                    peak_mem_mb = mem_after if peak_mem_mb is None else max(peak_mem_mb, mem_after)
+                sampler._record(mem_after, mb_after)
                 mem_delta = round(mem_after - mem_before, 2) if (mem_before is not None and mem_after is not None) else None
 
                 # Cooperative resource check (honest post-task wall/memory observation)
@@ -276,6 +340,7 @@ def run_suite(
                 if progress_cb:
                     progress_cb(f"[ACTN] FAILED {spec.task_id}: RUNTIME_EXCEPTION")
     finally:
+        sampler.stop()
         if started_tm and tracemalloc.is_tracing():
             tracemalloc.stop()
         if prev_handler is not None:
@@ -308,8 +373,15 @@ def run_suite(
         "environment": env,
         "resource_measurements": {
             "total_wall_s": total_wall,
-            "peak_memory_mb": peak_mem_mb,
-            "memory_backend": mem_backend,
+            "max_observed_memory_mb": sampler.max_observed_mb,
+            "memory_backend": sampler.backend,
+            "memory_sampling_mode": sampler.sampling_mode,
+            "sampling_interval_ms": sampler.sampling_interval_ms,
+            "sampling_note": (
+                "Cooperative periodic/boundary observation; short spikes between samples may be missed. "
+                "Python tracemalloc fallback measures Python heap only, not native process RSS. "
+                "Not a hard memory limit."
+            ),
             "max_threads_requested": int(max_threads),
             "os_hard_rss_enforced": False,
         },

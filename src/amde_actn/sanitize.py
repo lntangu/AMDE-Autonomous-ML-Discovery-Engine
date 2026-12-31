@@ -9,15 +9,16 @@ import os
 from pathlib import Path
 import platform
 import re
+import secrets
 from typing import Any
 
 from amde_actn.constants import MAX_REPORT_BYTES, MAX_STRING_FIELD_CHARS, MAX_TRACEBACK_CHARS
 
 _SENSITIVE_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
-    ("win_user_path", re.compile(r"(?i)[A-Za-z]:\\Users\\[^\\\s\"']+"), r"<HOME>"),
+    ("win_user_path", re.compile(r"(?i)[A-Za-z]:\\Users\\[^\\/:*?\"<>|\r\n]+"), r"<HOME>"),
     ("posix_home_path", re.compile(r"/home/[A-Za-z0-9._-]+"), "<HOME>"),
-    ("macos_user_path", re.compile(r"/Users/[A-Za-z0-9._-]+"), "<HOME>"),
-    ("wsl_win_user_path", re.compile(r"(?i)/mnt/[a-z]/Users/[^/\s\"']+"), "<HOME>"),
+    ("macos_user_path", re.compile(r"/Users/[^/:\"*?<>|\r\n]+"), "<HOME>"),
+    ("wsl_win_user_path", re.compile(r"(?i)/mnt/[a-z]/Users/[^/:\"*?<>|\r\n]+"), "<HOME>"),
     ("github_token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), "<REDACTED_TOKEN>"),
     ("github_pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "<REDACTED_TOKEN>"),
     ("pypi_token", re.compile(r"\bpypi-[A-Za-z0-9_-]{20,}\b"), "<REDACTED_TOKEN>"),
@@ -239,17 +240,32 @@ def resolve_safe_path(path_str: str | Path, *, base_dir: Path | None = None, mus
 
 
 def write_json_atomic(path: Path, payload: dict[str, Any]) -> int:
-    """Write strict RFC 8259 JSON atomically within MAX_REPORT_BYTES cap."""
+    """Write strict RFC 8259 JSON atomically using O_CREAT|O_EXCL temp creation (symlink-safe)."""
     data = (json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=True, allow_nan=False) + "\n").encode("utf-8")
     if len(data) > MAX_REPORT_BYTES:
         raise ValueError(f"Report exceeds maximum size cap ({len(data)} > {MAX_REPORT_BYTES} bytes)")
     safe_path = resolve_safe_path(path)
+    if safe_path.parent.is_symlink():
+        raise ValueError(f"Symlink parent directory forbidden: {safe_path.parent}")
     safe_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = safe_path.with_name(f".{safe_path.name}.{os.getpid()}.tmp")
+    if safe_path.exists() and safe_path.is_symlink():
+        raise ValueError(f"Symlink destination forbidden: {safe_path}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    tmp_path = safe_path.with_name(f".{safe_path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
+    fd = -1
     try:
-        tmp_path.write_bytes(data)
+        fd = os.open(str(tmp_path), flags, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fd = -1
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
         os.replace(tmp_path, safe_path)
     finally:
-        if tmp_path.exists():
+        if fd >= 0:
+            os.close(fd)
+        if tmp_path.exists() and not tmp_path.is_symlink():
             tmp_path.unlink(missing_ok=True)
     return len(data)

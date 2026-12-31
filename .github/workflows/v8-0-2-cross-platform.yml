@@ -86,6 +86,8 @@ jobs:
             tests/test_v8_neural_providers.py \
             tests/test_v8_0_2_qualification_fixes.py \
             scripts/release/verify_v7_1_public_surface.py \
+            src/amde_actn \
+            tests/actn/test_actn_core.py \
             --select F,B,E9
 
       - name: Run TD-001..005, symlink policy, neural provider, and manifest regression suites
@@ -105,7 +107,8 @@ jobs:
             tests/test_v8_security_and_hard_timeout.py \
             tests/test_v8_ultimate_campaign_regressions.py \
             tests/test_v8_neural_providers.py \
-            tests/unit/test_v7_1_1_challenger_regressions.py
+            tests/unit/test_v7_1_1_challenger_regressions.py \
+            tests/actn/test_actn_core.py
 
       - name: Enforce zero skipped symlink tests on POSIX runners
         shell: bash
@@ -189,6 +192,16 @@ jobs:
           assert vcli.is_file(), f"Missing console script: {vcli}"
           subprocess.run([sys.executable, "-m", "amde_v8", "--help"], check=True, stdout=subprocess.DEVNULL)
           subprocess.run([str(vcli), "--help"], check=True, stdout=subprocess.DEVNULL)
+          actn_cli = venv_root / ("Scripts/amde-actn.exe" if os.name == "nt" else "bin/amde-actn")
+          assert actn_cli.is_file(), f"Missing ACTN console script: {actn_cli}"
+          actn_info = json.loads(subprocess.check_output([str(actn_cli), "info"], text=True))
+          assert actn_info.get("automatic_upload") is False
+          assert actn_info.get("offline_only") is True
+          subprocess.run([sys.executable, "-m", "amde_actn", "benchmark", "list"], check=True, stdout=subprocess.DEVNULL)
+          compat_out = venv_root / "actn_compat_ci.json"
+          subprocess.run([str(actn_cli), "benchmark", "run", "compatibility", "--output", str(compat_out)], check=True)
+          subprocess.run([str(actn_cli), "report", "validate", str(compat_out)], check=True, stdout=subprocess.DEVNULL)
+          compat_out.unlink(missing_ok=True)
           bad = subprocess.run([sys.executable, "-m", "amde_v8", "--definitely-invalid"], capture_output=True, text=True)
           assert bad.returncode == 2, f"Expected exit code 2, got {bad.returncode}: {bad.stderr}"
           info_raw = subprocess.check_output([sys.executable, "-m", "amde_v8", "info"], text=True)

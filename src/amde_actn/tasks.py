@@ -462,3 +462,79 @@ def get_task_spec(task_id: str) -> TaskSpec:
     if task_id not in TASK_REGISTRY:
         raise ValueError(f"Unregistered/disallowed task_id: {task_id!r}")
     return TASK_REGISTRY[task_id]
+
+
+# --- Metric Comparison Policy for Independent Reproduction (verify-rerun) ---
+# Mode is one of: "exact", "tolerance", or "non_comparable".
+# Tolerance policy compares abs(a - b) <= max(abs_tol, rel_tol * max(abs(a), abs(b), 1e-12)).
+METRIC_COMPARISON_POLICY: dict[str, dict[str, Any]] = {
+    # Exact reproducibility / correctness / compatibility metrics
+    "supported": {"mode": "exact"},
+    "heavy_ml_loaded_count": {"mode": "exact"},
+    "cli_info_ok": {"mode": "exact"},
+    "cli_doctor_ok": {"mode": "exact"},
+    "bad_task_rejected": {"mode": "exact"},
+    "bad_budget_rejected": {"mode": "exact"},
+    "exact_match": {"mode": "exact"},
+    "engine_status": {"mode": "exact"},
+    "verification_status": {"mode": "exact"},
+    "n_train": {"mode": "exact"},
+    "n_test": {"mode": "exact"},
+    # Predictive quality — classification (tolerance-based across minor BLAS/platform variance)
+    "accuracy": {"mode": "tolerance", "abs_tol": 0.02, "rel_tol": 0.0},
+    "balanced_accuracy": {"mode": "tolerance", "abs_tol": 0.02, "rel_tol": 0.0},
+    "f1_macro": {"mode": "tolerance", "abs_tol": 0.02, "rel_tol": 0.0},
+    "roc_auc": {"mode": "tolerance", "abs_tol": 0.02, "rel_tol": 0.0},
+    "log_loss": {"mode": "tolerance", "abs_tol": 0.05, "rel_tol": 0.05},
+    "brier": {"mode": "tolerance", "abs_tol": 0.02, "rel_tol": 0.0},
+    "ece": {"mode": "tolerance", "abs_tol": 0.05, "rel_tol": 0.0},
+    # Predictive quality — regression (rejects material drift in RMSE/MAE/R2)
+    "rmse": {"mode": "tolerance", "abs_tol": 1e-4, "rel_tol": 0.02},
+    "mae": {"mode": "tolerance", "abs_tol": 1e-4, "rel_tol": 0.02},
+    "r2": {"mode": "tolerance", "abs_tol": 0.02, "rel_tol": 0.0},
+    # Hardware-dependent / informational (never compared as predictive correctness)
+    "elapsed_ms": {"mode": "non_comparable"},
+    "measured_wall_s": {"mode": "non_comparable"},
+    "present": {"mode": "non_comparable"},
+    "missing": {"mode": "non_comparable"},
+    "present_count": {"mode": "non_comparable"},
+    "missing_optional_count": {"mode": "non_comparable"},
+    "compared_metrics": {"mode": "non_comparable"},
+    "cli_version": {"mode": "non_comparable"},
+    "amde_v8_version": {"mode": "non_comparable"},
+    "python_minor": {"mode": "non_comparable"},
+}
+
+REQUIRED_COMPARABLE_METRICS_BY_SCHEMA: dict[str, tuple[str, ...]] = {
+    "compat_bool_v1": ("supported",),
+    "compat_lazy_v1": ("heavy_ml_loaded_count",),
+    "compat_cli_v1": ("cli_info_ok", "cli_doctor_ok"),
+    "compat_validation_v1": ("bad_task_rejected", "bad_budget_rejected"),
+    "compat_deps_v1": (),
+    "clf_metrics_v1": ("accuracy", "balanced_accuracy", "f1_macro", "log_loss", "roc_auc"),
+    "reg_metrics_v1": ("rmse", "mae", "r2"),
+    "repro_check_v1": ("exact_match",),
+    "runtime_v1": (),
+}
+
+ALLOWED_OPTIONAL_COMPARABLE_BY_SCHEMA: dict[str, tuple[str, ...]] = {
+    "clf_metrics_v1": ("brier", "ece", "engine_status", "verification_status", "n_train", "n_test"),
+    "reg_metrics_v1": ("engine_status", "verification_status", "n_train", "n_test"),
+    "repro_check_v1": ("accuracy", "roc_auc", "rmse"),
+    "runtime_v1": ("accuracy", "balanced_accuracy", "f1_macro", "log_loss", "roc_auc", "brier", "ece", "rmse", "mae", "r2", "engine_status", "verification_status", "n_train", "n_test"),
+}
+
+
+def get_comparable_metric_spec(spec: TaskSpec) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return `(required_comparable_keys, optional_comparable_keys)` for a registered TaskSpec."""
+    req = list(REQUIRED_COMPARABLE_METRICS_BY_SCHEMA.get(spec.expected_output_schema, ()))
+    if spec.expected_output_schema == "runtime_v1":
+        for mk in spec.metric_definitions:
+            if mk in METRIC_COMPARISON_POLICY and METRIC_COMPARISON_POLICY[mk]["mode"] != "non_comparable" and mk not in req:
+                req.append(mk)
+    elif spec.expected_output_schema == "repro_check_v1":
+        for mk in spec.metric_definitions:
+            if mk in ("roc_auc", "rmse", "accuracy") and mk not in req:
+                req.append(mk)
+    opt = tuple(k for k in ALLOWED_OPTIONAL_COMPARABLE_BY_SCHEMA.get(spec.expected_output_schema, ()) if k not in req)
+    return tuple(req), opt

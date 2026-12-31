@@ -27,7 +27,7 @@ amde-actn quick-test --output actn_quick.json
 
 Chạy 8 kiểm tra nhẹ ngoại tuyến (phiên bản Python, import lười không nạp thư viện ML nặng, `python -m amde_v8 info`/`doctor`, kiểm tra từ chối đầu vào lỗi, phân loại nhị phân/đa lớp/hồi quy tổng hợp và kiểm tra tái lập cùng seed). Không tải dữ liệu, không chạy mạng nơ-ron nặng. Mục tiêu khoảng dưới 2 phút trên CPU thông thường (thời gian thực tế tùy phần cứng).
 
-## 5. Bộ Benchmark Chuẩn
+## 5. Bộ Benchmark Tổng Hợp ACTN
 
 ```bash
 amde-actn benchmark list
@@ -39,7 +39,7 @@ amde-actn benchmark run runtime_memory --output actn_rt.json
 amde-actn benchmark run reproducibility --output actn_repro.json
 ```
 
-Toàn bộ tác vụ (`benchmark_suite_version = "1.0.0"`) dùng dữ liệu tổng hợp xác định trong bộ nhớ (`CC0-1.0`) và tách biệt rõ đúng đắn chức năng, chất lượng dự đoán, thời gian chạy, bộ nhớ và khả năng tái lập.
+Toàn bộ tác vụ (`benchmark_suite_version = "1.0.0"`) là **bộ benchmark tổng hợp ACTN** (không phải bảng xếp hạng chuẩn bên ngoài như AMLB/TabArena), dùng dữ liệu tổng hợp xác định trong bộ nhớ (`CC0-1.0`) và tách biệt rõ đúng đắn chức năng, chất lượng dự đoán, thời gian chạy, bộ nhớ và khả năng tái lập.
 
 ## 6. Kiểm tra báo cáo & Công cụ bảo trì
 
@@ -52,7 +52,7 @@ amde-actn report export-repro actn_quick.json --output repro.json
 amde-actn report verify-rerun actn_quick.json --output verify.json
 ```
 
-Trạng thái `REPRODUCED` chỉ được gán khi chạy lại độc lập (`verify-rerun`) thực sự khớp kết quả trong ngưỡng sai số — không tự chứng nhận. `summarize` phát hiện tệp trùng/hỏng và không xếp hạng người đóng góp.
+Trạng thái `REPRODUCED` chỉ được gán khi chạy lại độc lập (`verify-rerun`) kiểm tra đủ phiên bản suite, phiên bản tác vụ, tư cách thành viên suite, phiên bản AMDE, seed và **mọi chỉ số có thể so sánh** (`accuracy`, `balanced_accuracy`, `f1_macro`, `roc_auc`, `log_loss`, `brier`, `ece`, `rmse`, `mae`, `r2` cùng các cờ chính xác); lưu digest bằng chứng chuẩn hóa (`claimed_result_digest`, `rerun_result_digest`, `matched_digest`). Không tự chứng nhận. `summarize` phát hiện tệp trùng/hỏng và không xếp hạng người đóng góp.
 
 ## 7. Báo lỗi
 
@@ -89,8 +89,9 @@ Hỗ trợ Python `>=3.10,<3.15` trên Windows, Linux và macOS (xem bằng ch�
 
 ## 13. Giới hạn đã biết
 
-- Windows không có giới hạn RSS vật lý cứng kiểu Linux cgroup v2 (`os_hard_rss_enforced: false`).
-- Kiểm tra ngân sách thời gian/bộ nhớ mang tính hợp tác sau mỗi tác vụ.
+- **Đo bộ nhớ:** `max_observed_memory_mb` là mức quan sát lớn nhất từ lấy mẫu định kỳ `100 ms` (`psutil` RSS nếu có) hoặc `tracemalloc` (chỉ đo Python heap, không đo RSS native). Có thể bỏ sót đỉnh ngắn giữa hai lần lấy mẫu; `os_hard_rss_enforced` luôn là `false`.
+- **Ngân sách thời gian & hủy bỏ:** `time_budget_s` truyền cho AMDE, `duration_s` đo sau khi tác vụ xong, timeout cứng chỉ áp dụng cho subprocess kiểm tra tương thích. `SIGINT` đặt cờ hủy hợp tác — tác vụ đang chạy có thể cần kết thúc trước khi dừng và trả mã thoát `130`. Không ép ngắt luồng/mã native tùy ý.
+- **Trình kiểm tra trên web:** `web/actn.html` chỉ thực hiện **kiểm tra cấu trúc cơ bản** — không thay thế `amde-actn report validate` hay `verify-rerun`.
 - Tác vụ giới hạn bởi `time_budget_s` có thể dao động trên máy tải nặng.
 - Công bố khoa học giữ nguyên: `medical_validity_status: NOT_ESTABLISHED`, `VOI: INSUFFICIENT_EVIDENCE_UNCALIBRATED`.
 

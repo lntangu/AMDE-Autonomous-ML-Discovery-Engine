@@ -67,7 +67,7 @@ amde-actn report summarize ./reports/
     <section id="inspector" class="section" aria-labelledby="inspector-title">
       <h2 id="inspector-title">Client-Side Report Inspector (In-Memory Only)</h2>
       <article class="card">
-        <p>Select a local ACTN v1.0.0 JSON report to inspect its structure right in your browser. <strong>Zero network requests are made</strong> — the file stays strictly in local browser memory.</p>
+        <p>Select a local ACTN v1.0.0 JSON report to run a lightweight <strong>basic structure check</strong> right in your browser. <strong>This is NOT the authoritative full schema validator and never establishes independent reproduction.</strong> For complete validation run <code>amde-actn report validate &lt;file&gt;</code>; for independent reproduction run <code>amde-actn report verify-rerun &lt;file&gt;</code>. <strong>Zero network requests are made</strong> — the file stays strictly in local browser memory.</p>
         <label for="actn-report-file">Choose local ACTN JSON report (max 5 MiB):</label>
         <input id="actn-report-file" type="file" accept=".json,application/json" />
         <div id="actn-inspector-status" class="status-banner mt-1" role="status" hidden></div>

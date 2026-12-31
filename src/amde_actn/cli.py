@@ -164,7 +164,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     },
                     as_json=False,
                 )
-            return 130 if rep["execution_status"] == "CANCELLED" else (0 if rep["execution_status"] == "PASSED" else 1)
+            any_cancelled = any(r["status"] == "CANCELLED" for r in rep["task_results"])
+            any_failed = any(r["status"] == "FAILED" for r in rep["task_results"])
+            return 130 if (rep["execution_status"] == "CANCELLED" or (any_cancelled and not any_failed)) else (0 if rep["execution_status"] == "PASSED" else 1)
 
         if args.command == "benchmark":
             if args.bm_cmd == "list":
@@ -202,7 +204,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     },
                     as_json=False,
                 )
-            return 130 if rep["execution_status"] == "CANCELLED" else (0 if rep["execution_status"] == "PASSED" else 1)
+            any_cancelled = any(r["status"] == "CANCELLED" for r in rep["task_results"])
+            any_failed = any(r["status"] == "FAILED" for r in rep["task_results"])
+            return 130 if (rep["execution_status"] == "CANCELLED" or (any_cancelled and not any_failed)) else (0 if rep["execution_status"] == "PASSED" else 1)
 
         if args.command == "report":
             if args.rep_cmd == "inspect":

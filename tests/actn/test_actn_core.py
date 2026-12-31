@@ -337,4 +337,321 @@ def test_amde_core_does_not_import_actn_and_static_web_page_is_csp_safe() -> Non
     # Only external script reference allowed (zero inline script body)
     assert '<script src="./actn.js" defer></script>' in html
     assert html.count("<script") == 1
+    assert "Basic structure check" in html or "basic structure check" in html
+    assert "NOT the authoritative full schema validator" in html
+
+
+def _resign_report(rep: dict) -> dict:
+    rep["reproducibility_metadata"]["report_digest_sha256"] = compute_report_digest(rep)
+    return rep
+
+
+def test_verify_rerun_policy_real_and_tampered_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import amde_actn.maintainer as maint
+
+    # A. Real end-to-end binary reproduction
+    bin_path = tmp_path / "bin.json"
+    bin_rep = run_suite("binary_classification", task_ids=["std.bin.linear_sep_v1"], time_budget_s=5.0, max_threads=1, output_path=bin_path)
+    # Verify non-comparable elapsed_ms tampering does NOT break reproduction
+    bin_rep_timing = copy.deepcopy(bin_rep)
+    bin_rep_timing["run_id"] = "actn-different-run-id-001"
+    bin_rep_timing["started_at"] = "2025-01-01T00:00:00Z"
+    bin_rep_timing["task_results"][0]["metrics"]["elapsed_ms"] = 999999.0
+    _resign_report(bin_rep_timing)
+    bin_timing_path = tmp_path / "bin_timing.json"
+    bin_timing_path.write_text(json.dumps(bin_rep_timing), encoding="utf-8")
+
+    real_ver = verify_by_rerun(bin_timing_path, time_budget_s=5.0, max_threads=1)
+    assert real_ver["verification_status"] == "REPRODUCED", real_ver
+    assert real_ver["matched_digest"] == real_ver["rerun_result_digest"] == real_ver["claimed_result_digest"]
+    for mk in ("accuracy", "balanced_accuracy", "f1_macro", "log_loss", "roc_auc"):
+        assert mk in real_ver["compared_metric_keys"]
+
+    # Stub run_suite with the REAL captured binary rerun output for fast tamper matrix (B-E, I-L)
+    monkeypatch.setattr(maint, "run_suite", lambda *a, **kw: copy.deepcopy(bin_rep))
+
+    for metric, bad_val in (
+        ("accuracy", 0.50),             # B
+        ("roc_auc", 0.51),              # C
+        ("balanced_accuracy", 0.50),    # D1
+        ("f1_macro", 0.50),             # D2
+        ("log_loss", 2.50),             # E
+    ):
+        tampered = copy.deepcopy(bin_rep)
+        orig = tampered["task_results"][0]["metrics"][metric]
+        tampered["task_results"][0]["metrics"][metric] = bad_val if abs(orig - bad_val) > 0.1 else 0.99
+        _resign_report(tampered)
+        tp = tmp_path / f"tamper_{metric}.json"
+        tp.write_text(json.dumps(tampered), encoding="utf-8")
+        res = verify_by_rerun(tp)
+        assert res["verification_status"] == "UNVERIFIED", (metric, res)
+        assert res["matched_digest"] is None
+        assert any(metric in m for m in res["mismatches"]), res
+
+    # I1. Missing required comparable metric -> UNVERIFIED
+    missing_m = copy.deepcopy(bin_rep)
+    del missing_m["task_results"][0]["metrics"]["roc_auc"]
+    _resign_report(missing_m)
+    mp = tmp_path / "missing_roc.json"
+    mp.write_text(json.dumps(missing_m), encoding="utf-8")
+    res_miss = verify_by_rerun(mp)
+    assert res_miss["verification_status"] == "UNVERIFIED"
+    assert any("missing_required_claimed_metric:roc_auc" in m for m in res_miss["mismatches"])
+
+    # I2. Extra unexplained comparable metric -> UNVERIFIED
+    extra_m = copy.deepcopy(bin_rep)
+    extra_m["task_results"][0]["metrics"]["rmse"] = 0.123
+    _resign_report(extra_m)
+    ep = tmp_path / "extra_rmse.json"
+    ep.write_text(json.dumps(extra_m), encoding="utf-8")
+    res_extra = verify_by_rerun(ep)
+    assert res_extra["verification_status"] == "UNVERIFIED"
+    assert any("unexpected_extra_comparable_metric:rmse" in m for m in res_extra["mismatches"])
+
+    # J1. Suite version mismatch -> UNVERIFIED
+    bad_sv = copy.deepcopy(bin_rep)
+    bad_sv["benchmark_suite_version"] = "2.0.0"
+    _resign_report(bad_sv)
+    svp = tmp_path / "bad_sv.json"
+    svp.write_text(json.dumps(bad_sv), encoding="utf-8")
+    res_sv = verify_by_rerun(svp)
+    assert res_sv["verification_status"] == "UNVERIFIED"
+    assert any("suite_version_mismatch" in m for m in res_sv["mismatches"])
+
+    # J2. AMDE version mismatch -> UNVERIFIED
+    bad_av = copy.deepcopy(bin_rep)
+    bad_av["amde_version"] = "9.9.9"
+    _resign_report(bad_av)
+    avp = tmp_path / "bad_av.json"
+    avp.write_text(json.dumps(bad_av), encoding="utf-8")
+    res_av = verify_by_rerun(avp)
+    assert res_av["verification_status"] == "UNVERIFIED"
+    assert any("amde_version_mismatch" in m for m in res_av["mismatches"])
+
+    # K1. Task version mismatch -> UNVERIFIED
+    bad_tv = copy.deepcopy(bin_rep)
+    bad_tv["task_results"][0]["task_version"] = "9.0.0"
+    _resign_report(bad_tv)
+    tvp = tmp_path / "bad_tv.json"
+    tvp.write_text(json.dumps(bad_tv), encoding="utf-8")
+    res_tv = verify_by_rerun(tvp)
+    assert res_tv["verification_status"] == "UNVERIFIED"
+    assert any("task_version_mismatch" in m for m in res_tv["mismatches"])
+
+    # K2. Task not in suite -> UNVERIFIED
+    bad_mem = copy.deepcopy(bin_rep)
+    bad_mem["benchmark_suite"] = "regression"
+    _resign_report(bad_mem)
+    memp = tmp_path / "bad_mem.json"
+    memp.write_text(json.dumps(bad_mem), encoding="utf-8")
+    res_mem = verify_by_rerun(memp)
+    assert res_mem["verification_status"] == "UNVERIFIED"
+    assert any("task_not_in_suite" in m for m in res_mem["mismatches"])
+
+    # L. Unknown task ID -> QUARANTINED
+    unk = copy.deepcopy(bin_rep)
+    unk["task_results"][0]["task_id"] = "evil.injected.task"
+    _resign_report(unk)
+    up = tmp_path / "unk.json"
+    up.write_text(json.dumps(unk), encoding="utf-8")
+    res_unk = verify_by_rerun(up)
+    assert res_unk["verification_status"] == "QUARANTINED"
+
+    # M. Real regression reproduction + tampered RMSE / MAE / R2 (F, G, H)
+    monkeypatch.undo()
+    reg_path = tmp_path / "reg.json"
+    reg_rep = run_suite("regression", task_ids=["std.reg.linear_noisy_v1"], time_budget_s=5.0, max_threads=1, output_path=reg_path)
+    reg_ver = verify_by_rerun(reg_path, time_budget_s=5.0, max_threads=1)
+    assert reg_ver["verification_status"] == "REPRODUCED", reg_ver
+    for mk in ("rmse", "mae", "r2"):
+        assert mk in reg_ver["compared_metric_keys"]
+
+    monkeypatch.setattr(maint, "run_suite", lambda *a, **kw: copy.deepcopy(reg_rep))
+    for metric, delta in (("rmse", 10.0), ("mae", 8.0), ("r2", -0.25)):
+        t_reg = copy.deepcopy(reg_rep)
+        t_reg["task_results"][0]["metrics"][metric] = float(t_reg["task_results"][0]["metrics"][metric]) + delta
+        _resign_report(t_reg)
+        trp = tmp_path / f"tamper_reg_{metric}.json"
+        trp.write_text(json.dumps(t_reg), encoding="utf-8")
+        res_r = verify_by_rerun(trp)
+        assert res_r["verification_status"] == "UNVERIFIED", (metric, res_r)
+        assert res_r["matched_digest"] is None
+        assert any(metric in m for m in res_r["mismatches"]), res_r
+
+
+def test_memory_sampling_semantics_and_resource_disclosure() -> None:
+    rep = run_suite("compatibility", task_ids=["compat.python_version"])
+    rm = rep["resource_measurements"]
+    assert "peak_memory_mb" not in rm
+    assert "max_observed_memory_mb" in rm
+    assert rm["os_hard_rss_enforced"] is False
+    assert rm["memory_sampling_mode"] in ("periodic_psutil_rss", "boundary_tracemalloc_heap", "unavailable")
+    assert "sampling_note" in rm
+
+
+def test_cancellation_between_tasks_and_real_sigint_subprocess(tmp_path: Path) -> None:
+    # Real subprocess SIGINT test verifying cooperative finish, next task skipped, handler restored, exit 130
+    out_file = tmp_path / "sigint_report.json"
+    code = f"""
+import signal, sys, time
+from pathlib import Path
+from amde_actn import cli, tasks
+
+orig_handler = signal.getsignal(signal.SIGINT)
+called = {{"n": 0}}
+def fake_task(spec, ctx):
+    called["n"] += 1
+    if called["n"] == 1:
+        signal.raise_signal(signal.SIGINT)
+        time.sleep(0.05)
+    return {{"supported": True}}
+
+orig_py = tasks.EXECUTOR_REGISTRY["compat_python"]
+orig_lazy = tasks.EXECUTOR_REGISTRY["compat_lazy_import"]
+tasks.EXECUTOR_REGISTRY["compat_python"] = fake_task
+tasks.EXECUTOR_REGISTRY["compat_lazy_import"] = fake_task
+try:
+    rc = cli.main(["benchmark", "run", "compatibility", "--task", "compat.python_version", "--task", "compat.amde_import_lazy", "--output", {str(out_file)!r}])
+finally:
+    tasks.EXECUTOR_REGISTRY["compat_python"] = orig_py
+    tasks.EXECUTOR_REGISTRY["compat_lazy_import"] = orig_lazy
+assert signal.getsignal(signal.SIGINT) == orig_handler, "SIGINT handler not restored"
+print(f"RC={{rc}}")
+raise SystemExit(0 if rc == 130 else 1)
+"""
+    proc = subprocess.run([sys.executable, "-c", code], check=False, capture_output=True, text=True, timeout=30)
+    assert proc.returncode == 0, f"stdout={proc.stdout}\nstderr={proc.stderr}"
+    assert "RC=130" in proc.stdout
+    rep = load_report_file(out_file)
+    ok, errs, _ = validate_report_dict(rep)
+    assert ok, errs
+    statuses = [r["status"] for r in rep["task_results"]]
+    assert statuses == ["CANCELLED", "CANCELLED"] or statuses == ["PASSED", "CANCELLED"], statuses
+
+
+def test_task_registry_consistency_and_static_offline_security() -> None:
+    import re as _re
+    from amde_actn.schema import TASK_ID_RE
+    from amde_actn.tasks import EXECUTOR_REGISTRY
+
+    used_executors = set()
+    for tid, spec in TASK_REGISTRY.items():
+        assert tid == spec.task_id
+        assert TASK_ID_RE.match(tid)
+        assert tid in SUITE_DEFINITIONS[spec.suite], (tid, spec.suite)
+        assert spec.executor_key in EXECUTOR_REGISTRY
+        assert spec.license
+        assert spec.amde_version_constraint
+        used_executors.add(spec.executor_key)
+    assert used_executors == set(EXECUTOR_REGISTRY)
+
+    src_dir = Path(__file__).resolve().parents[2] / "src" / "amde_actn"
+    forbidden_re = _re.compile(r"\b(urllib|requests|httpx|http\.client|socket|pickle|eval|exec)\b|shell\s*=\s*True")
+    for py_file in sorted(src_dir.glob("*.py")):
+        txt = py_file.read_text(encoding="utf-8")
+        # Ignore comments/docstrings naively via AST? Check code lines only via simple check:
+        for lineno, line in enumerate(txt.splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith("#") or stripped.startswith('"') or stripped.startswith("'"):
+                continue
+            if "import " in stripped or "shell=" in stripped or stripped.startswith(("eval(", "exec(")):
+                assert not forbidden_re.search(stripped), f"{py_file.name}:{lineno}: {stripped}"
+
+
+def test_privacy_spaces_and_symlink_safe_atomic_write(tmp_path: Path) -> None:
+    dirty = (
+        r"Win C:\Users\Jane Doe\secret\proj.py "
+        "Mac /Users/Jane Doe/work/file.py "
+        "WSL /mnt/c/Users/Jane Doe/x.py "
+        "AWS AKIAIOSFODNN7EXAMPLE "
+        "Google AIzaSyDummyKeyValue123456789012345678 "
+        "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+    )
+    cleaned, _hits = sanitize_text(dirty)
+    for leaked in ("Jane Doe", "AKIAIOSFODNN7EXAMPLE", "AIzaSyDummyKey", "eyJhbGciOiJIUz"):
+        assert leaked not in cleaned, (leaked, cleaned)
+
+    # Atomic write creates valid file with no leftover temp files
+    from amde_actn.sanitize import write_json_atomic
+
+    dest = tmp_path / "safe_out.json"
+    n = write_json_atomic(dest, {"ok": True})
+    assert n > 0 and dest.is_file()
+    assert not list(tmp_path.glob("*.tmp"))
+
+    # Symlink destination test (strict on POSIX; skips only on unprivileged Windows)
+    try:
+        sym = tmp_path / "link.json"
+        sym.symlink_to(dest)
+    except (OSError, NotImplementedError) as exc:
+        if sys.platform == "win32":
+            pytest.skip(f"BLOCKED_PLATFORM: OS symlink privilege unavailable ({exc})")
+        raise
+    with pytest.raises(ValueError, match="Symlink"):
+        write_json_atomic(sym, {"evil": True})
+    with pytest.raises(ValueError, match="Symlink"):
+        load_report_file(sym)
+
+
+def test_web_inspector_js_all_10_cases_via_node() -> None:
+    import shutil
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available in environment")
+    js_path = Path(__file__).resolve().parents[2] / "web" / "actn.js"
+    valid_rep = run_suite("compatibility", task_ids=["compat.python_version"])
+    script = f"""
+const assert = require("node:assert/strict");
+const {{ inspectActnReportObject }} = require({json.dumps(str(js_path))});
+const base = {json.dumps(valid_rep)};
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+// 10. Valid local report
+const ok = inspectActnReportObject(clone(base), 1000);
+assert.equal(ok.basic_structure_check_passed, true);
+assert.equal(ok.authoritative_full_validation, false);
+assert.equal(ok.independent_reproduction_established, false);
+assert.match(ok.message, /Basic structure check passed/);
+
+// 1. Missing top-level field
+const c1 = clone(base); delete c1.run_id;
+assert.equal(inspectActnReportObject(c1, 1000).basic_structure_check_passed, false);
+
+// 2. Invalid execution_status
+const c2 = clone(base); c2.execution_status = "BOGUS";
+assert.equal(inspectActnReportObject(c2, 1000).basic_structure_check_passed, false);
+
+// 3. Invalid verification_status
+const c3 = clone(base); c3.verification_status = "TRUST_ME";
+assert.equal(inspectActnReportObject(c3, 1000).basic_structure_check_passed, false);
+
+// 4. Incorrect automatic_upload flag
+const c4 = clone(base); c4.reproducibility_metadata.automatic_upload = true;
+assert.equal(inspectActnReportObject(c4, 1000).basic_structure_check_passed, false);
+
+// 5. Malformed nested task result
+const c5 = clone(base); c5.task_results = ["not-an-object"];
+assert.equal(inspectActnReportObject(c5, 1000).basic_structure_check_passed, false);
+
+// 6. Impossible metric value
+const c6 = clone(base); c6.task_results[0].metrics.roc_auc = 1.5;
+assert.equal(inspectActnReportObject(c6, 1000).basic_structure_check_passed, false);
+
+// 7. Contradictory task and report status
+const c7 = clone(base); c7.task_results[0].status = "FAILED";
+assert.equal(inspectActnReportObject(c7, 1000).basic_structure_check_passed, false);
+
+// 8. Fabricated REPRODUCED evidence
+const c8 = clone(base); c8.verification_status = "REPRODUCED";
+assert.equal(inspectActnReportObject(c8, 1000).basic_structure_check_passed, false);
+
+// 9. Oversized report
+assert.equal(inspectActnReportObject(clone(base), 5 * 1024 * 1024 + 1).basic_structure_check_passed, false);
+
+console.log("WEB_JS_10_OF_10_PASS");
+"""
+    proc = subprocess.run([node, "-e", script], check=False, capture_output=True, text=True, timeout=20)
+    assert proc.returncode == 0, f"stdout={proc.stdout}\nstderr={proc.stderr}"
+    assert "WEB_JS_10_OF_10_PASS" in proc.stdout
 

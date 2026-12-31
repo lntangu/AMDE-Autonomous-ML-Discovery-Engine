@@ -50,11 +50,14 @@
     },
     "resource_measurements": {
       "type": "object",
-      "required": ["total_wall_s", "peak_memory_mb", "memory_backend", "max_threads_requested"],
+      "required": ["total_wall_s", "max_observed_memory_mb", "memory_backend", "max_threads_requested"],
       "properties": {
         "total_wall_s": { "type": "number", "minimum": 0 },
-        "peak_memory_mb": { "type": ["number", "null"], "minimum": 0 },
+        "max_observed_memory_mb": { "type": ["number", "null"], "minimum": 0 },
         "memory_backend": { "type": "string" },
+        "memory_sampling_mode": { "type": "string" },
+        "sampling_interval_ms": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "sampling_note": { "type": "string" },
         "max_threads_requested": { "type": "integer", "minimum": 1 },
         "os_hard_rss_enforced": { "type": "boolean" }
       }
@@ -140,9 +143,19 @@
     },
     "reproduction_evidence": {
       "type": "object",
+      "required": ["rerun_id", "suite_version", "matched_digest", "claimed_result_digest", "rerun_result_digest", "compared_metric_keys"],
       "properties": {
         "rerun_id": { "type": "string" },
-        "matched_digest": { "type": "string" },
+        "claimed_run_id": { "type": "string" },
+        "suite_version": { "type": "string" },
+        "task_ids": { "type": "array" },
+        "task_versions": { "type": "object" },
+        "claimed_result_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "rerun_result_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "matched_digest": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "compared_metric_keys": { "type": "array" },
+        "metric_comparison_policy": { "type": "object" },
+        "tolerances": { "type": "object" },
         "mismatches": { "type": "array" },
         "explanation": { "type": "string" }
       }
