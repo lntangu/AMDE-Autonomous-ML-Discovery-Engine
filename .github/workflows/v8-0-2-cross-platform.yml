@@ -49,9 +49,10 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Install dev, v8-classic, and PEP 517 build dependencies
+      - name: Install dev, v8-classic, pillow (test-only), and PEP 517 build dependencies
+        shell: bash
         run: |
-          python -m pip install --upgrade pip "build>=1.0" "setuptools>=84.1.0" pyyaml
+          python -m pip install --upgrade pip "build>=1.0" "setuptools>=84.1.0" "ruff==0.17.8" "pillow>=10.0" pyyaml
           python -m pip install -e ".[dev,v8-classic]"
 
       - name: Probe symlink capability (mandatory on Linux and macOS)
@@ -68,6 +69,7 @@ jobs:
           PY
 
       - name: Lint cross-platform test changes
+        shell: bash
         run: |
           ruff check \
             tests/_symlink_support.py \
@@ -141,6 +143,7 @@ jobs:
           PY
 
       - name: Repository layout, governance, PWA, public surface, and V7.5 provenance validators
+        shell: bash
         run: |
           python scripts/validate_repo_layout.py --repo-root .
           python scripts/validate_governance.py --repo-root . --require-failure-records
@@ -173,28 +176,69 @@ jobs:
             VCLI=.venv_smoke/Scripts/amde-v8.exe
           fi
           "$VPY" -m pip install --upgrade pip
-          "$VPY" -m pip install "${WHEEL}[v8-classic]"
-          "$VPY" -m pip check
-          "$VPY" -m amde_v8 --help > /dev/null
-          "$VCLI" --help > /dev/null
           "$VPY" - <<'PY'
-          import json, subprocess, sys, tempfile
+          import glob, json, os, shutil, subprocess, sys, tempfile
+          from pathlib import Path
+
+          whl = Path(sorted(glob.glob("dist_ci/*.whl"))[0]).resolve()
+          req = f"amde-automl[v8-classic] @ {whl.as_uri()}"
+          subprocess.run([sys.executable, "-m", "pip", "install", req], check=True)
+          subprocess.run([sys.executable, "-m", "pip", "check"], check=True)
+          venv_root = Path(sys.executable).resolve().parents[1]
+          vcli = venv_root / ("Scripts/amde-v8.exe" if os.name == "nt" else "bin/amde-v8")
+          assert vcli.is_file(), f"Missing console script: {vcli}"
+          subprocess.run([sys.executable, "-m", "amde_v8", "--help"], check=True, stdout=subprocess.DEVNULL)
+          subprocess.run([str(vcli), "--help"], check=True, stdout=subprocess.DEVNULL)
+          bad = subprocess.run([sys.executable, "-m", "amde_v8", "--definitely-invalid"], capture_output=True, text=True)
+          assert bad.returncode == 2, f"Expected exit code 2, got {bad.returncode}: {bad.stderr}"
+          info_raw = subprocess.check_output([sys.executable, "-m", "amde_v8", "info"], text=True)
+          info = json.loads(info_raw)
+          assert info.get("heavy_ml_loaded") is False, f"Expected lazy import: {info}"
+
+          smoke_code = f"""
+          import importlib, json, shutil, tempfile
+          from pathlib import Path
+          import amde, amde_v8
           from sklearn.datasets import load_wine
           from sklearn.model_selection import train_test_split
           from amde_v8.discovery_engine import AdaptiveDiscoveryEngine
 
-          info_raw = subprocess.check_output([sys.executable, "-m", "amde_v8", "info"], text=True)
-          info = json.loads(info_raw)
-          assert info.get("heavy_ml_loaded") is False, f"Expected lazy import: {info}"
+          vroot = Path({str(venv_root)!r}).resolve()
+          for m in (amde, amde_v8):
+              mp = Path(m.__file__).resolve()
+              assert vroot in mp.parents, f"Imported outside venv: {{m.__name__}} -> {{mp}}"
           X, y = load_wine(return_X_y=True)
           Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
-          with tempfile.TemporaryDirectory(prefix="amde_ci_smoke_") as td:
+          td = tempfile.mkdtemp(prefix="amde_ci_smoke_")
+          try:
               rep = AdaptiveDiscoveryEngine(td).discover_tabular(
                   Xtr, ytr, X_test=Xte, y_test=yte,
                   task="classification", time_budget_s=15.0, seed=42, n_jobs=1,
               )
+          finally:
+              shutil.rmtree(td, ignore_errors=True)
           auc = rep.test_metrics.get("roc_auc")
-          assert isinstance(auc, float) and auc >= 0.85, f"Unexpected Wine ROC AUC: {rep.test_metrics}"
-          print(f"SMOKE_OK wine_roc_auc={auc:.6f} heavy_ml_loaded={info['heavy_ml_loaded']}")
+          assert isinstance(auc, float) and auc >= 0.85, f"Unexpected Wine ROC AUC: {{rep.test_metrics}}"
+          print(f"SMOKE_OK version={{amde_v8.__version__}} wine_roc_auc={{auc:.6f}} heavy_ml_loaded={info['heavy_ml_loaded']}")
+          """
+          # Run smoke in a clean env without PYTHONPATH so imports strictly resolve inside .venv_smoke
+          clean_env = {k: v for k, v in os.environ.items() if k.upper() != "PYTHONPATH"}
+          subprocess.run([sys.executable, "-c", smoke_code], env=clean_env, check=True)
+          subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "amde-automl"], check=True)
+          post = subprocess.run(
+              [
+                  sys.executable,
+                  "-c",
+                  "import importlib\n"
+                  "for m in ('amde', 'amde_v8'):\n"
+                  "    try:\n"
+                  "        importlib.import_module(m)\n"
+                  "    except ModuleNotFoundError:\n"
+                  "        continue\n"
+                  "    raise SystemExit(f'{m} still importable after uninstall')",
+              ],
+              env=clean_env,
+              check=True,
+          )
+          assert post.returncode == 0
           PY
-          "$VPY" -m pip uninstall -y amde-automl
