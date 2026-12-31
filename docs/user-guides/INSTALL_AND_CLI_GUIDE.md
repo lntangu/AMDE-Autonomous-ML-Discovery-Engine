@@ -5,8 +5,9 @@ Official unified repository: **`lntangu/AMDE-Autonomous-ML-Discovery-Engine`** (
 Three logical product profiles (`classic`, `aim`, `full`) share one unified stdlib-first package (`amde-automl==8.0.1`, `dependencies = []`). See [`docs/product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md`](../product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md) and [`docs/api/AMDE_V8_API_AND_CLI_REFERENCE.md`](../api/AMDE_V8_API_AND_CLI_REFERENCE.md).
 
 > **Distribution Status (`2026-12-30`):**
+> - **PyPI (`amde-automl`):** **LIVE at `8.0.1`** (run [`52724228774`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52724228774), PEP 740 attested; see [`PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](../security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md)).
+> - **TestPyPI (`amde-automl`):** **LIVE at `8.0.1`** (run [`52722783458`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52722783458)).
 > - **GitHub Releases (`v8.0.1`):** Current published V8 release (`20` verified assets, `5/5` keyless Sigstore bundles).
-> - **PyPI (`amde-automl`):** Currently **`7.1.1`** — `8.0.1` is **not** published on PyPI yet (production Trusted Publishing upload awaits explicit owner approval).
 > - **Pure-Python wheel:** Built with `AMDE_DISABLE_NATIVE_BUILD=1`; ships **zero** compiled Rust/C99 binaries (`native_backend: python_fallback`).
 > - **`amde-v7-native` (`7.1.1`):** V7.1.1-only CUDA-free Rust package — **not** a V8 package.
 
@@ -18,9 +19,9 @@ Three logical product profiles (`classic`, `aim`, `full`) share one unified stdl
 | Windows x86_64 | `3.10–3.14` | `AMDE CI` + `V7.5/V8 Unified Platform CI` | Physical RSS `UNSUPPORTED`; opt-in commit-charge containment via `allow_win32_commit_limit=True` (`ENFORCED_COMMIT_ONLY`, see [WINDOWS_JOB_OBJECT_DESIGN.md](../architecture/WINDOWS_JOB_OBJECT_DESIGN.md)) |
 | macOS ARM64 | `3.12` | `V7.5/V8 Unified Platform CI` | `UNSUPPORTED` |
 
-## Official Wheel Install (`v8.0.1` GitHub Release)
+## Official Install (PyPI Primary + GitHub Release Mirror)
 
-Verified wheel URL (`SHA-256: 53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`):
+Verified wheel SHA-256 (`53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`):
 
 ```text
 https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501
@@ -32,8 +33,10 @@ https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
-python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
+python -m pip install "amde-automl[v8-classic]==8.0.1"
+# Alternative SHA-256-pinned GitHub Release wheel:
+# WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
+# python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
 python -m pip check
 ```
 
@@ -42,8 +45,10 @@ python -m pip check
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-$WHEEL_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
-.\.venv\Scripts\python.exe -m pip install "amde-automl[v8-classic] @ $WHEEL_URL"
+.\.venv\Scripts\python.exe -m pip install "amde-automl[v8-classic]==8.0.1"
+# Alternative SHA-256-pinned GitHub Release wheel:
+# $WHEEL_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
+# .\.venv\Scripts\python.exe -m pip install "amde-automl[v8-classic] @ $WHEEL_URL"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
@@ -80,7 +85,9 @@ amde-v8 domain validate
 amde-v8 modality list
 amde-v8 anmc status
 
-# 2. Run verified adaptive discovery on CSV (zero pandas needed)
+# 2. Run verified adaptive discovery on CSV (zero pandas needed; default execution_profile=governed_deterministic)
+#    Add `--execution-profile extreme_performance` to opt into feature evolution, stacking & delayed pruning
+#    (`allow_gpu=False` remains default; `[v8-full]` alone does NOT enable `extreme_performance`).
 amde-v8 discover \
   --csv my_data.csv \
   --target label \

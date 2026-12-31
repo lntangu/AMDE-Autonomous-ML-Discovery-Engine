@@ -1,11 +1,11 @@
-# Getting Started with AMDE V8.0.1 — Verified GitHub Release Install & Quick Start
+# Getting Started with AMDE V8.0.1 — PyPI & Verified GitHub Release Install
 
 - **Distribution:** `amde-automl==8.0.1` (stdlib-first core: `dependencies = []`, **pure-Python wheel**)
-- **Official `v8.0.1` Source:** **GitHub Releases only** — **`amde-automl==8.0.1` is NOT published on PyPI** (latest on PyPI is `7.1.1`).
+- **Official `v8.0.1` Sources:** **LIVE on [PyPI](https://pypi.org/project/amde-automl/8.0.1/)** (run `52724228774`, PEP 740 attested), [TestPyPI](https://test.pypi.org/project/amde-automl/8.0.1/) (run `52722783458`), and [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` assets, `5/5` keyless Sigstore). See [`RELEASE_STATUS.md`](product/RELEASE_STATUS.md) and [`PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md).
 - **Verified Wheel URL:** `https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`
-- **Previous Immutable V8 Release:** `v8.0.0` (`https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.0/amde_automl-8.0.0-py3-none-any.whl#sha256=aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e`)
+- **Previous Immutable V8 Release:** `v8.0.0` (GitHub Releases only: `https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.0/amde_automl-8.0.0-py3-none-any.whl#sha256=aa8eafde8038e6ef033b9656c0d399819ed5fc322045a8eb10d934da60160c1e`)
 - **Supported Python:** `3.10`, `3.11`, `3.12`, `3.13`, `3.14`
-- **Historical Anchor:** `amde-automl==7.1.1` (Git tag `v7.1.1`, immutable root `SHA256SUMS.txt`; latest release on PyPI)
+- **Historical Anchor:** `amde-automl==7.1.1` (Git tag `v7.1.1`, immutable root `SHA256SUMS.txt`; previous PyPI baseline)
 
 > **Important Edition, Native-Binary & Security Disclosures:**
 > - **Pure-Python fallback wheel:** The published `amde_automl-8.0.1-py3-none-any.whl` (and immutable `8.0.0` wheel) was built with `AMDE_DISABLE_NATIVE_BUILD=1` and ships **zero** compiled Rust or C99 binaries (`native_backend: python_fallback`, `native_core_loaded: false`). The Rust `_amde_v75_core` kernels tested in CI require building `rust/amde_v75_core` from source with Rust/maturin.
@@ -35,7 +35,7 @@ https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download
 
 ## 2. Clean Environment Setup (Always Upgrade `pip` First)
 
-> **Do NOT run `pip install "amde-automl[v8-classic]==8.0.1"` (or `==8.0.0`)** — it fails on PyPI (`ERROR: No matching distribution found`) because `8.0.x` is published only on GitHub Releases.
+> **Recommended install:** `python -m pip install "amde-automl[v8-classic]==8.0.1"` from PyPI (identical wheel SHA-256 `53c28668...` as GitHub Releases). The SHA-256-pinned GitHub Release wheel URL below works identically when mirroring or pinning outside PyPI.
 
 ### Linux / WSL2 / macOS (Bash)
 
@@ -43,8 +43,10 @@ https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
-python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
+python -m pip install "amde-automl[v8-classic]==8.0.1"
+# Alternative SHA-256-pinned GitHub Release wheel:
+# WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
+# python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
 python -m pip check
 ```
 
@@ -56,8 +58,10 @@ Replace `[v8-classic]` with `[v8-aim]`, `[v8-full]`, or `[v7-compat]` as needed 
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-$WHEEL_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
-python -m pip install "amde-automl[v8-classic] @ $WHEEL_URL"
+python -m pip install "amde-automl[v8-classic]==8.0.1"
+# Alternative SHA-256-pinned GitHub Release wheel:
+# $WHEEL_URL = "https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
+# python -m pip install "amde-automl[v8-classic] @ $WHEEL_URL"
 python -m pip check
 ```
 
@@ -124,7 +128,7 @@ amde-v8 replay --ws ./out_run --bundle <report_artifact_sha256>
 
 ---
 
-## 6. Clean Uninstall or Rollback to V7.1.1 (Latest PyPI Release)
+## 6. Clean Uninstall or Rollback to V7.1.1 (Previous PyPI Baseline)
 
 ```bash
 python -m pip uninstall -y amde-automl

@@ -1,7 +1,7 @@
 # AMDE V8 — Master Product Specification (Single Source of Truth)
 
-- **Product Version (GitHub Releases):** `amde-automl==8.0.1` (tag `v8.0.1`, `20` assets, `5/5` keyless Sigstore bundles)
-- **PyPI Current Version (live checked `2026-12-30`):** `amde-automl==7.1.1` *(V8.0.1 NOT yet uploaded to PyPI; production upload awaits owner approval)*
+- **Product Version (PyPI, TestPyPI & GitHub Releases):** `amde-automl==8.0.1` (tag `v8.0.1`, `20` assets, `5/5` keyless Sigstore bundles; live on PyPI via run `52724228774`, PEP 740 attested — see [`RELEASE_STATUS.md`](RELEASE_STATUS.md) & [`PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md`](../security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md))
+- **Model Ownership Audit:** Zero bundled deep pretrained neural weights; see [`AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md`](AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md)
 - **V7 Native Extension (`amde-v7-native`):** `7.1.1` *(CUDA-free Rust extension for V7.1.1 ONLY — not a V8 runtime package)*
 - **Frozen Foundation Anchor:** `v7.5.0-foundation-freeze` (`src/amde_v75/`)
 - **V7.1.1 Compatibility Surface:** `amde.__version__ == "7.1.1"` (immutable root `SHA256SUMS.txt` = `aedc09d15b3b90a8f16ef4bc43e396c3847f929afa235c0566f67f8ee77bd986`)
@@ -41,6 +41,8 @@ The unified wheel `amde-automl` physically contains the Python modules for all p
 | **V7.1.1 Compatibility** *(addon)* | `[v7-compat]` | `numpy`, `scipy`, `scikit-learn`, `psutil`, `lightgbm>=4.0`, `xgboost>=2.0.0`, `catboost>=1.2.0`, `pandas>=2.0`, `matplotlib>=3.7` | `pillow` *(via `matplotlib`)* | `false` / `false` / `false` | Enables `AMDEClassifier` / `AMDERegressor` with GBDTs. **Security restriction:** pulls `lightgbm==4.7.0` (`CVE-2026-92786`) and `pillow==13.0.0` (`CVE-2026-137940`) as of `2026-12-29`. |
 
 > **Metadata Discrepancy Disclosed (V8.0.1):** `src/amde_v8/profiles.py` lists `PROFILE_AIM.optional_deps = ("numpy>=1.24", "scikit-learn>=1.3")`, whereas `pyproject.toml` `[v8-aim]` declares `["psutil>=5.9"]` (and `PROFILE_CLASSIC.optional_deps` omits `psutil>=5.9` which `pyproject.toml` includes). Because V8.0.1 runtime bytes are frozen, `pyproject.toml` is authoritative for pip dependency resolution; aligning `profiles.py` metadata is queued for **V8.1.0**.
+>
+> **Installation Extras vs. Runtime Execution Profiles:** `[v8-classic]`, `[v8-aim]`, `[v8-full]`, and `[v7-compat]` select **installed packages only** — installing `[v8-full]` does **not** activate `extreme_performance`. Runtime search policy is controlled separately by `execution_profile` (`governed_deterministic` default vs opt-in `extreme_performance` in `src/amde_v8/execution_profiles.py`, both with `allow_gpu=False`, `gpu_budget="disabled"`, `verification_policy="strict"`, `require_independent_replay=True`). Invoke via the `amde-v8` console script (`amde-v8 discover --engine adaptive --execution-profile ...`); `python -m amde_v8` is not available in `8.0.1`. See [`AMDE_V8_API_AND_CLI_REFERENCE.md`](../api/AMDE_V8_API_AND_CLI_REFERENCE.md#14-installation-extras-vs-runtime-execution-profiles-amde_v8execution_profiles).
 
 ---
 

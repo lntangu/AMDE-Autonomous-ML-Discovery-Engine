@@ -9,19 +9,18 @@
 - **Hardware:** CPU-only (minimum `2 vCPU`, `2 GiB RAM` recommended for tabular runs); no GPU, no CUDA, no LLM API key, and no Internet access needed at runtime after install.
 - **Recommended beta profile:** `[v8-classic]` (`0` security advisories as of `2026-12-29`). Do **not** test `[v7-compat]`/`[gbdt]`/`[viz]`/`[anmc-vision]` with untrusted external model or image files while upstream `lightgbm==4.7.0` and `pillow==13.0.0` advisories remain open.
 
-## 2. Installation Instructions (Until PyPI `8.0.1` Launches)
+## 2. Installation Instructions (`amde-automl==8.0.1` Live on PyPI)
 
-Install from the verified immutable GitHub Release `v8.0.1` wheel (SHA-256 `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`):
+Install directly from PyPI (identical wheel SHA-256 `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501` as GitHub Releases `v8.0.1`):
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install --upgrade pip
-WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
-python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
+python -m pip install "amde-automl[v8-classic]==8.0.1"
 python -m pip check && amde-v8 info --human && amde-v8 doctor
 ```
 
-*(See [`docs/GETTING_STARTED_V8.md`](../GETTING_STARTED_V8.md) for Windows PowerShell commands.)*
+*(See [`docs/GETTING_STARTED_V8.md`](../GETTING_STARTED_V8.md) for Windows PowerShell and SHA-256-pinned GitHub Release wheel URL commands.)*
 
 ## 3. Suggested Lightweight Evaluation Workflows
 
