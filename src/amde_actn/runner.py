@@ -16,7 +16,11 @@ from typing import Any, Callable
 import uuid
 
 from amde_actn import BENCHMARK_SUITE_VERSION, SCHEMA_VERSION, __version__
-from amde_actn.constants import DEFAULT_MAX_THREADS, DEFAULT_TASK_TIME_BUDGET_S
+from amde_actn.constants import (
+    DEFAULT_MAX_THREADS,
+    DEFAULT_TASK_MAX_MEMORY_MB,
+    DEFAULT_TASK_TIME_BUDGET_S,
+)
 from amde_actn.sanitize import collect_minimal_environment, sanitize_report, sanitize_text, write_json_atomic
 from amde_actn.tasks import EXECUTOR_REGISTRY, ActnTaskError, TaskSpec, resolve_suite_tasks
 
@@ -254,7 +258,24 @@ def run_suite(
                         "resource_limit",
                         f"Task exceeded max_wall_s ({dur:.2f}s > {spec.max_wall_s:.2f}s)",
                     )
-                if mem_after is not None and mem_after > spec.max_memory_mb:
+                if mem_delta is not None:
+                    # Enforce per-task RSS growth so prior in-process imports/tasks in the
+                    # same Python host do not false-fail lightweight tasks (e.g. compat.python_version),
+                    # while preserving the overall process RSS safety ceiling.
+                    if mem_delta > spec.max_memory_mb:
+                        raise ActnTaskError(
+                            "RESOURCE_EXHAUSTION",
+                            "resource_limit",
+                            f"Task memory delta exceeded limit ({mem_delta:.1f} MB > {spec.max_memory_mb:.1f} MB)",
+                        )
+                    rss_ceiling = max(spec.max_memory_mb, DEFAULT_TASK_MAX_MEMORY_MB)
+                    if mem_after is not None and mem_after > rss_ceiling:
+                        raise ActnTaskError(
+                            "RESOURCE_EXHAUSTION",
+                            "resource_limit",
+                            f"Process memory exceeded safety ceiling ({mem_after:.1f} MB > {rss_ceiling:.1f} MB)",
+                        )
+                elif mem_after is not None and mem_after > spec.max_memory_mb:
                     raise ActnTaskError(
                         "RESOURCE_EXHAUSTION",
                         "resource_limit",

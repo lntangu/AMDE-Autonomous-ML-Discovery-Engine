@@ -1028,3 +1028,31 @@ def test_verify_rerun_real_matched_budget_and_exhaustion(tmp_path: Path) -> None
         assert ver_tiny["matched_digest"] is None
 
 
+def test_memory_limit_uses_task_delta_with_process_safety_ceiling(monkeypatch: pytest.MonkeyPatch) -> None:
+    import amde_actn.runner as actn_runner
+
+    # 1. Bloated prior host RSS (300 MB) + tiny task growth (+0.8 MB <= 256 MB) MUST pass
+    samples_pass = iter([(300.0, "psutil_rss_sampled"), (300.8, "psutil_rss_sampled")])
+    monkeypatch.setattr(actn_runner, "_sample_memory_mb", lambda: next(samples_pass, (300.8, "psutil_rss_sampled")))
+    rep_ok = run_suite("compatibility", task_ids=["compat.python_version"])
+    assert rep_ok["execution_status"] == "PASSED", rep_ok["failure_details"]
+    assert rep_ok["task_results"][0]["memory_delta_mb"] == 0.8
+
+    # 2. Actual task growth exceeding spec.max_memory_mb (270 MB > 256 MB) MUST fail RESOURCE_EXHAUSTION
+    samples_delta = iter([(50.0, "psutil_rss_sampled"), (320.0, "psutil_rss_sampled")])
+    monkeypatch.setattr(actn_runner, "_sample_memory_mb", lambda: next(samples_delta, (320.0, "psutil_rss_sampled")))
+    rep_delta_fail = run_suite("compatibility", task_ids=["compat.python_version"])
+    assert rep_delta_fail["execution_status"] == "FAILED"
+    assert rep_delta_fail["failure_details"][0]["category"] == "RESOURCE_EXHAUSTION"
+    assert "delta" in rep_delta_fail["failure_details"][0]["message"].lower()
+
+    # 3. Host RSS breaching overall process safety ceiling (2055 MB > 2048 MB) MUST still fail RESOURCE_EXHAUSTION
+    samples_ceil = iter([(2000.0, "psutil_rss_sampled"), (2055.0, "psutil_rss_sampled")])
+    monkeypatch.setattr(actn_runner, "_sample_memory_mb", lambda: next(samples_ceil, (2055.0, "psutil_rss_sampled")))
+    rep_ceil_fail = run_suite("compatibility", task_ids=["compat.python_version"])
+    assert rep_ceil_fail["execution_status"] == "FAILED"
+    assert rep_ceil_fail["failure_details"][0]["category"] == "RESOURCE_EXHAUSTION"
+    assert "ceiling" in rep_ceil_fail["failure_details"][0]["message"].lower()
+
+
+
