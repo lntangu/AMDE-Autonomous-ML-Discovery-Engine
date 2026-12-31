@@ -71,13 +71,13 @@
     {
       "path": "CHANGELOG.md",
       "v7_1_1_sha256": "98db276799f147d496e03f7102f7684fbcd73610adf03384246f76ebf685da78",
-      "v7_5_sha256": "cd18f7017eb8253bdf724d75c4e733c86a86a4dcabaefc25552c046c140c1b25",
+      "v7_5_sha256": "0590b7b48acae1efbbfa56b5128547f2faa9e6027d16412c9ae4140af58e81a7",
       "rationale": "Add Unreleased AMDE V7.5 / AIM ULTRA status & closure summary without altering V7.1.x history or bumping package version 7.1.1."
     },
     {
       "path": "CONTRIBUTING.md",
       "v7_1_1_sha256": "104ff7ba4db1773350f6062e88149065080d087e84365f24295f90930dcb6409",
-      "v7_5_sha256": "5f76a344d2e8aea72eb2cf7bc30888d995203cb966eb313d20ac3d942cebb293",
+      "v7_5_sha256": "83005d66597e588486474e5f3688c51ce776c16dda062ff04ff28ab9ee97d086",
       "rationale": "Fix stale generate_manifest.py guidance (preserve immutable V7.1.1 SHA256SUMS.txt via dual-anchor verifier), clarify PyPI 7.1.1 vs GitHub Releases v8.0.1, add V8 edition extras and release-gate/security links."
     },
     {
@@ -89,7 +89,7 @@
     {
       "path": "README.md",
       "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "1a84ec8f4ff34f941c9b0a55c0e3aa69975ad7e039dc1b61398cd6de40c892f4",
+      "v7_5_sha256": "0854ba68d071382049b4ae8bb57440fb2f25fc525b7544075f34c482de7589cd",
       "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), V7.5/AIM ULTRA release-state callout, and V8.0.0 Quick Start banner while keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
@@ -233,13 +233,13 @@
     {
       "path": "web/README.md",
       "v7_1_1_sha256": "2b7c8a2f36467e0dc294a5af2e5a641e39d104aa4d3e49885635e690c6f84e9f",
-      "v7_5_sha256": "f10d0165c7ddfbacb1ec12f972cdc176b2ba929f8b23c7403a9868619b6658b1",
+      "v7_5_sha256": "34682bce9714b5e7ff6743d2734235e87057962a1c8af66ad4101fce8dc0b80a",
       "rationale": "Document AMDE V8.0.1 portal overview alongside preserved V7.1.1 static PWA compatibility notes."
     },
     {
       "path": "web/index.html",
       "v7_1_1_sha256": "5a472d4e0cdd49c14756df8539d53681fd94323dec145d9ea80eea6d819dc18f",
-      "v7_5_sha256": "4c11c9c6dbafda42840f174ade9da207263a52d276d615d20338e9a6d92c0d42",
+      "v7_5_sha256": "7bb957594acf03110e849da6cfe32c6702d7f4cb41235ba889320cd73b5dacfd",
       "rationale": "Add AMDE V8.0.1 hero/edition/install/disclosure section atop preserved V7.1.1 static PWA surface (all V7.1.1 verification gates remain passing)."
     }
   ],

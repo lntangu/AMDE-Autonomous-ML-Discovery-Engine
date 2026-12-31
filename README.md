@@ -2,8 +2,8 @@
 
 *[Tiếng Việt](docs/README_VI.md) · [Master Product Spec](docs/product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md) · [Docs Hub](docs/README.md) · [API & CLI Ref](docs/api/AMDE_V8_API_AND_CLI_REFERENCE.md)*
 
-**Current release: AMDE V8.0.1 (`amde-automl==8.0.1`, Git tag `v8.0.1`)** — published on [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` verified assets, keyless Sigstore `5/5`, SHA-256 `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`).
-**PyPI status:** `amde-automl` on [PyPI](https://pypi.org/project/amde-automl/) remains at **`7.1.1`** *(V8.0.1 PyPI Trusted Publishing workflow is prepared and awaiting owner approval; `amde-v7-native==7.1.1` is V7.1.1-only)*. Previous V8 release: [`v8.0.0`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.0) (preserved immutably; Track-A benchmark announcement: [`AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md`](docs/releases/AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md)).
+**Current release: AMDE V8.0.1 (`amde-automl==8.0.1`, Git tag `v8.0.1`)** — **LIVE on [PyPI](https://pypi.org/project/amde-automl/8.0.1/)** (run [`52724228774`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52724228774), PEP 740 attested), [TestPyPI](https://test.pypi.org/project/amde-automl/8.0.1/) (run [`52722783458`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52722783458)), and [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` verified assets, keyless Sigstore `5/5`, wheel SHA-256 `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`).
+**Status & provenance:** See [`RELEASE_STATUS.md`](docs/product/RELEASE_STATUS.md) · [`PyPI Provenance FAQ`](docs/security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md) *(explains the intentional `publish-v7-alpha.yml` → `publish-v8-pypi.yml` workflow migration)* · [`Model Architecture Audit`](docs/product/AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md). `amde-v7-native==7.1.1` is V7.1.1-only. Previous V8 release: [`v8.0.0`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.0) (preserved immutably; Track-A benchmark announcement: [`AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md`](docs/releases/AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md)).
 **License:** MIT · **Python:** `>=3.10,<3.15` (`3.10–3.14`) · **Docs Portal:** https://amde-autonomous-ml-discovery-engine.pages.dev/ · **Repository:** https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine
 
 AMDE is a CPU-first, offline-capable platform for **automated machine learning discovery, adaptive experimentation, primitive/algorithm discovery, scientific verification, and reproducible evidence generation**. Rather than wrapping an LLM prompt loop around a fixed AutoML template, AMDE combines a canonical audit-ledger/resource foundation (`amde_v75`), adaptive discovery pipelines and multimodal/N-D contracts (`amde_v8`), and backward-compatible tabular AutoML estimators (`amde` `7.1.1` compat). `AIM ULTRA` is one independent research subsystem within the repository — not the entire AMDE product.
@@ -129,12 +129,11 @@ Full post-audit report & raw JSONLs: [`benchmarks/v8_track_a/results/AMDE_V8_IND
 
 ## Install & Quickstart
 
-Install the **current published V8 release (`v8.0.1`) from GitHub Releases** *(not PyPI — PyPI ends at `7.1.1`)*. Upgrade `pip` first on Windows Python 3.12 (`pip 25.0.1` warns on PEP 639 metadata). Full guide: [`docs/GETTING_STARTED_V8.md`](docs/GETTING_STARTED_V8.md).
+Install **AMDE V8.0.1 (`amde-automl==8.0.1`) directly from PyPI** (upgrade `pip` first on Windows Python 3.12 because `pip 25.0.1` warns on PEP 639 metadata). For SHA-256-pinned offline/GitHub Release installation, see [`docs/GETTING_STARTED_V8.md`](docs/GETTING_STARTED_V8.md). *(Note: PyPI's rendered long description for immutable `8.0.1` reflects pre-PR#77 `README.md`; refreshing it awaits a future `8.0.2`/`8.1.0` patch.)*
 
 ```bash
 python -m pip install --upgrade pip
-WHEEL_URL="https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/download/v8.0.1/amde_automl-8.0.1-py3-none-any.whl#sha256=53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501"
-python -m pip install "amde-automl[v8-classic] @ ${WHEEL_URL}"
+python -m pip install "amde-automl[v8-classic]==8.0.1"
 python -m pip check
 ```
 
