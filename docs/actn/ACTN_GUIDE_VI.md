@@ -91,6 +91,8 @@ Hỗ trợ Python `>=3.10,<3.15` trên Windows, Linux và macOS (xem bằng ch�
 
 - **Đo bộ nhớ:** `max_observed_memory_mb` là mức quan sát lớn nhất từ lấy mẫu định kỳ `100 ms` (`psutil` RSS nếu có) hoặc `tracemalloc` (chỉ đo Python heap, không đo RSS native). Có thể bỏ sót đỉnh ngắn giữa hai lần lấy mẫu; `os_hard_rss_enforced` luôn là `false`.
 - **Ngân sách thời gian & hủy bỏ:** `time_budget_s` truyền cho AMDE, `duration_s` đo sau khi tác vụ xong, timeout cứng chỉ áp dụng cho subprocess kiểm tra tương thích. `SIGINT` đặt cờ hủy hợp tác — tác vụ đang chạy có thể cần kết thúc trước khi dừng và trả mã thoát `130`. Không ép ngắt luồng/mã native tùy ý.
+- **Ngữ nghĩa digest & tái lập:** `REPRODUCED` nghĩa là chạy lại độc lập khớp trong chính sách `exact`/`tolerance` — `claimed_result_digest` và `rerun_result_digest` có thể khác nhau khi giá trị lệch nhẹ trong ngưỡng sai số cho phép. Mọi `task_id` trùng lặp bị từ chối và `QUARANTINED` (`matched_digest: null`).
+- **An toàn đường dẫn & giới hạn TOCTOU:** Mọi đường dẫn đầu vào/đầu ra từ chối `..` và symlink ở mọi cấp thư mục cha, trung gian hoặc tệp đích trước khi `resolve()` (chỉ ngoại lệ liên kết gốc hệ thống macOS `/var`, `/tmp`, `/etc`). Trên POSIX, `dir_fd` + `O_DIRECTORY | O_NOFOLLOW` giảm nguy cơ TOCTOU; Windows không đảm bảo loại trừ hoàn toàn race condition ở mức nhân hệ điều hành.
 - **Trình kiểm tra trên web:** `web/actn.html` chỉ thực hiện **kiểm tra cấu trúc cơ bản** — không thay thế `amde-actn report validate` hay `verify-rerun`.
 - Tác vụ giới hạn bởi `time_budget_s` có thể dao động trên máy tải nặng.
 - Công bố khoa học giữ nguyên: `medical_validity_status: NOT_ESTABLISHED`, `VOI: INSUFFICIENT_EVIDENCE_UNCALIBRATED`.

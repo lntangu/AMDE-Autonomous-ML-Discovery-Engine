@@ -65,6 +65,8 @@
     "task_results": {
       "type": "array",
       "maxItems": 200,
+      "description": "Each entry must have a unique task_id (enforced strictly by schema.py and verify_by_rerun; duplicates are rejected and quarantined).",
+      "x-unique-by": "task_id",
       "items": {
         "type": "object",
         "required": ["task_id", "task_version", "category", "status", "duration_s", "metrics"],

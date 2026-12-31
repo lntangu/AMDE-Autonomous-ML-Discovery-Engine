@@ -18,7 +18,7 @@ from amde_actn.constants import (
     TASK_STATUSES,
     VERIFICATION_STATUSES,
 )
-from amde_actn.sanitize import compute_report_digest, resolve_safe_path
+from amde_actn.sanitize import compute_report_digest, read_bytes_safe
 
 TASK_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,63}$")
 RUN_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,127}$")
@@ -49,13 +49,7 @@ def _reject_nonfinite(token: str) -> None:
 
 def load_report_file(path: str | Path) -> dict[str, Any]:
     """Load an ACTN JSON report strictly enforcing size cap, symlink safety, and RFC 8259 JSON."""
-    safe = resolve_safe_path(path, must_exist=True)
-    if not safe.is_file():
-        raise ValueError(f"Report path is not a regular file: {safe}")
-    size = safe.stat().st_size
-    if size > MAX_REPORT_BYTES:
-        raise ValueError(f"Report exceeds max size ({size} > {MAX_REPORT_BYTES} bytes)")
-    raw = safe.read_text(encoding="utf-8")
+    raw = read_bytes_safe(path, max_bytes=MAX_REPORT_BYTES).decode("utf-8")
     obj = json.loads(raw, parse_constant=_reject_nonfinite)
     if not isinstance(obj, dict):
         raise ValueError("Report root must be a JSON object")
@@ -166,7 +160,7 @@ def validate_report_dict(report: Any) -> tuple[bool, list[str], list[str]]:
             if not isinstance(tid, str) or not TASK_ID_RE.match(tid):
                 errors.append(f"task_results[{idx}].task_id invalid: {tid!r}")
             elif tid in seen_task_ids:
-                warnings.append(f"Duplicate task_id in task_results: {tid}")
+                errors.append(f"Duplicate task_id in task_results: {tid}")
             else:
                 seen_task_ids.add(tid)
             if tr.get("category") not in TASK_CATEGORIES:

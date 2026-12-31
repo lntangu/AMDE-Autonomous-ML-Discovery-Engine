@@ -53,7 +53,7 @@ def validate_report(path: str | Path) -> dict[str, Any]:
     recommendation = "SCHEMA_VALIDATED" if valid else "QUARANTINED"
     if any("Digest mismatch" in w for w in warnings):
         recommendation = "UNVERIFIED"
-    if any("REPRODUCED requires" in e or "out of [0, 1]" in e for e in errors):
+    if any("REPRODUCED requires" in e or "out of [0, 1]" in e or "Duplicate task_id" in e for e in errors):
         recommendation = "QUARANTINED"
     return {
         "valid": valid,
@@ -69,7 +69,7 @@ def summarize_reports(directory: str | Path) -> dict[str, Any]:
     safe_dir = resolve_safe_path(directory, must_exist=True)
     if not safe_dir.is_dir():
         raise ValueError(f"Not a directory: {safe_dir}")
-    json_files = sorted(p for p in safe_dir.iterdir() if p.is_file() and p.suffix == ".json" and not p.is_symlink())
+    json_files = sorted(p for p in safe_dir.iterdir() if p.suffix == ".json" and (p.is_file() or p.is_symlink()))
     seen_digests: set[str] = set()
     valid_count = 0
     invalid_files: list[dict[str, Any]] = []
@@ -191,7 +191,7 @@ def export_repro_config(path: str | Path, out_path: str | Path) -> dict[str, Any
             "".join(f" --task {tid}" for tid in tids) if tids else ""
         ),
     }
-    write_json_atomic(resolve_safe_path(out_path), payload)
+    write_json_atomic(Path(out_path), payload)
     return payload
 
 
@@ -288,9 +288,44 @@ def verify_by_rerun(
     Marks `REPRODUCED` ONLY after an actual independent rerun matches every required check.
     """
     claimed = load_report_file(path)
+    # Explicitly reject duplicate task IDs across the entire report BEFORE building any task dict/mapping.
+    raw_tasks = claimed.get("task_results")
+    if isinstance(raw_tasks, list):
+        seen_raw_ids: set[str] = set()
+        dup_ids: list[str] = []
+        for entry in raw_tasks:
+            if isinstance(entry, dict) and isinstance(entry.get("task_id"), str):
+                tid_raw = entry["task_id"]
+                if tid_raw in seen_raw_ids:
+                    if tid_raw not in dup_ids:
+                        dup_ids.append(tid_raw)
+                else:
+                    seen_raw_ids.add(tid_raw)
+        if dup_ids:
+            dup_errs = [f"duplicate_task_id:{d}" for d in sorted(dup_ids)]
+            res_dup = {
+                "verification_status": "QUARANTINED",
+                "claimed_run_id": claimed.get("run_id"),
+                "rerun_id": None,
+                "suite_version": claimed.get("benchmark_suite_version"),
+                "task_ids": sorted(seen_raw_ids),
+                "task_versions": {},
+                "claimed_result_digest": None,
+                "rerun_result_digest": None,
+                "matched_digest": None,
+                "compared_metric_keys": [],
+                "metric_comparison_policy": {},
+                "tolerances": {},
+                "mismatches": dup_errs,
+                "explanation": f"Claimed report contains duplicate task_id entries (never deduplicated): {sorted(dup_ids)}",
+            }
+            if output_path is not None:
+                write_json_atomic(output_path, res_dup)
+            return res_dup
+
     ok, errs, _ = validate_report_dict(claimed)
     if not ok:
-        return {
+        res_bad = {
             "verification_status": "QUARANTINED",
             "claimed_run_id": claimed.get("run_id"),
             "rerun_id": None,
@@ -306,6 +341,9 @@ def verify_by_rerun(
             "mismatches": errs,
             "explanation": f"Claimed report failed schema validation: {errs}",
         }
+        if output_path is not None:
+            write_json_atomic(output_path, res_bad)
+        return res_bad
 
     suite = str(claimed["benchmark_suite"])
     suite_version = str(claimed["benchmark_suite_version"])

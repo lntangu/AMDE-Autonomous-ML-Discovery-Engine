@@ -10,6 +10,8 @@ from pathlib import Path
 import platform
 import re
 import secrets
+import stat
+import sys
 from typing import Any
 
 from amde_actn.constants import MAX_REPORT_BYTES, MAX_STRING_FIELD_CHARS, MAX_TRACEBACK_CHARS
@@ -217,43 +219,218 @@ def build_sharing_preview(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def resolve_safe_path(path_str: str | Path, *, base_dir: Path | None = None, must_exist: bool = False) -> Path:
-    """Reject traversal segments and symlinks safely."""
+def _is_macos_system_root_alias(prefix: Path) -> bool:
+    """Allow only Apple's immutable root symlinks (`/var`, `/tmp`, `/etc` -> `private/*`) on macOS."""
+    if sys.platform != "darwin":
+        return False
+    p_str = str(prefix)
+    if p_str not in ("/var", "/tmp", "/etc"):
+        return False
+    try:
+        target = os.readlink(p_str)
+    except OSError:
+        return False
+    expected = f"private/{p_str.lstrip('/')}"
+    return target in (expected, f"/{expected}")
+
+
+def _to_lexical_absolute(path_str: str | Path) -> Path:
+    """Anchor relative paths against cwd WITHOUT resolving symlinks or collapsing `..`."""
     raw = str(path_str)
     if "\x00" in raw:
         raise ValueError("Null byte forbidden in path")
     candidate = Path(raw)
     if ".." in candidate.parts:
         raise ValueError(f"Path traversal forbidden: {raw}")
-    if candidate.is_symlink():
-        raise ValueError(f"Symlink path forbidden: {raw}")
-    resolved = candidate.resolve(strict=False)
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    return candidate
+
+
+def _assert_no_symlink_in_ancestors(lexical_abs: Path, raw_display: str) -> None:
+    """Walk every existing component prefix from anchor to leaf BEFORE any resolution."""
+    parts = lexical_abs.parts
+    if not parts:
+        raise ValueError(f"Empty path forbidden: {raw_display}")
+    current = Path(parts[0])
+    # Check remaining segments one by one so symlinked parents/ancestors/leaf are all caught.
+    for idx, part in enumerate(parts[1:], start=1):
+        current = current / part
+        try:
+            st = os.lstat(current)
+        except FileNotFoundError:
+            # Non-existent tail is allowed for output paths; every existing ancestor above was checked.
+            return
+        except NotADirectoryError as exc:
+            raise ValueError(f"Path component is not a directory: {current}") from exc
+        if stat.S_ISLNK(st.st_mode):
+            if _is_macos_system_root_alias(current):
+                continue
+            role = "leaf" if idx == len(parts) - 1 else "ancestor"
+            raise ValueError(f"Symlink {role} path forbidden: {current} (from {raw_display})")
+
+
+def _posix_supports_dir_fd() -> bool:
+    return (
+        os.name == "posix"
+        and hasattr(os, "O_DIRECTORY")
+        and hasattr(os, "O_NOFOLLOW")
+        and os.open in os.supports_dir_fd
+        and os.replace in os.supports_dir_fd
+        and os.unlink in os.supports_dir_fd
+    )
+
+
+def _open_parent_dir_fd_nofollow(lexical_abs: Path, *, create_missing: bool) -> tuple[int, str]:
+    """Open the parent directory component-by-component with O_DIRECTORY|O_NOFOLLOW on POSIX."""
+    parts = lexical_abs.parts
+    if len(parts) < 2:
+        raise ValueError(f"Path has no parent directory: {lexical_abs}")
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    cur_fd = os.open(parts[0], os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        prefix = Path(parts[0])
+        for seg in parts[1:-1]:
+            prefix = prefix / seg
+            if seg in ("", "."):
+                continue
+            open_flags = os.O_RDONLY | os.O_DIRECTORY
+            if not _is_macos_system_root_alias(prefix):
+                open_flags |= os.O_NOFOLLOW
+            try:
+                next_fd = os.open(seg, open_flags, dir_fd=cur_fd)
+            except FileNotFoundError:
+                if not create_missing:
+                    raise
+                os.mkdir(seg, mode=0o700, dir_fd=cur_fd)
+                next_fd = os.open(seg, dir_flags, dir_fd=cur_fd)
+            except OSError as exc:
+                raise ValueError(f"Symlink or unsafe ancestor directory rejected: {prefix} ({exc})") from exc
+            os.close(cur_fd)
+            cur_fd = next_fd
+        return cur_fd, parts[-1]
+    except Exception:
+        os.close(cur_fd)
+        raise
+
+
+def resolve_safe_path(path_str: str | Path, *, base_dir: Path | None = None, must_exist: bool = False) -> Path:
+    """Reject traversal segments and symlinks at ANY existing ancestor, parent, or leaf BEFORE resolving."""
+    raw = str(path_str)
+    lexical_abs = _to_lexical_absolute(raw)
+    _assert_no_symlink_in_ancestors(lexical_abs, raw)
+    resolved = lexical_abs.resolve(strict=False)
     if base_dir is not None:
-        base_resolved = base_dir.resolve(strict=False)
+        base_lex = _to_lexical_absolute(base_dir)
+        _assert_no_symlink_in_ancestors(base_lex, str(base_dir))
+        base_resolved = base_lex.resolve(strict=False)
         try:
             resolved.relative_to(base_resolved)
         except ValueError as exc:
             raise ValueError(f"Path escapes allowed base directory: {raw}") from exc
     if must_exist and not resolved.exists():
         raise FileNotFoundError(f"Path not found: {resolved}")
-    return resolved
+    return lexical_abs
 
 
-def write_json_atomic(path: Path, payload: dict[str, Any]) -> int:
-    """Write strict RFC 8259 JSON atomically using O_CREAT|O_EXCL temp creation (symlink-safe)."""
+def read_bytes_safe(path_str: str | Path, *, max_bytes: int = MAX_REPORT_BYTES) -> bytes:
+    """Read a regular file safely, rejecting symlink ancestors/leaf and enforcing max_bytes.
+
+    On POSIX, opens parent directories via dir_fd + O_DIRECTORY|O_NOFOLLOW and the leaf via O_NOFOLLOW
+    to reduce TOCTOU exposure. On Windows, relies on pre-resolution lstat ancestor validation.
+    """
+    lexical_abs = resolve_safe_path(path_str, must_exist=True)
+    if _posix_supports_dir_fd():
+        parent_fd, leaf = _open_parent_dir_fd_nofollow(lexical_abs, create_missing=False)
+        fd = -1
+        try:
+            try:
+                fd = os.open(leaf, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+            except OSError as exc:
+                raise ValueError(f"Symlink or unsafe input file rejected: {lexical_abs} ({exc})") from exc
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise ValueError(f"Report path is not a regular file: {lexical_abs}")
+            if st.st_size > max_bytes:
+                raise ValueError(f"Report exceeds max size ({st.st_size} > {max_bytes} bytes)")
+            with os.fdopen(fd, "rb") as fh:
+                fd = -1
+                data = fh.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise ValueError(f"Report exceeds max size ({len(data)} > {max_bytes} bytes)")
+            return data
+        finally:
+            if fd >= 0:
+                os.close(fd)
+            os.close(parent_fd)
+
+    st = os.lstat(lexical_abs)
+    if stat.S_ISLNK(st.st_mode):
+        raise ValueError(f"Symlink input file forbidden: {lexical_abs}")
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError(f"Report path is not a regular file: {lexical_abs}")
+    if st.st_size > max_bytes:
+        raise ValueError(f"Report exceeds max size ({st.st_size} > {max_bytes} bytes)")
+    with open(lexical_abs, "rb") as fh:
+        data = fh.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"Report exceeds max size ({len(data)} > {max_bytes} bytes)")
+    return data
+
+
+def write_json_atomic(path: str | Path, payload: dict[str, Any]) -> int:
+    """Write strict RFC 8259 JSON atomically with symlink-ancestor checks and O_CREAT|O_EXCL|O_NOFOLLOW.
+
+    On POSIX, walks/opens the parent chain with dir_fd + O_DIRECTORY|O_NOFOLLOW and performs
+    temp creation, fsync, and os.replace relative to that parent handle to reduce TOCTOU exposure.
+    On Windows, performs pre-resolution ancestor lstat checks plus O_CREAT|O_EXCL and os.replace.
+    """
     data = (json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=True, allow_nan=False) + "\n").encode("utf-8")
     if len(data) > MAX_REPORT_BYTES:
         raise ValueError(f"Report exceeds maximum size cap ({len(data)} > {MAX_REPORT_BYTES} bytes)")
-    safe_path = resolve_safe_path(path)
-    if safe_path.parent.is_symlink():
-        raise ValueError(f"Symlink parent directory forbidden: {safe_path.parent}")
-    safe_path.parent.mkdir(parents=True, exist_ok=True)
-    if safe_path.exists() and safe_path.is_symlink():
-        raise ValueError(f"Symlink destination forbidden: {safe_path}")
+    lexical_abs = resolve_safe_path(path)
+    tmp_name = f".{lexical_abs.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp"
+
+    if _posix_supports_dir_fd():
+        parent_fd, leaf = _open_parent_dir_fd_nofollow(lexical_abs, create_missing=True)
+        fd = -1
+        tmp_created = False
+        try:
+            # Reject an existing symlink destination explicitly before creating temp file.
+            try:
+                dst_st = os.lstat(leaf, dir_fd=parent_fd)
+                if stat.S_ISLNK(dst_st.st_mode):
+                    raise ValueError(f"Symlink destination forbidden: {lexical_abs}")
+            except FileNotFoundError:
+                pass
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            fd = os.open(tmp_name, flags, 0o600, dir_fd=parent_fd)
+            tmp_created = True
+            with os.fdopen(fd, "wb") as fh:
+                fd = -1
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_name, leaf, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+            tmp_created = False
+        finally:
+            if fd >= 0:
+                os.close(fd)
+            if tmp_created:
+                try:
+                    os.unlink(tmp_name, dir_fd=parent_fd)
+                except OSError:
+                    pass
+            os.close(parent_fd)
+        return len(data)
+
+    lexical_abs.parent.mkdir(parents=True, exist_ok=True)
+    # Re-check immediately prior to temp creation (best effort on Windows without dir_fd handles).
+    _assert_no_symlink_in_ancestors(lexical_abs, str(path))
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
-    tmp_path = safe_path.with_name(f".{safe_path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
+    tmp_path = lexical_abs.with_name(tmp_name)
     fd = -1
     try:
         fd = os.open(str(tmp_path), flags, 0o600)
@@ -262,7 +439,7 @@ def write_json_atomic(path: Path, payload: dict[str, Any]) -> int:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp_path, safe_path)
+        os.replace(tmp_path, lexical_abs)
     finally:
         if fd >= 0:
             os.close(fd)

@@ -20,11 +20,29 @@ Formal JSON Schema Draft 2020-12: `src/amde_actn/schemas/actn_report_schema_v1.j
 - **`execution_status`:** `PASSED`, `FAILED`, `PARTIAL`, `CANCELLED`
 - **`verification_status`:** `LOCAL_ONLY`, `SCHEMA_VALIDATED`, `REPRODUCED`, `UNVERIFIED`, `QUARANTINED`
 
-## Independent Reproduction Evidence (`reproduction_evidence`)
+## Duplicate Task ID Policy
 
-- `verify-rerun` verifies suite version, task version, task-to-suite membership, AMDE version compatibility, task seed, and **all** comparable metrics (`accuracy`, `balanced_accuracy`, `f1_macro`, `roc_auc`, `log_loss`, `brier`, `ece`, `rmse`, `mae`, `r2`, plus exact booleans/counts/statuses). Runtime/wall/memory metrics are explicitly classified `non_comparable`.
-- `claimed_result_digest` and `rerun_result_digest` are canonical SHA-256 digests computed strictly over normalized comparable task evidence (independent of `run_id`, timestamps, and durations).
-- `matched_digest` equals `rerun_result_digest` **only** when `verification_status == "REPRODUCED"`; otherwise it is `null`.
+- Every entry in `task_results` must have a **unique** `task_id`.
+- Schema validation (`validate_report_dict`) rejects duplicates as hard **errors** (not warnings).
+- `report inspect` surfaces `valid: false`; `report validate` recommends `QUARANTINED`.
+- `verify-rerun` checks duplicates across the entire report **before** building any task dictionary, returns `QUARANTINED` with `matched_digest: null`, and never silently deduplicates.
+
+## Independent Reproduction Evidence & Digest Semantics
+
+Four distinct concepts are intentionally separated:
+
+1. **Full-report digest integrity (`reproducibility_metadata.report_digest_sha256`):** SHA-256 over the full report payload (excluding itself and `privacy`). Detects post-creation edits to the JSON file; changes across runs due to `run_id`, timestamps, and timings.
+2. **Exact evidence equality:** `claimed_result_digest == rerun_result_digest`, where each digest is a canonical SHA-256 over normalized `(task_id, task_version, status, seed, comparable_metrics)` (floats rounded to 6 decimals; excludes `run_id`, timestamps, and non-comparable runtime metrics).
+3. **Metric-policy reproduction within tolerance (`REPRODUCED`):** `verify-rerun` checks suite version, task version, task-to-suite membership, AMDE version compatibility, task seed, missing/extra comparable metrics, and **all** comparable metrics (`accuracy`, `balanced_accuracy`, `f1_macro`, `roc_auc`, `log_loss`, `brier`, `ece`, `rmse`, `mae`, `r2`, plus exact booleans/counts/statuses). Runtime/wall/memory metrics are explicitly `non_comparable`. A report may be `REPRODUCED` within accepted numeric tolerance **even when `claimed_result_digest != rerun_result_digest`**.
+4. **Independent rerun identity:** `rerun_id`, `suite_version`, and `task_versions` uniquely identify the independent rerun execution. `matched_digest` equals `rerun_result_digest` **only** when `verification_status == "REPRODUCED"`; otherwise it is `null`.
+
+- Schema validation never implies independent reproduction (`SCHEMA_VALIDATED` ≠ `REPRODUCED`).
 - Schema validation rejects `REPRODUCED` unless `rerun_id`, `suite_version`, `matched_digest`, `claimed_result_digest`, `rerun_result_digest`, and non-empty `compared_metric_keys` are all present and valid.
 - The browser inspector (`web/actn.html` / `web/actn.js`) performs a **basic structure check only** — never authoritative full validation and never independent reproduction.
 - `reproducibility_metadata.automatic_upload` must be `false`.
+
+## Safe Path & Symlink Policy
+
+- Every existing component from filesystem root/anchor down to the leaf (ancestors, intermediate parents, immediate parent, and final file) is validated via `os.lstat` **before** path resolution. Only macOS's immutable system root aliases (`/var`, `/tmp`, `/etc` → `private/*`) are exempt on `darwin`.
+- On POSIX, `read_bytes_safe` and `write_json_atomic` open the parent chain component-by-component with `dir_fd` + `O_DIRECTORY | O_NOFOLLOW` and use `O_NOFOLLOW` / `O_CREAT | O_EXCL` + `fsync` + `os.replace` relative to the parent directory handle to reduce TOCTOU exposure.
+- On Windows (without POSIX `dir_fd` handles), pre-resolution ancestor checks plus `O_CREAT | O_EXCL` and atomic `os.replace` are used; complete kernel-level TOCTOU race elimination is **not** guaranteed on Windows.

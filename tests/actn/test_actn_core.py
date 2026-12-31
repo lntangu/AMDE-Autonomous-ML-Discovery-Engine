@@ -593,6 +593,204 @@ def test_privacy_spaces_and_symlink_safe_atomic_write(tmp_path: Path) -> None:
         load_report_file(sym)
 
 
+def test_safe_paths_normal_and_temp_cleanup_on_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+    from amde_actn.sanitize import write_json_atomic
+
+    # Normal absolute path & non-existent leaf under valid existing parent (plus nested new dir)
+    abs_out = tmp_path / "nested_new" / "sub" / "report.json"
+    assert write_json_atomic(abs_out, {"ok": True}) > 0
+    assert abs_out.is_file()
+
+    # Normal relative path under cwd
+    monkeypatch.chdir(tmp_path)
+    rel_out = Path("rel_dir/out.json")
+    assert write_json_atomic(rel_out, {"rel": True}) > 0
+    assert (tmp_path / "rel_dir" / "out.json").is_file()
+
+    # Temp-file cleanup after expected write failure during atomic replace
+    def _boom(*_a: object, **_kw: object) -> None:
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(os, "replace", _boom)
+    fail_out = tmp_path / "fail_target.json"
+    with pytest.raises(OSError, match="simulated replace failure"):
+        write_json_atomic(fail_out, {"ok": False})
+    assert not fail_out.exists()
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_symlink_ancestors_and_outside_escape_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from amde_actn.sanitize import resolve_safe_path, write_json_atomic
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    outside_sentinel = outside / "sentinel.json"
+    outside_sentinel.write_text('{"protected": true}\n', encoding="utf-8")
+    orig_content = outside_sentinel.read_text(encoding="utf-8")
+
+    work = tmp_path / "work"
+    work.mkdir()
+    # Real valid report inside outside for input-symlink checks
+    real_rep = run_suite("compatibility", task_ids=["compat.python_version"])
+    outside_rep = outside / "real_rep.json"
+    outside_rep.write_text(json.dumps(real_rep), encoding="utf-8")
+
+    try:
+        sym_leaf = work / "sym_leaf.json"
+        sym_leaf.symlink_to(outside_sentinel)
+        sym_parent = work / "sym_parent"
+        sym_parent.symlink_to(outside, target_is_directory=True)
+        sym_rep_in = work / "sym_in.json"
+        sym_rep_in.symlink_to(outside_rep)
+    except (OSError, NotImplementedError) as exc:
+        if sys.platform == "win32":
+            pytest.skip(f"BLOCKED_PLATFORM: OS symlink privilege unavailable ({exc})")
+        raise
+
+    # 1. Symlink destination file
+    with pytest.raises(ValueError, match="Symlink"):
+        write_json_atomic(sym_leaf, {"pwn": 1})
+    # 2. Symlink immediate parent (absolute path)
+    with pytest.raises(ValueError, match="Symlink"):
+        write_json_atomic(sym_parent / "sentinel.json", {"pwn": 2})
+    # 3. Symlink intermediate parent
+    with pytest.raises(ValueError, match="Symlink"):
+        write_json_atomic(sym_parent / "mid" / "out.json", {"pwn": 3})
+    # 4. Nested symlink ancestor
+    with pytest.raises(ValueError, match="Symlink"):
+        write_json_atomic(sym_parent / "a" / "b" / "c" / "deep.json", {"pwn": 4})
+    # 5. Relative path through symlinked parent
+    monkeypatch.chdir(work)
+    with pytest.raises(ValueError, match="Symlink"):
+        write_json_atomic(Path("sym_parent/sentinel.json"), {"pwn": 5})
+    with pytest.raises(ValueError, match="Symlink"):
+        resolve_safe_path(Path("sym_parent/mid/new.json"))
+    # 6. Symlink input report rejected consistently across loader/inspect/validate/verify-rerun/summarize
+    for fn in (load_report_file, inspect_report, validate_report, verify_by_rerun):
+        with pytest.raises(ValueError, match="Symlink"):
+            fn(sym_rep_in)
+    with pytest.raises(ValueError, match="Symlink"):
+        export_repro_config(outside_rep, sym_parent / "repro.json")
+    summary = summarize_reports(work)
+    assert any(item["file"] == "sym_in.json" for item in summary["invalid_reports"]), summary
+
+    # Outside target MUST remain completely unmodified
+    assert outside_sentinel.read_text(encoding="utf-8") == orig_content
+
+
+def test_duplicate_task_ids_rejected_and_quarantined(tmp_path: Path) -> None:
+    base = run_suite("compatibility", task_ids=["compat.python_version"])
+    orig_task = copy.deepcopy(base["task_results"][0])
+
+    variants = {
+        "identical": copy.deepcopy(orig_task),
+        "conflicting_metrics": dict(copy.deepcopy(orig_task), metrics={"supported": False}),
+        "different_version": dict(copy.deepcopy(orig_task), task_version="9.9.9"),
+    }
+    for name, dup_entry in variants.items():
+        rep = copy.deepcopy(base)
+        rep["task_results"].append(dup_entry)
+        _resign_report(rep)
+        p = tmp_path / f"dup_{name}.json"
+        p.write_text(json.dumps(rep), encoding="utf-8")
+
+        # Direct schema validation MUST reject duplicate task_id as error (not warning)
+        ok, errs, warns = validate_report_dict(rep)
+        assert not ok, (name, errs, warns)
+        assert any("Duplicate task_id" in e for e in errs), (name, errs)
+
+        # Inspect exposes invalid status; validate recommends QUARANTINED
+        ins = inspect_report(p)
+        assert ins["valid"] is False
+        assert any("Duplicate task_id" in e for e in ins["errors"])
+        val = validate_report(p)
+        assert val["recommended_verification_status"] == "QUARANTINED"
+
+        # verify_by_rerun quarantines before building dict mapping, matched_digest=None
+        ver = verify_by_rerun(p)
+        assert ver["verification_status"] == "QUARANTINED", (name, ver)
+        assert ver["matched_digest"] is None
+        assert any("duplicate_task_id" in m for m in ver["mismatches"]), (name, ver)
+
+    # Also reject duplicate even when caller filters to a different task_id or crafts valid REPRODUCED fields
+    rep_with_ev = copy.deepcopy(base)
+    rep_with_ev["task_results"].append(copy.deepcopy(orig_task))
+    rep_with_ev["verification_status"] = "REPRODUCED"
+    rep_with_ev["reproduction_evidence"] = {
+        "rerun_id": "actn-fake-001",
+        "suite_version": "1.0.0",
+        "claimed_result_digest": "a" * 64,
+        "rerun_result_digest": "a" * 64,
+        "matched_digest": "a" * 64,
+        "compared_metric_keys": ["supported"],
+    }
+    _resign_report(rep_with_ev)
+    p_ev = tmp_path / "dup_repro.json"
+    p_ev.write_text(json.dumps(rep_with_ev), encoding="utf-8")
+    ver_ev = verify_by_rerun(p_ev)
+    assert ver_ev["verification_status"] == "QUARANTINED"
+    assert ver_ev["matched_digest"] is None
+
+
+def test_metric_tolerance_boundaries_and_digest_semantics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import amde_actn.maintainer as maint
+    from amde_actn.maintainer import _compare_metric_value
+
+    # Exact mode & bool vs numeric
+    assert _compare_metric_value("supported", True, True)[0] is True
+    assert _compare_metric_value("supported", True, 1)[0] is False
+    assert _compare_metric_value("supported", False, 0)[0] is False
+    assert _compare_metric_value("n_train", 100, 100)[0] is True
+    assert _compare_metric_value("n_train", 100, 101)[0] is False
+
+    # Tolerance mode: accuracy abs_tol=0.02 (use 0.0 vs 0.02 for exact IEEE-754 equality at boundary)
+    assert _compare_metric_value("accuracy", 0.90, 0.90)[0] is True          # exact
+    assert _compare_metric_value("accuracy", 0.90, 0.9199)[0] is True        # just inside
+    assert _compare_metric_value("accuracy", 0.0, 0.02)[0] is True           # exact boundary
+    assert _compare_metric_value("accuracy", 0.90, 0.9201)[0] is False       # just outside
+    assert _compare_metric_value("accuracy", True, 1.0)[0] is False          # bool vs float
+    assert _compare_metric_value("accuracy", float("nan"), 0.9)[0] is False  # non-finite
+    assert _compare_metric_value("accuracy", float("inf"), 0.9)[0] is False
+    assert _compare_metric_value("accuracy", float("-inf"), 0.9)[0] is False
+
+    # Tolerance mode: rmse rel_tol=0.02, abs_tol=1e-4
+    # At val=10.0, bound=max(1e-4, 0.02*10.0)=0.2
+    assert _compare_metric_value("rmse", 10.0, 10.0)[0] is True
+    assert _compare_metric_value("rmse", 10.0, 10.199)[0] is True
+    assert _compare_metric_value("rmse", 10.0, 10.20)[0] is True
+    assert _compare_metric_value("rmse", 10.0, 10.21)[0] is False
+
+    # Non-comparable runtime metrics ignore arbitrary hardware differences
+    assert _compare_metric_value("elapsed_ms", 12.0, 99999.0)[0] is True
+    assert _compare_metric_value("measured_wall_s", 0.5, 42.0)[0] is True
+
+    # End-to-end tolerance vs digest semantics: slight drift inside tol -> REPRODUCED even though digests differ
+    base_bin = run_suite("binary_classification", task_ids=["std.bin.linear_sep_v1"], time_budget_s=15.0, max_threads=1)
+    monkeypatch.setattr(maint, "run_suite", lambda *a, **kw: copy.deepcopy(base_bin))
+    nudged = copy.deepcopy(base_bin)
+    orig_acc = float(nudged["task_results"][0]["metrics"]["accuracy"])
+    nudged["task_results"][0]["metrics"]["accuracy"] = round(orig_acc - 0.005 if orig_acc >= 0.5 else orig_acc + 0.005, 6)
+    _resign_report(nudged)
+    p_nudge = tmp_path / "nudged_inside_tol.json"
+    p_nudge.write_text(json.dumps(nudged), encoding="utf-8")
+    ver_tol = verify_by_rerun(p_nudge)
+    assert ver_tol["verification_status"] == "REPRODUCED", ver_tol
+    assert ver_tol["claimed_result_digest"] != ver_tol["rerun_result_digest"]
+    assert ver_tol["matched_digest"] == ver_tol["rerun_result_digest"]
+
+    # Missing optional comparable metric (brier removed if present) -> UNVERIFIED
+    if "brier" in base_bin["task_results"][0]["metrics"]:
+        miss_opt = copy.deepcopy(base_bin)
+        del miss_opt["task_results"][0]["metrics"]["brier"]
+        _resign_report(miss_opt)
+        p_mo = tmp_path / "miss_opt.json"
+        p_mo.write_text(json.dumps(miss_opt), encoding="utf-8")
+        ver_mo = verify_by_rerun(p_mo)
+        assert ver_mo["verification_status"] == "UNVERIFIED"
+        assert ver_mo["matched_digest"] is None
+
+
 def test_web_inspector_js_all_10_cases_via_node() -> None:
     import shutil
 
