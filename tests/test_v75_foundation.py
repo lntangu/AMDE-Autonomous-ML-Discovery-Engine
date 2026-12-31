@@ -11,6 +11,7 @@ import sys
 from unittest.mock import patch
 
 import pytest
+from tests._symlink_support import require_symlink
 
 from amde_v75 import AIM_ULTRA_GA_COMMIT, NUMERIC_CONTRACT_VERSION
 from amde_v75.adapters.aim_ultra_ga import AimUltraGaAdapter
@@ -105,7 +106,12 @@ def test_wal_event_ledger_chain_idempotency_symlink_and_tamper(tmp_path: Path) -
         ok, _, msg = led.verify_chain_streaming()
         assert not ok and "anchor" in msg
 
-    # Symlink rejected
+
+def test_wal_event_ledger_rejects_symlink(tmp_path: Path) -> None:
+    require_symlink("WalEventLedger symlink rejection")
+    db_path = tmp_path / "ledger.sqlite3"
+    with WalEventLedger(db_path) as led:
+        led.append("ev-1", "TEST", {"a": 1})
     link = tmp_path / "link.sqlite3"
     link.symlink_to(db_path)
     with pytest.raises(TamperDetectedError):

@@ -24,6 +24,7 @@ import sys
 import threading
 
 import pytest
+from tests._symlink_support import require_symlink
 
 from amde_v75.core import ValidationError
 from amde_v75.data import ArtifactRegistry
@@ -331,7 +332,6 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
         SolverArm,
     )
     from amde.aim_ultra.amf.ingestion import inspect_model_artifact_dir
-    from amde.aim_ultra.amf.training import run_local_specialization_and_compression
     from amde.aim_ultra.contracts import (
         AuthorityRole,
         DseChangeType,
@@ -339,7 +339,6 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
         SplitRole,
         TamperDetectedError,
     )
-    from amde.aim_ultra.corpus import build_amde_corpus_from_sources
     from amde.aim_ultra.cps_kernels import (
         KernelLibrary,
         TypedKernelProgram,
@@ -486,11 +485,6 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
     for t in ts:
         t.join(timeout=15)
     assert not errs and idx.stats()["size"] == 40
-    db_idx = tmp_path / "idx.sqlite3"
-    sym_wal = tmp_path / "idx.sqlite3-wal"
-    sym_wal.symlink_to(tmp_path / "target_wal")
-    with pytest.raises(TamperDetectedError, match="Symlink"):
-        idx.save_to_sqlite(db_idx)
 
     # G-20: FailureAtlas connection reuse & clean close()
     fa = FailureAtlas(tmp_path / "fa.sqlite3")
@@ -507,19 +501,6 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
     inc_dir.mkdir()
     rep_inc = inspect_model_artifact_dir(inc_dir)
     assert rep_inc.provenance_kind == "INCOMPLETE_ARTIFACT"
-
-    # G-22: non-TRAIN row in train.jsonl rejected even when manifest SHA-256 matches
-    c_dir = tmp_path / "corpus"
-    cm = build_amde_corpus_from_sources(c_dir, corpus_id="c-g22", seed=42)
-    train_p = c_dir / "train.jsonl"
-    tampered_row = {"record_id": "r1", "split_role": SplitRole.SEALED_HOLDOUT.value, "text": "leak"}
-    train_p.write_text(json.dumps(tampered_row) + "\n", encoding="utf-8")
-    cm_missing = replace(cm, split_sha256={k: v for k, v in cm.split_sha256.items() if k != "train"})
-    with pytest.raises(TamperDetectedError, match="missing or malformed"):
-        run_local_specialization_and_compression(tmp_path / "train_out_m", corpus_manifest=cm_missing, corpus_dir=c_dir)
-    cm_matched = replace(cm, split_sha256={**cm.split_sha256, "train": hashlib.sha256(train_p.read_bytes()).hexdigest()})
-    with pytest.raises(TamperDetectedError, match="Non-TRAIN"):
-        run_local_specialization_and_compression(tmp_path / "train_out", corpus_manifest=cm_matched, corpus_dir=c_dir)
 
     # G-25: ContinualKnowledgeStore non-canonical snapshot JSON rejected & sidecar symlink rejected
     from amde.aim_ultra.artifacts import ArtifactStore
@@ -554,10 +535,6 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
         store._snapshots["bad"] = replace(snap, state_json=non_canon_json)
         with pytest.raises(TamperDetectedError, match="non-canonical"):
             store.rollback_to_snapshot("bad")
-        sym_mem_wal = tmp_path / "mem_snap.sqlite3-wal"
-        sym_mem_wal.symlink_to(tmp_path / "mem_wal_target")
-        with pytest.raises(TamperDetectedError, match="Symlink"):
-            store.save_snapshot_to_sqlite(tmp_path / "mem_snap.sqlite3")
     finally:
         mem_led.close()
 
@@ -572,8 +549,60 @@ def test_aim_ultra_g09_g10_g18_g19_g20_g21_g22_g25_cps_regressions(tmp_path: Pat
         verify_kernel_in_subprocess(safe_k, cases=[[1]], expected_outputs=[2], library=_PoisonLib())
 
 
+def test_aim_ultra_g22_corpus_split_rejection(tmp_path: Path) -> None:
+    pytest.importorskip("psutil")
+    pytest.importorskip("torch")
+    from dataclasses import replace
+
+    from amde.aim_ultra.amf.training import run_local_specialization_and_compression
+    from amde.aim_ultra.contracts import SplitRole, TamperDetectedError
+    from amde.aim_ultra.corpus import build_amde_corpus_from_sources
+
+    # G-22: non-TRAIN row in train.jsonl rejected even when manifest SHA-256 matches
+    c_dir = tmp_path / "corpus"
+    cm = build_amde_corpus_from_sources(c_dir, corpus_id="c-g22", seed=42)
+    train_p = c_dir / "train.jsonl"
+    tampered_row = {"record_id": "r1", "split_role": SplitRole.SEALED_HOLDOUT.value, "text": "leak"}
+    train_p.write_text(json.dumps(tampered_row) + "\n", encoding="utf-8")
+    cm_missing = replace(cm, split_sha256={k: v for k, v in cm.split_sha256.items() if k != "train"})
+    with pytest.raises(TamperDetectedError, match="missing or malformed"):
+        run_local_specialization_and_compression(tmp_path / "train_out_m", corpus_manifest=cm_missing, corpus_dir=c_dir)
+    cm_matched = replace(cm, split_sha256={**cm.split_sha256, "train": hashlib.sha256(train_p.read_bytes()).hexdigest()})
+    with pytest.raises(TamperDetectedError, match="Non-TRAIN"):
+        run_local_specialization_and_compression(tmp_path / "train_out", corpus_manifest=cm_matched, corpus_dir=c_dir)
+
+
+def test_aim_ultra_g19_g25_wal_sidecar_symlinks_rejected(tmp_path: Path) -> None:
+    pytest.importorskip("psutil")
+    require_symlink("AIM ULTRA G-19/G-25 WAL sidecar symlink rejection")
+    from amde.aim_ultra.artifacts import ArtifactStore
+    from amde.aim_ultra.contracts import TamperDetectedError
+    from amde.aim_ultra.ledger_wal import WalEventLedger
+    from amde.aim_ultra.memory import ContinualKnowledgeStore
+    from amde.aim_ultra.memory_index import HybridSemanticMemoryIndex
+
+    idx = HybridSemanticMemoryIndex("idx_fc_sym")
+    db_idx = tmp_path / "idx.sqlite3"
+    sym_wal = tmp_path / "idx.sqlite3-wal"
+    sym_wal.symlink_to(tmp_path / "target_wal")
+    with pytest.raises(TamperDetectedError, match="Symlink"):
+        idx.save_to_sqlite(db_idx)
+
+    art_store = ArtifactStore(tmp_path / "mem_cas")
+    mem_led = WalEventLedger(tmp_path / "mem_led.sqlite3")
+    try:
+        store = ContinualKnowledgeStore(ledger=mem_led, artifact_store=art_store)
+        sym_mem_wal = tmp_path / "mem_snap.sqlite3-wal"
+        sym_mem_wal.symlink_to(tmp_path / "mem_wal_target")
+        with pytest.raises(TamperDetectedError, match="Symlink"):
+            store.save_snapshot_to_sqlite(tmp_path / "mem_snap.sqlite3")
+    finally:
+        mem_led.close()
+
+
 def test_kaggle_provider_g16_lock_and_symlink_rejection(tmp_path: Path) -> None:
     pytest.importorskip("psutil")
+    require_symlink("KaggleProviderAdapter state symlink rejection")
     from amde.aim_ultra.contracts import TamperDetectedError
     from amde.aim_ultra.providers.kaggle import KaggleProviderAdapter
 

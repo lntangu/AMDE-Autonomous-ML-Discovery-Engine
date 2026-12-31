@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import pytest
+from tests._symlink_support import require_symlink
 
 from amde_v75.core import SecurityBoundaryError, ValidationError
 from amde_v75.extensions import DomainPack
@@ -50,12 +51,18 @@ def test_domain_pack_rejects_disallowed_op_untrusted_entrypoint_and_symlink(tmp_
 
     real = tmp_path / "real.json"
     real.write_text(json.dumps(bad), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        LoadedDomainPack(real)
+
+
+def test_domain_pack_rejects_symlink(tmp_path: Path) -> None:
+    require_symlink("LoadedDomainPack symlink rejection")
+    real = tmp_path / "real.json"
+    real.write_text("{}", encoding="utf-8")
     link = tmp_path / "link.json"
     link.symlink_to(real)
     with pytest.raises(SecurityBoundaryError):
         LoadedDomainPack(link)
-    with pytest.raises(ValidationError):
-        LoadedDomainPack(real)
 
 
 def test_domain_packs_do_not_eagerly_import_heavy_ml() -> None:

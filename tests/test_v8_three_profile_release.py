@@ -86,8 +86,10 @@ def test_shadow_mode_router_integrated_in_discovery_pipeline(tmp_path: Path) -> 
 
 
 def test_new_rc1_cli_commands_end_to_end(tmp_path: Path, capsys) -> None:
+    from amde_v8 import __version__ as v8_version
+
     rc, doc = _cli(["doctor"], capsys)
-    assert rc == 0 and doc["version"] == "8.0.1" and all(doc["profiles_importable"].values())
+    assert rc == 0 and doc["version"] == v8_version and all(doc["profiles_importable"].values())
 
     rc, prof = _cli(["profile", "inspect", "--name", "classic"], capsys)
     assert rc == 0 and prof["isolation_check"]["classic_independent_of_aim_llm_gpu"] is True

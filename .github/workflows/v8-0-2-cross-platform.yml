@@ -1,0 +1,244 @@
+name: AMDE V8.0.2 Cross-Platform Validation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches:
+      - "maintenance/**"
+
+permissions:
+  contents: read
+
+env:
+  OMP_NUM_THREADS: "2"
+  OPENBLAS_NUM_THREADS: "2"
+  MKL_NUM_THREADS: "2"
+  AMDE_DISABLE_NATIVE_BUILD: "1"
+
+jobs:
+  cross-platform-validate:
+    name: Validate ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.14"
+          - os: macos-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
+
+    steps:
+      - name: Configure LF checkout
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install dev, v8-classic, pillow/pandas (test-only), and PEP 517 build dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip "build>=1.0" "setuptools>=84.1.0" "ruff==0.17.8" "pillow>=10.0" "pandas>=2.0" pyyaml
+          python -m pip install -e ".[dev,v8-classic]"
+
+      - name: Probe symlink capability (mandatory on Linux and macOS)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, sys
+          from tests._symlink_support import probe_symlink_capability
+
+          ok, detail = probe_symlink_capability()
+          print(f"OS={os.name} PLATFORM={sys.platform} PYTHON={sys.version.split()[0]} SYMLINK_OK={ok} DETAIL={detail}")
+          if os.name != "nt" and not ok:
+              raise SystemExit(f"ERROR: Symlink creation must succeed on POSIX hosts: {detail}")
+          PY
+
+      - name: Lint cross-platform test changes
+        shell: bash
+        run: |
+          ruff check \
+            tests/_symlink_support.py \
+            tests/test_symlink_support_helper.py \
+            tests/test_v75_foundation.py \
+            tests/test_v8_adversarial_wave1_regressions.py \
+            tests/test_v8_anmc_core_and_security.py \
+            tests/test_v8_domain_packs.py \
+            tests/test_v8_final_campaign_regressions.py \
+            tests/test_v8_round2_deep_verification.py \
+            tests/test_v8_round6_release_closure.py \
+            tests/test_v8_security_and_hard_timeout.py \
+            tests/test_v8_ultimate_campaign_regressions.py \
+            tests/test_v8_neural_providers.py \
+            tests/test_v8_0_2_qualification_fixes.py \
+            scripts/release/verify_v7_1_public_surface.py \
+            --select F,B,E9
+
+      - name: Run TD-001..005, symlink policy, neural provider, and manifest regression suites
+        shell: bash
+        run: |
+          python -m pytest -q -rs --junitxml=pytest-cross-platform.xml \
+            tests/test_symlink_support_helper.py \
+            tests/test_v8_0_2_qualification_fixes.py \
+            tests/aim_ultra/test_research_manifest.py \
+            tests/test_v75_foundation.py \
+            tests/test_v8_adversarial_wave1_regressions.py \
+            tests/test_v8_anmc_core_and_security.py \
+            tests/test_v8_domain_packs.py \
+            tests/test_v8_final_campaign_regressions.py \
+            tests/test_v8_round2_deep_verification.py \
+            tests/test_v8_round6_release_closure.py \
+            tests/test_v8_security_and_hard_timeout.py \
+            tests/test_v8_ultimate_campaign_regressions.py \
+            tests/test_v8_neural_providers.py \
+            tests/unit/test_v7_1_1_challenger_regressions.py
+
+      - name: Enforce zero skipped symlink tests on POSIX runners
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          tree = ET.parse("pytest-cross-platform.xml")
+          root = tree.getroot()
+          skipped = []
+          total = 0
+          for case in root.iter("testcase"):
+              total += 1
+              sk = case.find("skipped")
+              if sk is not None:
+                  name = case.attrib.get("name", "")
+                  msg = sk.attrib.get("message", "")
+                  skipped.append((case.attrib.get("classname", ""), name, msg))
+          print(f"JUNIT_TOTAL={total} SKIPPED={len(skipped)}")
+          for cls, name, msg in skipped:
+              print(f"  SKIPPED: {cls}::{name} :: {msg}")
+          if os.name != "nt":
+              bad = [item for item in skipped if "symlink" in item[1].lower() or "symlink" in item[2].lower()]
+              if bad:
+                  raise SystemExit(f"ERROR: Symlink tests were skipped on POSIX runner: {bad}")
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"]) if "GITHUB_STEP_SUMMARY" in os.environ else None
+          if summary_path is not None:
+              with summary_path.open("a", encoding="utf-8") as fh:
+                  fh.write(f"### Cross-Platform Regression ({os.name} / {os.environ.get('RUNNER_OS', '')})\n")
+                  fh.write(f"- Collected/executed JUnit cases: `{total}`\n")
+                  fh.write(f"- Skipped cases: `{len(skipped)}`\n")
+                  for cls, name, msg in skipped:
+                      fh.write(f"  - `{cls}::{name}`: {msg}\n")
+          PY
+
+      - name: Repository layout, governance, PWA, public surface, and V7.5 provenance validators
+        shell: bash
+        run: |
+          python scripts/validate_repo_layout.py --repo-root .
+          python scripts/validate_governance.py --repo-root . --require-failure-records
+          python scripts/v6/verify_web_pwa.py
+          python scripts/release/verify_v7_1_public_surface.py
+          python scripts/aim_ultra/verify_v7_5_provenance.py --mode branch --historical-tag v7.1.1
+
+      - name: Isolated pure-Python PEP 517 build and clean-venv install smoke
+        shell: bash
+        run: |
+          python -m build --outdir dist_ci
+          WHEEL=$(ls dist_ci/*.whl | head -n 1)
+          echo "BUILT_WHEEL=$WHEEL"
+          python - <<'PY'
+          import hashlib, glob, os
+          from pathlib import Path
+          whl = sorted(glob.glob("dist_ci/*.whl"))[0]
+          digest = hashlib.sha256(Path(whl).read_bytes()).hexdigest()
+          print(f"WHEEL_SHA256={digest}")
+          if "GITHUB_STEP_SUMMARY" in os.environ:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+                  fh.write(f"- Wheel: `{Path(whl).name}` SHA-256: `{digest}`\n")
+          PY
+          python -m venv .venv_smoke
+          if [ -f .venv_smoke/bin/python ]; then
+            VPY=.venv_smoke/bin/python
+            VCLI=.venv_smoke/bin/amde-v8
+          else
+            VPY=.venv_smoke/Scripts/python.exe
+            VCLI=.venv_smoke/Scripts/amde-v8.exe
+          fi
+          "$VPY" -m pip install --upgrade pip
+          "$VPY" - <<'PY'
+          import glob, json, os, shutil, subprocess, sys, tempfile
+          from pathlib import Path
+
+          whl = Path(sorted(glob.glob("dist_ci/*.whl"))[0]).resolve()
+          req = f"amde-automl[v8-classic] @ {whl.as_uri()}"
+          subprocess.run([sys.executable, "-m", "pip", "install", req], check=True)
+          subprocess.run([sys.executable, "-m", "pip", "check"], check=True)
+          venv_root = Path(sys.prefix).resolve()
+          vcli = venv_root / ("Scripts/amde-v8.exe" if os.name == "nt" else "bin/amde-v8")
+          assert vcli.is_file(), f"Missing console script: {vcli}"
+          subprocess.run([sys.executable, "-m", "amde_v8", "--help"], check=True, stdout=subprocess.DEVNULL)
+          subprocess.run([str(vcli), "--help"], check=True, stdout=subprocess.DEVNULL)
+          bad = subprocess.run([sys.executable, "-m", "amde_v8", "--definitely-invalid"], capture_output=True, text=True)
+          assert bad.returncode == 2, f"Expected exit code 2, got {bad.returncode}: {bad.stderr}"
+          info_raw = subprocess.check_output([sys.executable, "-m", "amde_v8", "info"], text=True)
+          info = json.loads(info_raw)
+          assert info.get("heavy_ml_loaded") is False, f"Expected lazy import: {info}"
+
+          smoke_code = f"""
+          import importlib, json, shutil, tempfile
+          from pathlib import Path
+          import amde, amde_v8
+          from sklearn.datasets import load_wine
+          from sklearn.model_selection import train_test_split
+          from amde_v8.discovery_engine import AdaptiveDiscoveryEngine
+
+          vroot = Path({str(venv_root)!r}).resolve()
+          for m in (amde, amde_v8):
+              mp = Path(m.__file__).resolve()
+              assert vroot in mp.parents, f"Imported outside venv: {{m.__name__}} -> {{mp}}"
+          X, y = load_wine(return_X_y=True)
+          Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+          td = tempfile.mkdtemp(prefix="amde_ci_smoke_")
+          try:
+              rep = AdaptiveDiscoveryEngine(td).discover_tabular(
+                  Xtr, ytr, X_test=Xte, y_test=yte,
+                  task="classification", time_budget_s=15.0, seed=42, n_jobs=1,
+              )
+          finally:
+              shutil.rmtree(td, ignore_errors=True)
+          auc = rep.test_metrics.get("roc_auc")
+          assert isinstance(auc, float) and auc >= 0.85, f"Unexpected Wine ROC AUC: {{rep.test_metrics}}"
+          print(f"SMOKE_OK version={{amde_v8.__version__}} wine_roc_auc={{auc:.6f}} heavy_ml_loaded={info['heavy_ml_loaded']}")
+          """
+          # Run smoke in a clean env without PYTHONPATH so imports strictly resolve inside .venv_smoke
+          clean_env = {k: v for k, v in os.environ.items() if k.upper() != "PYTHONPATH"}
+          subprocess.run([sys.executable, "-c", smoke_code], env=clean_env, check=True)
+          subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "amde-automl"], check=True)
+          post = subprocess.run(
+              [
+                  sys.executable,
+                  "-c",
+                  "import importlib\n"
+                  "for m in ('amde', 'amde_v8'):\n"
+                  "    try:\n"
+                  "        importlib.import_module(m)\n"
+                  "    except ModuleNotFoundError:\n"
+                  "        continue\n"
+                  "    raise SystemExit(f'{m} still importable after uninstall')",
+              ],
+              env=clean_env,
+              check=True,
+          )
+          assert post.returncode == 0
+          PY

@@ -192,7 +192,7 @@ class TestV7DiscoveryAndPackaging(unittest.TestCase):
         parsed = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
         project = parsed["project"]
         is_v8_layout = (repo_root / "manifests" / "v8.0.0" / "SHA256SUMS_V8.txt").is_file()
-        expected_root_ver = "8.0.1" if is_v8_layout else "7.1.1"
+        expected_root_ver = "8.0.2.dev0" if is_v8_layout else "7.1.1"
         self.assertEqual(project["version"], expected_root_ver)
         self.assertIn("Development Status :: 5 - Production/Stable", project["classifiers"])
         self.assertEqual(project["scripts"]["amde-v7"], "amde.v7.cli:main")

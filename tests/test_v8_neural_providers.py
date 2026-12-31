@@ -57,7 +57,14 @@ def test_neural_providers_sdk_protocol_and_registry() -> None:
 
 def test_torchvision_cpu_contract_without_network() -> None:
     torch = pytest.importorskip("torch")
-    pytest.importorskip("torchvision")
+    tv = pytest.importorskip("torchvision")
+    tvm = pytest.importorskip("torchvision.models")
+    if not (hasattr(tvm, "mobilenet_v3_small") and hasattr(tvm, "MobileNet_V3_Small_Weights")):
+        tv_ver = getattr(tv, "__version__", "unknown")
+        pytest.skip(
+            f"SKIPPED_UNSUPPORTED_CAPABILITY: installed torchvision=={tv_ver} lacks "
+            "mobilenet_v3_small / MobileNet_V3_Small_Weights (requires torchvision>=0.16 per [full-vision])"
+        )
     prov = TorchvisionMobileNetV3SmallProvider(pretrained=False)
     x = torch.rand(2, 3, 224, 224)
     out = prov.run(x, task="classification")

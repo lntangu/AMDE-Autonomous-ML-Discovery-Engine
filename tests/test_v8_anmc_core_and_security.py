@@ -11,6 +11,7 @@ import time
 import zipfile
 
 import pytest
+from tests._symlink_support import require_symlink
 
 from amde_v75.core import SecurityBoundaryError, ValidationError
 from amde_v75.ledger import WalEventLedger
@@ -157,12 +158,6 @@ def test_registry_tamper_symlink_pickle_and_rollback(tmp_path: Path) -> None:
     with pytest.raises(SecurityBoundaryError, match="SHA-256 mismatch"):
         reg.verify_and_record_artifact("amde-spec-test", p_v1)
 
-    # Symlink rejected
-    link = tmp_path / "evil_link.json"
-    link.symlink_to(p_v2)
-    with pytest.raises(SecurityBoundaryError, match="Symlink rejected"):
-        reg.verify_and_record_artifact("amde-spec-test", link)
-
     # Pickle / ckpt rejected by default
     sc_pkl, p_pkl = _make_card(tmp_path, model_id="pkl-model", suffix=".ckpt", allow_ckpt=False)
     reg.register(sc_pkl)
@@ -188,6 +183,19 @@ def test_registry_tamper_symlink_pickle_and_rollback(tmp_path: Path) -> None:
     reg.register(sc_v2, pin=True)
     assert reg.get("amde-spec-test").card.version == "2.0.0"
     assert reg.rollback_pin("amde-spec-test") == "1.0.0"
+
+
+def test_registry_rejects_symlink(tmp_path: Path) -> None:
+    require_symlink("ANMCRegistry symlink rejection")
+    reg = ANMCRegistry()
+    sc_v1, _ = _make_card(tmp_path, version="1.0.0")
+    _, p_v2 = _make_card(tmp_path, version="2.0.0")
+    reg.register(sc_v1)
+    assert reg.check_eligibility("amde-spec-test").eligible is True
+    link = tmp_path / "evil_link.json"
+    link.symlink_to(p_v2)
+    with pytest.raises(SecurityBoundaryError, match="Symlink rejected"):
+        reg.verify_and_record_artifact("amde-spec-test", link)
     assert reg.get("amde-spec-test").card.version == "1.0.0"
 
     # Promotion authority enforcement

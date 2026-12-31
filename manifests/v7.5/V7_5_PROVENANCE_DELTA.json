@@ -30,55 +30,19 @@
       }
     }
   },
-  "v7_5_intentional_deltas_count": 34,
+  "v7_5_intentional_deltas_count": 35,
   "v7_5_intentional_deltas": [
     {
-      "path": "README.md",
-      "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
-      "v7_5_sha256": "0854ba68d071382049b4ae8bb57440fb2f25fc525b7544075f34c482de7589cd",
-      "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), V7.5/AIM ULTRA release-state callout, and V8.0.0 Quick Start banner while keeping V7.1.1 SHA256SUMS.txt byte-identical."
+      "path": ".github/scripts/release-candidate-gate.cjs",
+      "v7_1_1_sha256": "a62e707fe1df1d404a9195a964ba9f3c24406d110b593cf8ec73c2830e7516ca",
+      "v7_5_sha256": "a28143cb004502b94edaef58f89b72e27d46dc547f3730c2784e6a915c244148",
+      "rationale": "Preserve V7.1.1 policy unchanged and add parameterized v7.5 policy requiring ci.yml, v7-rust-acr.yml, aim-ultra-foundation.yml, qual003-replay.yml, and qual003ExternalVerified === true."
     },
     {
-      "path": "CHANGELOG.md",
-      "v7_1_1_sha256": "98db276799f147d496e03f7102f7684fbcd73610adf03384246f76ebf685da78",
-      "v7_5_sha256": "0590b7b48acae1efbbfa56b5128547f2faa9e6027d16412c9ae4140af58e81a7",
-      "rationale": "Add Unreleased AMDE V7.5 / AIM ULTRA status & closure summary without altering V7.1.x history or bumping package version 7.1.1."
-    },
-    {
-      "path": "pyproject.toml",
-      "v7_1_1_sha256": "ef3c71bdca3a0eabf4e43d2caa26d55cf29648e486b132afc4c195f6eb8760ec",
-      "v7_5_sha256": "f6758eea8826bf20afbb32416e5b534c9022574c1ecd6dda3d43ad421c85f38d",
-      "rationale": "V8.0.0 release identity bump (DEC-003, WP-016): version 8.0.0, stdlib-first dependencies=[], edition extras (v8-classic/v8-aim/v8-full/v7-compat/anmc-*/signing), retained full [all] extra, setuptools>=84.1.0, amde-ultra/aim-ultra/amde-v8 scripts, and domain_manifest.json package-data."
-    },
-    {
-      "path": "src/amde/runtime/job.py",
-      "v7_1_1_sha256": "ac7560ca60c2808bd6f4d77901eadc589bd22d62c8c44a8fb33e0b5702b2f6c4",
-      "v7_5_sha256": "1bfc2704e045cb8b16716912d8e09e0bf0a6c078b3dd45890a2567641a46cb1c",
-      "rationale": "Add bounded timeout and explicit TimeoutExpired/OSError reporting to Windows taskkill and explicit error logging on POSIX psutil kill fallback (catching NoSuchProcess and ProcessLookupError)."
-    },
-    {
-      "path": "scripts/run_full_test_suite.py",
-      "v7_1_1_sha256": "ed555f4a0cec5f3b889ee6b137cf7c5bf72c7168b79cd93322d6d92a2ffba4ea",
-      "v7_5_sha256": "68b26581555a64f8356ef829a45ddba4e4a956fd8af7e7ded8354e2f618e1f8a",
-      "rationale": "Add exact-path compileall exclusion + PyCF_ALLOW_TOP_LEVEL_AWAIT + SHA-256 verification for 3 frozen Antigravity run_workflow scripts under scripts/quota_ops/workflows/, and scope-separated dual-anchor manifest preflight on V7.5 branches (ADR-2026-12-24-COMPILEALL-QUOTA-OPS)."
-    },
-    {
-      "path": "tests/unit/test_manifest_completeness.py",
-      "v7_1_1_sha256": "f8844f7c52f96af9b11b7db0efbc026c5a8cb08c4fe24bf6c57ced79e0d53e5c",
-      "v7_5_sha256": "bc6678ebbe7d23843f001b4adb9d6eb64e45ff698105bb46e7d0ee9d47d87248",
-      "rationale": "Preserve strict single-manifest V7.1.1 checks when V7_5_PROVENANCE_DELTA.json is absent; validate full dual-anchor/PR-merge V7.5 provenance when present without skips or weakening."
-    },
-    {
-      "path": "tests/unit/test_amde4_sota_upgrades.py",
-      "v7_1_1_sha256": "72bd105947a6bebb578c545c5f7bdb1b75814daf3a9aff0e954715f4eae48dd5",
-      "v7_5_sha256": "cf82f836fdb6d57b7ded213b0ca4a4895a3400c2f9c25a9ad1426d36a82df64d",
-      "rationale": "Increase stacking test wall-clock budget 30s -> 90s for CatBoost 1.2.10 on Python 3.14.7 without weakening any assertion."
-    },
-    {
-      "path": "tests/unit/test_v7_1_1_native_and_hardware.py",
-      "v7_1_1_sha256": "792992842c3bcc168f7212431227f46be4bee220363518a9615698d792b7928e",
-      "v7_5_sha256": "e8c95e98e49c2dd0bda5c94550db194acad561e34596dfbe8993723dce66084f",
-      "rationale": "Increase hybrid test wall-clock budget 10s -> 45s for cold spawn + CUDA init on Quadro P2000 without weakening L4/overlap assertions."
+      "path": ".github/scripts/release-candidate-gate.test.cjs",
+      "v7_1_1_sha256": "88d61e9077e3e5b973a7658113408a2cc9a3c328a015302c891e51d57ab07cd7",
+      "v7_5_sha256": "95202a982dc89abbfce4d10931bbb3ddee9839c18ad4a33224dba8e4f23c1227",
+      "rationale": "Add regression tests for v7.5 release-candidate policy and publish-pypi.yml safe-default opt-in guard."
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -93,16 +57,52 @@
       "rationale": "Pin all 5 actions to immutable commit SHAs, enforce twine check --strict, emit SHA256SUMS.txt, and smoke-test the exact built wheel before optional OIDC publish (preserves v6.* trigger, default publish_to_pypi=false, and zero v7/v8/aim-ultra tags)."
     },
     {
-      "path": ".github/scripts/release-candidate-gate.cjs",
-      "v7_1_1_sha256": "a62e707fe1df1d404a9195a964ba9f3c24406d110b593cf8ec73c2830e7516ca",
-      "v7_5_sha256": "a28143cb004502b94edaef58f89b72e27d46dc547f3730c2784e6a915c244148",
-      "rationale": "Preserve V7.1.1 policy unchanged and add parameterized v7.5 policy requiring ci.yml, v7-rust-acr.yml, aim-ultra-foundation.yml, qual003-replay.yml, and qual003ExternalVerified === true."
+      "path": ".github/workflows/publish-testpypi.yml",
+      "v7_1_1_sha256": "e46c6ab7f9680fe365cd9356333798b8114bf95ab1fa8e3329d94f21a7817d9a",
+      "v7_5_sha256": "2f4af6ee16e3281d2bd2ba66cf1944d45f6481f9b51e18c3e5fbad1fd3c63d6d",
+      "rationale": "Remediate stale v6 TestPyPI workflow (historical run 47777259967 invalid-publisher): switch to manual-only build/verify default (publish_to_testpypi=false), remove hardcoded 6.0.0b1 smoke test, SHA-pin all actions, use ubuntu-24.04/py3.12, strict twine, SHA256SUMS, and clean-venv check."
     },
     {
-      "path": ".github/scripts/release-candidate-gate.test.cjs",
-      "v7_1_1_sha256": "88d61e9077e3e5b973a7658113408a2cc9a3c328a015302c891e51d57ab07cd7",
-      "v7_5_sha256": "95202a982dc89abbfce4d10931bbb3ddee9839c18ad4a33224dba8e4f23c1227",
-      "rationale": "Add regression tests for v7.5 release-candidate policy and publish-pypi.yml safe-default opt-in guard."
+      "path": ".github/workflows/v7-rust-acr.yml",
+      "v7_1_1_sha256": "6ba8998adc0e8499076c0e3cd426f80923c9649296f736b38a0095f4eb36387d",
+      "v7_5_sha256": "840ccce9d11077927cd4ce1a7c1d93000de8a5a6ec1ceb97917ef3893bb51c77",
+      "rationale": "Add least-privilege top-level permissions: contents: read and pin all 6 GitHub Action references to immutable commit SHAs."
+    },
+    {
+      "path": "CHANGELOG.md",
+      "v7_1_1_sha256": "98db276799f147d496e03f7102f7684fbcd73610adf03384246f76ebf685da78",
+      "v7_5_sha256": "0590b7b48acae1efbbfa56b5128547f2faa9e6027d16412c9ae4140af58e81a7",
+      "rationale": "Add Unreleased AMDE V7.5 / AIM ULTRA status & closure summary without altering V7.1.x history or bumping package version 7.1.1."
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "v7_1_1_sha256": "104ff7ba4db1773350f6062e88149065080d087e84365f24295f90930dcb6409",
+      "v7_5_sha256": "83005d66597e588486474e5f3688c51ce776c16dda062ff04ff28ab9ee97d086",
+      "rationale": "Fix stale generate_manifest.py guidance (preserve immutable V7.1.1 SHA256SUMS.txt via dual-anchor verifier), clarify PyPI 7.1.1 vs GitHub Releases v8.0.1, add V8 edition extras and release-gate/security links."
+    },
+    {
+      "path": "MANIFEST.in",
+      "v7_1_1_sha256": "4e610b6a675dcbd01028b6bb6421c1f2a718631fb8512dbb85aa95139d57b5af",
+      "v7_5_sha256": "e55786001c612347158eacb79c2d699b8f43c3978188d7a4d0440ee3aa6ae058",
+      "rationale": "DEC-003 WP-016: prune rust/amde_v75_core/target so sdist builds exclude local Cargo build artifacts."
+    },
+    {
+      "path": "README.md",
+      "v7_1_1_sha256": "54fac20ff0ef420f87aedbb8e8212459ac89956084bc1a40bd2847611835cd50",
+      "v7_5_sha256": "0854ba68d071382049b4ae8bb57440fb2f25fc525b7544075f34c482de7589cd",
+      "rationale": "Integrate approved AMDE branding emblem (PR #43, 690d6e2), public archive/overview/GC2-001 links (PR #37/#38/#39), V7.5/AIM ULTRA release-state callout, and V8.0.0 Quick Start banner while keeping V7.1.1 SHA256SUMS.txt byte-identical."
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "v7_1_1_sha256": "841bee3c216d145f7837709f67f89898c8d6e2089db031ae39969fb84b3ddc3e",
+      "v7_5_sha256": "d4f79dc83f152517076fec693725795d635456a8ec65ea66a01a8644d254540c",
+      "rationale": "Update relative link to relocated docs/architecture/ARCHITECTURE.md (V8.1.0 root directory curation)."
+    },
+    {
+      "path": "docs/V7_ALPHA_COMPARISON.md",
+      "v7_1_1_sha256": "c9985aea6df475b7db6a730a3afccd33b7b120c79e37df34e58ac34f86207778",
+      "v7_5_sha256": "713d181b357aff92583e6035901688f39582ddbd7a7624aeb57ac736ab74ea57",
+      "rationale": "Update relative link to relocated docs/architecture/ARCHITECTURE.md (V8.1.0 root directory curation)."
     },
     {
       "path": "notebooks/AMDE_Colab_Quickstart.ipynb",
@@ -123,46 +123,28 @@
       "rationale": "Unified main repository integration (V7.5 + V8 single-repository consolidation)."
     },
     {
-      "path": "MANIFEST.in",
-      "v7_1_1_sha256": "4e610b6a675dcbd01028b6bb6421c1f2a718631fb8512dbb85aa95139d57b5af",
-      "v7_5_sha256": "e55786001c612347158eacb79c2d699b8f43c3978188d7a4d0440ee3aa6ae058",
-      "rationale": "DEC-003 WP-016: prune rust/amde_v75_core/target so sdist builds exclude local Cargo build artifacts."
+      "path": "pyproject.toml",
+      "v7_1_1_sha256": "ef3c71bdca3a0eabf4e43d2caa26d55cf29648e486b132afc4c195f6eb8760ec",
+      "v7_5_sha256": "95da076b6e0186782be1e111ac5557fc6cd86de643e6d1be0d0e885ba8645ab4",
+      "rationale": "V8.0.0 release identity bump (DEC-003, WP-016): version 8.0.0, stdlib-first dependencies=[], edition extras (v8-classic/v8-aim/v8-full/v7-compat/anmc-*/signing), retained full [all] extra, setuptools>=84.1.0, amde-ultra/aim-ultra/amde-v8 scripts, and domain_manifest.json package-data."
+    },
+    {
+      "path": "reports/RUN_24_7_GUIDE.md",
+      "v7_1_1_sha256": "895cf1fdc355b38388ba928e1aa3c13cb08f33c7a8560d05cb3b817a3c9cbf54",
+      "v7_5_sha256": "a5680fccad9553b46936b347e2fa6076cc27a37a1734f081b36ba80368d1ca69",
+      "rationale": "Update relative link to relocated docs/historical/install_guides/WINDOWS_INSTALL_2.0.0.md (V8.1.0 root directory curation)."
     },
     {
       "path": "scripts/release/verify_v7_1_public_surface.py",
       "v7_1_1_sha256": "fb997b38aca25f89935fca91af71b772134b5dfa4296712f4769094e4a4f6075",
-      "v7_5_sha256": "f12a64ffcedcef2dedc5dd63b63d46919b7f80b54e362fac31087c21997644e9",
+      "v7_5_sha256": "8d281f1a3e4bfcee2108fafb67b0fca6a7a046e5360462da779213696554052d",
       "rationale": "DEC-003 WP-016: recognize V8.0.0 release layout marker (manifests/v8.0.0/SHA256SUMS_V8.txt) for root pyproject.toml==8.0.0 and src/amde_v8/__init__.py==8.0.0 while preserving all V7.1.1 compatibility checks."
     },
     {
-      "path": "tests/unit/test_v7_1_public_surface.py",
-      "v7_1_1_sha256": "2e5d91d73a59f61889d9814c28762c33db5146e118a4dd406d2f956bee89995d",
-      "v7_5_sha256": "228e503e01f7f916d3f2d524707fca7ccf1caf8e87a5bccafd73ca373d2b7bf8",
-      "rationale": "DEC-003 WP-016: assert expected root pyproject.toml version (8.0.0 when V8.0.0 manifest marker exists, else 7.1.1)."
-    },
-    {
-      "path": "tests/unit/test_amde4_hardening_regressions.py",
-      "v7_1_1_sha256": "a82d8e089166e11ec0e52e735854f865c4e7ce490d028808340e5a0502ebf6cc",
-      "v7_5_sha256": "59260428e6baa9820a201f1845181376c62fdb778c7fc5cb48851f20f7348ae7",
-      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
-    },
-    {
-      "path": "tests/unit/test_v5_1_1_ci_repair.py",
-      "v7_1_1_sha256": "3907073e07ad7d74be3c3421bb658c6eedceb1f9066ef11b7139ccca7a1f041f",
-      "v7_5_sha256": "677c9333bab52bf71a8b9eb00a5624f1485346e5822645cbf2b5b1d56f4bedc7",
-      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
-    },
-    {
-      "path": "tests/unit/test_v7_1_1_omega_and_packaging.py",
-      "v7_1_1_sha256": "6cd9e2b8fe24236de03875d6807dfe29eed0d9d9a7d2834e61b458e03fe56174",
-      "v7_5_sha256": "8a2d42df88aa7849919781afa772001180563c18fd4ef310a4b4c0b01790fe87",
-      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
-    },
-    {
-      "path": "tests/unit/test_v7_discovery_and_packaging.py",
-      "v7_1_1_sha256": "a845ce2479dd34dcec8bc99625e35d8f8ab31f41e9ca48c504fd57d4c512bd4e",
-      "v7_5_sha256": "6978849b44c83db40497a5d7e19517e9b913437fdad7cf882cc565f535a15f70",
-      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
+      "path": "scripts/run_full_test_suite.py",
+      "v7_1_1_sha256": "ed555f4a0cec5f3b889ee6b137cf7c5bf72c7168b79cd93322d6d92a2ffba4ea",
+      "v7_5_sha256": "68b26581555a64f8356ef829a45ddba4e4a956fd8af7e7ded8354e2f618e1f8a",
+      "rationale": "Add exact-path compileall exclusion + PyCF_ALLOW_TOP_LEVEL_AWAIT + SHA-256 verification for 3 frozen Antigravity run_workflow scripts under scripts/quota_ops/workflows/, and scope-separated dual-anchor manifest preflight on V7.5 branches (ADR-2026-12-24-COMPILEALL-QUOTA-OPS)."
     },
     {
       "path": "setup.py",
@@ -189,52 +171,76 @@
       "rationale": "AMDE V8.0.1 patch hardening (backward-compatible fix/packaging/docs) preserving immutable V7.1.1 root SHA256SUMS.txt."
     },
     {
-      "path": ".github/workflows/publish-testpypi.yml",
-      "v7_1_1_sha256": "e46c6ab7f9680fe365cd9356333798b8114bf95ab1fa8e3329d94f21a7817d9a",
-      "v7_5_sha256": "2f4af6ee16e3281d2bd2ba66cf1944d45f6481f9b51e18c3e5fbad1fd3c63d6d",
-      "rationale": "Remediate stale v6 TestPyPI workflow (historical run 47777259967 invalid-publisher): switch to manual-only build/verify default (publish_to_testpypi=false), remove hardcoded 6.0.0b1 smoke test, SHA-pin all actions, use ubuntu-24.04/py3.12, strict twine, SHA256SUMS, and clean-venv check."
+      "path": "src/amde/evaluation/pipeline.py",
+      "v7_1_1_sha256": "63653d7c645c9b391641596357cf457364dc7e71ecdef70a0affe9870cfafa06",
+      "v7_5_sha256": "fd0a69a042e4281c5ae175b717e3c37ad7aa89341cd7cec02e79b74fa4c9c190",
+      "rationale": "TD-003 (V8.0.2.dev0): wrap regression MLPRegressor in TransformedTargetRegressor(StandardScaler()) and unwrap regressor_ for n_iter_/max_iter and parameter-count diagnostics to prevent sgd_momentum lr=0.01 non-finite divergence while preserving original target scale and keeping V7.1.1 SHA256SUMS.txt byte-identical."
     },
     {
-      "path": ".github/workflows/v7-rust-acr.yml",
-      "v7_1_1_sha256": "6ba8998adc0e8499076c0e3cd426f80923c9649296f736b38a0095f4eb36387d",
-      "v7_5_sha256": "840ccce9d11077927cd4ce1a7c1d93000de8a5a6ec1ceb97917ef3893bb51c77",
-      "rationale": "Add least-privilege top-level permissions: contents: read and pin all 6 GitHub Action references to immutable commit SHAs."
+      "path": "src/amde/runtime/job.py",
+      "v7_1_1_sha256": "ac7560ca60c2808bd6f4d77901eadc589bd22d62c8c44a8fb33e0b5702b2f6c4",
+      "v7_5_sha256": "1bfc2704e045cb8b16716912d8e09e0bf0a6c078b3dd45890a2567641a46cb1c",
+      "rationale": "Add bounded timeout and explicit TimeoutExpired/OSError reporting to Windows taskkill and explicit error logging on POSIX psutil kill fallback (catching NoSuchProcess and ProcessLookupError)."
     },
     {
-      "path": "CONTRIBUTING.md",
-      "v7_1_1_sha256": "104ff7ba4db1773350f6062e88149065080d087e84365f24295f90930dcb6409",
-      "v7_5_sha256": "83005d66597e588486474e5f3688c51ce776c16dda062ff04ff28ab9ee97d086",
-      "rationale": "Fix stale generate_manifest.py guidance (preserve immutable V7.1.1 SHA256SUMS.txt via dual-anchor verifier), clarify PyPI 7.1.1 vs GitHub Releases v8.0.1, add V8 edition extras and release-gate/security links."
+      "path": "tests/unit/test_amde4_hardening_regressions.py",
+      "v7_1_1_sha256": "a82d8e089166e11ec0e52e735854f865c4e7ce490d028808340e5a0502ebf6cc",
+      "v7_5_sha256": "ad822b9dd2d8c6a27e19c88d187c923ca9fbf33de353c494ae157e926df67a66",
+      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
     },
     {
-      "path": "docs/ARCHITECTURE.md",
-      "v7_1_1_sha256": "841bee3c216d145f7837709f67f89898c8d6e2089db031ae39969fb84b3ddc3e",
-      "v7_5_sha256": "d4f79dc83f152517076fec693725795d635456a8ec65ea66a01a8644d254540c",
-      "rationale": "Update relative link to relocated docs/architecture/ARCHITECTURE.md (V8.1.0 root directory curation)."
+      "path": "tests/unit/test_amde4_sota_upgrades.py",
+      "v7_1_1_sha256": "72bd105947a6bebb578c545c5f7bdb1b75814daf3a9aff0e954715f4eae48dd5",
+      "v7_5_sha256": "cf82f836fdb6d57b7ded213b0ca4a4895a3400c2f9c25a9ad1426d36a82df64d",
+      "rationale": "Increase stacking test wall-clock budget 30s -> 90s for CatBoost 1.2.10 on Python 3.14.7 without weakening any assertion."
     },
     {
-      "path": "docs/V7_ALPHA_COMPARISON.md",
-      "v7_1_1_sha256": "c9985aea6df475b7db6a730a3afccd33b7b120c79e37df34e58ac34f86207778",
-      "v7_5_sha256": "713d181b357aff92583e6035901688f39582ddbd7a7624aeb57ac736ab74ea57",
-      "rationale": "Update relative link to relocated docs/architecture/ARCHITECTURE.md (V8.1.0 root directory curation)."
+      "path": "tests/unit/test_manifest_completeness.py",
+      "v7_1_1_sha256": "f8844f7c52f96af9b11b7db0efbc026c5a8cb08c4fe24bf6c57ced79e0d53e5c",
+      "v7_5_sha256": "bc6678ebbe7d23843f001b4adb9d6eb64e45ff698105bb46e7d0ee9d47d87248",
+      "rationale": "Preserve strict single-manifest V7.1.1 checks when V7_5_PROVENANCE_DELTA.json is absent; validate full dual-anchor/PR-merge V7.5 provenance when present without skips or weakening."
     },
     {
-      "path": "reports/RUN_24_7_GUIDE.md",
-      "v7_1_1_sha256": "895cf1fdc355b38388ba928e1aa3c13cb08f33c7a8560d05cb3b817a3c9cbf54",
-      "v7_5_sha256": "a5680fccad9553b46936b347e2fa6076cc27a37a1734f081b36ba80368d1ca69",
-      "rationale": "Update relative link to relocated docs/historical/install_guides/WINDOWS_INSTALL_2.0.0.md (V8.1.0 root directory curation)."
+      "path": "tests/unit/test_v5_1_1_ci_repair.py",
+      "v7_1_1_sha256": "3907073e07ad7d74be3c3421bb658c6eedceb1f9066ef11b7139ccca7a1f041f",
+      "v7_5_sha256": "c4303057a6a91299fa4cfab474d2921cdad4ddf9eaa031dbe7fc252f59b43a7c",
+      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
     },
     {
-      "path": "web/index.html",
-      "v7_1_1_sha256": "5a472d4e0cdd49c14756df8539d53681fd94323dec145d9ea80eea6d819dc18f",
-      "v7_5_sha256": "7bb957594acf03110e849da6cfe32c6702d7f4cb41235ba889320cd73b5dacfd",
-      "rationale": "Add AMDE V8.0.1 hero/edition/install/disclosure section atop preserved V7.1.1 static PWA surface (all V7.1.1 verification gates remain passing)."
+      "path": "tests/unit/test_v7_1_1_native_and_hardware.py",
+      "v7_1_1_sha256": "792992842c3bcc168f7212431227f46be4bee220363518a9615698d792b7928e",
+      "v7_5_sha256": "e8c95e98e49c2dd0bda5c94550db194acad561e34596dfbe8993723dce66084f",
+      "rationale": "Increase hybrid test wall-clock budget 10s -> 45s for cold spawn + CUDA init on Quadro P2000 without weakening L4/overlap assertions."
+    },
+    {
+      "path": "tests/unit/test_v7_1_1_omega_and_packaging.py",
+      "v7_1_1_sha256": "6cd9e2b8fe24236de03875d6807dfe29eed0d9d9a7d2834e61b458e03fe56174",
+      "v7_5_sha256": "d14af2c91ea79972e54d292717f123d863e5e7cd4f9d72fb6fed28c83287e7cc",
+      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
+    },
+    {
+      "path": "tests/unit/test_v7_1_public_surface.py",
+      "v7_1_1_sha256": "2e5d91d73a59f61889d9814c28762c33db5146e118a4dd406d2f956bee89995d",
+      "v7_5_sha256": "06700ba021346adb3fa2245917e4e094e4a00c995d062ee00c0561b9294e2c61",
+      "rationale": "DEC-003 WP-016: assert expected root pyproject.toml version (8.0.0 when V8.0.0 manifest marker exists, else 7.1.1)."
+    },
+    {
+      "path": "tests/unit/test_v7_discovery_and_packaging.py",
+      "v7_1_1_sha256": "a845ce2479dd34dcec8bc99625e35d8f8ab31f41e9ca48c504fd57d4c512bd4e",
+      "v7_5_sha256": "815756a7288a54004daf88652da76c1e5be12fe094fb8060b2b7b0ad25d34d87",
+      "rationale": "DEC-003 WP-016: assert root pyproject.toml==8.0.0 when V8.0.0 manifest marker exists (else 7.1.1) while keeping amde.__version__, amde.v7.__version__, and Rust crates at 7.1.1."
     },
     {
       "path": "web/README.md",
       "v7_1_1_sha256": "2b7c8a2f36467e0dc294a5af2e5a641e39d104aa4d3e49885635e690c6f84e9f",
       "v7_5_sha256": "34682bce9714b5e7ff6743d2734235e87057962a1c8af66ad4101fce8dc0b80a",
       "rationale": "Document AMDE V8.0.1 portal overview alongside preserved V7.1.1 static PWA compatibility notes."
+    },
+    {
+      "path": "web/index.html",
+      "v7_1_1_sha256": "5a472d4e0cdd49c14756df8539d53681fd94323dec145d9ea80eea6d819dc18f",
+      "v7_5_sha256": "7bb957594acf03110e849da6cfe32c6702d7f4cb41235ba889320cd73b5dacfd",
+      "rationale": "Add AMDE V8.0.1 hero/edition/install/disclosure section atop preserved V7.1.1 static PWA surface (all V7.1.1 verification gates remain passing)."
     }
   ],
   "unexpected_deltas": [],

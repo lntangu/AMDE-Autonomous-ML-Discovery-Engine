@@ -5,7 +5,7 @@ Zero eager heavy-ML (`numpy`/`sklearn`/`torch`), LLM, or GPU imports at package 
 
 from __future__ import annotations
 
-__version__ = "8.0.1"
+__version__ = "8.0.2.dev0"
 V7_COMPAT_VERSION = "7.1.1"
 V75_BASE_TAG = "v7.5.0-foundation-freeze"
 V8_SLICE_STATUS: dict[str, str] = {
