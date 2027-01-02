@@ -1,6 +1,6 @@
 # AMDE V8 Canonical Release & Distribution Status (Single Source of Truth)
 
-**Last verified live:** `2026-12-30` · **Repository:** `lntangu/AMDE-Autonomous-ML-Discovery-Engine`
+**Last verified live:** `2026-12-31` · **Repository:** `lntangu/AMDE-Autonomous-ML-Discovery-Engine`
 
 This file is the authoritative current-state summary for release, PyPI, provenance, and qualification status across READMEs, guides, and portal metadata. Historical release notes keep their original publication chronology and link here for current state.
 
@@ -9,6 +9,7 @@ This file is the authoritative current-state summary for release, PyPI, provenan
 | Channel | Package / Tag | Version | Live State | Verification / Run ID |
 |---|---|---|---|---|
 | **Production PyPI (current)** | [`amde-automl`](https://pypi.org/project/amde-automl/8.0.1/) | **`8.0.1`** | **LIVE** (latest on PyPI; releases `5.0.0..7.1.1, 8.0.1`) | Run [`52724228774`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52724228774) (OIDC, deployment `8955320101` approved by `lntangu`); PEP 740 attestations live on wheel & sdist |
+| **Upcoming Patch Candidate (main)** | `amde-automl` (no tag) | `8.0.2` | **CANDIDATE — NOT tagged or published** | Includes `TD-001..TD-005` + optional local-first ACTN (`[actn]` / `amde-actn`, `0.1.0`) + rerun-budget alignment; wheel/sdist/SBOM must be rebuilt and requalified after docs/budget PR merges |
 | **TestPyPI (staging)** | [`amde-automl`](https://test.pypi.org/project/amde-automl/8.0.1/) | **`8.0.1`** | **LIVE** (staging verified prior to prod) | Run [`52722783458`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52722783458) (OIDC) |
 | **GitHub Releases (current V8)** | [`v8.0.1`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) | **`8.0.1`** | **LIVE** (`20` immutable assets, published `2026-12-29T05:43:24Z`, non-draft) | Run [`52457935997`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52457935997) (`5/5` keyless Sigstore bundles verified) |
 | **GitHub Releases (previous V8)** | [`v8.0.0`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.0) | `8.0.0` | Immutable historical release (`15` assets; GitHub Releases only) | Run `52221706947` |
@@ -52,6 +53,8 @@ Do not conflate distribution milestones with scientific qualification:
 
 - [PyPI Provenance & "Change of Provenance" FAQ](../security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md)
 - [Model & Provider Architecture Audit](AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md)
+- [AMDE V8.0.2 Release Notes (Candidate)](../releases/AMDE_V8_0_2_RELEASE_NOTES.md)
+- [ACTN Guides (EN / VI)](../actn/ACTN_GUIDE_EN.md) · [`ACTN_GUIDE_VI.md`](../actn/ACTN_GUIDE_VI.md)
 - [AMDE-Native Tabular Foundation Model Feasibility](../research/AMDE_NATIVE_TABULAR_FM_FEASIBILITY.md)
 - [Master Product Specification](AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md)
 - [Security & Supply-Chain Report](../security/SECURITY_AND_SUPPLY_CHAIN_REPORT.md)

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from amde_actn import BENCHMARK_SUITE_VERSION
+from amde_actn.constants import DEFAULT_QUICK_TEST_BUDGET_S, DEFAULT_TASK_TIME_BUDGET_S
 from amde_actn.runner import detect_amde_version, run_suite
 from amde_actn.sanitize import compute_report_digest, resolve_safe_path, write_json_atomic
 from amde_actn.schema import load_report_file, validate_report_dict
@@ -173,6 +174,15 @@ def export_repro_config(path: str | Path, out_path: str | Path) -> dict[str, Any
     if not ok:
         raise ValueError(f"Cannot export repro config from invalid report: {errs}")
     tids = [r["task_id"] for r in rep["task_results"] if r["task_id"] in TASK_REGISTRY]
+    tb_raw = rep.get("reproducibility_metadata", {}).get("time_budget_s")
+    tb_val = (
+        float(tb_raw)
+        if isinstance(tb_raw, (int, float))
+        and not isinstance(tb_raw, bool)
+        and math.isfinite(float(tb_raw))
+        and float(tb_raw) > 0.0
+        else None
+    )
     payload = {
         "schema_version": rep["schema_version"],
         "source_run_id": rep["run_id"],
@@ -180,6 +190,7 @@ def export_repro_config(path: str | Path, out_path: str | Path) -> dict[str, Any
         "benchmark_suite": rep["benchmark_suite"],
         "benchmark_suite_version": rep["benchmark_suite_version"],
         "seed": rep["reproducibility_metadata"].get("seed"),
+        "time_budget_s": tb_val,
         "allowlisted_task_ids": tids,
         "environment_summary": {
             "os_family": rep["environment"].get("os_family"),
@@ -187,8 +198,10 @@ def export_repro_config(path: str | Path, out_path: str | Path) -> dict[str, Any
             "architecture": rep["environment"].get("architecture"),
             "cpu_count_logical": rep["environment"].get("cpu_count_logical"),
         },
-        "repro_command": f"amde-actn benchmark run {rep['benchmark_suite']}" + (
-            "".join(f" --task {tid}" for tid in tids) if tids else ""
+        "repro_command": (
+            f"amde-actn benchmark run {rep['benchmark_suite']}"
+            + ("".join(f" --task {tid}" for tid in tids) if tids else "")
+            + (f" --time-budget-s {tb_val:g}" if tb_val is not None else "")
         ),
     }
     write_json_atomic(Path(out_path), payload)
@@ -273,20 +286,69 @@ def _compare_metric_value(key: str, claimed: Any, rerun: Any) -> tuple[bool, str
     return False, f"claimed={cv} rerun={rv} diff={diff:.6g} > tol={bound:.6g}"
 
 
+def _resolve_rerun_time_budget(
+    claimed: dict[str, Any],
+    suite: str,
+    override: float | None,
+) -> tuple[float, str]:
+    """Resolve effective per-task rerun budget without weakening explicit overrides."""
+    if override is not None:
+        if (
+            isinstance(override, bool)
+            or not isinstance(override, (int, float))
+            or not math.isfinite(float(override))
+            or float(override) <= 0.0
+        ):
+            raise ValueError(f"time_budget_s must be finite and > 0, got {override!r}")
+        return float(override), "explicit_override"
+
+    repro = claimed.get("reproducibility_metadata")
+    if isinstance(repro, dict) and repro.get("time_budget_s") is not None:
+        tb = repro.get("time_budget_s")
+        if (
+            isinstance(tb, (int, float))
+            and not isinstance(tb, bool)
+            and math.isfinite(float(tb))
+            and float(tb) > 0.0
+        ):
+            return float(tb), "report_reproducibility_metadata"
+
+    if suite == "quick_test":
+        return float(DEFAULT_QUICK_TEST_BUDGET_S), "suite_default"
+    return float(DEFAULT_TASK_TIME_BUDGET_S), "task_default"
+
+
+def _is_incomplete_engine_metrics(metrics: dict[str, Any]) -> bool:
+    return (
+        metrics.get("engine_status") == "PARTIAL_BUDGET_EXHAUSTED"
+        or metrics.get("verification_status") == "INCOMPLETE"
+    )
+
+
 def verify_by_rerun(
     path: str | Path,
     *,
     task_ids: list[str] | None = None,
     output_path: Path | None = None,
-    time_budget_s: float = 10.0,
+    time_budget_s: float | None = None,
     max_threads: int = 2,
 ) -> dict[str, Any]:
     """Selectively rerun allowlisted tasks from a report under a strict metric-comparison policy.
 
     Verifies suite version, task version, task-to-suite membership, AMDE version compatibility,
-    seeds, required/extra comparable metrics, and canonical comparable-evidence digests.
-    Marks `REPRODUCED` ONLY after an actual independent rerun matches every required check.
+    seeds, required/extra comparable metrics, execution completeness, and canonical
+    comparable-evidence digests. When `time_budget_s` is `None`, inherits the claimed report's
+    `reproducibility_metadata.time_budget_s` (falling back to suite defaults for legacy reports).
+    Marks `REPRODUCED` ONLY after an actual complete independent rerun matches every check.
     """
+    if time_budget_s is not None and (
+        isinstance(time_budget_s, bool)
+        or not isinstance(time_budget_s, (int, float))
+        or not math.isfinite(float(time_budget_s))
+        or float(time_budget_s) <= 0.0
+    ):
+        raise ValueError(f"time_budget_s must be finite and > 0, got {time_budget_s!r}")
+
     claimed = load_report_file(path)
     # Explicitly reject duplicate task IDs across the entire report BEFORE building any task dict/mapping.
     raw_tasks = claimed.get("task_results")
@@ -415,6 +477,8 @@ def verify_by_rerun(
             write_json_atomic(output_path, result)
         return result
 
+    effective_time_budget_s, time_budget_source = _resolve_rerun_time_budget(claimed, suite, time_budget_s)
+
     # Execute rerun per task to honor per-task seeds precisely
     rerun_results: list[dict[str, Any]] = []
     rerun_ids: list[str] = []
@@ -426,7 +490,7 @@ def verify_by_rerun(
         rr_rep = run_suite(
             suite,
             task_ids=[tid],
-            time_budget_s=time_budget_s,
+            time_budget_s=effective_time_budget_s,
             max_threads=max_threads,
             seed_override=task_seed,
         )
@@ -456,6 +520,21 @@ def verify_by_rerun(
         allowed_comparable = set(req_keys) | set(opt_keys)
         c_metrics = ct.get("metrics") or {}
         r_metrics = rr.get("metrics") or {}
+
+        # Never relabel incomplete / budget-exhausted executions as REPRODUCED,
+        # even if both claimed and rerun exhausted their budgets with matching metrics.
+        if _is_incomplete_engine_metrics(c_metrics):
+            mismatches.append(
+                f"{tid}:incomplete_claimed_execution:"
+                f"engine_status={c_metrics.get('engine_status')!r},"
+                f"verification_status={c_metrics.get('verification_status')!r}"
+            )
+        if _is_incomplete_engine_metrics(r_metrics):
+            mismatches.append(
+                f"{tid}:incomplete_rerun_execution:"
+                f"engine_status={r_metrics.get('engine_status')!r},"
+                f"verification_status={r_metrics.get('verification_status')!r}"
+            )
 
         # Detect unexplained extra comparable metrics in claimed report
         for mk in sorted(c_metrics):
@@ -532,6 +611,8 @@ def verify_by_rerun(
         "claimed_run_id": claimed["run_id"],
         "rerun_id": rerun_ids[0] if len(rerun_ids) == 1 else f"multi:{len(rerun_ids)}:{rerun_ids[0]}",
         "suite_version": suite_version,
+        "time_budget_s": effective_time_budget_s,
+        "time_budget_source": time_budget_source,
         "task_ids": selected_ids,
         "task_versions": claimed_task_versions,
         "claimed_result_digest": claimed_digest,

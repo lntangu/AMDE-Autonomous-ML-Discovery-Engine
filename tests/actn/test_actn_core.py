@@ -853,3 +853,206 @@ console.log("WEB_JS_10_OF_10_PASS");
     assert proc.returncode == 0, f"stdout={proc.stdout}\nstderr={proc.stderr}"
     assert "WEB_JS_10_OF_10_PASS" in proc.stdout
 
+
+def test_time_budget_persistence_validation_and_repro_export(tmp_path: Path) -> None:
+    from amde_actn.constants import DEFAULT_QUICK_TEST_BUDGET_S
+
+    rep = run_suite("compatibility", task_ids=["compat.python_version"], time_budget_s=DEFAULT_QUICK_TEST_BUDGET_S)
+    assert rep["reproducibility_metadata"]["time_budget_s"] == DEFAULT_QUICK_TEST_BUDGET_S
+    ok, errs, _ = validate_report_dict(rep)
+    assert ok, errs
+
+    # Legacy v1.0.0 reports without time_budget_s remain schema-valid
+    legacy = copy.deepcopy(rep)
+    del legacy["reproducibility_metadata"]["time_budget_s"]
+    _resign_report(legacy)
+    ok_l, errs_l, _ = validate_report_dict(legacy)
+    assert ok_l, errs_l
+
+    # Invalid time_budget_s values are rejected by schema validation and run_suite
+    for bad in (0, -1.0, True, float("nan"), float("inf"), "12.0"):
+        bad_rep = copy.deepcopy(rep)
+        bad_rep["reproducibility_metadata"]["time_budget_s"] = bad
+        ok_b, errs_b, _ = validate_report_dict(bad_rep)
+        assert not ok_b, (bad, errs_b)
+        assert any("time_budget_s" in e for e in errs_b), (bad, errs_b)
+        with pytest.raises(ValueError):
+            run_suite("compatibility", task_ids=["compat.python_version"], time_budget_s=bad)  # type: ignore[arg-type]
+
+    # export_repro_config preserves time_budget_s and emits --time-budget-s
+    rep_30 = run_suite("compatibility", task_ids=["compat.python_version"], time_budget_s=30.0)
+    src = tmp_path / "compat_30.json"
+    out = tmp_path / "repro_30.json"
+    src.write_text(json.dumps(rep_30), encoding="utf-8")
+    repro = export_repro_config(src, out)
+    assert repro["time_budget_s"] == 30.0
+    assert "--time-budget-s 30" in repro["repro_command"]
+
+
+def test_verify_rerun_budget_inheritance_override_and_incomplete_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import amde_actn.maintainer as maint
+    from amde_actn.cli import main as actn_cli
+    from amde_actn.constants import DEFAULT_QUICK_TEST_BUDGET_S, DEFAULT_TASK_TIME_BUDGET_S
+
+    seen_budgets: list[float] = []
+    base_qt = run_suite("quick_test", task_ids=["compat.python_version"], time_budget_s=DEFAULT_QUICK_TEST_BUDGET_S)
+    base_qt["task_results"][0]["task_id"] = "quick.binary_clf_synthetic"
+    base_qt["task_results"][0]["task_version"] = "1.0.0"
+    base_qt["task_results"][0]["category"] = "predictive_quality"
+    base_qt["task_results"][0]["metrics"] = {
+        "engine_status": "COMPLETED",
+        "verification_status": "VERIFIED",
+        "accuracy": 0.95,
+        "balanced_accuracy": 0.95,
+        "f1_macro": 0.95,
+        "log_loss": 0.12,
+        "roc_auc": 0.98,
+        "brier": 0.04,
+        "ece": 0.02,
+        "n_train": 135,
+        "n_test": 45,
+    }
+    _resign_report(base_qt)
+
+    def _fake_run_suite(suite: str, *, task_ids=None, time_budget_s=10.0, max_threads=2, seed_override=None, **_kw):
+        seen_budgets.append(float(time_budget_s))
+        out = copy.deepcopy(base_qt)
+        out["benchmark_suite"] = suite
+        out["reproducibility_metadata"]["time_budget_s"] = float(time_budget_s)
+        if task_ids:
+            out["task_results"][0]["task_id"] = task_ids[0]
+        return out
+
+    monkeypatch.setattr(maint, "run_suite", _fake_run_suite)
+
+    # 1. Default quick_test (12.0s) inherited automatically (NOT shrunk to 10.0s)
+    p_qt12 = tmp_path / "qt12.json"
+    p_qt12.write_text(json.dumps(base_qt), encoding="utf-8")
+    res_12 = verify_by_rerun(p_qt12)
+    assert res_12["verification_status"] == "REPRODUCED", res_12
+    assert res_12["time_budget_s"] == DEFAULT_QUICK_TEST_BUDGET_S
+    assert res_12["time_budget_source"] == "report_reproducibility_metadata"
+    assert seen_budgets[-1] == DEFAULT_QUICK_TEST_BUDGET_S
+
+    # 2. CLI `report verify-rerun` without --time-budget-s inherits 30.0s from report
+    qt30 = copy.deepcopy(base_qt)
+    qt30["reproducibility_metadata"]["time_budget_s"] = 30.0
+    _resign_report(qt30)
+    p_qt30 = tmp_path / "qt30.json"
+    p_qt30.write_text(json.dumps(qt30), encoding="utf-8")
+    rc_cli = actn_cli(["report", "verify-rerun", str(p_qt30), "--json"])
+    assert rc_cli == 0
+    assert seen_budgets[-1] == 30.0
+
+    # 3. Legacy quick_test report lacking time_budget_s falls back to 12.0s (suite_default)
+    qt_leg = copy.deepcopy(base_qt)
+    del qt_leg["reproducibility_metadata"]["time_budget_s"]
+    _resign_report(qt_leg)
+    p_leg = tmp_path / "qt_legacy.json"
+    p_leg.write_text(json.dumps(qt_leg), encoding="utf-8")
+    res_leg = verify_by_rerun(p_leg)
+    assert res_leg["verification_status"] == "REPRODUCED"
+    assert res_leg["time_budget_s"] == DEFAULT_QUICK_TEST_BUDGET_S
+    assert res_leg["time_budget_source"] == "suite_default"
+    assert seen_budgets[-1] == DEFAULT_QUICK_TEST_BUDGET_S
+
+    # 4. Legacy non-quick_test report lacking time_budget_s falls back to 10.0s (task_default)
+    std_leg = copy.deepcopy(qt_leg)
+    std_leg["benchmark_suite"] = "binary_classification"
+    std_leg["task_results"][0]["task_id"] = "std.bin.linear_sep_v1"
+    _resign_report(std_leg)
+    p_std_leg = tmp_path / "std_legacy.json"
+    p_std_leg.write_text(json.dumps(std_leg), encoding="utf-8")
+    res_std_leg = verify_by_rerun(p_std_leg)
+    assert res_std_leg["verification_status"] == "REPRODUCED"
+    assert res_std_leg["time_budget_s"] == DEFAULT_TASK_TIME_BUDGET_S
+    assert res_std_leg["time_budget_source"] == "task_default"
+    assert seen_budgets[-1] == DEFAULT_TASK_TIME_BUDGET_S
+
+    # 5. Explicit override always wins over persisted report budget
+    res_ov = verify_by_rerun(p_qt12, time_budget_s=25.0)
+    assert res_ov["verification_status"] == "REPRODUCED"
+    assert res_ov["time_budget_s"] == 25.0
+    assert res_ov["time_budget_source"] == "explicit_override"
+    assert seen_budgets[-1] == 25.0
+
+    # Invalid explicit override fails fast
+    for bad in (0.0, -5.0, True, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            verify_by_rerun(p_qt12, time_budget_s=bad)  # type: ignore[arg-type]
+
+    # 6. Incomplete / PARTIAL_BUDGET_EXHAUSTED MUST NEVER be relabeled REPRODUCED —
+    #    even when BOTH claimed and rerun exhaust budget with identical metrics.
+    partial = copy.deepcopy(base_qt)
+    partial["task_results"][0]["metrics"]["engine_status"] = "PARTIAL_BUDGET_EXHAUSTED"
+    partial["task_results"][0]["metrics"]["verification_status"] = "INCOMPLETE"
+    _resign_report(partial)
+    p_partial = tmp_path / "partial.json"
+    p_partial.write_text(json.dumps(partial), encoding="utf-8")
+    monkeypatch.setattr(maint, "run_suite", lambda *a, **kw: copy.deepcopy(partial))
+    res_both_partial = verify_by_rerun(p_partial)
+    assert res_both_partial["verification_status"] == "UNVERIFIED", res_both_partial
+    assert res_both_partial["matched_digest"] is None
+    assert any("incomplete_claimed_execution" in m for m in res_both_partial["mismatches"])
+    assert any("incomplete_rerun_execution" in m for m in res_both_partial["mismatches"])
+
+    # 7. Claimed COMPLETED vs rerun PARTIAL_BUDGET_EXHAUSTED -> UNVERIFIED, exit code 1
+    monkeypatch.setattr(maint, "run_suite", lambda *a, **kw: copy.deepcopy(partial))
+    rc_inc = actn_cli(["report", "verify-rerun", str(p_qt12), "--json"])
+    assert rc_inc == 1
+    res_rr_partial = verify_by_rerun(p_qt12)
+    assert res_rr_partial["verification_status"] == "UNVERIFIED"
+    assert res_rr_partial["matched_digest"] is None
+    assert any("incomplete_rerun_execution" in m for m in res_rr_partial["mismatches"])
+
+
+def test_verify_rerun_real_matched_budget_and_exhaustion(tmp_path: Path) -> None:
+    # Real end-to-end matched 30s task inherits persisted 30s without passing override
+    rep_path = tmp_path / "bin_30.json"
+    rep = run_suite("quick_test", task_ids=["quick.binary_clf_synthetic"], time_budget_s=30.0, max_threads=2, seed_override=42, output_path=rep_path)
+    assert rep["reproducibility_metadata"]["time_budget_s"] == 30.0
+    ver = verify_by_rerun(rep_path, max_threads=2)
+    assert ver["time_budget_s"] == 30.0
+    assert ver["time_budget_source"] == "report_reproducibility_metadata"
+    assert ver["verification_status"] == "REPRODUCED", ver
+    assert ver["matched_digest"] == ver["claimed_result_digest"] == ver["rerun_result_digest"]
+    assert ver["mismatches"] == []
+
+    # Real tight budget exhaustion (0.01s) produces honest UNVERIFIED (never REPRODUCED)
+    tiny_path = tmp_path / "bin_tiny.json"
+    tiny_rep = run_suite("quick_test", task_ids=["quick.binary_clf_synthetic"], time_budget_s=0.01, max_threads=2, seed_override=42, output_path=tiny_path)
+    assert tiny_rep["reproducibility_metadata"]["time_budget_s"] == 0.01
+    if tiny_rep["task_results"][0]["metrics"].get("engine_status") == "PARTIAL_BUDGET_EXHAUSTED":
+        ver_tiny = verify_by_rerun(tiny_path, max_threads=2)
+        assert ver_tiny["verification_status"] == "UNVERIFIED", ver_tiny
+        assert ver_tiny["matched_digest"] is None
+
+
+def test_memory_limit_uses_task_delta_with_process_safety_ceiling(monkeypatch: pytest.MonkeyPatch) -> None:
+    import amde_actn.runner as actn_runner
+
+    # 1. Bloated prior host RSS (300 MB) + tiny task growth (+0.8 MB <= 256 MB) MUST pass
+    samples_pass = iter([(300.0, "psutil_rss_sampled"), (300.8, "psutil_rss_sampled")])
+    monkeypatch.setattr(actn_runner, "_sample_memory_mb", lambda: next(samples_pass, (300.8, "psutil_rss_sampled")))
+    rep_ok = run_suite("compatibility", task_ids=["compat.python_version"])
+    assert rep_ok["execution_status"] == "PASSED", rep_ok["failure_details"]
+    assert rep_ok["task_results"][0]["memory_delta_mb"] == 0.8
+
+    # 2. Actual task growth exceeding spec.max_memory_mb (270 MB > 256 MB) MUST fail RESOURCE_EXHAUSTION
+    samples_delta = iter([(50.0, "psutil_rss_sampled"), (320.0, "psutil_rss_sampled")])
+    monkeypatch.setattr(actn_runner, "_sample_memory_mb", lambda: next(samples_delta, (320.0, "psutil_rss_sampled")))
+    rep_delta_fail = run_suite("compatibility", task_ids=["compat.python_version"])
+    assert rep_delta_fail["execution_status"] == "FAILED"
+    assert rep_delta_fail["failure_details"][0]["category"] == "RESOURCE_EXHAUSTION"
+    assert "delta" in rep_delta_fail["failure_details"][0]["message"].lower()
+
+    # 3. Host RSS breaching overall process safety ceiling (2055 MB > 2048 MB) MUST still fail RESOURCE_EXHAUSTION
+    samples_ceil = iter([(2000.0, "psutil_rss_sampled"), (2055.0, "psutil_rss_sampled")])
+    monkeypatch.setattr(actn_runner, "_sample_memory_mb", lambda: next(samples_ceil, (2055.0, "psutil_rss_sampled")))
+    rep_ceil_fail = run_suite("compatibility", task_ids=["compat.python_version"])
+    assert rep_ceil_fail["execution_status"] == "FAILED"
+    assert rep_ceil_fail["failure_details"][0]["category"] == "RESOURCE_EXHAUSTION"
+    assert "ceiling" in rep_ceil_fail["failure_details"][0]["message"].lower()
+
+
+

@@ -3,7 +3,7 @@
 *[Tiếng Việt](docs/README_VI.md) · [Master Product Spec](docs/product/AMDE_V8_MASTER_PRODUCT_SPECIFICATION.md) · [Docs Hub](docs/README.md) · [API & CLI Ref](docs/api/AMDE_V8_API_AND_CLI_REFERENCE.md)*
 
 **Current release: AMDE V8.0.1 (`amde-automl==8.0.1`, Git tag `v8.0.1`)** — **LIVE on [PyPI](https://pypi.org/project/amde-automl/8.0.1/)** (run [`52724228774`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52724228774), PEP 740 attested), [TestPyPI](https://test.pypi.org/project/amde-automl/8.0.1/) (run [`52722783458`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/actions/runs/52722783458)), and [GitHub Releases](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1) (`20` verified assets, keyless Sigstore `5/5`, wheel SHA-256 `53c28668088d18a865c74c5d6065d8eb3b7d658f7785903da25e855f3bb90501`).
-**Status & provenance:** See [`RELEASE_STATUS.md`](docs/product/RELEASE_STATUS.md) · [`PyPI Provenance FAQ`](docs/security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md) *(explains the intentional `publish-v7-alpha.yml` → `publish-v8-pypi.yml` workflow migration)* · [`Model Architecture Audit`](docs/product/AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md). **Upcoming patch candidate (`8.0.2`, not yet published on PyPI):** [`AMDE_V8_0_2_RELEASE_NOTES.md`](docs/releases/AMDE_V8_0_2_RELEASE_NOTES.md). `amde-v7-native==7.1.1` is V7.1.1-only. Previous V8 release: [`v8.0.0`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.0) (preserved immutably; Track-A benchmark announcement: [`AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md`](docs/releases/AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md)).
+**Status & provenance:** See [`RELEASE_STATUS.md`](docs/product/RELEASE_STATUS.md) · [`PyPI Provenance FAQ`](docs/security/PYPI_PROVENANCE_AND_ATTESTATION_FAQ.md) *(explains the intentional `publish-v7-alpha.yml` → `publish-v8-pypi.yml` workflow migration)* · [`Model Architecture Audit`](docs/product/AMDE_MODEL_AND_PROVIDER_ARCHITECTURE_AUDIT.md). **Upcoming patch candidate (`amde-automl==8.0.2`, NOT yet tagged `v8.0.2` or published on PyPI):** [`AMDE_V8_0_2_RELEASE_NOTES.md`](docs/releases/AMDE_V8_0_2_RELEASE_NOTES.md) — includes `TD-001..TD-005` fixes (`python -m amde_v8`, native `roc_auc`, regression MLP target scaling, metadata/docstring sync) plus the optional local-first **ACTN** runner (`[actn]` / `amde-actn`). `amde-v7-native==7.1.1` is V7.1.1-only. Previous V8 release: [`v8.0.0`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.0) (preserved immutably; Track-A benchmark announcement: [`AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md`](docs/releases/AMDE_V8_0_0_TRACK_A_BENCHMARK_ANNOUNCEMENT.md)).
 **License:** MIT · **Python:** `>=3.10,<3.15` (`3.10–3.14`) · **Docs Portal:** https://amde-autonomous-ml-discovery-engine.pages.dev/ · **Repository:** https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine
 
 AMDE is a CPU-first, offline-capable platform for **automated machine learning discovery, adaptive experimentation, primitive/algorithm discovery, scientific verification, and reproducible evidence generation**. Rather than wrapping an LLM prompt loop around a fixed AutoML template, AMDE combines a canonical audit-ledger/resource foundation (`amde_v75`), adaptive discovery pipelines and multimodal/N-D contracts (`amde_v8`), and backward-compatible tabular AutoML estimators (`amde` `7.1.1` compat). `AIM ULTRA` is one independent research subsystem within the repository — not the entire AMDE product.
@@ -18,8 +18,9 @@ AMDE is a CPU-first, offline-capable platform for **automated machine learning d
 4. [Track-A Independent AutoML Benchmark (`v8.0.0`)](#track-a-independent-automl-benchmark-v800)
 5. [Separate Head-to-Head Evaluation (V7.1.1 vs V8)](#separate-head-to-head-evaluation-v711-vs-v8)
 6. [Install & Quickstart](#install--quickstart)
-7. [Limitations & Roadmap](#limitations--roadmap)
-8. [Repository Map & Documentation Hub](#repository-map--documentation-hub)
+7. [ACTN — Local-First Community Testing Runner (`8.0.2` Candidate)](#actn--local-first-community-testing-runner-802-candidate)
+8. [Limitations & Roadmap](#limitations--roadmap)
+9. [Repository Map & Documentation Hub](#repository-map--documentation-hub)
 
 ---
 
@@ -137,7 +138,7 @@ python -m pip install "amde-automl[v8-classic]==8.0.1"
 python -m pip check
 ```
 
-Extras: `[v8-classic]` (CPU-first; `scipy` pulled transitively by `scikit-learn`), `[v8-aim]` (discovery + read-only AIM adapter), `[v8-full]` (adds explicit `scipy`), `[v7-compat]` (adds GBDTs/`pandas`/`matplotlib` for `AMDEClassifier`/`AMDERegressor`).
+Extras: `[v8-classic]` (CPU-first; `scipy` pulled transitively by `scikit-learn`), `[v8-aim]` (discovery + read-only AIM adapter), `[v8-full]` (adds explicit `scipy`), `[v7-compat]` (adds GBDTs/`pandas`/`matplotlib` for `AMDEClassifier`/`AMDERegressor`), `[actn]` (zero extra dependencies; optional local-first ACTN testing runner included in `8.0.2` candidate).
 
 ### CLI Diagnostics
 
@@ -195,10 +196,27 @@ print("Diabetes preds:", reg.predict(Xte)[:5])
 
 ---
 
+## ACTN — Local-First Community Testing Runner (`8.0.2` Candidate)
+
+**ACTN** (`amde_actn`, `0.1.0`, merged into `main` for the upcoming `amde-automl==8.0.2` patch release — not yet on PyPI `8.0.1`) is an **optional, local-first, offline-capable** community testing and benchmarking runner. It adds **zero mandatory dependencies** (`actn = []`; `dependencies = []`), leaving AMDE Core completely independent whether ACTN is installed, disabled, or offline.
+
+- **Local execution & Quick Test:** Run `amde-actn quick-test --output actn_quick.json` (or `python -m amde_actn`) for `8` offline compatibility, input-validation, synthetic tabular, and determinism checks.
+- **Deterministic synthetic benchmark suites:** `7` registered suites (`benchmark_suite_version = "1.0.0"`, in-memory `CC0-1.0` datasets): `quick_test`, `compatibility`, `binary_classification`, `multiclass_classification`, `regression`, `runtime_memory`, and `reproducibility`. **These synthetic benchmarks are NOT external AMLB or TabArena validation.**
+- **JSON report schema (`v1.0.0`):** Strict Draft 2020-12 schema (`src/amde_actn/schemas/actn_report_schema_v1.json`) with digest integrity, duplicate `task_id` quarantine, and persisted `reproducibility_metadata.time_budget_s`.
+- **Privacy sanitization & explicit optional local export:** No account registration is required, and no automatic upload occurs. Reports redact paths, usernames, hostnames, IPs, emails, and tokens; optional sharing/export requires explicit review (`amde-actn report sanitize actn_quick.json --preview`, then `--output shareable.json --confirm-local-export`).
+- **Independent rerun verification:** `amde-actn report verify-rerun actn_quick.json` verifies suite/task/AMDE versions, seeds, all comparable metrics, and canonical digests. When `--time-budget-s` is omitted, it automatically inherits the report's recorded `reproducibility_metadata.time_budget_s` (or the suite default for legacy reports) while honoring explicit `--time-budget-s` overrides. Incomplete / `PARTIAL_BUDGET_EXHAUSTED` executions stay honestly `UNVERIFIED` and are never relabeled `REPRODUCED`.
+- **Static browser report inspector:** `web/actn.html` parses local JSON reports purely in browser memory under strict CSP (**basic structure check only** — never full validation or independent reproduction).
+- **Explicit boundaries:** **No account registration · No automatic upload · No deployed coordinator · No arbitrary remote code execution · No distributed training.**
+
+Guides: [`ACTN Guide (EN)`](docs/actn/ACTN_GUIDE_EN.md) · [`Hướng dẫn ACTN (VI)`](docs/actn/ACTN_GUIDE_VI.md) · [`ACTN Report Schema`](docs/actn/ACTN_REPORT_SCHEMA.md).
+
+---
+
 ## Limitations & Roadmap
 
 - **Shipped in V8.0.0:** Unified stdlib-first pure-Python wheel, `AdaptiveDiscoveryEngine`, `39` registered capabilities, `6` Domain Packs, `amde-v8` CLI, SHA-256 WAL/replay, reconciled `manifests/v8.0.0/` (`15/15` assets), Sigstore bundles (unsigned Git tag).
 - **Published in V8.0.1 ([`v8.0.1`](https://github.com/lntangu/AMDE-Autonomous-ML-Discovery-Engine/releases/tag/v8.0.1), run `52457935997`, see [`AMDE_V8_0_1_RELEASE_NOTES.md`](docs/releases/AMDE_V8_0_1_RELEASE_NOTES.md)):** `EvaluationError` fix in `AMDE4Engine.evaluate_sealed_holdout()`, worker pipe `OSError` guards, canonical-hash archive tie-breaking, compiler-less `setup.py` fallback, aligned `profiles.py`, `AimUltraGaAdapter` `verification_source`, single-fd ONNX validation (zero TOCTOU), clean CycloneDX 1.5 SBOMs (`8`-comp classic, `28`-comp full) + live `pip-audit`/`cargo-audit` gating, SHA-pinned `.github/workflows/release-v8.yml`, `5/5` Sigstore bundles (`KEYLESS_SIGSTORE_OIDC_VERIFIED`), README & archive index overhaul.
+- **Prepared for V8.0.2 (patch candidate on `main`, NOT yet tagged or published on PyPI — see [`AMDE_V8_0_2_RELEASE_NOTES.md`](docs/releases/AMDE_V8_0_2_RELEASE_NOTES.md)):** `TD-001` (`python -m amde_v8`), `TD-002` (native `test_metrics["roc_auc"]`), `TD-003` (regression `MLPRegressor` target scaling), `TD-004`/`TD-005` (profile metadata & `PlattCalibrator` docstring sync), cross-platform CI (`v8-0-2-cross-platform.yml`), and optional local-first **ACTN** (`[actn]` / `amde-actn`, `reproducibility_metadata.time_budget_s` persistence and `verify-rerun` inheritance with incomplete-execution guard).
 - **Planned for V8.1.0:** Native `amde-v75-core` abi3 platform wheels, `roc_auc`/`neg_log_loss` training objectives in `AMDEClassifier`, opt-in deterministic `max_evals`/time-invariant controller mode, PyPI Trusted Publishing gate for `v8.*`, signed Git tags.
 - **Long-term research:** Calibrated VOI meta-learning, labeled real-world multimodal/neural task benchmarks, distributed multi-node execution backends.
 - **Explicit disclosures:** `v8.0.0` and `v8.0.1` wheels ship zero compiled Rust/C99 binaries (`python_fallback`); `v8.0.x` optional extras carry `lightgbm==4.7.0` (`CVE-2026-92786`) and `pillow==13.0.0` (`CVE-2026-137940`, also via `[gbdt]`/`[viz]`/`matplotlib`); core/`[v8-classic]`/`[v8-aim]`/`[v8-full]` report `0` advisories (`2026-12-29`); `v8.0.1` Git tag is unsigned (`5/5` release artifacts carry verified keyless Sigstore bundles); post-release SBOM generator (`1.3.0`) fixes transitive runtime retention (published `v8.0.1` full SBOM omitted `packaging`); `VOI` is **`UNCALIBRATED`**; **`medical_validity_status: NOT_ESTABLISHED`**.
@@ -212,6 +230,7 @@ print("Diabetes preds:", reg.predict(Xte)[:5])
 | `src/amde/` | Tabular AutoML (`AMDEClassifier`, `AMDERegressor`), `AMDE4Engine`, V6/V7 compat, isolated `aim_ultra/` |
 | `src/amde_v75/` | Canonical V7.5 foundation (`WalEventLedger`, `ResourceControllerV2`, `ArtifactRegistry`, `ExperimentStore`, GA adapter) |
 | `src/amde_v8/` | Unified V8 engine, `profiles.py`, `modalities/`, `domain_packs/`, `anmc/`, `capability_registry.py`, CLI |
+| `src/amde_actn/` | Optional local-first ACTN testing/benchmarking runner (`actn = []`, `amde-actn`, schema `v1.0.0`; `8.0.2` candidate) |
 | `rust/` | `amde_v75_core` (`#![forbid(unsafe_code)]`) + legacy V7.1.1 ACR crates |
 | `benchmarks/` | Track-A (`benchmarks/v8_track_a/`) + historical OMEGA v3.0/v3.1 suites |
 | `evidence/` | Qualification receipts, `GLOBAL_FAMILY_REGISTRY.json`, `v711_vs_v8` JSONs |

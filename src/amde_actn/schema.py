@@ -214,6 +214,10 @@ def validate_report_dict(report: Any) -> tuple[bool, list[str], list[str]]:
             errors.append("reproducibility_metadata.automatic_upload must be false")
         if not isinstance(repro.get("offline_mode"), bool):
             errors.append("reproducibility_metadata.offline_mode must be a boolean")
+        if "time_budget_s" in repro and repro.get("time_budget_s") is not None:
+            tb = repro.get("time_budget_s")
+            if not _is_finite_number(tb) or float(tb) <= 0.0:
+                errors.append(f"reproducibility_metadata.time_budget_s must be finite > 0, got {tb!r}")
         digest = repro.get("report_digest_sha256")
         if not isinstance(digest, str) or not SHA256_RE.match(digest):
             errors.append(f"Invalid reproducibility_metadata.report_digest_sha256: {digest!r}")
